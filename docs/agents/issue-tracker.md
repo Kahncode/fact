@@ -11,9 +11,10 @@ fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.y
 - **Status follows the `fact:*` label you set**: Backlog with `fact:planned`, Todo with `fact:ready` (see Commands). Set it when you create the issue and whenever you change its `fact:*` label, and only from Backlog, Todo or no status: never move one back or touch In progress, In review, Done, Not planned or Duplicate. Runs move it further (`docs/spec/12-integrations.md`, Issue status).
 - **Never add or remove `fact:needs-human` or `fact:running`**: the factory sets `fact:needs-human` and only a person clears it; `fact:running` is retired.
 - **Never edit the text between `<!-- fact:context:start -->` and `<!-- fact:context:end -->`**: the factory owns that section.
-- **Sizing a leaf issue**: one agent run, one PR a person can review in one sitting.
-  - One concern per issue; size follows the concern, not a line count.
-  - The acceptance criteria fit on one screen, and `## Read first` lists at most about six files or sections; otherwise split.
+- **Sizing a leaf issue**: one agent run, one PR a person can review in one sitting. Each run costs about 30 minutes of real time plus CI, and a chain of dependent issues runs one after another, so don't split finer than that.
+  - One concern per issue; size follows the concern, not a line count. Changes a single Opus session would naturally make together (the same module, a schema and the code that uses it, a feature and its CLI and status output) are one issue.
+  - Split only when the parts are independent (different packages, each useful alone), when the PR would be too big to review in one sitting, or when one part needs a person's review and the rest could merge on its own.
+  - The acceptance criteria fit on one screen, and `## Read first` lists at most about eight files or sections; otherwise split.
   - It ends green (lint, format, tests, CI) with its tests in the same PR, and can be done from its own body, `AGENTS.md` and `## Read first`.
   - Mostly a chain, with a side branch where two issues touch different files.
 - **Parents**: work bigger than one leaf becomes a parent issue with sub-issues. A parent's open sub-issues are its dependencies. Once they are closed, a parent with a work type runs as a normal task (an integration or verification pass, with its own acceptance criteria and `complexity:*`); a parent without one is closed without a run.

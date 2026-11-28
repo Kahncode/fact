@@ -11,7 +11,8 @@ flowchart LR
         TA["temporal-admin.sofact.dev (Cloudflare Access)"]
     end
     subgraph RW["Railway project, production"]
-        API["api: FastAPI + UI, tick, dispatcher, webhooks"]
+        API["api: FastAPI + UI, start_next, webhooks"]
+        SY["sync (Railway cron, hourly)"]
         CW["control-worker (replicas)"]
         T["temporal (TLS, JWT authorizer)"]
         TDB[("temporal-db: Railway Postgres")]
@@ -27,6 +28,8 @@ flowchart LR
     APP --> API
     TA --> TUI --> T
     API --> DB
+    SY --> DB
+    SY --> GH
     API --> T
     CW --> T
     T --> TDB
@@ -42,7 +45,8 @@ flowchart LR
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| `api` | Railway service, `app.sofact.dev` (proxied by Cloudflare) | FastAPI serving the built UI; the scheduler tick, the queue dispatcher (M5.3) and the GitHub webhook endpoint; migrations as its pre-deploy command. One replica until the tick and dispatcher run under a Postgres advisory lock |
+| `api` | Railway service, `app.sofact.dev` (proxied by Cloudflare) | FastAPI serving the built UI; `start_next` and the GitHub webhook endpoint; migrations as its pre-deploy command. Several replicas are safe: `start_next` holds a per-pool Postgres advisory lock |
+| `sync` | Railway cron service, private, every hour | The task sync job (`python -m fact.api.sync`, same image as `api`), stops after 55 minutes so runs never overlap (`12-integrations.md`) |
 | `control-worker` | Railway service, private | Workflow code and control activities only (below); stateless, scaled by replicas. Clones the projects' home repositories it loads workflows from into its ephemeral disk at start |
 | `temporal` | Railway service, `temporal.sofact.dev` (DNS-only to Railway's TCP proxy: Cloudflare's proxy does not pass raw TCP) | Self-hosted Temporal server, frontend over TLS with Temporal's JWT authorizer; one namespace in M5 |
 | `temporal-db` | Railway Postgres, private, backups on | Temporal's own database, nothing else uses it |
@@ -104,6 +108,6 @@ The deployment is on the public internet and runs code on your machine, so every
 Once hosted, the GitHub App's webhook is on, pointed at the API. Webhooks wake things up; GitHub stays the state:
 
 - A delivery is verified (HMAC) and stored by its `X-GitHub-Delivery` id, so a duplicate does nothing.
-- Issue events (opened, labelled, sub-issues) trigger a tick. PR reviews, comments and check-suite completions signal the waiting run to read GitHub now.
-- Polling stays as a slow fallback (every 5 minutes), so a lost delivery only delays.
+- Issue events (opened, labelled, closed, deleted, transferred, sub-issues, dependencies) hydrate the task mirror and call `start_next`. PR reviews, comments and check-suite completions signal the waiting run to read GitHub now.
+- A run's polling stays as a slow fallback, so a lost delivery only delays: `wait_for_ci` every 60 seconds, reviews and answers every 10 minutes, all with `ETag`s. GitHub does not redeliver a failed delivery by itself; for tasks, the hourly sync job recovers it.
 - Local dev keeps today's short polling (a smee.io channel can forward deliveries if wanted).
