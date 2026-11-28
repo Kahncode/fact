@@ -16,7 +16,7 @@ flowchart LR
     T --> W["Worker: workflows and activities"]:::planned
     W --> SB["Run sandbox: git clones"]:::planned
     W -->|push, PRs, comments| GH["GitHub"]:::planned
-    W -->|events, logs, time, cost| API
+    W -->|steps, logs, time, cost| API
     API --> DB[("Factory DB: SQLite")]:::planned
     API --> AS[("Artifact store: local folder")]:::planned
 
