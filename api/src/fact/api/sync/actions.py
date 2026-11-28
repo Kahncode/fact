@@ -5,6 +5,9 @@ What a sync pass does on GitHub once the mirror is current; both are written thr
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
   done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
   releases it by removing the label or with `fact run --force-deps`.
+
+Each action is committed on its own once its GitHub calls are done, so the sync never holds the database's write lock
+while it waits on GitHub.
 """
 
 import httpx
@@ -16,6 +19,7 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
 from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
+from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
@@ -49,7 +53,7 @@ def _finished_parent(row: MirroredTask, rows: Rows) -> bool:
     )
 
 
-async def close_finished_parents(app: GitHubApp, rows: Rows) -> list[str]:
+async def close_finished_parents(session: AsyncSession, app: GitHubApp, rows: Rows) -> list[str]:
     """Close each ready parent without a work type with nothing to wait on; return their keys."""
     closed = []
     for row in [r for r in rows.values() if _finished_parent(r, rows)]:
@@ -60,6 +64,7 @@ async def close_finished_parents(app: GitHubApp, rows: Rows) -> list[str]:
             log.warning("parent_close_failed", task_key=row.key, error=str(exc))
             continue
         row.state, row.close_reason = "closed", "completed"
+        await session.commit()
         log.info("parent_closed", task_key=row.key)
         closed.append(row.key)
     return closed
@@ -77,7 +82,7 @@ def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> 
     return None
 
 
-async def hold_unreadable(app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
+async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
     """Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys."""
     held = []
     for row in rows.values():
@@ -93,6 +98,7 @@ async def hold_unreadable(app: GitHubApp, rows: Rows, synced: SyncedRepos) -> li
             log.warning("task_hold_failed", task_key=row.key, error=str(exc))
             continue
         row.labels, row.held_for = [*row.labels, NEEDS_HUMAN], ref
+        await session.commit()
         log.info("task_held_unreadable", task_key=row.key, reference=ref)
         held.append(row.key)
     return held

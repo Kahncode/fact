@@ -18,11 +18,13 @@ from fact.core.models import MirroredTask
 from fact.core.tasks import is_issue, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+HYDRATE_ATTEMPTS = 2  # a second read when the sync inserted the same new row at the same moment
 
 
 class MirroredTaskOut(BaseModel):
@@ -67,10 +69,16 @@ async def hydrate_task(key: str, request: Request, session: Session) -> Hydrated
     if not is_issue(key):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is not an issue: only issues are hydrated")
     settings = request.app.state.settings
-    try:
-        row = await hydrate(session, github_app.shared_app(settings), await synced_repos(settings), key)
-    except (GitHubError, httpx.HTTPError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
-    task = _out(row)
-    await session.commit()
+    app, synced = github_app.shared_app(settings), await synced_repos(settings)
+    for attempt in range(HYDRATE_ATTEMPTS):
+        try:
+            task = _out(await hydrate(session, app, synced, key))
+            await session.commit()
+            break
+        except (GitHubError, httpx.HTTPError) as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
+        except IntegrityError:  # the sync made the same new row meanwhile: read it again over that row
+            await session.rollback()
+            if attempt == HYDRATE_ATTEMPTS - 1:
+                raise
     return Hydrated(key=task.key if task else key, task=task)

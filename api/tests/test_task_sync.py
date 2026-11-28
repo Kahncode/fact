@@ -1,8 +1,10 @@
 """The task sync job against a fake GitHub: the changes phase, the relations phase, the time box and the pass's actions."""
 
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from fact.api.mirror.compute import load
 from fact.api.sync import relations
@@ -66,6 +68,45 @@ async def test_an_unchanged_repository_costs_one_304(app: FastAPI, github: Mirro
 
     assert github.requests == [("GET", LISTING, 304)]
     assert set(await _rows(app)) == {key(1)}
+
+
+@pytest.mark.parametrize(("reset", "read"), [(timedelta(hours=1), False), (timedelta(minutes=-1), True)])
+async def test_a_repository_under_the_rate_floor_is_left_until_its_reset(
+    app: FastAPI, github: MirrorGitHub, *, reset: timedelta, read: bool
+) -> None:
+    github.add(1, READY)
+    github.remaining, github.reset = 10, reset  # under the default floor of 500
+    await _sync(app, github)  # reads it, and learns both budgets
+    github.add(2, READY, updated=50)
+    github.requests.clear()
+
+    report = await _sync(app, github, max_age=0)  # a new pass: the budgets come from the cursor
+
+    assert bool(github.requests) is read
+    assert (key(2) in await _rows(app)) is read
+    assert report.changes[0].skipped is not read
+    assert report.relations is not None
+    assert ("acme/app" in report.relations.skipped) is not read
+
+
+async def test_a_repository_failing_in_the_relations_phase_is_left_for_a_later_pass(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    github.add(1, READY)
+    await _sync(app, github)
+    real = github.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/graphql":  # its token may not read it
+            return httpx.Response(403, json={"message": "Resource not accessible by integration"})
+        return real(request)
+
+    github.handle = handle  # type: ignore[method-assign]
+
+    report = await _sync(app, github, max_age=0)
+
+    assert report.relations is not None
+    assert report.relations.skipped == {"acme/app"}
 
 
 async def test_a_blocked_by_link_reaches_the_mirror_in_the_relations_phase(app: FastAPI, github: MirrorGitHub) -> None:

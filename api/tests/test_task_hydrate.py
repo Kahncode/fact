@@ -2,10 +2,12 @@
 
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 from fact.api.mirror.compute import load
+from fact.api.routers import tasks
 from fact.core.activity_contract import ReportStatusInput
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -14,6 +16,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from sqlalchemy.exc import IntegrityError
 
 READY, NEEDS_HUMAN = "fact:ready", "fact:needs-human"
 TASK = "gh:acme/app#1"
@@ -66,3 +69,24 @@ async def test_a_label_report_status_adds_is_in_the_mirror_when_it_returns(
     async with app.state.sessions() as session:
         row = (await load(session))[TASK.lower()]
     assert NEEDS_HUMAN in row.labels
+
+
+async def test_hydrate_reads_again_when_the_sync_inserted_the_same_row_meanwhile(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, calls = tasks.hydrate, []
+
+    async def racing(*args: Any, **kw: Any) -> Any:  # noqa: ANN401
+        calls.append(1)
+        if len(calls) == 1:
+            statement = "INSERT INTO tasks"
+            raise IntegrityError(statement, {}, Exception("UNIQUE constraint failed: tasks.key"))
+        return await real(*args, **kw)
+
+    monkeypatch.setattr(tasks, "hydrate", racing)
+
+    response = await client.post(HYDRATE)
+
+    assert response.status_code == 200  # noqa: PLR2004
+    assert response.json()["task"]["key"] == TASK
+    assert len(calls) == 2  # noqa: PLR2004

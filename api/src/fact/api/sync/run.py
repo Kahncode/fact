@@ -21,6 +21,7 @@ from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -42,7 +43,7 @@ async def _changes(ctx: SyncContext, report: SyncReport) -> None:
             return
         try:
             found = await read_changes(ctx, repo, project)
-        except (GitHubError, httpx.HTTPError) as exc:
+        except (GitHubError, httpx.HTTPError, IntegrityError) as exc:  # a row hydrate made meanwhile: next pass
             await ctx.session.rollback()
             log.warning("task_sync_changes_failed", repo=repo, error=str(exc))
             continue
@@ -61,8 +62,9 @@ async def _github(ctx: SyncContext, report: SyncReport, max_age: timedelta) -> N
         await ctx.session.rollback()
         log.warning("task_sync_relations_failed", error=str(exc))
     rows = await refresh(ctx.session)
-    report.closed_parents = await close_finished_parents(ctx.app, rows)
-    report.held = await hold_unreadable(ctx.app, rows, ctx.synced)
+    await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
+    report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
+    report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
 
 
 async def sync_pass(

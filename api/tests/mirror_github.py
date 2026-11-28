@@ -39,6 +39,7 @@ class MirrorGitHub:
     issues: dict[int, Fake] = field(default_factory=dict)
     page_size: int = 100
     remaining: int = 4000  # the rate budget every answer reports
+    reset: timedelta = timedelta(hours=1)  # and when it resets, from now
     requests: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
@@ -152,7 +153,7 @@ class MirrorGitHub:
         return httpx.Response(200, json={"data": data, "errors": gone}, headers=self._limits("graphql"))
 
     def _limits(self, resource: str) -> dict[str, str]:
-        reset = int((datetime.now(UTC) + timedelta(hours=1)).timestamp())
+        reset = int((datetime.now(UTC) + self.reset).timestamp())
         return {
             "X-RateLimit-Resource": resource,
             "X-RateLimit-Remaining": str(self.remaining),
