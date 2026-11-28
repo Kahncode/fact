@@ -79,7 +79,7 @@ class Standard(Workflow):
 - `ChangeSet`: `describe` (PR title and body), `open`, `ci_fix`, `merge`.
 - `Checks`: `run`, `fix`, `on_exhausted`.
 
-Built: `Checks` and `ChangeSet` (`fact.sdk.change_set_step`), whose slots are callables of the same shape as their defaults (a `Script` step joins them next). `ChangeSet`'s default `describe` fills the project's `.fact/templates/pr_body.md` (or the default template) from the run's data and its agents' answers; the framework adds the `## Review` section once classified and its footer, whatever the body. A review whose `review_reply` decides `implement` calls the workflow's `rework(context)`, which reruns the project's chain.
+Built: `Checks`, `ChangeSet` (`fact.sdk.change_set_step`) and `Script` (`fact.sdk.script`). The slots are callables of the same shape as their defaults; `ChangeSet`'s `describe` also takes a `Script`, whose input is the run's `ChangeSetFacts` and whose result is the `PRDescription`. `ChangeSet`'s default `describe` fills the project's `.fact/templates/pr_body.md` (or the default template) from the run's data and its agents' answers; the framework adds the `## Review` section once classified and its footer, whatever the body. A review whose `review_reply` decides `implement` calls the workflow's `rework(context)`, which reruns the project's chain.
 
 **Project step types run outside the factory.** A `Script` step is declared with a label, a command, typed input and output (Pydantic models), and optionally `max_duration` and `workspace=False`:
 
