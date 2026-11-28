@@ -128,7 +128,7 @@ async def get_run(run_id: str, session: Session) -> RunDetail:
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
     outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
     out = RunOut.model_validate(run).model_copy(update={"outputs": outputs})
-    return RunDetail(**out.model_dump(), steps=[StepOut.model_validate(s) for s in steps])
+    return RunDetail(**out.model_dump(), manifest=run.manifest, steps=[StepOut.model_validate(s) for s in steps])
 
 
 @router.post("/runs/{run_id}/steps", status_code=status.HTTP_201_CREATED)

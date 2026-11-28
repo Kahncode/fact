@@ -269,6 +269,40 @@
         "title": "InstructionIn",
         "type": "object"
       },
+      "ManifestStage": {
+        "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StepKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "loops_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loops To"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind"
+        ],
+        "title": "ManifestStage",
+        "type": "object"
+      },
       "MirroredTaskOut": {
         "properties": {
           "blockers": {
@@ -1220,6 +1254,20 @@
             "title": "Machine Seconds",
             "type": "number"
           },
+          "manifest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
           "outcome": {
             "anyOf": [
               {
@@ -1689,6 +1737,20 @@
               }
             ],
             "title": "Human Touches"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
           },
           "outcome": {
             "anyOf": [

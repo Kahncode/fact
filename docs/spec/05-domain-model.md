@@ -9,7 +9,7 @@ A project is a set of repos, and a run works on all of them at once in one works
 | Project | A product the factory works on | name, repositories, mapped task source (GitHub repository or Linear team), workflow catalog, triage rules, preview deploy command, runner pool, budgets, merge policy, policies |
 | Repository | One GitHub repo inside a project | URL, role (backend, mobile, web, infra), default branch, setup, test and build commands, merge order |
 | Workflow type | A Python workflow class, one or more per project | name, stage manifest, worker version (factory git SHA) |
-| Run | One Temporal workflow execution for one work item | workflow id `run-<ISSUE-KEY>-<n>`, project, issue, status, totals for time, cost and human touches |
+| Run | One Temporal workflow execution for one work item | workflow id `run-<ISSUE-KEY>-<n>`, project, issue, status, stage manifest of the version that ran it, totals for time, cost and human touches |
 | Step | One activity or gate inside a run, per attempt | kind (agent, shell, github, gate, notify), name (tells apart steps of one stage: the check or prompt), attempt, start, end, duration, wait time, tokens, cost, log and transcript refs, outputs |
 | Workspace | The per-run folder | one git clone per repo, all on branch `fact/<ISSUE-KEY>` |
 | Change set | The PRs a run produces | one PR per touched repo, cross-linked, with a merge order |
