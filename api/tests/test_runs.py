@@ -3,10 +3,7 @@ from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
 
-from fact.core.models import Event
-from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import select
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 TWO = 2
@@ -165,36 +162,12 @@ async def test_totals_after_two_finished_steps(client: AsyncClient) -> None:
     assert detail["tokens_out"] == 20  # noqa: PLR2004
 
 
-async def test_events_batch(client: AsyncClient, app: FastAPI) -> None:
-    run = await _make_run(client)
-    step = await _make_step(client, run["id"])
-    events = [
-        {"type": "step_started", "at": T0.isoformat(), "step_id": step["id"], "payload": {"a": 1}},
-        {"type": "log", "payload": {"line": "hi"}},
-    ]
-    response = await client.post(f"/api/v1/runs/{run['id']}/events", json=events)
-    assert response.status_code == HTTPStatus.CREATED
-    assert response.json() == {"accepted": TWO}
-    async with app.state.sessions() as session:
-        rows = (await session.scalars(select(Event).order_by(Event.id))).all()
-    assert [e.type for e in rows] == ["step_started", "log"]
-    assert rows[0].step_id == step["id"]
-    assert rows[1].at is not None
-
-
 async def test_unknown_ids_return_404(client: AsyncClient) -> None:
-    run = await _make_run(client)
-    other = await _make_run(client, workflow_id="wf-2")
-    foreign = await _make_step(client, other["id"])
     assert (await client.get("/api/v1/runs/nope")).status_code == HTTPStatus.NOT_FOUND
     assert (await client.patch("/api/v1/runs/nope", json={})).status_code == HTTPStatus.NOT_FOUND
     step_body = {"stage_id": "s", "kind": "agent"}
     assert (await client.post("/api/v1/runs/nope/steps", json=step_body)).status_code == HTTPStatus.NOT_FOUND
     assert (await client.patch("/api/v1/steps/nope", json={})).status_code == HTTPStatus.NOT_FOUND
-    event = [{"type": "log"}]
-    assert (await client.post("/api/v1/runs/nope/events", json=event)).status_code == HTTPStatus.NOT_FOUND
-    wrong = await client.post(f"/api/v1/runs/{run['id']}/events", json=[{"type": "log", "step_id": foreign["id"]}])
-    assert wrong.status_code == HTTPStatus.NOT_FOUND
 
 
 async def test_null_in_patch_is_ignored_for_required_fields(client: AsyncClient) -> None:

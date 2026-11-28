@@ -30,8 +30,6 @@ log = get_logger(__name__)
 API_PREFIX = "/api/v1"
 LOG_NAME = "output.log"
 TRANSCRIPT_NAME = "transcript.jsonl"
-EVENT_BATCH = 50
-MAX_BUFFERED_EVENTS = 1000
 UPLOAD_CHUNK = 64 * 1024
 SERVER_ERROR = 500
 RETRIES = 1  # one retry after the first failed call
@@ -49,7 +47,7 @@ async def _file_chunks(path: Path) -> AsyncIterator[bytes]:
 
 
 class StepContext:
-    """What a step body sees: log lines, events, artifacts and the final result."""
+    """What a step body sees: log lines, artifacts and the final result."""
 
     def __init__(self, reporter: StepReporter, run_id: str, stage_id: str, attempt: int, log_path: Path) -> None:
         self._reporter = reporter
@@ -59,7 +57,6 @@ class StepContext:
         self.step_id: str | None = None  # None when the API could not create the step
         self.log_path = log_path
         self._log_file = log_path.open("a", encoding="utf-8", newline="\n", buffering=1)
-        self._events: list[dict[str, Any]] = []
         self.result: StepResult | None = None  # set by `finish`; final (with `log_ref`) after the block ends
         self.transcript_ref: str | None = None  # set by `attach_transcript`; kept even if the body raises
         # the usage reported so far (a whole session's, or a cut-short session's messages), recorded if the body
@@ -69,24 +66,6 @@ class StepContext:
     def log(self, line: str) -> None:
         """Append a line to the step's local `output.log`."""
         self._log_file.write(line.rstrip("\n") + "\n")
-
-    async def event(self, type_: str, payload: dict[str, Any] | None = None) -> None:
-        """Buffer an event; a full batch is sent right away, the rest when the step ends."""
-        if self.step_id is None:
-            return  # the API never took the step: nowhere to send events
-        self._events.append({"type": type_, "at": _now().isoformat(), "step_id": self.step_id, "payload": payload})
-        if len(self._events) > MAX_BUFFERED_EVENTS:
-            del self._events[: len(self._events) - MAX_BUFFERED_EVENTS]  # API is down: drop the oldest
-        if len(self._events) % EVENT_BATCH == 0:  # after a failed flush, retry only at the next full batch
-            await self.flush_events()
-
-    async def flush_events(self) -> None:
-        if not self._events or self.step_id is None:
-            return
-        batch, self._events = self._events, []
-        sent = await self._reporter.post_events(self.run_id, batch)
-        if not sent:
-            self._events = batch + self._events  # kept for the final retry
 
     async def attach(self, name: str, path: Path) -> str:
         """Upload `path` as an artifact of this step and return its key (deterministic, even if the upload failed)."""
@@ -199,12 +178,10 @@ class StepReporter:
             ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome", usage=ctx.reported_usage)
         result = ctx.result
         ctx.close_log()
-        await ctx.flush_events()
         log_ref = None
         if ctx.step_id is not None:
             key = step_key(ctx.run_id, ctx.stage_id, ctx.attempt, LOG_NAME)
             log_ref = key if await self.upload(key, ctx.log_path) else None
-            await ctx.flush_events()  # the one retry for events that failed earlier
             await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started)
         ctx.result = result.model_copy(update={"log_ref": log_ref, "transcript_ref": ctx.transcript_ref})
         log.info("step_finished", outcome=result.outcome, log_ref=log_ref, stage_id=ctx.stage_id)
@@ -259,9 +236,6 @@ class StepReporter:
         if transcript_ref is not None:
             body["transcript_ref"] = transcript_ref
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
-
-    async def post_events(self, run_id: str, events: list[dict[str, Any]]) -> bool:
-        return await self._send("post events", "POST", f"/runs/{run_id}/events", json=events) is not None
 
     async def report_usage(self, account: str, usage: ClaudeUsage) -> bool:
         """Record the subscription usage windows a run saw (`PUT /usage/<account>`); False if the API refused."""

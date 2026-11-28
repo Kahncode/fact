@@ -8,7 +8,7 @@ from fact.core.db import database_url
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 
-BEFORE = "d6a2b8c04e17"  # pragma: allowlist secret
+BEFORE = "a4781e504925"  # pragma: allowlist secret
 RULES = "e8b3c5d27f19"  # pragma: allowlist secret
 
 PROJECT = {"id": 1, "name": "fact", "home_repo": "Kahncode/fact", "created_at": "2026-11-28"}

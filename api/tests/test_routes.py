@@ -63,7 +63,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/steps", "POST"): ["test_runs.test_steps_lifecycle_and_order"],
     ("/api/v1/steps/{step_id}", "PATCH"): ["test_runs.test_steps_lifecycle_and_order"],
-    ("/api/v1/runs/{run_id}/events", "POST"): ["test_runs.test_events_batch"],
     ("/api/v1/runs/{run_id}/gates/{gate_id}", "POST"): [
         "test_human.test_gate_steer_and_status",
         "test_human.test_finished_workflow_is_a_conflict",

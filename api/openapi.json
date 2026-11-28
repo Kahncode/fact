@@ -14,67 +14,6 @@
         "title": "ActiveRuns",
         "type": "object"
       },
-      "EventIn": {
-        "properties": {
-          "at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          },
-          "payload": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payload"
-          },
-          "step_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step Id"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type"
-        ],
-        "title": "EventIn",
-        "type": "object"
-      },
-      "EventsAccepted": {
-        "properties": {
-          "accepted": {
-            "title": "Accepted",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "accepted"
-        ],
-        "title": "EventsAccepted",
-        "type": "object"
-      },
       "GateAnswerIn": {
         "properties": {
           "decision": {
@@ -3337,59 +3276,6 @@
           }
         },
         "summary": "Update Run"
-      }
-    },
-    "/api/v1/runs/{run_id}/events": {
-      "post": {
-        "operationId": "add_events_api_v1_runs__run_id__events_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/EventIn"
-                },
-                "title": "Body",
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EventsAccepted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Events"
       }
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
