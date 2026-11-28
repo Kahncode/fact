@@ -21,6 +21,7 @@ from fact.core.activity_contract import (
     WAIT_FOR_CI,
 )
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.sessions import MAX_RESUMES
 from fact.worker.loader import sandbox_runner
@@ -120,10 +121,12 @@ async def test_two_failures_then_green() -> None:
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
 
-async def test_exhausted_checks_need_a_human() -> None:
-    fakes = FakeActivities(test_failures=100)
+async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
+    fakes = FakeActivities(test_failures=100)  # the gate is rejected
     result, _ = await run_standard(fakes, "run-exhausted")
 
+    (gate,) = fakes.gates(RECORD_GATE_OPENED)
+    assert (gate.kind, gate.details["stage"]) == ("needs_human", "checks")
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert result.prs == []
     assert "test" in result.summary
@@ -134,7 +137,18 @@ async def test_exhausted_checks_need_a_human() -> None:
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert finished(fakes) == RunOutcome.NEEDS_HUMAN
     assert fakes.of(TEARDOWN_WORKSPACE) == []  # left on disk, holding its branch and commits
-    assert fakes.gates(RECORD_GATE_OPENED) == []  # no gate: the run-end hold asks the person on the task
+
+
+async def test_a_person_approving_exhausted_checks_sends_them_round_again() -> None:
+    fixes_and_one_more = MAX_FIX_ATTEMPTS + 2  # every check round of the first loop fails, then one fix more
+    fakes = FakeActivities(test_failures=fixes_and_one_more, gate_decisions=[GateDecision.APPROVE])
+    result, _ = await run_standard(fakes, "run-exhausted-again")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [g.kind for g in fakes.gates(RECORD_GATE_OPENED)] == ["needs_human"]
+    fixes = [p for _, _, p in agent_sessions(fakes) if p == "fix_checks"]
+    assert len(fixes) == MAX_FIX_ATTEMPTS + 1  # the second loop's first fix made them green
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
 
 async def test_pr_goes_on_the_branch_the_workspace_checked_out() -> None:

@@ -1,0 +1,43 @@
+"""`Standard`'s stage manifest, derived from its stage attributes: the graph it had when it was written out by hand."""
+
+import ast
+
+from fact.core.enums import StepKind
+from standard_env import WORKFLOWS_DIR, load_standard
+
+AGENT, SHELL, GATE, GITHUB = StepKind.AGENT, StepKind.SHELL, StepKind.GATE, StepKind.GITHUB
+# the `@stages` list `Standard` declared before its stages became attributes (`address_review` is now `address`)
+WRITTEN_OUT = [
+    ("approve_plan", "Approve plan", GATE, None),
+    ("prepare", "Prepare workspace", SHELL, None),
+    ("setup", "Set up workspace", SHELL, None),
+    ("implement", "Implement", AGENT, None),
+    ("checks", "Lint and test", SHELL, "implement"),
+    ("review", "Review", AGENT, None),
+    ("address", "Address review", AGENT, "checks"),
+    ("learn", "Learn", AGENT, None),
+    ("open_pr", "Open PR", GITHUB, None),
+    ("wait_for_ci", "Wait for CI", GITHUB, "fix_ci"),
+    ("fix_ci", "Fix CI", AGENT, "open_pr"),
+    ("classify", "Classify", AGENT, None),
+    ("label_prs", "Label PRs", GITHUB, None),
+    ("sync_base", "Merge base branch", SHELL, None),
+    ("resolve_conflicts", "Resolve conflicts", AGENT, "sync_base"),
+    ("wait_for_review", "Wait for review", GATE, None),
+    ("review_reply", "Reply to review", AGENT, "implement"),
+    ("needs_human", "Ask a person", GATE, None),
+    ("answer", "Read the answer", AGENT, None),
+]
+
+
+def test_standards_manifest_is_derived_from_its_stage_attributes() -> None:
+    manifest = load_standard().Standard.manifest()
+    assert [(s["id"], s["label"], s["kind"], s["loops_to"]) for s in manifest] == WRITTEN_OUT
+
+
+def test_no_stage_id_is_written_twice_in_standard() -> None:
+    tree = ast.parse((WORKFLOWS_DIR / "standard.py").read_text(encoding="utf-8"))
+    strings = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    ids = {i for i, *_ in WRITTEN_OUT}
+    # a stage's id is its attribute's name; what is left are values that share a name, such as the `fix_ci` prompt
+    assert [s for s in ids if strings.count(s) > 1] == []

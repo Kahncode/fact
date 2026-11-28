@@ -1,7 +1,8 @@
 """
 Standard: from a task to a PR, then through review to the merge (`docs/spec/07-reference-workflow.md`).
 
-An optional `approve_plan` gate; prepare and set up the workspace; implement; loop lint and test with fix sessions;
+An optional `approve_plan` gate; implement (the workspace is prepared and set up for it); loop lint and test with fix
+sessions;
 review against the acceptance criteria, `address_review` if it asks for changes; `learn`; open the PR; loop CI with
 `fix_ci` sessions, merging the base only when GitHub says the PR conflicts or is out of date. Once CI is green,
 `classify`: a change set routed `auto_merge` in a project whose `auto_merge` is on is merged by fact, and the run ends
@@ -10,117 +11,74 @@ follows GitHub's review flow (`until_reviewed`): an approval on its head merges 
 `auto_merge` says (a push on the way needs a new approval); a review requesting changes gets a `review_reply` session
 whose replies fact posts, and whose `implement` runs the chain again from implement on the same PR (never classified
 again) while `reply` changes nothing; then the reviewer is asked again. The run ends once every PR is merged or
-closed: it ends `succeeded`, its change set output `merged` if all were merged, else `closed`. A loop out of attempts
-(checks, base sync, CI) ends the run `needs_human`, with no gate. An agent that is blocked with a `question` asks it on
-the task (`FactWorkflow.agent`, `fact.sdk.asking`): a person's answer resumes it, and one who stops it ends the run
-`needs_human`, like an agent blocked without a question; one that errors ends it `failed` (a `learn` session that does
-not pass keeps the earlier PR text). The framework runs the lifecycle around `steps()`: the start and end, task
+closed: it ends `succeeded`, its change set output `merged` if all were merged, else `closed`. Checks out of fixes
+ask a person at the `needs_human` gate (approve tries again, reject ends the run `needs_human`); base sync and CI out
+of attempts end the run `needs_human`, with no gate. An agent that is blocked with a `question` asks it on the task
+(`fact.sdk.asking`): a person's answer resumes it, and one who stops it ends the run `needs_human`, like an agent
+blocked without a question; one that errors ends it `failed`. Every agent step but `learn` is required: one that does
+not pass ends the run (`fact.sdk.steps`); a `learn` that does not pass keeps the earlier PR text. The framework runs the lifecycle around `steps()`: the start and end, task
 reporting, stop, teardown, the run-end notifications and the cost comment (`fact.sdk.lifecycle`).
 """
 
 from temporalio import workflow
-from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.classification import Classification
-    from fact.sdk import FactWorkflow, Stage, stages
+    from fact.sdk import Agent, Checks, Stage, Workflow
     from fact.sdk import workflow as fact_workflow
-    from fact.sdk.asking import ANSWER_STAGE, QUESTION_KIND
-    from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
-    from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
-    from fact.sdk.review import Review, parse_review, review_context
-    from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE, rework_context
+    from fact.sdk.library_stages import change_set_stages
+    from fact.sdk.outcomes import step_ended
+    from fact.sdk.review import Review, review_context
+    from fact.sdk.review_wait import REVIEW_REPLY_STAGE, rework_context
     from fact.sdk.types import (
-        Check,
         GateDecision,
         PRRef,
         ReviewEvent,
         RunOutcome,
         RunResult,
         StepKind,
-        StepOutcome,
-        StepResult,
     )
 
-CHECKS: list[Check] = ["lint", "test"]
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
-APPROVE_PLAN = "approve_plan"  # the plan approval gate's id, kind and stage
 AUTO_MERGE_OFF = "auto-merge is off for this project"
 MERGE_REFUSED = "GitHub refused the merge (such as branch protection requiring an approval, or CI not green)"
 MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
-
-
-def _ended(stage: str, step: StepResult) -> RunResult:
-    """End the run after an agent step that did not pass: `needs_human` if the agent said it was blocked."""
-    outcome = RunOutcome.NEEDS_HUMAN if step.outcome == StepOutcome.NEEDS_HUMAN else RunOutcome.FAILED
-    return RunResult(outcome=outcome, summary=f"{stage} ended {step.outcome}: {step.summary}")
 
 
 def _heads(prs: list[PRRef]) -> dict[tuple[str, int], str]:
     return {(pr.repo, pr.number): pr.head_sha for pr in prs}
 
 
-@stages(
-    [
-        Stage(APPROVE_PLAN, "Approve plan", StepKind.GATE),
-        Stage("prepare", "Prepare workspace", StepKind.SHELL),
-        Stage("setup", "Set up workspace", StepKind.SHELL),
-        Stage("implement", "Implement", StepKind.AGENT),
-        Stage("checks", "Lint and test", StepKind.SHELL, loops_to="implement"),
-        Stage("review", "Review", StepKind.AGENT),
-        Stage("address_review", "Address review", StepKind.AGENT, loops_to="checks"),
-        Stage("learn", "Learn", StepKind.AGENT),
-        Stage("open_pr", "Open PR", StepKind.GITHUB),
-        Stage("wait_for_ci", "Wait for CI", StepKind.GITHUB, loops_to="fix_ci"),
-        Stage("fix_ci", "Fix CI", StepKind.AGENT, loops_to="open_pr"),
-        Stage(CLASSIFY_STAGE, "Classify", StepKind.AGENT),
-        Stage(LABEL_STAGE, "Label PRs", StepKind.GITHUB),
-        Stage(SYNC_STAGE, "Merge base branch", StepKind.SHELL),
-        Stage(RESOLVE_STAGE, "Resolve conflicts", StepKind.AGENT, loops_to=SYNC_STAGE),
-        Stage(REVIEW_STAGE, "Wait for review", StepKind.GATE),
-        Stage(REVIEW_REPLY_STAGE, "Reply to review", StepKind.AGENT, loops_to="implement"),
-        Stage(QUESTION_KIND, "Ask a person", StepKind.GATE),
-        Stage(ANSWER_STAGE, "Read the answer", StepKind.AGENT),
-    ]
-)
 @fact_workflow("standard")
-class Standard(FactWorkflow):
+class Standard(Workflow):
     sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node and Claude Code
+
+    approve_plan = Stage("Approve plan", StepKind.GATE)
+    implement = Agent("Implement")
+    checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
+    review = Agent("Review", answer=Review, pr_text=False)
+    address = Agent("Address review", prompt="address_review", then=checks, pr_text=False)
+    learn = Agent("Learn", required=False)  # one that does not pass leaves the earlier PR text in place
+    ship = change_set_stages(rework=implement)
 
     async def steps(self) -> RunResult | None:
         if self.input.require_plan_approval and (stopped := await self._approve_plan()) is not None:
             return stopped
-        return await self._to_pr()
-
-    async def _to_pr(self) -> RunResult | None:
-        await self.prepare()
-        failed_setup = await self.setup()
-        if failed_setup is not None:
-            summary = f"setup ended {failed_setup.outcome}: {failed_setup.summary}"
-            return RunResult(outcome=RunOutcome.FAILED, summary=summary)
-        done = await self._implemented()
-        if isinstance(done, RunResult):
-            return done
-        implemented, review = done
-        await self._learn()
+        implemented, review = await self._implemented()
+        await self.learn()
         await self.mark_task_done()
-        prs = await self.open_change_set(*self.pr_text(implemented.summary), criteria=review.criteria)
+        prs = await self.open_change_set(*self.pr_text(implemented), criteria=review.criteria)
         return await self._ci_green(prs, review)
 
-    async def _implemented(self, context: str = "") -> tuple[StepResult, Review] | RunResult:
-        """Implement (with `context`), loop the checks, review and address it; the run's end if one of them stops it."""
-        implemented = await self.agent("implement", "implement", context)
-        if implemented.outcome != StepOutcome.PASSED:
-            return _ended("implement", implemented)
-        if (stuck := await self._checks_green()) is not None:
-            return stuck
-        reviewed, review = parse_review(await self.agent("review", "review", pr_text=False))
-        if review is None:
-            return _ended("review", reviewed)
-        if (stuck := await self._address(review)) is not None:
-            return stuck
-        return implemented, review
+    async def _implemented(self, context: str = "") -> tuple[str, Review]:
+        """Implement (with `context`), loop the checks, review and address it; return the summary and the review."""
+        implemented = await self.implement(context)
+        await self.checks()
+        review = (await self.review()).answer
+        if review is not None and review.needs_changes:  # one round in v0; `address` loops the checks again
+            await self.address(review_context(review))
+        return implemented.summary, review or Review()
 
     async def _approve_plan(self) -> RunResult | None:
         """Ask a person to approve the task as planned: None if approved, else the run's end, `stopped`."""
@@ -131,25 +89,18 @@ class Standard(FactWorkflow):
             "path": task.path,
             "acceptance_criteria": task.acceptance_criteria,
         }
-        answer = await self.gate(APPROVE_PLAN, details)
+        answer = await self.gate(self.approve_plan, details)
         if answer.decision == GateDecision.APPROVE:
             return None
         text = f"plan rejected: {answer.note}" if answer.note else "plan rejected"
         return RunResult(outcome=RunOutcome.STOPPED, summary=text)
 
-    async def _checks_green(self) -> RunResult | None:
-        """Loop the checks with fix sessions; None once they are green, else the run's end, `needs_human`."""
-        checks = await self.until_green(CHECKS, fix_prompt="fix_checks", max_attempts=MAX_FIX_ATTEMPTS)
-        if checks == StepOutcome.PASSED:
-            return None
-        failed = ", ".join(c.name for c in self.check_results if c.outcome != StepOutcome.PASSED)
-        return self._stuck(f"checks still failing after {MAX_FIX_ATTEMPTS} fix sessions: {failed}")
-
     async def _synced(self) -> RunResult | None:
         """Merge the base branch; once an agent resolved conflicts, loop the checks again. None when all is well."""
-        synced = await self.sync_with_base(RESOLVE_STAGE)
+        synced = await self.sync_with_base()
         if synced == "resolved":
-            return await self._checks_green()
+            await self.checks()
+            return None
         if synced != "needs_human":
             return None
         return self._stuck("conflicts with the base branch still unresolved after the resolve sessions")
@@ -234,13 +185,11 @@ class Standard(FactWorkflow):
         """Reply to a review requesting changes, rework the change if the session says so, and ask for a review."""
         reply = await self.review_reply(event)
         if reply.answer is None:
-            return _ended(REVIEW_REPLY_STAGE, reply.step)
+            return step_ended(REVIEW_REPLY_STAGE, reply.step)
         if reply.decision == "implement":
-            done = await self._implemented(rework_context(event, reply))
-            if isinstance(done, RunResult):
-                return done
-            await self._learn()
-            await self.push_change_set(criteria=done[1].criteria)
+            _, review = await self._implemented(rework_context(event, reply))
+            await self.learn()
+            await self.push_change_set(criteria=review.criteria)
             if (stuck := await self._ci_loop(self.prs)) is not None:
                 return stuck
         await self.request_review(event.pr, [event.reviewer])
@@ -249,22 +198,3 @@ class Standard(FactWorkflow):
     def _stuck(self, summary: str) -> RunResult:
         """End the run `needs_human` on a loop out of attempts; the run-end hold says why on the task."""
         return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary=summary)
-
-    async def _address(self, review: Review) -> RunResult | None:
-        """One round in v0: if the review asks for changes, address them and loop the checks; None when all is well."""
-        if not review.needs_changes:
-            return None
-        addressed = await self.agent("address_review", "address_review", review_context(review), pr_text=False)
-        if addressed.outcome != StepOutcome.PASSED:
-            return _ended("address_review", addressed)
-        return await self._checks_green()
-
-    async def _learn(self) -> None:
-        """Update the context and write the PR text; a session that does not pass leaves the earlier text in place."""
-        try:
-            learned = await self.agent("learn", "learn")
-        except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
-            workflow.logger.warning("learn failed: %s; opening the PR with the earlier text", exc.cause or exc)
-            return
-        if learned.outcome != StepOutcome.PASSED:
-            workflow.logger.warning("learn ended %s; opening the PR with the earlier text", learned.outcome)

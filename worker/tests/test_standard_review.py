@@ -1,4 +1,4 @@
-"""The review stage of `Standard`: findings go to `address_review`, an invalid answer fails the run."""
+"""The review stage of `Standard`: findings go to `address`, an invalid answer fails the run."""
 
 import pytest
 from fact.core.activity_contract import AGENT_STEP, OPEN_CHANGE_SET
@@ -29,7 +29,7 @@ async def test_review_findings_are_addressed_then_checked(criteria: list, findin
     assert agent_sessions(fakes) == [
         ("implement", 1, "implement"),
         ("review", 1, "review"),
-        ("address_review", 1, "address_review"),
+        ("address", 1, "address_review"),
         ("learn", 1, "learn"),
         ("classify", 1, "classify"),
     ]
@@ -38,7 +38,7 @@ async def test_review_findings_are_addressed_then_checked(criteria: list, findin
     assert all(c["text"] in address.context for c in criteria if not c["met"])
     assert [(s.attempt, s.check) for s in checks(fakes)] == [(1, "lint"), (2, "test"), (3, "lint"), (4, "test")]
     (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
-    assert pr_spec.title == LEARNED["title"]  # neither review nor address_review rewrites the PR text
+    assert pr_spec.title == LEARNED["title"]  # neither review nor address rewrites the PR text
     assert [c.text for c in pr_spec.criteria] == [c["text"] for c in criteria]
 
 
@@ -64,7 +64,7 @@ async def test_blocked_address_review_needs_a_human() -> None:
     result, _ = await run_standard(fakes, "run-address-blocked")
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
-    assert "address_review ended needs_human" in result.summary
+    assert "address ended needs_human" in result.summary
     assert fakes.of(OPEN_CHANGE_SET) == []
 
 

@@ -1,5 +1,5 @@
 """
-The run lifecycle, as a mixin of `FactWorkflow`: the framework runs it around the project's `steps()`.
+The run lifecycle, a component of the run: the framework runs it around the project's `steps()`.
 
 The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temporal run method, which calls
 `run_lifecycle`: record the start (with the worker version the run is pinned to) and report it to the task, run
@@ -7,6 +7,7 @@ The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temp
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
   `succeeded`, or `nothing_to_do` when no step recorded an output;
+- a step ends the run (`RunEnded`: a required step that did not pass, a loop a person ended): its outcome;
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (`fact stop`): `stop` (`fact.sdk.stop`).
 
@@ -15,12 +16,12 @@ workspace down when the run succeeded and every output is pushed (any other end 
 posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
-`LifecycleSteps` uses the workflow's `_input`, `prs`, `merged_by_fact`, `stop_requested`, `stop`, `report_end`,
-`notify`, `notify_prs_ready`, `post_cost_comment`, `_teardown` and `_record`.
+`LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`,
+`tasks.report_end`, `human` (notifications), `pull_requests.post_cost_comment`, `teardown` and `record`, and the
+workflow's `steps`.
 """
 
 import asyncio
-from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import FailureError
@@ -37,9 +38,8 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import ChangeSetState, NotificationKind, RunOutcome
     from fact.core.types import CHANGE_SET_KEY, RunInput, RunOutput, RunResult
-
-if TYPE_CHECKING:
-    from fact.sdk.base import FactWorkflow
+    from fact.sdk.component import Component
+    from fact.sdk.outcomes import RunEnded
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
@@ -57,65 +57,67 @@ CHANGE_SET_EVENTS: dict[str, TaskEvent] = {
 }
 
 
-class LifecycleSteps:
-    def __init__(self) -> None:
-        super().__init__()
-        self.outputs: dict[str, RunOutput] = {}  # what the run produced, by key, as its steps last recorded it
-
-    async def steps(self) -> RunResult | None:
-        """Run the project's graph: return None once done, or a `RunResult` to end the run another way."""
-        raise NotImplementedError
-
-    async def run_lifecycle(self: FactWorkflow, run_input: RunInput) -> RunResult:
+class LifecycleSteps(Component):
+    async def run_lifecycle(self, run_input: RunInput) -> RunResult:
         """
         Run the lifecycle steps around `steps()` (module docstring) and return how the run ended.
 
         Any exception but a Temporal failure or a cancellation is a bug in workflow code: it fails the workflow task,
         which Temporal retries once the code is fixed, so the run is not recorded as finished.
         """
-        self._input = run_input
+        run = self.run
+        run.start(run_input)
         version = workflow.info().get_current_deployment_version()  # from the workflow task: replay-safe
         started = RunStartedInput(run_id=run_input.run_id, worker_version=version.build_id if version else None)
         try:
-            await self._record(RECORD_RUN_STARTED, started)
-            await self.report_task("run_started")
-            ended = await self.steps()
+            await run.record(RECORD_RUN_STARTED, started)
+            await run.tasks.report("run_started")
+            ended = await self._steps()
         except (FailureError, asyncio.CancelledError) as exc:  # a cancelled activity may raise either
-            if self.stop_requested():
-                return await self.stop()
+            if run.stop_requested():
+                return await run.stops.stop()
             if isinstance(exc, FailureError):
                 await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=_failure(exc))))
             raise
         result = self._result(ended)
-        if self.stop_requested() and not self._done(result):
-            return await self.stop()  # stopped as it ended: free the branch for the restart
+        if run.stop_requested() and not self._done(result):
+            return await run.stops.stop()  # stopped as it ended: free the branch for the restart
         return await self.end_run(result)
 
-    async def end_run(self: FactWorkflow, result: RunResult, detail: str | None = None) -> RunResult:
+    async def _steps(self) -> RunResult | None:
+        """Run the project's `steps()`; a step that ends the run (`RunEnded`) gives its end."""
+        try:
+            return await self.run.workflow.steps()
+        except RunEnded as end:
+            return end.result
+
+    async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
         """Record the end, report it to the task (`detail`, else the summary), notify, tear down, post the cost."""
-        self._stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
-        await self._record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=self.input.run_id, outcome=result.outcome))
+        run = self.run
+        run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
+        await run.record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome))
         if (event := self._end_event(result)) is not None:
-            await self.report_end(event, result.summary if detail is None else detail)
+            await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
         if self._done(result):
-            await self._teardown()
-        await self.post_cost_comment(self.prs)
+            await run.teardown()
+        await run.pull_requests.post_cost_comment(run.prs)
         return result
 
-    async def record_output(self: FactWorkflow, output: RunOutput) -> None:
+    async def record_output(self, output: RunOutput) -> None:
         """Record what the run produced, or how it changed (by `output.key`); unchanged, nothing is sent."""
-        if self.outputs.get(output.key) == output:
+        outputs = self.run.outputs
+        if outputs.get(output.key) == output:
             return
-        self.outputs[output.key] = output
-        await self._record(RECORD_OUTPUT, RecordOutputInput(run_id=self.input.run_id, output=output))
+        outputs[output.key] = output
+        await self.run.record(RECORD_OUTPUT, RecordOutputInput(run_id=self.run.input.run_id, output=output))
 
     def change_set_state(self) -> str | None:
         """Return the state of the run's change set (`ChangeSetState`), or None before one is opened."""
-        change_set = self.outputs.get(CHANGE_SET_KEY)
+        change_set = self.run.outputs.get(CHANGE_SET_KEY)
         return change_set.state if change_set is not None else None
 
-    async def notify_run_end(self: FactWorkflow, result: RunResult) -> None:
+    async def notify_run_end(self, result: RunResult) -> None:
         """
         Notify how the run ended: `prs_ready` with its change set open, `run_failed` if it failed or needs a person.
 
@@ -123,31 +125,32 @@ class LifecycleSteps:
         A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing.
         """
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
-        if state == ChangeSetState.MERGED and self.merged_by_fact:
+        human = self.run.human
+        if state == ChangeSetState.MERGED and self.run.merged_by_fact:
             return
         if state == ChangeSetState.OPEN:
-            await self.notify_prs_ready(result.prs, result.summary)
+            await human.notify_prs_ready(result.prs, result.summary)
             return
         kind = NotificationKind.RUN_FAILED if result.outcome in BAD_ENDS else NotificationKind.RUN_FINISHED
         ended = f"{result.outcome}, change set {state}" if state else result.outcome
         link = result.prs[0].url if result.prs else None
-        await self.notify(kind, f"{self.input.task.key} ended {ended}", result.summary, link)
+        await human.notify(kind, f"{self.run.input.task.key} ended {ended}", result.summary, link)
 
-    def _result(self: FactWorkflow, ended: RunResult | None) -> RunResult:
+    def _result(self, ended: RunResult | None) -> RunResult:
         """Return the run's end with its outputs and PRs: `succeeded` unless the project said otherwise, if it made any."""
-        outputs = list(self.outputs.values())
+        outputs = list(self.run.outputs.values())
         outcome = RunOutcome.SUCCEEDED if ended is None else ended.outcome
         if outcome == RunOutcome.SUCCEEDED and not outputs:
             outcome = RunOutcome.NOTHING_TO_DO
         summary = ended.summary if ended is not None and ended.summary else ", ".join(o.url for o in outputs if o.url)
-        return RunResult(outcome=outcome, prs=list(self.prs), summary=summary, outputs=outputs)
+        return RunResult(outcome=outcome, prs=list(self.run.prs), summary=summary, outputs=outputs)
 
     @staticmethod
     def _done(result: RunResult) -> bool:
         """Say whether the run did its work and every output is pushed: then nothing is left on the workspace."""
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
 
-    def _end_event(self: FactWorkflow, result: RunResult) -> TaskEvent | None:
+    def _end_event(self, result: RunResult) -> TaskEvent | None:
         if result.outcome == RunOutcome.SUCCEEDED:
             return CHANGE_SET_EVENTS.get(self.change_set_state() or "")
         return END_EVENTS.get(result.outcome)

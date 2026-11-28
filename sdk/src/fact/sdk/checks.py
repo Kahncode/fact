@@ -1,0 +1,149 @@
+"""
+The `Checks` step type: run the checks in every repository, fix what fails, and ask a person once out of fixes.
+
+```python
+class Standard(Workflow):
+    implement = Agent("Implement", prompt="implement")
+    checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=3)
+```
+
+A call runs the loop from its three slots, each replaceable by passing a callable of the same shape:
+
+- `run` (`run_checks`): run every check in every repository; return the failures. The checks' results are kept for
+  the PR description.
+- `fix` (`fix_with_agent`): one fresh session at the `fix` agent's stage, with prompt `fix_prompt` and the failures
+  as its context; it returns whether the session passed. Fixes never write the PR text.
+- `on_exhausted` (`ask_a_person`): once `max_fixes` fixes are spent (or a fix did not pass), the `needs_human` gate:
+  approve sends the loop round again (its note goes to the next fix session), reject ends the run `needs_human`.
+  The slot returns the instructions to loop again with, or None to end the run.
+"""
+
+from collections.abc import Awaitable, Callable, Sequence
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
+
+from temporalio import workflow
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import SHELL_STEP, Check, CheckResult, ShellStepInput
+    from fact.core.enums import StepKind, StepOutcome
+    from fact.core.gates import GateDecision
+    from fact.core.types import StepResult, WorkspaceHandle
+    from fact.sdk.asking import QUESTION_KIND
+    from fact.sdk.failures import failure_context
+    from fact.sdk.outcomes import needs_human
+    from fact.sdk.step_defaults import resolve, timeout_s
+    from fact.sdk.steps import Agent, Step
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
+SHELL_SLACK_S = 60  # on top of the check's own timeout, for reporting the step
+Failure = tuple[CheckResult, StepResult]
+RunSlot = Callable[["Checks", "Run"], Awaitable[list[Failure]]]
+FixSlot = Callable[["Checks", "Run", str], Awaitable[bool]]
+ExhaustedSlot = Callable[["Checks", "Run", list[Failure]], Awaitable[str | None]]
+
+
+async def shell_step(run: Run, handle: WorkspaceHandle, stage_id: str, repo: str, check: Check) -> StepResult:
+    """Run one check (or `setup`) in one repository of the workspace, as a step of `stage_id`."""
+    limit_s = timeout_s(resolve(run.input.step_defaults).shell)
+    spec = ShellStepInput(
+        run_id=run.input.run_id,
+        stage_id=stage_id,
+        attempt=run.next_attempt(stage_id),
+        handle=handle,
+        repo=repo,
+        check=check,
+        timeout_s=limit_s,
+    )
+    duration = timedelta(seconds=limit_s + SHELL_SLACK_S)
+    result = await run.activity(SHELL_STEP, spec, StepResult, max_duration=duration)
+    run.human.note_outcome(stage_id, spec.attempt, result.outcome)
+    return result
+
+
+async def run_checks(checks: Checks, run: Run) -> list[Failure]:
+    """Run every check in every repository (the default `run` slot); the run keeps the results for the PR."""
+    handle = await run.workspace()
+    results: list[Failure] = []
+    repos = list(handle.repos)
+    for repo in repos:
+        for check in checks.checks:
+            step = await shell_step(run, handle, checks.id, repo, check)
+            name = check if len(repos) == 1 else f"{check} ({repo})"
+            results.append((CheckResult(name=name, outcome=step.outcome, summary=step.summary), step))
+    run.check_results = [r for r, _ in results]
+    return [(r, s) for r, s in results if r.outcome != StepOutcome.PASSED]
+
+
+async def fix_with_agent(checks: Checks, run: Run, context: str) -> bool:
+    """Run a fresh session at the `fix` agent's stage with `fix_prompt` (the default `fix` slot); True if it passed."""
+    if not isinstance(checks.fix, Agent):
+        return False
+    fixed = await checks.fix.session(run, context, prompt=checks.fix_prompt, pr_text=False, required=False)
+    return fixed.passed  # an errored or over-budget session: another round would only spend more
+
+
+async def ask_a_person(checks: Checks, run: Run, failures: list[Failure]) -> str | None:
+    """Ask at the `needs_human` gate (the default `on_exhausted` slot): approve loops again with its note, reject ends."""
+    failing = ", ".join(c.name for c, _ in failures)
+    stuck = f"{checks.id} still failing after {checks.max_fixes} fix sessions: {failing}"
+    details = {"summary": f"{stuck}. Approve to try again, reject to end the run.", "stage": checks.id}
+    answer = await run.human.gate(QUESTION_KIND, details)
+    if answer.decision != GateDecision.APPROVE:
+        return None
+    return answer.note or ""
+
+
+class Checks(Step):
+    """Lint, test or any other `.fact/repo.yaml` check, looped with fix sessions; it loops back to its `fix` stage."""
+
+    needs_workspace = True
+
+    def __init__(  # noqa: PLR0913 - the step's options and its slots, each a keyword
+        self,
+        label: str,
+        checks: Sequence[Check],
+        *,
+        fix: Agent[Any] | FixSlot | None = None,
+        max_fixes: int = 3,
+        fix_prompt: str = "fix_checks",
+        run: RunSlot | None = None,
+        on_exhausted: ExhaustedSlot | None = None,
+    ) -> None:
+        super().__init__(label, StepKind.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
+        self.checks = tuple(checks)
+        self.fix = fix
+        self.max_fixes = max_fixes
+        self.fix_prompt = fix_prompt
+        self.run_slot: RunSlot = run or run_checks
+        self.fix_slot: FixSlot = fix if fix is not None and not isinstance(fix, Agent) else fix_with_agent
+        self.exhausted_slot: ExhaustedSlot = on_exhausted or ask_a_person
+
+    async def run_on(self, run: Run) -> list[CheckResult]:
+        """Loop until every check passes, and return their results; a person who ends the loop ends the run."""
+        instructions: str | None = ""
+        while True:
+            failures = await self._until_green(run, instructions or "")
+            if not failures:
+                return list(run.check_results)
+            instructions = await self.exhausted_slot(self, run, failures)
+            if instructions is None:
+                failing = ", ".join(c.name for c, _ in failures)
+                stuck = f"{self.id} still failing after {self.max_fixes} fix sessions: {failing}"
+                raise needs_human(stuck)
+
+    async def _until_green(self, run: Run, instructions: str) -> list[Failure]:
+        """Run the checks, fixing up to `max_fixes` times; return the failures left (none once green)."""
+        failures: list[Failure] = []
+        for fixes in range(self.max_fixes + 1):
+            failures = await self.run_slot(self, run)
+            if not failures or fixes == self.max_fixes:
+                break
+            context = failure_context(failures)
+            if instructions:
+                context = f"{context}\n\n## A person asked to try again\n\n{instructions}"
+            if not await self.fix_slot(self, run, context):
+                break
+        return failures

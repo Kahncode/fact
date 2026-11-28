@@ -139,7 +139,7 @@ def handle(tmp_path: Path, run_id: str) -> WorkspaceHandle:
     return WorkspaceHandle(run_id=run_id, root=str(root), task_queue="sandbox", repos={HOME: str(root / "widget")})
 
 
-# the run's project routing, as `FactWorkflow.agent` passes it
+# the run's project routing, as `AgentSteps.session` passes it
 ROUTING = RoutingConfig(
     default=Route(harness="fake", model="sonnet"), rules={"complex.implement": RouteOverride(model="opus")}
 )

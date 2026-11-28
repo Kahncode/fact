@@ -1,16 +1,16 @@
 """
-Agent sessions as a mixin of `FactWorkflow`: run a session, resume it when that may help, wait out usage limits.
+Agent sessions, a component of the run: run a session, resume it when that may help, wait out usage limits.
 
 When to resume is decided in `fact.sdk.sessions`. A session the usage limit refused (`rate_limited`) sleeps on a
 durable timer until its `resume_at`, however far away (a full weekly window means days), with the run marked
 `waiting` and the `status` query saying `usage limit until <time>`; then the same session is resumed.
 
-`AgentSteps` uses the workflow's `input`, `handle`, `next_attempt`, `with_steering`, `note_*`, `ask_person`, `_record`,
-`_activity`, `_remember_pr_text` and `_remember_assumptions`.
+The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
+`input`, `workspace`, `next_attempt`, `human` (steering, notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
+`activity` and `pull_requests.remember`.
 """
 
 from datetime import UTC, timedelta
-from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -26,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
+    from fact.sdk.component import Component
     from fact.sdk.sessions import (
         INTERRUPTED,
         LIMIT_PAUSED,
@@ -41,18 +42,15 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.sdk.step_defaults import resolve, timeout_s
 
-if TYPE_CHECKING:
-    from fact.sdk.base import FactWorkflow
-
 
 def _limit_exhausted(result: StepResult) -> StepResult:
     summary = f"the usage limit stopped the session {MAX_LIMIT_PAUSES + 1} times: {result.summary}"
     return result.model_copy(update={"outcome": StepOutcome.NEEDS_HUMAN, "summary": summary})
 
 
-class AgentSteps:
-    async def agent(
-        self: FactWorkflow, stage_id: str, prompt: str, context: str = "", *, pr_text: bool = True, ask: bool = True
+class AgentSteps(Component):
+    async def session(
+        self, stage_id: str, prompt: str, context: str = "", *, pr_text: bool = True, ask: bool = True
     ) -> StepResult:
         """
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
@@ -69,7 +67,7 @@ class AgentSteps:
         """
         result = await self._resumed(stage_id, prompt, context, None)
         while ask and (question := question_of(result)) is not None:
-            answered = await self.ask_person(stage_id, question)
+            answered = await self.run.asking.ask_person(stage_id, question)
             if answered.answer.decision != GateDecision.APPROVE:
                 result = stopped_by(result, question, answered)
                 break
@@ -78,12 +76,10 @@ class AgentSteps:
             again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
             result = await self._resumed(stage_id, prompt, again, session)
         if result.outcome == StepOutcome.PASSED:
-            self._remember_assumptions(result)
-            if pr_text:
-                self._remember_pr_text(result)
+            self.run.pull_requests.remember(result, pr_text=pr_text)
         return result
 
-    async def _resumed(self: FactWorkflow, stage_id: str, prompt: str, context: str, resume: str | None) -> StepResult:
+    async def _resumed(self, stage_id: str, prompt: str, context: str, resume: str | None) -> StepResult:
         """Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result."""
         first_context = context
         resumes = pauses = errors = 0
@@ -120,35 +116,34 @@ class AgentSteps:
             await workflow.sleep(RESUME_DELAY)
             resume, context = result.session_id, f"you reported a temporary problem: {reason}"
 
-    async def wait_out_limit(self: FactWorkflow, stage_id: str, result: StepResult) -> str | None:
+    async def wait_out_limit(self, stage_id: str, result: StepResult) -> str | None:
         """Sleep until a `rate_limited` step's `resume_at`, the run marked waiting; return the session to resume."""
         resume_at = limit_resume_at(result, workflow.now()).astimezone(UTC)
         reason = f"usage limit until {resume_at:%Y-%m-%d %H:%M} UTC"
         workflow.logger.info("%s: %s", stage_id, reason)
-        self.note_waiting(reason)
-        run_id = self.input.run_id
-        await self._record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=True, reason=reason))
+        self.run.human.note_waiting(reason)
+        run_id = self.run.input.run_id
+        await self.run.record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=True, reason=reason))
         try:
-            self.raise_if_stopped()  # a stop that cancelled the record above is not delivered again
+            self.run.raise_if_stopped()  # a stop that cancelled the record above is not delivered again
             await workflow.sleep(max(resume_at - workflow.now(), timedelta(0)))
         finally:
-            self.note_waiting(None)
-        await self._record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=False, reason=reason))
+            self.run.human.note_waiting(None)
+        await self.run.record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=False, reason=reason))
         return limit_session(result)
 
-    async def _agent_session(
-        self: FactWorkflow, stage_id: str, prompt: str, context: str, resume: str | None
-    ) -> StepResult:
-        run = self.input
+    async def _agent_session(self, stage_id: str, prompt: str, context: str, resume: str | None) -> StepResult:
+        run = self.run.input
+        handle = await self.run.workspace()
         limits = resolve(run.step_defaults).agent
         spec = AgentStepInput(
             run_id=run.run_id,
             stage_id=stage_id,
-            attempt=self.next_attempt(stage_id),
-            handle=self.handle,
+            attempt=self.run.next_attempt(stage_id),
+            handle=handle,
             task=run.task,
             prompt_name=prompt.removesuffix(".md"),
-            context=self.with_steering(context),
+            context=self.run.human.with_steering(context),
             complexity=run.complexity,
             routing=run.routing,
             max_turns=limits.max_turns,
@@ -158,7 +153,7 @@ class AgentSteps:
             handoff_ref=run.handoff_ref,
         )
         duration = timedelta(seconds=timeout_s(limits))
-        result = await self._activity(AGENT_STEP, spec, StepResult, max_duration=duration)
-        self.note_outcome(stage_id, spec.attempt, result.outcome)
-        self.note_agent_step(stage_id, spec.attempt, result)
+        result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
+        self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
+        self.run.stops.note_agent_step(stage_id, spec.attempt, result)
         return result

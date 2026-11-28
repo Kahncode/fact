@@ -1,20 +1,21 @@
-"""Small workflows on `FactWorkflow`, to test the lifecycle the framework runs around `steps()`."""
+"""Small workflows on `Workflow`, to test the lifecycle the framework runs around `steps()`."""
 
-from fact.sdk import FactWorkflow, workflow
+from fact.sdk import Agent, Workflow, workflow
 
 
 @workflow("opens_then_fails")
-class OpensThenFails(FactWorkflow):
+class OpensThenFails(Workflow):
     """Opens a change set, then runs an agent step whose activity fails: a Temporal failure escapes `steps()`."""
 
+    implement = Agent("Implement")
+
     async def steps(self) -> None:
-        await self.prepare()
         await self.open_change_set("feat: widget", "Adds the widget.")
-        await self.agent("implement", "implement")
+        await self.implement()
 
 
 @workflow("idle")
-class Idle(FactWorkflow):
+class Idle(Workflow):
     """Finds nothing to do."""
 
     async def steps(self) -> None:
@@ -22,7 +23,7 @@ class Idle(FactWorkflow):
 
 
 @workflow("two_gates")
-class TwoGates(FactWorkflow):
+class TwoGates(Workflow):
     """Opens two gates at the same stage, one after the other."""
 
     async def steps(self) -> None:
