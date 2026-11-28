@@ -2,8 +2,8 @@
 
 from datetime import datetime, timedelta
 
-from fact.core.activity_contract import AGENT_STEP, OPEN_CHANGE_SET, RECORD_RUN_WAITING
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.activity_contract import AGENT_STEP, NOTIFY, OPEN_CHANGE_SET, RECORD_RUN_WAITING
+from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
 from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.types import RunResult, StepResult
 from fact.sdk.sessions import LIMIT_PAUSED, MAX_LIMIT_PAUSES
@@ -64,6 +64,8 @@ async def test_limited_session_sleeps_until_the_reset_and_resumes_it() -> None:
     assert (resumed.attempt, resumed.resume_session_id, resumed.context) == (2, "s-1", LIMIT_PAUSED)
     waits = [(w.waiting, w.reason) for w in fakes.of(RECORD_RUN_WAITING)]
     assert waits == [(True, status.waiting), (False, status.waiting)]
+    (paused,) = [n for n in fakes.of(NOTIFY) if n.kind == NotificationKind.USAGE_WAIT]
+    assert f"waiting for Claude usage limit until {resume_at:%Y-%m-%d %H:%M} UTC" in paused.title
     assert after.waiting is None
     assert [o.outcome for o in after.outcomes if o.stage_id == "implement"] == [
         StepOutcome.RATE_LIMITED,

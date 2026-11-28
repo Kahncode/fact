@@ -255,6 +255,7 @@ async def notify_refused(http: httpx.AsyncClient, api_url: str, refused: list[Re
         key = _refusal_key(item)
         body = {
             "kind": NotificationKind.ERROR.value,
+            "project": item.project,
             "title": f"Project {item.project}: the worker refused its version"[:300],
             "body": item.error,
             "dedupe_key": key,

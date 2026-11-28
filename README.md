@@ -71,7 +71,7 @@ A run whose worker version no worker runs anymore never handles a stop. `fact st
 
 A project can require you to approve each task's plan before work starts: set `require_plan_approval` in its `.fact/project.yaml` (default true), or in a task's front matter to override it. The run then waits at an `approve_plan` gate; rejecting it ends the run `stopped`. fact's own project turns this off, since labelling an issue `fact:ready` already approves it.
 
-To see what needs you, check your inbox. A run notifies you when it waits at a gate, when its PRs are ready for review, and when it fails or gives up:
+To see what needs you, check your inbox. A run notifies you when it waits at a gate, when its PRs are ready for review, when it fails or gives up, when it ends with nothing to do (a warning), and when it pauses on the Claude usage limit. A run you started yourself also tells you when it finishes; a run the scheduler started does not, when it ended well:
 
 ```
 uv run fact inbox

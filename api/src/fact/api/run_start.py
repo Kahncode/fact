@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.enums import RunOutcome, RunStatus
+from fact.core.enums import RunOutcome, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -161,7 +161,13 @@ def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
     return assign(found.config.experiments, run_id)
 
 
-def run_input(found: FoundTask, run_id: str, run_url: str = "", handoff_ref: str | None = None) -> RunInput:
+def run_input(
+    found: FoundTask,
+    run_id: str,
+    run_url: str = "",
+    handoff_ref: str | None = None,
+    started_by: StartedBy = StartedBy.PERSON,
+) -> RunInput:
     task = found.check.task
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch_name(task.key), role=r.role)
@@ -185,6 +191,7 @@ def run_input(found: FoundTask, run_id: str, run_url: str = "", handoff_ref: str
         merge_method=found.config.merge_method,
         review_spec_ambiguous=found.config.classify.review_spec_ambiguous,
         experiments=run_experiments(found, run_id),
+        started_by=started_by,
     )
 
 

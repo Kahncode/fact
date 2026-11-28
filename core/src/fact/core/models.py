@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.db import Base
-from fact.core.enums import RunStatus, RunTrigger, StepStatus
+from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -82,6 +82,8 @@ class Run(Base):
     outcome: Mapped[str | None] = mapped_column(String(20))
     complexity: Mapped[str | None] = mapped_column(String(50))
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
+    # `person` or `scheduler` (`StartedBy`): only a person's run notifies `run_finished`
+    started_by: Mapped[str] = mapped_column(String(20), default=StartedBy.PERSON, server_default=StartedBy.PERSON.value)
     worker_version: Mapped[str | None] = mapped_column(String(64))  # the build id: `<factory SHA[:12]>+<config>`
     home_sha: Mapped[str | None] = mapped_column(String(64))
     fact_version: Mapped[str | None] = mapped_column(String(32))  # `fact.core.version.VERSION` of its worker
@@ -206,13 +208,21 @@ class Step(Base):
 
 
 class Notification(Base):
-    """Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly."""
+    """
+    Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly.
+
+    Addressed to a project (`project_id`: its run's, else the one it is about); None only when it is about none.
+    """
 
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
+    severity: Mapped[str] = mapped_column(
+        String(10), default=NotificationSeverity.INFO, server_default=NotificationSeverity.INFO.value
+    )
     title: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text, default="")
     link: Mapped[str | None] = mapped_column(Text)

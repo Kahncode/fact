@@ -7,7 +7,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 
 from typing import Any, Literal, get_args
 
-from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StepOutcome
+from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -182,6 +182,7 @@ class RunInput(_Model):
     merge_method: MergeMethod = "squash"  # the project's `merge_method`
     review_spec_ambiguous: bool = True  # the project's `classify.review_spec_ambiguous`
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
+    started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
 
 
 class RunOutput(_Model):
