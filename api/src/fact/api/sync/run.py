@@ -1,6 +1,9 @@
 """
 One sync pass: the files sources, the changes phase of every task repository, the relations phase, then the actions.
 
+`sync_and_start` is what `python -m fact.api.sync` runs: the pass, then `start_next` for every pool (`start_all`),
+the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
+
 The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
 rows). Each step's failure is logged and the pass goes on with the next one.
@@ -12,6 +15,7 @@ from datetime import timedelta
 import httpx
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
+from fact.api.scheduler import start_all
 from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
@@ -23,6 +27,7 @@ from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.datastructures import State
 
 log = get_logger(__name__)
 
@@ -34,6 +39,7 @@ class SyncReport:
     closed_parents: list[str] = field(default_factory=list)
     held: list[str] = field(default_factory=list)
     finished: bool = True  # False: the time box cut it
+    started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
 
 
 async def _changes(ctx: SyncContext, report: SyncReport) -> None:
@@ -86,4 +92,11 @@ async def sync_pass(
             await _github(ctx, report, max_age)
         await refresh(session)
         await session.commit()
+    return report
+
+
+async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline) -> SyncReport:
+    """Run one pass, then `start_next` for every pool; `state` carries what a start needs (as `app.state` does)."""
+    report = await sync_pass(state.settings, state.sessions, app, deadline)
+    report.started = [run.workflow_id for result in await start_all(state) for run in result.started]
     return report

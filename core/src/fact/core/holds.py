@@ -2,7 +2,7 @@
 A task held for a person: the `fact:needs-human` label, and the words that say why and how to release it.
 
 An issue the scheduler will not start for a reason only a person can lift carries `fact:needs-human` (kept with
-`fact:ready`). Run ends that hold the task add it (`fact.core.tasks.events`), and so does the scheduler's tick when a
+`fact:ready`). Run ends that hold the task add it (`fact.core.tasks.events`), and so does the run end at which a
 task reaches `concurrency.max_failed_runs` failed runs in a row (`fact.api.failure_cap`); each also sends one
 `task_held` notification. A person releases it by removing the label, or with `fact run`, which removes it first.
 

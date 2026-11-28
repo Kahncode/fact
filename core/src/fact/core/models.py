@@ -128,6 +128,7 @@ class MirroredTask(Base):
     blockers: Mapped[list[str]] = mapped_column(JSON, default=list)  # blocked-by links
     depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines (file: its deps)
     effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
+    depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # dependency depth (file tasks)
     waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
     updated_at: Mapped[datetime | None] = _ts()  # the tracker's
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
@@ -239,10 +240,25 @@ class UsageWindow(Base):
 
 
 class SchedulerSwitch(Base):
-    """Dev only: whether the API's loop ticks (`fact scheduler on|off`); one row (`id` 1), none means on."""
+    """Dev only: whether `start_next` starts new work (`fact scheduler on|off`); one row (`id` 1), none means on."""
 
     __tablename__ = "scheduler_switch"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     on: Mapped[bool] = mapped_column(Boolean)
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
+class PoolLock(Base):
+    """
+    The lease that serializes `start_next` for one runner pool (`fact.api.pool_lock`): a row while a call holds it.
+
+    `again` asks the holder to run once more before it lets go: a call that found the pool held set it.
+    """
+
+    __tablename__ = "pool_locks"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    holder: Mapped[str] = mapped_column(String(32))
+    expires_at: Mapped[datetime] = _ts(nullable=False)  # a holder that died lets go here
+    again: Mapped[bool] = mapped_column(Boolean, default=False)

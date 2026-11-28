@@ -14,6 +14,7 @@ from fact.api.deps import get_session
 from fact.api.failure_cap import held_key
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
+from fact.api.scheduler import run_ended
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import temporal_client
 from fact.core.activity_contract import ReportStatusInput
@@ -34,7 +35,7 @@ from fact.core.models import Event, Notification, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -146,7 +147,7 @@ async def live_status(run_id: str, request: Request, session: Session) -> Workfl
 
 
 @router.post("/runs/{run_id}/stop", status_code=status.HTTP_202_ACCEPTED)
-async def stop(run_id: str, body: StopIn, request: Request, session: Session) -> Stopped:
+async def stop(run_id: str, body: StopIn, request: Request, session: Session, background: BackgroundTasks) -> Stopped:
     """
     Cancel the run's workflow with a reason; it ends `stopped`, leaving a handoff note, its branch and its PRs.
 
@@ -160,7 +161,11 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session) ->
     if run.status == RunStatus.FINISHED:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} already ended {run.outcome}")
     if body.force:
-        return await _force_stop(request.app.state.settings, session, run, handle, body.reason)
+        stopped = await _force_stop(request.app.state.settings, session, run, handle, body.reason)
+        project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
+        if project is not None:  # the run ended here: its pool's next task starts after the response
+            background.add_task(run_ended, request.app.state, project, run.task_key)
+        return stopped
     try:
         await handle.cancel(reason=body.reason)
     except RPCError as exc:

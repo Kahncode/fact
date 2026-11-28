@@ -1,26 +1,30 @@
 """Parent issues and sub-issues in the GitHub source: the parent's label gates, open sub-issues are dependencies."""
 
+from fact.core.tasks import GitHubIssuesSource
 from fake_github_issues import FakeGitHub, closed, issue, source
 
 READY = "fact:ready"
 PLANNED = "fact:planned"
 
 
-def _keys(items: list) -> list[str]:
-    return [i.task.key for i in items]
+async def _check(src: GitHubIssuesSource, n: int) -> tuple[list[str], str | None]:
+    """Read what a start reads of issue #n: its dependencies not done, and its ancestor not ready."""
+    task = await src.get(f"gh:acme/app#{n}")
+    assert task is not None
+    missing = [d for d in task.depends_on if not await src.deps_done(task.model_copy(update={"depends_on": [d]}))]
+    return missing, await src.not_ready_ancestor(task.key)
 
 
 async def test_a_sub_issue_waits_for_its_parent_to_be_ready() -> None:
     github = FakeGitHub()
     github.add(issue(1, labels=(PLANNED,)))
     github.add(issue(2, labels=(READY,)), parent=1)
-    assert await source(github).list_ready() == []
-    held = await source(github).list_ready(include_waiting=True)
-    assert [(i.task.key, i.gated_by) for i in held] == [("gh:acme/app#2", "gh:acme/app#1")]
+    assert await _check(source(github), 2) == ([], "gh:acme/app#1")
 
     github.issues["acme/app", 1]["labels"] = [{"name": READY}]
     # the parent is ready now, but waits on its open sub-issue; the sub-issue runs
-    assert _keys(await source(github).list_ready()) == ["gh:acme/app#2"]
+    assert await _check(source(github), 2) == ([], None)
+    assert await _check(source(github), 1) == (["gh:acme/app#2"], None)
 
 
 async def test_a_grandchild_waits_on_its_grandparent() -> None:
@@ -28,12 +32,10 @@ async def test_a_grandchild_waits_on_its_grandparent() -> None:
     github.add(issue(1, labels=(PLANNED,)))
     github.add(issue(2, labels=(READY,)), parent=1)
     github.add(issue(3, labels=(READY,)), parent=2)
-    src = source(github)
-    assert await src.list_ready() == []
-    assert await src.not_ready_ancestor("gh:acme/app#3") == "gh:acme/app#1"
+    assert await _check(source(github), 3) == ([], "gh:acme/app#1")
 
     github.issues["acme/app", 1]["labels"] = [{"name": READY}]
-    assert _keys(await source(github).list_ready()) == ["gh:acme/app#3"]
+    assert await _check(source(github), 3) == ([], None)
 
 
 async def test_open_sub_issues_hold_their_parent() -> None:
@@ -41,42 +43,21 @@ async def test_open_sub_issues_hold_their_parent() -> None:
     github.add(issue(1, labels=(READY, "type:feature")))
     github.add(issue(2), parent=1)  # open, not even ready: it still holds the parent
     github.add(closed(3, reason="not_planned"), parent=1)
-    items = await source(github).list_ready(include_waiting=True)
-    assert [(i.task.key, i.waiting_on) for i in items] == [("gh:acme/app#1", ("gh:acme/app#2",))]
-    assert await source(github).list_ready() == []
+    assert await _check(source(github), 1) == (["gh:acme/app#2"], None)
 
     github.issues["acme/app", 2].update(state="closed", state_reason="duplicate")  # any close reason will do
-    ready = await source(github).list_ready()
-    assert _keys(ready) == ["gh:acme/app#1"]
-    assert ready[0].task.depends_on == []
-
-
-async def test_a_parent_without_a_work_type_is_never_listed_nor_written() -> None:
-    """The task sync closes it (`fact.api.sync.actions`); a read never writes."""
-    github = FakeGitHub()
-    github.add(issue(1, labels=(READY, "type:epic")))
-    github.add(closed(2), parent=1)
-    github.add(issue(3, labels=(READY,)))  # no type label at all: a parent without a work type too
-    github.add(closed(4), parent=3)
-    assert await source(github).list_ready(include_waiting=True) == []
-    assert github.comments == []
-    assert github.issues["acme/app", 1]["state"] == "open"
+    task = await source(github).get("gh:acme/app#1")
+    assert task is not None
+    assert task.depends_on == []
 
 
 async def test_a_parent_runs_by_its_work_type_whatever_the_label_order() -> None:
     github = FakeGitHub()
     github.add(issue(1, labels=(READY, "type:epic", "type:chore")))
-    github.add(closed(2), parent=1)
     github.add(issue(3, labels=(READY, "type:chore", "type:epic")))
-    github.add(closed(4), parent=3)
     github.add(issue(5, labels=(READY,)))  # a leaf without a type label runs as a feature
-    ready = await source(github).list_ready()
-    assert [(i.task.key, i.task.type) for i in ready] == [
-        ("gh:acme/app#1", "chore"),
-        ("gh:acme/app#3", "chore"),
-        ("gh:acme/app#5", "feature"),
-    ]
-    assert github.comments == []
+    src = source(github)
+    assert [(await src.get(f"gh:acme/app#{n}")).type for n in (1, 3, 5)] == ["chore", "chore", "feature"]  # type: ignore[union-attr]
 
 
 async def test_one_parent_request_per_issue_per_read() -> None:
@@ -84,14 +65,11 @@ async def test_one_parent_request_per_issue_per_read() -> None:
     github.add(issue(1, labels=(READY,), sub_issues_summary={"total": 2, "completed": 0}))
     github.add(issue(2, labels=(READY,), sub_issues_summary={"total": 0, "completed": 0}), parent=1)
     github.add(issue(3, labels=(READY,), sub_issues_summary={"total": 0, "completed": 0}), parent=1)
-    github.add(issue(4, labels=(READY,), sub_issues_summary={"total": 0, "completed": 0}))
     src = source(github)
-    assert _keys(await src.list_ready()) == ["gh:acme/app#2", "gh:acme/app#3", "gh:acme/app#4"]
-    for key in ("gh:acme/app#1", "gh:acme/app#2", "gh:acme/app#3", "gh:acme/app#4"):
+    await src.get("gh:acme/app#1")  # its sub-issues listing gives #2 and #3 their parent
+    for key in ("gh:acme/app#1", "gh:acme/app#2", "gh:acme/app#3"):
         assert await src.not_ready_ancestor(key) is None
-    parents = github.paths("/parent")
-    assert sorted(parents) == ["/repos/acme/app/issues/1/parent", "/repos/acme/app/issues/4/parent"]
-    # the sub-issues listing gave #2 and #3 their parent; only #1 said it has sub-issues
+    assert github.paths("/parent") == ["/repos/acme/app/issues/1/parent"]
     assert github.paths("/sub_issues") == ["/repos/acme/app/issues/1/sub_issues"]
 
 
@@ -105,13 +83,10 @@ async def test_a_blocker_on_the_parent_holds_its_sub_issue() -> None:
     github.add(issue(2, labels=(READY,)), parent=1)
     github.add(issue(9))
     github.blocked_by[1] = [github.issues["acme/app", 9]]
-    items = await source(github).list_ready(include_waiting=True)
-    # the parent #1 has no work type, so it is never listed
-    assert [(i.task.key, i.waiting_on) for i in items] == [("gh:acme/app#2", ("gh:acme/app#9",))]
-    assert await source(github).list_ready() == []
+    assert await _check(source(github), 2) == (["gh:acme/app#9"], None)
 
     github.issues["acme/app", 9].update(state="closed", state_reason="completed")
-    assert _keys(await source(github).list_ready()) == ["gh:acme/app#2"]
+    assert await _check(source(github), 2) == ([], None)
 
 
 async def test_a_grandparent_blocker_and_a_parent_depends_on_line_hold_the_grandchild() -> None:
@@ -122,17 +97,12 @@ async def test_a_grandparent_blocker_and_a_parent_depends_on_line_hold_the_grand
     github.add(issue(8))
     github.add(issue(9))
     github.blocked_by[1] = [github.issues["acme/app", 9]]
-    src = source(github)
-    items = {i.task.key: i.waiting_on for i in await src.list_ready(include_waiting=True)}
-    assert items["gh:acme/app#3"] == ("gh:acme/app#8", "gh:acme/app#9")
-    assert sorted(github.paths("/blocked_by")) == [
-        f"/repos/acme/app/issues/{n}/dependencies/blocked_by" for n in (1, 2, 3)
-    ]
+    assert await _check(source(github), 3) == (["gh:acme/app#8", "gh:acme/app#9"], None)
 
     github.issues["acme/app", 9].update(state="closed", state_reason="completed")
-    assert await source(github).list_ready() == []  # #8 still holds it through #2's line
+    assert await _check(source(github), 3) == (["gh:acme/app#8"], None)  # #8 still holds it through #2's line
     github.issues["acme/app", 8].update(state="closed", state_reason="completed")
-    assert _keys(await source(github).list_ready()) == ["gh:acme/app#3"]
+    assert await _check(source(github), 3) == ([], None)
 
 
 async def test_a_parents_open_sub_issues_do_not_hold_their_siblings() -> None:
@@ -140,6 +110,6 @@ async def test_a_parents_open_sub_issues_do_not_hold_their_siblings() -> None:
     github.add(issue(1, labels=(READY,)))
     github.add(issue(2, labels=(READY,)), parent=1)
     github.add(issue(3), parent=1)  # open, not ready
-    ready = await source(github).list_ready()
-    assert _keys(ready) == ["gh:acme/app#2"]
-    assert ready[0].task.depends_on == []
+    task = await source(github).get("gh:acme/app#2")
+    assert task is not None
+    assert task.depends_on == []

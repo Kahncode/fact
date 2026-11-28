@@ -1,12 +1,13 @@
-"""What the scheduler may start: ready tasks read from origin and filtered by runs, the preview and the active runs."""
+"""What the scheduler may start: the mirror's ready tasks filtered by runs, the preview and the active runs."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fact.api.listings import Listings
-from fact.api.scheduler import find_ready
+from fact.api.candidates import ready_tasks
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS
@@ -31,9 +32,15 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
     reset_settings()
 
 
+@pytest.fixture(autouse=True)
+async def mirrored(app: FastAPI) -> None:
+    """Mirror acme's file tasks as on origin/main, as the task sync does."""
+    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+
+
 async def _ready(app: FastAPI) -> ReadyTasks:
     async with app.state.sessions() as session:
-        return await find_ready(app.state.settings, session, Listings(timedelta()))  # a fresh read each time
+        return await ready_tasks(app.state.settings, session)
 
 
 async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
@@ -47,8 +54,8 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
     ]
     assert {p.project: (p.active, p.max_concurrent_runs) for p in got.projects} == {
         PROJECT: (0, 3),
-        "remote": (0, DEFAULT_MAX_CONCURRENT_RUNS),  # a config fact cannot read takes the default
-        "broken": (0, DEFAULT_MAX_CONCURRENT_RUNS),
+        "remote": (0, DEFAULT_MAX_CONCURRENT_RUNS),  # no checkout: the default
+        "broken": (0, 1),  # its config is read, though it is no git checkout
     }
 
 
@@ -57,10 +64,10 @@ async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: Asy
     await add_run(client, 2, "task:M2-01", **FAILED)  # failed: the scheduler retries it
     await add_run(client, 3, "task:M2-02", status="finished", outcome="failed")  # its start never reached Temporal
     got = await _ready(app)
-    assert [(t.task_id, t.failed_runs, t.hold) for t in got.tasks] == [
-        ("M1-03", 0, "dependency"),
+    assert [(t.task_id, t.failed_runs, t.hold) for t in got.tasks] == [  # in start order
         ("M2-01", 1, None),
         ("M2-02", 0, None),
+        ("M1-03", 0, "dependency"),
     ]
     assert next(p.active for p in got.projects if p.project == PROJECT) == 1
     await add_run(client, 4, "task:M2-02", **{**FAILED, "outcome": "needs_human"})  # a person restarts it
@@ -84,7 +91,6 @@ async def test_failure_cap_and_its_reset_by_a_manual_run(app: FastAPI, client: A
 async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient) -> None:
     await add_run(client, 1, "task:M2-02", trigger="scheduler", **FAILED)
     preview = (await client.get(PREVIEW)).json()
-    assert preview["usage"] is None
     # M2-01 and M2-02 (depth 0) before M1-02 (depth 1); M1-03 waits on M1-02; the cap of 3 for acme holds nothing
     assert [(p["task"]["task_id"], p["hold"]) for p in preview["tasks"]] == [
         ("M2-01", None),
@@ -105,6 +111,7 @@ async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient
 async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
+    """The range is read from the API's checkout, not the mirror."""
     write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.3"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()

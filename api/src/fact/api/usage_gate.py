@@ -1,7 +1,7 @@
 """
 The scheduler's usage gate in the API process: calls the undocumented usage endpoint only when it must.
 
-`UsageGate.check(now)` is called by a tick that has a task to start and a free slot:
+`UsageGate.check(now)` is called by `start_next` when it has a task to start and a free slot:
 
 - gate off (`claude.usage_gate: false`, or ANTHROPIC_API_KEY set in the API's environment): no call;
 - last answer had a full window and its `next_call_at` is ahead: no call, still full;

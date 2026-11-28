@@ -33,25 +33,34 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/tasks/{key:path}/hydrate", "POST"): [
         "test_task_hydrate.test_hydrate_mirrors_the_task_and_drops_it_once_deleted",
         "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
+        "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
     ],
-    ("/api/v1/scheduler/tick", "POST"): [
-        "test_scheduler_tick.test_tick_starts_in_plan_order_within_the_caps",
-        "test_scheduler_switch.test_prod_has_no_loop_and_no_switch",
+    ("/api/v1/scheduler/run-next", "POST"): [
+        "test_start_next.test_off_starts_nothing_and_run_next_starts_exactly_one",
+        "test_scheduler_switch.test_prod_has_no_switch_but_run_next",
     ],
     ("/api/v1/scheduler/preview", "GET"): [
         "test_scheduler.test_preview_order_reasons_and_usage",
         "test_scheduler.test_failure_cap_and_its_reset_by_a_manual_run",
-        "test_scheduler_tick.test_full_window_starts_nothing",
+        "test_start_next_issues.test_status_answers_from_the_mirror_without_calling_github",
     ],
     ("/api/v1/scheduler/active", "GET"): ["test_scheduler.test_active_runs"],
     ("/api/v1/scheduler", "GET"): [
-        "test_scheduler_switch.test_dev_loop_is_on_at_start_and_follows_the_switch",
-        "test_scheduler_switch.test_prod_has_no_loop_and_no_switch",
+        "test_scheduler_switch.test_off_survives_an_api_restart",
+        "test_scheduler_switch.test_prod_has_no_switch_but_run_next",
     ],
-    ("/api/v1/scheduler/on", "POST"): ["test_scheduler_switch.test_dev_loop_is_on_at_start_and_follows_the_switch"],
-    ("/api/v1/scheduler/off", "POST"): ["test_scheduler_switch.test_dev_loop_is_on_at_start_and_follows_the_switch"],
+    ("/api/v1/scheduler/on", "POST"): [
+        "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it"
+    ],
+    ("/api/v1/scheduler/off", "POST"): [
+        "test_scheduler_switch.test_off_survives_an_api_restart",
+        "test_start_next.test_off_starts_nothing_and_run_next_starts_exactly_one",
+    ],
     ("/api/v1/runs/{run_id}", "GET"): ["test_runs.test_create_and_get_run"],
-    ("/api/v1/runs/{run_id}", "PATCH"): ["test_runs.test_patch_run"],
+    ("/api/v1/runs/{run_id}", "PATCH"): [
+        "test_runs.test_patch_run",
+        "test_start_next.test_a_run_ending_starts_the_next_candidate_at_once",
+    ],
     ("/api/v1/runs/{run_id}/steps", "POST"): ["test_runs.test_steps_lifecycle_and_order"],
     ("/api/v1/steps/{step_id}", "PATCH"): ["test_runs.test_steps_lifecycle_and_order"],
     ("/api/v1/runs/{run_id}/events", "POST"): ["test_runs.test_events_batch"],

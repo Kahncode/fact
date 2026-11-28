@@ -65,9 +65,10 @@ class TaskKey:
 @dataclass(frozen=True)
 class ReadyItem:
     """
-    A task marked ready, with its dependency depth (shallower tasks start first) and what holds it back, if anything.
+    A file task marked ready, with its dependency depth (shallower tasks start first) and what it waits on, if anything.
 
-    The scheduler may start it only when `waiting_on` is empty and `gated_by` is None.
+    What the task sync mirrors of a `files` source (`FileTaskSource.ready_items`); `start_next` starts it only when
+    `waiting_on` is empty and `gated_by` is None.
     """
 
     task: Task
@@ -112,15 +113,6 @@ class TaskSource(Protocol):
     A source whose state lives elsewhere (a file task's lives in its file and in fact's DB) may only log the writes.
     """
 
-    async def list_ready(self, *, include_waiting: bool = False) -> list[ReadyItem]:
-        """
-        Tasks marked ready, not gated by an ancestor, whose dependencies are all done.
-
-        `include_waiting`: also the others (`waiting_on`, `gated_by`). Parents without a work type are never listed: the
-        task sync closes them once nothing is left to wait on.
-        """
-        ...
-
     async def not_ready_ancestor(self, key: str) -> str | None:
         """Key of the nearest ancestor of task `key` not marked ready (its gate); None when there is none."""
         ...
@@ -135,14 +127,6 @@ class TaskSource(Protocol):
 
     async def is_closed(self, key: str) -> bool:
         """Whether the task was closed in its source (done or dropped); an unknown task is closed too."""
-        ...
-
-    async def urgent_ready(self) -> list[str] | None:
-        """
-        Keys of the open ready tasks marked `priority:urgent`, from one read the source filters itself.
-
-        None when the source has no such cheap read; the scheduler then waits for its next full listing.
-        """
         ...
 
     async def comment(self, key: str, text: str) -> None: ...

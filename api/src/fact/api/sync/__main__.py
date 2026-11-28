@@ -4,20 +4,37 @@ import argparse
 import asyncio
 import sys
 
+from fact.api.scheduler import SchedulerRuntime
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_pass
+from fact.api.sync.run import sync_and_start
+from fact.api.temporal import TemporalConnection
+from fact.api.usage_gate import UsageGate
+from fact.core.artifacts import LocalArtifactStore
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
 from fact.core.logging import configure_logging, get_logger
-from fact.core.settings import get_settings
+from fact.core.settings import Settings, get_settings
+from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.datastructures import State
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fact.api.sync", description=__doc__)
     parser.add_argument("--max-seconds", type=float, help="the pass's time box (default: task_sync.max_seconds)")
     return parser.parse_args(argv)
+
+
+def _state(settings: Settings, engine: AsyncEngine) -> State:
+    """Build what `start_next` needs, as the API's `app.state` holds it; this process's usage gate starts with no answer."""
+    state = State()
+    state.settings = settings
+    state.sessions = session_factory(engine)
+    state.artifacts = LocalArtifactStore(settings.artifacts_dir)
+    state.temporal = TemporalConnection(settings)
+    state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude))
+    return state
 
 
 async def run(max_seconds: float | None) -> int:
@@ -33,7 +50,7 @@ async def run(max_seconds: float | None) -> int:
     engine = create_engine(database_url(settings))
     try:
         seconds = max_seconds or settings.task_sync.max_seconds
-        report = await sync_pass(settings, session_factory(engine), app, Deadline(seconds))
+        report = await sync_and_start(_state(settings, engine), app, Deadline(seconds))
     finally:
         await engine.dispose()
     log.info(
@@ -43,6 +60,7 @@ async def run(max_seconds: float | None) -> int:
         relations=report.relations.read if report.relations else 0,
         closed_parents=report.closed_parents,
         held=report.held,
+        started=report.started,
     )
     return 0
 

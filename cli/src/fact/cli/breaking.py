@@ -9,7 +9,7 @@ supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<
 1. `stopping`: turn the scheduler off (its state before is recorded first), record the open runs and their tasks,
    `fact stop` each (reason `breaking upgrade`) and wait until each ended; a run that ended another way (merged,
    closed, needs a person) is dropped, not started again. Once all ended, the open runs are listed again: a run a
-   scheduler tick under way started after the first listing is recorded and stopped too;
+   `start_next` under way started after the first listing is recorded and stopped too;
 2. `upgrading`: make the new pin current and start its generation (the API restarts from it and migrates); once its
    worker is through its start, stop the older generations. A pin made current after that (`fact use`, such as the
    VS Code task's before a restarted `fact dev`) replaces the upgrade's: the runs are already stopped, so the upgrade
@@ -129,7 +129,7 @@ class BreakingUpgrade:
             self._log(f"scheduler off; stopping {len(state.runs)} open runs: {_keys(state.runs)}")
         if not self._ended(state):
             return False
-        # a scheduler tick under way as the switch went off may have started a run after the listing
+        # a `start_next` under way as the switch went off may have started a run after the listing
         recorded = {r.run_id for r in state.runs}
         if late := [r for r in self._api.open_runs(self._projects()) if r.run_id not in recorded]:
             state.runs += late

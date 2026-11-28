@@ -1,8 +1,8 @@
-"""`plan_starts`: priority, depth then id per project, projects in turn, within the caps; `FileTaskSource.depths`."""
+"""`plan`: priority, depth then id per project, projects in turn, within the caps; `FileTaskSource.depths`."""
 
 from pathlib import Path
 
-from fact.core.scheduler import ProjectLoad, ReadyTask, ReadyTasks, effective_priorities, plan_starts
+from fact.core.scheduler import ProjectLoad, ReadyTask, ReadyTasks, plan
 from fact.core.tasks.files import FileTaskSource
 from fact.core.types import Priority
 
@@ -26,6 +26,11 @@ def _ready(tasks: list[ReadyTask], **projects: tuple[int, int]) -> ReadyTasks:
     return ReadyTasks(tasks=tasks, projects=loads)
 
 
+def plan_starts(ready: ReadyTasks) -> list[ReadyTask]:
+    """Return what `plan` lets start now."""
+    return [p.task for p in plan(ready) if p.hold is None]
+
+
 def _ids(chosen: list[ReadyTask]) -> list[str]:
     return [t.task_id for t in chosen]
 
@@ -43,24 +48,6 @@ def test_orders_issues_by_number() -> None:
 def test_priority_orders_before_depth_and_id() -> None:
     tasks = [_task("M1-01", priority="low"), _task("M1-02"), _task("M3-09", depth=2, priority="urgent")]
     assert _ids(plan_starts(_ready(tasks, a=(0, 10)))) == ["M3-09", "M1-02", "M1-01"]
-
-
-def test_effective_priority_follows_waits_within_the_project() -> None:
-    tasks = [
-        _task("M1-01", priority="low"),
-        _task("M1-02", waiting_on=("M1-01",)),
-        _task("M1-03", priority="urgent", waiting_on=("M1-02",)),  # urgent waits on M1-01 through M1-02
-        _task("M1-04", priority="low"),
-        _task("M1-04", project="b", priority="urgent", waiting_on=("M1-04",)),  # same key, another project
-    ]
-    raised = {(t.project, t.task_id): t.effective_priority for t in effective_priorities(tasks)}
-    assert raised == {
-        ("a", "M1-01"): "urgent",
-        ("a", "M1-02"): "urgent",
-        ("a", "M1-03"): "urgent",
-        ("a", "M1-04"): "low",
-        ("b", "M1-04"): "urgent",
-    }
 
 
 def test_pool_cap_counts_active_runs() -> None:

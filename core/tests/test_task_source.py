@@ -131,8 +131,6 @@ async def test_file_source_through_the_protocol(tmp_path: Path) -> None:
     _write(tmp_path, "M1-05")
     source: TaskSource | None = source_for(_config(), Settings(), tmp_path)
     assert source is not None
-    ready = await source.list_ready()
-    assert [(r.task.id, r.depth) for r in ready] == [("M1-04", 1), ("M1-05", 0)]
     task = await source.get("task:M1-02")
     assert task is not None
     assert not await source.deps_done(task)
