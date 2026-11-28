@@ -4,9 +4,9 @@ drop events: the `events` table from M0 was never read; nothing about a step goe
 Breaking by the rules (it drops a table): an older generation's worker still posts step events, which the API now
 answers 404; the reporter logs that and the step goes on.
 
-Revision ID: e7b3c9d15f28
-Revises: d6a2b8c04e17
-Create Date: 2026-11-28 23:45:00.000000
+Revision ID: a4781e504925
+Revises: e7b3c9d15f28
+Create Date: 2026-11-29 00:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "e7b3c9d15f28"  # pragma: allowlist secret
-down_revision: str | None = "d6a2b8c04e17"  # pragma: allowlist secret
+revision: str = "a4781e504925"  # pragma: allowlist secret
+down_revision: str | None = "e7b3c9d15f28"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True
