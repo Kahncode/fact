@@ -5,6 +5,8 @@ Every `CHECK_INTERVAL_S` the follower fetches `origin`, resolves `<ref>` and eac
 branch (`git ls-remote`), and compares them with the newest generation (`fact.cli.generations`):
 
 - `<ref>` moved: it pins it (`fact use`); the API restarts from the new pin and the new generation's worker starts;
+- `<ref>` moved and, with `on="version"`, the fact version at it (`fact.cli.use.fact_version`) differs from the newest
+  generation's pin's: the same; a commit that leaves the version alone changes nothing;
 - only a project's home moved: a new generation of the same pin starts, the API untouched.
 
 Either way the old generations keep serving their runs: the scheduler is never turned off and no run is waited for,
@@ -20,12 +22,23 @@ check. A failed check (git, `uv sync`, the API) is printed and retried at the ne
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 from fact.cli.breaking import BreakingUpgrade
 from fact.cli.generations import Generations
 from fact.cli.supervisor import Changes
 from fact.cli.upgrade_api import UpgradeApiError
-from fact.cli.use import PinError, current_pin, factory_checkout, github_url, latest, prepare, remote_head, set_current
+from fact.cli.use import (
+    PinError,
+    current_pin,
+    fact_version,
+    factory_checkout,
+    github_url,
+    latest,
+    prepare,
+    remote_head,
+    set_current,
+)
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.migration_rules import breaking_between
@@ -36,6 +49,7 @@ CHECK_INTERVAL_S = 60.0
 # begins (UpgradeApiError: it reads the scheduler's state before writing `upgrade.json`)
 CHECK_ERRORS = (PinError, OSError, UpgradeApiError)
 
+type On = Literal["commit", "version"]  # what moving `<ref>` must change to upgrade: its commit or its fact version
 HomeResolver = Callable[[str], str]  # a project's home `owner/repo` to its default branch's SHA now
 
 
@@ -58,8 +72,9 @@ class Follower:
         repo: Path = REPO_ROOT,
         clock: Callable[[], float] = time.monotonic,
         resolve_home: HomeResolver | None = None,
+        on: On = "commit",
     ) -> None:
-        self._settings, self._ref, self._uv, self._repo = settings, ref, uv, repo
+        self._settings, self._ref, self._uv, self._repo, self._on = settings, ref, uv, repo, on
         self._workers, self._breaking, self._log, self._clock = workers, breaking, log, clock
         self._resolve_home = resolve_home or (lambda home: remote_head(github_url(home), repo))
         self._seen: dict[str, str] = {}  # each project's home SHA at the last check
@@ -91,13 +106,20 @@ class Follower:
                 self._log(f"generation {newest.id} is starting: upgrading once it is up")
                 self._waiting = newest.id
             return None
-        if sha != newest.factory:
-            self._log(f"{self._ref} moved {short(newest.factory)} -> {short(sha)}: pinning it")
+        if sha != newest.factory and (pending := self._pending(newest.factory, sha)):
+            self._log(f"{self._ref} moved {pending}: pinning it")
             return self._pin(newest)
         if moved := _moved(newest, homes, seen):
-            self._log(f"home of {', '.join(moved)} moved: starting a new generation of {short(sha)}")
+            self._log(f"home of {', '.join(moved)} moved: starting a new generation of {short(newest.factory)}")
             return Changes(self._workers.add(current_pin(self._settings)))
         return None
+
+    def _pending(self, pinned: str, sha: str) -> str | None:
+        """Describe how `<ref>` moved from `pinned` to `sha` when that upgrades; None when its fact version did not move."""
+        if self._on == "commit":
+            return f"{short(pinned)} -> {short(sha)}"
+        new, old = fact_version(sha, self._repo), fact_version(pinned, self._repo)
+        return None if new == old else f"to fact {new} (pinned {old})"
 
     def _pin(self, newest: Generation) -> Changes | None:
         """Pin the ref and start its generation; a breaking upgrade instead starts `fact.cli.breaking`'s steps."""

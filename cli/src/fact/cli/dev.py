@@ -26,7 +26,7 @@ from fact.cli.dev_commands import (
     worker_command,
 )
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
-from fact.cli.follow import Follower
+from fact.cli.follow import Follower, On
 from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
 from fact.cli.relaunch import SelfRestart, launch
@@ -73,9 +73,10 @@ def _follower(  # noqa: PLR0913
     breaking: BreakingUpgrade,
     source: Path,
     log: Callable[[str], None],
+    on: On,
 ) -> Follower:
     uv = shutil.which("uv") or "uv"
-    return Follower(settings, ref, uv=uv, workers=workers, breaking=breaking, log=log, repo=source)
+    return Follower(settings, ref, uv=uv, workers=workers, breaking=breaking, log=log, repo=source, on=on)
 
 
 def pin_ready(checkout: Path) -> bool:
@@ -108,6 +109,7 @@ def _supervise(  # noqa: PLR0913
     follow: str | None,
     *,
     pinned: bool,
+    on: On = "commit",
     source: Path = REPO_ROOT,
     launcher: int | None = None,
 ) -> int:
@@ -136,8 +138,10 @@ def _supervise(  # noqa: PLR0913
         retention,
     ]
     if follow is not None:
-        typer.echo(f"Following {follow}: a new generation each time it or a project's home branch moves")
-        restarters.append(_follower(settings, follow, workers=workers, breaking=breaking, source=source, log=log))
+        what = "its fact version" if on == "version" else "it"
+        typer.echo(f"Following {follow}: a new generation each time {what} or a project's home branch moves")
+        follower = _follower(settings, follow, workers=workers, breaking=breaking, source=source, log=log, on=on)
+        restarters.append(follower)
     return run_all(commands, run_dir(settings), chain(*restarters, breaking, workers), workers.exited)
 
 
@@ -156,20 +160,22 @@ def _locked(settings: Settings, body: Callable[[], int], *, pin: str | None = No
         lock.release()
 
 
-def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned: bool) -> int:
+def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned: bool, on: On) -> int:
     """Run `fact dev` from the newest pin each time it asks (`fact.cli.relaunch`); supervise here for an older pin."""
     _locked(settings, lambda: 0)  # refuse at once while another one runs, before pinning anything
     if follow is not None:
         _follow_pin(settings, follow)
     _pinned_or_exit(settings)
     mode = ["--follow", follow] if follow is not None else ["--pinned"]
+    if on == "version":  # only then: a pin from before `--on` follows every commit, and refuses the option
+        mode += ["--on", on]
     hidden = ["--in-pin", "--source", str(REPO_ROOT), "--launcher", str(os.getpid())]
 
     def child_argv(checkout: Path) -> list[str]:
         return [str(venv_python(checkout)), "-m", "fact.cli.main", "dev", *mode, *hidden]
 
     def supervise() -> int:
-        return _locked(settings, lambda: _supervise(settings, temporal_exe, follow, pinned=pinned))
+        return _locked(settings, lambda: _supervise(settings, temporal_exe, follow, pinned=pinned, on=on))
 
     try:
         return launch(settings, child_argv, plain_env(os.environ), supervise)
@@ -178,7 +184,18 @@ def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned
         raise typer.Exit(1) from exc
 
 
-def dev(
+def _trigger(on: str | None, follow: str | None) -> On:
+    """Return what upgrades the follower (`--on`); exit when it is unknown or given without `--follow`."""
+    if on is not None and follow is None:
+        typer.echo("error: --on needs --follow", err=True)
+        raise typer.Exit(1)
+    if on not in (None, "commit", "version"):
+        typer.echo(f"error: --on must be commit or version, not {on!r}", err=True)
+        raise typer.Exit(1)
+    return "version" if on == "version" else "commit"
+
+
+def dev(  # noqa: PLR0913 (one parameter per CLI option)
     *,
     pinned: Annotated[
         bool, typer.Option("--pinned", help="Run the API and worker from the version pinned with `fact use`.")
@@ -188,7 +205,15 @@ def dev(
         typer.Option(
             "--follow",
             metavar="REF",
-            help="Run pinned and add a worker generation each time REF or a project's home branch moves.",
+            help="Run pinned and add a worker generation each time REF (see --on) or a project's home branch moves.",
+        ),
+    ] = None,
+    on: Annotated[
+        str | None,
+        typer.Option(
+            "--on",
+            metavar="commit|version",
+            help="With --follow: upgrade on every new commit on REF (default) or only when its fact version changes.",
         ),
     ] = None,
     in_pin: Annotated[bool, typer.Option("--in-pin", hidden=True)] = False,
@@ -201,6 +226,7 @@ def dev(
     Ctrl-C stops all three, and so does `fact shutdown`; open runs carry on at the next start. Killing `fact dev`
     leaves them running.
     """
+    trigger = _trigger(on, follow)
     temporal_exe = shutil.which("temporal")
     if temporal_exe is None:
         typer.echo(
@@ -211,12 +237,12 @@ def dev(
     settings = get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     if (pinned or follow is not None) and not in_pin:
-        code = _launch(settings, temporal_exe, follow, pinned=pinned)
+        code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger)
     else:
         tree = source or REPO_ROOT
 
         def body() -> int:
-            return _supervise(settings, temporal_exe, follow, pinned=pinned, source=tree, launcher=launcher)
+            return _supervise(settings, temporal_exe, follow, pinned=pinned, on=trigger, source=tree, launcher=launcher)
 
         code = _locked(settings, body, pin=REPO_ROOT.name if in_pin else None)  # `--in-pin` runs from its pin
     raise typer.Exit(0 if code == INTERRUPTED else code)
