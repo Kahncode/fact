@@ -34,6 +34,7 @@ The task mirror is a set of tables in the factory database: every issue carrying
 - **Rate limits:** GitHub limits each App installation on its own (5,000 REST requests an hour, more with many repositories or users; GraphQL has its own points budget), so every customer brings its own budget and there is nothing to buy. The sync skips an installation whose remaining budget is under a floor until its reset, and paces its requests against GitHub's secondary limits. Conditional requests answered `304` and webhooks cost nothing.
 - **Resync** is a cursor reset (and `relations_synced_at` cleared) for one repository, an admin action; registering a repository starts it with no cursor, so its first pass reads it whole. There is no scheduled full reconcile.
 - The mirror and sync do not depend on the tracker: Linear plugs into the same tables, through its own changes, relations and webhooks.
+- Built so far (issue 175): the tables, hydrate (`POST /api/v1/tasks/{key}/hydrate`) and its write-through from `report_status`, and the sync job with steps 1 and 2 (plus closing finished parents without a work type and the unreadable-blocker hold), started by `fact dev` every 2 minutes; `start_next`, webhooks, the Railway cron and resync are not built, and the scheduler's tick still lists GitHub.
 
 **Linear (second task source)**
 

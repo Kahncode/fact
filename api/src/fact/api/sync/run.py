@@ -1,0 +1,89 @@
+"""
+One sync pass: the files sources, the changes phase of every task repository, the relations phase, then the actions.
+
+The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
+a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
+rows). Each step's failure is logged and the pass goes on with the next one.
+"""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+import httpx
+from fact.api.mirror.compute import refresh
+from fact.api.mirror.repos import synced_repos
+from fact.api.sync.actions import close_finished_parents, hold_unreadable
+from fact.api.sync.budget import Budgets, Deadline, SyncContext
+from fact.api.sync.changes import Changes, read_changes
+from fact.api.sync.files import read_files
+from fact.api.sync.relations import Relations, read_relations
+from fact.core.github import GitHubError
+from fact.core.github.app import GitHubApp
+from fact.core.logging import get_logger
+from fact.core.settings import Settings
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+log = get_logger(__name__)
+
+
+@dataclass
+class SyncReport:
+    changes: list[Changes] = field(default_factory=list)
+    relations: Relations | None = None
+    closed_parents: list[str] = field(default_factory=list)
+    held: list[str] = field(default_factory=list)
+    finished: bool = True  # False: the time box cut it
+
+
+async def _changes(ctx: SyncContext, report: SyncReport) -> None:
+    for repo, project in ctx.synced.github.values():
+        if ctx.deadline.passed():
+            report.finished = False
+            return
+        try:
+            found = await read_changes(ctx, repo, project)
+        except (GitHubError, httpx.HTTPError, IntegrityError) as exc:  # a row hydrate made meanwhile: next pass
+            await ctx.session.rollback()
+            log.warning("task_sync_changes_failed", repo=repo, error=str(exc))
+            continue
+        report.changes.append(found)
+        report.finished &= found.finished
+
+
+async def _github(ctx: SyncContext, report: SyncReport, max_age: timedelta) -> None:
+    await _changes(ctx, report)
+    await refresh(ctx.session)
+    await ctx.session.commit()
+    try:
+        report.relations = await read_relations(ctx, max_age)
+        report.finished &= report.relations.finished
+    except (GitHubError, httpx.HTTPError) as exc:
+        await ctx.session.rollback()
+        log.warning("task_sync_relations_failed", error=str(exc))
+    rows = await refresh(ctx.session)
+    await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
+    report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
+    report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
+
+
+async def sync_pass(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    app: GitHubApp | None,
+    deadline: Deadline,
+) -> SyncReport:
+    """Run one pass within `deadline`; without `app`, only the `files` sources."""
+    report = SyncReport()
+    synced = await synced_repos(settings)
+    max_age = timedelta(seconds=settings.task_sync.relations_max_age_seconds)
+    async with sessions() as session:
+        for ref in synced.files:
+            await read_files(session, settings, ref)
+        await session.commit()
+        if app is not None:  # None: the GitHub App is not configured, only file tasks are read
+            ctx = SyncContext(session, app, synced, Budgets(settings.task_sync.rate_floor), deadline)
+            await _github(ctx, report, max_age)
+        await refresh(session)
+        await session.commit()
+    return report

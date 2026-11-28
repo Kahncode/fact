@@ -63,6 +63,16 @@ class ConcurrencySettings(_Section):
     max_failed_runs: int = Field(default=3, ge=1)  # the scheduler stops restarting a task after this many failed runs
 
 
+class TaskSyncSettings(_Section):
+    """The task sync job (`python -m fact.api.sync`): its time box, the rate floor and how often `fact dev` starts it."""
+
+    max_seconds: float = Field(default=3300.0, gt=0)  # a pass stops after this (hosted: an hourly cron, 55 minutes)
+    dev_interval_seconds: float = Field(default=120.0, gt=0)  # `fact dev` starts a pass this often
+    dev_max_seconds: float = Field(default=60.0, gt=0)  # and gives it this time box
+    rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
+    relations_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the relations phase past this age
+
+
 class ClaudeReserve(_Section):  # share of each Claude usage window the scheduler leaves to the person (0..1)
     five_hour: float = Field(default=0.10, ge=0, le=1)
     weekly: float = Field(default=0.05, ge=0, le=1)  # `seven_day`, `seven_day_opus` and `seven_day_sonnet`
@@ -167,6 +177,7 @@ class Settings(BaseSettings):
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
+    task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     projects: list[ProjectRef] = Field(default_factory=list)
 

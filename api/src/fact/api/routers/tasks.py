@@ -1,0 +1,84 @@
+"""
+The task mirror over HTTP: `POST /tasks/{key}/hydrate` re-reads a task from its tracker into the mirror.
+
+The worker calls it after each write-back (`report_status`), so what fact wrote is in the mirror when the activity
+returns; the worker never touches the database. `key` is a `gh:` key, its `#` sent as `%23`.
+"""
+
+from datetime import datetime
+from typing import Annotated
+
+import httpx
+from fact.api.deps import get_session
+from fact.api.mirror.hydrate import hydrate
+from fact.api.mirror.repos import synced_repos
+from fact.core.github import GitHubError
+from fact.core.github import app as github_app
+from fact.core.models import MirroredTask
+from fact.core.tasks import is_issue, parse_key
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+HYDRATE_ATTEMPTS = 2  # a second read when the sync inserted the same new row at the same moment
+
+
+class MirroredTaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    project: str | None
+    minimal: bool
+    title: str
+    state: str | None
+    close_reason: str | None
+    labels: list[str]
+    priority: str
+    work_type: str | None
+    parent: str | None
+    sub_issues: list[str]
+    blockers: list[str]
+    depends_on: list[str]
+    effective_priority: str
+    waiting_on: list[str]
+    updated_at: datetime | None
+    synced_at: datetime | None
+    relations_synced_at: datetime | None
+
+
+class Hydrated(BaseModel):
+    key: str
+    task: MirroredTaskOut | None  # None: the tracker has no such task (it left the mirror), or no task needs it
+
+
+def _out(row: MirroredTask | None) -> MirroredTaskOut | None:
+    return MirroredTaskOut.model_validate(row) if row is not None else None
+
+
+@router.post("/tasks/{key:path}/hydrate")
+async def hydrate_task(key: str, request: Request, session: Session) -> Hydrated:
+    """Re-read the task and its relations from GitHub and write it to the mirror (deleted when GitHub has none)."""
+    try:
+        parse_key(key)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if not is_issue(key):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is not an issue: only issues are hydrated")
+    settings = request.app.state.settings
+    app, synced = github_app.shared_app(settings), await synced_repos(settings)
+    for attempt in range(HYDRATE_ATTEMPTS):
+        try:
+            task = _out(await hydrate(session, app, synced, key))
+            await session.commit()
+            break
+        except (GitHubError, httpx.HTTPError) as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
+        except IntegrityError:  # the sync made the same new row meanwhile: read it again over that row
+            await session.rollback()
+            if attempt == HYDRATE_ATTEMPTS - 1:
+                raise
+    return Hydrated(key=task.key if task else key, task=task)

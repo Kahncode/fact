@@ -3,16 +3,22 @@
 
 The source is the one the project's `.fact/project.yaml` names, read from the project's local checkout. Reporting is
 bookkeeping: a project without a checkout, or whose source cannot be written yet, is skipped with a log line.
+
+Write-through: once GitHub took an issue's write-backs, the activity asks the API to hydrate the task
+(`POST /api/v1/tasks/{key}/hydrate`), so the task mirror has what fact wrote when the activity returns; the worker
+never touches the database. A failed hydrate only logs: the task sync catches up.
 """
 
 import asyncio
+from urllib.parse import quote
 
+import httpx
 from fact.core.activity_contract import REPORT_STATUS, ReportStatusInput
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
-from fact.core.tasks import TaskSource, source_for
+from fact.core.tasks import TaskSource, is_issue, source_for
 from fact.core.tasks.events import report
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -26,9 +32,27 @@ def _permanent(exc: GitHubError) -> bool:
     return 400 <= code < 500 and code != 429  # noqa: PLR2004 - HTTP status classes
 
 
+API_PREFIX = "/api/v1"
+
+
 class TaskStatusActivities:
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(self, settings: Settings | None = None, http_client: httpx.AsyncClient | None = None) -> None:
         self._settings = settings
+        self._http = http_client  # None: no write-through (tests without an API)
+
+    async def _hydrate(self, key: str) -> None:
+        """Ask the API to re-read the task into the mirror; best effort."""
+        if self._http is None or not is_issue(key):
+            return
+        settings = self._settings or get_settings()
+        url = f"{settings.api_url.rstrip('/')}{API_PREFIX}/tasks/{quote(key, safe=':/')}/hydrate"
+        try:
+            response = await self._http.post(url)
+        except httpx.HTTPError as exc:
+            log.warning("task_hydrate_failed", task_key=key, error=str(exc))
+            return
+        if response.is_error:
+            log.warning("task_hydrate_failed", task_key=key, status=response.status_code, error=response.text[:300])
 
     async def _source(self, project: str) -> TaskSource | None:
         settings = self._settings or get_settings()
@@ -60,3 +84,4 @@ class TaskStatusActivities:
                     raise ApplicationError(str(exc), non_retryable=True) from exc
                 raise
             log.info("task_status_reported", task_key=spec.task_key, task_event=spec.event)
+            await self._hydrate(spec.task_key)

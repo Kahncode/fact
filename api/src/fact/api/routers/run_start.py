@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
+from fact.api.mirror import store as mirror_store
 from fact.api.run_counts import active_by_project, run_histories
 from fact.api.run_start import (
     FoundTask,
@@ -130,6 +131,7 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigge
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {found.ref.name} is not in the database")
     task = found.check.task
+    mirrored = await mirror_store.find(session, task.key)  # its row, once the mirror has it
     for _ in range(RESERVE_ATTEMPTS):
         wf_id = workflow_id(task.key, await next_run_number(session, task.key))
         run_id = new_id()
@@ -143,6 +145,7 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigge
             complexity=task.complexity,
             trigger=trigger,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
+            task_id=mirrored.id if mirrored else None,
         )
         session.add(run)
         try:

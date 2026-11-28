@@ -30,6 +30,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_start_scheduled.test_scheduler_start_refused_once_the_task_has_a_run",
         "test_run_start_scheduled.test_scheduled_start_refused_only_when_its_pool_is_full",
     ],
+    ("/api/v1/tasks/{key:path}/hydrate", "POST"): [
+        "test_task_hydrate.test_hydrate_mirrors_the_task_and_drops_it_once_deleted",
+        "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
+    ],
     ("/api/v1/scheduler/tick", "POST"): [
         "test_scheduler_tick.test_tick_starts_in_plan_order_within_the_caps",
         "test_scheduler_switch.test_prod_has_no_loop_and_no_switch",

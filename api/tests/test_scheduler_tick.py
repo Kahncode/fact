@@ -129,9 +129,9 @@ def _count_listings(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     listed: list[str] = []
     real = scheduler._ready_in  # noqa: SLF001
 
-    async def counted(settings: Settings, ref: ProjectRef, *, close_parents: bool = False) -> tuple[list, int]:
+    async def counted(settings: Settings, ref: ProjectRef) -> tuple[list, int]:
         listed.append(ref.name)
-        return await real(settings, ref, close_parents=close_parents)
+        return await real(settings, ref)
 
     monkeypatch.setattr(scheduler, "_ready_in", counted)
     return listed

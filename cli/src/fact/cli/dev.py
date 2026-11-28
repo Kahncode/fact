@@ -22,6 +22,7 @@ from fact.cli.dev_commands import (
     api_command,
     build_commands,
     plain_env,
+    python_argv,
     temporal_endpoint,
     worker_command,
 )
@@ -31,6 +32,7 @@ from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
 from fact.cli.relaunch import SelfRestart, launch
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
+from fact.cli.task_sync import TaskSync
 from fact.cli.temporal_admin import NamespaceRetention
 from fact.cli.use import PinError, current_pin, pin, venv_python
 from fact.core.settings import REPO_ROOT, Settings, get_settings
@@ -103,6 +105,20 @@ def run_dir(settings: Settings) -> RunDir:
     return RunDir(settings.data_dir / "run")
 
 
+def task_sync(settings: Settings, checkout: Path | None, log: Callable[[str], None]) -> TaskSync:
+    """Return the 2-minute task sync, run by the source tree's Python or the newest pin's (as the API is)."""
+
+    def python() -> list[str]:
+        if checkout is None:
+            return python_argv(None)
+        try:
+            return python_argv(current_pin(settings))
+        except PinError:
+            return python_argv(checkout)
+
+    return TaskSync(settings, python, run_dir(settings).path, log)
+
+
 def _supervise(  # noqa: PLR0913
     settings: Settings,
     temporal_exe: str,
@@ -126,8 +142,9 @@ def _supervise(  # noqa: PLR0913
         emit("fact", width, line)
 
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
+    sync = task_sync(settings, checkout, log)
     if checkout is None:
-        return run_all(build_commands(settings, temporal_exe), run_dir(settings), retention)
+        return run_all(build_commands(settings, temporal_exe), run_dir(settings), chain(retention, sync))
     workers = generations(settings, log)
     commands = build_commands(settings, temporal_exe, checkout, workers=workers.initial(checkout, run_dir(settings)))
     width = max(len(c.name) for c in commands)  # the supervisor's prefix width
@@ -136,6 +153,7 @@ def _supervise(  # noqa: PLR0913
     restarters: list[Restarter] = [
         SelfRestart(settings, running=running, repo=source, log=log, launcher=launcher),
         retention,
+        sync,
     ]
     if follow is not None:
         what = "its fact version" if on == "version" else "it"

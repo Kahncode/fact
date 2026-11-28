@@ -19,6 +19,7 @@ from fact.api.routers import (
     run_start,
     runs,
     scheduler,
+    tasks,
     usage,
     versions,
 )
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(scheduler.router)
     if settings.is_dev_environment():
         app.include_router(scheduler.dev_router)  # the on/off switch exists only in dev
+    app.include_router(tasks.router)
     app.include_router(usage.router)
     app.include_router(versions.router)
     return app

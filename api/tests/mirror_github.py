@@ -1,0 +1,195 @@
+"""
+A fake GitHub for the task mirror tests: the REST listing, the GraphQL reads and the write-backs.
+
+The listing takes `since`, pages and ETags; GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the
+write-backs are labels, comments and closing.
+
+Each write bumps the issue's `updated_at`, as GitHub does; adding a blocked-by link or a sub-issue does not.
+"""
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from fact.core.github import github_client
+
+REPO = "acme/app"
+_ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
+_START = datetime(2026, 11, 1, tzinfo=UTC)
+
+
+@dataclass
+class Fake:
+    title: str
+    labels: list[str]
+    state: str = "open"
+    reason: str | None = None
+    body: str = ""
+    updated: int = 0  # minutes after `_START`
+    parent: int | None = None
+    blocked_by: list[int] = field(default_factory=list)
+
+
+@dataclass
+class MirrorGitHub:
+    issues: dict[int, Fake] = field(default_factory=dict)
+    page_size: int = 100
+    remaining: int = 4000  # the rate budget every answer reports
+    reset: timedelta = timedelta(hours=1)  # and when it resets, from now
+    requests: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
+    comments: list[tuple[int, str]] = field(default_factory=list)
+    clock: int = 100  # the minute the next write happens at
+
+    def add(self, n: int, *labels: str, **kw: Any) -> Fake:  # noqa: ANN401
+        self.issues[n] = Fake(title=f"Issue {n}", labels=list(labels), **kw)
+        return self.issues[n]
+
+    def _touch(self, n: int) -> None:
+        self.clock += 1
+        self.issues[n].updated = self.clock
+
+    # REST
+
+    def _rest(self, n: int, f: Fake) -> dict[str, Any]:
+        return {
+            "number": n,
+            "node_id": f"I_{n}",
+            "title": f.title,
+            "body": f.body,
+            "state": f.state,
+            "state_reason": f.reason,
+            "labels": [{"name": name} for name in f.labels],
+            "updated_at": (_START + timedelta(minutes=f.updated)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "repository_url": f"https://gh.test/repos/{REPO}",
+        }
+
+    def _listing(self, request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        assert params["state"] == "all"
+        assert (params["sort"], params["direction"]) == ("updated", "asc")
+        since = datetime.fromisoformat(params["since"]) if "since" in params else None
+        found = sorted(
+            (self._rest(n, f) for n, f in self.issues.items()),
+            key=lambda i: (i["updated_at"], i["number"]),
+        )
+        found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
+        page = int(params.get("page", "1"))
+        items = found[(page - 1) * self.page_size : page * self.page_size]
+        body = json.dumps(items).encode()
+        etag = '"' + hashlib.sha256(str(request.url).encode() + body).hexdigest()[:16] + '"'
+        if request.headers.get("If-None-Match") == etag:
+            return httpx.Response(304)
+        headers = {"ETag": etag}
+        if page * self.page_size < len(found):
+            next_url = request.url.copy_set_param("page", str(page + 1))
+            headers["Link"] = f'<{next_url}>; rel="next"'
+        return httpx.Response(200, content=body, headers=headers)
+
+    def _write(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
+        n = int(parts[4])
+        if n not in self.issues:
+            return httpx.Response(404, json={"message": "Not Found"})
+        issue = self.issues[n]
+        if parts[5:] == ["labels"] and request.method == "POST":
+            issue.labels += [x for x in json.loads(request.content)["labels"] if x not in issue.labels]
+        elif parts[5:6] == ["labels"] and request.method == "DELETE":
+            if parts[6] not in issue.labels:
+                return httpx.Response(404, json={"message": "Label does not exist"})
+            issue.labels.remove(parts[6])
+        elif parts[5:] == ["comments"]:
+            self.comments.append((n, json.loads(request.content)["body"]))
+        elif request.method == "PATCH":
+            change = json.loads(request.content)
+            issue.state, issue.reason = change.get("state", issue.state), change.get("state_reason", issue.reason)
+        self._touch(n)
+        return httpx.Response(200, json=self._rest(n, issue))
+
+    # GraphQL
+
+    def _ref(self, n: int) -> dict[str, Any] | None:
+        f = self.issues.get(n)
+        if f is None:
+            return None
+        return {
+            "id": f"I_{n}",
+            "number": n,
+            "state": f.state.upper(),
+            "stateReason": f.reason.upper() if f.reason else None,
+            "repository": {"nameWithOwner": REPO},
+        }
+
+    def node(self, n: int) -> dict[str, Any] | None:
+        f = self.issues.get(n)
+        if f is None:
+            return None
+        subs = [c for c, child in sorted(self.issues.items()) if child.parent == n]
+        return {
+            "__typename": "Issue",
+            **(self._ref(n) or {}),
+            "title": f.title,
+            "body": f.body,
+            "updatedAt": (_START + timedelta(minutes=f.updated)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "labels": {"nodes": [{"name": name} for name in f.labels]},
+            "parent": self._ref(f.parent) if f.parent else None,
+            "subIssues": {"nodes": [self._ref(c) for c in subs]},
+            "blockedBy": {"nodes": [self._ref(b) for b in f.blocked_by if b in self.issues]},
+        }
+
+    def _graphql(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        query, variables = body["query"], body["variables"]
+        data: dict[str, Any] = {}
+        if "$number" in query:
+            data["repository"] = {"issueOrPullRequest": self.node(variables["number"])}
+        else:
+            data["nodes"] = [self.node(int(i.removeprefix("I_"))) for i in variables["ids"]]
+            for alias, _owner, _name, number in _ALIAS.findall(query):
+                data[alias] = {"issueOrPullRequest": self.node(int(number))}
+        gone = [{"type": "NOT_FOUND", "message": "gone"}] if None in data.get("nodes", []) else []
+        return httpx.Response(200, json={"data": data, "errors": gone}, headers=self._limits("graphql"))
+
+    def _limits(self, resource: str) -> dict[str, str]:
+        reset = int((datetime.now(UTC) + self.reset).timestamp())
+        return {
+            "X-RateLimit-Resource": resource,
+            "X-RateLimit-Remaining": str(self.remaining),
+            "X-RateLimit-Reset": str(reset),
+        }
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/graphql":
+            response = self._graphql(request)
+        else:
+            parts = request.url.path.strip("/").split("/")
+            if parts[3:] == ["issues"] and request.method == "GET":
+                response = self._listing(request)
+            else:
+                response = self._write(request, parts)
+            if response.status_code != httpx.codes.NOT_MODIFIED:
+                response.headers.update(self._limits("core"))
+        self.requests.append((request.method, request.url.path, response.status_code))
+        return response
+
+    def paths(self, method: str, path: str) -> list[int]:
+        """Statuses of the requests made so far to `method path`."""
+        return [status for m, p, status in self.requests if (m, p) == (method, path)]
+
+
+@dataclass(frozen=True)
+class _Token:
+    token: str
+
+
+@dataclass
+class FakeApp:
+    github: MirrorGitHub
+
+    async def installation_token(self, full_name: str) -> _Token:
+        return _Token(f"tok-{full_name}")
+
+    def api_client(self, token: str | None) -> httpx.AsyncClient:
+        return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self.github.handle))

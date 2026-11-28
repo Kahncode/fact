@@ -11,8 +11,8 @@ issue's fields (type, complexity, priority, acceptance criteria, `Depends on` li
   `fact:ready` (`not_ready_ancestor`).
 - An ancestor's dependencies hold its sub-issues: a sub-issue also depends on every ancestor's blocked-by links and
   `Depends on` lines (never on the ancestor's sub-issues).
-- A parent runs by its work type (`type:epic` is for people, never read): a parent without a work type never runs;
-  once it is ready with nothing to wait on, `list_ready(close_parents=True)` comments and closes it as completed.
+- A parent runs by its work type (`type:epic` is for people, never read): a parent without a work type never runs and
+  is never listed; the task sync closes it once it is ready with nothing to wait on (`fact.api.sync.actions`).
 """
 
 from collections.abc import AsyncIterator
@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp, split_full_name
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.holds import NEEDS_HUMAN
@@ -51,10 +50,6 @@ __all__ = ["READY_LABEL", "GitHubIssuesSource", "acceptance_criteria", "complexi
 
 PER_PAGE = 100
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
-PARENT_CLOSED = (
-    "fact closed this issue as completed: it is `fact:ready` and none of its sub-issues is open. "
-    "It has no work type (`type:feature`, `bug`, `chore` or `incident`), so it never starts a run."
-)
 
 
 class GitHubIssuesSource(GitHubIssueWrites):
@@ -255,21 +250,12 @@ class GitHubIssuesSource(GitHubIssueWrites):
                 waiting.append(key)
         return tuple(waiting)
 
-    async def _close_parent(self, key: str) -> None:
-        try:
-            await self.comment(key, PARENT_CLOSED)
-            await self.close(key)
-        except (GitHubError, httpx.HTTPError) as exc:  # the next tick tries again
-            log.warning("parent_close_failed", task_key=key, error=str(exc))
-            return
-        log.info("parent_closed", task_key=key)
-
-    async def list_ready(self, *, include_waiting: bool = False, close_parents: bool = False) -> list[ReadyItem]:
+    async def list_ready(self, *, include_waiting: bool = False) -> list[ReadyItem]:
         """
         Open `fact:ready` issues (not PRs) under ready ancestors whose dependencies are done (depth 0).
 
         `include_waiting`: also the others, with `waiting_on` and `gated_by` set. Parents without a work type are never
-        listed; `close_parents` closes those with nothing left to wait on.
+        listed.
         """
         async with self._client(self.repo) as client:
             issues = await self._ready_issues(client, READY_LABEL)
@@ -278,13 +264,12 @@ class GitHubIssuesSource(GitHubIssueWrites):
             tasks = [(issue, await self._task(client, issue)) for issue in issues]
         items: list[ReadyItem] = []
         for issue, task in tasks:
+            if is_parent_without_work(issue):
+                continue
             item = ReadyItem(
                 task, waiting_on=await self._waiting_on(task), gated_by=await self.not_ready_ancestor(task.key)
             )
-            if is_parent_without_work(issue):
-                if close_parents and not item.waiting_on and item.gated_by is None:
-                    await self._close_parent(task.key)
-            elif include_waiting or (not item.waiting_on and item.gated_by is None):
+            if include_waiting or (not item.waiting_on and item.gated_by is None):
                 items.append(item)
         return items
 

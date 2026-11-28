@@ -25,6 +25,14 @@ claude:
   reserve:
     five_hour: 0.10
     weekly: 0.05 # seven_day, seven_day_opus and seven_day_sonnet
+# The task sync job (`python -m fact.api.sync`) keeps the task mirror current; `fact dev` starts it every
+# dev_interval_seconds with a time box of dev_max_seconds. An installation with fewer than rate_floor requests left is
+# skipped until its reset; a mirrored task's relations are re-read once older than relations_max_age_seconds.
+task_sync:
+  dev_interval_seconds: 120
+  dev_max_seconds: 60
+  rate_floor: 500
+  relations_max_age_seconds: 600
 worker:
   keep_awake: true # Windows: no sleep while a run is queued, running or waiting
 projects:

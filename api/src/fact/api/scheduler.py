@@ -9,8 +9,8 @@ label, so an issue's run history holds nothing else. A file task, which has no l
 `Hold.FAILURE_CAP` (`run_history_hold`); the tick then labels the issue (`fact.api.failure_cap`). A start that never
 reached Temporal (`finished` and never started) does not count. Tasks under an ancestor not marked ready are listed
 held with `Hold.PARENT`, and tasks whose dependencies are not done with `Hold.DEPENDENCY`, for the preview. Only the
-tick's read (`close_parents`) closes the ready parents without a work type with nothing left to wait on and labels
-failure-capped issues; the preview never writes. A failure-capped issue whose label a person removed is released (`failure_cap.released`).
+tick labels failure-capped issues; the preview never writes. Ready parents without a work type are never listed: the
+task sync closes them (`fact.api.sync.actions`). A failure-capped issue whose label a person removed is released (`failure_cap.released`).
 
 Tasks come from each project's kept listing (`fact.api.listings`), listed again once empty, older than
 `concurrency.listing_max_age_seconds` or missing an urgent ready task (one filtered read per tick, GitHub only), and
@@ -92,7 +92,7 @@ def _hold(item: ReadyItem) -> Hold | None:
     return Hold.DEPENDENCY if item.waiting_on else None
 
 
-async def _ready_in(settings: Settings, ref: ProjectRef, *, close_parents: bool = False) -> tuple[list[ReadyTask], int]:
+async def _ready_in(settings: Settings, ref: ProjectRef) -> tuple[list[ReadyTask], int]:
     """
     Read the project's ready tasks from its task source (`files`: on `origin/<default>`), and its pool's cap.
 
@@ -108,7 +108,7 @@ async def _ready_in(settings: Settings, ref: ProjectRef, *, close_parents: bool 
                 return [], cap
             cap = tasks.config.runner_pool.max_concurrent_runs
             refused = incompatible(tasks.config) or refused_incompatible(settings.data_dir, ref.name)
-            found = await tasks.source.list_ready(include_waiting=True, close_parents=close_parents)
+            found = await tasks.source.list_ready(include_waiting=True)
     except (ConfigError, TaskReadError) as exc:
         log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))
         return [], cap
@@ -142,7 +142,7 @@ async def _listing(settings: Settings, listings: Listings, ref: ProjectRef, acti
     """
     Return the listing to plan from: the kept one, unless the tick should list the project again.
 
-    The tick lists again (closing finished parents) when its pool has room and the kept listing is empty, older than
+    The tick lists again when its pool has room and the kept listing is empty, older than
     `concurrency.listing_max_age_seconds`, or missing an urgent ready task (`_urgent_unlisted`). The preview plans from
     any kept listing, however old, and lists only a project never listed.
     """
@@ -151,7 +151,7 @@ async def _listing(settings: Settings, listings: Listings, ref: ProjectRef, acti
         return kept
     if kept and kept.tasks and listings.fresh(ref.name) and not await _urgent_unlisted(settings, ref, kept):
         return kept
-    tasks, cap = await _ready_in(settings, ref, close_parents=tick)
+    tasks, cap = await _ready_in(settings, ref)
     return listings.keep(ref.name, tasks, cap)
 
 
@@ -173,7 +173,7 @@ async def find_ready(
     Every project's offered tasks, and its active runs against its runner pool's `max_concurrent_runs`.
 
     Tasks come from the kept listings (`_listing`); run history and active runs are read now. `tick`: the scheduler's
-    tick, whose new listings also close the ready parents without a work type with nothing left to wait on.
+    tick, which lists a project again when its kept listing is stale.
     """
     active = await active_by_project(session)
     # one slow remote delays no other
