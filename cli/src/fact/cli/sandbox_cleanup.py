@@ -6,14 +6,14 @@ What is fact's goes by its names and labels (`fact.core.sandboxes`): an image la
 built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labelled
 `fact.run`, a volume `fact-ws-<run_id>` or labelled `fact.run`. Anything else in Docker is never touched.
 
-- `fact cleanup` removes every sandbox image that no remaining project version names: a version names the tag of each
+- `fact cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
+  that ended before `--older-than`'s cutoff); a run that is open, or that the database does not know, keeps its
+  sandbox. Then every sandbox image that no remaining project version names: a version names the tag of each
   folder under `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`) that this cleanup keeps. Images are
   listed before the pins are read, and a worker builds an image only once its pin exists, so an image built meanwhile
   is never taken for an orphan. An image a remaining container still uses is kept. Docker's build cache is not
   pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
   fact's.
-- `fact cleanup --older-than` also removes the containers and volumes of runs that ended before the cutoff; a run that
-  is open, or that the database does not know, keeps its sandbox.
 - `fact reset` removes every one of them.
 
 With Docker not running (or not installed) the sandbox part is skipped, said so, and the rest of the command goes on.
@@ -260,18 +260,16 @@ def _remove_runs(
     return left
 
 
-def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended: dict[str, str] | None = None) -> None:
+def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended: dict[str, str]) -> None:
     """
-    `fact cleanup`'s sandbox part, after the pins are cleaned (`report` says which went).
+    `fact cleanup`'s sandbox part, after the pins and runs' files are cleaned (`report` says which pins went).
 
-    `ended` (with `--older-than`) maps each run that ended before the cutoff to why its sandbox goes.
+    `ended` maps each run whose files went (`fact.cli.retention.clean_ended_runs`) to why its sandbox goes.
     """
     found = _list(docker, report)
     if found is None:
         return
-    containers = found.containers
-    if ended is not None:
-        containers = _remove_runs(report, docker, found, ended.get)
+    containers = _remove_runs(report, docker, found, ended.get)
     tags = named_tags(settings, report)
     if tags is None:
         return

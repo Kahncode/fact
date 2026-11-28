@@ -1,5 +1,5 @@
 """
-`fact cleanup --older-than <duration>`: delete the files of runs that ended before the cutoff, keep their rows.
+`fact cleanup`: delete the files of every ended run (or those ended before `--older-than`), keep their rows.
 
 A run's files are its artifacts (`runs/<run_id>/` in the artifact store) and its step logs (`step-logs/<run_id>/`
 under `data_dir`). Its rows in the factory database stay (runs, steps, costs, notifications), so cost history
@@ -70,11 +70,16 @@ def ended_runs(settings: Settings, cutoff: datetime) -> Runs:
     return asyncio.run(_runs(settings, cutoff))
 
 
-def clean_old_runs(
-    settings: Settings, older_than: timedelta, report: Report, now: datetime | None = None
+def clean_ended_runs(
+    settings: Settings, older_than: timedelta | None, report: Report, now: datetime | None = None
 ) -> dict[str, str]:
-    """Delete the artifacts and step logs of every run that ended over `older_than` ago; return those runs and why."""
-    cutoff = (now or datetime.now(UTC)) - older_than
+    """
+    Delete the artifacts and step logs of every ended run (None), or of those that ended over `older_than` ago.
+
+    Return those runs and why, so their sandboxes go too (`fact.cli.sandbox_cleanup`).
+    """
+    now = now or datetime.now(UTC)
+    cutoff = now if older_than is None else now - older_than
     runs = ended_runs(settings, cutoff)
     store = LocalArtifactStore(settings.artifacts_dir)
     logs = settings.data_dir / STEP_LOGS
@@ -84,14 +89,18 @@ def clean_old_runs(
             artifacts = store.path_for(run_prefix(run_id))
         except InvalidArtifactKeyError:
             continue  # not an id of ours: never a path outside the store
-        why = f"run {run_id} ended before {cutoff:%Y-%m-%d %H:%M} UTC"
+        why = (
+            f"run {run_id} has ended"
+            if older_than is None
+            else f"run {run_id} ended before {cutoff:%Y-%m-%d %H:%M} UTC"
+        )
         ended[run_id] = why
         found = [(f"artifacts of run {run_id}", artifacts), (f"step logs of run {run_id}", logs / run_id)]
         for label, path in found:
             if path.exists():
                 report.remove(label, why, lambda p=path: delete(p))
     report.note(
-        f"{len(runs.ended)} run(s) ended before the cutoff; their database rows (runs, steps, costs, notifications) "
+        f"{len(runs.ended)} ended run(s); their database rows (runs, steps, costs, notifications) "
         "are kept, so `fact runs` still lists them with their costs"
     )
     if runs.open:
