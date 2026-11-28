@@ -17,7 +17,7 @@ from fact.core import generations
 from fact.core.enums import RunOutcome
 from fact.core.migration_rules import VERSIONS
 from fact.core.settings import ProjectRef, Settings
-from follow_fakes import NEW, OLD, Clock, Remote, make_workers, started
+from follow_fakes import NEW, OLD, Clock, Remote, make_workers, pin, started
 
 RUNS = [OpenRun("r1", "gh:o/acme#1", "acme"), OpenRun("r2", "gh:o/acme#2", "acme")]
 
@@ -209,6 +209,32 @@ def test_a_task_restarted_before_a_crash_is_not_started_twice(
     factory.tick()
 
     assert api.started == ["gh:o/acme#2"]
+
+
+def test_a_pin_made_during_the_upgrade_replaces_its_own(
+    project_settings: Settings, workers: Generations, remote: MigratingRemote
+) -> None:
+    api = FakeApi()
+    factory = _factory(project_settings, workers, remote, api)
+    factory.tick()
+    api.finish()
+    factory.tick()  # NEW current, its generation starting
+    newer = "e" * 40
+    pin(project_settings, newer)  # `fact use main` before a restarted `fact dev`
+
+    factory.restart()
+    assert factory.tick() is None
+    assert current_pin(project_settings).name == newer  # not set back to NEW
+    changes = workers()
+    assert changes is not None
+    assert ChildSpec("api", [newer]) in changes.start
+    started(workers, {"acme": "c" * 40})
+    factory.tick()
+    factory.tick()
+
+    assert [g.factory for g in generations.all_generations(workers.directory)] == [newer]
+    assert api.started == ["gh:o/acme#1", "gh:o/acme#2"]
+    assert not factory.breaking.active
 
 
 def _finish_upgrade(factory: Factory, workers: Generations) -> None:

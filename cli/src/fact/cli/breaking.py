@@ -11,7 +11,9 @@ supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<
    closed, needs a person) is dropped, not started again. Once all ended, the open runs are listed again: a run a
    scheduler tick under way started after the first listing is recorded and stopped too;
 2. `upgrading`: make the new pin current and start its generation (the API restarts from it and migrates); once its
-   worker is through its start, stop the older generations;
+   worker is through its start, stop the older generations. A pin made current after that (`fact use`, such as the
+   VS Code task's before a restarted `fact dev`) replaces the upgrade's: the runs are already stopped, so the upgrade
+   goes on to that pin instead of setting its own back;
 3. `restarting`: start each recorded task again as a manual start (which releases its hold; the new run gets the
    stopped run's handoff), restore the scheduler's state, delete the file.
 
@@ -46,6 +48,7 @@ class UpgradeState:
     phase: str = STOPPING
     runs: list[OpenRun] | None = None  # None until recorded, with the scheduler off
     restarted: list[str] = field(default_factory=list)  # ids of the recorded runs whose task started again
+    made_current: bool = False  # whether the upgrade made `pin` current: a later `fact use` then replaces it
 
 
 def upgrade_path(settings: Settings) -> Path:
@@ -165,8 +168,15 @@ class BreakingUpgrade:
             current = current_pin(self._settings).name
         except PinError:
             current = None
+        if current is not None and current != state.pin and state.made_current:
+            self._log(f"{current[:12]} was pinned during the breaking upgrade: upgrading to it instead")
+            state.pin = current
+            write_state(self.path, state)
+            return None  # `Generations` starts its generation, and the API from it
         if current != state.pin:
             set_current(self._settings, state.pin)
+            state.made_current = True
+            write_state(self.path, state)
             return Changes(self._workers.add(factory_checkout(self._settings, state.pin)))
         newest = generations.newest(self._workers.directory)
         if newest is None or newest.factory != state.pin or not generations.started(self._workers.directory, newest.id):
