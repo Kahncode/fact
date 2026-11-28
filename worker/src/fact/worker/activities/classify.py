@@ -23,6 +23,7 @@ from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, ProjectConfig, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import source_for
+from fact.worker.registry import Registry, StaticRegistry
 from fact.worker.runners.base import Runner
 from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
@@ -112,19 +113,19 @@ async def _repo_signals(config: ProjectConfig, repo: str, git: WorkspaceGit) -> 
 
 
 class ClassifyActivities:
-    def __init__(self, runner: Runner, settings: Settings | None = None) -> None:
+    def __init__(self, runner: Runner, settings: Settings | None = None, registry: Registry | None = None) -> None:
         self._runner = runner
         self._settings = settings
+        self._registry = registry or StaticRegistry()
 
-    def _project(self, name: str) -> tuple[ProjectConfig, Path]:
-        settings = self._settings or get_settings()
-        ref = next((r for r in settings.projects if r.name == name), None)
+    async def _project(self, name: str) -> tuple[ProjectConfig, Path]:
+        ref = await self._registry.get(name)
         path = project_path(ref) if ref else None
         if path is None:
             msg = f"project {name!r} has no registered checkout to read its classify settings from"
             raise _non_retryable(msg)
         try:
-            return load_project_config(path), path
+            return await asyncio.to_thread(load_project_config, path), path
         except ConfigError as exc:
             raise _non_retryable(str(exc)) from exc
 
@@ -139,7 +140,7 @@ class ClassifyActivities:
     @activity.defn(name=CLASSIFY_SIGNALS)
     async def classify_signals(self, spec: ClassifySignalsInput) -> list[ClassifySignal]:
         with bind_run(spec.run_id):
-            config, root = await asyncio.to_thread(self._project, spec.project)
+            config, root = await self._project(spec.project)
             found: dict[SignalName, list[ChangedPath]] = {}
             for repo, worktree in spec.handle.repos.items():
                 git = WorkspaceGit(self._runner, spec.handle, worktree)

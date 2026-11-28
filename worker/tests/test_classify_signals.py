@@ -14,6 +14,7 @@ from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.settings import ProjectRef, Settings
 from fact.core.types import WorkspaceHandle
 from fact.worker.activities.classify import ClassifyActivities, matches, removes_or_changes
+from fact.worker.registry import StaticRegistry
 from fact.worker.runners import LocalRunner
 from temporalio.exceptions import ApplicationError
 
@@ -87,10 +88,11 @@ def _commit(repo: Path, files: dict[str, str]) -> None:
 
 
 async def _classify(project: Path, worktree: Path) -> list[ClassifySignal]:
-    settings = Settings(projects=[ProjectRef(name="acme", home=REPO, path=project)])
+    settings = Settings()
+    registry = StaticRegistry([ProjectRef(name="acme", home=REPO, path=project)])
     handle = WorkspaceHandle(run_id="r1", root=str(worktree.parent), task_queue="sandbox", repos={REPO: str(worktree)})
     spec = ClassifySignalsInput(run_id="r1", project="acme", task_key=KEY, handle=handle)
-    return await ClassifyActivities(LocalRunner(settings), settings).classify_signals(spec)
+    return await ClassifyActivities(LocalRunner(settings), settings, registry).classify_signals(spec)
 
 
 def _named(signals: list[ClassifySignal]) -> dict[str, list[str]]:
@@ -148,7 +150,7 @@ async def test_a_closed_task(project: Path, worktree: Path) -> None:
 async def test_an_unregistered_project_fails_for_good(worktree: Path) -> None:
     handle = WorkspaceHandle(run_id="r1", root=str(worktree.parent), task_queue="sandbox", repos={REPO: str(worktree)})
     spec = ClassifySignalsInput(run_id="r1", project="acme", task_key=KEY, handle=handle)
-    settings = Settings(projects=[])
+    settings = Settings()
     with pytest.raises(ApplicationError) as exc:
         await ClassifyActivities(LocalRunner(settings), settings).classify_signals(spec)
     assert exc.value.non_retryable

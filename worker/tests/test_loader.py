@@ -188,7 +188,8 @@ async def test_a_version_failing_the_check_is_refused_as_incompatible(
     home.push({".fact/workflows/hello.py": "from temporalio import workflow as _w\n" + HELLO})
     refused: list[Refused] = []
 
-    assert await load_projects(settings, runner, "f" * 40, refused=refused) == []
+    refs = [ProjectRef(name=_project(), home=HOME)]
+    assert await load_projects(settings, runner, "f" * 40, refs, refused=refused) == []
 
     assert refused
     assert all(r.incompatible for r in refused)  # what the API holds the tasks on and answers 409 for
@@ -214,7 +215,7 @@ async def test_load_projects_skips_a_project_that_fails(
 ) -> None:
     home.push({".fact/workflows/broken.py": "raise RuntimeError('boom')\n"})  # every project's home is this repo
 
-    assert await load_projects(settings, runner, "f" * 40) == []
+    assert await load_projects(settings, runner, "f" * 40, [ProjectRef(name=_project(), home=HOME)]) == []
 
 
 def test_files_that_map_to_one_module_name_are_refused(tmp_path: Path) -> None:
@@ -234,7 +235,7 @@ async def test_load_projects_refuses_two_projects_with_one_build_id(
     twins = [ProjectRef(name=_project(), home=HOME), ProjectRef(name=_project(), home=HOME)]
 
     with pytest.raises(DuplicateVersionError, match="share build id"):
-        await load_projects(settings.model_copy(update={"projects": twins}), runner, "f" * 40)
+        await load_projects(settings, runner, "f" * 40, twins)
 
 
 def _project_yaml(name: str, fact_range: str) -> str:
@@ -256,7 +257,7 @@ async def test_a_project_whose_range_excludes_this_fact_is_refused_and_the_other
     runner = LocalRunner(settings, remote_url=lambda name: homes[name.removeprefix("acme/")].bare.as_uri())
     refused: list[Refused] = []
 
-    served = await load_projects(settings.model_copy(update={"projects": refs}), runner, "f" * 40, refused=refused)
+    served = await load_projects(settings, runner, "f" * 40, refs, refused=refused)
 
     assert [p.project for p in served] == [ok]
     (refusal,) = refused

@@ -5,6 +5,7 @@ from typing import Annotated
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
+from fact.api.projects import registered
 from fact.api.run_counts import active_by_project, run_histories
 from fact.api.run_start import (
     FoundTask,
@@ -64,9 +65,9 @@ class RunStarted(BaseModel):
     temporal_url: str
 
 
-async def _find(settings: Settings, body: RunStart) -> FoundTask:
+async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> FoundTask:
     try:
-        found = await find_task(settings, body.task_key, body.project)
+        found = await find_task(settings, await registered(session), body.task_key, body.project)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:
@@ -178,7 +179,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
     """`POST /runs/start` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
     settings: Settings = state.settings
     store: LocalArtifactStore = state.artifacts
-    found = await _find(settings, body)
+    found = await _find(settings, session, body)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
     if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):

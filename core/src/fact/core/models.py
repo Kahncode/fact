@@ -45,11 +45,16 @@ def _ts(*, nullable: bool = True, default_now: bool = False) -> Mapped[Any]:
 
 
 class Project(Base):
+    """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
+
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     home_repo: Mapped[str] = mapped_column(String(300))
+    path: Mapped[str | None] = mapped_column(
+        String(1000)
+    )  # its local checkout, if any (relative: to fact.yaml's folder)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 

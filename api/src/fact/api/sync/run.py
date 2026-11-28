@@ -15,6 +15,7 @@ from datetime import timedelta
 import httpx
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
+from fact.api.projects import registry
 from fact.api.scheduler import start_all
 from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
@@ -81,7 +82,7 @@ async def sync_pass(
 ) -> SyncReport:
     """Run one pass within `deadline`; without `app`, only the `files` sources."""
     report = SyncReport()
-    synced = await synced_repos(settings)
+    synced = await synced_repos(await registry(sessions))
     max_age = timedelta(seconds=settings.task_sync.relations_max_age_seconds)
     async with sessions() as session:
         for ref in synced.files:

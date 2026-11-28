@@ -152,7 +152,7 @@ async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_p
     runner = LocalRunner(settings, remote_url=lambda name: _url(homes[name]))
     refused: list[Refused] = []
 
-    loaded = await load_projects(settings.model_copy(update={"projects": refs}), runner, "f" * 40, refused=refused)
+    loaded = await load_projects(settings, runner, "f" * 40, refs, refused=refused)
 
     assert [p.project for p in loaded] == [f"{project}-ok"]
     assert [r.project for r in refused] == [project]
@@ -163,9 +163,9 @@ async def test_a_missing_sandbox_folder_refuses_the_version(settings: Settings, 
     sha = home.push(_sandbox_files(names=("tiny",)))  # no `base`, the pool's default
     runner = LocalRunner(settings, remote_url=lambda _: _url(home))
     refused: list[Refused] = []
-    settings = settings.model_copy(update={"projects": [ProjectRef(name=project, home="acme/home")]})
+    refs = [ProjectRef(name=project, home="acme/home")]
 
-    assert await load_projects(settings, runner, "f" * 40, refused=refused) == []
+    assert await load_projects(settings, runner, "f" * 40, refs, refused=refused) == []
     assert "sandbox 'base' has no folder .fact/sandboxes/base/" in refused[0].error
     assert (refused[0].home_sha, refused[0].sandbox) == (sha, "base")  # the refusal's dedupe key
 
@@ -176,7 +176,7 @@ async def test_docker_unavailable_stops_the_worker(
     home.push(_sandbox_files())
     monkeypatch.setattr(sandboxes, "DOCKER", "docker-not-installed-here")
     runner = LocalRunner(settings, remote_url=lambda _: _url(home))
-    settings = settings.model_copy(update={"projects": [ProjectRef(name=project, home="acme/home")]})
+    refs = [ProjectRef(name=project, home="acme/home")]
 
     with pytest.raises(DockerUnavailableError, match="Docker is not available"):
-        await load_projects(settings, runner, "f" * 40)
+        await load_projects(settings, runner, "f" * 40, refs)

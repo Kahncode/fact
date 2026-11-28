@@ -1,8 +1,17 @@
-"""Sync the project registry from `fact.yaml` (and each project's `.fact/project.yaml`) into the DB."""
+"""
+The project registry: the `projects` table, with each project's repositories from its `.fact/project.yaml`.
+
+Which projects exist is data (`docs/spec/16-decisions.md`, Configuration as code): a project is created through
+`POST /api/v1/projects` (`fact.api.project_home` checks its home first) and read from here by every reader, never
+from `fact.yaml`. At start the API imports the projects `fact.yaml` still lists, once each (a project already
+registered under that name is left as it is), with a deprecation warning.
+"""
+
+from pathlib import Path
 
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
-from fact.core.project_config import RepositoryConfig, load_project_config
+from fact.core.project_config import ConfigError, RepositoryConfig, load_project_config
 from fact.core.settings import ProjectRef, Settings, project_path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -10,23 +19,34 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 log = get_logger(__name__)
 
 
-def _repositories(ref: ProjectRef) -> list[RepositoryConfig]:
-    path = project_path(ref)
-    return load_project_config(path).repositories if path else []
+def ref_of(project: Project) -> ProjectRef:
+    return ProjectRef(name=project.name, home=project.home_repo, path=Path(project.path) if project.path else None)
 
 
-async def _upsert_project(session: AsyncSession, ref: ProjectRef) -> Project:
-    project = await session.scalar(select(Project).where(Project.name == ref.name))
-    if project is None:
-        project = Project(name=ref.name, home_repo=ref.home)
-        session.add(project)
-        await session.flush()
-    else:
-        project.home_repo = ref.home
-    return project
+async def registered(session: AsyncSession) -> list[ProjectRef]:
+    """Every registered project, by name."""
+    return [ref_of(p) for p in await session.scalars(select(Project).order_by(Project.name))]
 
 
-async def _upsert_repositories(session: AsyncSession, project: Project, repos: list[RepositoryConfig]) -> None:
+async def registered_ref(session: AsyncSession, name: str) -> ProjectRef | None:
+    project = await session.scalar(select(Project).where(Project.name == name))
+    return ref_of(project) if project is not None else None
+
+
+async def registry(sessions: async_sessionmaker[AsyncSession]) -> list[ProjectRef]:
+    """Return `registered`, in a session of its own."""
+    async with sessions() as session:
+        return await registered(session)
+
+
+async def lookup(sessions: async_sessionmaker[AsyncSession], name: str) -> ProjectRef | None:
+    """Return `registered_ref`, in a session of its own."""
+    async with sessions() as session:
+        return await registered_ref(session, name)
+
+
+async def set_repositories(session: AsyncSession, project: Project, repos: list[RepositoryConfig]) -> None:
+    """Upsert the project's repositories as its `.fact/project.yaml` lists them; never deletes rows."""
     rows = await session.scalars(select(Repository).where(Repository.project_id == project.id))
     existing = {r.full_name: r for r in rows}
     for cfg in repos:
@@ -39,16 +59,46 @@ async def _upsert_repositories(session: AsyncSession, project: Project, repos: l
         row.merge_order = cfg.merge_order
 
 
-async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> None:
-    """
-    Upsert every registry project and its repositories. Idempotent; never deletes rows.
+async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]:
+    """Register each project `fact.yaml` lists that the registry has no project of that name for."""
+    if not settings.projects:
+        return []
+    known = set(await session.scalars(select(Project.name)))
+    added = []
+    for ref in settings.projects:
+        if ref.name in known:
+            continue
+        session.add(Project(name=ref.name, home_repo=ref.home, path=ref.path.as_posix() if ref.path else None))
+        known.add(ref.name)
+        added.append(ref.name)
+    log.warning(
+        "fact_yaml_projects_deprecated",
+        listed=[r.name for r in settings.projects],
+        imported=added,
+        hint="the project registry is in the database: create projects with POST /api/v1/projects and remove "
+        "`projects` from fact.yaml",
+    )
+    return added
 
-    Fails fast: a missing or invalid `.fact/project.yaml` raises `ConfigError` and the API does not start.
-    """
-    # Load configs first so an invalid file fails before anything is written.
-    loaded = [(ref, _repositories(ref)) for ref in settings.projects]
+
+async def _refresh_repositories(session: AsyncSession) -> None:
+    """Read each project's repositories from its local checkout; one without a readable config keeps its rows."""
+    for project in await session.scalars(select(Project)):
+        path = project_path(ref_of(project))
+        if path is None:
+            continue
+        try:
+            config = load_project_config(path)
+        except ConfigError as exc:
+            log.warning("project_config_unreadable", project=project.name, error=str(exc))
+            continue
+        await set_repositories(session, project, config.repositories)
+
+
+async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> None:
+    """At start: import the projects `fact.yaml` still lists (once each), then refresh every project's repositories."""
     async with sessions() as session, session.begin():
-        for ref, repos in loaded:
-            project = await _upsert_project(session, ref)
-            await _upsert_repositories(session, project, repos)
-    log.info("projects_synced", count=len(loaded))
+        added = await _import_listed(session, settings)
+        await session.flush()
+        await _refresh_repositories(session)
+    log.info("projects_synced", imported=added)
