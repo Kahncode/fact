@@ -161,3 +161,29 @@ class RunDetail(RunOut):
     # the stages the workflow expected at the run's start, in graph order; None for a run that has not started
     manifest: list[ManifestStage] | None = None
     steps: list[StepOut]
+
+
+class CurrentStage(BaseModel):
+    """Where an active run is: the stage of its latest step not finished, else of its latest step."""
+
+    id: str
+    label: str  # the manifest's label, else the stage id
+    status: str  # the step's `StepStatus`
+
+
+class RunPR(BaseModel):
+    """One PR of the run's change set, with the change set's state and the classification label on it."""
+
+    repo: str
+    number: int
+    url: str
+    state: str | None  # the change set's `ChangeSetState`: `open`, `merged` or `closed`
+    label: str | None  # `fact:auto-merge` or `fact:needs-review` once classified, else None
+
+
+class RunRow(RunOut):
+    """A row of the runs list: the run plus what the Runs page shows of it."""
+
+    task_title: str | None = None  # from the task mirror; None before its task is mirrored
+    current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
+    prs: list[RunPR] = Field(default_factory=list)

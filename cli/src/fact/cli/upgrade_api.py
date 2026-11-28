@@ -16,6 +16,7 @@ from fact.core.enums import RunStatus
 API = "/api/v1"
 HTTP_CONFLICT = 409
 OPEN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+RUNS_PAGE = 200  # the most `GET /runs` lists at once
 
 
 class UpgradeApiError(RuntimeError):
@@ -66,9 +67,17 @@ class HttpUpgradeApi:
         found: list[OpenRun] = []
         for project in project_names:
             for status in OPEN_STATUSES:
-                runs = self._json("GET", "/runs", params={"project": project, "status": status.value})
-                found += [OpenRun(r["id"], r["task_key"], project) for r in runs]
+                found += [OpenRun(r["id"], r["task_key"], project) for r in self._all_runs(project, status)]
         return found
+
+    def _all_runs(self, project: str, status: RunStatus) -> list[dict[str, Any]]:
+        runs: list[dict[str, Any]] = []
+        while True:
+            params = {"project": project, "status": status.value, "limit": RUNS_PAGE, "offset": len(runs)}
+            page = self._json("GET", "/runs", params=params)
+            runs += page
+            if len(page) < RUNS_PAGE:
+                return runs
 
     def stop(self, run_id: str, reason: str) -> None:
         """Ask the run to stop; one already ended (409) needs nothing more."""
