@@ -41,9 +41,6 @@ class Scoped(DockerCli):
     def volumes(self) -> list[Volume]:
         return [v for v in super().volumes() if self.key in v.name]
 
-    def prune_build_cache(self) -> None:
-        return None  # the host's dangling cache is not this test's
-
 
 @pytest.fixture
 def key() -> Iterator[str]:

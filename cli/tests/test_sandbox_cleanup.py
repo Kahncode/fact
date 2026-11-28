@@ -7,7 +7,7 @@ from fact.core.sandboxes import image_tag
 from fact.core.settings import Settings
 
 OLD, NEW = "1" * 40, "2" * 40
-OTHERS = {"fact-sandbox/acme/box:unlabelled", "acme/retagged:1"}  # not fact's: never removed
+OTHERS = {"fact-sandbox/acme/box:unlabelled", "acme/retagged:1", "sha256:c41d"}  # not fact's: never removed
 
 
 class FakeDocker(DockerCli):
@@ -16,7 +16,6 @@ class FakeDocker(DockerCli):
     def __init__(self, images: list[Image], containers: list[Container], volumes: list[Volume]) -> None:
         self.images_, self.containers_, self.volumes_ = images, containers, volumes
         self.up = True
-        self.pruned = False
 
     def check(self) -> None:
         if not self.up:
@@ -41,9 +40,6 @@ class FakeDocker(DockerCli):
     def remove_volume(self, name: str) -> None:
         self.volumes_ = [v for v in self.volumes_ if v.name != name]
 
-    def prune_build_cache(self) -> None:
-        self.pruned = True
-
 
 def _pin(settings: Settings, sha: str, dockerfile: str) -> str:
     """Make a project pin with one sandbox `box`; return its image tag."""
@@ -56,6 +52,9 @@ def _pin(settings: Settings, sha: str, dockerfile: str) -> str:
 def _image(ref: str, *, labelled: bool = True) -> Image:
     repository, tag = ref.rsplit(":", 1)
     return Image(repository, tag, f"sha256:{abs(hash(ref)):x}", labelled)
+
+
+CHILD = Image("<none>", "<none>", "sha256:c41d", labelled=True)  # built `FROM` a sandbox by someone: inherits the label
 
 
 @pytest.fixture
@@ -75,6 +74,7 @@ def docker(tags: tuple[str, str]) -> FakeDocker:
             _image("someone/fact-sandbox:1", labelled=False),
             _image("fact-sandbox/acme/box:unlabelled", labelled=False),
             _image("acme/retagged:1"),  # a fact image tagged again by someone: it carries the label
+            CHILD,
         ],
         containers=[
             Container("fact-run-old", "old", "fact-sandbox/acme/box:gone"),
@@ -109,7 +109,6 @@ def test_cleanup_removes_the_images_of_removed_versions_and_keeps_the_current_on
 
     assert _refs(docker) == {new, "fact-sandbox/acme/box:gone", "ubuntu:24.04", "someone/fact-sandbox:1", *OTHERS}
     assert old not in _refs(docker)  # `:gone` stays: a container still uses it
-    assert docker.pruned
     assert docker.containers_ == before.containers_  # without --older-than, no container goes
     assert docker.volumes_ == before.volumes_
 
@@ -146,8 +145,7 @@ def test_dry_run_lists_what_would_go_and_removes_nothing(
 
     assert "would remove container fact-run-old: ended" in lines
     assert any(line.startswith(f"would remove sandbox image {tags[0]}") for line in lines)
-    assert (len(docker.images_), len(docker.containers_), len(docker.volumes_)) == (7, 5, 3)
-    assert not docker.pruned
+    assert (len(docker.images_), len(docker.containers_), len(docker.volumes_)) == (8, 5, 3)
 
 
 def test_without_docker_the_sandbox_part_is_skipped_and_said(settings: Settings, docker: FakeDocker) -> None:

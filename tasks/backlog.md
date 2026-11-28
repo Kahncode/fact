@@ -17,6 +17,7 @@ It probably builds on the gate and notification work in M2 (M2-01 to M2-03).
 ## Workspaces
 
 - Workspaces of runs that did not open their PR (failed, needs_human, cancelled) stay in `workspaces_dir` forever. Add `fact workspaces prune`: list them with their run status and remove the ones a person picks. A left-behind workspace no longer blocks its task (the next run clones afresh on the same branch), so this is only about disk space.
+- `fact cleanup` does not prune Docker's build cache of sandbox builds: its records carry no label, and `docker builder prune` would also remove other builds' cache. Build sandboxes on a `docker buildx` builder only fact uses (worker `sandboxes._build`, `--load`) and prune only that builder in `fact cleanup` (and remove it in `fact reset`).
 
 ## Restart survival (audit, 27 Nov 2026)
 

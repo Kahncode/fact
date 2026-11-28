@@ -2,14 +2,16 @@
 `fact cleanup` and `fact reset` in Docker: the sandbox images, run containers and volumes fact made, and nothing else.
 
 What is fact's goes by its names and labels (`fact.core.sandboxes`): an image labelled `fact.sandbox=true` and tagged
-`fact-sandbox/...` (or untagged; another name for the same image is someone's and stays), a container `fact-run-<run_id>` or labelled `fact.run`, a volume `fact-ws-<run_id>` or labelled
-`fact.run`. Anything else in Docker is never touched.
+`fact-sandbox/...` (another name for the same image is someone's and stays; an untagged one may be an image someone
+built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labelled
+`fact.run`, a volume `fact-ws-<run_id>` or labelled `fact.run`. Anything else in Docker is never touched.
 
 - `fact cleanup` removes every sandbox image that no remaining project version names: a version names the tag of each
   folder under `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`) that this cleanup keeps. Images are
   listed before the pins are read, and a worker builds an image only once its pin exists, so an image built meanwhile
-  is never taken for an orphan. An image a remaining container still uses is kept. When any image goes, Docker's
-  dangling build cache is pruned (`docker builder prune` without `--all`, so cache still in use stays).
+  is never taken for an orphan. An image a remaining container still uses is kept. Docker's build cache is not
+  pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
+  fact's.
 - `fact cleanup --older-than` also removes the containers and volumes of runs that ended before the cutoff; a run that
   is open, or that the database does not know, keeps its sandbox.
 - `fact reset` removes every one of them.
@@ -58,8 +60,8 @@ class Image:
 
     @property
     def is_facts(self) -> bool:
-        """Labelled as fact's and named `fact-sandbox/...` (or untagged): a label alone also follows a re-tag."""
-        return self.labelled and (self.repository.startswith(IMAGE_PREFIX) or self.repository == _NONE)
+        """Labelled as fact's and named `fact-sandbox/...`: a label alone also follows a re-tag or a `FROM`."""
+        return self.labelled and self.repository.startswith(IMAGE_PREFIX)
 
 
 def _run_id(name: str, label: str, prefix: str) -> str | None:
@@ -151,9 +153,6 @@ class DockerCli:
     def remove_image(self, ref: str) -> None:
         self._docker("image", "rm", ref)
 
-    def prune_build_cache(self) -> None:
-        self._docker("builder", "prune", "--force")
-
 
 def default_docker() -> DockerCli:
     return DockerCli()
@@ -230,16 +229,12 @@ def _in_use(image: Image, containers: Iterable[Container]) -> str | None:
 def _remove_images(
     report: Report, docker: DockerCli, images: Iterable[tuple[Image, str]], containers: Collection[Container]
 ) -> None:
-    """Remove each image (with why) no remaining container uses; prune the dangling build cache when any went."""
-    removed = False
+    """Remove each image (with why) no remaining container uses."""
     for image, why in images:
         if (user := _in_use(image, containers)) is not None:
             report.keep(f"sandbox image {image.ref}", f"container {user} still uses it")
             continue
-        removed |= report.remove(f"sandbox image {image.ref}", why, _action(lambda r=image.ref: docker.remove_image(r)))
-    if removed:
-        why = "left by the removed sandbox images' builds"
-        report.remove("Docker's dangling build cache", why, _action(docker.prune_build_cache))
+        report.remove(f"sandbox image {image.ref}", why, _action(lambda r=image.ref: docker.remove_image(r)))
 
 
 def _remove_runs(
