@@ -65,10 +65,13 @@ def _ops(
                 await stack.enter_async_context(worker)
             yield
 
-    async def get_head(_v: ProjectWorkflows) -> str:
+    async def get_head(_home: str) -> str:
         return head[0]
 
-    async def load(_v: ProjectWorkflows, sha: str) -> ProjectWorkflows:
+    async def tree(_v: ProjectWorkflows, sha: str) -> str:
+        return versions[sha].config_version
+
+    async def load(_project: str, _home: str, sha: str) -> ProjectWorkflows:
         return versions[sha]
 
     async def nothing(*_args: object) -> None:
@@ -77,6 +80,7 @@ def _ops(
     return VersionOps(
         start=start,
         head=get_head,
+        tree=tree,
         load=load,
         make_current=lambda v: set_current_version(client, v),
         drained=lambda v: version_drained(client, v),

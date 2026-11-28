@@ -1,13 +1,17 @@
 """The worker loads a project's new `.fact/` version beside the old one, drains the old one, and refuses a broken one."""
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fact.sdk.base import FactWorkflow
 from fact.worker.config_versions import ConfigVersions, VersionOps
 from fact.worker.generation import Refused
-from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows, version_id
+from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows, WorkflowLoadError, version_id
+from fact.worker.sandboxes import DockerUnavailableError
 
 FACTORY = "f" * 40
 OLD_SHA, NEW_SHA, BROKEN_SHA = "1" * 40, "2" * 40, "3" * 40
@@ -15,7 +19,10 @@ OLD_SHA, NEW_SHA, BROKEN_SHA = "1" * 40, "2" * 40, "3" * 40
 
 def version(sha: str, config: str | None = None) -> ProjectWorkflows:
     config = config or "c" + sha[1:]
-    return ProjectWorkflows("acme", "o/acme", sha, Path(sha), version_id(FACTORY, config), (), config_version=config)
+    workflows = (FactWorkflow,)  # never run here: only its presence counts
+    return ProjectWorkflows(
+        "acme", "o/acme", sha, Path(sha), version_id(FACTORY, config), workflows, config_version=config
+    )
 
 
 @dataclass
@@ -29,6 +36,9 @@ class World:
     refusals: list[Refused] = field(default_factory=list)
     records: list[tuple[str, ...]] = field(default_factory=list)
     configs: dict[str, str] = field(default_factory=dict)  # home SHA to its `.fact/` tree, when not the default
+    failing: list[Exception] = field(default_factory=list)  # what the next loads raise, one each
+    loads: list[str] = field(default_factory=list)  # the SHAs loaded
+    swapped: asyncio.Event = field(default_factory=asyncio.Event)  # a version was made current
 
     def ops(self) -> VersionOps:
         @asynccontextmanager
@@ -39,10 +49,16 @@ class World:
             finally:
                 self.polling.discard(v.version)
 
-        async def head(_v: ProjectWorkflows) -> str:
+        async def head(_home: str) -> str:
             return self.head
 
-        async def load(_v: ProjectWorkflows, sha: str) -> ProjectWorkflows:
+        async def tree(_v: ProjectWorkflows, sha: str) -> str:
+            return self.configs.get(sha, "c" + sha[1:])
+
+        async def load(_project: str, _home: str, sha: str) -> ProjectWorkflows:
+            self.loads.append(sha)
+            if self.failing:
+                raise self.failing.pop(0)
             if sha == BROKEN_SHA:
                 msg = "project acme: .fact/ fails fact.sdk.check: workflows/x.py imports temporalio"
                 raise IncompatibleProjectError(msg, home_sha=sha)
@@ -50,6 +66,7 @@ class World:
 
         async def make_current(v: ProjectWorkflows) -> None:
             self.current = v.version
+            self.swapped.set()
 
         async def drained(v: ProjectWorkflows) -> bool:
             return v.version != self.current and self.pinned.get(v.version, 0) == 0
@@ -60,11 +77,12 @@ class World:
         return VersionOps(
             start=start,
             head=head,
+            tree=tree,
             load=load,
             make_current=make_current,
             drained=drained,
             refused=refused,
-            replaced=lambda old, new: self.records.append(("replaced", old.home_sha, new.home_sha)),
+            replaced=lambda old, new: self.records.append(("replaced", old and old.home_sha, new.home_sha)),
             forgot=lambda v: self.records.append(("drained", v.home_sha)),
         )
 
@@ -122,7 +140,7 @@ async def test_a_version_failing_the_check_leaves_the_current_one_and_notifies_o
     assert world.current == version(NEW_SHA).version
 
 
-async def test_a_commit_outside_fact_keeps_the_version() -> None:
+async def test_a_commit_outside_fact_keeps_the_version_without_loading_it() -> None:
     world = World(configs={NEW_SHA: version(OLD_SHA).config_version})
     versions = await _started(world)
     world.head = NEW_SHA
@@ -130,7 +148,55 @@ async def test_a_commit_outside_fact_keeps_the_version() -> None:
     await versions.check()
 
     assert world.current == version(OLD_SHA).version
+    assert world.loads == []  # no checkout, no import, no sandbox build
     assert world.records == []
+
+
+async def test_a_load_failing_for_a_passing_reason_is_tried_again_and_notified_once() -> None:
+    world = World(failing=[WorkflowLoadError("git clone failed"), WorkflowLoadError("git clone failed")])
+    versions = await _started(world)
+    world.head = NEW_SHA
+
+    await versions.check()
+    await versions.check()
+    assert world.current == version(OLD_SHA).version
+    await versions.check()  # the clone works again
+
+    assert world.loads == [NEW_SHA] * 3
+    assert world.current == version(NEW_SHA).version
+    assert [r.error for r in world.refusals] == ["git clone failed"]
+
+
+async def test_no_error_ends_the_watch() -> None:
+    world = World(failing=[DockerUnavailableError("docker info failed")])
+    versions = await _started(world)
+    world.head = NEW_SHA
+    watch = asyncio.create_task(versions.run(0))
+    try:
+        async with asyncio.timeout(5):  # a first round failed on Docker; a later one loads it
+            await world.swapped.wait()
+    finally:
+        watch.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watch
+    assert [r.error for r in world.refusals] == ["docker info failed"]
+
+
+async def test_a_project_refused_at_start_is_watched_and_its_fix_made_current() -> None:
+    world = World(head=BROKEN_SHA, current=None)
+    versions = ConfigVersions(world.ops(), watch=True)
+    refused = Refused("acme", "fails fact.sdk.check", BROKEN_SHA, incompatible=True)
+    await versions.start([], [], {"acme": "o/acme"}, [refused])
+
+    await versions.check()
+    assert world.loads == []  # the SHA refused at start is not loaded again
+
+    world.head = NEW_SHA  # the fix lands
+    await versions.check()
+
+    assert world.current == version(NEW_SHA).version
+    assert world.polling == {version(NEW_SHA).version}
+    assert world.records == [("replaced", None, NEW_SHA)]  # its first version: its `incompatible` record cleared
 
 
 async def test_a_worker_that_only_drains_never_loads_a_new_version() -> None:

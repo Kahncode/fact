@@ -202,7 +202,9 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
     assert "declares fact '~0.0'" in reason  # what the API holds the project's tasks on
 
     yaml.write_text(body.replace("~0.0", f"~{VERSION}"), encoding="utf-8")
-    home.push("second")  # the same generation started again loads the head, now compatible
-    await serve(one_project, runner, created.id)
+    head = home.push("second")  # the running worker loads the fixed head and makes it the project's first version
+    record_replaced(one_project, created.id, None, await load_project_head(one_project, runner, project))
 
     assert generations.refused_incompatible(one_project.data_dir, project) == ""
+    recorded = generations.read(_dir(one_project), created.id)
+    assert (recorded.projects, recorded.draining) == ({project: head}, {})

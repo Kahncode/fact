@@ -158,21 +158,31 @@ async def _load_draining(
 
 
 def record_replaced(
-    settings: Settings, generation_id: str | None, old: ProjectWorkflows, new: ProjectWorkflows
+    settings: Settings, generation_id: str | None, old: ProjectWorkflows | None, new: ProjectWorkflows
 ) -> None:
-    """Record `new` as the project's version and `old` as draining, so a restart serves both."""
+    """
+    Record `new` as the project's version and `old` as draining, so a restart serves both.
+
+    Without `old` (the project had no current version: refused at start), `new` is its first, and the project is no
+    longer recorded as incompatible.
+    """
     if generation_id is None:
         return
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.read(directory, generation_id)
     draining = {sha: c for sha, c in generation.draining.get(new.project, {}).items() if c != new.config_version}
     draining.pop(new.home_sha, None)
-    draining[old.home_sha] = old.config_version
+    if old is not None:
+        draining[old.home_sha] = old.config_version
+    all_draining = {p: s for p, s in generation.draining.items() if p != new.project}
+    if draining:
+        all_draining[new.project] = draining
     updated = replace(
         generation,
         projects={**generation.projects, new.project: new.home_sha},
         configs={**generation.configs, new.project: new.config_version},
-        draining={**generation.draining, new.project: draining},
+        draining=all_draining,
+        incompatible={p: why for p, why in generation.incompatible.items() if p != new.project},
     )
     generations.write(directory, updated)
 

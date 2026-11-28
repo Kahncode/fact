@@ -44,7 +44,7 @@ from fact.worker.generation import (
     serve,
 )
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
-from fact.worker.loader import ProjectWorkflows, default_branch_sha, factory_sha, load_project
+from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 from fact.worker.sandboxes import DockerUnavailableError
 from fact.worker.scheduler import delete_leftover_schedule
@@ -94,13 +94,14 @@ def _version_ops(workers: VersionWorkers, served: Served, factory: str) -> Versi
     """Return what the version manager does, on this process's Temporal client, git and API."""
     settings, local = workers.settings, workers.local
 
-    async def head(project: ProjectWorkflows) -> str:
-        return await default_branch_sha(local.remote_url(project.home), settings.pinned_dir)
+    async def head(home: str) -> str:
+        return await default_branch_sha(local.remote_url(home), settings.pinned_dir)
 
-    async def load(project: ProjectWorkflows, sha: str) -> ProjectWorkflows:
-        return await load_project(
-            project.project, project.home, local.remote_url, settings.pinned_dir, factory, sha=sha
-        )
+    async def tree(current: ProjectWorkflows, sha: str) -> str:
+        return await config_tree(local.remote_url(current.home), current.checkout, sha)
+
+    async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
+        return await load_project(project, home, local.remote_url, settings.pinned_dir, factory, sha=sha)
 
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
@@ -108,6 +109,7 @@ def _version_ops(workers: VersionWorkers, served: Served, factory: str) -> Versi
     return VersionOps(
         start=workers.run,
         head=head,
+        tree=tree,
         load=load,
         make_current=lambda p: set_current_version(workers.client, p),
         drained=lambda p: version_drained(workers.client, p),
@@ -139,7 +141,8 @@ async def run(generation: str | None = None) -> None:
         ops = _version_ops(VersionWorkers(client, settings, http, runner, github), served, await factory_sha())
         versions = ConfigVersions(ops, watch=served.current)
         stack.push_async_callback(versions.aclose)
-        await versions.start(projects, served.draining)
+        homes = {ref.name: ref.home for ref in settings.projects}  # each one watched, a refused one included
+        await versions.start(projects, served.draining, homes, served.refused)
         await make_current(client, served)
         if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
