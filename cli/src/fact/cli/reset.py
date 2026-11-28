@@ -15,11 +15,11 @@ from typing import Annotated
 import typer
 from fact.cli import sandbox_cleanup
 from fact.cli.cleanup import prune_worktrees
-from fact.cli.cleanup_pins import live_records
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, PIN_NAME, AlreadyRunningError, DevLock
 from fact.cli.removal import Report, delete
 from fact.cli.retention import STEP_LOGS
+from fact.core.process_records import live_records
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
 SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
@@ -91,7 +91,7 @@ def reset(
         except AlreadyRunningError as exc:
             _refuse(f"{exc}; {stop_first}")
     try:
-        if live := live_records(run_dir(settings)):
+        if live := live_records(run_dir(settings).path):
             _refuse(f"factory processes still run ({', '.join(live)}); stop them with `fact shutdown` first")
         if not (yes or dry_run):
             typer.confirm(

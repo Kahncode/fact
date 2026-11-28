@@ -10,9 +10,10 @@ from pathlib import Path
 import psutil
 import pytest
 from fact.cli import processes, supervisor
-from fact.cli.processes import Child, ChildSpec, ProcessRecord, RunDir
+from fact.cli.processes import Child, ChildSpec, RunDir
 from fact.cli.shutdown import stop_recorded
 from fact.cli.supervisor import Changes, DetachError, StopRequestedError, Supervisor, run_all
+from fact.core.process_records import ProcessRecord, find_process
 
 SLEEPER = [sys.executable, "-c", "import time; print('up', flush=True); time.sleep(60)"]
 # Exits 0 once its stop file appears, as the API and the worker do.
@@ -275,4 +276,4 @@ def test_a_record_holds_role_build_pid_start_time_port_and_command(
         8100,
         SLEEPER,
     )
-    assert processes.find_process(record) is not None
+    assert find_process(record) is not None

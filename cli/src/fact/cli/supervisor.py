@@ -21,7 +21,8 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 from fact.cli.console import LogTail, emit
-from fact.cli.processes import Child, ChildSpec, RunDir, find_process, start, stop
+from fact.cli.processes import Child, ChildSpec, RunDir, start, stop
+from fact.core.process_records import find_process
 
 IS_WINDOWS = sys.platform == "win32"
 POLL_S = 0.2

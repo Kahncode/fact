@@ -9,11 +9,23 @@ from datetime import timedelta
 from fact.api.listings import Listings
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
-from fact.api.routers import artifacts, health, human, notifications, projects, run_start, runs, scheduler, usage
+from fact.api.routers import (
+    artifacts,
+    health,
+    human,
+    notifications,
+    projects,
+    run_start,
+    runs,
+    scheduler,
+    usage,
+    versions,
+)
 from fact.api.scheduler import SchedulerRuntime
 from fact.api.scheduler_loop import scheduler_loop
 from fact.api.temporal import TemporalConnection
 from fact.api.usage_gate import UsageGate
+from fact.api.versions import temporal_drainage
 from fact.core import migrate
 from fact.core.artifacts import LocalArtifactStore
 from fact.core.db import create_engine, database_url, session_factory
@@ -37,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessions = session_factory(engine)
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
+        app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
         app.state.scheduler = SchedulerRuntime(
             gate=UsageGate(settings.claude),
             listings=Listings(timedelta(seconds=settings.concurrency.listing_max_age_seconds)),
@@ -69,4 +82,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.is_dev_environment():
         app.include_router(scheduler.dev_router)  # the on/off switch exists only in dev
     app.include_router(usage.router)
+    app.include_router(versions.router)
     return app

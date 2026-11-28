@@ -15,12 +15,13 @@ from typing import Annotated
 
 import typer
 from fact.cli import drainage, sandbox_cleanup, temporal_admin
-from fact.cli.cleanup_pins import clean_versions, recorded
+from fact.cli.cleanup_pins import clean_versions
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
-from fact.cli.processes import RunDir, find_process
+from fact.cli.processes import RunDir
 from fact.cli.removal import Report
 from fact.cli.retention import clean_old_runs, parse_duration
+from fact.core.process_records import find_process, recorded
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
 
@@ -56,7 +57,7 @@ def clean_records(settings: Settings, runs: RunDir, report: Report) -> None:
     if DevLock(settings.data_dir / LOCK_NAME).held():
         report.keep("process records", "`fact dev` is running and keeps its own records")
         return
-    for name, record in recorded(runs).items():
+    for name, record in recorded(runs.path).items():
         if record is None or find_process(record) is None:
             report.remove(f"process record {name}", "its process has exited", lambda n=name: runs.remove(n))
 

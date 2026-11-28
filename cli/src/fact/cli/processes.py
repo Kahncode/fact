@@ -18,15 +18,14 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import psutil
+from fact.core.process_records import UPGRADE_FILE, ProcessRecord
 from fact.core.stop_file import STOP_FILE_VAR
 
 IS_WINDOWS = sys.platform == "win32"
 STOP_TIMEOUT_S = 30.0  # a graceful stop's wait before the tree is killed
 KILL_TIMEOUT_S = 10.0
-START_TIME_TOLERANCE_S = 1.0  # start times are read from the OS clock; a reused pid starts later than this
 POLL_S = 0.2
 SOURCE_BUILD = "source"  # the build of processes run from the source tree; a pinned one is its SHA
-UPGRADE_FILE = "upgrade.json"  # a breaking upgrade in progress (`fact.cli.breaking`), not a process record
 
 
 @dataclass(frozen=True)
@@ -39,16 +38,6 @@ class ChildSpec:
     wait_for: tuple[str, int] | None = None  # (host, port) that must accept connections before starting
     env: dict[str, str] = field(default_factory=dict)  # added to this process's environment
     unset: tuple[str, ...] = ()  # removed from this process's environment before `env` is added
-
-
-@dataclass(frozen=True)
-class ProcessRecord:
-    role: str
-    build: str
-    pid: int
-    started: float  # process start time, seconds since the epoch
-    port: int | None
-    command: list[str]
 
 
 class RunDir:
@@ -92,19 +81,6 @@ class RunDir:
     def request_stop(self, name: str) -> None:
         self.path.mkdir(parents=True, exist_ok=True)
         self.stop_path(name).touch()
-
-
-def find_process(record: ProcessRecord) -> psutil.Process | None:
-    """Return the record's process if its pid is alive and started when recorded, else None."""
-    try:
-        proc = psutil.Process(record.pid)
-        if abs(proc.create_time() - record.started) > START_TIME_TOLERANCE_S:
-            return None
-        if proc.status() == psutil.STATUS_ZOMBIE:
-            return None
-    except psutil.Error:
-        return None
-    return proc
 
 
 @dataclass
