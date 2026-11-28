@@ -56,6 +56,12 @@ class AgentResult[A: BaseModel]:
         return self.step.summary
 
 
+def session_failed(exc: ActivityError) -> StepResult:
+    """Return the `failed_error` step of a session whose activity failed (timed out, interrupted twice, never started)."""
+    summary = limit_text(f"the session failed: {exc.cause or exc}", SUMMARY_MAX_BYTES)
+    return StepResult(outcome=StepOutcome.FAILED_ERROR, summary=summary)
+
+
 class Step(Stage):
     """A stage whose declaration is also a step type: read on a workflow, it is bound to that workflow's run."""
 
@@ -132,8 +138,7 @@ class Agent[A: BaseModel](Step):
             run.raise_if_stopped()
             if required:
                 raise
-            summary = limit_text(f"the session failed: {exc.cause or exc}", SUMMARY_MAX_BYTES)
-            step = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=summary)
+            step = session_failed(exc)
         return self.parse(step)
 
     def parse(self, step: StepResult) -> AgentResult[A]:

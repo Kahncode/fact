@@ -35,6 +35,27 @@ def test_a_subclass_inherits_its_bases_stages() -> None:
     assert [s["id"] for s in More.manifest()][-3:] == ["extra", "needs_human", "answer"]
 
 
+async def _fix(*_: object) -> bool:
+    return False
+
+
+async def _give_up(*_: object) -> None:
+    return None
+
+
+def test_checks_asking_at_the_gate_bring_the_asking_stages() -> None:
+    class Quiet(FactWorkflow):
+        build = Agent("Build", ask=False)
+        check = Checks("Check", ["test"], fix=_fix)  # no agent asks, but the gate does
+
+    class Silent(FactWorkflow):
+        build = Agent("Build", ask=False)
+        check = Checks("Check", ["test"], fix=_fix, on_exhausted=_give_up)
+
+    assert [s["id"] for s in Quiet.manifest()][-2:] == ["needs_human", "answer"]
+    assert "needs_human" not in [s["id"] for s in Silent.manifest()]
+
+
 def test_a_library_stage_id_taken_by_an_attribute_is_refused() -> None:
     with pytest.raises(ValueError, match="duplicate"):
 
