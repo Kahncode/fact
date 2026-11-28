@@ -7,7 +7,7 @@ project.
 Additive: columns with a server default, and a nullable `notifications.project_id`.
 
 Revision ID: e8b3c5d27f19
-Revises: d6a2b8c04e17
+Revises: e7b3c9d15f28
 Create Date: 2026-11-29 09:00:00.000000
 """
 
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e8b3c5d27f19"  # pragma: allowlist secret
-down_revision: str | None = "d6a2b8c04e17"  # pragma: allowlist secret
+down_revision: str | None = "e7b3c9d15f28"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

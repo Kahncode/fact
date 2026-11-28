@@ -97,6 +97,8 @@ class Run(Base):
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
     # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that
+    manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
 

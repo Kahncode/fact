@@ -2,8 +2,9 @@
 Control activities: bookkeeping a workflow needs around its steps.
 
 - `record_run_started` and `record_run_finished`: move the run row through the runs API; the start also records the
-  fact version, and the worker version the run is pinned to with its config version and home SHA. Those two come from
-  the project version whose activity workers these are (`activity_workers.py`): a run's activities run on its build.
+  fact version, the workflow's stage manifest, and the worker version the run is pinned to with its config version
+  and home SHA. Those two come from the project version whose activity workers these are (`activity_workers.py`): a
+  run's activities run on its build.
 - `record_run_waiting`: mark the run `waiting` while it sleeps without a gate (a usage limit), then `running` again.
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
@@ -61,6 +62,8 @@ class ControlActivities:
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
         body: dict[str, Any] = {"status": RunStatus.RUNNING, "started_at": _now(), "fact_version": VERSION}
+        if spec.manifest is not None:
+            body["manifest"] = [entry.model_dump(mode="json") for entry in spec.manifest]
         if spec.worker_version:
             body |= {
                 "worker_version": spec.worker_version,

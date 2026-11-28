@@ -2,7 +2,7 @@
 The run lifecycle, a component of the run: the framework runs it around the project's `steps()`.
 
 The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temporal run method, which calls
-`run_lifecycle`: record the start (with the worker version the run is pinned to) and report it to the task, run
+`run_lifecycle`: record the start (with the worker version the run is pinned to and the stage manifest the UI draws) and report it to the task, run
 `steps()`, then end the run, whatever happened:
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
@@ -68,7 +68,11 @@ class LifecycleSteps(Component):
         run = self.run
         run.start(run_input)
         version = workflow.info().get_current_deployment_version()  # from the workflow task: replay-safe
-        started = RunStartedInput(run_id=run_input.run_id, worker_version=version.build_id if version else None)
+        started = RunStartedInput(
+            run_id=run_input.run_id,
+            worker_version=version.build_id if version else None,
+            manifest=type(run.workflow).manifest(),
+        )
         try:
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
