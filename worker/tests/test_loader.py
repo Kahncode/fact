@@ -163,10 +163,18 @@ async def test_loaded_workflow_passes_the_sandbox(settings: Settings, home: Home
         )
 
 
-async def test_a_version_failing_the_check_is_refused(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
+async def test_a_version_failing_the_check_is_refused_as_incompatible(
+    settings: Settings, home: HomeRepo, runner: LocalRunner
+) -> None:
     home.push({".fact/workflows/hello.py": "from temporalio import workflow as _w\n" + HELLO})
+    refused: list[Refused] = []
 
-    with pytest.raises(WorkflowLoadError, match=r"fails fact\.sdk\.check: .*hello\.py: line 1: imports temporalio"):
+    assert await load_projects(settings, runner, "f" * 40, refused=refused) == []
+
+    assert refused
+    assert all(r.incompatible for r in refused)  # what the API holds the tasks on and answers 409 for
+    assert all("fails fact.sdk.check" in r.error and "line 1: imports temporalio" in r.error for r in refused)
+    with pytest.raises(IncompatibleProjectError):
         await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
 
 

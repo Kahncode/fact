@@ -75,12 +75,38 @@ def _targets(node: ast.stmt) -> tuple[list[ast.expr], list[ast.expr]]:
     return [], []
 
 
-def _name(target: ast.expr) -> str | None:
-    if isinstance(target, ast.Name):
+def _name(target: ast.expr, *, attribute_scope: bool, in_method: bool) -> str | None:
+    """Return the attribute a target binds: a bare name in a module or class body, `self.<name>` in a method."""
+    if isinstance(target, ast.Name) and attribute_scope:
         return target.id
-    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == "self":
+    if (
+        in_method
+        and isinstance(target, ast.Attribute)
+        and isinstance(target.value, ast.Name)
+        and target.value.id == "self"
+    ):
         return f"self.{target.attr}"
     return None
+
+
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _statements(node: ast.AST, *, attribute_scope: bool, in_method: bool) -> Iterator[tuple[ast.stmt, bool, bool]]:
+    """
+    Yield each statement under `node` with where it is.
+
+    `attribute_scope`: directly in a module or class body; `in_method`: inside a function of a class (nested too).
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.stmt):
+            yield child, attribute_scope, in_method
+        if isinstance(child, ast.ClassDef):
+            yield from _statements(child, attribute_scope=True, in_method=False)
+        elif isinstance(child, _FUNCTIONS):
+            yield from _statements(child, attribute_scope=False, in_method=in_method or isinstance(node, ast.ClassDef))
+        else:
+            yield from _statements(child, attribute_scope=attribute_scope, in_method=in_method)
 
 
 def in_process_state(source: str) -> Iterator[tuple[str, str]]:
@@ -88,9 +114,10 @@ def in_process_state(source: str) -> Iterator[tuple[str, str]]:
     tree = ast.parse(source)
     imported = _asyncio_names(tree)
     module_level = set(map(id, tree.body))
-    for node in ast.walk(tree):
-        targets, read = _targets(node) if isinstance(node, ast.stmt) else ([], [])
-        for name in filter(None, map(_name, targets)):
+    for node, attribute_scope, in_method in _statements(tree, attribute_scope=True, in_method=False):
+        targets, read = _targets(node)
+        names = (_name(t, attribute_scope=attribute_scope, in_method=in_method) for t in targets)
+        for name in filter(None, names):
             if any(_holds_primitive(expr, imported) for expr in read):
                 yield name, "holds an asyncio Lock, Event or Semaphore"
             elif id(node) in module_level and _empty_container(read[0]):
@@ -129,10 +156,20 @@ class Steps:
         self._done: dict[str, Ev] = {}
         self._ready = Ev()
         self._count = 0
+
+    async def once(self) -> None:
+        lock = asyncio.Lock()  # a local: gone when the call returns
+        self._later = asyncio.Event()
+
+
+def helper(self) -> None:
+    self._not_a_method = asyncio.Lock()
+    done = asyncio.Event()
 """
     assert dict(in_process_state(source)) == {
         "_RUNS": "is a module-level mutable registry",
         "self._locks": "holds an asyncio Lock, Event or Semaphore",
         "self._done": "holds an asyncio Lock, Event or Semaphore",
         "self._ready": "holds an asyncio Lock, Event or Semaphore",
+        "self._later": "holds an asyncio Lock, Event or Semaphore",
     }

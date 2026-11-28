@@ -67,7 +67,12 @@ class WorkflowLoadError(Exception):
 
 
 class IncompatibleProjectError(WorkflowLoadError):
-    """The version's `.fact/project.yaml` declares a `fact` range that excludes this fact version."""
+    """
+    The version does not work with this fact version: it fails `fact.sdk.check`.
+
+    Its `fact` range excludes this version, a workflow does not import, or what it imports or declares is invalid.
+    The worker records it as refused incompatible, so the API holds its tasks and refuses its runs (409).
+    """
 
 
 @dataclass(frozen=True)
@@ -181,7 +186,7 @@ def _import(name: str, file: Path) -> ModuleType:
         sys.modules.pop(name, None)
         del _FINDER.files[name]
         msg = f"{file}: {type(exc).__name__}: {exc}"
-        raise WorkflowLoadError(msg) from exc
+        raise IncompatibleProjectError(msg) from exc  # "the workflows import" is part of the check
 
 
 def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWorkflow], ...]:
@@ -196,7 +201,7 @@ def _refuse(project: str, problems: list[check.Problem]) -> None:
     """Refuse the version when `fact.sdk.check` found problems, naming each one."""
     if problems:
         msg = f"project {project}: {FACT_DIR}/ fails fact.sdk.check: " + "; ".join(str(p) for p in problems)
-        raise WorkflowLoadError(msg)
+        raise IncompatibleProjectError(msg)
 
 
 def checked_workflows(
