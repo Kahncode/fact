@@ -12,6 +12,7 @@ from fact.api.run_start import (
     find_task,
     latest_handoff,
     next_run_number,
+    run_experiments,
     run_input,
     temporal_link,
     workflow_id,
@@ -22,6 +23,7 @@ from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import LocalArtifactStore
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.experiments import dump
 from fact.core.holds import NEEDS_HUMAN, release_hint
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, new_id
@@ -125,8 +127,9 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigge
     task = found.check.task
     for _ in range(RESERVE_ATTEMPTS):
         wf_id = workflow_id(task.key, await next_run_number(session, task.key))
+        run_id = new_id()
         run = Run(
-            id=new_id(),
+            id=run_id,
             workflow_id=wf_id,
             project_id=project.id,
             task_key=task.key,
@@ -134,6 +137,7 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigge
             status=RunStatus.QUEUED,
             complexity=task.complexity,
             trigger=trigger,
+            experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
         )
         session.add(run)
         try:

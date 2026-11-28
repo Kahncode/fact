@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Literal, Self
 
 import yaml
+from fact.core.experiments import ExperimentConfig
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.types import RoutingConfig
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -115,6 +116,7 @@ class ProjectConfig(_Model):
     merge_method: Literal["squash", "merge", "rebase"] = "squash"
     routing: RoutingConfig = RoutingConfig()  # harness and model per agent step
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
+    experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
 
 
 class RepoConfig(_Model):

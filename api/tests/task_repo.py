@@ -16,6 +16,13 @@ workflows:
   default: standard
 runner_pool:
   max_concurrent_runs: 1
+experiments:  # every run gets `always`; `rare` (one run in a trillion) leaves it the default
+  always:
+    variants:
+      "on": {probability: 1, payload: {key: value}}
+  rare:
+    variants:
+      "on": {probability: 0.000000000001}
 """
 
 

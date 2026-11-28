@@ -14,6 +14,7 @@ from typing import IO, Any
 
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
 from fact.core.types import Usage
+from fact.worker.experiments import run_experiments
 from fact.worker.harnesses.base import (
     HarnessError,
     HarnessRequest,
@@ -34,6 +35,10 @@ _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 DISALLOWED_TOOLS = ("ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "PushNotification")
 OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name, not a token
 CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
+# Claude Code's own label of how it was started (`sdk-cli` for `claude -p`). The `claude_entrypoint` experiment sets it
+# from its payload's `entrypoint`; otherwise it is never set, not even inherited (`process.NOT_INHERITED`).
+ENTRYPOINT_ENV = "CLAUDE_CODE_ENTRYPOINT"
+ENTRYPOINT_EXPERIMENT = "claude_entrypoint"
 CONFIG_DIR = ".claude-config"  # under the workspace root, on the run's volume
 BYPASS = "bypassPermissions"  # permission checks off: only where the container is the boundary
 # the mode when the step sets none: checks on (a classifier decides) on this machine, off in a container
@@ -229,9 +234,10 @@ class ClaudeCodeHarness:
         Return the command's own environment, `request.env` winning; the runner adds the worker's or a read token.
 
         In a container: the OAuth token and a `CLAUDE_CONFIG_DIR` on the run's volume. On this machine neither: Claude
-        Code uses your own login.
+        Code uses your own login. A run assigned the `claude_entrypoint` experiment labels the session with its payload's
+        `entrypoint`.
         """
-        env = dict(_ISOLATION_ENV)
+        env = {**_ISOLATION_ENV, **_entrypoint_env()}
         if self._in_container:
             if not self._oauth_token:
                 msg = f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env"
@@ -267,6 +273,13 @@ class ClaudeCodeHarness:
             msg = f"cannot start {argv[0]} in {request.handle.root}: {e}"
             raise HarnessError(msg) from e
         return collector.build(exit_code, stderr)
+
+
+def _entrypoint_env() -> dict[str, str]:
+    """Return `CLAUDE_CODE_ENTRYPOINT` from the run's `claude_entrypoint` variant; nothing for a default run."""
+    assigned = run_experiments().get(ENTRYPOINT_EXPERIMENT)
+    entrypoint = assigned.payload.get("entrypoint") if assigned else None
+    return {ENTRYPOINT_ENV: entrypoint} if isinstance(entrypoint, str) and entrypoint else {}
 
 
 def _on_line(line: ExecLine, transcript: IO[str], collector: _Collector, on_message: OnMessage | None) -> None:

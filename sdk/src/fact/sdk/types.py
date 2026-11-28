@@ -2,6 +2,7 @@
 
 from fact.core.activity_contract import Check, CheckResult, Comment, CriterionResult, Reply, ReviewEvent
 from fact.core.enums import NotificationKind, RunOutcome, StepKind, StepOutcome
+from fact.core.experiments import Assignment, RunExperiments
 from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, WorkflowStatus
 from fact.core.types import (
     DEFAULT_ROUTE,
@@ -28,6 +29,7 @@ __all__ = [
     "DEFAULT_ROUTE",
     "SUMMARY_MAX_BYTES",
     "ArtifactRef",
+    "Assignment",
     "Check",
     "CheckResult",
     "Comment",
@@ -44,6 +46,7 @@ __all__ = [
     "Route",
     "RouteOverride",
     "RoutingConfig",
+    "RunExperiments",
     "RunInput",
     "RunOutcome",
     "RunResult",
