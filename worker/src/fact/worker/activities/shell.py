@@ -2,14 +2,14 @@
 
 import time
 from collections import deque
-from pathlib import Path
 
 from fact.core.activity_contract import SHELL_STEP, ShellStepInput
 from fact.core.enums import StepKind, StepOutcome
-from fact.core.project_config import ConfigError, RepoConfig, load_repo_config
+from fact.core.project_config import FACT_DIR, REPO_FILE, ConfigError, RepoConfig, parse_repo_config
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
 from fact.worker.reporting import StepContext, StepReporter
-from fact.worker.runners import ExecExit, ExecLine, Runner
+from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
+from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -40,7 +40,7 @@ class ShellActivities:
 
     async def _run_check(self, spec: ShellStepInput, step: StepContext) -> None:
         worktree = self._worktree(spec)
-        commands = getattr(self._load_config(worktree), spec.check)
+        commands = getattr(await self._load_config(spec, worktree), spec.check)
         step.log(f"{spec.check} in {spec.repo}: {len(commands)} command(s)")
         deadline = time.monotonic() + spec.timeout_s
         for argv in commands:
@@ -59,25 +59,33 @@ class ShellActivities:
                 return
         step.finish(StepOutcome.PASSED, outputs={"commands": len(commands)})
 
-    def _worktree(self, spec: ShellStepInput) -> Path:
+    def _worktree(self, spec: ShellStepInput) -> str:
+        """Return the clone's path in the runner's terms (a container path on `docker`), never opened on the host."""
         path = spec.handle.repos.get(spec.repo)
         if path is None:
             msg = f"repository {spec.repo!r} is not in the workspace"
             raise ApplicationError(msg, non_retryable=True)
-        return Path(path)
+        return path
 
-    @staticmethod
-    def _load_config(worktree: Path) -> RepoConfig:
+    async def _load_config(self, spec: ShellStepInput, worktree: str) -> RepoConfig:
+        """Read the clone's own `.fact/repo.yaml` (the branch's, so its changes apply) through the runner."""
+        relative = f"{FACT_DIR}/{REPO_FILE}"
+        source = f"{spec.repo}:{relative}"
         try:
-            return load_repo_config(worktree)  # the branch's own file, so its changes apply
-        except ConfigError as exc:
+            text = await read_text(self._runner, spec.handle, worktree, relative)
+            config = None if text is None else parse_repo_config(text, source)
+        except (ConfigError, RunnerError, UnicodeDecodeError) as exc:
             raise ApplicationError(str(exc), non_retryable=True) from exc
+        if config is None:
+            msg = f"{source}: file not found"
+            raise ApplicationError(msg, non_retryable=True)
+        return config
 
     async def _exec(  # noqa: PLR0913, PLR0917
         self,
         spec: ShellStepInput,
         argv: list[str],
-        worktree: Path,
+        worktree: str,
         deadline: float,
         step: StepContext,
         tail: deque[str],

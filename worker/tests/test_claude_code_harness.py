@@ -9,8 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.worker.harnesses import ClaudeCodeHarness, HarnessError, HarnessRequest, PermissionDenial, claude_code
+from fact.core.settings import Settings
+from fact.core.types import WorkspaceHandle
+from fact.worker.harnesses import ClaudeCodeHarness, HarnessError, HarnessRequest, PermissionDenial
 from fact.worker.harnesses.claude_code import parse_line, result_from_messages
+from fact.worker.runners import LocalRunner, RunnerCapabilities, process
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OK_STREAM = FIXTURES / "claude_stream_ok.jsonl"
@@ -18,6 +21,30 @@ ERROR_STREAM = FIXTURES / "claude_stream_error.jsonl"
 REJECTED_STREAM = FIXTURES / "claude_stream_rejected.jsonl"
 LIMIT_ERROR_STREAM = FIXTURES / "claude_stream_limit_error.jsonl"
 FAKE = [sys.executable, str(FIXTURES / "fake_claude.py")]
+OAUTH = "sk-ant-oat01-fake"
+LOCAL = LocalRunner(Settings())
+
+
+class ContainerRunner:
+    """Only what the harness asks a container runner before it runs anything."""
+
+    task_queue = "sandbox"
+
+    def capabilities(self) -> RunnerCapabilities:
+        return RunnerCapabilities(name="docker", isolation="container", runs_as_user=False)
+
+
+def _ws(root: Path | str) -> WorkspaceHandle:
+    return WorkspaceHandle(run_id="r1", root=str(root), task_queue="sandbox")
+
+
+def _local(command: list[str] | None = None) -> ClaudeCodeHarness:
+    return ClaudeCodeHarness(LOCAL, command)
+
+
+def _container() -> ClaudeCodeHarness:
+    return ClaudeCodeHarness(ContainerRunner(), oauth_token=OAUTH)  # type: ignore[arg-type]
+
 
 # values read from the recorded fixtures
 OK_TOKENS_OUT = 4
@@ -73,13 +100,13 @@ def test_parse_line_skips_non_messages(line: str) -> None:
 def test_argv_has_flags_and_never_the_prompt(tmp_path: Path) -> None:
     request = HarnessRequest(
         prompt="do the thing",
-        cwd=tmp_path,
+        handle=_ws(tmp_path),
         model="sonnet",
         max_turns=7,
         resume_session_id="abc",
         allowed_tools=["Read", "Bash(git status:*)"],
     )
-    argv = ClaudeCodeHarness(command=["claude"]).build_argv(request)
+    argv = _local(["claude"]).build_argv(request)
     assert argv[:7] == ["claude", "-p", "--output-format", "stream-json", "--verbose", "--permission-prompts", "none"]
     assert argv[argv.index("--model") + 1] == "sonnet"
     assert argv[argv.index("--max-turns") + 1] == "7"
@@ -90,16 +117,44 @@ def test_argv_has_flags_and_never_the_prompt(tmp_path: Path) -> None:
 
 def test_argv_passes_permission_mode_and_schema(tmp_path: Path) -> None:
     schema = {"type": "object", "properties": {"status": {"type": "string"}}, "required": ["status"]}
-    request = HarnessRequest(prompt="x", cwd=tmp_path, permission_mode="auto", output_schema=schema)
-    argv = ClaudeCodeHarness(command=["claude"]).build_argv(request)
+    request = HarnessRequest(prompt="x", handle=_ws(tmp_path), permission_mode="auto", output_schema=schema)
+    argv = _local(["claude"]).build_argv(request)
     assert argv[argv.index("--permission-mode") + 1] == "auto"
     assert json.loads(argv[argv.index("--json-schema") + 1]) == schema
 
 
 def test_argv_omits_unset_options(tmp_path: Path) -> None:
-    argv = ClaudeCodeHarness(command=["claude"]).build_argv(HarnessRequest(prompt="x", cwd=tmp_path))
-    for flag in ("--model", "--max-turns", "--resume", "--allowedTools", "--permission-mode", "--json-schema"):
+    argv = _local(["claude"]).build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path)))
+    for flag in ("--model", "--max-turns", "--resume", "--allowedTools", "--json-schema"):
         assert flag not in argv
+
+
+def test_permission_mode_defaults_to_the_pool_and_bypass_needs_a_container(tmp_path: Path) -> None:
+    def mode(harness: ClaudeCodeHarness, **extra: str) -> str:
+        argv = harness.build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path), **extra))  # type: ignore[arg-type]
+        return argv[argv.index("--permission-mode") + 1]
+
+    assert mode(_local(["claude"])) == "auto"
+    assert mode(_container()) == "bypassPermissions"
+    assert mode(_container(), permission_mode="auto") == "auto"
+    with pytest.raises(HarnessError, match="only the docker pool"):
+        mode(_local(["claude"]), permission_mode="bypassPermissions")
+
+
+def test_container_command_gets_the_oauth_token_and_a_config_dir_on_the_volume() -> None:
+    request = HarnessRequest(prompt="x", handle=_ws("/workspace"), env={"EXTRA": "1"})
+    harness = _container()
+
+    assert harness.build_argv(request)[0] == "claude"  # the image's, never a host path
+    assert harness.build_env(request) == {
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+        "CLAUDE_CODE_OAUTH_TOKEN": OAUTH,
+        "CLAUDE_CONFIG_DIR": "/workspace/.claude-config",
+        "EXTRA": "1",
+    }
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in _local(["claude"]).build_env(request)  # local runs use your own login
+    with pytest.raises(HarnessError, match="claude setup-token"):
+        ClaudeCodeHarness(ContainerRunner()).build_env(request)  # type: ignore[arg-type]
 
 
 def test_result_carries_structured_output_and_denials() -> None:
@@ -149,7 +204,7 @@ def test_a_wakeup_after_the_answer_keeps_the_latest_answer() -> None:
 
 
 def test_argv_disallows_self_timers(tmp_path: Path) -> None:
-    argv = ClaudeCodeHarness(command=["claude"]).build_argv(HarnessRequest(prompt="x", cwd=tmp_path))
+    argv = _local(["claude"]).build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path)))
     assert "ScheduleWakeup" in argv[argv.index("--disallowedTools") :]
 
 
@@ -194,18 +249,18 @@ def test_limit_text_in_a_successful_answer_is_not_a_limit() -> None:
 def test_missing_binary_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     with pytest.raises(HarnessError, match="claude not found"):
-        ClaudeCodeHarness().build_argv(HarnessRequest(prompt="x", cwd=tmp_path))
+        _local().build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path)))
 
 
 async def test_run_streams_transcript_and_messages(tmp_path: Path) -> None:
     record = tmp_path / "record.json"
     prompt = "reply with OK\n" + "x" * 50_000  # longer than a Windows command line
     env = {"FAKE_STREAM": str(OK_STREAM), "FAKE_RECORD": str(record), "FAKE_STDERR": "noise on stderr\n"}
-    request = HarnessRequest(prompt=prompt, cwd=tmp_path, model="haiku", max_turns=2, env=env)
+    request = HarnessRequest(prompt=prompt, handle=_ws(tmp_path), model="haiku", max_turns=2, env=env)
     transcript = tmp_path / "out" / "transcript.jsonl"
     seen: list[dict[str, Any]] = []
 
-    result = await ClaudeCodeHarness(command=FAKE).run(request, transcript, seen.append)
+    result = await _local(FAKE).run(request, transcript, seen.append)
 
     assert result.final_message == "OK"
     assert result.is_error is False
@@ -219,11 +274,11 @@ async def test_run_streams_transcript_and_messages(tmp_path: Path) -> None:
 
 
 async def test_cancel_kills_process_and_keeps_transcript(tmp_path: Path) -> None:
-    request = HarnessRequest(prompt="go", cwd=tmp_path, env={"FAKE_STREAM": str(OK_STREAM), "FAKE_HANG": "1"})
+    request = HarnessRequest(prompt="go", handle=_ws(tmp_path), env={"FAKE_STREAM": str(OK_STREAM), "FAKE_HANG": "1"})
     transcript = tmp_path / "t.jsonl"
     started = asyncio.Event()
     task = asyncio.create_task(
-        ClaudeCodeHarness(command=FAKE).run(request, transcript, lambda _m: started.set()),
+        _local(FAKE).run(request, transcript, lambda _m: started.set()),
     )
     await asyncio.wait_for(started.wait(), 30)
     task.cancel()
@@ -234,38 +289,38 @@ async def test_cancel_kills_process_and_keeps_transcript(tmp_path: Path) -> None
 
 @pytest.mark.parametrize("tools", [["Bash(make&calc)"], ["Bash(echo %PATH%)"], ['Bash("x")']])
 def test_batch_wrapper_rejects_cmd_special_characters(tmp_path: Path, tools: list[str]) -> None:
-    harness = ClaudeCodeHarness(command=[str(tmp_path / "claude.cmd")])
+    harness = _local([str(tmp_path / "claude.cmd")])
     with pytest.raises(HarnessError, match="unsafe"):
-        harness.build_argv(HarnessRequest(prompt="x", cwd=tmp_path, allowed_tools=tools))
+        harness.build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path), allowed_tools=tools))
 
 
 def test_native_binary_allows_any_argument(tmp_path: Path) -> None:
-    harness = ClaudeCodeHarness(command=[str(tmp_path / "claude.exe")])
-    argv = harness.build_argv(HarnessRequest(prompt="x", cwd=tmp_path, allowed_tools=["Bash(a&b)"]))
+    harness = _local([str(tmp_path / "claude.exe")])
+    argv = harness.build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path), allowed_tools=["Bash(a&b)"]))
     assert argv[-1] == "Bash(a&b)"
 
 
 async def test_missing_cwd_raises_harness_error(tmp_path: Path) -> None:
-    request = HarnessRequest(prompt="x", cwd=tmp_path / "missing")
+    request = HarnessRequest(prompt="x", handle=_ws(tmp_path / "missing"))
     with pytest.raises(HarnessError, match="cannot start"):
-        await ClaudeCodeHarness(command=FAKE).run(request, tmp_path / "t.jsonl")
+        await _local(FAKE).run(request, tmp_path / "t.jsonl")
 
 
 async def test_process_that_ignores_stdin_is_not_a_crash(tmp_path: Path) -> None:
-    request = HarnessRequest(prompt="x" * 4_000_000, cwd=tmp_path, env={"FAKE_SKIP_STDIN": "1"})
-    result = await ClaudeCodeHarness(command=FAKE).run(request, tmp_path / "t.jsonl")
+    request = HarnessRequest(prompt="x" * 4_000_000, handle=_ws(tmp_path), env={"FAKE_SKIP_STDIN": "1"})
+    result = await _local(FAKE).run(request, tmp_path / "t.jsonl")
     assert result.stop_reason == "no_result"
     assert result.exit_code == 1
 
 
 async def test_overlong_line_is_dropped_and_stream_continues(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     longest = max(len(line.encode("utf-8")) for line in OK_STREAM.read_text(encoding="utf-8").splitlines())
-    monkeypatch.setattr(claude_code, "_LINE_LIMIT", longest)
+    monkeypatch.setattr(process, "LINE_LIMIT", longest)
     request = HarnessRequest(
-        prompt="go", cwd=tmp_path, env={"FAKE_STREAM": str(OK_STREAM), "FAKE_LONG_LINE": str(longest * 3 + 1)}
+        prompt="go", handle=_ws(tmp_path), env={"FAKE_STREAM": str(OK_STREAM), "FAKE_LONG_LINE": str(longest * 3 + 1)}
     )
     transcript = tmp_path / "t.jsonl"
-    result = await ClaudeCodeHarness(command=FAKE).run(request, transcript)
+    result = await _local(FAKE).run(request, transcript)
     lines = transcript.read_text(encoding="utf-8").splitlines()
     assert lines[1:] == OK_STREAM.read_text(encoding="utf-8").splitlines()  # the long line leaves only a marker
     assert longest * 3 > max(len(line) for line in lines)

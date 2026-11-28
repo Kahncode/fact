@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -158,6 +158,11 @@ class Settings(BaseSettings):
     github_app_id: str | None = None  # App ID or Client ID; both are accepted as the JWT issuer
     github_app_private_key_path: Path | None = None  # PEM file, kept outside any repository
     github_api_url: str = "https://api.github.com"
+    # Claude Code's long-lived login for agent sessions in a container (`claude setup-token`), read from `.env` under
+    # its own name; only the agent command of a `docker` pool run receives it
+    claude_code_oauth_token: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("CLAUDE_CODE_OAUTH_TOKEN", "claude_code_oauth_token")
+    )
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)

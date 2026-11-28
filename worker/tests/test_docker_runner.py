@@ -12,7 +12,7 @@ import httpx
 import pytest
 import structlog
 from change_set_github import READ_TOKEN, FakeGitHub, private_key
-from docker_env import needs_docker
+from docker_env import BASE_IMAGE, needs_docker
 from fact.core.activity_contract import OpenChangeSetInput, PushBranchInput
 from fact.core.github import BotIdentity, GitHubApp
 from fact.core.project_config import RunnerPoolConfig
@@ -28,8 +28,6 @@ from temporalio.testing import ActivityEnvironment
 FULL_NAME = "acme/widget"
 RESUMED = "fact/task-resumed"
 TOKEN = "ghs_fake_read_token_4f2a"  # noqa: S105 - a fake, looked for where it must never be
-# pinned by digest so every run builds from the same base; `apk add` still needs the Alpine mirrors
-BASE_IMAGE = "alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
 DOCKERFILE = f"""FROM {BASE_IMAGE}
 RUN apk add --no-cache git git-lfs && adduser -D -u 1000 fact && mkdir /workspace && chown fact:fact /workspace
 COPY --chown=fact:fact remote.git /srv/remote.git
@@ -250,5 +248,4 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
 
     assert pr.head_sha == pushed == head
     assert fake.posted_prs()[0]["head"] == branch
-    assert fake.permissions_asked().count({"contents": "write"}) == 1  # for the push command alone
     assert await _out(runner, handle, "sh", "-c", 'echo "$GITHUB_TOKEN"') == READ_TOKEN  # every other command

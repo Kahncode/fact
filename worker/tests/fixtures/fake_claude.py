@@ -4,6 +4,9 @@ Stands in for `claude` in tests: records argv and stdin, replays a stream-json f
 Driven by environment variables: FAKE_STREAM (fixture to replay), FAKE_RECORD (file for argv, prompt and env),
 FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line),
 FAKE_SKIP_STDIN (exit at once without reading stdin), FAKE_LONG_LINE (print a line of that many bytes first).
+
+With CLAUDE_CONFIG_DIR set it keeps a session store there, as Claude Code does: each session id it replays is saved
+under `sessions/`, and `--resume <id>` fails as Claude Code does when that session is not in the store.
 """
 
 import json
@@ -13,14 +16,44 @@ import time
 from pathlib import Path
 
 
+def _session_store() -> Path | None:
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(config) / "sessions" if config else None
+
+
+def _resumable(argv: list[str]) -> bool:
+    store = _session_store()
+    if store is None or "--resume" not in argv:
+        return True
+    return (store / argv[argv.index("--resume") + 1]).is_file()
+
+
+def _save_sessions(lines: list[str]) -> None:
+    store = _session_store()
+    if store is None:
+        return
+    store.mkdir(parents=True, exist_ok=True)
+    for line in lines:
+        if isinstance(sid := json.loads(line).get("session_id"), str):
+            (store / sid).write_text("{}", encoding="utf-8")
+
+
 def main() -> int:
     if os.environ.get("FAKE_SKIP_STDIN"):
         return 1
     prompt = sys.stdin.read()
     if record := os.environ.get("FAKE_RECORD"):
-        auto_memory = os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY")
-        recorded = {"argv": sys.argv[1:], "prompt": prompt, "disable_auto_memory": auto_memory}
+        recorded = {
+            "argv": sys.argv[1:],
+            "prompt": prompt,
+            "disable_auto_memory": os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY"),
+            "oauth_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
+            "config_dir": os.environ.get("CLAUDE_CONFIG_DIR"),
+        }
         Path(record).write_text(json.dumps(recorded), encoding="utf-8")
+    if not _resumable(sys.argv):
+        sys.stderr.write("No conversation found with session ID\n")
+        return 1
     sys.stderr.write(os.environ.get("FAKE_STDERR", ""))
     sys.stderr.flush()
     lines = (
@@ -33,6 +66,7 @@ def main() -> int:
         sys.stdout.flush()
         if i == 0 and os.environ.get("FAKE_HANG"):
             time.sleep(3600)
+    _save_sessions(lines)
     return int(os.environ.get("FAKE_EXIT", "0"))
 
 

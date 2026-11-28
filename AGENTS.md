@@ -104,7 +104,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Check package boundaries | `uv run lint-imports`                          |
 | Install git hooks       | `uv run pre-commit install --install-hooks`     |
 
-**Prerequisites:** Python 3.15 and uv; the Temporal CLI (`temporal`) on PATH for `fact dev`. Copy `.env.example` to `.env` for local secrets.
+**Prerequisites:** Python 3.15 and uv; the Temporal CLI (`temporal`) on PATH for `fact dev`; Docker Desktop (Linux containers) running, since fact's own project runs on the `docker` pool (`.fact/project.yaml`) and the worker refuses to start without it; `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`, which agent sessions in the container sign in with. Copy `.env.example` to `.env` for local secrets.
 
 ---
 

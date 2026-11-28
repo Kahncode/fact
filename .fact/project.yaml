@@ -19,8 +19,9 @@ auto_merge: true
 merge_method: squash
 # Where runs execute, and how many at once (queued, running or waiting for CI or review): the only concurrency cap.
 runner_pool:
-  kind: local # this machine; each run clones its repositories into its own workspace
+  kind: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
   max_concurrent_runs: 1
+  default_sandbox: python # .fact/sandboxes/python/Dockerfile
 # Harness and model per agent step: rules are "<complexity>.<stage>" with "*" wildcards. Most specific wins:
 # a step override, then <complexity>.<stage>, <complexity>.*, *.<stage>, then default. Unset fields fall through.
 routing:

@@ -36,10 +36,6 @@ class FakeGitHub:
     def app(self, key: str) -> GitHubApp:
         return GitHubApp(1, key, api_url="https://gh.test", transport=httpx.MockTransport(self.handle))
 
-    def permissions_asked(self) -> list[dict]:
-        """Return the `permissions` of each token minted, in order (`{}`: all of the installation's)."""
-        return [b.get("permissions", {}) for _m, p, b in self.requests if p.endswith("/access_tokens") and b]
-
     def posted_prs(self) -> list[dict]:
         return [b for m, p, b in self.requests if m == "POST" and p.endswith("/pulls") and b]
 

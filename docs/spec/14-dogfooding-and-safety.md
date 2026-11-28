@@ -59,7 +59,7 @@ Decided 28 Nov 2026, holding until 1.0. **The organization is trusted; external 
 
 - **The host is reachable.** On Docker Desktop a container reaches the host through `host.docker.internal`, and the local Temporal server has no auth, so a compromised sandbox could signal or terminate runs. Fix later: an `--internal` network whose only way out is an egress proxy that refuses host and LAN addresses; auth on Temporal and the API comes with M5.
 - **Open egress.** A sandbox can send data anywhere. Fix later: an allowlist in the same egress proxy (Anthropic API, package registries, GitHub).
-- **The write token is the sandbox's.** For up to an hour after a push, a compromised sandbox holding the `contents: write` token can push to other branches of the repository, including another run's PR branch; the recommended ruleset stops force-pushes, deletions and tags, not that.
+- **The write token is the sandbox's.** For up to an hour after a push, a compromised sandbox holding the push token (`contents: write`, `workflows: write`) can push to other branches of the repository, including another run's PR branch, and change their GitHub Actions workflows; the recommended ruleset stops force-pushes, deletions and tags, not that.
 - **Classification reads the run's clone.** `classify_signals` diffs inside the sandbox, whose git state the agent controls.
 - **Sandbox images are project code.** An agent's PR can change a Dockerfile, and an `auto_merge` classification merges it; the next pin builds it.
 - **Project config can loosen the sandbox.** A project's or workflow's `docker run` arguments come after fact's hardening.
