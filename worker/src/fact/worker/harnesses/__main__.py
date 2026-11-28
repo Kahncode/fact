@@ -9,16 +9,20 @@ import asyncio
 import tempfile
 from pathlib import Path
 
+from fact.core.settings import get_settings
+from fact.core.types import WorkspaceHandle
 from fact.worker.harnesses.base import HarnessRequest
 from fact.worker.harnesses.claude_code import ClaudeCodeHarness
+from fact.worker.runners import LocalRunner
 
 
 async def _main(prompt: str, model: str | None, max_turns: int) -> int:
     with tempfile.TemporaryDirectory(prefix="fact-harness-") as tmp:
         folder = Path(tmp)
         transcript = folder / "transcript.jsonl"
-        request = HarnessRequest(prompt=prompt, cwd=folder, model=model, max_turns=max_turns)
-        result = await ClaudeCodeHarness().run(request, transcript)
+        handle = WorkspaceHandle(run_id="manual", root=str(folder), task_queue="manual")
+        request = HarnessRequest(prompt=prompt, handle=handle, model=model, max_turns=max_turns)
+        result = await ClaudeCodeHarness(LocalRunner(get_settings())).run(request, transcript)
         lines = len(transcript.read_text(encoding="utf-8").splitlines())
     print(f"session_id:    {result.session_id}")  # noqa: T201
     u = result.usage

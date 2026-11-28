@@ -208,33 +208,39 @@ class LocalRunner:
         log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
-    def exec(
+    def exec(  # noqa: PLR0913 - options are keyword-only
         self,
         handle: WorkspaceHandle,
         argv: Sequence[str],
         cwd: Path | str | None = None,
         env: Mapping[str, str] | None = None,
         timeout: float | None = None,
+        *,
+        stdin: bytes | None = None,
+        merge_stderr: bool = True,
     ) -> AsyncIterator[ExecOutput]:
         root = Path(handle.root).resolve()
         workdir = (root / cwd).resolve() if cwd else root
         if not workdir.is_relative_to(root):
             msg = f"cwd {str(cwd)!r} is outside the workspace"
             raise RunnerError(msg)
-        return self._exec(argv, workdir, env, timeout)
+        return self._exec(argv, workdir, env, timeout, stdin, merge_stderr=merge_stderr)
 
-    async def _exec(
-        self,
+    @staticmethod
+    async def _exec(  # noqa: PLR0913
         argv: Sequence[str],
         cwd: Path,
         env: Mapping[str, str] | None,
         timeout: float | None,  # noqa: ASYNC109 - enforced by `stream`
+        stdin: bytes | None,
+        *,
+        merge_stderr: bool,
     ) -> AsyncIterator[ExecOutput]:
         if not argv:
             msg = "argv is empty"
             raise RunnerError(msg)
-        proc = await spawn(argv, cwd, build_env(env))
-        async for item in stream(proc, timeout):
+        proc = await spawn(argv, cwd, build_env(env), pipe_stdin=stdin is not None, merge_stderr=merge_stderr)
+        async for item in stream(proc, timeout, stdin=stdin):
             yield item
 
     async def teardown(self, handle: WorkspaceHandle) -> None:

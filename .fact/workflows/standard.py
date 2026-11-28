@@ -88,6 +88,8 @@ def _heads(prs: list[PRRef]) -> dict[tuple[str, int], str]:
 )
 @workflow.defn(name="standard")
 class Standard(FactWorkflow):
+    sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node and Claude Code
+
     @workflow.run
     async def run(self, run_input: RunInput) -> RunResult:
         try:

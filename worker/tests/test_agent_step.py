@@ -10,6 +10,7 @@ import pytest
 from fact.core.activity_contract import AGENT_INTERRUPTED
 from fact.core.enums import StepOutcome
 from fact.core.project_config import load_project_config
+from fact.core.settings import Settings
 from fact.core.types import Route, RouteOverride, RoutingConfig, StepResult, Task, Usage, WorkspaceHandle
 from fact.sdk.sessions import interrupted_session
 from fact.worker.activities import agent as agent_module
@@ -25,6 +26,7 @@ from fact.worker.harnesses import (
 from fact.worker.heartbeats import heartbeating
 from fact.worker.prompts import BASE_OUTPUT_SCHEMA
 from fact.worker.reporting import StepContext, StepReporter
+from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
 from temporalio.activity import ActivityCancellationDetails
 from temporalio.exceptions import ActivityError, ApplicationError, RetryState, TimeoutType
@@ -153,7 +155,7 @@ class Env:
 
     def activities(self, harness: FakeHarness) -> AgentActivities:
         reporter = StepReporter("http://test", self.client, log_dir=self.tmp_path / "logs")
-        return AgentActivities({harness.name: harness}, reporter)
+        return AgentActivities({harness.name: harness}, reporter, LocalRunner(Settings()))
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401
         values = {
@@ -194,7 +196,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
     assert result.usage == USAGE
 
     (request,) = harness.requests
-    assert request.cwd == Path(env.handle.root)
+    assert request.handle == env.handle
     assert request.model == "opus"
     assert (request.max_turns, request.permission_mode) == (100, "auto")  # the step's limits, from its input
     assert request.output_schema == BASE_OUTPUT_SCHEMA

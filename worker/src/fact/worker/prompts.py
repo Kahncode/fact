@@ -8,7 +8,7 @@ from typing import Any
 
 from fact.core.types import Task
 
-PROMPTS_DIR = Path(".fact") / "prompts"
+PROMPTS_DIR = ".fact/prompts"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
@@ -46,11 +46,21 @@ BASE_OUTPUT_SCHEMA: dict[str, Any] = {
 }
 
 
-def prompt_path(repo_root: Path, name: str) -> Path:
+def prompt_file(name: str) -> str:
+    """Return the prompt's path in its repository, `.fact/prompts/<name>.md` (posix); `PromptError` if unsafe."""
     if not _NAME.fullmatch(name):
         msg = f"prompt name {name!r} must be letters, digits, '-' or '_'"
         raise PromptError(msg)
-    return repo_root / PROMPTS_DIR / f"{name}.md"
+    return f"{PROMPTS_DIR}/{name}.md"
+
+
+def schema_file(name: str) -> str:
+    """Return the path of the prompt's own output schema, `.fact/prompts/<name>.schema.json` (posix)."""
+    return prompt_file(name).removesuffix(".md") + ".schema.json"
+
+
+def prompt_path(repo_root: Path, name: str) -> Path:
+    return repo_root / prompt_file(name)
 
 
 def variables(task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = "") -> dict[str, str]:
@@ -82,6 +92,7 @@ def render(template: str, values: dict[str, str]) -> str:
 def render_prompt(  # noqa: PLR0913, PLR0917
     repo_root: Path, name: str, task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = ""
 ) -> str:
+    """Render `.fact/prompts/<name>.md` of a repository on this machine (`render_template` for the text itself)."""
     path = prompt_path(repo_root, name)
     try:
         template = path.read_text(encoding="utf-8")
@@ -91,28 +102,46 @@ def render_prompt(  # noqa: PLR0913, PLR0917
     except (OSError, UnicodeDecodeError) as exc:
         msg = f"cannot read prompt {name!r} at {path}: {exc}"
         raise PromptError(msg) from exc
+    return render_template(template, task, context, workspace, stage_id, handoff)
+
+
+def render_template(  # noqa: PLR0913, PLR0917
+    template: str, task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = ""
+) -> str:
     return render(template, variables(task, context, workspace, stage_id, handoff))
 
 
 def output_schema(repo_root: Path, name: str) -> dict[str, Any]:
+    """`merge_schema` of the prompt's `.schema.json` in a repository on this machine."""
+    path = repo_root / schema_file(name)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return BASE_OUTPUT_SCHEMA
+    except OSError as exc:
+        msg = f"cannot read output schema {path}: {exc}"
+        raise PromptError(msg) from exc
+    return merge_schema(text, str(path))
+
+
+def merge_schema(text: str | None, source: str) -> dict[str, Any]:
     """
     Return the JSON Schema the step's final answer must match: `BASE_OUTPUT_SCHEMA` plus the prompt's own schema.
 
-    `.fact/prompts/<name>.schema.json`, when present, is an object with `properties` and optionally `required`; they
-    are added to the base, which keeps its own fields.
+    `text` is `.fact/prompts/<name>.schema.json` (`source` names it in errors), None when there is none: an object
+    with `properties` and optionally `required`, added to the base, which keeps its own fields.
     """
-    path = prompt_path(repo_root, name).with_suffix(".schema.json")
-    try:
-        extra = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
+    if text is None:
         return BASE_OUTPUT_SCHEMA
-    except (OSError, ValueError) as exc:
-        msg = f"cannot read output schema {path}: {exc}"
+    try:
+        extra = json.loads(text)
+    except ValueError as exc:
+        msg = f"cannot read output schema {source}: {exc}"
         raise PromptError(msg) from exc
     props = extra.get("properties") if isinstance(extra, dict) else None
     required = extra.get("required", []) if isinstance(extra, dict) else None
     if not isinstance(props, dict) or not isinstance(required, list):
-        msg = f"{path} must be an object with a `properties` object and an optional `required` list"
+        msg = f"{source} must be an object with a `properties` object and an optional `required` list"
         raise PromptError(msg)
     base_required = BASE_OUTPUT_SCHEMA["required"]
     return {

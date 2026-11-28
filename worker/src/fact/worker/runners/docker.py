@@ -12,6 +12,7 @@ the helper, never the token.
 
 import posixpath
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from fact.core.activity_contract import SANDBOX_QUEUE
@@ -175,7 +176,7 @@ class DockerRunner:
         """Run a command of fact's own; its output, or `RunnerError` with it unless it exits 0."""
         lines: list[str] = []
         code = -1
-        async for item in self._exec(run_id, argv, cwd, env, GIT_TIMEOUT):
+        async for item in self._exec(run_id, argv, cwd, env, _ExecOptions(GIT_TIMEOUT)):
             if isinstance(item, ExecLine):
                 lines.append(item.text)
             else:
@@ -190,13 +191,16 @@ class DockerRunner:
     async def _git(self, run_id: str, args: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str]) -> str:
         return (await self._run(run_id, ["git", *args], cwd, {**_GIT_ENV, **env})).strip()
 
-    def exec(
+    def exec(  # noqa: PLR0913 - options are keyword-only
         self,
         handle: WorkspaceHandle,
         argv: Sequence[str],
         cwd: Path | str | None = None,
         env: Mapping[str, str] | None = None,
         timeout: float | None = None,
+        *,
+        stdin: bytes | None = None,
+        merge_stderr: bool = True,
     ) -> AsyncIterator[ExecOutput]:
         """
         Run `argv` in the run's container, in `cwd` under `/workspace`, with `env` plus a fresh read token.
@@ -207,7 +211,8 @@ class DockerRunner:
         if not argv:
             msg = "argv is empty"
             raise RunnerError(msg)
-        return self._exec_with_token(handle, argv, _workdir(cwd), dict(env or {}), timeout)
+        options = _ExecOptions(timeout, stdin, merge_stderr=merge_stderr)
+        return self._exec_with_token(handle, argv, _workdir(cwd), dict(env or {}), options)
 
     async def _exec_with_token(
         self,
@@ -215,10 +220,10 @@ class DockerRunner:
         argv: Sequence[str],
         cwd: PurePosixPath,
         env: dict[str, str],
-        timeout: float | None,  # noqa: ASYNC109 - enforced by `stream`
+        options: _ExecOptions,
     ) -> AsyncIterator[ExecOutput]:
         token = {} if TOKEN_ENV in env else await self._token_env(list(handle.repos))  # the push brings its own
-        async for item in self._exec(handle.run_id, argv, cwd, {**token, **env}, timeout):  # the caller's env wins
+        async for item in self._exec(handle.run_id, argv, cwd, {**token, **env}, options):  # the caller's env wins
             yield item
 
     async def _exec(
@@ -227,17 +232,27 @@ class DockerRunner:
         argv: Sequence[str],
         cwd: PurePosixPath,
         env: Mapping[str, str],
-        timeout: float | None,  # noqa: ASYNC109 - enforced by `stream`
+        options: _ExecOptions,
     ) -> AsyncIterator[ExecOutput]:
         container = container_name(run_id)
         await docker_cli.ensure_running(container)
-        async for item in docker_cli.exec_stream(container, argv, cwd, env, timeout):
+        stream = docker_cli.exec_stream(
+            container, argv, cwd, env, options.timeout, stdin=options.stdin, merge_stderr=options.merge_stderr
+        )
+        async for item in stream:
             yield item
 
     async def teardown(self, handle: WorkspaceHandle) -> None:
         async with run_lock(self._lock_path(handle.run_id)):
             await docker_cli.remove(handle.run_id)
         log.info("workspace_removed", run_id=handle.run_id)
+
+
+@dataclass(frozen=True)
+class _ExecOptions:
+    timeout: float | None = None
+    stdin: bytes | None = None
+    merge_stderr: bool = True
 
 
 def _clone(full_name: str) -> PurePosixPath:
