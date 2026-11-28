@@ -23,12 +23,9 @@ class PRDescription(_Input):
     body: str
 
 
-class DescribeChangeSetInput(_Input):
-    """What the default PR description is filled from: the run's data and what its agents answered."""
+class ChangeSetFacts(_Input):
+    """What a PR description is written from: the run's data and what its agents answered (a `describe` input)."""
 
-    run_id: str
-    handle: WorkspaceHandle
-    home_repo: str | None = None  # full name in `handle.repos` holding `.fact/templates/`; None: the first
     repo: RepoCheckout  # the repository the PR is opened in
     task: Task
     title: str
@@ -37,6 +34,14 @@ class DescribeChangeSetInput(_Input):
     criteria: list[CriterionResult] = Field(default_factory=list)  # from the review; empty: the task's plain list
     assumptions: list[str] = Field(default_factory=list)  # the agent sessions' `assumptions`
     spec_ambiguous: bool = False  # an agent session found the spec ambiguous
+
+
+class DescribeChangeSetInput(ChangeSetFacts):
+    """The default `describe` slot's input: the facts, and the workspace whose PR template fills them."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    home_repo: str | None = None  # full name in `handle.repos` holding `.fact/templates/`; None: the first
 
 
 class OpenChangeSetInput(_Input):

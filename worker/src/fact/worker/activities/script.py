@@ -1,0 +1,147 @@
+"""
+`script_step`: run a project's `Script` step in the run's runner by the step protocol, as a reported step.
+
+The script runs in the clone of `spec.repo`, or with `repo` None in the attempt's own folder, never in a factory
+process: through `Runner.exec`, so on `docker` in the run's container. Its input is in `FACT_INPUT`, its result goes
+to `FACT_RESULT` and its events to `FACT_EVENTS` (`fact.worker.step_protocol`); stdout and stderr are the step's
+log. The exit code is the outcome: `0` passed, `2` `needs_human`, anything else (or a timeout) `failed_error`.
+
+The result comes back as JSON data in `outputs["result"]`: the workflow validates it against the step's output model
+(`fact.sdk.script`), which only it knows. The events' outputs and notifications come back in `outputs["outputs"]`
+and `outputs["notices"]` for the workflow to record and send; progress lines go to the log as they are read.
+"""
+
+import json
+from collections import deque
+
+from fact.core.activity_contract import SCRIPT_STEP, ScriptStepInput
+from fact.core.enums import StepKind, StepOutcome
+from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV
+from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+from fact.worker.reporting import StepContext, StepReporter
+from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
+from fact.worker.step_protocol import (
+    EVENTS_FILE,
+    RESULT_FILE,
+    Events,
+    parse_events,
+    prepare_folder,
+    protocol_env,
+    step_folder,
+)
+from fact.worker.workspace_read import read_text
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
+
+NOT_STARTED = 127
+TAIL_LINES = 200  # the last output lines kept for the summary of a step that did not pass
+NL = "\n"
+
+
+class ScriptActivities:
+    def __init__(self, runner: Runner, reporter: StepReporter) -> None:
+        self._runner = runner
+        self._reporter = reporter
+
+    @activity.defn(name=SCRIPT_STEP)
+    async def script_step(self, spec: ScriptStepInput) -> StepResult:
+        name = spec.name or spec.stage_id
+        async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.SHELL, spec.attempt, name=name) as step:
+            await self._run(spec, step)
+        if step.result is None:
+            msg = "step ended without a result"
+            raise RuntimeError(msg)
+        return step.result
+
+    async def _run(self, spec: ScriptStepInput, step: StepContext) -> None:
+        cwd = self._cwd(spec)
+        folder = step_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
+        try:
+            await prepare_folder(self._runner, spec.handle, folder, json.dumps(spec.input))
+        except RunnerError as exc:
+            raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
+        step.log(f"$ {' '.join(spec.argv)}")
+        tail: deque[str] = deque(maxlen=TAIL_LINES)
+        code, timed_out = await self._exec(spec, cwd or folder, protocol_env(self._runner, folder), step, tail)
+        events = await self._events(spec, folder, step)
+        outputs = {
+            "exit_code": code,
+            "outputs": [o.model_dump(mode="json") for o in events.outputs],
+            "notices": [n.model_dump(mode="json") for n in events.notices],
+        }
+        if timed_out:
+            step.finish(StepOutcome.FAILED_ERROR, _summary(f"timed out after {spec.timeout_s:.0f} s", tail), outputs)
+        elif code == NEEDS_HUMAN_EXIT:
+            step.finish(StepOutcome.NEEDS_HUMAN, _summary("needs a person (exit code 2)", tail), outputs)
+        elif code != 0:
+            step.finish(StepOutcome.FAILED_ERROR, _summary(f"exited with {code}", tail), outputs)
+        elif events.errors:
+            step.finish(StepOutcome.FAILED_ERROR, limit_text(NL.join(events.errors), SUMMARY_MAX_BYTES), outputs)
+        else:
+            await self._passed(spec, folder, step, events, outputs)
+
+    async def _passed(
+        self, spec: ScriptStepInput, folder: str, step: StepContext, events: Events, outputs: dict[str, object]
+    ) -> None:
+        """Finish a script that exited 0: `passed` with its result, unless the result it owes is missing or no JSON."""
+        try:
+            text = await read_text(self._runner, spec.handle, folder, RESULT_FILE)
+            result = None if text is None or not text.strip() else json.loads(text)
+        except (RunnerError, UnicodeDecodeError, ValueError) as exc:
+            step.log(f"{RESULT_ENV}: {exc}")
+            step.finish(StepOutcome.FAILED_ERROR, limit_text(f"{RESULT_ENV} is no JSON: {exc}", 500), outputs)
+            return
+        if result is None and spec.wants_result:
+            step.finish(StepOutcome.FAILED_ERROR, f"exited 0 without writing its result to {RESULT_ENV}", outputs)
+            return
+        summary = limit_text(events.progress[-1], SUMMARY_MAX_BYTES) if events.progress else ""
+        step.finish(StepOutcome.PASSED, summary, {**outputs, "result": result})
+
+    def _cwd(self, spec: ScriptStepInput) -> str | None:
+        """Return the clone it runs in (the runner's path), or None to run it in the attempt's folder."""
+        if spec.repo is None:
+            return None
+        path = spec.handle.repos.get(spec.repo)
+        if path is None:
+            msg = f"repository {spec.repo!r} is not in the workspace"
+            raise ApplicationError(msg, non_retryable=True)
+        return path
+
+    async def _exec(
+        self, spec: ScriptStepInput, cwd: str, env: dict[str, str], step: StepContext, tail: deque[str]
+    ) -> tuple[int, bool]:
+        code, timed_out = -1, False
+        try:
+            stream = self._runner.exec(spec.handle, spec.argv, cwd=cwd, env=env, timeout=spec.timeout_s)
+            async for item in stream:
+                if isinstance(item, ExecLine):
+                    step.log(item.text)
+                    tail.append(item.text)
+                elif isinstance(item, ExecExit):
+                    code, timed_out = item.exit_code, item.timed_out
+        except OSError as exc:  # the program does not exist or cannot start: the step failed
+            step.log(str(exc))
+            tail.append(str(exc))
+            return NOT_STARTED, False
+        return code, timed_out
+
+    async def _events(self, spec: ScriptStepInput, folder: str, step: StepContext) -> Events:
+        try:
+            text = await read_text(self._runner, spec.handle, folder, EVENTS_FILE)
+        except (RunnerError, UnicodeDecodeError) as exc:
+            events = Events(errors=[f"cannot read the events: {exc}"])
+        else:
+            events = parse_events(text or "")
+        for line in events.progress:
+            step.log(f"progress: {line}")
+        for error in events.errors:
+            step.log(error)
+        return events
+
+
+def _summary(reason: str, tail: deque[str]) -> str:
+    """Say why the script did not pass, with the end of its output."""
+    header = limit_text(f"{reason}{NL}", SUMMARY_MAX_BYTES // 4)
+    room = SUMMARY_MAX_BYTES - len(header.encode("utf-8"))
+    text = NL.join(tail).encode("utf-8")[-room:].decode("utf-8", errors="ignore")
+    return header + text

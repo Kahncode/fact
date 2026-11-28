@@ -24,6 +24,7 @@ class OutputKind(StrEnum):
     """What a run's step recorded the run produced (`fact.core.types.RunOutput`)."""
 
     CHANGE_SET = "change_set"  # the run's PRs, one per repository
+    DEPLOYMENT = "deployment"  # something a step deployed, such as a preview, at its `url`
 
 
 class ChangeSetState(StrEnum):
@@ -69,4 +70,5 @@ class NotificationKind(StrEnum):
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
     RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
+    STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load

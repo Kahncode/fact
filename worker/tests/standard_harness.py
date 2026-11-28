@@ -1,8 +1,9 @@
 """Harness for the `Standard` workflow tests: fake activities registered under the real names, and a test server."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
+from typing import Any
 
 from fact.core.activity_contract import (
     AGENT_STEP,
@@ -81,6 +82,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     # Answering inside the activity keeps the time-skipping server busy, so it never skips to the workflow's timeout.
     gate_decisions: list[GateDecision] | None = field(default_factory=list)
     client: Client | None = None  # set by `started_standard`, to answer gates
+    workspaces: str = "/ws"  # where `prepare_workspace` puts the run's folder: a real one for activities that use it
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
@@ -130,7 +132,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=PREPARE_WORKSPACE)
     async def prepare_workspace(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         self._call(PREPARE_WORKSPACE, spec)
-        root = f"/ws/{spec.run_id}"
+        root = f"{self.workspaces}/{spec.run_id}"
         repos = {r.full_name: f"{root}/widget" for r in spec.repos}
         branches = dict.fromkeys(repos, self.checked_out)
         return WorkspaceHandle(run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches)
@@ -200,7 +202,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
 
 
 @asynccontextmanager
-async def workers(client: Client, fakes: FakeActivities, workflow_cls: type) -> AsyncIterator[None]:
+async def workers(
+    client: Client, fakes: FakeActivities, workflow_cls: type, real: Sequence[Callable[..., Any]] = ()
+) -> AsyncIterator[None]:
+    """Run `workflow_cls` on the fakes, and on the `real` activities given instead of them."""
     activities = [
         fakes.record_run_started,
         fakes.record_run_finished,
@@ -231,6 +236,7 @@ async def workers(client: Client, fakes: FakeActivities, workflow_cls: type) -> 
         fakes.report_status,
         fakes.agent_step,
         fakes.shell_step,
+        *real,
     ]
     zones = by_zone(activities)  # each fake on the queue of its spec's zone, as the worker registers the real ones
     async with AsyncExitStack() as stack:
