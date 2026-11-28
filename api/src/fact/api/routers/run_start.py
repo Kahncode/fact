@@ -5,6 +5,7 @@ from typing import Annotated
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
+from fact.api.notification_resolve import run_created
 from fact.api.run_counts import active_by_project, run_histories
 from fact.api.run_start import (
     FoundTask,
@@ -212,6 +213,8 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         break
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {found.check.task.key} are taken in Temporal")
+    await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
+    await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(
         run_id=run.id,

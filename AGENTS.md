@@ -97,7 +97,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | The same, keeping the files and sandboxes of runs that ended within the cutoff (a time filter only) | `uv run fact cleanup --older-than 30d` |
 | Wipe the factory's data under `data_dir` (database, `temporal.db`, artifacts, step logs, workspaces, `repos/`, pins, `run/`) and every sandbox container, volume and image fact made in Docker; refuses while `fact dev` runs; `.env`, the source tree and GitHub labels stay (`fact:needs-human` issues stay held) | `uv run fact reset` (`--yes`, `--dry-run`) |
 | Run every ready task    | `uv run fact dev` (the scheduler is on unless `fact scheduler off` turned it off; an API restart keeps it) |
-| List unread notifications | `uv run fact inbox` (`--all` includes read)   |
+| List unread notifications | `uv run fact inbox` (`--all` includes read and resolved) |
 | Mark a notification read | `uv run fact inbox read <id>`                  |
 | Check GitHub App access | `uv run fact github check <owner/repo>`         |
 | Create fact's labels on a repo | `uv run fact github labels sync <owner/repo>` |
