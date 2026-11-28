@@ -194,7 +194,7 @@ A 4xx is a non-retryable `ApplicationError`; a 5xx or network error is left to `
 
 ## Scheduler
 
-The scheduler is not in the worker: its tick runs in the API (`fact.api.scheduler.run_tick`, see `docs/ARCHITECTURE.md`), so Temporal runs only project workflows and an idle tick writes no workflow history. Before, a `fact-scheduler` Temporal Schedule started a `SchedulerTick` workflow every 30 s; `fact.worker.scheduler.delete_leftover_schedule(client)` runs at every worker start, after the project versions are made current, and deletes that Schedule if a dev Temporal database still has it (not found is fine). Tests: `tests/test_scheduler.py` (on `WorkflowEnvironment.start_local()`: the time-skipping server has no Schedules).
+The scheduler is not in the worker: it runs in the API (`fact.api.scheduler.start_next`, on events, see `api/README.md`), so Temporal runs only project workflows and an idle scheduler writes no workflow history. Before, a `fact-scheduler` Temporal Schedule started a `SchedulerTick` workflow every 30 s; `fact.worker.scheduler.delete_leftover_schedule(client)` runs at every worker start, after the project versions are made current, and deletes that Schedule if a dev Temporal database still has it (not found is fine). Tests: `tests/test_scheduler.py` (on `WorkflowEnvironment.start_local()`: the time-skipping server has no Schedules).
 
 ## Keep awake
 

@@ -1,0 +1,160 @@
+"""
+`start_next` on file tasks: one start per call within the pool's cap, on a run's end, serialized per pool, the switch.
+
+The mirror holds acme's tasks as the task sync read them; Temporal is a fake that records each start.
+"""
+
+import asyncio
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api import scheduler
+from fact.api.pool_lock import PoolLease
+from fact.api.routers.run_start import RunStart, RunStarted
+from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
+from fact.api.usage_gate import UsageGate
+from fact.core.models import PoolLock
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fastapi import FastAPI
+from httpx import AsyncClient
+from scheduler_env import FakeTemporal, FakeUsage, five_hour, write_config
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import State
+from task_repo import PROJECT
+
+WAIT_S = 5.0
+IN_ORDER = ["run-task-M2-01-1", "run-task-M2-02-1", "run-task-M1-02-1"]  # depth, then id
+
+
+@pytest.fixture
+def cap() -> int:
+    return 1  # acme's runner pool max_concurrent_runs
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch, cap: int) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, project_cap=cap)))
+    reset_settings()
+    yield Settings()
+    reset_settings()
+
+
+@pytest.fixture
+async def temporal(app: FastAPI) -> FakeTemporal:
+    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))  # the mirror reads origin/main
+    app.state.temporal = FakeTemporal()
+    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=FakeUsage(), environ={})
+    return app.state.temporal
+
+
+async def test_a_run_ending_starts_the_next_candidate_at_once(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    first = await start_next(app.state, PROJECT)
+    assert [r.workflow_id for r in first.started] == ["run-task-M2-01-1"]
+    assert (await start_next(app.state, PROJECT)).reason == "max_concurrent_runs 1 reached"
+
+    ended = {"status": "finished", "outcome": "succeeded", "ended_at": "2026-11-28T00:00:00Z"}
+    response = await client.patch(f"/api/v1/runs/{first.started[0].run_id}", json=ended)
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert temporal.started == IN_ORDER[:2]  # the freed slot went to the next candidate, with no tick
+
+
+@pytest.mark.parametrize("cap", [3])
+async def test_start_all_fills_the_pool_in_start_order(app: FastAPI, temporal: FakeTemporal) -> None:
+    await start_all(app.state)
+    assert temporal.started == IN_ORDER
+
+
+@pytest.mark.parametrize("cap", [3])
+async def test_a_start_the_api_refuses_is_skipped_for_the_next(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = scheduler.candidates
+
+    async def stale(*args: object) -> list:
+        found = await real(*args)  # type: ignore[arg-type]
+        body = {"workflow_id": "by-hand", "project": PROJECT, "task_key": "task:M2-01", "workflow_type": "standard"}
+        await client.post("/api/v1/runs", json=body)  # `fact run` lands after the mirror's read
+        return found
+
+    monkeypatch.setattr(scheduler, "candidates", stale)
+    result = await start_next(app.state, PROJECT)
+    assert [s.task_key for s in result.skipped] == ["task:M2-01"]  # 409: it has a run now
+    assert temporal.started == ["run-task-M2-02-1"]
+
+
+async def test_two_concurrent_calls_for_one_pool_never_start_past_its_cap(
+    app: FastAPI, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entered, go = asyncio.Event(), asyncio.Event()
+    real = scheduler.start_task
+
+    async def held(state: State, body: RunStart, session: AsyncSession) -> RunStarted:
+        entered.set()  # the first call passed the cap check and holds the pool
+        await go.wait()
+        return await real(state, body, session)
+
+    monkeypatch.setattr(scheduler, "start_task", held)
+    first = asyncio.create_task(start_next(app.state, PROJECT))
+    await asyncio.wait_for(entered.wait(), WAIT_S)
+    second = await asyncio.wait_for(start_next(app.state, PROJECT), WAIT_S)
+    go.set()
+    await asyncio.wait_for(first, WAIT_S)
+
+    assert second.reason == BUSY  # the holder ran once more for it, and found the pool full
+    assert temporal.started == ["run-task-M2-01-1"]
+
+
+async def test_a_full_usage_window_starts_nothing(app: FastAPI, temporal: FakeTemporal) -> None:
+    usage = FakeUsage(five_hour(0.95, datetime.now(UTC) + timedelta(hours=1)))
+    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=usage, environ={})
+    result = await start_next(app.state, PROJECT)
+    await start_next(app.state, PROJECT)
+    assert "five_hour 95% (reserve 10%)" in result.reason
+    assert temporal.started == []
+    assert usage.calls == 1  # resets_at is ahead: the gate's answer holds without a call
+
+
+@pytest.mark.parametrize("cap", [3])
+async def test_off_starts_nothing_and_run_next_starts_exactly_one(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    assert (await client.post("/api/v1/scheduler/off")).json()["on"] is False
+    assert {r.reason for r in await start_all(app.state)} == {OFF}
+
+    response = await client.post("/api/v1/scheduler/run-next")
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert temporal.started == IN_ORDER[:1]
+    acme = next(r for r in response.json() if r["pool"] == PROJECT)
+    assert [r["workflow_id"] for r in acme["started"]] == IN_ORDER[:1]
+
+
+@pytest.mark.parametrize("cap", [3])
+async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
+    app: FastAPI, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = scheduler.candidates
+
+    async def slow(*args: object) -> list:
+        found = await real(*args)  # type: ignore[arg-type]
+        async with app.state.sessions() as session:  # the lease expires and another call takes the pool
+            past = datetime.now(UTC) - timedelta(seconds=1)
+            await session.execute(update(PoolLock).where(PoolLock.pool == PROJECT).values(expires_at=past))
+            await session.commit()
+        assert await PoolLease(app.state.sessions, PROJECT).acquire()
+        return found
+
+    monkeypatch.setattr(scheduler, "candidates", slow)
+    result = await start_next(app.state, PROJECT)
+
+    assert result.reason == LEASE_LOST
+    assert temporal.started == []

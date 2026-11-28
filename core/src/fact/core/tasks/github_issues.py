@@ -11,8 +11,11 @@ issue's fields (type, complexity, priority, acceptance criteria, `Depends on` li
   `fact:ready` (`not_ready_ancestor`).
 - An ancestor's dependencies hold its sub-issues: a sub-issue also depends on every ancestor's blocked-by links and
   `Depends on` lines (never on the ancestor's sub-issues).
-- A parent runs by its work type (`type:epic` is for people, never read): a parent without a work type never runs and
-  is never listed; the task sync closes it once it is ready with nothing to wait on (`fact.api.sync.actions`).
+- A parent runs by its work type (`type:epic` is for people, never read): a parent without a work type never runs;
+  the task sync closes it once it is ready with nothing to wait on (`fact.api.sync.actions`).
+
+The scheduler never lists issues here: it picks from the task mirror (`fact.api.mirror`) and reads each candidate
+again with `get` before starting it.
 """
 
 from collections.abc import AsyncIterator
@@ -25,16 +28,14 @@ from fact.core.github.app import GitHubApp, split_full_name
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.tasks.base import GITHUB_PREFIX, ReadyItem, dependency_key, parse_key
+from fact.core.tasks.base import GITHUB_PREFIX, dependency_key, parse_key
 from fact.core.tasks.github_fields import (
     READY_LABEL,
-    URGENT_LABEL,
     acceptance_criteria,
     complexity,
     depends_on_lines,
     has_label,
     is_done,
-    is_parent_without_work,
     issue_key,
     label_names,
     priority,
@@ -57,7 +58,7 @@ class GitHubIssuesSource(GitHubIssueWrites):
     Issues of `repo` ("owner/repo") read and written with the App's installation token. Implements `TaskSource`.
 
     Issue states, parent and blocked-by links fetched by one instance are reused by it: keep an instance for one read
-    (one request or one scheduler tick), which then asks GitHub for each issue's parent and blockers at most once.
+    (one request or one start), which then asks GitHub for each issue's parent and blockers at most once.
     """
 
     def __init__(self, repo: str, app: GitHubApp) -> None:
@@ -227,17 +228,6 @@ class GitHubIssuesSource(GitHubIssueWrites):
         issue = await self._issue(key)
         return issue is None or issue.get("state") == "closed"
 
-    async def urgent_ready(self) -> list[str] | None:
-        """Open `fact:ready` issues labelled `priority:urgent`, in one call: GitHub filters by both labels."""
-        async with self._client(self.repo) as client:
-            return [issue_key(i, self.repo) for i in await self._ready_issues(client, f"{READY_LABEL},{URGENT_LABEL}")]
-
-    async def _ready_issues(self, client: httpx.AsyncClient, labels: str) -> list[dict[str, Any]]:
-        """Open issues (not PRs) carrying every label in `labels` (comma-separated), filtered by GitHub."""
-        owner, name = split_full_name(self.repo)
-        url = f"/repos/{owner}/{name}/issues?state=open&labels={labels}&per_page={PER_PAGE}"
-        return [i for i in await self._pages(client, url) if "pull_request" not in i]
-
     async def deps_done(self, task: Task) -> bool:
         return not await self._waiting_on(task)
 
@@ -249,29 +239,6 @@ class GitHubIssuesSource(GitHubIssueWrites):
             if issue is None or not is_done(issue):
                 waiting.append(key)
         return tuple(waiting)
-
-    async def list_ready(self, *, include_waiting: bool = False) -> list[ReadyItem]:
-        """
-        Open `fact:ready` issues (not PRs) under ready ancestors whose dependencies are done (depth 0).
-
-        `include_waiting`: also the others, with `waiting_on` and `gated_by` set. Parents without a work type are never
-        listed.
-        """
-        async with self._client(self.repo) as client:
-            issues = await self._ready_issues(client, READY_LABEL)
-            for issue in issues:
-                self._remember(issue, self.repo)
-            tasks = [(issue, await self._task(client, issue)) for issue in issues]
-        items: list[ReadyItem] = []
-        for issue, task in tasks:
-            if is_parent_without_work(issue):
-                continue
-            item = ReadyItem(
-                task, waiting_on=await self._waiting_on(task), gated_by=await self.not_ready_ancestor(task.key)
-            )
-            if include_waiting or (not item.waiting_on and item.gated_by is None):
-                items.append(item)
-        return items
 
     def mark_done(self, worktree: Path, key: str) -> str | None:
         """None: an issue is closed when its change set merges, not by a commit."""

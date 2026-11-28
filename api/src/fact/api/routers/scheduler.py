@@ -1,25 +1,23 @@
 """
-The scheduler: run a tick, preview the next one, and (dev only) turn the in-process loop on and off.
+The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off switch.
 
-- `POST /scheduler/tick`: run one tick now and return its `TickResult`, in every environment. Outside dev it is the
-  only trigger: an outside cron or a webhook calls it. While the dev loop is off it still ticks (an explicit request).
-- `GET /scheduler`: whether this API ticks by itself, whether it is on, and the last tick.
-- `GET /scheduler/preview`: what the next tick would start and why the others wait, with the usage gate's last answer.
+- `POST /scheduler/run-next`: one `start_next` per pool now, ignoring only the switch; what each started or why not.
+- `GET /scheduler`: whether this API has the switch (dev) and whether it is on.
+- `GET /scheduler/preview`: the candidates in start order and why each waits, from the task mirror (no GitHub), with
+  the usage gate's last answer.
 - `GET /scheduler/active`: runs queued, running or waiting, for the worker's keep-awake.
-- `POST /scheduler/on|off` (`dev_router`, mounted only in dev): flip the loop; the state lives in the database
-  (`fact.api.scheduler_switch`), so an API restart keeps it, and is on when never set.
+- `POST /scheduler/on|off` (`dev_router`, mounted only in dev): flip the switch, kept in the database
+  (`fact.api.scheduler_switch`, on when never set); `on` then fills every pool (`start_all`, after the response).
 """
 
-from datetime import datetime
 from typing import Annotated
 
 from fact.api.deps import get_session
 from fact.api.run_counts import active_by_project
-from fact.api.scheduler import SchedulerPreview, SchedulerRuntime, find_ready, preview, run_tick
+from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
 from fact.api.scheduler_switch import is_on, set_on
-from fact.core.scheduler import TickResult
 from fact.core.settings import Settings
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,11 +28,8 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class SchedulerState(BaseModel):
-    in_process: bool  # dev: this API ticks every `interval_seconds` while `on`; else only `POST /scheduler/tick` ticks
-    on: bool | None = None  # dev only: the `fact scheduler on|off` switch; None where there is no switch
-    interval_seconds: float | None = None  # dev only
-    last_tick_at: datetime | None = None  # since this API started
-    last_tick: TickResult | None = None
+    switch: bool  # dev: `fact scheduler on|off` switches `start_next`; elsewhere it is always on
+    on: bool | None = None  # dev only: the switch; None where there is none
 
 
 class ActiveRuns(BaseModel):
@@ -43,29 +38,21 @@ class ActiveRuns(BaseModel):
 
 async def _state(request: Request, session: AsyncSession) -> SchedulerState:
     settings: Settings = request.app.state.settings
-    runtime: SchedulerRuntime = request.app.state.scheduler
     dev = settings.is_dev_environment()
-    return SchedulerState(
-        in_process=dev,
-        on=await is_on(session) if dev else None,
-        interval_seconds=settings.concurrency.scheduler_interval_seconds if dev else None,
-        last_tick_at=runtime.last_tick_at,
-        last_tick=runtime.last_tick,
-    )
+    return SchedulerState(switch=dev, on=await is_on(session) if dev else None)
 
 
-@router.post("/scheduler/tick")
-async def scheduler_tick(request: Request) -> TickResult:
-    """Run one tick now: start the ready tasks the caps and the usage gate allow; `skipped` if one was running."""
-    return await run_tick(request.app.state)
+@router.post("/scheduler/run-next")
+async def scheduler_run_next(request: Request) -> list[NextStart]:
+    """Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not."""
+    state = request.app.state
+    return [await start_next(state, ref.name, ignore_switch=True) for ref in state.settings.projects]
 
 
 @router.get("/scheduler/preview")
-async def scheduler_preview(request: Request, session: Session) -> SchedulerPreview:
-    """List the ready tasks in the order the next tick would start them, and why each one waits, if it does."""
-    settings: Settings = request.app.state.settings
-    runtime: SchedulerRuntime = request.app.state.scheduler
-    return preview(await find_ready(settings, session, runtime.listings), runtime.gate.last)
+async def scheduler_preview(request: Request) -> SchedulerPreview:
+    """List the ready tasks in the order `start_next` would start them, and why each one waits, if it does."""
+    return await preview(request.app.state)
 
 
 @router.get("/scheduler/active")
@@ -79,8 +66,9 @@ async def scheduler_state(request: Request, session: Session) -> SchedulerState:
 
 
 @dev_router.post("/scheduler/on")
-async def scheduler_on(request: Request, session: Session) -> SchedulerState:
+async def scheduler_on(request: Request, session: Session, background: BackgroundTasks) -> SchedulerState:
     await set_on(session, on=True)
+    background.add_task(start_all, request.app.state)
     return await _state(request, session)
 
 

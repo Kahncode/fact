@@ -1,26 +1,28 @@
 """
-The scheduler's tick holds an issue that reached `concurrency.max_failed_runs` failed runs in a row.
+A run ending holds its issue once the task reached `concurrency.max_failed_runs` failed runs in a row.
 
-It adds `fact:needs-human`, comments why and how to release it (`fact.core.tasks.events.hold`) and records one
+`hold_failure_capped` runs where a run ends (`fact.api.scheduler.run_ended`): it adds `fact:needs-human`, comments
+why and how to release it (`fact.core.tasks.events.hold`), writes the label through to the mirror and records one
 `task_held` notification on the last failed run, keyed `<run id>:held`. That notification is the record that the
-streak was held: a later tick finds it and does nothing, so the hold is written once per streak, whichever API
-process ticks. Once the label is gone again, a person removed it: the streak is released (`released`) and the
-scheduler retries the issue, until its next failure holds it again. Best effort: a failure is logged and the next tick
-tries again.
+streak was held, so the hold is written once per streak. Once the label is gone again, a person removed it: the streak
+is released (`released`) and the scheduler retries the issue, until its next failure holds it again. Best effort: a
+failure is logged, and the failure cap still keeps the task from starting (`fact.api.candidates`).
 """
 
 from collections.abc import Iterable, Sequence
 
 import httpx
+from fact.api.mirror import store as mirror_store
+from fact.api.run_counts import run_histories
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.core.enums import NotificationKind
 from fact.core.github import GitHubError
-from fact.core.holds import failure_cap_reason, held_text, held_title
+from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
 from fact.core.models import Notification
 from fact.core.project_config import ConfigError
-from fact.core.scheduler import Hold, ReadyTask
-from fact.core.settings import Settings
+from fact.core.scheduler import Hold, ReadyTask, run_history_hold
+from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import is_issue
 from fact.core.tasks.events import hold
 from sqlalchemy import select
@@ -35,7 +37,7 @@ def held_key(run_id: str) -> str:
 
 
 async def held_runs(session: AsyncSession, run_ids: Iterable[str | None]) -> set[str]:
-    """Return those of `run_ids` whose streak the tick already held (it has a `<run id>:held` notification)."""
+    """Return those of `run_ids` whose streak was already held (it has a `<run id>:held` notification)."""
     keys = [held_key(r) for r in run_ids if r]
     if not keys:
         return set()
@@ -45,7 +47,7 @@ async def held_runs(session: AsyncSession, run_ids: Iterable[str | None]) -> set
 
 async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[ReadyTask]:
     """
-    Clear FAILURE_CAP on the issues a person released: held by the tick, and no longer carrying `fact:needs-human`.
+    Clear FAILURE_CAP on the issues a person released: held at the cap, and no longer carrying `fact:needs-human`.
 
     A labelled issue shows NEEDS_HUMAN instead, so FAILURE_CAP on an issue means the label is not there.
     """
@@ -54,31 +56,43 @@ async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[Re
     return [t.model_copy(update={"hold": None}) if t in capped and t.last_run_id in done else t for t in tasks]
 
 
-async def _hold_one(settings: Settings, session: AsyncSession, task: ReadyTask) -> None:
-    ref = next(r for r in settings.projects if r.name == task.project)
-    reason = failure_cap_reason(task.failed_runs)
+async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
+    settings: Settings, session: AsyncSession, ref: ProjectRef, task_key: str, last: str, failed: int
+) -> None:
+    reason = failure_cap_reason(failed)
     async with project_tasks(settings, ref) as tasks:
         if tasks is None:
             return
-        await hold(tasks.source, task.task_key, held_text(task.task_key, reason))
+        await hold(tasks.source, task_key, held_text(task_key, reason))
+    row = await mirror_store.find(session, task_key)
+    if row is not None and NEEDS_HUMAN.lower() not in (n.lower() for n in row.labels):
+        row.labels = [*row.labels, NEEDS_HUMAN]  # written through: the mirror holds it at once
     session.add(
         Notification(
-            run_id=task.last_run_id,
+            run_id=last,
             kind=NotificationKind.TASK_HELD,
-            title=held_title(task.task_key, reason)[:300],
-            body=held_text(task.task_key, reason),
-            dedupe_key=held_key(task.last_run_id or ""),
+            title=held_title(task_key, reason)[:300],
+            body=held_text(task_key, reason),
+            dedupe_key=held_key(last),
         )
     )
     await session.commit()
-    log.info("task_held", task_key=task.task_key, project=task.project, failed_runs=task.failed_runs)
+    log.info("task_held", task_key=task_key, project=ref.name, failed_runs=failed)
 
 
-async def hold_failure_capped(settings: Settings, session: AsyncSession, tasks: Sequence[ReadyTask]) -> None:
-    """Label, comment and notify each failure-capped issue (from `find_ready`, after `released`); best effort."""
-    for task in (t for t in tasks if t.hold == Hold.FAILURE_CAP and t.last_run_id and is_issue(t.task_key)):
-        try:
-            await _hold_one(settings, session, task)
-        except (ConfigError, TaskReadError, GitHubError, httpx.HTTPError, IntegrityError) as exc:
-            await session.rollback()
-            log.warning("task_hold_failed", task_key=task.task_key, error=str(exc))
+async def hold_failure_capped(settings: Settings, session: AsyncSession, project: str, task_key: str) -> bool:
+    """Hold the issue if its last runs reached the failure cap and this streak is not held yet; best effort."""
+    ref = next((r for r in settings.projects if r.name == project), None)
+    if ref is None or not is_issue(task_key):
+        return False
+    history = (await run_histories(session, project, task_key)).get((project, task_key), [])
+    _, failed, capped = run_history_hold(history, settings.concurrency.max_failed_runs, labelled=True)
+    if capped != Hold.FAILURE_CAP or history[0].run_id in await held_runs(session, [history[0].run_id]):
+        return False
+    try:
+        await _hold_one(settings, session, ref, task_key, history[0].run_id, failed)
+    except (ConfigError, TaskReadError, GitHubError, httpx.HTTPError, IntegrityError) as exc:
+        await session.rollback()
+        log.warning("task_hold_failed", task_key=task_key, error=str(exc))
+        return False
+    return True

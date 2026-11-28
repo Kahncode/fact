@@ -1,4 +1,4 @@
-"""`plan` reasons, `run_history_hold` (the failure cap), per-window reserves, and `list_ready(include_waiting=True)`."""
+"""`plan` reasons, `run_history_hold` (the failure cap), per-window reserves, and `FileTaskSource.ready_items`."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, plan_starts, run_history_hold
+from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, run_history_hold
 from fact.core.settings import ClaudeSettings
 from fact.core.tasks.files import FileTaskSource
 from fact.core.usage_gate import GateState, UsageCheck, full_reason, gate_windows
@@ -43,7 +43,6 @@ def test_plan_gives_each_task_its_reason() -> None:
     planned = plan(_ready(tasks))
     assert "task:M0-09" in planned[0].detail
     assert "fact run" in planned[1].detail
-    assert [t.task_id for t in plan_starts(_ready(tasks))] == ["M1-03", "M1-04"]
 
 
 def test_usage_holds_only_what_the_caps_let_start() -> None:
@@ -139,8 +138,7 @@ async def test_file_source_lists_waiting_tasks(tmp_path: Path) -> None:
     _write(tmp_path, "M1/03-b.md", "M1-03", ["M1-02"])
     _write(tmp_path, "M1/04-c.md", "M1-04", [], status="planned")
     source = FileTaskSource(tmp_path)
-    assert [(i.task.key, i.waiting_on) for i in await source.list_ready()] == [("task:M1-02", ())]
-    waiting = await source.list_ready(include_waiting=True)
+    waiting = await source.ready_items()
     assert sorted((i.task.key, i.waiting_on) for i in waiting) == [
         ("task:M1-02", ()),
         ("task:M1-03", ("task:M1-02",)),

@@ -160,10 +160,6 @@ class FileTaskSource:
         status = await asyncio.to_thread(self.status, key)
         return status in {None, "done"}
 
-    async def urgent_ready(self) -> list[str] | None:
-        """None: reading file tasks means fetching and reading every file, no cheaper than a listing."""
-        return None
-
     def status(self, key: str) -> str | None:
         entry = self._entries().get(key)
         return entry.status if entry else None
@@ -197,8 +193,8 @@ class FileTaskSource:
             if e.status == "ready" and all(self._dep_done(d, entries) for d in e.task.depends_on)
         ]
 
-    async def list_ready(self, *, include_waiting: bool = False) -> list[ReadyItem]:
-        """Tasks with status `ready` and their dependency depth (`depths()`); unless `include_waiting`, deps all done."""
+    async def ready_items(self) -> list[ReadyItem]:
+        """Tasks with status `ready`, with their dependency depth (`depths()`) and the dependencies not done yet."""
 
         def read() -> list[ReadyItem]:
             entries, depths = self._entries(), self.depths()
@@ -207,8 +203,7 @@ class FileTaskSource:
                 if e.status != "ready":
                     continue
                 waiting = tuple(KEY_PREFIX + d for d in e.task.depends_on if not self._dep_done(d, entries))
-                if include_waiting or not waiting:
-                    items.append(ReadyItem(e.task, depths.get(e.task.key, 0), waiting))
+                items.append(ReadyItem(e.task, depths.get(e.task.key, 0), waiting))
             return items
 
         return await asyncio.to_thread(read)

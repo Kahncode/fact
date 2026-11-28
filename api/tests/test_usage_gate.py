@@ -7,6 +7,7 @@ from fact.api.usage_gate import MIN_WAIT, RESET_MARGIN, UsageGate
 from fact.core.claude_usage import ClaudeUsage, UsageUnavailableError
 from fact.core.settings import ClaudeSettings
 from fact.core.usage_gate import GateState
+from fastapi import FastAPI
 from scheduler_env import FakeUsage, five_hour
 
 NOW = datetime(2026, 11, 26, 12, 0, tzinfo=UTC)
@@ -67,3 +68,22 @@ async def test_gate_off(claude: ClaudeSettings, environ: dict[str, str]) -> None
     usage = FakeUsage(five_hour(1.0, NOW + HOUR))
     assert (await _gate(usage, claude, environ).check(NOW)).state == GateState.OFF
     assert usage.calls == 0
+
+
+async def test_the_api_and_a_sync_pass_share_one_answer(app: FastAPI) -> None:
+    """Each sync pass is a fresh process with its own gate: the database row keeps it from calling again."""
+    usage = FakeUsage(five_hour(0.95, NOW + HOUR))
+    api = UsageGate(ClaudeSettings(), fetch=usage, environ={}, sessions=app.state.sessions)
+    assert (await api.check(NOW)).state == GateState.FULL
+
+    for minutes in (2, 4):  # two sync passes, each building its gate afresh
+        sync = UsageGate(ClaudeSettings(), fetch=usage, environ={}, sessions=app.state.sessions)
+        assert (await sync.check(NOW + timedelta(minutes=minutes))).state == GateState.FULL
+    assert usage.calls == 1  # no call before reset + RESET_MARGIN, whichever process asks
+
+    sync.last = None
+    usage.answer = five_hour(0.02, NOW + 6 * HOUR)
+    assert (await sync.check(NOW + HOUR + RESET_MARGIN)).state == GateState.OK
+    latest = await api.latest()  # what `fact scheduler status` shows in the API
+    assert latest is not None
+    assert latest.state == GateState.OK

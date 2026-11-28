@@ -217,7 +217,7 @@
         "type": "object"
       },
       "Hold": {
-        "description": "Why a ready task does not start on this tick.",
+        "description": "Why a ready task does not start now.",
         "enum": [
           "needs_human",
           "dependency",
@@ -439,6 +439,39 @@
           "relations_synced_at"
         ],
         "title": "MirroredTaskOut",
+        "type": "object"
+      },
+      "NextStart": {
+        "description": "What one `start_next` did for a pool: the run it started, the candidates it passed over, or why nothing.",
+        "properties": {
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/Skipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "started": {
+            "items": {
+              "$ref": "#/components/schemas/RunStarted"
+            },
+            "title": "Started",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pool"
+        ],
+        "title": "NextStart",
         "type": "object"
       },
       "NotificationCreate": {
@@ -805,18 +838,6 @@
             "title": "Active",
             "type": "integer"
           },
-          "listed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Listed At"
-          },
           "max_concurrent_runs": {
             "title": "Max Concurrent Runs",
             "type": "integer"
@@ -905,7 +926,7 @@
         "type": "object"
       },
       "ReadyTask": {
-        "description": "A task marked ready on its project's default branch with no run in progress and none that ended otherwise.",
+        "description": "A ready task of the task mirror with no run in progress and none that ended otherwise.",
         "properties": {
           "depth": {
             "default": 0,
@@ -1749,43 +1770,6 @@
       },
       "SchedulerState": {
         "properties": {
-          "in_process": {
-            "title": "In Process",
-            "type": "boolean"
-          },
-          "interval_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Interval Seconds"
-          },
-          "last_tick": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TickResult"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "last_tick_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Tick At"
-          },
           "on": {
             "anyOf": [
               {
@@ -1796,12 +1780,34 @@
               }
             ],
             "title": "On"
+          },
+          "switch": {
+            "title": "Switch",
+            "type": "boolean"
           }
         },
         "required": [
-          "in_process"
+          "switch"
         ],
         "title": "SchedulerState",
+        "type": "object"
+      },
+      "Skipped": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_key",
+          "reason"
+        ],
+        "title": "Skipped",
         "type": "object"
       },
       "StageOutcome": {
@@ -2402,36 +2408,6 @@
           "human_touches"
         ],
         "title": "Stopped",
-        "type": "object"
-      },
-      "TickResult": {
-        "properties": {
-          "failed": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Failed",
-            "type": "array"
-          },
-          "skipped": {
-            "default": false,
-            "title": "Skipped",
-            "type": "boolean"
-          },
-          "started": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Started",
-            "type": "array"
-          },
-          "usage_full": {
-            "default": "",
-            "title": "Usage Full",
-            "type": "string"
-          }
-        },
-        "title": "TickResult",
         "type": "object"
       },
       "Touched": {
@@ -3182,6 +3158,7 @@
         "summary": "Get Run"
       },
       "patch": {
+        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).",
         "operationId": "update_run_api_v1_runs__run_id__patch",
         "parameters": [
           {
@@ -3708,7 +3685,7 @@
     },
     "/api/v1/scheduler/preview": {
       "get": {
-        "description": "List the ready tasks in the order the next tick would start them, and why each one waits, if it does.",
+        "description": "List the ready tasks in the order `start_next` would start them, and why each one waits, if it does.",
         "operationId": "scheduler_preview_api_v1_scheduler_preview_get",
         "responses": {
           "200": {
@@ -3725,23 +3702,27 @@
         "summary": "Scheduler Preview"
       }
     },
-    "/api/v1/scheduler/tick": {
+    "/api/v1/scheduler/run-next": {
       "post": {
-        "description": "Run one tick now: start the ready tasks the caps and the usage gate allow; `skipped` if one was running.",
-        "operationId": "scheduler_tick_api_v1_scheduler_tick_post",
+        "description": "Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not.",
+        "operationId": "scheduler_run_next_api_v1_scheduler_run_next_post",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TickResult"
+                  "items": {
+                    "$ref": "#/components/schemas/NextStart"
+                  },
+                  "title": "Response Scheduler Run Next Api V1 Scheduler Run Next Post",
+                  "type": "array"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Scheduler Tick"
+        "summary": "Scheduler Run Next"
       }
     },
     "/api/v1/steps/{step_id}": {
