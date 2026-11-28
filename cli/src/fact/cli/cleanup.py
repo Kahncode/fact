@@ -1,12 +1,13 @@
 """
-`fact cleanup`: remove what old versions leave on disk and in Temporal, and old runs' files; safe at any time.
+`fact cleanup`: remove what old versions and ended runs leave on disk, in Temporal and in Docker; safe at any time.
 
 Old versions (`fact.cli.cleanup_pins`): the pins, Temporal versions and generation records of drained generations,
 the `.trash-` folders an earlier cleanup could not delete, and the records of processes that have exited (only while
 `fact dev` is not running: a running one owns its records); then `git worktree prune` in the source tree, so the
-removed factory pins leave `git worktree list`. With `--older-than`, also the files of runs that ended before the
-cutoff (`fact.cli.retention`). In Docker (`fact.cli.sandbox_cleanup`), the sandbox images no remaining project
-version names and, with `--older-than`, the containers and volumes of those runs. `--dry-run` prints what it would do and changes nothing.
+removed factory pins leave `git worktree list`. Ended runs (`fact.cli.retention`): the files of every run that has
+ended; open runs are never touched. In Docker (`fact.cli.sandbox_cleanup`), the containers and volumes of those runs
+and the sandbox images no remaining project version names. `--older-than` is only a cutoff: it keeps the files and
+sandboxes of runs that ended more recently. `--dry-run` prints what it would do and changes nothing.
 """
 
 import subprocess
@@ -20,7 +21,7 @@ from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.processes import RunDir
 from fact.cli.removal import Report
-from fact.cli.retention import clean_old_runs, parse_duration
+from fact.cli.retention import clean_ended_runs, parse_duration
 from fact.core.process_records import find_process, recorded
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
@@ -80,7 +81,7 @@ def run_cleanup(
     )
     clean_records(settings, runs, report)
     prune_worktrees(repo or REPO_ROOT, report)
-    ended = clean_old_runs(settings, retention, report) if retention is not None else None
+    ended = clean_ended_runs(settings, retention, report)
     sandbox_cleanup.clean_sandboxes(settings, report, docker or sandbox_cleanup.default_docker(), ended)
 
 
@@ -91,12 +92,12 @@ def cleanup(
         typer.Option(
             "--older-than",
             metavar="DURATION",
-            help="Also delete the files and sandboxes of runs ended before, such as 30d.",
+            help="Only the files and sandboxes of runs that ended before this long ago, such as 30d (default: every ended run).",
         ),
     ] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Print what would be removed; change nothing.")] = False,
 ) -> None:
-    """Remove drained versions' pins, Temporal versions, records and sandbox images; (--older-than) old runs' files."""
+    """Remove drained versions (pins, Temporal versions, records, sandbox images) and ended runs' files and sandboxes."""
     report = Report(dry_run=dry_run)
     run_cleanup(get_settings(), report, older_than)
     if not report.removed:

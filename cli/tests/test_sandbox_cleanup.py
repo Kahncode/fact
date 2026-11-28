@@ -105,21 +105,21 @@ def test_cleanup_removes_the_images_of_removed_versions_and_keeps_the_current_on
     before = FakeDocker([], list(docker.containers_), list(docker.volumes_))
     report, _ = _report(removed=[f"pinned/projects/Acme/{OLD}"])  # the pin cleanup removed just before
 
-    clean_sandboxes(settings, report, docker)
+    clean_sandboxes(settings, report, docker, ended={})
 
     assert _refs(docker) == {new, "fact-sandbox/acme/box:gone", "ubuntu:24.04", "someone/fact-sandbox:1", *OTHERS}
     assert old not in _refs(docker)  # `:gone` stays: a container still uses it
-    assert docker.containers_ == before.containers_  # without --older-than, no container goes
+    assert docker.containers_ == before.containers_  # no run ended: no container goes
     assert docker.volumes_ == before.volumes_
 
 
-def test_older_than_removes_the_sandbox_of_an_ended_run_and_keeps_the_open_one(
+def test_cleanup_removes_the_sandbox_of_an_ended_run_and_keeps_the_open_one(
     settings: Settings, tags: tuple[str, str], docker: FakeDocker
 ) -> None:
     _, new = tags
     report, _ = _report(removed=[f"pinned/projects/Acme/{OLD}"])
 
-    clean_sandboxes(settings, report, docker, ended={"old": "run old ended before the cutoff"})
+    clean_sandboxes(settings, report, docker, ended={"old": "run old has ended"})
 
     assert [c.name for c in docker.containers_] == ["fact-run-open", "postgres", "my-fact-run-old", "hand-made"]
     assert [v.name for v in docker.volumes_] == ["fact-ws-open", "pgdata"]
@@ -163,6 +163,6 @@ def test_a_pin_without_sandboxes_names_no_image(settings: Settings) -> None:
     (settings.pinned_dir / "projects" / "Acme" / OLD).mkdir(parents=True)
     docker = FakeDocker([_image("fact-sandbox/acme/box:abc")], [], [])
 
-    clean_sandboxes(settings, _report()[0], docker)
+    clean_sandboxes(settings, _report()[0], docker, ended={})
 
     assert docker.images_ == []
