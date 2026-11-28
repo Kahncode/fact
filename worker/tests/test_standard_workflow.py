@@ -146,7 +146,7 @@ async def test_pr_goes_on_the_branch_the_workspace_checked_out() -> None:
     ("fakes", "outcome", "agent_steps"),
     [
         (FakeActivities(setup_outcome=StepOutcome.FAILED_CHECKS), RunOutcome.FAILED, 0),
-        (FakeActivities(implement_outcome=StepOutcome.FAILED_ERROR), RunOutcome.FAILED, 1),
+        (FakeActivities(implement_outcome=StepOutcome.FAILED_ERROR), RunOutcome.FAILED, 2),  # tried once more
         (FakeActivities(implement_outcome=StepOutcome.NEEDS_HUMAN), RunOutcome.NEEDS_HUMAN, 1),
     ],
     ids=["setup_failed", "implement_failed", "implement_blocked"],
@@ -192,6 +192,21 @@ async def test_retryable_block_twice_needs_a_human() -> None:
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert len(fakes.of(AGENT_STEP)) == MAX_RESUMES + 1  # one resume, never more
     assert fakes.of(OPEN_CHANGE_SET) == []
+
+
+NO_ANSWER = StepResult(
+    outcome=StepOutcome.FAILED_ERROR, summary="the agent ended without a structured answer: ok", session_id="s-1"
+)
+
+
+async def test_failed_error_resumes_the_session_once() -> None:
+    fakes = FakeActivities(implement_script=[NO_ANSWER])
+    result, _ = await run_standard(fakes, "run-no-answer")
+
+    assert result.outcome == RunOutcome.MERGED
+    _, again, _review, _learn, _classify = fakes.of(AGENT_STEP)
+    assert (again.attempt, again.resume_session_id) == (2, "s-1")
+    assert "structured final answer" in again.context
 
 
 async def test_interrupted_worker_resumes_the_session() -> None:

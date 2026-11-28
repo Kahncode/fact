@@ -23,7 +23,11 @@ BASE_OUTPUT_SCHEMA: dict[str, Any] = {
         "status": {
             "type": "string",
             "enum": ["done", "blocked"],
-            "description": "done: the work is finished and committed. blocked: you could not finish it.",
+            "description": (
+                "done: the work is finished and committed. blocked: you could not finish it. Answer only once every"
+                " background command and subagent you started has finished and you have read its result: this answer"
+                " ends the session."
+            ),
         },
         "summary": {"type": "string", "description": "A few lines of markdown: what you did and why."},
         "blocker": {"type": "string", "description": "When blocked: what stopped you and what would unblock it."},

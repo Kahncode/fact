@@ -29,9 +29,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.sessions import (
         INTERRUPTED,
         LIMIT_PAUSED,
+        MAX_ERROR_RETRIES,
         MAX_LIMIT_PAUSES,
         MAX_RESUMES,
         RESUME_DELAY,
+        error_retry_context,
         interrupted_session,
         limit_resume_at,
         limit_session,
@@ -56,7 +58,8 @@ class AgentSteps:
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
 
         The session is resumed once (a new attempt of the stage) if the worker stopped during it, or if the agent
-        answered `blocked` with `retryable: true`; see `fact.sdk.sessions`. A session the usage limit refused waits
+        answered `blocked` with `retryable: true`; a step ending `failed_error` is tried once more, its session resumed
+        when it has one; see `fact.sdk.sessions`. A session the usage limit refused waits
         for the reset and is resumed, up to `MAX_LIMIT_PAUSES` times, then ends `needs_human`. With `ask`, a session
         answering `blocked` with a `question` asks a person on the task (`fact.sdk.asking`) and is resumed with the
         answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
@@ -83,7 +86,7 @@ class AgentSteps:
     async def _resumed(self: FactWorkflow, stage_id: str, prompt: str, context: str, resume: str | None) -> StepResult:
         """Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result."""
         first_context = context
-        resumes = pauses = 0
+        resumes = pauses = errors = 0
         while True:
             try:
                 result = await self._agent_session(stage_id, prompt, context, resume)
@@ -101,6 +104,13 @@ class AgentSteps:
                 pauses += 1
                 resume = await self.wait_out_limit(stage_id, result)
                 context = LIMIT_PAUSED if resume else first_context  # no session to resume: start it over
+                continue
+            retry = error_retry_context(result)
+            if retry is not None and errors < MAX_ERROR_RETRIES:
+                errors += 1
+                workflow.logger.warning("%s: step ended failed_error; trying once more", stage_id)
+                resume = result.session_id
+                context = retry if resume else f"{first_context}\n\n{retry}"  # no session to resume: start it over
                 continue
             reason = retry_reason(result)
             if reason is None or resumes == MAX_RESUMES:

@@ -124,6 +124,35 @@ def test_result_carries_structured_output_and_denials() -> None:
     ]
 
 
+def _part(subtype: str, cost: float, answer: dict[str, Any] | None = None, text: str = "") -> dict[str, Any]:
+    return {
+        "type": "result",
+        "subtype": subtype,
+        "is_error": False,
+        "session_id": "s-1",
+        "num_turns": 3,
+        "total_cost_usd": cost,
+        "result": json.dumps(answer) if answer else text,
+        "structured_output": answer,
+    }
+
+
+def test_a_wakeup_after_the_answer_keeps_the_latest_answer() -> None:
+    """Run gh-148-1: blocked, then done, then a timer woke it and it ended in plain text."""
+    blocked, done = {"status": "blocked", "summary": "tests running"}, {"status": "done", "summary": "committed"}
+    parts = [_part("success", 6.5, blocked), _part("success", 7.0, done), _part("success", 7.07, text="nothing to do")]
+    result = result_from_messages(parts, exit_code=0)
+    assert result.structured_output == done
+    assert result.final_message == json.dumps(done)
+    assert result.usage.cost_usd == pytest.approx(7.07)  # the whole session, from the last part
+    assert result.num_turns == sum(p["num_turns"] for p in parts)
+
+
+def test_argv_disallows_self_timers(tmp_path: Path) -> None:
+    argv = ClaudeCodeHarness(command=["claude"]).build_argv(HarnessRequest(prompt="x", cwd=tmp_path))
+    assert "ScheduleWakeup" in argv[argv.index("--disallowedTools") :]
+
+
 def test_allowed_rate_limit_events_record_windows_without_a_limit() -> None:
     result = result_from_messages(_messages(ERROR_STREAM), exit_code=1)
     assert result.rate_limited is False  # an error, but not the usage limit

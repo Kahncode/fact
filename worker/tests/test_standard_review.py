@@ -69,20 +69,21 @@ async def test_blocked_address_review_needs_a_human() -> None:
 
 
 @pytest.mark.parametrize(
-    "review",
+    ("review", "reviews"),
     [
-        StepResult(outcome=StepOutcome.FAILED_ERROR, summary="the agent ended without a structured answer: bye"),
-        _reviewed({"criteria": [MET]}),  # no findings
-        _reviewed({"criteria": [{"text": "x", "met": "maybe"}], "findings": []}),
-        _reviewed({"criteria": [], "findings": [{**LOW, "severity": "blocker"}]}),
+        # no answer at all is tried once more; an answer that does not parse is final
+        (StepResult(outcome=StepOutcome.FAILED_ERROR, summary="the agent ended without a structured answer: bye"), 2),
+        (_reviewed({"criteria": [MET]}), 1),  # no findings
+        (_reviewed({"criteria": [{"text": "x", "met": "maybe"}], "findings": []}), 1),
+        (_reviewed({"criteria": [], "findings": [{**LOW, "severity": "blocker"}]}), 1),
     ],
 )
-async def test_review_without_a_valid_answer_fails_the_run(review: StepResult) -> None:
+async def test_review_without_a_valid_answer_fails_the_run(review: StepResult, reviews: int) -> None:
     fakes = FakeActivities(review=review)
     result, _ = await run_standard(fakes, "run-review-invalid")
 
     assert result.outcome == RunOutcome.FAILED
     assert "review ended failed_error" in result.summary
-    assert [p for _, _, p in agent_sessions(fakes)] == ["implement", "review"]
+    assert [p for _, _, p in agent_sessions(fakes)] == ["implement"] + ["review"] * reviews
     assert fakes.of(OPEN_CHANGE_SET) == []
     assert finished(fakes) == RunOutcome.FAILED

@@ -29,6 +29,9 @@ _CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
 _STDERR_GRACE = 5.0  # seconds to finish reading stderr after the process tree is gone
 # Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
 _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+# Self-timers and outside triggers wake a session after it gave its answer, and a part ending in plain text then
+# replaces the answer. Background commands and subagents stay: their notifications come before the answer.
+DISALLOWED_TOOLS = ("ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "PushNotification")
 
 
 class _Collector:
@@ -36,7 +39,8 @@ class _Collector:
     Keeps what the result needs from the message stream.
 
     That is the session id, every `result` message (a session Claude Code woke again sends one per part; the outcome
-    comes from the last), the main session's peak context and the usage windows of every `rate_limit_event` (one
+    comes from the last part that gave a structured answer, else the last: a wakeup after the answer, which ends
+    without one, must not undo it), the main session's peak context and the usage windows of every `rate_limit_event` (one
     with `status: rejected` means the usage limit refused the run).
     """
 
@@ -73,20 +77,21 @@ class _Collector:
                 stop_reason="no_result",
                 usage=self.stream.usage(),
             )
-        r = self.results[-1]
+        last = self.results[-1]
+        r = next((m for m in reversed(self.results) if _structured(m) is not None), last)
         parts = [_part(m) for m in self.results]
         turns = sum(p.num_turns for p in parts)
         text = r.get("result")
         final = text if isinstance(text, str) else "\n".join(str(e) for e in r.get("errors") or [])
         return HarnessResult(
-            session_id=r.get("session_id") or self.session_id,
+            session_id=last.get("session_id") or self.session_id,
             final_message=final,
             is_error=bool(r.get("is_error")) or exit_code != 0,
             exit_code=exit_code,
             stop_reason=str(r.get("subtype") or "unknown"),
             num_turns=turns,
             parts=parts,
-            usage=_usage(r, turns, self.stream.peak_context),
+            usage=_usage(last, turns, self.stream.peak_context),  # the last part's totals cover the whole session
             structured_output=_structured(r),
             permission_denials=_denials(r),
         )
@@ -227,6 +232,7 @@ class ClaudeCodeHarness:
             argv += ["--max-turns", str(request.max_turns)]
         if request.resume_session_id:
             argv += ["--resume", request.resume_session_id]
+        argv += ["--disallowedTools", *DISALLOWED_TOOLS]  # takes several values: another flag follows
         if request.allowed_tools:
             argv += ["--allowedTools", *request.allowed_tools]  # last: the flag takes several values
         self._check_batch_args(argv)
