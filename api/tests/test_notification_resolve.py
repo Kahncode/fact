@@ -83,3 +83,21 @@ async def test_a_failed_run_keeps_its_failure_in_the_inbox(client: AsyncClient) 
     await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "needs_human"})
 
     assert await _inbox(client) == {"run_failed"}  # the gate no longer waits; the failure waits for a person
+
+
+async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client: AsyncClient) -> None:
+    run_id = await _run(client)
+    gate = await _notify(client, run_id, "gate_waiting", "gate:g-1")
+    failed = await _notify(client, run_id, "run_failed", "run_failed")
+    step = {"stage_id": "review", "kind": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
+    step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
+    answered = {"status": "finished", "outcome": "passed", "outputs": {"gate_id": "g-1"}}
+    await _patch(client, f"/steps/{step_id}", answered)
+    await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "stopped"})
+    for notification in (gate, failed):
+        await client.post(f"/api/v1/notifications/{notification}/unresolve")
+
+    await _patch(client, f"/steps/{step_id}", answered)  # an activity retry
+    await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "stopped", "human_touches": 1})
+
+    assert await _inbox(client) == {"gate:g-1", "run_failed"}

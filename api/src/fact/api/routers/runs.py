@@ -179,11 +179,12 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
 @router.patch("/steps/{step_id}")
 async def update_step(step_id: str, body: StepUpdate, session: Session) -> StepOut:
     step = await _step_or_404(session, step_id)
+    was = step.status
     for field, value in _changes(body, STEP_NULLABLE).items():
         setattr(step, field, value)
     await session.flush()
     # Always recompute: a step moving out of finished must also leave the totals.
     await recompute_totals(session, await _run_or_404(session, step.run_id))
-    await gate_step_changed(session, step)  # an answered gate's `gate_waiting` is resolved
+    await gate_step_changed(session, step, was)  # an answered gate's `gate_waiting` is resolved
     await session.commit()
     return StepOut.model_validate(step)

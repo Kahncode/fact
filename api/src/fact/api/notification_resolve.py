@@ -4,13 +4,14 @@ Resolve notifications once what they asked for no longer applies (`docs/spec/05-
 The API resolves them where it records the event, whoever caused it, so a workflow never has to:
 
 - `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended.
-- `prs_ready`: the run's change set is `merged` or `closed`.
+- `prs_ready`: the run's change set is `merged` or `closed`, recorded by its workflow or, once the run ended, by the
+  task sync's pull requests phase (`fact.api.sync.pull_requests`).
 - `usage_wait`: its run runs again (resumed), or ended `stopped`.
 - `run_failed` and `usage_wait`: a later run of the same task was created.
 
-Each only stamps `resolved_at` on notifications not resolved yet, so a repeat keeps the first time. A person may
-resolve or unresolve one by hand (`POST /notifications/{id}/resolve|unresolve`); an event after an Undo resolves
-it again.
+Each only stamps `resolved_at` on notifications not resolved yet, so a repeat keeps the first time, and each fires on
+the change (a run or gate step becoming finished), not on a state recorded again. A person may resolve or unresolve
+one by hand (`POST /notifications/{id}/resolve|unresolve`); only a new event after an Undo resolves it again.
 """
 
 from fact.core.enums import ChangeSetState, NotificationKind, OutputKind, RunOutcome, RunStatus, StepKind, StepStatus
@@ -27,10 +28,10 @@ async def _resolve(session: AsyncSession, *where: ColumnElement[bool]) -> None:
     await session.execute(query.execution_options(synchronize_session=False))
 
 
-async def gate_step_changed(session: AsyncSession, step: Step) -> None:
-    """Resolve a finished gate step's `gate_waiting` (key `<run id>:gate:<gate id>`)."""
+async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:
+    """Resolve the `gate_waiting` (key `<run id>:gate:<gate id>`) of a gate step that just finished."""
     gate_id = (step.outputs or {}).get("gate_id")
-    if step.kind != StepKind.GATE or step.status != StepStatus.FINISHED or not gate_id:
+    if step.kind != StepKind.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED or not gate_id:
         return
     await _resolve(
         session,
@@ -43,7 +44,7 @@ async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
     """Resolve a resumed run's `usage_wait`; an ended run's gates; a stopped run's waits and failures."""
     if run.status == RunStatus.RUNNING and was == RunStatus.WAITING:
         await _resolve(session, Notification.run_id == run.id, Notification.kind == NotificationKind.USAGE_WAIT)
-    if run.status != RunStatus.FINISHED:
+    if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
     kinds: tuple[str, ...] = (NotificationKind.GATE_WAITING,)
     if run.outcome == RunOutcome.STOPPED:
