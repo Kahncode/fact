@@ -224,7 +224,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 async def test_the_projects_routing_picks_the_model(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        f"name: widget\nfact: '~0.1'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
         "routing:\n  default:\n    harness: fake\n    model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")

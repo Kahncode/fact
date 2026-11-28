@@ -1,4 +1,6 @@
 name: fact
+# The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
+fact: "~0.1"
 repositories:
   - full_name: Kahncode/fact
     role: factory

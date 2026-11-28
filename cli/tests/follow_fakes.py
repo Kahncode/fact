@@ -55,10 +55,10 @@ class Remote:
 
 
 def started(workers: Generations, projects: dict[str, str]) -> generations.Generation:
-    """Record the newest generation's home SHAs and its start, as its worker does."""
+    """Record the newest generation's home SHAs (also standing for their config versions) and its start, as its worker does."""
     newest = generations.newest(workers.directory)
     assert newest is not None
-    generations.write(workers.directory, generations.Generation(newest.id, newest.factory, projects))
+    generations.write(workers.directory, generations.Generation(newest.id, newest.factory, projects, dict(projects)))
     generations.mark_started(workers.directory, newest.id)
     return newest
 

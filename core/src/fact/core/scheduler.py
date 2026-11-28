@@ -39,6 +39,7 @@ class Hold(StrEnum):
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
     CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`
     USAGE = "usage"  # a Claude usage window is inside its reserve
+    INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
 
 
 class _Model(BaseModel):
@@ -58,7 +59,8 @@ class ReadyTask(_Model):
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
     last_run_id: str | None = None  # its newest counted run, if any
-    hold: Hold | None = None  # NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, set by `find_ready`
+    hold: Hold | None = None  # INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, set by `find_ready`
+    incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
 
 class ProjectLoad(_Model):
@@ -155,6 +157,8 @@ def _order(task: ReadyTask) -> tuple[int, int, int, int, str]:
 
 
 def _held_detail(task: ReadyTask) -> str:
+    if task.hold == Hold.INCOMPATIBLE:
+        return task.incompatible
     if task.hold == Hold.NEEDS_HUMAN:
         return f"carries `{NEEDS_HUMAN}`: {release_hint(task.task_key)}"
     if task.hold == Hold.PARENT:

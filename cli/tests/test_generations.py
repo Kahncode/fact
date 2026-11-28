@@ -73,8 +73,8 @@ def _tick(manager: Generations, clock: Clock) -> Changes | None:
 
 
 def _record_home(settings: Settings, generation: Generation, home: str = HOME) -> Generation:
-    """Record a home SHA, as the generation's worker does at its first start."""
-    recorded = Generation(generation.id, generation.factory, {"acme": home})
+    """Record a home SHA and its config version (here the same text), as the generation's worker does at its first start."""
+    recorded = Generation(generation.id, generation.factory, {"acme": home}, {"acme": home})
     generations.write(generations.generations_dir(settings.data_dir), recorded)
     return recorded
 
@@ -171,3 +171,21 @@ def test_a_generation_whose_worker_fails_to_start_leaves_the_previous_current_an
     assert [s.argv for s in retry.start] == [[B, gen_b.id]]  # the same generation again; the API already runs B
     generations.mark_started(manager.directory, gen_b.id)
     assert manager.exited(f"worker-{gen_b.id}", 1) is True  # a crash once started: started again
+
+
+def test_a_home_commit_outside_fact_stops_the_older_generations_worker_once_the_newest_started(
+    settings: Settings, manager: Generations, temporal: Temporal, clock: Clock, tmp_path: Path
+) -> None:
+    checkout = _pin(settings, A)
+    manager.initial(checkout, RunDir(tmp_path / "run"))
+    older = _record_home(settings, generations.newest(manager.directory))
+    [worker] = manager.add(checkout)  # the follower saw the home move
+    newest = generations.newest(manager.directory)
+    same_tree = Generation(newest.id, A, {"acme": "e" * 40}, dict(older.configs))  # another home SHA, same `.fact/`
+    generations.write(manager.directory, same_tree)
+    temporal.in_use = set(older.versions())  # the shared version is current
+
+    assert worker.argv == [A, newest.id]
+    assert _tick(manager, clock) is None  # the newest's worker is not through its start yet: the older one stays
+    generations.mark_started(manager.directory, newest.id)
+    assert _tick(manager, clock) == Changes(stop=(f"worker-{older.id}",))  # the newest polls the same build id

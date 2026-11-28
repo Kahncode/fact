@@ -17,7 +17,7 @@ from fact.api.temporal import TemporalConnection
 from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
 from fact.core.enums import RunStatus
-from fact.core.generations import Generation, version_id, worker_name
+from fact.core.generations import Generation, worker_name
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from pydantic import BaseModel
@@ -54,7 +54,7 @@ DrainageLookup = Callable[[Sequence[Version]], Awaitable[dict[Version, VersionSt
 class ProjectVersionOut(BaseModel):
     project: str
     home_sha: str
-    version_id: str  # `<factory SHA[:12]>+<home SHA>`, the build id of the project's `wf-<project>` deployment
+    version_id: str  # `<factory SHA[:12]>+<config version>`, the build id of its `wf-<project>` deployment; "": unknown
     state: VersionState | None  # None: Temporal could not be asked (`VersionsOut.temporal_error`)
     open_runs: int
 
@@ -161,7 +161,7 @@ async def list_versions(settings: Settings, session: AsyncSession, drainage: Dra
     for generation in reversed(found):
         projects = []
         for project, home in sorted(generation.projects.items()):
-            build = version_id(generation.factory, home)
+            build = generation.build_id(project) or ""
             state = None if states is None else states.get((workflow_queue(project), build))
             runs = open_runs.get((project, build), 0)
             projects.append(

@@ -6,12 +6,13 @@ from pathlib import Path
 
 import pytest
 from fact.core.settings import REPO_ROOT, ProjectRef, Settings
+from fact.core.version import VERSION
 from fact.sdk.base import FactWorkflow
-from fact.worker.generation import DuplicateVersionError, load_projects
+from fact.worker.generation import DuplicateVersionError, Refused, load_projects
 from fact.worker.loader import (
+    IncompatibleProjectError,
     WorkflowLoadError,
     factory_sha,
-    home_sha_of,
     load_project,
     load_workflows,
     sandbox_runner,
@@ -101,7 +102,8 @@ async def test_loads_workflows_pinned_to_the_default_branch(
     assert _git("rev-parse", "HEAD", cwd=loaded.checkout) == sha
     assert [cls.__name__ for cls in loaded.workflows] == ["Hello"]
     assert issubclass(loaded.workflows[0], FactWorkflow)
-    assert loaded.version == f"{'f' * 12}+{sha}"
+    tree = _git("rev-parse", f"{sha}:.fact", cwd=loaded.checkout)
+    assert (loaded.config_version, loaded.version) == (tree, f"{'f' * 12}+{tree}")
     assert loaded.task_queue == loaded.deployment_name == f"wf-{project}"
 
 
@@ -122,6 +124,7 @@ async def test_reuses_the_checkout_and_follows_new_commits(
     moved = await load_project(project, HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
     assert moved.home_sha == second_sha != first_sha
     assert moved.checkout.name == second_sha
+    assert (moved.config_version, moved.version) == (first.config_version, first.version)  # `.fact/` did not change
     assert first.checkout.exists()  # the old version's checkout stays for runs pinned to it
 
 
@@ -170,12 +173,10 @@ async def test_loaded_workflow_runs_in_the_sandbox(settings: Settings, home: Hom
 
 
 def test_version_id_format() -> None:
-    factory, home_sha = "a" * 40, "b" * 40
-    version = version_id(factory, home_sha)
-    assert version == f"{'a' * 12}+{home_sha}"
+    factory, config = "a" * 40, "b" * 40
+    version = version_id(factory, config)
+    assert version == f"{'a' * 12}+{config}"
     assert len(version) <= 64  # noqa: PLR2004 - the `worker_version` column
-    assert home_sha_of(version) == home_sha
-    assert home_sha_of("not-a-version") is None
 
 
 async def test_factory_sha_is_the_checkout_head(tmp_path: Path) -> None:
@@ -209,3 +210,33 @@ async def test_load_projects_refuses_two_projects_with_one_build_id(
 
     with pytest.raises(DuplicateVersionError, match="share build id"):
         await load_projects(settings.model_copy(update={"projects": twins}), runner, "f" * 40)
+
+
+def _project_yaml(name: str, fact_range: str) -> str:
+    return f"name: {name}\nfact: {fact_range!r}\nrepositories: [{{full_name: {HOME}, role: app}}]\nworkflows: {{default: hello}}\n"
+
+
+async def test_a_project_whose_range_excludes_this_fact_is_refused_and_the_others_served(
+    settings: Settings, tmp_path: Path
+) -> None:
+    for name in ("old", "ok"):
+        (tmp_path / name).mkdir()
+    homes = {name: HomeRepo(tmp_path / name) for name in ("old", "ok")}
+    homes["old"].push(
+        {".fact/project.yaml": _project_yaml("old", "~0.0"), ".fact/workflows/hello.py": "raise ImportError\n"}
+    )
+    homes["ok"].push({".fact/project.yaml": _project_yaml("ok", f"~{VERSION}"), ".fact/workflows/hello.py": HELLO})
+    old, ok = _project(), _project()
+    refs = [ProjectRef(name=old, home="acme/old"), ProjectRef(name=ok, home="acme/ok")]
+    runner = LocalRunner(settings, remote_url=lambda name: homes[name.removeprefix("acme/")].bare.as_uri())
+    refused: list[Refused] = []
+
+    served = await load_projects(settings.model_copy(update={"projects": refs}), runner, "f" * 40, refused=refused)
+
+    assert [p.project for p in served] == [ok]
+    (refusal,) = refused
+    assert refusal.project == old
+    assert "declares fact '~0.0'" in refusal.error
+    assert f"this is fact {VERSION}" in refusal.error  # refused before its workflows were imported
+    with pytest.raises(IncompatibleProjectError):
+        await load_project(old, "acme/old", runner.remote_url, settings.pinned_dir, "f" * 40)
