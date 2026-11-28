@@ -3,31 +3,26 @@ Sandbox images: built from a project version's home checkout when the worker loa
 
 A sandbox is `.fact/sandboxes/<name>/` (a Docker build context with its `Dockerfile`), named by a workflow class
 (`FactWorkflow.sandbox`) or by the pool's `default_sandbox`. Its image is tagged `fact-sandbox/<project>/<name>:<hash>`,
-the hash covering the folder's file paths and contents, and labelled as fact's, so cleanup can recognise it. A tag that
-already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
+the hash covering the folder's file paths and contents, and labelled as fact's (`fact.core.sandboxes`), so cleanup can
+recognise it. A tag that already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
 losing it costs only the `docker image inspect` calls.
 """
 
-import hashlib
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from fact.core.logging import get_logger
+from fact.core.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, SANDBOXES_SUBDIR, image_tag
 from fact.worker.runners.base import ExecExit, ExecLine
 from fact.worker.runners.process import build_env, spawn, stream
 
 log = get_logger(__name__)
 
-SANDBOXES_SUBDIR = Path(".fact") / "sandboxes"
 DOCKER = "docker"  # the CLI, found on PATH
 INFO_TIMEOUT_S = 60.0
 INSPECT_TIMEOUT_S = 60.0
 BUILD_TIMEOUT_S = 3600.0
-HASH_CHARS = 16
 TAIL_LINES = 20  # of a failed build's output, in its error
-LABEL_SANDBOX = "fact.sandbox"  # `true` on every sandbox image fact builds
-LABEL_PROJECT = "fact.project"
-LABEL_NAME = "fact.sandbox.name"
 
 
 class SandboxError(RuntimeError):
@@ -68,22 +63,6 @@ async def check_docker(cwd: Path) -> None:
             "so start Docker (Docker Desktop on Windows and macOS) and start the worker again"
         )
         raise DockerUnavailableError(msg)
-
-
-def folder_hash(folder: Path) -> str:
-    """Hash every file's path (relative, `/`-separated) and contents, in path order."""
-    digest = hashlib.sha256()
-    files = sorted((p.relative_to(folder).as_posix(), p) for p in folder.rglob("*") if p.is_file())
-    for rel, path in files:
-        data = path.read_bytes()
-        for part in (rel.encode(), str(len(data)).encode(), data):
-            digest.update(part)
-            digest.update(b"\0")
-    return digest.hexdigest()[:HASH_CHARS]
-
-
-def image_tag(project: str, name: str, folder: Path) -> str:
-    return f"fact-sandbox/{project.lower()}/{name}:{folder_hash(folder)}"
 
 
 async def _build(project: str, name: str, folder: Path, tag: str) -> None:

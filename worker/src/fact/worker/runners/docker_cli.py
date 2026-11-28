@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 
 from fact.core.logging import get_logger
 from fact.core.project_config import RunnerPoolConfig
+from fact.core.sandboxes import LABEL_RUN, container_name, volume_name
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput, RunnerError
 from fact.worker.runners.process import spawn, stream
 
@@ -27,7 +28,6 @@ log = get_logger(__name__)
 DOCKER = "docker"  # the CLI, found on PATH
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
-LABEL_RUN = "fact.run"  # the run id, on the run's container and volume
 CLI_TIMEOUT = 300.0  # `docker run` may wait on a busy daemon
 KILL_TIMEOUT = 30.0
 # `$0` is the pid file, left for the kill to read and remove; the wrapper stays the group's leader so the group id is
@@ -37,14 +37,6 @@ _KILL_GROUP = '[ -s "$0" ] && kill -KILL -- "-$(cat "$0")" 2>/dev/null; rm -f "$
 # a stopped or cancelled command may not have written its pid yet: wait up to 5 s for it
 _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; ' + _KILL_GROUP
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
-
-
-def container_name(run_id: str) -> str:
-    return f"fact-run-{run_id}"
-
-
-def volume_name(run_id: str) -> str:
-    return f"fact-ws-{run_id}"
 
 
 def run_args(run_id: str, image: str, pool: RunnerPoolConfig, sandbox_args: Sequence[str]) -> list[str]:

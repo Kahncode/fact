@@ -1,0 +1,104 @@
+"""`fact cleanup` and `fact reset` against real Docker; skipped without it. Each test sees only what it made."""
+
+import shutil
+import subprocess
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from fact.cli.removal import Report
+from fact.cli.sandbox_cleanup import Container, DockerCli, Image, Volume, clean_sandboxes, reset_sandboxes
+from fact.core.sandboxes import LABEL_RUN, LABEL_SANDBOX, container_name, image_tag, volume_name
+from fact.core.settings import Settings
+
+
+def _docker_up() -> bool:
+    return (
+        shutil.which("docker") is not None
+        and subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0  # noqa: S607
+    )
+
+
+pytestmark = pytest.mark.skipif(not _docker_up(), reason="needs Docker")
+
+
+def _docker(*args: str, check: bool = True) -> str:
+    return subprocess.run(["docker", *args], capture_output=True, text=True, check=check).stdout  # noqa: S603, S607
+
+
+class Scoped(DockerCli):
+    """The real CLI, listing only this test's own resources, so the host's sandboxes are never touched."""
+
+    def __init__(self, key: str) -> None:
+        self.key = key
+
+    def images(self) -> list[Image]:
+        return [i for i in super().images() if self.key in i.repository]
+
+    def containers(self) -> list[Container]:
+        return [c for c in super().containers() if self.key in c.name]
+
+    def volumes(self) -> list[Volume]:
+        return [v for v in super().volumes() if self.key in v.name]
+
+
+@pytest.fixture
+def key() -> Iterator[str]:
+    key = uuid.uuid4().hex[:8]
+    yield key
+    for run in (f"{key}-old", f"{key}-open", f"{key}-other"):
+        _docker("rm", "--force", container_name(run), check=False)
+        _docker("volume", "rm", "--force", volume_name(run), check=False)
+    images = _docker("image", "ls", "--format", "{{.Repository}}:{{.Tag}}", check=False).split()
+    mine = [i for i in images if key in i]
+    if mine:
+        _docker("image", "rm", "--force", *mine, check=False)
+
+
+def _build(settings: Settings, project: str, sha: str, marker: str) -> str:
+    folder = settings.pinned_dir / "projects" / project / sha / ".fact" / "sandboxes" / "box"
+    folder.mkdir(parents=True)
+    (folder / "Dockerfile").write_text("FROM scratch\nCOPY marker.txt /\n", encoding="utf-8")
+    (folder / "marker.txt").write_text(marker, encoding="utf-8")
+    tag = image_tag(project, "box", folder)
+    _docker("build", "--quiet", "--tag", tag, "--label", f"{LABEL_SANDBOX}=true", str(folder))
+    return tag
+
+
+def _sandbox(run: str, image: str) -> None:
+    _docker("volume", "create", "--label", f"{LABEL_RUN}={run}", volume_name(run))
+    _docker("create", "--name", container_name(run), "--label", f"{LABEL_RUN}={run}", image, "/marker.txt")
+
+
+def _exists(*args: str) -> bool:
+    return subprocess.run(["docker", *args], capture_output=True, check=False).returncode == 0  # noqa: S603, S607
+
+
+def test_cleanup_and_reset_with_real_docker(settings: Settings, key: str) -> None:
+    project = f"box{key}"
+    old = _build(settings, project, "1" * 40, "old")
+    new = _build(settings, project, "2" * 40, "new")
+    other = f"{project}-not-facts:1"
+    _docker("tag", new, other)  # the same image (and label) under a name fact did not make
+    for run in (f"{key}-old", f"{key}-open"):
+        _sandbox(run, new)
+    report = Report(dry_run=False, echo=lambda _line: None)
+    report.removed.append(f"pinned/projects/{project}/{'1' * 40}")
+
+    clean_sandboxes(settings, report, Scoped(key), ended={f"{key}-old": "ended before the cutoff"})
+
+    assert report.failures == 0
+    assert not _exists("image", "inspect", old)
+    assert _exists("image", "inspect", new)
+    assert not _exists("container", "inspect", container_name(f"{key}-old"))
+    assert not _exists("volume", "inspect", volume_name(f"{key}-old"))
+    assert _exists("container", "inspect", container_name(f"{key}-open"))
+    assert _exists("volume", "inspect", volume_name(f"{key}-open"))
+
+    reset_sandboxes(report, Scoped(key))
+
+    assert report.failures == 0
+    assert not _exists("image", "inspect", new)
+    assert not _exists("container", "inspect", container_name(f"{key}-open"))
+    assert not _exists("volume", "inspect", volume_name(f"{key}-open"))
+    assert _exists("image", "inspect", other)

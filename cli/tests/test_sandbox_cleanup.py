@@ -1,0 +1,168 @@
+"""`fact cleanup` and `fact reset` in Docker: only fact's images, containers and volumes go, and only when nothing needs them."""
+
+import pytest
+from fact.cli.removal import Report
+from fact.cli.sandbox_cleanup import Container, DockerCli, DockerError, Image, Volume, clean_sandboxes, reset_sandboxes
+from fact.core.sandboxes import image_tag
+from fact.core.settings import Settings
+
+OLD, NEW = "1" * 40, "2" * 40
+OTHERS = {"fact-sandbox/acme/box:unlabelled", "acme/retagged:1", "sha256:c41d"}  # not fact's: never removed
+
+
+class FakeDocker(DockerCli):
+    """Docker's state in memory: what it lists and what was removed."""
+
+    def __init__(self, images: list[Image], containers: list[Container], volumes: list[Volume]) -> None:
+        self.images_, self.containers_, self.volumes_ = images, containers, volumes
+        self.up = True
+
+    def check(self) -> None:
+        if not self.up:
+            msg = "Cannot connect to the Docker daemon"
+            raise DockerError(msg)
+
+    def images(self) -> list[Image]:
+        return list(self.images_)
+
+    def containers(self) -> list[Container]:
+        return list(self.containers_)
+
+    def volumes(self) -> list[Volume]:
+        return list(self.volumes_)
+
+    def remove_image(self, ref: str) -> None:
+        self.images_ = [i for i in self.images_ if i.ref != ref]
+
+    def remove_container(self, name: str) -> None:
+        self.containers_ = [c for c in self.containers_ if c.name != name]
+
+    def remove_volume(self, name: str) -> None:
+        self.volumes_ = [v for v in self.volumes_ if v.name != name]
+
+
+def _pin(settings: Settings, sha: str, dockerfile: str) -> str:
+    """Make a project pin with one sandbox `box`; return its image tag."""
+    folder = settings.pinned_dir / "projects" / "Acme" / sha / ".fact" / "sandboxes" / "box"
+    folder.mkdir(parents=True)
+    (folder / "Dockerfile").write_text(dockerfile, encoding="utf-8")
+    return image_tag("Acme", "box", folder)
+
+
+def _image(ref: str, *, labelled: bool = True) -> Image:
+    repository, tag = ref.rsplit(":", 1)
+    return Image(repository, tag, f"sha256:{abs(hash(ref)):x}", labelled)
+
+
+CHILD = Image("<none>", "<none>", "sha256:c41d", labelled=True)  # built `FROM` a sandbox by someone: inherits the label
+
+
+@pytest.fixture
+def tags(settings: Settings) -> tuple[str, str]:
+    return _pin(settings, OLD, "FROM scratch\n"), _pin(settings, NEW, "FROM scratch\nLABEL v=2\n")
+
+
+@pytest.fixture
+def docker(tags: tuple[str, str]) -> FakeDocker:
+    old, new = tags
+    return FakeDocker(
+        images=[
+            _image(old),
+            _image(new),
+            _image("fact-sandbox/acme/box:gone"),  # its version was removed long ago
+            _image("ubuntu:24.04", labelled=False),
+            _image("someone/fact-sandbox:1", labelled=False),
+            _image("fact-sandbox/acme/box:unlabelled", labelled=False),
+            _image("acme/retagged:1"),  # a fact image tagged again by someone: it carries the label
+            CHILD,
+        ],
+        containers=[
+            Container("fact-run-old", "old", "fact-sandbox/acme/box:gone"),
+            Container("fact-run-open", "open", "fact-sandbox/acme/box:gone"),
+            Container("postgres", "", "postgres:17"),
+            Container("my-fact-run-old", "", "ubuntu:24.04"),
+            Container("hand-made", "", "acme/retagged:1"),
+        ],
+        volumes=[Volume("fact-ws-old", "old"), Volume("fact-ws-open", "open"), Volume("pgdata", "")],
+    )
+
+
+def _report(*, dry_run: bool = False, removed: list[str] | None = None) -> tuple[Report, list[str]]:
+    lines: list[str] = []
+    report = Report(dry_run=dry_run, echo=lines.append)
+    report.removed += removed or []
+    return report, lines
+
+
+def _refs(docker: FakeDocker) -> set[str]:
+    return {i.ref for i in docker.images_}
+
+
+def test_cleanup_removes_the_images_of_removed_versions_and_keeps_the_current_ones(
+    settings: Settings, tags: tuple[str, str], docker: FakeDocker
+) -> None:
+    old, new = tags
+    before = FakeDocker([], list(docker.containers_), list(docker.volumes_))
+    report, _ = _report(removed=[f"pinned/projects/Acme/{OLD}"])  # the pin cleanup removed just before
+
+    clean_sandboxes(settings, report, docker)
+
+    assert _refs(docker) == {new, "fact-sandbox/acme/box:gone", "ubuntu:24.04", "someone/fact-sandbox:1", *OTHERS}
+    assert old not in _refs(docker)  # `:gone` stays: a container still uses it
+    assert docker.containers_ == before.containers_  # without --older-than, no container goes
+    assert docker.volumes_ == before.volumes_
+
+
+def test_older_than_removes_the_sandbox_of_an_ended_run_and_keeps_the_open_one(
+    settings: Settings, tags: tuple[str, str], docker: FakeDocker
+) -> None:
+    _, new = tags
+    report, _ = _report(removed=[f"pinned/projects/Acme/{OLD}"])
+
+    clean_sandboxes(settings, report, docker, ended={"old": "run old ended before the cutoff"})
+
+    assert [c.name for c in docker.containers_] == ["fact-run-open", "postgres", "my-fact-run-old", "hand-made"]
+    assert [v.name for v in docker.volumes_] == ["fact-ws-open", "pgdata"]
+    assert _refs(docker) == {new, "fact-sandbox/acme/box:gone", "ubuntu:24.04", "someone/fact-sandbox:1", *OTHERS}
+
+
+def test_reset_removes_every_sandbox_of_fact_and_nothing_else(docker: FakeDocker) -> None:
+    report, _ = _report()
+
+    reset_sandboxes(report, docker)
+
+    assert _refs(docker) == {"ubuntu:24.04", "someone/fact-sandbox:1", *OTHERS}
+    assert [c.name for c in docker.containers_] == ["postgres", "my-fact-run-old", "hand-made"]
+    assert [v.name for v in docker.volumes_] == ["pgdata"]
+
+
+def test_dry_run_lists_what_would_go_and_removes_nothing(
+    settings: Settings, tags: tuple[str, str], docker: FakeDocker
+) -> None:
+    report, lines = _report(dry_run=True, removed=[f"pinned/projects/Acme/{OLD}"])
+
+    clean_sandboxes(settings, report, docker, ended={"old": "ended"})
+
+    assert "would remove container fact-run-old: ended" in lines
+    assert any(line.startswith(f"would remove sandbox image {tags[0]}") for line in lines)
+    assert (len(docker.images_), len(docker.containers_), len(docker.volumes_)) == (8, 5, 3)
+
+
+def test_without_docker_the_sandbox_part_is_skipped_and_said(settings: Settings, docker: FakeDocker) -> None:
+    docker.up = False
+    report, lines = _report()
+
+    clean_sandboxes(settings, report, docker, ended={"old": "ended"})
+    reset_sandboxes(report, docker)
+
+    assert report.failures == 0
+    assert [line.split(" (")[0] for line in lines] == ["sandbox cleanup skipped: Docker is not available"] * 2
+
+
+def test_a_pin_without_sandboxes_names_no_image(settings: Settings) -> None:
+    (settings.pinned_dir / "projects" / "Acme" / OLD).mkdir(parents=True)
+    docker = FakeDocker([_image("fact-sandbox/acme/box:abc")], [], [])
+
+    clean_sandboxes(settings, _report()[0], docker)
+
+    assert docker.images_ == []
