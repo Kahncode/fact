@@ -6,7 +6,7 @@
       "type": "debugpy",
       "request": "launch",
       "module": "fact.cli.main",
-      "args": ["dev", "--follow", "main"],
+      "args": ["dev", "--follow", "main", "--on", "version"],
       "preLaunchTask": "fact: pin main",
       "python": "${workspaceFolder}/.venv/Scripts/python.exe",
       "cwd": "${workspaceFolder}",

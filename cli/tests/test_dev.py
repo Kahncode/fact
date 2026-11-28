@@ -188,3 +188,15 @@ def test_dev_follow_pins_when_nothing_is_pinned_and_supervises_with_a_follower(
 
     assert result.exit_code == 0, result.output
     assert supervised[0] is not None
+
+
+def test_dev_on_without_follow_fails(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
+    monkeypatch.setattr(dev.shutil, "which", lambda name: name)
+    called = []
+    monkeypatch.setattr(dev, "run_all", called.append)
+
+    result = CliRunner().invoke(app, ["dev", "--on", "version"])
+
+    assert result.exit_code == 1
+    assert "--on needs --follow" in result.output
+    assert called == []

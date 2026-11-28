@@ -157,3 +157,14 @@ def test_remote_head_and_changed_paths(source: Path, tmp_path: Path) -> None:
     assert head == use.resolve_ref(source, "main")
     assert use.changed(source, old, head, ["README.md"])
     assert not use.changed(source, old, head, ["cli/"])
+
+
+def test_fact_version_is_read_from_a_commit_without_checking_it_out(source: Path) -> None:
+    (source / "pyproject.toml").write_text("[project]\nname = 'x'\nversion = '0.3.0'\n", encoding="utf-8")
+    _git("commit", "-am", "bump", cwd=source)
+    bumped = _git("rev-parse", "HEAD", cwd=source)
+    _git("reset", "--hard", "HEAD~1", cwd=source)
+
+    assert use.fact_version(bumped, source) == "0.3.0"
+    with pytest.raises(use.PinError, match="no fact version"):
+        use.fact_version(_git("rev-parse", "HEAD", cwd=source), source)  # none set
