@@ -1,0 +1,47 @@
+"""
+Hydrate: re-read one task and its relations from GitHub in one GraphQL query and write it to the mirror.
+
+A task GitHub no longer has (deleted, or out of the App's reach) leaves the mirror. Called after each of fact's
+write-backs (`report_status`, through `POST /api/v1/tasks/{key}/hydrate`), and before a start once `start_next` exists.
+"""
+
+from datetime import UTC, datetime
+
+from fact.api.mirror.compute import refresh
+from fact.api.mirror.graphql import read_one
+from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.store import delete, find, upsert
+from fact.core.github.app import GitHubApp
+from fact.core.logging import get_logger
+from fact.core.models import MirroredTask
+from fact.core.tasks import parse_key
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = get_logger(__name__)
+
+
+async def hydrate(
+    session: AsyncSession, app: GitHubApp, synced: SyncedRepos, key: str, now: datetime | None = None
+) -> MirroredTask | None:
+    """
+    Re-read issue `key` (a `gh:` key) and upsert it; return its row, None when it is not in the mirror afterwards.
+
+    The caller commits. A task gone from GitHub is deleted; an issue no full row needs (no `fact:*` label, not in a
+    task repository, referenced by no task) is not kept.
+    """
+    repo = parse_key(key).repo
+    assert repo is not None  # noqa: S101 - the route takes only `gh:` keys
+    token = await app.installation_token(repo)
+    async with app.api_client(token.token) as client:
+        issue = await read_one(client, key)
+    now = now or datetime.now(UTC)
+    if issue is None:
+        if (row := await find(session, key)) is not None:
+            await delete(session, row)
+        log.info("task_hydrated_gone", task_key=key)
+        await refresh(session)
+        return None
+    await upsert(session, issue, synced.project_of(issue.repo), now)
+    rows = await refresh(session)
+    log.info("task_hydrated", task_key=issue.key)
+    return rows.get(issue.key.lower())

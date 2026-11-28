@@ -53,7 +53,7 @@ def has_label(issue: dict[str, Any], name: str) -> bool:
     return name.lower() in (n.lower() for n in label_names(issue))
 
 
-def _work_type(labels: list[str]) -> TaskType | None:
+def work_type(labels: list[str]) -> TaskType | None:
     """Return the first valid `type:*` label (alias resolved), whatever the order; None without. `type:epic` is none."""
     prefix = "type:"
     for name in labels:
@@ -75,12 +75,12 @@ def is_parent_without_work(issue: dict[str, Any]) -> bool:
     """
     summary = issue.get("sub_issues_summary")
     has_had_sub_issues = isinstance(summary, dict) and bool(summary.get("total"))
-    return has_had_sub_issues and _work_type(label_names(issue)) is None
+    return has_had_sub_issues and work_type(label_names(issue)) is None
 
 
 def task_type(labels: list[str]) -> TaskType:
     """Return the work type: the first valid `type:*` label other than `type:epic`; `feature` without one."""
-    return _work_type(labels) or "feature"
+    return work_type(labels) or "feature"
 
 
 def complexity(labels: list[str]) -> Complexity:

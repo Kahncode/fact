@@ -1,0 +1,98 @@
+"""
+What a sync pass does on GitHub once the mirror is current; both are written through to the mirror.
+
+- A ready parent without a work type with nothing left to wait on is commented and closed as completed: it never runs.
+- A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
+  done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
+  releases it by removing the label or with `fact run --force-deps`.
+"""
+
+import httpx
+from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.repos import SyncedRepos
+from fact.core.github import GitHubError
+from fact.core.github.app import GitHubApp
+from fact.core.holds import NEEDS_HUMAN
+from fact.core.logging import get_logger
+from fact.core.models import MirroredTask
+from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
+
+log = get_logger(__name__)
+
+PARENT_CLOSED = (
+    "fact closed this issue as completed: it is `fact:ready` and none of its sub-issues is open. "
+    "It has no work type (`type:feature`, `bug`, `chore` or `incident`), so it never starts a run."
+)
+
+
+def unreadable_text(task_key: str, ref: str) -> str:
+    repo = parse_key(ref).repo
+    return (
+        f"fact cannot tell whether {ref} is done: it is in {repo}, a repository no fact project syncs, so the "
+        f"scheduler will not start this task on its own. To release it, remove the `{NEEDS_HUMAN}` label, or start "
+        f"it with `fact run {task_key} --force-deps`."
+    )
+
+
+def _writer(app: GitHubApp, row: MirroredTask) -> GitHubIssuesSource:
+    return GitHubIssuesSource(row.repo or "", app)
+
+
+def _finished_parent(row: MirroredTask, rows: Rows) -> bool:
+    return (
+        is_issue(row.key)
+        and is_ready(row)
+        and bool(row.sub_issues)
+        and row.work_type is None
+        and not row.waiting_on
+        and not_ready_ancestor(row, rows) is None
+    )
+
+
+async def close_finished_parents(app: GitHubApp, rows: Rows) -> list[str]:
+    """Close each ready parent without a work type with nothing to wait on; return their keys."""
+    closed = []
+    for row in [r for r in rows.values() if _finished_parent(r, rows)]:
+        try:
+            await _writer(app, row).comment(row.key, PARENT_CLOSED)
+            await _writer(app, row).close(row.key)
+        except (GitHubError, httpx.HTTPError) as exc:  # the next pass tries again
+            log.warning("parent_close_failed", task_key=row.key, error=str(exc))
+            continue
+        row.state, row.close_reason = "closed", "completed"
+        log.info("parent_closed", task_key=row.key)
+        closed.append(row.key)
+    return closed
+
+
+def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> str | None:
+    """Return the first ancestor or dependency of the task in a repository no project syncs, if any."""
+    for ref in [*ancestors(row, rows), *dependencies(row, rows)]:
+        try:
+            repo = parse_key(ref).repo
+        except ValueError:
+            continue
+        if repo is not None and synced.project_of(repo) is None:
+            return ref
+    return None
+
+
+async def hold_unreadable(app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
+    """Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys."""
+    held = []
+    for row in rows.values():
+        if not (is_issue(row.key) and is_ready(row)) or has_label(row, NEEDS_HUMAN):
+            continue
+        ref = unreadable_reference(row, rows, synced)
+        if ref is None or (row.held_for or "").lower() == ref.lower():
+            continue
+        try:
+            await _writer(app, row).set_labels(row.key, add=[NEEDS_HUMAN], remove=[])
+            await _writer(app, row).comment(row.key, unreadable_text(row.key, ref))
+        except (GitHubError, httpx.HTTPError) as exc:
+            log.warning("task_hold_failed", task_key=row.key, error=str(exc))
+            continue
+        row.labels, row.held_for = [*row.labels, NEEDS_HUMAN], ref
+        log.info("task_held_unreadable", task_key=row.key, reference=ref)
+        held.append(row.key)
+    return held

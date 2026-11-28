@@ -168,7 +168,7 @@ def factory_activities(
         control.record_run_waiting,
         control.record_run_finished,
         control.record_output,
-        TaskStatusActivities(settings).report_status,
+        TaskStatusActivities(settings, http).report_status,
         ClassifyActivities(runner, settings).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,

@@ -1,5 +1,8 @@
 """
-ORM models: projects, repositories, runs, run outputs, steps, events, notifications, usage windows, scheduler switch.
+ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
+
+Projects, repositories, runs, run outputs, steps, events, notifications, usage windows, the scheduler switch, and the
+task mirror (tasks and task cursors, `fact.api.mirror`).
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -90,6 +93,57 @@ class Run(Base):
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
     # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
+
+
+class MirroredTask(Base):
+    """
+    One task of the task mirror, as last read from its tracker (`fact.api.mirror`); a cache, never the truth.
+
+    A full row is an issue carrying a `fact:*` label in a project's task repository (or a ready file task); a
+    `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
+    Keys are compared case-insensitively. `effective_priority` and `waiting_on` are stored, recomputed whenever a task
+    or one it depends on changes (`fact.api.mirror.compute`).
+    """
+
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(300), unique=True)  # `gh:owner/repo#12`, `task:M1-02`
+    project: Mapped[str | None] = mapped_column(String(200), index=True)  # None on a minimal row
+    repo: Mapped[str | None] = mapped_column(String(300), index=True)  # the issue's repository; None for a file task
+    node_id: Mapped[str | None] = mapped_column(String(100))  # GitHub's GraphQL id, for the relations phase
+    minimal: Mapped[bool] = mapped_column(Boolean, default=False)
+    title: Mapped[str] = mapped_column(Text, default="")
+    state: Mapped[str | None] = mapped_column(String(20))  # `open`, `closed`; None: not read yet
+    close_reason: Mapped[str | None] = mapped_column(String(30))  # `completed`, `not_planned`, `duplicate`
+    labels: Mapped[list[str]] = mapped_column(JSON, default=list)
+    priority: Mapped[str] = mapped_column(String(10), default="medium")
+    work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
+    parent: Mapped[str | None] = mapped_column(String(300))  # the parent's key
+    sub_issues: Mapped[list[str]] = mapped_column(JSON, default=list)  # every sub-issue's key, closed ones too
+    blockers: Mapped[list[str]] = mapped_column(JSON, default=list)  # blocked-by links
+    depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines (file: its deps)
+    effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
+    waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
+    updated_at: Mapped[datetime | None] = _ts()  # the tracker's
+    synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
+    relations_synced_at: Mapped[datetime | None] = _ts()  # relations last read; None: read it first
+    held_for: Mapped[str | None] = mapped_column(String(300))  # the unreadable reference it was held for, once
+
+
+class TaskCursor(Base):
+    """The changes phase's place in one task repository: its `since`, the ETag of that read, the rate budgets seen."""
+
+    __tablename__ = "task_cursors"
+
+    repo: Mapped[str] = mapped_column(String(300), primary_key=True)  # "owner/repo"
+    since: Mapped[datetime | None] = _ts()  # None: the next pass reads the repository whole
+    etag: Mapped[str | None] = mapped_column(String(200))  # of the first page read with `since`
+    # GitHub's rate limits last seen through this repository's token: {"core": {"remaining": n, "reset": epoch}, ...}
+    budgets: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
 class RunOutputRow(Base):

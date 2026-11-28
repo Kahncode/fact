@@ -229,6 +229,30 @@
         "title": "Hold",
         "type": "string"
       },
+      "Hydrated": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MirroredTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "task"
+        ],
+        "title": "Hydrated",
+        "type": "object"
+      },
       "InstructionIn": {
         "properties": {
           "text": {
@@ -242,6 +266,178 @@
           "text"
         ],
         "title": "InstructionIn",
+        "type": "object"
+      },
+      "MirroredTaskOut": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "effective_priority": {
+            "title": "Effective Priority",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "minimal": {
+            "title": "Minimal",
+            "type": "boolean"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "relations_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relations Synced At"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "sub_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sub Issues",
+            "type": "array"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "waiting_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting On",
+            "type": "array"
+          },
+          "work_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Type"
+          }
+        },
+        "required": [
+          "key",
+          "project",
+          "minimal",
+          "title",
+          "state",
+          "close_reason",
+          "labels",
+          "priority",
+          "work_type",
+          "parent",
+          "sub_issues",
+          "blockers",
+          "depends_on",
+          "effective_priority",
+          "waiting_on",
+          "updated_at",
+          "synced_at",
+          "relations_synced_at"
+        ],
+        "title": "MirroredTaskOut",
         "type": "object"
       },
       "NotificationCreate": {
@@ -3515,6 +3711,46 @@
           }
         },
         "summary": "Update Step"
+      }
+    },
+    "/api/v1/tasks/{key}/hydrate": {
+      "post": {
+        "description": "Re-read the task and its relations from GitHub and write it to the mirror (deleted when GitHub has none).",
+        "operationId": "hydrate_task_api_v1_tasks__key__hydrate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hydrated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hydrate Task"
       }
     },
     "/api/v1/usage": {
