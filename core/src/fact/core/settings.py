@@ -83,6 +83,8 @@ class ClaudeSettings(_Section):
 
 class WorkerSettings(_Section):
     keep_awake: bool = True  # Windows: keep the machine awake while a run is queued, running or waiting
+    # how often the worker asks each project's home for a new `.fact/` version, and stops drained versions' workers
+    config_poll_seconds: float = 30.0
 
 
 class ProjectRef(_Section):

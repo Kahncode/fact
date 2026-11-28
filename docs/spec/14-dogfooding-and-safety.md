@@ -22,7 +22,7 @@ Decided 27 Nov 2026. Several runs go at once and some wait on people for days, s
 
 **`fact stop <run> --force`** ends a run at once, without its stop handling: it terminates the workflow in Temporal, and the API records the run `stopped` (reason `forced`) and the task's hold, which the terminated workflow cannot. No handoff note is written and the workspace is kept; the command prints its path. A plain `fact stop` stays the graceful stop with its handoff and teardown.
 
-**An upgrade adds a generation; it never replaces one.** When the followed ref or a project's home branch moves (`fact dev --follow`, checked every 60 s), or after a `fact use` by hand:
+**An upgrade adds a generation; it never replaces one.** When the followed ref moves (`fact dev --follow`, checked every 60 s), or after a `fact use` by hand (a project's `.fact/` changing needs no generation: the running worker loads the new config version beside the old one, `06-workflow-authoring.md`, Versions):
 
 1. Pin the new version (`fact use`), building its checkout and environment; nothing running is touched.
 2. Restart the API from the new pin; it runs the database migrations at start.

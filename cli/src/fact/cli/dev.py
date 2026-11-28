@@ -157,7 +157,7 @@ def _supervise(  # noqa: PLR0913
     ]
     if follow is not None:
         what = "its fact version" if on == "version" else "it"
-        typer.echo(f"Following {follow}: a new generation each time {what} or a project's home branch moves")
+        typer.echo(f"Following {follow}: a new generation each time {what} moves")
         follower = _follower(settings, follow, workers=workers, breaking=breaking, source=source, log=log, on=on)
         restarters.append(follower)
     return run_all(commands, run_dir(settings), chain(*restarters, breaking, workers), workers.exited)
@@ -223,7 +223,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
         typer.Option(
             "--follow",
             metavar="REF",
-            help="Run pinned and add a worker generation each time REF (see --on) or a project's home branch moves.",
+            help="Run pinned and add a worker generation each time REF moves (see --on). A project's .fact/ change needs none: the worker loads it.",
         ),
     ] = None,
     on: Annotated[

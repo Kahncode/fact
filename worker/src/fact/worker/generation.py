@@ -10,6 +10,8 @@ sandbox images) is refused: logged, skipped and, once the worker reaches the API
 notification; every other project keeps running. The newest generation records the projects it refused as
 incompatible (a version that fails `fact.sdk.check`, its range included: `IncompatibleProjectError`), and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
 `.fact/project.yaml` in its own checkout excludes this fact version (`fact.core.project_config.incompatible`).
+A generation also serves the versions its worker replaced while running and recorded as `draining`
+(`config_versions.py`): each is loaded at its home SHA, never made current, and served until no run is pinned to it.
 """
 
 import hashlib
@@ -58,6 +60,8 @@ class Served:
     projects: list[ProjectWorkflows]
     current: bool  # makes its versions current: no generation, or the newest one
     refused: list[Refused] = field(default_factory=list)
+    draining: list[ProjectWorkflows] = field(default_factory=list)  # replaced versions runs are still pinned to
+    generation: str | None = None  # the generation served, if any
 
 
 def _check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) -> None:
@@ -126,8 +130,65 @@ async def serve(settings: Settings, runner: LocalRunner, generation_id: str | No
         settings, runner, factory, generation.projects, only_pinned=not current, refused=refused
     )
     _record(directory, generation, projects, refused if current else None)
+    draining = await _load_draining(settings, runner, factory, generation, projects)
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
-    return Served(projects, current=current, refused=refused)
+    return Served(projects, current=current, refused=refused, draining=draining, generation=generation.id)
+
+
+async def _load_draining(
+    settings: Settings, runner: LocalRunner, factory: str, generation: Generation, loaded: list[ProjectWorkflows]
+) -> list[ProjectWorkflows]:
+    """Load each version the generation recorded as draining; one that fails or is served already is skipped."""
+    homes = {ref.name: ref.home for ref in settings.projects}
+    found: list[ProjectWorkflows] = []
+    for project, shas in sorted(generation.draining.items()):
+        for sha in sorted(shas):
+            if project not in homes:
+                continue
+            try:
+                version = await load_project(
+                    project, homes[project], runner.remote_url, settings.pinned_dir, factory, sha=sha
+                )
+            except (WorkflowLoadError, RunnerError) as exc:
+                log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
+                continue
+            if all(v.version != version.version for v in (*loaded, *found)):
+                found.append(version)
+    return found
+
+
+def record_replaced(
+    settings: Settings, generation_id: str | None, old: ProjectWorkflows, new: ProjectWorkflows
+) -> None:
+    """Record `new` as the project's version and `old` as draining, so a restart serves both."""
+    if generation_id is None:
+        return
+    directory = generations.generations_dir(settings.data_dir)
+    generation = generations.read(directory, generation_id)
+    draining = {sha: c for sha, c in generation.draining.get(new.project, {}).items() if c != new.config_version}
+    draining.pop(new.home_sha, None)
+    draining[old.home_sha] = old.config_version
+    updated = replace(
+        generation,
+        projects={**generation.projects, new.project: new.home_sha},
+        configs={**generation.configs, new.project: new.config_version},
+        draining={**generation.draining, new.project: draining},
+    )
+    generations.write(directory, updated)
+
+
+def record_drained(settings: Settings, generation_id: str | None, version: ProjectWorkflows) -> None:
+    """Forget a draining version once no run is pinned to it."""
+    if generation_id is None:
+        return
+    directory = generations.generations_dir(settings.data_dir)
+    generation = generations.read(directory, generation_id)
+    shas = {sha: c for sha, c in generation.draining.get(version.project, {}).items() if c != version.config_version}
+    draining = {p: s for p, s in generation.draining.items() if p != version.project}
+    if shas:
+        draining[version.project] = shas
+    if draining != generation.draining:
+        generations.write(directory, replace(generation, draining=draining))
 
 
 def _record(

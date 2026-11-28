@@ -118,7 +118,6 @@ class Factory:
             breaking=self.breaking,
             log=print,
             clock=self.clock,
-            resolve_home=lambda _home: "c" * 40,
         )
 
     def tick(self) -> Changes | None:
