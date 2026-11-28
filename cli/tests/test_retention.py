@@ -72,7 +72,9 @@ def seeded(settings: Settings) -> Settings:
 
 
 def test_older_than_removes_only_the_files_of_runs_ended_before_the_cutoff(seeded: Settings) -> None:
-    clean_old_runs(seeded, timedelta(days=30), Report(dry_run=False, echo=lambda _line: None), now=NOW)
+    ended = clean_old_runs(seeded, timedelta(days=30), Report(dry_run=False, echo=lambda _line: None), now=NOW)
+
+    assert set(ended) == {"old"}  # whose sandboxes go too (`fact.cli.sandbox_cleanup`)
 
     with_files = {
         run_id

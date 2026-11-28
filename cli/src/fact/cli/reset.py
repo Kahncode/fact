@@ -2,7 +2,8 @@
 `fact reset`: wipe the factory's data under `data_dir` to start from scratch.
 
 It deletes the factory database, `temporal.db`, the artifact store, `step-logs/`, `workspaces/`, `repos/`, `pinned/`
-and `run/`, then runs `git worktree prune` in the source tree (the factory pins were its worktrees). `.env`, the
+and `run/`, then runs `git worktree prune` in the source tree (the factory pins were its worktrees), and removes every sandbox
+container, volume and image fact made in Docker (`fact.cli.sandbox_cleanup`; skipped, and said so, without Docker). `.env`, the
 source tree and anything else in `data_dir` stay. It refuses while `fact dev` holds its lock (and holds it itself
 meanwhile, so none starts; `--dry-run` only checks it), and while a recorded factory process still runs (`fact shutdown` stops them). GitHub keeps
 its labels: issues held with `fact:needs-human` stay held.
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from fact.cli import sandbox_cleanup
 from fact.cli.cleanup import prune_worktrees
 from fact.cli.cleanup_pins import live_records
 from fact.cli.dev import run_dir
@@ -44,14 +46,17 @@ def factory_data(settings: Settings) -> list[tuple[Path, str]]:
     return paths
 
 
-def wipe(settings: Settings, report: Report, repo: Path | None = None) -> None:
-    """Delete the factory data, prune the source tree's worktrees and say what stays."""
+def wipe(
+    settings: Settings, report: Report, repo: Path | None = None, docker: sandbox_cleanup.DockerCli | None = None
+) -> None:
+    """Delete the factory data and fact's sandboxes in Docker, prune the source tree's worktrees and say what stays."""
     repo = repo or REPO_ROOT
     targets = factory_data(settings)
     for path, what in targets:
         if path.exists():
             report.remove(str(path), what, lambda p=path: delete(p))
     prune_worktrees(repo, report)
+    sandbox_cleanup.reset_sandboxes(report, docker or sandbox_cleanup.default_docker())
     wiped = {p for p, _ in targets} | {settings.data_dir / LOCK_NAME}
     others = sorted(p for p in settings.data_dir.iterdir() if p not in wiped) if settings.data_dir.is_dir() else []
     for path in others:
@@ -89,7 +94,10 @@ def reset(
         if live := live_records(run_dir(settings)):
             _refuse(f"factory processes still run ({', '.join(live)}); stop them with `fact shutdown` first")
         if not (yes or dry_run):
-            typer.confirm(f"Delete every run, log, workspace and pin under {settings.data_dir}?", abort=True)
+            typer.confirm(
+                f"Delete every run, log, workspace and pin under {settings.data_dir}, and fact's sandboxes in Docker?",
+                abort=True,
+            )
         report = Report(dry_run=dry_run)
         wipe(settings, report)
     finally:

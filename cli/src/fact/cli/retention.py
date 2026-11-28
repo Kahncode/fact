@@ -70,18 +70,22 @@ def ended_runs(settings: Settings, cutoff: datetime) -> Runs:
     return asyncio.run(_runs(settings, cutoff))
 
 
-def clean_old_runs(settings: Settings, older_than: timedelta, report: Report, now: datetime | None = None) -> None:
-    """Delete the artifacts and step logs of every run that ended over `older_than` ago."""
+def clean_old_runs(
+    settings: Settings, older_than: timedelta, report: Report, now: datetime | None = None
+) -> dict[str, str]:
+    """Delete the artifacts and step logs of every run that ended over `older_than` ago; return those runs and why."""
     cutoff = (now or datetime.now(UTC)) - older_than
     runs = ended_runs(settings, cutoff)
     store = LocalArtifactStore(settings.artifacts_dir)
     logs = settings.data_dir / STEP_LOGS
+    ended: dict[str, str] = {}
     for run_id in runs.ended:
         try:
             artifacts = store.path_for(run_prefix(run_id))
         except InvalidArtifactKeyError:
             continue  # not an id of ours: never a path outside the store
         why = f"run {run_id} ended before {cutoff:%Y-%m-%d %H:%M} UTC"
+        ended[run_id] = why
         found = [(f"artifacts of run {run_id}", artifacts), (f"step logs of run {run_id}", logs / run_id)]
         for label, path in found:
             if path.exists():
@@ -92,3 +96,4 @@ def clean_old_runs(settings: Settings, older_than: timedelta, report: Report, no
     )
     if runs.open:
         report.keep(f"the files of {runs.open} open run(s)", "a run still open is never touched")
+    return ended
