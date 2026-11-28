@@ -7,7 +7,8 @@ out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already
 so the workflow sandbox can import them again by name. When the version's `runner_pool` is `docker`, build the sandbox
 images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken workflow.
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
-workflows are imported. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
+workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
+importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
 `.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`.
 """
 
@@ -15,7 +16,6 @@ import importlib
 import importlib.abc
 import importlib.machinery
 import importlib.util
-import inspect
 import re
 import shutil
 import sys
@@ -38,6 +38,7 @@ from fact.core.project_config import (
     load_project_config,
 )
 from fact.core.settings import REPO_ROOT
+from fact.sdk import check
 from fact.sdk.base import FactWorkflow
 from fact.worker.git_push import run_git
 from fact.worker.runners.workspace_files import make_writable_and_retry
@@ -46,7 +47,6 @@ from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxR
 
 log = get_logger(__name__)
 
-WORKFLOWS_SUBDIR = Path(".fact") / "workflows"
 UNKNOWN_FACTORY = "unknown"  # the factory is not a git checkout
 _PROJECT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -67,7 +67,12 @@ class WorkflowLoadError(Exception):
 
 
 class IncompatibleProjectError(WorkflowLoadError):
-    """The version's `.fact/project.yaml` declares a `fact` range that excludes this fact version."""
+    """
+    The version does not work with this fact version: it fails `fact.sdk.check`.
+
+    Its `fact` range excludes this version, a workflow does not import, or what it imports or declares is invalid.
+    The worker records it as refused incompatible, so the API holds its tasks and refuses its runs (409).
+    """
 
 
 @dataclass(frozen=True)
@@ -181,28 +186,36 @@ def _import(name: str, file: Path) -> ModuleType:
         sys.modules.pop(name, None)
         del _FINDER.files[name]
         msg = f"{file}: {type(exc).__name__}: {exc}"
-        raise WorkflowLoadError(msg) from exc
-
-
-def _workflow_classes(module: ModuleType) -> list[type[FactWorkflow]]:
-    """`FactWorkflow` subclasses defined in `module` and decorated themselves (`@fact.sdk.workflow`, or `@workflow.defn`)."""
-    return [
-        cls
-        for _, cls in inspect.getmembers(module, inspect.isclass)
-        if issubclass(cls, FactWorkflow)
-        and cls.__module__ == module.__name__
-        and "__temporal_workflow_definition" in vars(cls)
-    ]
+        raise IncompatibleProjectError(msg) from exc  # "the workflows import" is part of the check
 
 
 def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWorkflow], ...]:
     """Import every `.fact/workflows/*.py` of the checkout (sorted, `_`-prefixed files skipped)."""
     found: list[type[FactWorkflow]] = []
-    for file in sorted((checkout / WORKFLOWS_SUBDIR).glob("*.py")):
-        if file.name.startswith("_"):
-            continue
-        found.extend(_workflow_classes(_import(module_name(project, sha, file), file)))
+    for file in check.workflow_files(checkout / FACT_DIR):
+        found.extend(check.workflow_classes(_import(module_name(project, sha, file), file)))
     return tuple(found)
+
+
+def _refuse(project: str, problems: list[check.Problem]) -> None:
+    """Refuse the version when `fact.sdk.check` found problems, naming each one."""
+    if problems:
+        msg = f"project {project}: {FACT_DIR}/ fails fact.sdk.check: " + "; ".join(str(p) for p in problems)
+        raise IncompatibleProjectError(msg)
+
+
+def checked_workflows(
+    project: str, checkout: Path, sha: str, config: ProjectConfig | None
+) -> tuple[type[FactWorkflow], ...]:
+    """Check the workflow files, load them, then check what they declare (`fact.sdk.check`); refuse on a problem."""
+    fact_dir = checkout / FACT_DIR
+    _refuse(project, check.repo_config_problems(fact_dir) + check.static_problems(fact_dir))
+    workflows = load_workflows(project, checkout, sha)
+    problems = check.workflow_problems(workflows, fact_dir)
+    if config is not None:
+        problems += check.config_names_problems(config, workflows)
+    _refuse(project, problems)
+    return workflows
 
 
 async def load_project(  # noqa: PLR0913
@@ -230,7 +243,7 @@ async def load_project(  # noqa: PLR0913
             raise IncompatibleProjectError(reason)
         pool = config.runner_pool if config is not None else RunnerPoolConfig()
         config_version = await config_version_of(checkout, sha)
-        workflows = load_workflows(project, checkout, sha)
+        workflows = checked_workflows(project, checkout, sha, config)
         images = await _sandbox_images(project, checkout, pool, workflows) if pool.kind == "docker" else {}
     except WorkflowLoadError as exc:
         exc.home_sha = sha

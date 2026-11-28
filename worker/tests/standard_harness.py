@@ -8,6 +8,7 @@ from typing import Any
 from fact.core.activity_contract import (
     AGENT_STEP,
     CONTROL_QUEUE,
+    FACT_DIR_CHANGED,
     MARK_TASK_DONE,
     NOTIFY,
     PREPARE_WORKSPACE,
@@ -23,6 +24,7 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WRITE_HANDOFF,
     AgentStepInput,
+    FactDirChangedInput,
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
@@ -85,6 +87,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     gate_decisions: list[GateDecision] | None = field(default_factory=list)
     client: Client | None = None  # set by `started_standard`, to answer gates
     workspaces: str = "/ws"  # where `prepare_workspace` puts the run's folder: a real one for activities that use it
+    fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
@@ -197,6 +200,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="`pytest` exited with 1", outputs=outputs)
         return StepResult(outcome=StepOutcome.PASSED)
 
+    @activity.defn(name=FACT_DIR_CHANGED)
+    async def fact_dir_changed(self, spec: FactDirChangedInput) -> bool:
+        self._call(FACT_DIR_CHANGED, spec)
+        return self.fact_changed
+
     @activity.defn(name=MARK_TASK_DONE)
     async def mark_task_done(self, spec: MarkTaskDoneInput) -> bool:
         self._call(MARK_TASK_DONE, spec)
@@ -243,6 +251,7 @@ async def workers(
         fakes.report_status,
         fakes.agent_step,
         fakes.shell_step,
+        fakes.fact_dir_changed,
     ]
     replaced = {activity_name(fn) for fn in real}
     activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)

@@ -1,0 +1,109 @@
+"""
+Check a project's `.fact/` against this fact version: `python -m fact.sdk.check .fact` (or `fact-check .fact`).
+
+It reports every problem it finds, one line each, and exits 1 when there is any:
+
+- `.fact/project.yaml` loads and its `fact` range includes this version;
+- each workflow file (`.fact/workflows/*.py`, `_`-prefixed files skipped) imports only `fact.sdk` of fact (never
+  `temporalio`, `fact.core` or an internal `fact.sdk.<module>`) and never calls `execute_activity` (read from its
+  syntax tree, before anything runs);
+- the workflows import, which derives each one's stage manifest;
+- every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
+  stages such as `classify`) and every repository file a `Script` names in its command exists;
+- the step declarations are valid, and `workflows` in `.fact/project.yaml` names workflows that exist.
+
+The same check runs in a project's CI (`.github/actions/check`), inside a run whose change touches `.fact/` (a check of
+its `Checks` step) and when the worker loads a config version (`fact.worker.loader`), which refuses one that fails.
+"""
+
+import argparse
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from fact.core.project_config import (
+    FACT_DIR,
+    PROJECT_FILE,
+    REPO_FILE,
+    ConfigError,
+    ProjectConfig,
+    incompatible,
+    load_project_config,
+    load_repo_config,
+)
+from fact.core.version import VERSION
+from fact.sdk.check_source import WORKFLOWS, Problem, source_problems, static_problems, workflow_files
+from fact.sdk.check_workflows import config_names_problems, import_workflows, workflow_classes, workflow_problems
+
+__all__ = [
+    "Problem",
+    "check",
+    "config_names_problems",
+    "config_problems",
+    "main",
+    "repo_config_problems",
+    "source_problems",
+    "static_problems",
+    "workflow_classes",
+    "workflow_files",
+    "workflow_problems",
+]
+
+
+def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConfig | None, list[Problem]]:
+    """Load `.fact/project.yaml` and check its `fact` range includes `version`; the config, or None, and the problems."""
+    where = f"{FACT_DIR}/{PROJECT_FILE}"
+    try:
+        config = load_project_config(fact_dir.parent)
+    except ConfigError as exc:
+        return None, [Problem(where, str(exc))]
+    reason = incompatible(config, version)
+    return config, [Problem(where, reason)] if reason else []
+
+
+def repo_config_problems(fact_dir: Path) -> list[Problem]:
+    """`.fact/repo.yaml`, when there is one, must load: the `Checks` step runs its commands."""
+    if not (fact_dir / REPO_FILE).is_file():
+        return []
+    try:
+        load_repo_config(fact_dir.parent)
+    except ConfigError as exc:
+        return [Problem(f"{FACT_DIR}/{REPO_FILE}", str(exc))]
+    return []
+
+
+def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
+    """Check the project's `.fact/` folder against fact `version`; every problem found, none when it passes."""
+    config, problems = config_problems(fact_dir, version)
+    problems += repo_config_problems(fact_dir)
+    problems += static_problems(fact_dir)
+    if not workflow_files(fact_dir):
+        problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
+    workflows, failed = import_workflows(fact_dir)
+    problems += failed + workflow_problems(workflows, fact_dir)
+    if config is not None and not failed:
+        problems += config_names_problems(config, workflows)
+    return problems
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m fact.sdk.check", description=__doc__.split("\n\n")[0].strip())
+    parser.add_argument("fact_dir", nargs="?", default=FACT_DIR, type=Path, help="the project's .fact/ folder")
+    args = parser.parse_args(argv)
+    fact_dir: Path = args.fact_dir.resolve()
+    if not fact_dir.is_dir():
+        print(f"{args.fact_dir}: no such folder", file=sys.stderr)  # noqa: T201
+        return 2
+    sys.path.insert(0, str(fact_dir / WORKFLOWS))  # a workflow may import its `_`-prefixed siblings
+    problems = check(fact_dir)
+    for problem in problems:
+        print(problem, file=sys.stderr)  # noqa: T201
+    if problems:
+        print(f"fact {VERSION}: {len(problems)} problem(s) in {args.fact_dir}", file=sys.stderr)  # noqa: T201
+        return 1
+    print(f"fact {VERSION}: {args.fact_dir} passes")  # noqa: T201
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

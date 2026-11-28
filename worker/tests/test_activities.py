@@ -2,15 +2,18 @@
 
 import subprocess
 import sys
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 import pytest
+from fact.core.activity_contract import FactDirChangedInput
+from fact.core.fact_check import check_command
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
-from fact.worker.runners import LocalRunner
+from fact.worker.runners import ExecExit, ExecOutput, LocalRunner
 from httpx import AsyncClient
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
@@ -162,3 +165,62 @@ async def test_unknown_repo_and_missing_config_are_non_retryable(
     with pytest.raises(ApplicationError) as err2:
         await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "lint"))
     assert err2.value.non_retryable
+
+
+class _RecordingRunner(LocalRunner):
+    """Records each command instead of running it, and says it passed."""
+
+    def __init__(self, settings: Settings) -> None:
+        super().__init__(settings)
+        self.argvs: list[list[str]] = []
+
+    async def exec(  # type: ignore[override]
+        self, handle: WorkspaceHandle, argv: Sequence[str], *_: object, **__: object  # noqa: ARG002
+    ) -> AsyncIterator[ExecOutput]:
+        self.argvs.append(list(argv))
+        yield ExecExit(0)
+
+
+@pytest.mark.parametrize(
+    ("role", "command"),
+    [
+        ("factory", ["uv", "run", "python", "-m", "fact.sdk.check", ".fact"]),  # the workspace's own SDK
+        ("app", check_command(factory=False)),  # fact `main` through uvx
+    ],
+)
+async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PLR0917
+    settings: Settings, reporter: StepReporter, run_id: str, handle: WorkspaceHandle, role: str, command: list[str]
+) -> None:
+    project = f"name: acme\nfact: '~0.3'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
+    (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
+    runner = _RecordingRunner(settings)
+
+    result = await ActivityEnvironment().run(
+        ShellActivities(runner, reporter).shell_step, _input(run_id, handle, "fact_check")
+    )
+
+    assert result.outcome == "passed"
+    assert runner.argvs == [command]
+
+
+async def test_fact_dir_changed_sees_any_change_to_fact_since_the_base(
+    shell: ShellActivities, handle: WorkspaceHandle
+) -> None:
+    clone = Path(handle.repos[FULL_NAME])
+
+    async def changed() -> bool:
+        spec = FactDirChangedInput(handle=handle, repo=FULL_NAME, default_branch="main")
+        return await ActivityEnvironment().run(shell.fact_dir_changed, spec)
+
+    (clone / "README.md").write_text("outside .fact/\n", encoding="utf-8")
+    assert not await changed()
+    repo_yaml = clone / ".fact" / "repo.yaml"
+    repo_yaml.write_text(repo_yaml.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
+    assert await changed()  # a tracked file, not committed
+    _git("checkout", "--", ".fact", cwd=clone)
+    (clone / ".fact" / "workflows").mkdir()
+    (clone / ".fact" / "workflows" / "new.py").write_text("", encoding="utf-8")
+    assert await changed()  # a new file
+    _git("add", ".fact", cwd=clone)
+    _git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "wf", cwd=clone)
+    assert await changed()  # committed on the branch

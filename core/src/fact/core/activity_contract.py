@@ -18,6 +18,7 @@ from fact.core.activity_inputs import (
     CheckResult,
     ClassifySignalsInput,
     CriterionResult,
+    FactDirChangedInput,
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
@@ -75,6 +76,7 @@ __all__ = [
     "CONTROL_DURATION",
     "CONTROL_QUEUE",
     "DESCRIBE_CHANGE_SET",
+    "FACT_DIR_CHANGED",
     "HEARTBEAT_INTERVAL",
     "HEARTBEAT_TIMEOUT",
     "INFRA_RETRY",
@@ -126,6 +128,7 @@ __all__ = [
     "CommentKind",
     "CriterionResult",
     "DescribeChangeSetInput",
+    "FactDirChangedInput",
     "GateAnsweredInput",
     "GateOpenedInput",
     "HandoffInput",
@@ -174,6 +177,7 @@ PREPARE_WORKSPACE = "prepare_workspace"
 TEARDOWN_WORKSPACE = "teardown_workspace"
 AGENT_STEP = "agent_step"
 SHELL_STEP = "shell_step"
+FACT_DIR_CHANGED = "fact_dir_changed"  # whether a run's change touches `.fact/`, so its checks run `fact.sdk.check`
 SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
 PUSH_BRANCH = "push_branch"
 OPEN_CHANGE_SET = "open_change_set"
@@ -266,6 +270,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # a stop tears the workspace down only once the session, the check or git has stopped in it
     AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
     SHELL_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
+    FACT_DIR_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     # a step's `max_duration` replaces the default; only an infrastructure error (the runner) is retried
     SCRIPT_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
     SYNC_BASE: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # a fetch and a merge per repo

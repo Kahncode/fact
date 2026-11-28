@@ -1,5 +1,7 @@
 """
-The SDK project workflows import: the `workflow` decorator, the `Workflow` base class and the step types.
+The SDK project workflows import: the decorator, the base class, the step types and the types they decide with.
+
+It is the one module of fact a project workflow imports (`python -m fact.sdk.check` checks it).
 
 ```python
 @workflow("standard")
@@ -18,10 +20,14 @@ class Standard(Workflow):
 """
 
 from fact.core.activity_contract import ChangeSetFacts, PRDescription
+from fact.core.enums import RunOutcome, StepKind
+from fact.core.gates import GateDecision
+from fact.core.types import RunResult
 from fact.sdk.base import FactWorkflow as Workflow
 from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.checks import Checks
+from fact.sdk.review import Review, review_context
 from fact.sdk.script import Script
 from fact.sdk.stages import Stage, StageGroup
 from fact.sdk.steps import Agent, AgentResult
@@ -32,10 +38,16 @@ __all__ = [
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
+    "GateDecision",
     "PRDescription",
+    "Review",
+    "RunOutcome",
+    "RunResult",
     "Script",
     "Stage",
     "StageGroup",
+    "StepKind",
     "Workflow",
+    "review_context",
     "workflow",
 ]

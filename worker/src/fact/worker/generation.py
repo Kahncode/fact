@@ -8,7 +8,7 @@ current, so an older one started again (after a reboot, say) serves its pinned r
 A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, or its
 sandbox images) is refused: logged, skipped and, once the worker reaches the API, reported in an `error`
 notification; every other project keeps running. The newest generation records the projects it refused as
-incompatible, and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
+incompatible (a version that fails `fact.sdk.check`, its range included: `IncompatibleProjectError`), and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
 `.fact/project.yaml` in its own checkout excludes this fact version (`fact.core.project_config.incompatible`).
 """
 
@@ -94,8 +94,8 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
                 home_sha, sandbox = getattr(exc, "home_sha", None), getattr(exc, "sandbox", None)
-                bad_range = isinstance(exc, IncompatibleProjectError)
-                refused.append(Refused(ref.name, str(exc), home_sha, sandbox, incompatible=bad_range))
+                fails_check = isinstance(exc, IncompatibleProjectError)
+                refused.append(Refused(ref.name, str(exc), home_sha, sandbox, incompatible=fails_check))
             continue
         if not project.workflows:
             log.warning("no_workflows", project=ref.name, checkout=str(project.checkout))

@@ -190,6 +190,11 @@ def load_repo_config(repo_path: Path) -> RepoConfig:
     return _load(Path(repo_path) / FACT_DIR / REPO_FILE, RepoConfig)
 
 
+def parse_project_config(text: str, path: str) -> ProjectConfig:
+    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `path` names it in errors."""
+    return _parse(text, path, ProjectConfig)
+
+
 def parse_repo_config(text: str, path: str) -> RepoConfig:
     """Parse the text of a `.fact/repo.yaml` read elsewhere (a run's container); `path` names it in errors."""
     return _parse(text, path, RepoConfig)

@@ -157,13 +157,15 @@ def factory_activities(
     control = _control_activities(settings, http, project)
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github)
+    shell = ShellActivities(runner, reporter)
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
         workspace.sync_base,
         PushActivities(runner, github, reporter).push_branch,
         TaskDoneActivities(runner).mark_task_done,
-        ShellActivities(runner, reporter).shell_step,
+        shell.shell_step,
+        shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,
         agent.agent_step,
         DescribeActivities(runner).describe_change_set,

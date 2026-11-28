@@ -16,17 +16,15 @@ from fact.worker.loader import factory_sha
 from fact.worker.runners import LocalRunner
 
 HELLO = """
-from temporalio import workflow
+from fact.sdk import Workflow, workflow
 
-with workflow.unsafe.imports_passed_through():
-    from fact.sdk.base import FactWorkflow
+TEXT = "{text}"
 
 
-@workflow.defn(name="hello")
-class Hello(FactWorkflow):
-    @workflow.run
-    async def run(self, name: str) -> str:
-        return "{text}"
+@workflow("hello")
+class Hello(Workflow):
+    async def steps(self) -> None:
+        return None
 """
 
 

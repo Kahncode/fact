@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.3.1"
+version = "0.3.2"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -67,7 +67,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.importlinter]
 # Package boundaries from AGENTS.md (Key patterns), checked by `uv run lint-imports` in pre-commit and CI.
-# Project workflows (.fact/workflows/) are loaded by path, so sdk/tests/test_workflow_imports.py checks them.
+# Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their imports.
 root_packages = ["fact.core", "fact.sdk", "fact.worker", "fact.api", "fact.cli"]
 
 [[tool.importlinter.contracts]]

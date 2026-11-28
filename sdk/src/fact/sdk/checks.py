@@ -9,8 +9,9 @@ class Standard(Workflow):
 
 A call runs the loop from its three slots, each replaceable by passing a callable of the same shape:
 
-- `run` (`run_checks`): run every check in every repository; return the failures. The checks' results are kept for
-  the PR description.
+- `run` (`run_checks`): run every check in every repository; return the failures. When the change touches the home
+  repository's `.fact/`, it also runs `fact_check` there: `fact.sdk.check` on it (`fact.core.fact_check`). The
+  checks' results are kept for the PR description.
 - `fix` (`fix_with_agent`): one fresh session at the `fix` agent's stage, with prompt `fix_prompt` and the failures
   as its context; it returns whether the session passed. A fix whose question a person stopped ends the run
   `needs_human`, and one whose activity failed (timed out, interrupted twice) ends it `failed`. Fixes never write the
@@ -29,8 +30,16 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import SHELL_STEP, Check, CheckResult, ShellStepInput
+    from fact.core.activity_contract import (
+        FACT_DIR_CHANGED,
+        SHELL_STEP,
+        Check,
+        CheckResult,
+        FactDirChangedInput,
+        ShellStepInput,
+    )
     from fact.core.enums import StepKind, StepOutcome
+    from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.asking import QUESTION_KIND, question_of
@@ -67,16 +76,26 @@ async def shell_step(run: Run, handle: WorkspaceHandle, stage_id: str, repo: str
     return result
 
 
+async def fact_dir_changed(run: Run, handle: WorkspaceHandle, repo: str) -> bool:
+    """Whether the run's change in `repo` touches `.fact/`, so its workflows are checked among the checks."""
+    branch = next((r.default_branch for r in run.input.repos if r.full_name == repo), "main")
+    spec = FactDirChangedInput(handle=handle, repo=repo, default_branch=branch)
+    return await run.activity(FACT_DIR_CHANGED, spec, bool)
+
+
 async def run_checks(checks: Checks, run: Run) -> list[Failure]:
     """Run every check in every repository (the default `run` slot); the run keeps the results for the PR."""
     handle = await run.workspace()
     results: list[Failure] = []
     repos = list(handle.repos)
-    for repo in repos:
-        for check in checks.checks:
-            step = await shell_step(run, handle, checks.id, repo, check)
-            name = check if len(repos) == 1 else f"{check} ({repo})"
-            results.append((CheckResult(name=name, outcome=step.outcome, summary=step.summary), step))
+    planned = [(repo, check) for repo in repos for check in checks.checks]
+    home = run.input.home_repo if run.input.home_repo in repos else next(iter(repos), None)
+    if home is not None and await fact_dir_changed(run, handle, home):
+        planned.append((home, FACT_CHECK))
+    for repo, check in planned:
+        step = await shell_step(run, handle, checks.id, repo, check)
+        name = check if len(repos) == 1 else f"{check} ({repo})"
+        results.append((CheckResult(name=name, outcome=step.outcome, summary=step.summary), step))
     run.check_results = [r for r, _ in results]
     return [(r, s) for r, s in results if r.outcome != StepOutcome.PASSED]
 
