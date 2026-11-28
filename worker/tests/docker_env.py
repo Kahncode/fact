@@ -5,6 +5,9 @@ import subprocess
 
 import pytest
 
+# pinned by digest so every run builds from the same base; `apk add` still needs the Alpine mirrors
+BASE_IMAGE = "alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+
 
 def _linux_docker() -> bool:
     if shutil.which("docker") is None:

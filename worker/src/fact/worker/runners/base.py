@@ -14,9 +14,10 @@ class RunnerError(RuntimeError):
 
 @dataclass(frozen=True)
 class ExecLine:
-    """One line of merged stdout and stderr."""
+    """One output line: merged stdout and stderr, or with `merge_stderr=False` one of them (`stderr` says which)."""
 
     text: str
+    stderr: bool = False
 
 
 @dataclass(frozen=True)
@@ -45,15 +46,23 @@ class Runner(Protocol):
         """Create the run's workspace: one checkout per repository on its task branch."""
         ...
 
-    def exec(
+    def exec(  # noqa: PLR0913 - options are keyword-only
         self,
         handle: WorkspaceHandle,
         argv: Sequence[str],
         cwd: Path | str | None = None,
         env: Mapping[str, str] | None = None,
         timeout: float | None = None,
+        *,
+        stdin: bytes | None = None,
+        merge_stderr: bool = True,
     ) -> AsyncIterator[ExecOutput]:
-        """Run `argv` (never a shell string) and stream its output lines, then one `ExecExit`."""
+        """
+        Run `argv` (never a shell string) and stream its output lines, then one `ExecExit`.
+
+        `stdin` is written to the command's standard input, then closed (without it, stdin is closed at once).
+        `merge_stderr=False` keeps stderr apart: its lines come with `ExecLine.stderr` set.
+        """
         ...
 
     async def teardown(self, handle: WorkspaceHandle) -> None:

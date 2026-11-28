@@ -1,12 +1,16 @@
-"""Claude Code adapter: `claude -p --output-format stream-json`, prompt on stdin, every message to the transcript."""
+"""
+Claude Code adapter: `claude -p --output-format stream-json`, prompt on stdin, every message to the transcript.
 
-import asyncio
-import contextlib
+The process runs through `Runner.exec`, so with the `docker` pool it runs inside the run's container. There it signs
+in with `CLAUDE_CODE_OAUTH_TOKEN`, given to that command alone, and keeps its sessions in `CLAUDE_CONFIG_DIR` on the
+run's volume, so `--resume` still finds them after the container restarted; nothing of the host's `~/.claude` is used.
+"""
+
 import json
 import shutil
-from collections.abc import AsyncIterator, Iterable, Sequence
-from pathlib import Path
-from typing import Any
+from collections.abc import Iterable, Sequence
+from pathlib import Path, PurePosixPath
+from typing import IO, Any
 
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
 from fact.core.types import Usage
@@ -19,16 +23,19 @@ from fact.worker.harnesses.base import (
     SessionPart,
 )
 from fact.worker.harnesses.claude_code_usage import StreamUsage, session_tokens, usage_from
-from fact.worker.runners.process import build_env, kill_tree, spawn
+from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
 
-_LINE_LIMIT = 1 << 26  # one stream-json line carries a whole tool result
 _STDERR_TAIL = 4096
-_CHUNK = 1 << 16
-_DROPPED_LINE = '{"type":"fact_dropped_line","reason":"line too long"}'
 _CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
-_STDERR_GRACE = 5.0  # seconds to finish reading stderr after the process tree is gone
 # Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
 _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name, not a token
+CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
+CONFIG_DIR = ".claude-config"  # under the workspace root, on the run's volume
+BYPASS = "bypassPermissions"  # permission checks off: only where the container is the boundary
+# the mode when the step sets none: checks on (a classifier decides) on this machine, off in a container
+LOCAL_PERMISSION_MODE = "auto"
+CONTAINER_PERMISSION_MODE = BYPASS
 
 
 class _Collector:
@@ -143,61 +150,30 @@ def result_from_messages(messages: Iterable[dict[str, Any]], exit_code: int, std
     return collector.build(exit_code, stderr)
 
 
-def _decode(raw: bytes) -> str:
-    return raw.decode("utf-8", errors="replace").removesuffix("\r")
-
-
-async def _lines(stream: asyncio.StreamReader, limit: int) -> AsyncIterator[str]:
-    """Split output into lines. A line over `limit` bytes is dropped whole and replaced by one marker line."""
-    buf = bytearray()
-    dropping = False  # inside an over-long line whose marker was already yielded
-    while chunk := await stream.read(_CHUNK):
-        buf += chunk
-        while (nl := buf.find(b"\n")) >= 0:
-            line = bytes(buf[:nl]).removesuffix(b"\r")
-            del buf[: nl + 1]
-            if dropping:
-                dropping = False
-            elif len(line) > limit:
-                yield _DROPPED_LINE
-            else:
-                yield _decode(line)
-        if len(buf) > limit and not dropping:
-            yield _DROPPED_LINE
-            dropping = True
-        if dropping:
-            buf.clear()
-    if buf and not dropping:
-        yield _decode(bytes(buf))
-
-
-async def _tail(stream: asyncio.StreamReader) -> str:
-    """Drain stderr so the process never blocks on it, and keep the last few KB for error reports."""
-    kept = b""
-    while chunk := await stream.read(65536):
-        kept = (kept + chunk)[-_STDERR_TAIL:]
-    return kept.decode("utf-8", errors="replace")
-
-
-async def _send_prompt(proc: asyncio.subprocess.Process, prompt: str) -> None:
-    assert proc.stdin is not None  # noqa: S101
-    with contextlib.suppress(BrokenPipeError, ConnectionResetError):  # the process may die before reading
-        proc.stdin.write(prompt.encode("utf-8"))
-        await proc.stdin.drain()
-    proc.stdin.close()
-
-
 class ClaudeCodeHarness:
-    """Runs Claude Code as a subprocess. `command` replaces the resolved `claude` binary (tests use a fake)."""
+    """
+    Runs Claude Code through `runner`. `command` replaces the `claude` binary (tests use a fake).
+
+    On a container runner the command is `claude` on the image's PATH, signed in with `oauth_token` (made with
+    `claude setup-token`); on this machine it is the `claude` found on PATH, signed in as you.
+    """
 
     name = "claude-code"
 
-    def __init__(self, command: Sequence[str] | None = None) -> None:
+    def __init__(self, runner: Runner, command: Sequence[str] | None = None, *, oauth_token: str | None = None) -> None:
+        self._runner = runner
         self._command = list(command) if command else None
+        self._oauth_token = oauth_token
+
+    @property
+    def _in_container(self) -> bool:
+        return self._runner.capabilities().isolation != "none"
 
     def _resolve(self) -> list[str]:
         if self._command:
             return self._command
+        if self._in_container:
+            return ["claude"]
         binary = shutil.which("claude")  # finds claude.cmd or claude.exe on Windows through PATHEXT
         if binary is None:
             msg = "claude not found on PATH; install Claude Code"
@@ -214,11 +190,20 @@ class ClaudeCodeHarness:
                 msg = f"argument {arg!r} is unsafe for {Path(argv[0]).name}; install the native claude binary"
                 raise HarnessError(msg)
 
+    def permission_mode(self, request: HarnessRequest) -> str:
+        """Return the step's mode, else the pool's; `HarnessError` for `bypassPermissions` outside a container."""
+        default = CONTAINER_PERMISSION_MODE if self._in_container else LOCAL_PERMISSION_MODE
+        mode = request.permission_mode or default
+        if mode == BYPASS and not self._in_container:
+            pool = self._runner.capabilities().name
+            msg = f"permission mode {BYPASS} turns permission checks off: only the docker pool allows it, not {pool}"
+            raise HarnessError(msg)
+        return mode
+
     def build_argv(self, request: HarnessRequest) -> list[str]:
         # Headless: nothing may wait on an approval; whatever would prompt is denied and listed in the result.
         argv = [*self._resolve(), "-p", "--output-format", "stream-json", "--verbose", "--permission-prompts", "none"]
-        if request.permission_mode:
-            argv += ["--permission-mode", request.permission_mode]
+        argv += ["--permission-mode", self.permission_mode(request)]
         if request.output_schema is not None:
             argv += ["--json-schema", json.dumps(request.output_schema, separators=(",", ":"))]
         if request.model:
@@ -229,8 +214,25 @@ class ClaudeCodeHarness:
             argv += ["--resume", request.resume_session_id]
         if request.allowed_tools:
             argv += ["--allowedTools", *request.allowed_tools]  # last: the flag takes several values
-        self._check_batch_args(argv)
+        if not self._in_container:
+            self._check_batch_args(argv)
         return argv
+
+    def build_env(self, request: HarnessRequest) -> dict[str, str]:
+        """
+        Return the command's own environment, `request.env` winning; the runner adds the worker's or a read token.
+
+        In a container: the OAuth token and a `CLAUDE_CONFIG_DIR` on the run's volume. On this machine neither: Claude
+        Code uses your own login.
+        """
+        env = dict(_ISOLATION_ENV)
+        if self._in_container:
+            if not self._oauth_token:
+                msg = f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env"
+                raise HarnessError(msg)
+            env[OAUTH_TOKEN_ENV] = self._oauth_token
+            env[CONFIG_DIR_ENV] = str(PurePosixPath(request.handle.root) / CONFIG_DIR)
+        return {**env, **request.env}
 
     async def run(
         self,
@@ -239,32 +241,32 @@ class ClaudeCodeHarness:
         on_message: OnMessage | None = None,
     ) -> HarnessResult:
         argv = self.build_argv(request)
+        env = self.build_env(request)
         transcript_path.parent.mkdir(parents=True, exist_ok=True)
-        env = build_env({**_ISOLATION_ENV, **(request.env or {})})
-        try:
-            proc = await spawn(argv, request.cwd, env, pipe_stdin=True, merge_stderr=False)
-        except OSError as e:
-            msg = f"cannot start {argv[0]} in {request.cwd}: {e}"
-            raise HarnessError(msg) from e
-        assert proc.stdout is not None  # noqa: S101
-        assert proc.stderr is not None  # noqa: S101
-        stderr_task = asyncio.create_task(_tail(proc.stderr))
         collector = _Collector()
+        stderr = ""
+        exit_code = -1
+        prompt = request.prompt.encode("utf-8")
         try:
-            await _send_prompt(proc, request.prompt)
+            stream = self._runner.exec(request.handle, argv, env=env, stdin=prompt, merge_stderr=False)
             with transcript_path.open("w", encoding="utf-8", newline="\n") as transcript:
-                async for line in _lines(proc.stdout, _LINE_LIMIT):
-                    transcript.write(line + "\n")
-                    transcript.flush()  # a cancelled or crashed run still leaves its transcript
-                    if (message := parse_line(line)) is not None:
-                        collector.add(message)
-                        if on_message is not None:
-                            on_message(message)
-            exit_code = await proc.wait()
-        finally:
-            await kill_tree(proc)  # also runs on cancellation
-            await proc.wait()
-            stderr = ""
-            with contextlib.suppress(TimeoutError):  # an unreachable descendant can hold stderr open on Windows
-                stderr = await asyncio.wait_for(stderr_task, _STDERR_GRACE)
+                async for item in stream:  # cancelling it kills the process tree, inside a container too
+                    if isinstance(item, ExecExit):
+                        exit_code = item.exit_code
+                    elif item.stderr:
+                        stderr = (stderr + item.text + "\n")[-_STDERR_TAIL:]
+                    else:
+                        _on_line(item, transcript, collector, on_message)
+        except (OSError, RunnerError) as e:
+            msg = f"cannot start {argv[0]} in {request.handle.root}: {e}"
+            raise HarnessError(msg) from e
         return collector.build(exit_code, stderr)
+
+
+def _on_line(line: ExecLine, transcript: IO[str], collector: _Collector, on_message: OnMessage | None) -> None:
+    transcript.write(line.text + "\n")
+    transcript.flush()  # a cancelled or crashed run still leaves its transcript
+    if (message := parse_line(line.text)) is not None:
+        collector.add(message)
+        if on_message is not None:
+            on_message(message)

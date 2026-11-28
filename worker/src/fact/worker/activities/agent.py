@@ -4,19 +4,20 @@ import asyncio
 import json
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
 from fact.core.claude_usage import LIMIT_FALLBACK
 from fact.core.enums import StepKind, StepOutcome
-from fact.core.types import Route, StepResult
+from fact.core.types import Route, StepResult, WorkspaceHandle
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
 from fact.worker.harnesses.claude_code_usage import StreamUsage
 from fact.worker.heartbeats import report
-from fact.worker.prompts import PromptError, output_schema, render_prompt, render_resume
+from fact.worker.prompts import PromptError, merge_schema, prompt_file, render_resume, render_template, schema_file
 from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
 from fact.worker.routing import choose
+from fact.worker.runners import Runner, RunnerError
+from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -123,9 +124,12 @@ def _non_retryable(exc: Exception) -> ApplicationError:
 
 
 class AgentActivities:
-    def __init__(self, harnesses: Mapping[str, Harness], reporter: StepReporter) -> None:
+    """`runner` holds the run's workspace: the prompts are read from its clone, where the harness runs too."""
+
+    def __init__(self, harnesses: Mapping[str, Harness], reporter: StepReporter, runner: Runner) -> None:
         self._harnesses = dict(harnesses)
         self._reporter = reporter
+        self._runner = runner
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -157,13 +161,13 @@ class AgentActivities:
 
     async def _run(self, spec: AgentStepInput, route: Route, step: StepContext, progress: _Progress) -> None:
         harness = self._harness(route.harness)
-        prompt, schema = self._prompt(spec, await self._handoff(spec, step))
-        root = Path(spec.handle.root)
+        prompt, schema = await self._prompt(spec, await self._handoff(spec, step))
+        root = spec.handle.root
         transcript = step.log_path.with_name(TRANSCRIPT_NAME)
         transcript.unlink(missing_ok=True)
         request = HarnessRequest(
             prompt=prompt,
-            cwd=root,
+            handle=spec.handle,
             model=route.model,
             max_turns=spec.max_turns,
             permission_mode=spec.permission_mode,
@@ -226,23 +230,35 @@ class AgentActivities:
         step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in $handoff'}")
         return note or ""
 
-    @staticmethod
-    def _prompt(spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any]]:
+    async def _prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any]]:
         """Return the rendered prompt and the output schema, both from the home repository's `.fact/prompts/`."""
         repos = spec.handle.repos
         name = spec.home_repo or next(iter(repos), None)
         if name is None or name not in repos:
             msg = f"home repository {name!r} is not in the workspace"
             raise ApplicationError(msg, non_retryable=True)
-        repo = Path(repos[name])
+        repo = repos[name]
         try:
-            schema = output_schema(repo, spec.prompt_name)  # a resumed session still owes the original answer
+            schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
+            schema = merge_schema(await self._read(spec.handle, repo, schema_path), schema_path)
             if spec.resume_session_id:
-                prompt = render_resume(spec.context)
-            else:
-                prompt = render_prompt(
-                    repo, spec.prompt_name, spec.task, spec.context, spec.handle.root, spec.stage_id, handoff
-                )
+                return render_resume(spec.context), schema
+            template = await self._template(spec.handle, repo, spec.prompt_name)
+            prompt = render_template(template, spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
         except PromptError as exc:
             raise _non_retryable(exc) from exc
         return prompt, schema
+
+    async def _template(self, handle: WorkspaceHandle, repo: str, name: str) -> str:
+        template = await self._read(handle, repo, prompt_file(name))
+        if template is None:
+            msg = f"prompt {name!r} not found at {prompt_file(name)} in {repo}"
+            raise PromptError(msg)
+        return template
+
+    async def _read(self, handle: WorkspaceHandle, repo: str, relative: str) -> str | None:
+        try:
+            return await read_text(self._runner, handle, repo, relative)
+        except (RunnerError, UnicodeDecodeError) as exc:
+            msg = f"cannot read {relative} in {repo}: {exc}"
+            raise PromptError(msg) from exc

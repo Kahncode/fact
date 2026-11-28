@@ -124,7 +124,7 @@ class RepoConfig(_Model):
     build: list[Command] = []
 
 
-def _format_errors(path: Path, err: ValidationError) -> str:
+def _format_errors(path: Path | str, err: ValidationError) -> str:
     lines = [f"{path}: invalid config"]
     for e in err.errors():
         field = ".".join(str(p) for p in e["loc"]) or "<root>"
@@ -134,11 +134,20 @@ def _format_errors(path: Path, err: ValidationError) -> str:
 
 def _load[T: BaseModel](path: Path, model: type[T]) -> T:
     try:
-        raw: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         msg = f"{path}: file not found"
         raise ConfigError(msg) from None
-    except (OSError, yaml.YAMLError) as exc:
+    except OSError as exc:
+        msg = f"{path}: cannot read file: {exc}"
+        raise ConfigError(msg) from exc
+    return _parse(text, str(path), model)
+
+
+def _parse[T: BaseModel](text: str, path: str, model: type[T]) -> T:
+    try:
+        raw: Any = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
         msg = f"{path}: cannot read file: {exc}"
         raise ConfigError(msg) from exc
     if raw is None:
@@ -160,3 +169,8 @@ def load_project_config(home_path: Path) -> ProjectConfig:
 def load_repo_config(repo_path: Path) -> RepoConfig:
     """Load `<repo_path>/.fact/repo.yaml`."""
     return _load(Path(repo_path) / FACT_DIR / REPO_FILE, RepoConfig)
+
+
+def parse_repo_config(text: str, path: str) -> RepoConfig:
+    """Parse the text of a `.fact/repo.yaml` read elsewhere (a run's container); `path` names it in errors."""
+    return _parse(text, path, RepoConfig)

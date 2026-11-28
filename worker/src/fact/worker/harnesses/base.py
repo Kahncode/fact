@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from fact.core.claude_usage import ClaudeUsage
-from fact.core.types import Usage
+from fact.core.types import Usage, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
 
 OnMessage = Callable[[dict[str, Any]], None]
@@ -21,14 +21,14 @@ class _Model(BaseModel):
 
 class HarnessRequest(_Model):
     prompt: str
-    cwd: Path
+    handle: WorkspaceHandle  # the agent runs at its root, through the runner that made it
     model: str | None = None  # harness default when None
     allowed_tools: list[str] = Field(default_factory=list)  # empty: the harness's own permission rules apply
     max_turns: int | None = None
-    permission_mode: str | None = None  # harness-specific, such as "auto" for Claude Code; None: the harness default
+    permission_mode: str | None = None  # harness-specific, such as "auto" for Claude Code; None: the pool's default
     output_schema: dict[str, Any] | None = None  # JSON Schema the agent's final answer must match
     resume_session_id: str | None = None
-    env: dict[str, str] = Field(default_factory=dict)  # added to the worker's environment, overriding it
+    env: dict[str, str] = Field(default_factory=dict)  # added to the command's environment, overriding it
 
 
 class PermissionDenial(_Model):
