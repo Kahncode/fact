@@ -7,8 +7,10 @@ to `FACT_RESULT` and its events to `FACT_EVENTS` (`fact.worker.step_protocol`); 
 log. The exit code is the outcome: `0` passed, `2` `needs_human`, anything else (or a timeout) `failed_error`.
 
 The result comes back as JSON data in `outputs["result"]`: the workflow validates it against the step's output model
-(`fact.sdk.script`), which only it knows. The events' outputs and notifications come back in `outputs["outputs"]`
-and `outputs["notices"]` for the workflow to record and send; progress lines go to the log as they are read.
+(`fact.sdk.script`), which only it knows, and records `failed_error` on the step (`record_step_outcome`, by the
+`step_id` returned in `outputs`) when it does not match. The events' outputs and notifications come back in
+`outputs["outputs"]` and `outputs["notices"]` for the workflow to record and send; progress lines go to the log as
+they are read.
 """
 
 import json
@@ -51,7 +53,10 @@ class ScriptActivities:
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        return step.result
+        if step.step_id is None:
+            return step.result
+        # the row's id, for the workflow to correct its outcome when the result does not match the output model
+        return step.result.model_copy(update={"outputs": {**step.result.outputs, "step_id": step.step_id}})
 
     async def _run(self, spec: ScriptStepInput, step: StepContext) -> None:
         cwd = self._cwd(spec)

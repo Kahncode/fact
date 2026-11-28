@@ -38,10 +38,12 @@ class Stage:
     A stage declaration: a label, a kind and the stage it loops back to; its id is the attribute it is assigned to.
 
     `needs_workspace`: the stage runs in the run's workspace, so the workspace's lifecycle stages come before the
-    first one that does. A library stage (in a `StageGroup`) passes its `id`.
+    first one that does; `needs_runner`: it runs in the run's runner without a checkout, so only the stages that
+    prepare the runner's workspace come before it. A library stage (in a `StageGroup`) passes its `id`.
     """
 
     needs_workspace = False
+    needs_runner = False
     asks = False  # its sessions may ask a person: the asking stages join the manifest
 
     def __init__(
@@ -89,6 +91,7 @@ class StageGroup:
     def __init__(self, stages: Sequence[Stage], *, needs_workspace: bool = True) -> None:
         self.stages = tuple(stages)
         self.needs_workspace = needs_workspace
+        self.needs_runner = False
         self.asks = any(s.asks for s in self.stages)
 
     def entries(self) -> list[ManifestStage]:
@@ -107,17 +110,21 @@ def declarations(cls: type) -> list[Declaration]:
 
 
 def derive_manifest(
-    declared: Iterable[Declaration], *, workspace: Sequence[Stage], asking: Sequence[Stage]
+    declared: Iterable[Declaration], *, runner: Sequence[Stage], workspace: Sequence[Stage], asking: Sequence[Stage]
 ) -> tuple[ManifestStage, ...]:
     """
     Derive the manifest from the declarations, refusing duplicate ids and unknown loop targets.
 
-    The declared stages come in order, the `workspace` stages before the first that needs one, and the `asking`
-    stages last when a declared stage may ask a person.
+    The declared stages come in order: the `runner` stages before the first that needs the runner or a workspace,
+    the `workspace` stages before the first that needs a workspace, and the `asking` stages last when a declared
+    stage may ask a person.
     """
     entries: list[ManifestStage] = []
-    prepared = asks = False
+    in_runner = prepared = asks = False
     for declaration in declared:
+        if (declaration.needs_runner or declaration.needs_workspace) and not in_runner:
+            entries += [e for s in runner for e in s.entries()]
+            in_runner = True
         if declaration.needs_workspace and not prepared:
             entries += [e for s in workspace for e in s.entries()]
             prepared = True

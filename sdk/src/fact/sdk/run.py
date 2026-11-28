@@ -29,6 +29,7 @@ with workflow.unsafe.imports_passed_through():
         RunFinishedInput,
         RunStartedInput,
         RunWaitingInput,
+        StepOutcomeInput,
     )
     from fact.core.enums import RunOutcome, StepOutcome
     from fact.core.experiments import RunExperiments
@@ -52,7 +53,9 @@ if TYPE_CHECKING:
     from fact.sdk.base import FactWorkflow
 
 SETUP_STAGE = "setup"
-BookkeepingInput = RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput | RecordOutputInput
+BookkeepingInput = (
+    RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput | RecordOutputInput | StepOutcomeInput
+)
 
 
 class Run:
@@ -63,6 +66,7 @@ class Run:
         self._input: RunInput | None = None
         self.handle: WorkspaceHandle | None = None  # the default workspace, once a step needed it
         self.checked_out = False  # `handle` holds the repositories' clones, not only a place in the runner
+        self.set_up = False  # each repository's `setup` ran in `handle`
         self.stopping = False  # the run's work is over: a stop arriving now must not skip its bookkeeping
         self._attempts: dict[str, int] = {}
         self.check_results: list[CheckResult] = []  # from the last checks round, for the PR description
@@ -131,10 +135,12 @@ class Run:
         It lasts as long as the run, so its branches and PR never change. A setup that does not pass ends the run
         `failed`.
         """
-        if self.handle is not None and self.checked_out:
+        if self.handle is not None and self.set_up:
             return self.handle
-        self.handle = await self._prepare(checkout=True)
-        self.checked_out = True
+        if not self.checked_out:
+            self.handle = await self._prepare(checkout=True)
+            self.checked_out = True
+        self.set_up = True
         for repo in self.handle.repos:
             step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
             if step.outcome != StepOutcome.PASSED:
@@ -146,11 +152,14 @@ class Run:
         """
         Return a workspace in the run's runner for a step that needs no checkout (`Script(workspace=False)`).
 
-        The run's workspace once a step prepared it; else one without repositories, which `workspace()` replaces
-        with the checkout when a later step needs it.
+        The run's workspace once a step prepared it. Else it prepares it: with the checkout (but not yet set up)
+        when a stage of the workflow will need one, so the workspace is prepared once; without repositories when
+        none will.
         """
         if self.handle is None:
-            self.handle = await self._prepare(checkout=False)
+            checkout = any(s.id == SETUP_STAGE for s in type(self.workflow).stage_manifest)
+            self.handle = await self._prepare(checkout=checkout)
+            self.checked_out = checkout
         return self.handle
 
     async def _prepare(self, *, checkout: bool) -> WorkspaceHandle:

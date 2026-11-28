@@ -14,11 +14,12 @@ A call runs the `script_step` activity in the run's runner, never in a factory p
 (`worker/README.md`, Step protocol): the input as JSON in the file `FACT_INPUT` names, the result the script writes to
 `FACT_RESULT`, validated here against `output`, and its events in `FACT_EVENTS`, whose outputs join the run's and whose
 notifications are sent. Exit code `0` passes, `2` ends the run `needs_human`, anything else ends it `failed`, and so
-does a result that does not match `output`.
+does a result that does not match `output`, which is recorded on the step too (`record_step_outcome`).
 
 It runs in the home repository's clone, so `run` names files of the repository; `workspace=False` runs it in the
-runner without a checkout (the run's workspace when it has one, else one without repositories), in the step's own
-folder. `max_duration` (a `timedelta`, or a string such as `"40m"`, `"2h"`, `"90s"`) is the step's limit.
+runner without a checkout, in the step's own folder of the run's workspace (`Run.runner()`: prepared with the checkout
+when a stage of the workflow needs one, else without repositories). `max_duration` (a `timedelta`, or a string such as
+`"40m"`, `"2h"`, `"90s"`) is the step's limit.
 """
 
 import re
@@ -30,7 +31,14 @@ from pydantic import BaseModel, ValidationError
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import SCRIPT_STEP, ScriptStepInput, StepNotice, spec_for
+    from fact.core.activity_contract import (
+        RECORD_STEP_OUTCOME,
+        SCRIPT_STEP,
+        ScriptStepInput,
+        StepNotice,
+        StepOutcomeInput,
+        spec_for,
+    )
     from fact.core.enums import NotificationKind, StepKind, StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult, limit_text
     from fact.sdk.outcomes import RunEnded, step_ended
@@ -83,19 +91,22 @@ class Script[I: BaseModel, O: BaseModel](Step):
         self.max_duration = parse_duration(max_duration or spec_for(SCRIPT_STEP).max_duration - REPORT_SLACK)
         self.workspace = workspace
         self.needs_workspace = workspace
+        self.needs_runner = not workspace
 
     async def run_on(self, run: Run, value: I | dict[str, Any] | None = None) -> O | None:
         """Run the script on `value` (the `input` model) and return its result as the `output` model."""
-        step = await self.step(run, self._input(value))
-        if step.outcome != StepOutcome.PASSED:
-            raise RunEnded(step_ended(self.id, step))
-        result, step = self.parse(step)
+        result, step = await self.step(run, self._input(value))
         if step.outcome != StepOutcome.PASSED:
             raise RunEnded(step_ended(self.id, step))
         return result
 
-    async def step(self, run: Run, data: dict[str, Any]) -> StepResult:
-        """Run one attempt on `data` (the input as JSON data); record its outputs and send its notifications."""
+    async def step(self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]:
+        """
+        Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
+
+        It records the step's outputs and sends its notifications; a result that does not match `output` makes the
+        step `failed_error`, in its record too.
+        """
         handle = await run.workspace() if self.workspace else await run.runner()
         spec = ScriptStepInput(
             run_id=run.input.run_id,
@@ -109,25 +120,41 @@ class Script[I: BaseModel, O: BaseModel](Step):
             wants_result=self.output is not None,
             name=self.label,
         )
-        result = await run.activity(SCRIPT_STEP, spec, StepResult, max_duration=self.max_duration + REPORT_SLACK)
-        run.human.note_outcome(self.id, spec.attempt, result.outcome)
-        for output in result.outputs.get("outputs", []):
+        reported = await run.activity(SCRIPT_STEP, spec, StepResult, max_duration=self.max_duration + REPORT_SLACK)
+        for output in reported.outputs.get("outputs", []):
             await run.lifecycle.record_output(RunOutput.model_validate(output))
-        for number, notice in enumerate(result.outputs.get("notices", []), start=1):
+        for number, notice in enumerate(reported.outputs.get("notices", []), start=1):
             note = StepNotice.model_validate(notice)
             key = f"{self.id}-{spec.attempt}-{number}"
             await run.human.notify(NotificationKind.STEP_NOTICE, note.title, note.body, note.link, key=key)
-        return result
+        result, step = self.parse(reported)
+        if step.outcome != reported.outcome:
+            await self._correct(run, step)
+        run.human.note_outcome(self.id, spec.attempt, step.outcome)
+        return result, step
 
     def parse(self, step: StepResult) -> tuple[O | None, StepResult]:
         """Validate a passed step's result against `output`; one that does not match makes the step `failed_error`."""
-        if self.output is None:
+        if self.output is None or step.outcome != StepOutcome.PASSED:
             return None, step
         try:
             return self.output.model_validate(step.outputs.get("result")), step
         except ValidationError as exc:
             summary = limit_text(f"{self.id}'s result does not match {self.output.__name__}: {exc}", SUMMARY_MAX_BYTES)
-            return None, step.model_copy(update={"outcome": StepOutcome.FAILED_ERROR, "summary": summary})
+            outputs = {**step.outputs, "error": summary}
+            return None, step.model_copy(
+                update={"outcome": StepOutcome.FAILED_ERROR, "summary": summary, "outputs": outputs}
+            )
+
+    @staticmethod
+    async def _correct(run: Run, step: StepResult) -> None:
+        """Record the outcome the workflow gave the step in its row, which the activity reported `passed`."""
+        step_id = step.outputs.get("step_id")
+        if not isinstance(step_id, str):
+            return  # the activity could not create the row: there is nothing to correct
+        outputs = {k: v for k, v in step.outputs.items() if k != "step_id"}
+        spec = StepOutcomeInput(run_id=run.input.run_id, step_id=step_id, outcome=step.outcome, outputs=outputs)
+        await run.record(RECORD_STEP_OUTCOME, spec)
 
     def _input(self, value: BaseModel | dict[str, Any] | None) -> dict[str, Any]:
         """Return the input as JSON data, validated against `input` when the step declares one."""

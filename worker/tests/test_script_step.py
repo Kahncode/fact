@@ -1,21 +1,32 @@
 """Project `Script` steps: the `script_step` activity on a local runner, and the step type in a faked workflow."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import NOTIFY, OPEN_CHANGE_SET, RECORD_OUTPUT, ScriptStepInput
+from fact.core.activity_contract import (
+    NOTIFY,
+    OPEN_CHANGE_SET,
+    PREPARE_WORKSPACE,
+    RECORD_OUTPUT,
+    SCRIPT_STEP,
+    ScriptStepInput,
+)
 from fact.core.enums import NotificationKind, OutputKind, RunOutcome, StepOutcome
 from fact.core.settings import Settings
-from fact.core.types import RunResult, WorkspaceHandle
+from fact.core.types import RunResult, StepResult, WorkspaceHandle
+from fact.sdk.script import REPORT_SLACK
+from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.script import ScriptActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
-from script_workflows import DescribedByAScript, Scripted
+from script_workflows import DescribedByAScript, RunnerOnly, Scripted, ScriptedWithoutACheckout
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import run_input
 from temporal_env import time_skipping_env
+from temporalio import activity
 from temporalio.testing import ActivityEnvironment
 
 GREET = """
@@ -50,9 +61,14 @@ def scripts(settings: Settings, client: AsyncClient, tmp_path: Path) -> ScriptAc
     return ScriptActivities(LocalRunner(settings), StepReporter("http://test", client, log_dir=tmp_path / "logs"))
 
 
-async def _log(client: AsyncClient, run_id: str, stage_id: str) -> str:
+async def _step(client: AsyncClient, run_id: str, stage_id: str) -> dict:
     steps = (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
     (step,) = [s for s in steps if s["stage_id"] == stage_id]
+    return step
+
+
+async def _log(client: AsyncClient, run_id: str, stage_id: str) -> str:
+    step = await _step(client, run_id, stage_id)
     return (await client.get(f"/api/v1/artifacts/{step['log_ref']}")).text
 
 
@@ -102,20 +118,73 @@ async def test_a_script_gets_its_input_returns_its_output_and_records_outputs(
     assert "a warning" in log
 
 
-async def test_a_result_that_does_not_match_the_output_fails_the_run(
-    scripts: ScriptActivities, settings: Settings, run_id: str, clone: Path
+async def test_a_result_that_does_not_match_the_output_fails_the_run_and_its_step(
+    scripts: ScriptActivities, settings: Settings, client: AsyncClient, run_id: str, clone: Path
 ) -> None:
     wrong = 'import json, os\njson.dump({"text": "hi"}, open(os.environ["FACT_RESULT"], "w"))\n'
     (clone / ".fact" / "steps" / "greet.py").write_text(wrong, encoding="utf-8")
     fakes = FakeActivities(workspaces=str(settings.workspaces_dir))
+    control = ControlActivities("http://test", client)
     env = await time_skipping_env()
-    async with workers(env.client, fakes, Scripted, real=[scripts.script_step]):
+    async with workers(env.client, fakes, Scripted, real=[scripts.script_step, control.record_step_outcome]):
         result = await env.client.execute_workflow(
             Scripted.run, run_input(run_id), id="run-wrong", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
 
     assert result.outcome == RunOutcome.FAILED
     assert "does not match Reply" in result.summary
+    step = await _step(client, run_id, "greet")
+    assert step["outcome"] == StepOutcome.FAILED_ERROR  # the record too, not only the workflow's copy
+    assert "does not match Reply" in step["outputs"]["error"]
+
+
+async def test_a_script_without_a_checkout_runs_in_its_folder_and_the_workspace_is_prepared_once(
+    scripts: ScriptActivities, settings: Settings, run_id: str, clone: Path
+) -> None:
+    (clone / ".fact" / "steps" / "greet.py").write_text(GREET, encoding="utf-8")
+    fakes = FakeActivities(workspaces=str(settings.workspaces_dir))
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, ScriptedWithoutACheckout, real=[scripts.script_step]):
+        result = await env.client.execute_workflow(
+            ScriptedWithoutACheckout.run,
+            run_input(run_id),
+            id="run-no-checkout",
+            task_queue=WORKFLOW_QUEUE,
+            result_type=RunResult,
+        )
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    cwd, text = result.summary.split("|")
+    assert Path(cwd) == (settings.workspaces_dir / run_id / ".fact-steps" / "where-1").resolve()
+    assert text == "hello widget"
+    (prepared,) = fakes.of(PREPARE_WORKSPACE)  # once, with the checkout the later step needs
+    assert prepared.repos
+    assert [s.id for s in ScriptedWithoutACheckout.stage_manifest] == ["prepare", "where", "setup", "greet"]
+
+
+async def test_a_runner_only_workflow_prepares_no_checkout_and_max_duration_is_the_limit(
+    settings: Settings, run_id: str
+) -> None:
+    seen: list[tuple[ScriptStepInput, timedelta | None]] = []
+
+    @activity.defn(name=SCRIPT_STEP)
+    async def script_step(spec: ScriptStepInput) -> StepResult:
+        seen.append((spec, activity.info().start_to_close_timeout))
+        return StepResult(outcome=StepOutcome.PASSED, outputs={"result": {"cwd": "/somewhere"}})
+
+    fakes = FakeActivities(workspaces=str(settings.workspaces_dir))
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, RunnerOnly, real=[script_step]):
+        result = await env.client.execute_workflow(
+            RunnerOnly.run, run_input(run_id), id="run-runner-only", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+
+    assert result.summary == "/somewhere"
+    ((spec, limit),) = seen
+    assert (spec.repo, spec.timeout_s, limit) == (None, 90.0, timedelta(seconds=90) + REPORT_SLACK)
+    (prepared,) = fakes.of(PREPARE_WORKSPACE)
+    assert prepared.repos == []
+    assert [s.id for s in RunnerOnly.stage_manifest] == ["prepare", "where"]
 
 
 async def test_a_script_in_the_describe_slot_writes_the_pr_title_and_body(

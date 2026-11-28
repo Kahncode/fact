@@ -448,6 +448,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
         "prompt": "property -> str",
@@ -473,6 +474,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput"
       },
@@ -519,6 +521,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "run_on": "async def (self, run: Run) -> list[CheckResult]"
       },
@@ -565,10 +568,11 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> tuple[O | None, StepResult]",
         "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
-        "step": "async def (self, run: Run, data: dict[str, Any]) -> StepResult"
+        "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
       "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True) -> None"
     },
@@ -579,6 +583,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool"
       },
       "signature": "(label: str, kind: StepKind, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"

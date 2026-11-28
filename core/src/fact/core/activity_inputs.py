@@ -93,6 +93,19 @@ class ScriptStepInput(_Input):
     name: str | None = None  # the step's name in the UI: its label
 
 
+class StepOutcomeInput(_Input):
+    """
+    The workflow corrects the outcome a step activity reported: a `Script` whose result does not match its output.
+
+    `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
+    """
+
+    run_id: str
+    step_id: str
+    outcome: StepOutcome
+    outputs: dict[str, Any] = Field(default_factory=dict)
+
+
 class StepNotice(_Input):
     """A notification a step asks fact to send a person (a `Script`'s `notify` event)."""
 

@@ -17,6 +17,7 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
+    RECORD_STEP_OUTCOME,
     REPORT_STATUS,
     SHELL_STEP,
     TEARDOWN_WORKSPACE,
@@ -33,6 +34,7 @@ from fact.core.activity_contract import (
     RunStartedInput,
     RunWaitingInput,
     ShellStepInput,
+    StepOutcomeInput,
 )
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
@@ -40,7 +42,7 @@ from fact.core.types import RunInput, RunResult, StepResult, WorkspaceHandle, Wo
 from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.sdk.review_wait import REVIEW_STAGE
-from fact.worker.activity_workers import by_zone
+from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.loader import sandbox_runner
 from gate_harness import answer
 from standard_env import OPTIONS, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
@@ -95,6 +97,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_OUTPUT)
     async def record_output(self, spec: RecordOutputInput) -> None:
         self._call(RECORD_OUTPUT, spec)
+
+    @activity.defn(name=RECORD_STEP_OUTCOME)
+    async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
+        self._call(RECORD_STEP_OUTCOME, spec)
 
     @activity.defn(name=RECORD_RUN_WAITING)
     async def record_run_waiting(self, spec: RunWaitingInput) -> None:
@@ -210,6 +216,7 @@ async def workers(
         fakes.record_run_started,
         fakes.record_run_finished,
         fakes.record_output,
+        fakes.record_step_outcome,
         fakes.record_run_waiting,
         fakes.prepare_workspace,
         fakes.teardown_workspace,
@@ -236,8 +243,9 @@ async def workers(
         fakes.report_status,
         fakes.agent_step,
         fakes.shell_step,
-        *real,
     ]
+    replaced = {activity_name(fn) for fn in real}
+    activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)
     zones = by_zone(activities)  # each fake on the queue of its spec's zone, as the worker registers the real ones
     async with AsyncExitStack() as stack:
         workflows = Worker(
