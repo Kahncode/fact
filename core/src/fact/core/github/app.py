@@ -14,6 +14,7 @@ from pathlib import Path
 import httpx
 import jwt
 from fact.core.github.client import GitHubError, github_client
+from fact.core.github.etags import ETagCache
 from fact.core.logging import get_logger
 from fact.core.settings import Settings, config_file, get_settings
 
@@ -146,9 +147,14 @@ class GitHubApp:
             msg = "the GitHub App private key is not a valid RSA PEM key"
             raise GitHubAppConfigError(msg) from e
 
-    def api_client(self, token: str | None) -> httpx.AsyncClient:
-        """Return a `github_client` on this App's API URL (and test transport), authenticated with `token`."""
-        return github_client(token, api_url=self.api_url, transport=self._transport)
+    def api_client(self, token: str | None, etags: ETagCache | None = None) -> httpx.AsyncClient:
+        """
+        Return a `github_client` on this App's API URL (and test transport), authenticated with `token`.
+
+        With `etags`, repeated GETs are conditional (`fact.core.github.etags`): a poll of an unchanged resource is free.
+        """
+        transport = etags.wrap(self._transport) if etags else self._transport
+        return github_client(token, api_url=self.api_url, transport=transport)
 
     async def app_info(self) -> AppInfo:
         if self._app_info is None:

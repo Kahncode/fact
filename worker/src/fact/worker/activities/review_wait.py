@@ -19,7 +19,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import WAIT_FOR_REVIEW, ReviewEvent, WaitForReviewInput
-from fact.core.github import GitHubApp, GitHubError
+from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
 from fact.worker.outsiders import candidates, reply_once
@@ -50,12 +50,14 @@ class ReviewWaitActivities:
             raise ApplicationError(NO_APP, non_retryable=True)
         handled = frozenset(spec.handled_reviews)
         lookups = {repo: Maintainers(repo) for repo in dict.fromkeys(pr.repo for pr in spec.prs)}  # one per call
+        etags = ETagCache()  # an unchanged PR costs no rate limit
         with bind_run(spec.run_id):
             while True:
                 events = [
                     e
                     for pr in spec.prs
-                    if (e := await self._poll(github, pr, handled, spec.reviews_since, lookups[pr.repo])) is not None
+                    if (e := await self._poll(github, pr, handled, spec.reviews_since, lookups[pr.repo], etags=etags))
+                    is not None
                 ]
                 if events:
                     for event in events:
@@ -64,13 +66,19 @@ class ReviewWaitActivities:
                 await asyncio.sleep(self._poll_s)
 
     @staticmethod
-    async def _poll(
-        github: GitHubApp, pr: PRRef, handled: frozenset[int], since: datetime | None, lookup: Maintainers
+    async def _poll(  # noqa: PLR0913 - the PR, what the run handled, and the call's lookups and ETags
+        github: GitHubApp,
+        pr: PRRef,
+        handled: frozenset[int],
+        since: datetime | None,
+        lookup: Maintainers,
+        *,
+        etags: ETagCache,
     ) -> ReviewEvent | None:
         """Return the PR's event, or None while nothing happened or after a transient error."""
         try:
             token = await github.installation_token(pr.repo)  # cached until near expiry
-            async with github.api_client(token.token) as client:
+            async with github.api_client(token.token, etags) as client:
                 body = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
                 if body.get("merged") or body.get("state") == "closed":
                     return review_event(pr, body, [], handled, maintainers=(), since=since)

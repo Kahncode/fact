@@ -17,6 +17,7 @@ from fact.core.github.client import (
     GitHubNotFoundError,
     github_client,
 )
+from fact.core.github.etags import ETagCache
 from fact.core.github.labels import (
     AUTO_MERGE_LABEL,
     FACT_LABELS,
@@ -33,6 +34,7 @@ __all__ = [
     "NEEDS_REVIEW_LABEL",
     "AppInfo",
     "BotIdentity",
+    "ETagCache",
     "GitHubApp",
     "GitHubAppConfigError",
     "GitHubAuthError",

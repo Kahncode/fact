@@ -15,7 +15,7 @@ from datetime import datetime
 
 import httpx
 from fact.core.activity_contract import WAIT_FOR_ANSWER, Comment, WaitForAnswerInput
-from fact.core.github import GitHubApp, GitHubError
+from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.worker.outsiders import Action, reply_once
 from fact.worker.reviews import Maintainers, by_person, login_of, mentions, paged
@@ -55,19 +55,22 @@ class AnswerWaitActivities:
         if github is None:
             raise ApplicationError(NO_APP, non_retryable=True)
         lookup = Maintainers(spec.repo)  # one per call
+        etags = ETagCache()  # unchanged comments cost no rate limit
         with bind_run(spec.run_id):
             while True:
-                if found := await self._poll(github, spec, lookup):
+                if found := await self._poll(github, spec, lookup, etags):
                     log.info("question_answered", repo=spec.repo, issue=spec.number, comments=[c.id for c in found])
                     return found
                 await asyncio.sleep(self._poll_s)
 
     @staticmethod
-    async def _poll(github: GitHubApp, spec: WaitForAnswerInput, lookup: Maintainers) -> list[Comment]:
+    async def _poll(
+        github: GitHubApp, spec: WaitForAnswerInput, lookup: Maintainers, etags: ETagCache
+    ) -> list[Comment]:
         try:
             slug = (await github.app_info()).slug
             token = await github.installation_token(spec.repo)  # cached until near expiry
-            async with github.api_client(token.token) as client:
+            async with github.api_client(token.token, etags) as client:
                 items = await paged(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")
                 return await _answers(client, spec, items, slug, lookup)
         except GitHubError as exc:
