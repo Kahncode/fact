@@ -1,7 +1,7 @@
 """
 The retired `fact-scheduler` Temporal Schedule: deleted at worker start so a dev Temporal database stops ticking.
 
-The scheduler's tick runs in the API (`fact.api.scheduler.run_tick`); Temporal runs only project workflows.
+The scheduler runs in the API (`fact.api.scheduler.start_next`); Temporal runs only project workflows.
 """
 
 from fact.core.logging import get_logger

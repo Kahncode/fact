@@ -1,4 +1,4 @@
-"""`POST /api/v1/runs/start`: start the project's workflow for a task; `start_task` is also the scheduler's tick."""
+"""`POST /api/v1/runs/start`: start the project's workflow for a task; `start_task` is also how `start_next` starts."""
 
 from typing import Annotated
 
@@ -77,7 +77,7 @@ async def _find(settings: Settings, body: RunStart) -> FoundTask:
     # would never start
     if reason := incompatible(found.config) or refused_incompatible(settings.data_dir, found.ref.name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
-    if found.check.closed:  # every start, scheduled or manual: a tick's listing may predate the close
+    if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")
     ancestor = found.check.gated_by
     if ancestor and not body.override_deps:
@@ -95,7 +95,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     Why the scheduler may no longer start this task; "" if it may.
 
     An issue carrying `fact:needs-human`, a run in progress (or, for a file task, ended), the failure cap, or the
-    project's runner pool at its `max_concurrent_runs`: the API stays the authority even when the tick's snapshot is
+    project's runner pool at its `max_concurrent_runs`: the API stays the authority even when the mirror is
     stale.
     """
     key = found.check.task.key
@@ -175,7 +175,7 @@ async def start_run(body: RunStart, request: Request, session: Session) -> RunSt
 
 
 async def start_task(state: State, body: RunStart, session: AsyncSession) -> RunStarted:
-    """`POST /runs/start` without HTTP (the scheduler's tick calls it directly); refusals raise `HTTPException`."""
+    """`POST /runs/start` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
     settings: Settings = state.settings
     store: LocalArtifactStore = state.artifacts
     found = await _find(settings, body)

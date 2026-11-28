@@ -8,7 +8,7 @@ from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
 from fact.core.project_config import ConfigError
 from fact.core.settings import ProjectRef, Settings
-from fact.core.tasks import ReadyItem, dependency_key
+from fact.core.tasks import FileTaskSource, ReadyItem, dependency_key
 from fact.core.tasks.base import FILE_PREFIX
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +22,7 @@ def _fill(row: MirroredTask, item: ReadyItem, project: str, now: datetime) -> No
     row.priority, row.work_type = task.priority, task.type
     row.depends_on = [dependency_key(task, d) for d in task.depends_on]
     row.waiting_on = list(item.waiting_on)  # the source's own reading of its dependencies
+    row.depth = item.depth
     row.synced_at = row.relations_synced_at = now
 
 
@@ -29,7 +30,8 @@ async def read_files(session: AsyncSession, settings: Settings, ref: ProjectRef)
     """Mirror the project's ready file tasks (waiting ones too); return how many. An unreadable source changes nothing."""
     try:
         async with project_tasks(settings, ref) as tasks:
-            items = await tasks.source.list_ready(include_waiting=True) if tasks else None
+            source = tasks.source if tasks else None
+            items = await source.ready_items() if isinstance(source, FileTaskSource) else None
     except (ConfigError, TaskReadError) as exc:
         log.warning("task_sync_files_skipped", project=ref.name, error=str(exc))
         return 0

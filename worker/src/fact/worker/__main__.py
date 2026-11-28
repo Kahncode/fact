@@ -8,7 +8,7 @@ each the `control` and workspace activity workers of the same version (`activity
 queue of its spec's zone, the workspace ones on the runner's queue (`sandbox`). Every activity heartbeats through
 `heartbeats.HeartbeatInterceptor`, and reads the run's experiments, which every workflow worker adds to each
 activity call, through `experiments.run_experiments()`.
-Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler ticks in the API now. While runs
+Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler runs in the API now. While runs
 are active the worker keeps Windows awake (`keep_awake.py`). Loading a version whose `runner_pool` is `docker` builds
 its sandbox images (`sandboxes.py`), and its workspace activities run on a `DockerRunner` with those images (one
 container per run); when `docker info` fails the worker exits with a message naming Docker.

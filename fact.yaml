@@ -12,11 +12,9 @@ temporal:
 api:
   host: 127.0.0.1
   port: 8000
-# In dev (env local, test, dev) the API ticks the scheduler every scheduler_interval_seconds, on at every API start
-# (`fact scheduler on|off`); elsewhere only POST /api/v1/scheduler/tick (an outside cron or webhook) runs a tick.
+# Nothing ticks: start_next starts ready tasks from the task mirror when a run ends, a task changes or a sync pass
+# ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
-  scheduler_interval_seconds: 30
-  listing_max_age_seconds: 600 # a tick reads a project's ready tasks again past this age, or once a new urgent one shows
   max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; `fact run` resets
 # The scheduler starts no run while a Claude usage window is inside its reserve (the share left to you). The gate
 # is off with usage_gate: false, or when ANTHROPIC_API_KEY is set for the API (API billing, no windows).

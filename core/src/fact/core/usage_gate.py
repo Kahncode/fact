@@ -44,7 +44,7 @@ class UsageCheck(_Model):
     next_call_at: datetime | None = None  # FULL: no call to the endpoint before this
 
     def held(self, now: datetime) -> bool:
-        """Whether the tick starts nothing at `now`: a full window and no call due yet."""
+        """Whether `start_next` starts nothing at `now`: a full window and no call due yet."""
         return self.state == GateState.FULL and self.next_call_at is not None and now < self.next_call_at
 
 

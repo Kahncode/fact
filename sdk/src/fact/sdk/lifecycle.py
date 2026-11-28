@@ -44,7 +44,7 @@ with workflow.unsafe.imports_passed_through():
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
 # how a run's end reaches its task: a merged change set closes it; the others hold it (`fact:needs-human`,
-# `task_held`); a failed end says nothing (the scheduler retries it, and its tick holds the task at the failure cap)
+# `task_held`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
 END_EVENTS: dict[RunOutcome, TaskEvent] = {
     RunOutcome.STOPPED: "stopped",
     RunOutcome.NEEDS_HUMAN: "needs_human",

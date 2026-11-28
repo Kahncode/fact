@@ -1,12 +1,9 @@
 """The FastAPI app."""
 
 import asyncio
-import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import timedelta
 
-from fact.api.listings import Listings
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
@@ -24,7 +21,6 @@ from fact.api.routers import (
     versions,
 )
 from fact.api.scheduler import SchedulerRuntime
-from fact.api.scheduler_loop import scheduler_loop
 from fact.api.temporal import TemporalConnection
 from fact.api.usage_gate import UsageGate
 from fact.api.versions import temporal_drainage
@@ -52,22 +48,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
-        app.state.scheduler = SchedulerRuntime(
-            gate=UsageGate(settings.claude),
-            listings=Listings(timedelta(seconds=settings.concurrency.listing_max_age_seconds)),
-        )
-        loop: asyncio.Task[None] | None = None
+        app.state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude, sessions=app.state.sessions))
         try:
             await sync_projects(settings, app.state.sessions)
-            if settings.is_dev_environment():  # elsewhere only POST /scheduler/tick ticks
-                loop = asyncio.create_task(scheduler_loop(app.state), name="scheduler-loop")
-            app.state.scheduler_loop = loop
             yield
         finally:
-            if loop is not None:
-                loop.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await loop
             await engine.dispose()
 
     app = FastAPI(title="fact", lifespan=lifespan)

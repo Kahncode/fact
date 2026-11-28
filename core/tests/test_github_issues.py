@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core.github import GitHubError
-from fact.core.tasks import GitHubIssuesSource, ReadyItem, TaskSource, branch_name
+from fact.core.tasks import GitHubIssuesSource, TaskSource, branch_name
 from fact.core.tasks.github_issues import acceptance_criteria, complexity, depends_on_lines, priority, task_type
 from fake_github_issues import REPO, FakeApp, FakeGitHub
 from fake_github_issues import closed as _closed
@@ -135,21 +135,17 @@ async def test_deps_done_reads_another_repository_with_its_token() -> None:
     assert "acme/lib" in app.token_repos
 
 
-async def test_list_ready() -> None:
+async def test_blockers_are_done_only_when_completed_and_a_pr_is_never_a_task() -> None:
     github = FakeGitHub()
-    github.add(_issue(1, labels=("fact:ready",)))  # no dependencies
-    github.add(_issue(2, labels=("fact:ready",), body="Depends on #9"))  # #9 still open
     github.add(_issue(3, labels=("fact:ready", "type:chore")))  # its blocker is done
     github.add(_issue(4, labels=("fact:ready",)))  # its blocker was closed as not planned
-    github.add(_issue(5, labels=("fact:ready",), pull_request={"url": "x"}))  # a PR, never a task
-    github.add(_issue(6))  # not ready
-    github.add(_issue(9))
+    github.add(_issue(5, labels=("fact:ready",), pull_request={"url": "x"}))
     github.blocked_by[3] = [_closed(8)]
     github.blocked_by[4] = [_closed(7, reason="not_planned")]
-    ready = await _source(github).list_ready()
-    assert all(isinstance(r, ReadyItem) and r.depth == 0 for r in ready)
-    assert [(r.task.key, r.task.type) for r in ready] == [("gh:acme/app#1", "feature"), ("gh:acme/app#3", "chore")]
-    assert any(r.url.params.get("page") == "2" for r in github.requests)  # followed the Link header
+    source = _source(github)
+    done = [await source.deps_done(t) for n in (3, 4) if (t := await source.get(f"gh:acme/app#{n}"))]
+    assert done == [True, False]
+    assert await source.get("gh:acme/app#5") is None
 
 
 async def test_api_errors_raise() -> None:
@@ -157,7 +153,7 @@ async def test_api_errors_raise() -> None:
     source = _source(github)
     github.handle = lambda _request: httpx.Response(500, json={"message": "boom"})  # type: ignore[method-assign]
     with pytest.raises(GitHubError):
-        await source.list_ready()
+        await source.get("gh:acme/app#1")
 
 
 def test_mark_done_leaves_the_branch_alone(tmp_path: Path) -> None:

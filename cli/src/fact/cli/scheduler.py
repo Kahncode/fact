@@ -1,10 +1,12 @@
 """
-`fact scheduler on|off|status`: switch the API's tick loop on and off (dev only), and describe the scheduler.
+`fact scheduler on|off|status|run-next`: switch `start_next` on and off (dev only), describe it, step it by hand.
 
-Outside dev the API has no loop and no switch (`on`/`off` answer 404): an outside cron calls `POST /scheduler/tick`.
+Nothing ticks: the API calls `start_next` when a run ends, a task changes or a sync pass ends. Outside dev there is no
+switch (`on`/`off` answer 404).
 
-`status` also previews the next tick (`GET /scheduler/preview`): the ready tasks in start order, why each one waits,
-and the usage gate's last answer. The preview never calls the usage endpoint itself.
+`status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
+the ready tasks in start order, why each one waits, and the usage gate's last answer, which it never reads itself.
+`run-next` calls `start_next` once per pool, even while the switch is off (`POST /scheduler/run-next`).
 """
 
 from typing import Any
@@ -13,24 +15,19 @@ import httpx
 import typer
 from fact.cli.runs import API, api_error, call_api
 
-app = typer.Typer(help="The scheduler: starts ready tasks by itself while it is on.", no_args_is_help=True)
+app = typer.Typer(help="The scheduler: starts ready tasks on events while it is on.", no_args_is_help=True)
 
 
 def _show(state: dict[str, Any]) -> None:
-    if state["in_process"]:
-        typer.echo(f"Scheduler: {'on' if state['on'] else 'off'} (ticks in the API)")
-        typer.echo(f"Every:     {state['interval_seconds']:g} s")
+    if state["switch"]:
+        typer.echo(
+            f"Scheduler: {'on' if state['on'] else 'off'} (starts work on events: run ends, task changes, syncs)"
+        )
     else:
-        typer.echo("Scheduler: ticks only on POST /api/v1/scheduler/tick (an outside cron or webhook)")
-    last = state.get("last_tick")
-    if state.get("last_tick_at") and last:
-        what = f"{len(last['started'])} started, {len(last['failed'])} failed"
-        if last.get("usage_full"):
-            what = f"usage full: {last['usage_full']}"
-        typer.echo(f"Last tick: {state['last_tick_at'][:19]} ({what})")
+        typer.echo("Scheduler: on (starts work on events: run ends, task changes, syncs)")
 
 
-def _call(method: str, path: str) -> dict[str, Any]:
+def _call(method: str, path: str) -> Any:  # noqa: ANN401 - an object, or a list for run-next
     try:
         return call_api(method, f"{API}/scheduler{path}")
     except httpx.HTTPStatusError as e:
@@ -56,10 +53,7 @@ def _show_usage(usage: dict[str, Any] | None) -> None:
 
 def _show_preview(preview: dict[str, Any]) -> None:
     for load in preview.get("projects", []):
-        listed = f", tasks listed {load['listed_at'][:19].replace('T', ' ')} UTC" if load.get("listed_at") else ""
-        typer.echo(
-            f"Runs:      {load['project']}: {load['active']} active of max {load['max_concurrent_runs']}{listed}"
-        )
+        typer.echo(f"Runs:      {load['project']}: {load['active']} active of max {load['max_concurrent_runs']}")
     _show_usage(preview.get("usage"))
     tasks = preview.get("tasks", [])
     if not tasks:
@@ -68,7 +62,7 @@ def _show_preview(preview: dict[str, Any]) -> None:
     typer.echo("Ready, in start order:")
     for planned in tasks:
         task, hold = planned["task"], planned.get("hold")
-        why = f"waits ({hold}): {planned['detail']}" if hold else "starts next tick"
+        why = f"waits ({hold}): {planned['detail']}" if hold else "starts next"
         typer.echo(f"  {task['task_key']:<28} {task['project']:<12} {_priority(task):<16} {why}")
 
 
@@ -80,18 +74,31 @@ def _priority(task: dict[str, Any]) -> str:
 
 @app.command("on")
 def on() -> None:
-    """Turn the API's tick loop on (dev only): ready tasks start by themselves."""
+    """Turn the scheduler on (dev only): ready tasks start by themselves, the free slots at once."""
     _show(_call("POST", "/on"))
 
 
 @app.command("off")
 def off() -> None:
-    """Turn the API's tick loop off (dev only, until the API restarts): no new run starts by itself."""
+    """Turn the scheduler off (dev only, across API restarts): no new run starts by itself."""
     _show(_call("POST", "/off"))
 
 
 @app.command("status")
 def status() -> None:
-    """Show whether the scheduler is on, its last tick, what it would start next and the Claude usage it last saw."""
+    """Show whether the scheduler is on, what it would start next and the Claude usage it last saw."""
     _show(_call("GET", ""))
     _show_preview(_call("GET", "/preview"))
+
+
+@app.command("run-next")
+def run_next() -> None:
+    """Start the next ready task of each pool now, even while the scheduler is off."""
+    for result in _call("POST", "/run-next"):
+        pool = result["pool"]
+        for skipped in result.get("skipped", []):
+            typer.echo(f"{pool}: skipped {skipped['task_key']}: {skipped['reason']}")
+        for run in result.get("started", []):
+            typer.echo(f"{pool}: started {run['workflow_id']} ({run['temporal_url']})")
+        if not result.get("started"):
+            typer.echo(f"{pool}: nothing started: {result.get('reason') or 'nothing ready'}")

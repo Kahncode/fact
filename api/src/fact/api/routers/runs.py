@@ -14,9 +14,10 @@ from fact.api.run_schemas import (
     StepUpdate,
 )
 from fact.api.run_totals import close_running_steps, recompute_totals
+from fact.api.scheduler import run_ended
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Event, Project, Run, Step
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -80,13 +81,21 @@ async def create_run(body: RunCreate, session: Session) -> RunOut:
 
 
 @router.patch("/runs/{run_id}")
-async def update_run(run_id: str, body: RunUpdate, session: Session) -> RunOut:
+async def update_run(
+    run_id: str, body: RunUpdate, request: Request, session: Session, background: BackgroundTasks
+) -> RunOut:
+    """Update the run; once it ends, its pool's next task starts (`run_ended`, after the response)."""
     run = await _run_or_404(session, run_id)
+    was = run.status
     for field, value in _changes(body, RUN_NULLABLE).items():
         setattr(run, field, value)
     if run.status == RunStatus.FINISHED:
         await close_running_steps(session, run)
     await session.commit()
+    if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:
+        project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
+        if project is not None:
+            background.add_task(run_ended, request.app.state, project, run.task_key)
     return RunOut.model_validate(run)
 
 

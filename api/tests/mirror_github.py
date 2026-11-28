@@ -1,8 +1,9 @@
 """
-A fake GitHub for the task mirror tests: the REST listing, the GraphQL reads and the write-backs.
+A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
-The listing takes `since`, pages and ETags; GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the
-write-backs are labels, comments and closing.
+The listing takes `since`, pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
+sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
+labels, comments and closing.
 
 Each write bumps the issue's `updated_at`, as GitHub does; adding a blocked-by link or a sub-issue does not.
 """
@@ -89,6 +90,28 @@ class MirrorGitHub:
             headers["Link"] = f'<{next_url}>; rel="next"'
         return httpx.Response(200, content=body, headers=headers)
 
+    def _read(self, parts: list[str]) -> httpx.Response:
+        n = int(parts[4])
+        if n not in self.issues:
+            return httpx.Response(404, json={"message": "Not Found"})
+        rest, children = parts[5:], [c for c, child in sorted(self.issues.items()) if child.parent == n]
+        if rest == ["parent"]:
+            parent = self.issues[n].parent
+            return self._found(parent)
+        if rest == ["sub_issues"]:
+            return httpx.Response(200, json=[self._rest(c, self.issues[c]) for c in children])
+        if rest == ["dependencies", "blocked_by"]:
+            blockers = [b for b in self.issues[n].blocked_by if b in self.issues]
+            return httpx.Response(200, json=[self._rest(b, self.issues[b]) for b in blockers])
+        return httpx.Response(
+            200, json={**self._rest(n, self.issues[n]), "sub_issues_summary": {"total": len(children)}}
+        )
+
+    def _found(self, n: int | None) -> httpx.Response:
+        if n is None or n not in self.issues:
+            return httpx.Response(404, json={"message": "Not Found"})
+        return httpx.Response(200, json=self._rest(n, self.issues[n]))
+
     def _write(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
         n = int(parts[4])
         if n not in self.issues:
@@ -167,6 +190,8 @@ class MirrorGitHub:
             parts = request.url.path.strip("/").split("/")
             if parts[3:] == ["issues"] and request.method == "GET":
                 response = self._listing(request)
+            elif request.method == "GET":
+                response = self._read(parts)
             else:
                 response = self._write(request, parts)
             if response.status_code != httpx.codes.NOT_MODIFIED:
