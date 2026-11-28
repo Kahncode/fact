@@ -73,6 +73,47 @@ class ShellStepInput(_Input):
     timeout_s: float = 900.0  # for the whole check, all commands together
 
 
+class ScriptStepInput(_Input):
+    """
+    A project `Script` step: run `argv` in the runner by the step protocol (`worker/README.md`, Step protocol).
+
+    `repo` is the clone it runs in (a key of `handle.repos`); None runs it without a checkout, in the step's own
+    folder of the workspace. `input` is the step's input as JSON data, written to the file `FACT_INPUT` names.
+    """
+
+    run_id: str
+    stage_id: str
+    attempt: int
+    handle: WorkspaceHandle
+    argv: list[str] = Field(min_length=1)
+    input: dict[str, Any] = Field(default_factory=dict)
+    repo: str | None = None
+    timeout_s: float = 900.0
+    wants_result: bool = True  # the step declares an output: a pass without a result in `FACT_RESULT` fails
+    name: str | None = None  # the step's name in the UI: its label
+
+
+class StepOutcomeInput(_Input):
+    """
+    The workflow corrects the outcome a step activity reported: a `Script` whose result does not match its output.
+
+    `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
+    """
+
+    run_id: str
+    step_id: str
+    outcome: StepOutcome
+    outputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class StepNotice(_Input):
+    """A notification a step asks fact to send a person (a `Script`'s `notify` event)."""
+
+    title: str = Field(min_length=1, max_length=300)
+    body: str = ""
+    link: str | None = None
+
+
 class CheckResult(_Input):
     """One check the run passed or failed, such as `lint` or `test`, for the PR description."""
 

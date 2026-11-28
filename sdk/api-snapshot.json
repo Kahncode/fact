@@ -448,6 +448,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
         "prompt": "property -> str",
@@ -473,10 +474,45 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput"
       },
       "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
+    },
+    "ChangeSetFacts": {
+      "kind": "class",
+      "members": {
+        "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
+        "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
+        "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
+        "from_orm": "classmethod (obj: Any) -> Self",
+        "json": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, encoder: Callable[[Any], Any] | None = PydanticUndefined, models_as_dict: bool = PydanticUndefined, **dumps_kwargs: Any) -> str",
+        "model_computed_fields": "attribute: deprecated_instance_property",
+        "model_config": "attribute: dict",
+        "model_construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
+        "model_copy": "def (self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self",
+        "model_dump": "def (self, *, mode: Literal['json', 'python'] | str = 'python', include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> Dict[str, Any]",
+        "model_dump_json": "def (self, *, indent: int | None = None, ensure_ascii: bool = False, include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> str",
+        "model_extra": "property -> Dict[str, Any] | None",
+        "model_fields": "attribute: deprecated_instance_property",
+        "model_fields_set": "property -> set[str]",
+        "model_json_schema": "classmethod (by_alias: bool | None = None, ref_template: str = '#/$defs/{model}', schema_generator: type[GenerateJsonSchema] = <class 'pydantic.json_schema.GenerateJsonSchema'>, mode: JsonSchemaMode = 'validation', *, union_format: Literal['any_of', 'primitive_type_array'] = 'any_of') -> Dict[str, Any]",
+        "model_parametrized_name": "classmethod (params: tuple[TypeForm[Any], ...]) -> str",
+        "model_post_init": "def (self, context: Any, /) -> None",
+        "model_rebuild": "classmethod (*, force: bool = False, raise_errors: bool = True, _parent_namespace_depth: int = 2, _types_namespace: MappingNamespace | None = None) -> bool | None",
+        "model_validate": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, from_attributes: bool | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "model_validate_json": "classmethod (json_data: str | bytes | bytearray, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "model_validate_strings": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "parse_file": "classmethod (path: str | Path, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "parse_obj": "classmethod (obj: Any) -> Self",
+        "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
+        "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
+        "update_forward_refs": "classmethod (**localns: Any) -> None",
+        "validate": "classmethod (value: Any) -> Self"
+      },
+      "signature": "(*, repo: <class 'fact.core.types.RepoCheckout'>, task: <class 'fact.core.types.Task'>, title: <class 'str'>, summary: <class 'str'>, check_results: list[fact.core.activity_inputs.CheckResult] = <factory>, criteria: list[fact.core.activity_inputs.CriterionResult] = <factory>, assumptions: list[str] = <factory>, spec_ambiguous: <class 'bool'> = False) -> None"
     },
     "Checks": {
       "kind": "class",
@@ -485,6 +521,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "run_on": "async def (self, run: Run) -> list[CheckResult]"
       },
@@ -524,6 +561,21 @@
       },
       "signature": "(*, title: <class 'str'>, body: <class 'str'>) -> None"
     },
+    "Script": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
+        "needs_workspace": "attribute: bool",
+        "parse": "def (self, step: StepResult) -> tuple[O | None, StepResult]",
+        "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
+        "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
+      },
+      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True) -> None"
+    },
     "Stage": {
       "kind": "class",
       "members": {
@@ -531,6 +583,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool"
       },
       "signature": "(label: str, kind: StepKind, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"
@@ -567,5 +620,105 @@
       "signature": "(name: str) -> Callable[[type[W]], type[W]]"
     }
   },
-  "version": "0.3.0"
+  "step_protocol": {
+    "env": [
+      "FACT_INPUT",
+      "FACT_RESULT",
+      "FACT_EVENTS"
+    ],
+    "events": {
+      "notify": {
+        "properties": {
+          "body": {
+            "default": "",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "output": {
+        "$defs": {
+          "OutputKind": {
+            "enum": [
+              "change_set",
+              "deployment"
+            ],
+            "type": "string"
+          }
+        },
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "key": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/OutputKind"
+          },
+          "pushed": {
+            "default": true,
+            "type": "boolean"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "progress": {
+        "type": "string"
+      }
+    },
+    "exit_codes": {
+      "needs_human": 2,
+      "passed": 0
+    }
+  },
+  "version": "0.3.1"
 }

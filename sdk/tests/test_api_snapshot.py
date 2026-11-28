@@ -68,7 +68,7 @@ def test_a_newly_required_project_yaml_field_is_breaking(published: dict) -> Non
 
 def test_an_addition_needs_the_patch_then_a_regenerated_snapshot(published: dict, tmp_path: Path) -> None:
     live = copy.deepcopy(published)
-    live["sdk"]["Script"] = {"kind": "class", "signature": "(label: str) -> None", "members": {}}
+    live["sdk"]["Notebook"] = {"kind": "class", "signature": "(label: str) -> None", "members": {}}
     assert "still 0.1.0" in check(published, live)[0]
 
     live["version"] = "0.1.1"

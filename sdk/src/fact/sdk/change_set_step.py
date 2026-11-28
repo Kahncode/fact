@@ -17,7 +17,9 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
 
 - `describe` (`describe_from_template`): the PR's title and body. The default fills the project's
   `.fact/templates/pr_body.md` (or the default template) from the run's data and its agents' answers; a project
-  replaces it for any other logic. Whatever the body, the framework adds its footer (`## Review` once classified, the
+  replaces it for any other logic, with a callable or with a `Script` (`describe=Script(..., input=ChangeSetFacts,
+  output=PRDescription)`: its input the run's facts, its result the title and body; inline, its stage is
+  `describe`). Whatever the body, the framework adds its footer (`## Review` once classified, the
   marker, the task's issue and the run link), and the lifecycle posts the cost comment.
 - `open` (`push_and_open`): push the branch and open or update the PRs with the description.
 - `ci_fix` (an `Agent`, by default stage `fix_ci`, or a callable): one fix session with the failing jobs as its
@@ -38,6 +40,7 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
         DESCRIBE_CHANGE_SET,
+        ChangeSetFacts,
         CriterionResult,
         DescribeChangeSetInput,
         MergeResult,
@@ -52,6 +55,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
     from fact.sdk.review import Review
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, REVIEW_STAGE
+    from fact.sdk.script import Script
     from fact.sdk.stages import ManifestStage, Stage
     from fact.sdk.steps import Agent, Step
 
@@ -59,19 +63,18 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 OnGreen = Literal["merge", "wait"]
-DescribeSlot = Callable[["ChangeSet", "Run"], Awaitable[PRDescription]]
+DescribeFn = Callable[["ChangeSet", "Run"], Awaitable[PRDescription]]
+DescribeSlot = DescribeFn | Script[Any, Any]  # a `Script` runs with the change set's facts as its input
 OpenSlot = Callable[["ChangeSet", "Run", PRDescription], Awaitable[list[PRRef]]]
 CIFixSlot = Callable[["ChangeSet", "Run", str], Awaitable[bool]]
 MergeSlot = Callable[["ChangeSet", "Run", list[PRRef]], Awaitable[MergeResult]]
+DESCRIBE_STAGE = "describe"  # the stage of a `Script` filling the `describe` slot, unless it is declared itself
 
 
-async def describe_from_template(change_set: ChangeSet, run: Run) -> PRDescription:  # noqa: ARG001 - the slot's shape
-    """Fill the project's PR template from the run's data and its agents' answers (the default `describe` slot)."""
+def change_set_facts(run: Run) -> ChangeSetFacts:
+    """Return what the PR description is written from: the run's data and what its agents answered."""
     title, summary = run.pull_requests.pr_text()
-    spec = DescribeChangeSetInput(
-        run_id=run.input.run_id,
-        handle=await run.workspace(),
-        home_repo=run.input.home_repo,
+    return ChangeSetFacts(
         repo=first_repo(run.input),
         task=run.input.task,
         title=title,
@@ -81,7 +84,27 @@ async def describe_from_template(change_set: ChangeSet, run: Run) -> PRDescripti
         assumptions=list(run.assumptions),
         spec_ambiguous=run.spec_ambiguous,
     )
+
+
+async def describe_from_template(change_set: ChangeSet, run: Run) -> PRDescription:  # noqa: ARG001 - the slot's shape
+    """Fill the project's PR template from the run's data and its agents' answers (the default `describe` slot)."""
+    facts = change_set_facts(run)
+    handle = await run.workspace()
+    spec = DescribeChangeSetInput(run_id=run.input.run_id, handle=handle, home_repo=run.input.home_repo, **dict(facts))
     return await run.activity(DESCRIBE_CHANGE_SET, spec, PRDescription)
+
+
+def describe_with_script(script: Script[Any, Any]) -> DescribeFn:
+    """Return a `describe` slot running `script`: its input the change set's facts, its result the PR's text."""
+
+    async def describe(change_set: ChangeSet, run: Run) -> PRDescription:  # noqa: ARG001 - the slot's shape
+        result = await script.run_on(run, change_set_facts(run).model_dump(mode="json"))
+        if result is None:
+            msg = f"the describe script {script.id!r} declares no output: give it `output=PRDescription`"
+            raise TypeError(msg)
+        return PRDescription.model_validate(result.model_dump())
+
+    return describe
 
 
 async def push_and_open(change_set: ChangeSet, run: Run, description: PRDescription) -> list[PRRef]:  # noqa: ARG001
@@ -127,7 +150,11 @@ class ChangeSet(Step):
         self.on_green = on_green
         self.rework = rework
         self.max_base_syncs = max_base_syncs
-        self.describe_slot: DescribeSlot = describe or describe_from_template
+        self.describe_script = describe if isinstance(describe, Script) else None
+        if isinstance(describe, Script):
+            self.describe_slot: DescribeFn = describe_with_script(describe)
+        else:
+            self.describe_slot = describe or describe_from_template
         self.open_slot: OpenSlot = open or push_and_open
         self.ci_fix_slot: CIFixSlot = fix_ci_with_agent if isinstance(self.ci_fix, Agent) else self.ci_fix
         self.merge_slot: MergeSlot = merge or merge_directly
@@ -137,7 +164,10 @@ class ChangeSet(Step):
         fix = self.ci_fix if isinstance(self.ci_fix, Agent) else None
         own_fix = fix is not None and fix.name_if_unnamed(FIX_CI_STAGE)  # an inline agent takes the stage `fix_ci`
         github, agent = StepKind.GITHUB, StepKind.AGENT
-        entries = [
+        script = self.describe_script
+        own_script = script is not None and script.name_if_unnamed(DESCRIBE_STAGE)  # an inline one: `describe`
+        entries = [*script.entries()] if own_script and script is not None else []
+        entries += [
             ManifestStage(OPEN_PR_STAGE, "Open PR", github),
             ManifestStage(CI_STAGE, "Wait for CI", github, fix.id if fix is not None else None),
         ]

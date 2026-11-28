@@ -501,6 +501,7 @@
           "run_failed",
           "run_finished",
           "task_held",
+          "step_notice",
           "error"
         ],
         "title": "NotificationKind",
@@ -670,7 +671,8 @@
       "OutputKind": {
         "description": "What a run's step recorded the run produced (`fact.core.types.RunOutput`).",
         "enum": [
-          "change_set"
+          "change_set",
+          "deployment"
         ],
         "title": "OutputKind",
         "type": "string"
