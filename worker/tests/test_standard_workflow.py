@@ -5,6 +5,7 @@ from fact.core.activity_contract import (
     AGENT_INTERRUPTED,
     AGENT_STEP,
     CLASSIFY_SIGNALS,
+    DESCRIBE_CHANGE_SET,
     LABEL_CHANGE_SET,
     MARK_TASK_DONE,
     MERGE_CHANGE_SET,
@@ -84,13 +85,12 @@ async def test_green_path() -> None:
         ("checks", 1, "lint"),
         ("checks", 2, "test"),
     ]
+    (described,) = fakes.of(DESCRIBE_CHANGE_SET)
+    assert (described.title, described.summary) == (LEARNED["title"], LEARNED["summary"])  # from the learn session
+    assert [c.model_dump() for c in described.criteria] == [MET]  # a low finding needs no address_review
+    assert [(c.name, c.outcome) for c in described.check_results] == [("lint", "passed"), ("test", "passed")]
     (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
-    assert pr_spec.branch == BRANCH
-    assert (pr_spec.title, pr_spec.summary) == (LEARNED["title"], LEARNED["summary"])  # from the learn session
-    assert pr_spec.run_url == RUN_URL
-    assert [(c.name, c.outcome) for c in pr_spec.check_results] == [("lint", "passed"), ("test", "passed")]
-    assert [c.model_dump() for c in pr_spec.criteria] == [MET]  # a low finding needs no address_review
-    assert pr_spec.attempt == 1
+    assert (pr_spec.branch, pr_spec.title, pr_spec.run_url, pr_spec.attempt) == (BRANCH, LEARNED["title"], RUN_URL, 1)
     (ci_spec,) = fakes.of(WAIT_FOR_CI)
     assert (ci_spec.stage_id, ci_spec.attempt, ci_spec.pr) == ("wait_for_ci", 1, PR)
     assert [(c.run_id, c.prs) for c in fakes.of(POST_COST_COMMENT)] == [("run-1", [PR])]

@@ -5,8 +5,10 @@ from dataclasses import dataclass, field
 from fact.core.activity_contract import (
     CLASSIFY_SIGNALS,
     COLLECT_COMMENTS,
+    DESCRIBE_CHANGE_SET,
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
+    NOTHING_YET,
     OPEN_CHANGE_SET,
     POST_COST_COMMENT,
     POST_REPLIES,
@@ -15,15 +17,18 @@ from fact.core.activity_contract import (
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
+    CIPoll,
     ClassifySignalsInput,
     CollectCommentsInput,
     Comment,
+    DescribeChangeSetInput,
     LabelChangeSetInput,
     MergeChangeSetInput,
     MergeResult,
     OpenChangeSetInput,
     PostCostCommentInput,
     PostRepliesInput,
+    PRDescription,
     PushBranchInput,
     RequestReviewInput,
     ReviewEvent,
@@ -37,7 +42,7 @@ from fact.core.enums import StepOutcome
 from fact.core.types import PRRef, StepResult
 from standard_inputs import PR, REPO
 from temporalio import activity
-from temporalio.exceptions import ApplicationError
+from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
 
 SyncScript = str  # `up_to_date`, `merged` or `conflicted`: one `sync_base` result
 
@@ -50,6 +55,8 @@ class FakePRSteps:
     ci_failures: int = 0  # `wait_for_ci` steps that fail before one passes
     ci_conflicts: int = 0  # `wait_for_ci` steps that find the PR conflicting with its base, before the rest
     ci_timed_out: bool = False  # `wait_for_ci` gives up on a CI that never finishes
+    ci_pending_polls: int = 0  # polls of each wait for CI that find checks still running, before it ends
+    review_pending_rounds: int = 0  # rounds of each wait for review that find nothing yet, before its event
     fix_ci_commits: bool = True  # False: a `fix_ci` session that passes but commits nothing, so the head stays
     pr_state: ReviewEventKind = "merged"  # what `wait_for_review` sees on each PR once `review_script` is empty
     review_script: list[ReviewEventKind] = field(default_factory=list)  # first `wait_for_review` events, on the PR
@@ -89,9 +96,22 @@ class FakePRSteps:
     async def post_cost_comment(self, spec: PostCostCommentInput) -> None:
         self._call(POST_COST_COMMENT, spec)
 
+    @activity.defn(name=DESCRIBE_CHANGE_SET)
+    async def describe_change_set(self, spec: DescribeChangeSetInput) -> PRDescription:
+        """Describe as the default template does, in short: the summary, then the criteria and checks it got."""
+        self._call(DESCRIBE_CHANGE_SET, spec)
+        criteria = ", ".join(c.text for c in spec.criteria)
+        return PRDescription(title=spec.title, body=f"{spec.summary}\n\ncriteria: {criteria}")
+
     @activity.defn(name=WAIT_FOR_CI)
-    async def wait_for_ci(self, spec: WaitForCIInput) -> StepResult:
+    async def wait_for_ci(self, spec: WaitForCIInput) -> CIPoll:
+        """One poll: still running for the first `ci_pending_polls` of each wait, then the scripted end."""
         self._call(WAIT_FOR_CI, spec)
+        if spec.poll <= self.ci_pending_polls:
+            return CIPoll(done=False)
+        return CIPoll(result=self._ci_result(), done=True)
+
+    def _ci_result(self) -> StepResult:
         if self.ci_conflicts > 0:
             self.ci_conflicts -= 1
             outputs = {"checks": 0, "conflict": True}
@@ -109,6 +129,9 @@ class FakePRSteps:
     async def wait_for_review(self, spec: WaitForReviewInput) -> list[ReviewEvent]:
         """See a PR `merge_change_set` merged as merged; else the next scripted event, on the PR's current head."""
         self._call(WAIT_FOR_REVIEW, spec)
+        if activity.info().attempt <= self.review_pending_rounds:  # Temporal polls again after `REVIEW_POLL`
+            msg = "nothing yet"
+            raise ApplicationError(msg, type=NOTHING_YET, category=ApplicationErrorCategory.BENIGN)
         merged = any(n == MERGE_CHANGE_SET and r == "merged" for n, r in self.merge_results)
         kind: ReviewEventKind = (
             "merged" if merged else self.review_script.pop(0) if self.review_script else self.pr_state

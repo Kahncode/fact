@@ -59,6 +59,13 @@ class Stage:
             raise TypeError(msg)
         self._id = name
 
+    def name_if_unnamed(self, stage_id: str) -> bool:
+        """Give a stage declared inside another (not as a class attribute) the id `stage_id`; True if it took it."""
+        if self._id is not None:
+            return False
+        self._id = stage_id
+        return True
+
     @property
     def id(self) -> str:
         if self._id is None:

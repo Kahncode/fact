@@ -1,17 +1,16 @@
 """Small workflows on `Workflow`, to test the lifecycle the framework runs around `steps()`."""
 
-from fact.sdk import Agent, Workflow, workflow
+from fact.sdk import Agent, ChangeSet, Workflow, workflow
 
 
 @workflow("opens_then_fails")
 class OpensThenFails(Workflow):
-    """Opens a change set, then runs an agent step whose activity fails: a Temporal failure escapes `steps()`."""
+    """Opens a change set whose CI fails, then a fix session whose activity fails: a Temporal failure escapes."""
 
-    implement = Agent("Implement")
+    ship = ChangeSet(ci_fix=Agent("Fix CI", prompt="implement"), on_green="wait")  # the fakes' scripted prompt
 
     async def steps(self) -> None:
-        await self.open_change_set("feat: widget", "Adds the widget.")
-        await self.implement()
+        await self.ship()
 
 
 @workflow("idle")

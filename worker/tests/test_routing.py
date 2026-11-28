@@ -58,7 +58,7 @@ def test_unknown_rule_field_is_rejected() -> None:
 
 def _project(tmp_path: Path, extra: str = "") -> RoutingConfig:
     (tmp_path / ".fact").mkdir()
-    yaml = "name: acme\nfact: '~0.2'\nrepositories:\n  - full_name: acme/home\n    role: backend\nworkflows:\n  default: standard\n"
+    yaml = "name: acme\nfact: '~0.3'\nrepositories:\n  - full_name: acme/home\n    role: backend\nworkflows:\n  default: standard\n"
     (tmp_path / ".fact" / "project.yaml").write_text(yaml + extra, encoding="utf-8")
     return load_project_config(tmp_path).routing
 

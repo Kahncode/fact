@@ -1,7 +1,7 @@
 """The `learn` stage of `Standard`: it runs after review, and its answer titles and describes the PR."""
 
 import pytest
-from fact.core.activity_contract import OPEN_CHANGE_SET
+from fact.core.activity_contract import DESCRIBE_CHANGE_SET
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, agent_sessions, finished, run_standard
@@ -27,7 +27,7 @@ async def test_without_learn_text_the_pr_falls_back_to_the_implement_session(lea
 
     assert result.outcome == RunOutcome.SUCCEEDED  # a learn session that does not pass costs only the docs
     assert finished(fakes) == RunOutcome.SUCCEEDED
-    (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
+    (pr_spec,) = fakes.of(DESCRIBE_CHANGE_SET)
     assert (pr_spec.title, pr_spec.summary) == (IMPLEMENT_TITLE, "implement done")
 
 
@@ -49,7 +49,7 @@ async def test_fix_and_address_sessions_never_replace_the_implement_text() -> No
         "learn",
         "classify",
     ]
-    (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
+    (pr_spec,) = fakes.of(DESCRIBE_CHANGE_SET)
     assert (pr_spec.title, pr_spec.summary) == (IMPLEMENT_TITLE, "implement done")
 
 
@@ -59,7 +59,7 @@ async def test_task_title_is_the_last_fallback() -> None:
     fakes = FakeActivities(implement_script=[implement], learn=learn)
     await run_standard(fakes, "run-learn-task-title")
 
-    (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
+    (pr_spec,) = fakes.of(DESCRIBE_CHANGE_SET)
     assert (pr_spec.title, pr_spec.summary) == ("feat: Add a widget", "implemented")
 
 
@@ -69,5 +69,5 @@ async def test_implement_assumptions_reach_the_pr() -> None:
     fakes = FakeActivities(implement_script=[implement])
     await run_standard(fakes, "run-assumptions")
 
-    (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
+    (pr_spec,) = fakes.of(DESCRIBE_CHANGE_SET)
     assert (pr_spec.assumptions, pr_spec.spec_ambiguous) == (["Retries default to 3."], True)

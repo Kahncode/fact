@@ -6,7 +6,8 @@ review requesting changes to the workflow; a PR fact merges is seen merged by th
 `closed`, `approved` (an `APPROVED` review on the PR's head) or `changes_requested` (a `CHANGES_REQUESTED` review).
 Every review it returns is added to `handled_reviews`, workflow state that survives worker restarts, so the same
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
-so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days).
+so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
+waits between rounds (`POLL_RETRY`), so no activity is held for the wait.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied; `request_review` asks the reviewer to look again.
 

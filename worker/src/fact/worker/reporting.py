@@ -2,11 +2,10 @@
 Step reporter: the one way an activity reports a step to the factory API.
 
 `StepReporter.step(...)` creates the step row, binds `run_id` and `step_id` to logs, keeps the step's output in a local
-log file, and on exit uploads that file, patches the step with its outcome and usage, and returns a `StepResult`.
-
-Steps never depend on the API being up: every API call is best effort, failures are logged, and the log file stays on
-disk. The worker's client retries while the API restarts (`fact.core.http_retry`, `api_http`); on top of that each call
-is retried once, and a streamed upload the transport cannot send again is retried here on 502/503/504 for as long.
+log file, and on exit uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Steps
+never depend on the API being up: every API call is best effort, failures are logged, and the log file stays on disk.
+The worker's client retries while the API restarts (`fact.core.http_retry`, `api_http`); on top of that each call is
+retried once, and a streamed upload the transport cannot send again is retried here on 502/503/504 for as long.
 """
 
 import asyncio
@@ -161,9 +160,10 @@ class StepReporter:
         model: str | None = None,
         *,
         name: str | None = None,
+        started_at: datetime | None = None,
     ) -> AsyncIterator[StepContext]:
         """
-        Report one step attempt.
+        Report one step attempt; `started_at` when it started before this activity (a wait over several polls).
 
         Raising in the body gives `failed_error` and re-raises; a body that never calls
         `finish` also ends as `failed_error`, since silence is not a pass.
@@ -173,7 +173,7 @@ class StepReporter:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.unlink(missing_ok=True)  # a fresh attempt never appends to an old file
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
-        started = _now()
+        started = started_at or _now()
         ctx.step_id = await self._create_step(run_id, stage_id, kind, attempt, harness, model, started, name=name)
         try:
             with bind_run(run_id, ctx.step_id):
@@ -188,6 +188,10 @@ class StepReporter:
                     await self._finalize(ctx, started)
         finally:
             ctx.close_log()
+
+    async def open_step(self, run_id: str, stage_id: str, kind: StepKind, attempt: int, started_at: datetime) -> None:
+        """Show a step running before the activity that ends it (a wait's first poll); `step(...)` takes it over."""
+        await self._create_step(run_id, stage_id, kind, attempt, None, None, started_at)
 
     async def _finalize(self, ctx: StepContext, started: datetime) -> None:
         if ctx.result is None:

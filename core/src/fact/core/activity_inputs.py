@@ -7,7 +7,6 @@ Re-exported by `fact.core.activity_contract`, which names the activities and dec
 from datetime import datetime
 from typing import Any, Literal
 
-from fact.core.classification import Classification
 from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import (
@@ -99,22 +98,6 @@ class PushBranchInput(_Input):
     attempt: int = 1  # of stage `push`: a CI fix or a review round pushes again as the next attempt
 
 
-class OpenChangeSetInput(_Input):
-    run_id: str
-    task: Task
-    handle: WorkspaceHandle  # only its repository names: the PR reads the pushed branch from GitHub
-    branch: str  # the branch `push_branch` pushed
-    title: str  # PR title, written by the last agent session
-    summary: str  # top of the PR description, written by the last agent session
-    check_results: list[CheckResult] = Field(default_factory=list)
-    criteria: list[CriterionResult] = Field(default_factory=list)  # from the review; empty: the task's plain list
-    assumptions: list[str] = Field(default_factory=list)  # the agent sessions' `assumptions`, for the PR description
-    spec_ambiguous: bool = False  # an agent session found the spec ambiguous
-    classification: Classification | None = None  # once classified: the PR description's `## Review` section
-    run_url: str = ""
-    attempt: int = 1  # of stage `open_pr`: a CI fix pushes and updates the PR again as the next attempt
-
-
 class MarkTaskDoneInput(_Input):
     run_id: str
     task: Task
@@ -125,15 +108,6 @@ class MarkTaskDoneInput(_Input):
 class PostCostCommentInput(_Input):
     run_id: str
     prs: list[PRRef]  # each gets the run's cost comment, created or updated in place
-
-
-class WaitForCIInput(_Input):
-    run_id: str
-    stage_id: str
-    attempt: int
-    pr: PRRef  # CI is read for `pr.head_sha`, the branch's head `open_change_set` read after the push
-    timeout_s: float = 3600.0  # give up waiting for checks still running after this long
-    no_checks_grace_s: float = 300.0  # no check or status at all after this long: the repository has no CI
 
 
 class MergeChangeSetInput(_Input):
@@ -259,13 +233,3 @@ class ClassifySignalsInput(_Input):
     project: str  # the project whose `.fact/project.yaml` (in its registered checkout) holds the globs and source
     task_key: str
     handle: WorkspaceHandle
-
-
-class LabelChangeSetInput(_Input):
-    """Label each PR with its classification and re-render its description, `## Review` included."""
-
-    run_id: str
-    change_set: OpenChangeSetInput  # with `classification` set
-    prs: list[PRRef]
-    stage_id: str = "label_prs"
-    attempt: int = 1

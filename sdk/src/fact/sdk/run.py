@@ -22,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
         PREPARE_WORKSPACE,
         TEARDOWN_WORKSPACE,
         CheckResult,
+        CriterionResult,
         OpenChangeSetInput,
         PostCostCommentInput,
         RecordOutputInput,
@@ -66,6 +67,8 @@ class Run:
         self.check_results: list[CheckResult] = []  # from the last checks round, for the PR description
         self.pr_title: str | None = None  # from the last agent session whose structured answer had a `title`
         self.pr_summary: str | None = None  # likewise, `summary`
+        self.pr_fallback: str | None = None  # the first such session's step summary, without a `summary` answer
+        self.criteria: list[CriterionResult] = []  # the review's verdict per criterion, for the PR description
         self.assumptions: list[str] = []  # every passed agent session's `assumptions`, for the PR description
         self.spec_ambiguous = False  # an agent session found the spec ambiguous
         self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed

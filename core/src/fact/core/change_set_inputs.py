@@ -1,0 +1,83 @@
+"""
+The inputs and results of the change set's activities: describe, open, label and the polls of the wait for CI.
+
+Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
+"""
+
+from datetime import datetime
+
+from fact.core.activity_inputs import CheckResult, CriterionResult
+from fact.core.classification import Classification
+from fact.core.types import PRRef, RepoCheckout, StepResult, Task, WorkspaceHandle
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Input(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class PRDescription(_Input):
+    """A PR's title and body, as the `describe` slot wrote them; the framework adds its footer to the body."""
+
+    title: str
+    body: str
+
+
+class DescribeChangeSetInput(_Input):
+    """What the default PR description is filled from: the run's data and what its agents answered."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    home_repo: str | None = None  # full name in `handle.repos` holding `.fact/templates/`; None: the first
+    repo: RepoCheckout  # the repository the PR is opened in
+    task: Task
+    title: str
+    summary: str
+    check_results: list[CheckResult] = Field(default_factory=list)
+    criteria: list[CriterionResult] = Field(default_factory=list)  # from the review; empty: the task's plain list
+    assumptions: list[str] = Field(default_factory=list)  # the agent sessions' `assumptions`
+    spec_ambiguous: bool = False  # an agent session found the spec ambiguous
+
+
+class OpenChangeSetInput(_Input):
+    run_id: str
+    task: Task
+    handle: WorkspaceHandle  # only its repository names: the PR reads the pushed branch from GitHub
+    branch: str  # the branch `push_branch` pushed
+    title: str  # from the `describe` slot
+    body: str  # from the `describe` slot; the framework adds `## Review` (once classified) and its footer
+    classification: Classification | None = None  # once classified: the PR description's `## Review` section
+    run_url: str = ""
+    attempt: int = 1  # of stage `open_pr`: a CI fix pushes and updates the PR again as the next attempt
+
+
+class LabelChangeSetInput(_Input):
+    """Label each PR with its classification and re-render its description, `## Review` included."""
+
+    run_id: str
+    change_set: OpenChangeSetInput  # with `classification` set
+    prs: list[PRRef]
+    stage_id: str = "label_prs"
+    attempt: int = 1
+
+
+class WaitForCIInput(_Input):
+    """One poll of the wait for CI on a PR's head; the workflow sleeps on a timer between polls."""
+
+    run_id: str
+    stage_id: str
+    attempt: int
+    pr: PRRef  # CI is read for `pr.head_sha`, the branch's head `open_change_set` read after the push
+    started_at: datetime  # workflow time the wait started: the step's start
+    poll: int = 1  # this poll's number in the wait; the first opens the step
+    waited_s: float = 0.0  # since `started_at`, in workflow time
+    done_before: bool = False  # every check was complete at the previous poll
+    timeout_s: float = 3600.0  # give up waiting for checks still running after this long
+    no_checks_grace_s: float = 300.0  # no check or status at all after this long: the repository has no CI
+
+
+class CIPoll(_Input):
+    """What one poll saw: the step's result once the wait is over, else whether every check was complete."""
+
+    result: StepResult | None = None
+    done: bool = False

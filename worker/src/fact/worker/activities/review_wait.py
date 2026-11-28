@@ -1,69 +1,70 @@
 """
-`wait_for_review`: wait until something happens on one of a run's open PRs, and say what, for each PR it happened on.
+`wait_for_review`: one round of polls over a run's open PRs, saying what happened on each PR something happened on.
 
-Every `poll_interval_s` it reads each PR and its reviews; once a round finds an event (`fact.worker.reviews.review_event`:
+Each attempt is one round: it reads each PR and its reviews and returns its events (`fact.worker.reviews.review_event`:
 merged, closed, approved on its head, or a review requesting changes the run has not handled, submitted since
-`reviews_since`), it returns that round's
-events, at most one per PR. Only maintainers' reviews count (`fact.worker.reviews.Maintainers`, looked up once per
-login and activity call); each review or comment by anyone else since `reviews_since` gets one fixed reply
-(`fact.worker.outsiders`) and is otherwise ignored. The workflow gives it what is left of the run's 30 days. A transient
-GitHub error reading the PR only skips a poll; a permanent one (bad credentials, PR or App not found) fails the activity
-without a retry. A permission lookup that fails (other than with a 404, which means not a maintainer) fails the
-activity, which Temporal retries: the author is never counted by default. The workflow records the wait as a gate-like
-step: this activity reports no step.
+`reviews_since`), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
+and Temporal retries it after `REVIEW_POLL` (60 s, `POLL_RETRY`) until the run's 30 days are spent: the wait between
+rounds is the server's retry timer, so no activity is held for the wait and the run's history does not grow per poll. Only maintainers'
+reviews count (`fact.worker.reviews.Maintainers`, looked up once per login and run in this process); each review or
+comment by anyone else since `reviews_since` gets one fixed reply (`fact.worker.outsiders`) and is otherwise ignored.
+A transient GitHub error reading a PR only skips it this round; a permanent one (bad credentials, PR or App not found)
+fails the activity without a retry. A permission lookup that fails (other than with a 404, which means not a
+maintainer) fails the activity, which Temporal retries: the author is never counted by default. The workflow records
+the wait as a gate-like step: this activity reports no step. Unchanged PRs are read with their ETag across rounds
+(`fact.worker.poll_cache`).
 """
 
-import asyncio
 from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import WAIT_FOR_REVIEW, ReviewEvent, WaitForReviewInput
+from fact.core.activity_contract import NOTHING_YET, WAIT_FOR_REVIEW, ReviewEvent, WaitForReviewInput
 from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
 from fact.worker.outsiders import candidates, reply_once
+from fact.worker.poll_cache import PollCache
 from fact.worker.reviews import Maintainers, paged, pr_reviews, review_event
 from temporalio import activity
-from temporalio.exceptions import ApplicationError
+from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
 
 log = get_logger(__name__)
 
-POLL_INTERVAL_S = 60.0
 PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, PR or App not found, bad request
 UNAUTHORIZED = 401
+NOTHING_YET_MESSAGE = "nothing happened on the PRs yet: polling again"
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 
 
 class ReviewWaitActivities:
     """Control zone: reads PRs and their reviews with the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None, poll_interval_s: float = POLL_INTERVAL_S) -> None:
+    def __init__(self, github: GitHubApp | None) -> None:
         self._github = github
-        self._poll_s = poll_interval_s
+        self._maintainers: PollCache[tuple[str, str], Maintainers] = PollCache(lambda key: Maintainers(key[1]))
+        self._etags: PollCache[str, ETagCache] = PollCache(lambda _: ETagCache())  # by run
 
     @activity.defn(name=WAIT_FOR_REVIEW)
     async def wait_for_review(self, spec: WaitForReviewInput) -> list[ReviewEvent]:
-        """Return the first round's events on `spec.prs`, in their order, once a round finds one."""
+        """Return this round's events on `spec.prs`, in their order; `NOTHING_YET` while nothing happened."""
         github = self._github
         if github is None:
             raise ApplicationError(NO_APP, non_retryable=True)
         handled = frozenset(spec.handled_reviews)
-        lookups = {repo: Maintainers(repo) for repo in dict.fromkeys(pr.repo for pr in spec.prs)}  # one per call
-        etags = ETagCache()  # an unchanged PR costs no rate limit
+        etags = self._etags.get(spec.run_id)
         with bind_run(spec.run_id):
-            while True:
-                events = [
-                    e
-                    for pr in spec.prs
-                    if (e := await self._poll(github, pr, handled, spec.reviews_since, lookups[pr.repo], etags=etags))
-                    is not None
-                ]
-                if events:
-                    for event in events:
-                        log.info("review_event", pr=event.pr.url, kind=event.kind, review=event.review_id)
-                    return events
-                await asyncio.sleep(self._poll_s)
+            events = []
+            for pr in spec.prs:
+                lookup = self._maintainers.get((spec.run_id, pr.repo))
+                if (
+                    event := await self._poll(github, pr, handled, spec.reviews_since, lookup, etags=etags)
+                ) is not None:
+                    log.info("review_event", pr=event.pr.url, kind=event.kind, review=event.review_id)
+                    events.append(event)
+        if not events:
+            raise ApplicationError(NOTHING_YET_MESSAGE, type=NOTHING_YET, category=ApplicationErrorCategory.BENIGN)
+        return events
 
     @staticmethod
     async def _poll(  # noqa: PLR0913 - the PR, what the run handled, and the call's lookups and ETags

@@ -13,7 +13,7 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.activity_contract import ReviewEvent, WaitForReviewInput
+from fact.core.activity_contract import NOTHING_YET, ReviewEvent, WaitForReviewInput
 from fact.core.github import GitHubApp
 from fact.core.types import PRRef
 from fact.worker.activities.review_wait import ReviewWaitActivities
@@ -27,6 +27,7 @@ OPEN = {"state": "open", "merged": False, "head": {"sha": HEAD}}
 MERGED = {"state": "closed", "merged": True, "head": {"sha": HEAD}}
 CLOSED = {"state": "closed", "merged": False, "head": {"sha": HEAD}}
 MAINTAINERS = {"octo": "write", "carol": "admin"}
+MAX_ROUNDS = 10
 
 
 def _review(
@@ -128,10 +129,17 @@ async def _wait(
     handled: tuple[int, ...] = (),
     since: datetime | None = None,
 ) -> list[ReviewEvent]:
+    """Run rounds as Temporal's retries do, one activity attempt each, until one finds an event."""
     github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
-    activities = ReviewWaitActivities(github, poll_interval_s=0)
+    activities = ReviewWaitActivities(github)
     spec = WaitForReviewInput(run_id="r", prs=prs, handled_reviews=list(handled), reviews_since=since)
-    return await ActivityEnvironment().run(activities.wait_for_review, spec)
+    for _ in range(MAX_ROUNDS):
+        try:
+            return await ActivityEnvironment().run(activities.wait_for_review, spec)
+        except ApplicationError as exc:
+            if exc.type != NOTHING_YET or exc.non_retryable:  # Temporal polls again after `REVIEW_POLL`
+                raise
+    raise AssertionError(MAX_ROUNDS)
 
 
 def _kinds(events: list[ReviewEvent]) -> list[tuple[int, str]]:
@@ -219,7 +227,7 @@ async def test_each_outsider_action_gets_one_reply_across_polls_and_retries(priv
     }
     fake = FakeGitHub(polls={7: [OPEN, OPEN, CLOSED]}, reviews={7: reviews}, comments=comments)
     assert _kinds(await _wait(fake, private_key, [_pr(7)], (2,))) == [(7, "closed")]
-    assert sorted(fake.lookups) == ["eve", "mallory", "octo"]  # each login once per activity call, not per poll
+    assert sorted(fake.lookups) == ["eve", "mallory", "octo"]  # each login once per run, not per round
     fake.polls[7] = [OPEN, CLOSED]
     await _wait(fake, private_key, [_pr(7)], (2,))  # the activity retried, or the worker restarted
 

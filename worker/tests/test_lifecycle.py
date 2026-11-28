@@ -31,7 +31,7 @@ async def _run(fakes: FakeActivities, workflow_cls: type, workflow_id: str) -> R
 
 
 async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeeping() -> None:
-    fakes = FakeActivities(implement_script=[ApplicationError("the harness broke", non_retryable=True)])
+    fakes = FakeActivities(ci_failures=1, implement_script=[ApplicationError("the harness broke", non_retryable=True)])
 
     with pytest.raises(WorkflowFailureError):
         await _run(fakes, OpensThenFails, "run-fails")
