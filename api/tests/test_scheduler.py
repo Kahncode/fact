@@ -11,10 +11,11 @@ from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS
 from fact.core.scheduler import ReadyTasks
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.usage_gate import GateState, GateWindow, UsageCheck
-from fastapi import FastAPI
+from fact.core.version import VERSION
+from fastapi import FastAPI, status
 from httpx import AsyncClient
 from scheduler_env import add_run, write_config
-from task_repo import PROJECT
+from task_repo import PROJECT, PROJECT_YAML, write
 
 PREVIEW = "/api/v1/scheduler/preview"
 FAILED = {"status": "finished", "outcome": "failed", "ended_at": "2026-11-26T00:00:00Z"}
@@ -97,6 +98,19 @@ async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient
     preview = (await client.get(PREVIEW)).json()
     assert preview["usage"]["windows"][0]["reserve"] == 0.1  # noqa: PLR2004
     assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("usage", "five_hour 93%")] * 3
+
+
+async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
+    client: AsyncClient, checkout: Path
+) -> None:
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.1"', 'fact: "~0.0"')})
+
+    preview = (await client.get(PREVIEW)).json()
+    assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
+    assert f"this is fact {VERSION}" in preview["tasks"][0]["detail"]
+    refused = await client.post("/api/v1/runs/start", json={"task_key": "task:M2-01"})
+    assert refused.status_code == status.HTTP_409_CONFLICT
+    assert "declares fact '~0.0'" in refused.json()["detail"]
 
 
 async def test_active_runs(client: AsyncClient) -> None:

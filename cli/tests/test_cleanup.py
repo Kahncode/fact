@@ -65,7 +65,7 @@ def _factory(settings: Settings, source: Path) -> list[Generation]:
     for n, sha in enumerate(shas, start=1):
         _git("worktree", "add", "--detach", str(settings.pinned_dir / "factory" / sha), sha, cwd=source)
         (settings.pinned_dir / "projects" / "fact" / HOMES[n] / ".git").mkdir(parents=True)
-        generation = Generation(f"{n}-{sha[:12]}", sha, {"fact": HOMES[n]})
+        generation = Generation(f"{n}-{sha[:12]}", sha, {"fact": HOMES[n]}, {"fact": HOMES[n]})
         generations.write(directory, generation)
         found.append(generation)
     (settings.pinned_dir / "current").write_text(f"{shas[-1]}\n", encoding="utf-8")

@@ -3,7 +3,8 @@ Worker generations: a factory pin with each project's home SHA, served by one wo
 
 A generation's record is `<data_dir>/run/generations/<id>.json`. `fact dev` creates it, with the factory SHA, when it
 starts a pin's worker for the first time; that worker (`python -m fact.worker --generation <id>`) records each
-project's home SHA once it has loaded it, so the generation loads the same SHAs at every later start. Ids are
+project's home SHA and config version (the git tree hash of its `.fact/`) once it has loaded it, so the generation
+loads the same SHAs at every later start, and its build ids (`<factory SHA[:12]>+<config version>`) are known. Ids are
 `<n>-<factory SHA[:12]>`, `n` counting up, so the newest generation is the one with the greatest `n`: only it makes
 its versions current (`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs). A new record comes with
 `<id>.starting`, which its worker removes once through its start: a newest generation whose worker exits while it is
@@ -20,7 +21,7 @@ from fact.core.activity_contract import workflow_queue
 GENERATIONS_SUBDIR = Path("run") / "generations"
 STARTING_SUFFIX = ".starting"  # `<id>.starting`: recorded, its worker not through its start yet
 WORKER_PREFIX = "worker-"  # the worker process of generation <id> is recorded as `worker-<id>`
-SHORT_SHA = 12  # the factory part of a version id; the home SHA stays whole
+SHORT_SHA = 12  # the factory part of a version id; the config version stays whole
 _ID = re.compile(r"^(\d+)-([0-9a-f]{12}|unknown)$")
 
 
@@ -28,9 +29,14 @@ class GenerationError(RuntimeError):
     """A generation record is missing, unreadable or its id is invalid."""
 
 
-def version_id(factory_sha: str, home_sha: str) -> str:
-    """Return `<factory SHA, 12 chars>+<home SHA>`: the build id of a project's worker deployment version."""
-    return f"{factory_sha[:SHORT_SHA]}+{home_sha}"
+def version_id(factory_sha: str, config_version: str) -> str:
+    """
+    Return `<factory SHA, 12 chars>+<config version>`: the build id of a project's worker deployment version.
+
+    The config version is the git tree hash of the home's `.fact/`, so two home SHAs with the same `.fact/` share it;
+    the factory SHA routes, since fact has no tags before 1.0.
+    """
+    return f"{factory_sha[:SHORT_SHA]}+{config_version}"
 
 
 @dataclass(frozen=True)
@@ -38,14 +44,20 @@ class Generation:
     id: str
     factory: str  # the factory SHA (`pinned/factory/<sha>`)
     projects: dict[str, str] = field(default_factory=dict)  # project name to home SHA, as its worker loaded it
+    configs: dict[str, str] = field(default_factory=dict)  # project name to its config version at that home SHA
 
     @property
     def number(self) -> int:
         return _number(self.id)
 
+    def build_id(self, project: str) -> str | None:
+        """Return the build id of the project's version, or None when its config version is not recorded."""
+        config = self.configs.get(project)
+        return None if config is None else version_id(self.factory, config)
+
     def versions(self) -> list[tuple[str, str]]:
         """Return the (deployment, build id) of each recorded project's version."""
-        return [(workflow_queue(p), version_id(self.factory, sha)) for p, sha in sorted(self.projects.items())]
+        return [(workflow_queue(p), build) for p in sorted(self.projects) if (build := self.build_id(p)) is not None]
 
 
 def worker_name(generation: Generation) -> str:
@@ -74,7 +86,12 @@ def read(directory: Path, generation_id: str) -> Generation:
     path = _path(directory, generation_id)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        generation = Generation(id=generation_id, factory=data["factory"], projects=dict(data.get("projects", {})))
+        generation = Generation(
+            id=generation_id,
+            factory=data["factory"],
+            projects=dict(data.get("projects", {})),
+            configs=dict(data.get("configs", {})),
+        )
     except (OSError, ValueError, TypeError, KeyError) as exc:
         msg = f"cannot read generation {generation_id} at {path}: {exc}"
         raise GenerationError(msg) from exc

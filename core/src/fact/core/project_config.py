@@ -7,7 +7,8 @@ import yaml
 from fact.core.experiments import ExperimentConfig
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.types import RoutingConfig
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from fact.core.version import VERSION, in_range, parse_range
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 FACT_DIR = ".fact"
 PROJECT_FILE = "project.yaml"
@@ -104,6 +105,7 @@ class RunnerPoolConfig(_Model):
 
 class ProjectConfig(_Model):
     name: str
+    fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
     task_source: TaskSourceConfig = TaskSourceConfig()
     runner_pool: RunnerPoolConfig = RunnerPoolConfig()
@@ -117,6 +119,21 @@ class ProjectConfig(_Model):
     routing: RoutingConfig = RoutingConfig()  # harness and model per agent step
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
+
+    @field_validator("fact")
+    @classmethod
+    def _valid_range(cls, value: str) -> str:
+        parse_range(value)
+        return value
+
+
+def incompatible(config: ProjectConfig, version: str = VERSION) -> str:
+    """Why this fact cannot run the project: its `fact` range excludes `version`; "" when it includes it."""
+    if in_range(config.fact, version):
+        return ""
+    return (
+        f"project {config.name} declares fact {config.fact!r} in {FACT_DIR}/{PROJECT_FILE}, but this is fact {version}"
+    )
 
 
 class RepoConfig(_Model):

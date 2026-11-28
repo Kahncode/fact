@@ -5,8 +5,10 @@ The projects a worker serves: every registered project at its head, or a worker 
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
 by the newest generation; an older one skips it, since it never had it. Only the newest generation makes its versions
 current, so an older one started again (after a reboot, say) serves its pinned runs and takes no new ones.
-A project version that fails to load (its workflows, its config or its sandbox images) is refused: logged, skipped and,
-once the worker reaches the API, reported in an `error` notification; every other project keeps running.
+A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, or its
+sandbox images) is refused: logged, skipped and, once the worker reaches the API, reported in an `error`
+notification; every other project keeps running. The API holds an incompatible project's tasks itself
+(`fact.core.project_config.incompatible`).
 """
 
 import hashlib
@@ -120,10 +122,18 @@ async def serve(settings: Settings, runner: LocalRunner, generation_id: str | No
 
 
 def _record(directory: Path, generation: Generation, projects: list[ProjectWorkflows]) -> None:
-    """Record the home SHA of each project loaded for the first time, so every later start loads the same one."""
+    """
+    Record the home SHA of each project loaded for the first time, so every later start loads the same one.
+
+    With it goes its config version, which makes the version's build id (`Generation.versions`).
+    """
     added = {p.project: p.home_sha for p in projects if p.project not in generation.projects}
-    if added:
-        generations.write(directory, replace(generation, projects={**generation.projects, **added}))
+    configs = {p.project: p.config_version for p in projects if generation.configs.get(p.project) != p.config_version}
+    if added or configs:
+        projects_now = {**generation.projects, **added}
+        generations.write(
+            directory, replace(generation, projects=projects_now, configs={**generation.configs, **configs})
+        )
 
 
 async def make_current(client: Client, served: Served) -> None:

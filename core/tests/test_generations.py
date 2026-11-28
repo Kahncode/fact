@@ -9,7 +9,7 @@ from fact.core.generations import Generation, GenerationError
 
 def test_each_generation_is_newer_than_the_last_and_keeps_its_projects(tmp_path: Path) -> None:
     first = generations.create(tmp_path, "a" * 40)
-    generations.write(tmp_path, Generation(first.id, first.factory, {"acme": "c" * 40}))
+    generations.write(tmp_path, Generation(first.id, first.factory, {"acme": "c" * 40}, {"acme": "d" * 40}))
     for _ in range(9):
         generations.create(tmp_path, "b" * 40)
     (tmp_path / "notes.json").write_text("{}", encoding="utf-8")  # not a generation: skipped
@@ -18,8 +18,8 @@ def test_each_generation_is_newer_than_the_last_and_keeps_its_projects(tmp_path:
     found = generations.all_generations(tmp_path)
 
     assert [g.number for g in found] == list(range(1, 11))  # numeric order: 10 is after 9
-    assert found[0] == Generation("1-aaaaaaaaaaaa", "a" * 40, {"acme": "c" * 40})
-    assert found[0].versions() == [("wf-acme", f"{'a' * 12}+{'c' * 40}")]
+    assert found[0] == Generation("1-aaaaaaaaaaaa", "a" * 40, {"acme": "c" * 40}, {"acme": "d" * 40})
+    assert found[0].versions() == [("wf-acme", f"{'a' * 12}+{'d' * 40}")]  # the build id: factory + config version
     assert generations.newest(tmp_path) == found[-1]
 
 

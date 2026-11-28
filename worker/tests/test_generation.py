@@ -88,7 +88,9 @@ async def test_the_newest_generation_records_the_heads_it_loads(
 
     assert served.current
     assert [p.home_sha for p in served.projects] == [head]
-    assert generations.read(_dir(one_project), created.id).projects == {project: head}
+    recorded = generations.read(_dir(one_project), created.id)
+    assert recorded.projects == {project: head}
+    assert recorded.configs == {project: served.projects[0].config_version}  # with the home SHA, its build id
 
 
 async def test_an_older_generation_loads_its_recorded_sha_and_is_never_current(

@@ -73,8 +73,8 @@ def _tick(manager: Generations, clock: Clock) -> Changes | None:
 
 
 def _record_home(settings: Settings, generation: Generation, home: str = HOME) -> Generation:
-    """Record a home SHA, as the generation's worker does at its first start."""
-    recorded = Generation(generation.id, generation.factory, {"acme": home})
+    """Record a home SHA and its config version (here the same text), as the generation's worker does at its first start."""
+    recorded = Generation(generation.id, generation.factory, {"acme": home}, {"acme": home})
     generations.write(generations.generations_dir(settings.data_dir), recorded)
     return recorded
 

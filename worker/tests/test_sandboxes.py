@@ -39,6 +39,7 @@ class Plain(FactWorkflow):
         return None
 """
 CONFIG = """name: p
+fact: "~0.1"
 repositories: [{full_name: acme/home, role: app}]
 workflows: {default: boxed}
 runner_pool: {kind: docker, default_sandbox: base}

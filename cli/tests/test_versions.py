@@ -21,8 +21,9 @@ from typer.testing import CliRunner
 
 OLD, NEW, STRAY = "a" * 40, "b" * 40, "c" * 40
 HOME = "d" * 40
-OLD_GEN = Generation(id=f"1-{OLD[:12]}", factory=OLD, projects={"fact": HOME})
-NEW_GEN = Generation(id=f"2-{NEW[:12]}", factory=NEW, projects={"fact": HOME})
+CONFIG = "e" * 40  # the git tree hash of its `.fact/`: the build id part
+OLD_GEN = Generation(id=f"1-{OLD[:12]}", factory=OLD, projects={"fact": HOME}, configs={"fact": CONFIG})
+NEW_GEN = Generation(id=f"2-{NEW[:12]}", factory=NEW, projects={"fact": HOME}, configs={"fact": CONFIG})
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -64,7 +65,7 @@ async def test_versions_shows_the_current_and_the_draining_generation_and_an_upg
 ) -> None:
     _pins(settings)
     _generations(settings)
-    old_version = f"{OLD[:12]}+{HOME}"
+    old_version = f"{OLD[:12]}+{CONFIG}"
 
     async def drainage(versions: Sequence[tuple[str, str]]) -> dict[tuple[str, str], str]:
         return {v: "draining" if v[1] == old_version else "current" for v in versions}

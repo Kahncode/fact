@@ -124,25 +124,36 @@ def project_runner(
     return local
 
 
+def _control_activities(
+    settings: Settings, http: httpx.AsyncClient, project: ProjectWorkflows | None
+) -> ControlActivities:
+    """Return the control activities of a project version: its runs record its home SHA and config version."""
+    if project is None:
+        return ControlActivities(settings.api_url, http)
+    return ControlActivities(settings.api_url, http, home_sha=project.home_sha, config_version=project.config_version)
+
+
 def factory_activities(
     settings: Settings,
     http: httpx.AsyncClient,
     runner: Runner,
     github: GitHubApp | None,
-    default_sandbox: str | None = None,
+    project: ProjectWorkflows | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
 
-    `default_sandbox` is that version's `runner_pool.default_sandbox`, for a workflow naming no sandbox.
+    `project` is that version: its `runner_pool.default_sandbox` serves a workflow naming no sandbox, and its home SHA
+    and config version are recorded with each run it starts.
     """
+    default_sandbox = project.runner_pool.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
     workspace = WorkspaceActivities(runner, reporter, default_sandbox)
     token = settings.claude_code_oauth_token
     harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
     agent = AgentActivities({harness.name: harness}, reporter, runner)
     change_set = ChangeSetActivities(github, reporter)
-    control = ControlActivities(settings.api_url, http)
+    control = _control_activities(settings, http, project)
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github)
     return [
@@ -203,7 +214,7 @@ async def run(generation: str | None = None) -> None:
         workers: list[Worker] = []
         for p in projects:
             project_run = project_runner(settings, p, runner, github)
-            activities = factory_activities(settings, http, project_run, github, p.runner_pool.default_sandbox)
+            activities = factory_activities(settings, http, project_run, github, p)
             workers += _project_workers(client, p, activities, project_run)
         for worker in workers:
             await stack.enter_async_context(worker)

@@ -1,0 +1,162 @@
+"""
+The SDK API snapshot (`sdk/api-snapshot.json`): what fact promises projects, and the version check against it.
+
+The snapshot holds fact's version and what a project's `.fact/` depends on: every public `fact.sdk` name (`__all__`)
+with its signature and, for a class, its public members' signatures; and the JSON schema of `.fact/project.yaml`
+(its prose descriptions left out). The step protocol joins it once project `Script` steps are built.
+
+`check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
+the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
+changed, a field made required) that moved only the patch, where before 1.0 it needs the minor. Once the version moved
+far enough, regenerate the snapshot: `uv run python scripts/sdk_snapshot.py`, which refuses to write it otherwise.
+"""
+
+import annotationlib
+import inspect
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from fact.core import schema_diff
+from fact.core.project_config import ProjectConfig
+from fact.core.version import VERSION, Bump, breaking_bump, bump
+
+SNAPSHOT_PATH = Path(__file__).resolve().parents[3] / "api-snapshot.json"
+REGENERATE_COMMAND = "uv run python scripts/sdk_snapshot.py"
+VERSION_KEY = "version"
+_RANK: dict[Bump, int] = {"patch": 0, "minor": 1, "major": 2}
+_PROSE = frozenset({"description", "title"})
+
+type Json = Any
+
+
+class _Annotation(str):
+    """An annotation's source text, shown without quotes in a signature."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return str(self)
+
+
+def _signature(obj: Callable[..., object]) -> str:
+    signature = inspect.signature(obj, annotation_format=annotationlib.Format.STRING)
+    empty = inspect.Parameter.empty
+    parameters = [
+        p.replace(annotation=_Annotation(p.annotation)) if p.annotation is not empty else p
+        for p in signature.parameters.values()
+    ]
+    ret = signature.return_annotation
+    return str(
+        signature.replace(parameters=parameters, return_annotation=_Annotation(ret) if ret is not empty else ret)
+    )
+
+
+def _member(owner: type, name: str, cls: type) -> str:
+    raw = vars(owner)[name]
+    if isinstance(raw, property):
+        ret = annotationlib.get_annotations(raw.fget, format=annotationlib.Format.STRING).get("return", "")
+        return f"property -> {ret}" if ret else "property"
+    if isinstance(raw, (classmethod, staticmethod)):
+        return f"{type(raw).__name__} {_signature(getattr(cls, name))}"
+    if inspect.isfunction(raw):
+        prefix = "async def" if inspect.iscoroutinefunction(raw) else "def"
+        return f"{prefix} {_signature(raw)}"
+    annotation = annotationlib.get_annotations(owner, format=annotationlib.Format.STRING).get(name)
+    return f"attribute: {annotation}" if annotation else f"attribute: {type(raw).__name__}"
+
+
+def _describe_class(cls: type) -> dict[str, Json]:
+    members: dict[str, str] = {}
+    for name in sorted(dir(cls)):
+        if name.startswith("_"):
+            continue
+        owner = next(c for c in cls.__mro__ if name in vars(c))
+        if owner is not object:
+            members[name] = _member(owner, name, cls)
+    return {"kind": "class", "signature": _signature(cls), "members": members}
+
+
+def sdk_api() -> dict[str, Json]:
+    """Every public `fact.sdk` name with its signature, and a class's public members."""
+    import fact.sdk  # noqa: PLC0415 - the package whose API this is, imported when asked
+
+    described: dict[str, Json] = {}
+    for name in sorted(fact.sdk.__all__):
+        obj = getattr(fact.sdk, name)
+        described[name] = (
+            _describe_class(obj) if inspect.isclass(obj) else {"kind": "function", "signature": _signature(obj)}
+        )
+    return described
+
+
+def _without_prose(node: Json, *, in_properties: bool = False) -> Json:
+    """Drop the schema's descriptions and titles (docstrings, not contract); a field named so stays."""
+    if isinstance(node, dict):
+        return {
+            k: _without_prose(v, in_properties=k == "properties" and not in_properties)
+            for k, v in node.items()
+            if in_properties or k not in _PROSE or not isinstance(v, str)
+        }
+    if isinstance(node, list):
+        return [_without_prose(item) for item in node]
+    return node
+
+
+def live_snapshot(version: str = VERSION) -> dict[str, Json]:
+    return {
+        VERSION_KEY: version,
+        "sdk": sdk_api(),
+        "project_yaml": _without_prose(ProjectConfig.model_json_schema()),
+    }
+
+
+def dump(snapshot: dict[str, Json]) -> str:
+    """Render with sorted keys and LF endings, so diffs stay small and output is stable."""
+    return json.dumps(snapshot, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def write_snapshot(snapshot: dict[str, Json], path: Path = SNAPSHOT_PATH) -> None:
+    path.write_bytes(dump(snapshot).encode("utf-8"))
+
+
+def read_snapshot(path: Path = SNAPSHOT_PATH) -> dict[str, Json]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _content(snapshot: dict[str, Json]) -> dict[str, Json]:
+    return {k: v for k, v in snapshot.items() if k != VERSION_KEY}
+
+
+def refusal(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
+    """
+    Why the live version cannot follow the published snapshot; [] when it may (then regenerate if they differ).
+
+    Any change needs the version moved forward; a breaking one needs `breaking_bump` (the minor before 1.0).
+    """
+    old, new = published[VERSION_KEY], live[VERSION_KEY]
+    moved = bump(old, new)
+    if new != old and moved is None:
+        return [f"fact's version went back from {old} to {new}"]
+    differences = schema_diff.compare(_content(published), _content(live))
+    if not differences:
+        return []
+    needed: Bump = breaking_bump(old) if differences.breaking else "patch"
+    changes = [f"  - {item}" for item in differences.breaking + differences.added]
+    if moved is None:
+        head = f"the SDK API changed but fact's version is still {old}: move the {needed} in the root pyproject.toml"
+        return [head, *changes]
+    if _RANK[moved] < _RANK[needed]:
+        head = f"a breaking SDK API change needs a {needed} bump from {old}, but {new} moves only the {moved}"
+        return [head, *[f"  - {item}" for item in differences.breaking]]
+    return []
+
+
+def check(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
+    """List what is wrong with the committed snapshot against the live one; [] when it matches."""
+    if problems := refusal(published, live):
+        return problems
+    if published != live:
+        return [f"the SDK API snapshot is not at fact {live[VERSION_KEY]}: run `{REGENERATE_COMMAND}`"]
+    return []

@@ -6,6 +6,9 @@ out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already
 `.fact/workflows/*.py` under module names unique to the project and SHA. The modules are found by a meta path finder,
 so the workflow sandbox can import them again by name. When the version's `runner_pool` is `docker`, build the sandbox
 images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken workflow.
+A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
+workflows are imported. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
+`.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`.
 """
 
 import importlib
@@ -29,7 +32,9 @@ from fact.core.project_config import (
     PROJECT_FILE,
     SANDBOX_NAME,
     ConfigError,
+    ProjectConfig,
     RunnerPoolConfig,
+    incompatible,
     load_project_config,
 )
 from fact.core.settings import REPO_ROOT
@@ -45,6 +50,7 @@ WORKFLOWS_SUBDIR = Path(".fact") / "workflows"
 UNKNOWN_FACTORY = "unknown"  # the factory is not a git checkout
 _PROJECT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_TREE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")  # SHA-1, or SHA-256 in a repository using it
 # Imported outside the sandbox and shared with it: the SDK (and the core types it uses), pydantic, rich (logging).
 SANDBOX_PASSTHROUGH = ("fact", "pydantic", "pydantic_core", "rich")
 
@@ -60,16 +66,21 @@ class WorkflowLoadError(Exception):
         self.sandbox = sandbox  # the sandbox whose folder or build failed, if that is why
 
 
+class IncompatibleProjectError(WorkflowLoadError):
+    """The version's `.fact/project.yaml` declares a `fact` range that excludes this fact version."""
+
+
 @dataclass(frozen=True)
 class ProjectWorkflows:
     project: str
     home: str  # owner/repo
     home_sha: str
     checkout: Path
-    version: str  # `<factory SHA>+<home SHA>`: the worker deployment build id
+    version: str  # `<factory SHA[:12]>+<config version>`: the worker deployment build id
     workflows: tuple[type[FactWorkflow], ...]
     runner_pool: RunnerPoolConfig = field(default_factory=RunnerPoolConfig)  # from the version's `.fact/project.yaml`
     sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (`docker` pool)
+    config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
 
     @property
     def task_queue(self) -> str:
@@ -78,12 +89,6 @@ class ProjectWorkflows:
     @property
     def deployment_name(self) -> str:
         return self.task_queue
-
-
-def home_sha_of(version: str) -> str | None:
-    """Return the home SHA part of a version id, or None if `version` is not one."""
-    _, plus, home = version.partition("+")
-    return home if plus and home else None
 
 
 def sandbox_runner() -> SandboxedWorkflowRunner:
@@ -220,25 +225,46 @@ async def load_project(  # noqa: PLR0913
         sha = await default_branch_sha(url, pinned_dir)
     try:
         checkout = await pinned_checkout(url, pinned_dir, project, sha)
-        pool = runner_pool_of(checkout)
+        config = project_config_of(checkout)
+        if config is not None and (reason := incompatible(config)):
+            raise IncompatibleProjectError(reason)
+        pool = config.runner_pool if config is not None else RunnerPoolConfig()
+        config_version = await config_version_of(checkout, sha)
         workflows = load_workflows(project, checkout, sha)
         images = await _sandbox_images(project, checkout, pool, workflows) if pool.kind == "docker" else {}
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
     names = [cls.__name__ for cls in workflows]
-    log.info("project_workflows_loaded", project=project, home_sha=sha, workflows=names, checkout=str(checkout))
-    return ProjectWorkflows(project, home, sha, checkout, version_id(factory, sha), workflows, pool, images)
+    log.info(
+        "project_workflows_loaded",
+        project=project,
+        home_sha=sha,
+        config_version=config_version,
+        workflows=names,
+        checkout=str(checkout),
+    )
+    version = version_id(factory, config_version)
+    return ProjectWorkflows(project, home, sha, checkout, version, workflows, pool, images, config_version)
 
 
-def runner_pool_of(checkout: Path) -> RunnerPoolConfig:
-    """Return the checkout's `runner_pool`; a home without `.fact/project.yaml` runs on the default (`local`) pool."""
+def project_config_of(checkout: Path) -> ProjectConfig | None:
+    """Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range)."""
     if not (checkout / FACT_DIR / PROJECT_FILE).is_file():
-        return RunnerPoolConfig()
+        return None
     try:
-        return load_project_config(checkout).runner_pool
+        return load_project_config(checkout)
     except ConfigError as exc:
         raise WorkflowLoadError(str(exc)) from exc
+
+
+async def config_version_of(checkout: Path, sha: str) -> str:
+    """Return the git tree hash of `.fact/` at `sha`: the same for every commit that leaves `.fact/` as it is."""
+    tree = await _git(["rev-parse", "--verify", f"{sha}:{FACT_DIR}"], checkout)
+    if not _TREE.match(tree):
+        msg = f"{checkout}: no {FACT_DIR}/ folder at {sha}"
+        raise WorkflowLoadError(msg)
+    return tree
 
 
 async def _sandbox_images(
