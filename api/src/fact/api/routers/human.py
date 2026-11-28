@@ -31,7 +31,7 @@ from fact.core.gates import (
 )
 from fact.core.holds import HELD_ENDS, held_text, held_title
 from fact.core.logging import get_logger
-from fact.core.models import Event, Notification, Project, Run
+from fact.core.models import Notification, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
@@ -192,7 +192,6 @@ async def _force_stop(
     run.outcome = RunOutcome.STOPPED
     run.ended_at = datetime.now(UTC)
     await close_running_steps(session, run)
-    session.add(Event(run_id=run.id, type="run_stopped", payload={"reason": FORCED, "note": note}))
     await _notify_held(session, run, temporal_link(settings, run.workflow_id))
     await session.commit()
     log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)

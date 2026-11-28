@@ -1,4 +1,4 @@
-"""Request and response models for runs, their outputs, steps and events."""
+"""Request and response models for runs, their outputs and steps."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -59,13 +59,6 @@ class StepUpdate(BaseModel):
     log_ref: str | None = None
     transcript_ref: str | None = None
     outputs: dict[str, Any] | None = None
-
-
-class EventIn(BaseModel):
-    type: str
-    at: datetime | None = None
-    step_id: str | None = None
-    payload: dict[str, Any] | None = None
 
 
 class StepOut(BaseModel):
@@ -154,7 +147,3 @@ class RunOut(BaseModel):
 
 class RunDetail(RunOut):
     steps: list[StepOut]
-
-
-class EventsAccepted(BaseModel):
-    accepted: int

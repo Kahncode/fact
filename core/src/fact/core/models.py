@@ -1,7 +1,7 @@
 """
 ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, events, notifications, usage windows, the scheduler switch, and the
+Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, and the
 task mirror (tasks and task cursors, `fact.api.mirror`).
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
@@ -196,17 +196,6 @@ class Step(Base):
     log_ref: Mapped[str | None] = mapped_column(Text)
     transcript_ref: Mapped[str | None] = mapped_column(Text)
     outputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-
-
-class Event(Base):
-    __tablename__ = "events"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
-    step_id: Mapped[str | None] = mapped_column(ForeignKey("steps.id"), index=True)
-    type: Mapped[str] = mapped_column(String(50))
-    at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class Notification(Base):
