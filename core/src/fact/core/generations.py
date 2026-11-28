@@ -19,6 +19,7 @@ from fact.core.activity_contract import workflow_queue
 
 GENERATIONS_SUBDIR = Path("run") / "generations"
 STARTING_SUFFIX = ".starting"  # `<id>.starting`: recorded, its worker not through its start yet
+WORKER_PREFIX = "worker-"  # the worker process of generation <id> is recorded as `worker-<id>`
 SHORT_SHA = 12  # the factory part of a version id; the home SHA stays whole
 _ID = re.compile(r"^(\d+)-([0-9a-f]{12}|unknown)$")
 
@@ -45,6 +46,11 @@ class Generation:
     def versions(self) -> list[tuple[str, str]]:
         """Return the (deployment, build id) of each recorded project's version."""
         return [(workflow_queue(p), version_id(self.factory, sha)) for p, sha in sorted(self.projects.items())]
+
+
+def worker_name(generation: Generation) -> str:
+    """Return the name `fact dev` records the generation's worker process under."""
+    return f"{WORKER_PREFIX}{generation.id}"
 
 
 def _number(generation_id: str) -> int:

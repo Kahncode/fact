@@ -11,10 +11,9 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import typer
-from fact.cli.generations import worker_name
 from fact.cli.processes import SOURCE_BUILD, ChildSpec
 from fact.cli.use import venv_python
-from fact.core.generations import Generation
+from fact.core.generations import Generation, worker_name
 from fact.core.settings import Settings
 
 TEMPORAL_UI_PORT = 8233

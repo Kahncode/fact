@@ -6,11 +6,12 @@ import psutil
 import pytest
 from fact.cli.drainage import Version
 from fact.cli.generations import CHECK_INTERVAL_S, Generations
-from fact.cli.processes import ChildSpec, ProcessRecord, RunDir
+from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
 from fact.cli.use import factory_checkout
 from fact.core import generations
 from fact.core.generations import Generation
+from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
 
 A, B = "a" * 40, "b" * 40

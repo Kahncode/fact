@@ -11,8 +11,6 @@ or, for a project pin, while a worker from the source tree runs (it records no g
 an earlier cleanup are deleted.
 """
 
-import json
-import re
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -20,18 +18,16 @@ from pathlib import Path
 
 from fact.cli.dev_lock import running_pin
 from fact.cli.drainage import Version
-from fact.cli.generations import worker_name
-from fact.cli.processes import SOURCE_BUILD, UPGRADE_FILE, ProcessRecord, RunDir, find_process
+from fact.cli.processes import SOURCE_BUILD, RunDir
 from fact.cli.removal import Report, delete, is_trash, remove_checkout
-from fact.cli.use import FACTORY_SUBDIR, current_file
-from fact.core import generations
-from fact.core.generations import Generation
+from fact.core import generations, process_records
+from fact.core.generations import Generation, worker_name
+from fact.core.pins import FACTORY_SUBDIR, PROJECTS_SUBDIR, SHA, current_sha
+from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
 
-PROJECTS_SUBDIR = "projects"
 ORPHAN_GRACE_S = 3600.0  # a pin no generation names yet may be one `fact use` or a starting worker is building
 ORPHAN = "no generation uses it"
-_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 InUse = Callable[[Sequence[Version]], set[Version] | None]
 DeleteVersions = Callable[[Sequence[Version]], dict[Version, str]]
@@ -51,30 +47,6 @@ class State:
 class Decision:
     remove: list[tuple[Generation, str]] = field(default_factory=list)
     keep: list[tuple[Generation, str]] = field(default_factory=list)
-
-
-def recorded(run_dir: RunDir) -> dict[str, ProcessRecord | None]:
-    """Every process record by name, None for an unreadable one (read only: unlike `RunDir.records`)."""
-    found: dict[str, ProcessRecord | None] = {}
-    for path in sorted(run_dir.path.glob("*.json")):
-        if path.name == UPGRADE_FILE:
-            continue
-        try:
-            found[path.stem] = ProcessRecord(**json.loads(path.read_text(encoding="utf-8")))
-        except OSError, ValueError, TypeError:
-            found[path.stem] = None
-    return found
-
-
-def live_records(run_dir: RunDir) -> dict[str, ProcessRecord]:
-    """Return the recorded processes still alive."""
-    return {n: r for n, r in recorded(run_dir).items() if r is not None and find_process(r) is not None}
-
-
-def current_sha(settings: Settings) -> str | None:
-    file = current_file(settings)
-    sha = file.read_text(encoding="utf-8").strip() if file.is_file() else ""
-    return sha if _SHA.match(sha) else None
 
 
 def decide(state: State) -> Decision:
@@ -151,7 +123,7 @@ def _sweep_factory(pins: _Pins, root: Path, report: Report) -> None:
         label = f"pinned/{FACTORY_SUBDIR}/{path.name}"
         if is_trash(path):
             report.remove(label, "left by an earlier cleanup", lambda p=path: delete(p))
-        elif not _SHA.match(path.name):
+        elif not SHA.match(path.name):
             continue  # not a pin of ours
         elif path.name in pins.factory:
             report.keep(label, "current, or used by a kept generation, a running process or `fact dev`")
@@ -168,7 +140,7 @@ def _sweep_projects(pins: _Pins, root: Path, report: Report) -> None:
             key = (project.name, path.name)
             if is_trash(path):
                 report.remove(label, "left by an earlier cleanup", lambda p=path: delete(p))
-            elif not _SHA.match(path.name):
+            elif not SHA.match(path.name):
                 continue  # a clone in progress (`.<sha>.clone`) or not ours
             elif key in pins.projects:
                 report.keep(label, "used by a kept generation")
@@ -218,9 +190,9 @@ def clean_versions(  # noqa: PLR0913
 ) -> None:
     """Remove the drained generations' versions, records and pins, and the `.trash-` folders."""
     found = generations.all_generations(generations.generations_dir(settings.data_dir))
-    live = live_records(run_dir)
+    live = process_records.live_records(run_dir.path)
     older_versions = [v for g in found[:-1] for v in g.versions()]
-    state = State(found, current_sha(settings), live, in_use(older_versions))
+    state = State(found, current_sha(settings.pinned_dir), live, in_use(older_versions))
     decision = decide(state)
     for generation, why in decision.keep:
         report.keep(f"generation {generation.id}", why)

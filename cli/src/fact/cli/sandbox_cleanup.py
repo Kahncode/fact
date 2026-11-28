@@ -23,8 +23,8 @@ import subprocess
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 
-from fact.cli.cleanup_pins import PROJECTS_SUBDIR
 from fact.cli.removal import Report
+from fact.core.pins import PROJECTS_SUBDIR
 from fact.core.sandboxes import (
     CONTAINER_PREFIX,
     IMAGE_PREFIX,

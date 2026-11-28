@@ -10,6 +10,7 @@ from fact.cli import projects
 from fact.cli.projects import format_table
 from fact.core.enums import RunStatus
 from fact.core.gates import GateDecision
+from fact.core.generations import SHORT_SHA
 from fact.core.settings import get_settings
 
 API = "/api/v1"
@@ -115,10 +116,23 @@ def list_runs(
         typer.echo("No runs.")
         return
     rows = [
-        (r["workflow_id"], r["status"], r["outcome"] or "-", _cost(r["cost_usd"]), r["created_at"][:19], r["id"])
+        (
+            r["workflow_id"],
+            r["status"],
+            r["outcome"] or "-",
+            _build(r["worker_version"]),
+            _cost(r["cost_usd"]),
+            r["created_at"][:19],
+            r["id"],
+        )
         for r in runs
     ]
-    typer.echo(format_table(("WORKFLOW", "STATUS", "OUTCOME", "COST", "CREATED", "RUN"), rows))
+    typer.echo(format_table(("WORKFLOW", "STATUS", "OUTCOME", "BUILD", "COST", "CREATED", "RUN"), rows))
+
+
+def _build(worker_version: str | None) -> str:
+    """Return the factory SHA part of a version id (`<factory SHA[:12]>+<home SHA>`); `-` before the run started."""
+    return worker_version.partition("+")[0][:SHORT_SHA] if worker_version else "-"
 
 
 def _duration(start: str | None, end: str | None) -> str:
@@ -159,6 +173,7 @@ def status(run_ref: Annotated[str, typer.Argument(metavar="RUN", help="Run id or
     typer.echo(f"Run:      {r['id']}")
     typer.echo(f"Status:   {r['status']}  outcome: {r['outcome'] or '-'}")
     typer.echo(f"Duration: {_duration(r['started_at'], r['ended_at'])}  machine: {r['machine_seconds']:.0f}s")
+    typer.echo(f"Build:    {r['worker_version'] or '-'}  home: {r['home_sha'] or '-'}")
     for line in _run_usage(r):
         typer.echo(line)
     if r["status"] != RunStatus.FINISHED:

@@ -14,7 +14,8 @@ from collections.abc import Callable
 import psutil
 import typer
 from fact.cli.dev import run_dir
-from fact.cli.processes import STOP_TIMEOUT_S, ProcessRecord, RunDir, find_process, kill_tree
+from fact.cli.processes import STOP_TIMEOUT_S, RunDir, kill_tree
+from fact.core.process_records import ProcessRecord, find_process
 from fact.core.settings import get_settings
 
 TEMPORAL = "temporal"

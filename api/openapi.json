@@ -145,6 +145,64 @@
         "title": "GateWindow",
         "type": "object"
       },
+      "GenerationOut": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "open_runs": {
+            "title": "Open Runs",
+            "type": "integer"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectVersionOut"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "starting": {
+            "title": "Starting",
+            "type": "boolean"
+          },
+          "worker_pid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Pid"
+          },
+          "worker_running": {
+            "title": "Worker Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "factory_sha",
+          "current",
+          "starting",
+          "worker_running",
+          "worker_pid",
+          "open_runs",
+          "projects"
+        ],
+        "title": "GenerationOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -366,6 +424,36 @@
         "title": "OpenGate",
         "type": "object"
       },
+      "PinOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "sha": {
+            "title": "Sha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha",
+          "project"
+        ],
+        "title": "PinOut",
+        "type": "object"
+      },
       "PlannedTask": {
         "properties": {
           "detail": {
@@ -457,6 +545,45 @@
           "repositories"
         ],
         "title": "ProjectOut",
+        "type": "object"
+      },
+      "ProjectVersionOut": {
+        "properties": {
+          "home_sha": {
+            "title": "Home Sha",
+            "type": "string"
+          },
+          "open_runs": {
+            "title": "Open Runs",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "home_sha",
+          "version_id",
+          "state",
+          "open_runs"
+        ],
+        "title": "ProjectVersionOut",
         "type": "object"
       },
       "ReadyTask": {
@@ -2027,6 +2154,66 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VersionState": {
+        "description": "A worker deployment version as Temporal reports it.",
+        "enum": [
+          "current",
+          "ramping",
+          "draining",
+          "drained",
+          "inactive",
+          "not_found"
+        ],
+        "title": "VersionState",
+        "type": "string"
+      },
+      "VersionsOut": {
+        "properties": {
+          "current_pin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Pin"
+          },
+          "generations": {
+            "items": {
+              "$ref": "#/components/schemas/GenerationOut"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "temporal_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temporal Error"
+          },
+          "unused_pins": {
+            "items": {
+              "$ref": "#/components/schemas/PinOut"
+            },
+            "title": "Unused Pins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current_pin",
+          "generations",
+          "unused_pins"
+        ],
+        "title": "VersionsOut",
+        "type": "object"
+      },
       "WindowIn": {
         "properties": {
           "name": {
@@ -3171,6 +3358,25 @@
           }
         },
         "summary": "Report Usage"
+      }
+    },
+    "/api/v1/versions": {
+      "get": {
+        "description": "List the worker generations, newest first, and the pins no generation uses.",
+        "operationId": "get_versions_api_v1_versions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Versions"
       }
     },
     "/health": {

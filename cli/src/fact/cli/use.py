@@ -18,10 +18,9 @@ from typing import Annotated
 
 import typer
 from fact.cli.removal import make_writable_and_retry
+from fact.core.pins import CURRENT_FILE, FACTORY_SUBDIR
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
-CURRENT_FILE = "current"
-FACTORY_SUBDIR = "factory"
 DOTENV = ".env"
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 FETCH_TIMEOUT_S = 120.0
