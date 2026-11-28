@@ -17,7 +17,7 @@ from fact.api.temporal import TemporalConnection
 from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
 from fact.core.enums import RunStatus
-from fact.core.generations import Generation, worker_name
+from fact.core.generations import Generation, version_id, worker_name
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
 from pydantic import BaseModel
@@ -138,12 +138,20 @@ async def open_runs_by_version(session: AsyncSession) -> dict[tuple[str, str], i
 
 def _unused_pins(settings: Settings, found: list[Generation]) -> list[PinOut]:
     factory = {g.factory for g in found}
-    projects = {item for g in found for item in g.projects.items()}
+    projects = {item for g in found for item in g.home_pins()}
     return [
         PinOut(path=pin.label, sha=pin.sha, project=pin.project)
         for pin in pins.on_disk(settings.pinned_dir)
         if (pin.sha not in factory if pin.project is None else (pin.project, pin.sha) not in projects)
     ]
+
+
+def _project_versions(generation: Generation) -> list[tuple[str, str, str]]:
+    """Return (project, home SHA, build id) of each version the generation serves: current ones, then draining ones."""
+    found = [(p, home, generation.build_id(p) or "") for p, home in sorted(generation.projects.items())]
+    for project, shas in sorted(generation.draining.items()):
+        found += [(project, sha, version_id(generation.factory, config)) for sha, config in sorted(shas.items())]
+    return found
 
 
 async def list_versions(settings: Settings, session: AsyncSession, drainage: DrainageLookup) -> VersionsOut:
@@ -160,8 +168,7 @@ async def list_versions(settings: Settings, session: AsyncSession, drainage: Dra
     out: list[GenerationOut] = []
     for generation in reversed(found):
         projects = []
-        for project, home in sorted(generation.projects.items()):
-            build = generation.build_id(project) or ""
+        for project, home, build in _project_versions(generation):
             state = None if states is None else states.get((workflow_queue(project), build))
             runs = open_runs.get((project, build), 0)
             projects.append(

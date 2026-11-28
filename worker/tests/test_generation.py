@@ -11,8 +11,16 @@ import pytest
 from fact.core import generations
 from fact.core.settings import ProjectRef, Settings
 from fact.core.version import VERSION
-from fact.worker.generation import GenerationMismatchError, Refused, make_current, notify_refused, serve
-from fact.worker.loader import factory_sha
+from fact.worker.generation import (
+    GenerationMismatchError,
+    Refused,
+    make_current,
+    notify_refused,
+    record_drained,
+    record_replaced,
+    serve,
+)
+from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 
 HELLO = """
@@ -73,6 +81,10 @@ def runner(settings: Settings, home: Home) -> LocalRunner:
     return LocalRunner(settings, remote_url=lambda _name: home.bare.as_uri())
 
 
+async def load_project_head(settings: Settings, runner: LocalRunner, project: str) -> ProjectWorkflows:
+    return await load_project(project, "acme/home", runner.remote_url, settings.pinned_dir, await factory_sha())
+
+
 def _dir(settings: Settings) -> Path:
     return generations.generations_dir(settings.data_dir)
 
@@ -90,6 +102,26 @@ async def test_the_newest_generation_records_the_heads_it_loads(
     recorded = generations.read(_dir(one_project), created.id)
     assert recorded.projects == {project: head}
     assert recorded.configs == {project: served.projects[0].config_version}  # with the home SHA, its build id
+
+
+async def test_a_restart_serves_the_version_loaded_while_running_and_the_one_still_draining(
+    one_project: Settings, project: str, home: Home, runner: LocalRunner
+) -> None:
+    home.push("first")
+    created = generations.create(_dir(one_project), await factory_sha())
+    old = (await serve(one_project, runner, created.id)).projects[0]
+    home.push("second")  # `.fact/` changed: the running worker loaded it and made it current
+    new = await load_project_head(one_project, runner, project)
+    record_replaced(one_project, created.id, old, new)
+
+    served = await serve(one_project, runner, created.id)
+
+    assert [p.version for p in served.projects] == [new.version]  # made current at start
+    assert [p.version for p in served.draining] == [old.version]  # served, not current, while runs are pinned to it
+    recorded = generations.read(_dir(one_project), created.id)
+    assert {v for _, v in recorded.versions()} == {old.version, new.version}  # `fact dev` keeps its worker for both
+    record_drained(one_project, created.id, old)
+    assert generations.read(_dir(one_project), created.id).draining == {}
 
 
 async def test_an_older_generation_loads_its_recorded_sha_and_is_never_current(
@@ -170,7 +202,9 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
     assert "declares fact '~0.0'" in reason  # what the API holds the project's tasks on
 
     yaml.write_text(body.replace("~0.0", f"~{VERSION}"), encoding="utf-8")
-    home.push("second")  # the same generation started again loads the head, now compatible
-    await serve(one_project, runner, created.id)
+    head = home.push("second")  # the running worker loads the fixed head and makes it the project's first version
+    record_replaced(one_project, created.id, None, await load_project_head(one_project, runner, project))
 
     assert generations.refused_incompatible(one_project.data_dir, project) == ""
+    recorded = generations.read(_dir(one_project), created.id)
+    assert (recorded.projects, recorded.draining) == ({project: head}, {})

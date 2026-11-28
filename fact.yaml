@@ -33,6 +33,7 @@ task_sync:
   relations_max_age_seconds: 600
 worker:
   keep_awake: true # Windows: no sleep while a run is queued, running or waiting
+  config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project
 projects:
   - name: fact
     home: Kahncode/fact
