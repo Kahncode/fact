@@ -2,7 +2,7 @@
 `push_branch`: push the run's branch from its clone, as a `shell` step in stage `push`, in the `workspace` zone.
 
 The commands run through `Runner.exec` (`git_push.push_branch`), so with the `docker` pool the push happens inside the
-run's container. It is the only command of a run given a `contents: write` installation token, limited to the run's
+run's container. It is the only command of a run given a write installation token (`contents` and `workflows`), limited to the run's
 repositories, in its environment alone. `open_change_set` then opens or updates the PR from what GitHub holds.
 """
 
@@ -17,7 +17,8 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 PUSH_STAGE = "push"
-WRITE_PERMISSIONS = {"contents": "write"}
+# `workflows` too: GitHub refuses an App token's push touching `.github/workflows/` without it.
+WRITE_PERMISSIONS = {"contents": "write", "workflows": "write"}
 
 
 class PushActivities:

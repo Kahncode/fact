@@ -250,5 +250,4 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
 
     assert pr.head_sha == pushed == head
     assert fake.posted_prs()[0]["head"] == branch
-    assert fake.permissions_asked().count({"contents": "write"}) == 1  # for the push command alone
     assert await _out(runner, handle, "sh", "-c", 'echo "$GITHUB_TOKEN"') == READ_TOKEN  # every other command

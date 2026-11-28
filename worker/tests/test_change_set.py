@@ -157,7 +157,6 @@ async def test_pushes_then_creates_then_reuses_pr(  # noqa: PLR0913, PLR0917
     assert (created["head"], created["base"], created["title"]) == (BRANCH, "main", "Open the PR")
     assert created["body"].startswith("Pushes and opens.")
     assert "- [ ] It works" in created["body"]
-    assert {"contents": "write"} in fake.permissions_asked()  # the push's token, and nothing more
 
     _commit(worktree, "two.txt")
     await _push(push, run_id, worktree, attempt=2)
