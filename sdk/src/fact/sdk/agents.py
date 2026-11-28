@@ -42,7 +42,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.step_defaults import resolve, timeout_s
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 
 def _limit_exhausted(result: StepResult) -> StepResult:

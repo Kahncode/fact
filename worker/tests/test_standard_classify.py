@@ -21,7 +21,7 @@ async def test_a_signal_routes_to_review_and_the_session_gets_the_context() -> N
     fakes = FakeActivities(signals=[SCHEMA], ci_failures=1)
     result, _ = await run_standard(fakes, "run-classify-signal")
 
-    assert result.outcome == RunOutcome.MERGED  # by the person, after the review
+    assert result.outcome == RunOutcome.SUCCEEDED  # by the person, after the review
     assert len(fakes.of(CLASSIFY_SIGNALS)) == 1  # once, after CI is green, not after the failed CI
     session = fakes.of(AGENT_STEP)[-1]
     assert (session.stage_id, session.prompt_name) == ("classify", "classify")
@@ -38,7 +38,7 @@ async def test_a_session_without_an_answer_routes_to_review() -> None:
     fakes = FakeActivities(classify=StepResult(outcome=StepOutcome.FAILED_ERROR, summary="no structured answer"))
     result, _ = await run_standard(fakes, "run-classify-failed")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     (labelled,) = fakes.of(LABEL_CHANGE_SET)
     assert labelled.change_set.classification.route == "human_review"
     assert labelled.change_set.classification.risk is None
@@ -48,7 +48,7 @@ async def test_a_base_sync_that_moves_the_head_classifies_again() -> None:
     fakes = FakeActivities(merge_script=["out_of_date"], merges=True, sync_script=["merged"])
     result, _ = await run_standard(fakes, "run-classify-resync")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     first, second = fakes.of(OPEN_CHANGE_SET)
     assert first.classification is None
     assert second.classification is not None  # the push keeps the `## Review` until it is classified again
@@ -65,7 +65,7 @@ async def test_a_base_sync_that_leaves_the_head_keeps_the_classification() -> No
     fakes = FakeActivities(merge_script=["out_of_date"], merges=True, fix_ci_commits=False)
     result, _ = await run_standard(fakes, "run-classify-repush")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert len(fakes.of(OPEN_CHANGE_SET)) == TWICE
     assert len(fakes.of(CLASSIFY_SIGNALS)) == 1
     assert len(fakes.of(LABEL_CHANGE_SET)) == 1

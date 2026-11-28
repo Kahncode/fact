@@ -41,7 +41,7 @@ async def test_approve_resumes_the_blocked_session_with_the_note() -> None:
     async with started_standard(fakes, "run-question-approve") as (_, handle):
         gate = await open_gate(handle)
         assert (gate.gate_id, gate.kind, gate.stage_id, gate.attempt) == (
-            "implement-question-1",
+            "needs_human-1",
             "needs_human",
             "needs_human",
             1,
@@ -51,7 +51,7 @@ async def test_approve_resumes_the_blocked_session_with_the_note() -> None:
         result: RunResult = await handle.result()
         history = await handle.fetch_history()
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     first, resumed = _implements(fakes)
     assert (first.resume_session_id, resumed.resume_session_id) == (None, "s-1")
     assert QUESTION in resumed.context
@@ -111,7 +111,7 @@ async def test_each_question_has_its_own_gate_and_a_closed_gate_cannot_be_answer
 
         await answer(handle, first.gate_id, GateDecision.APPROVE, "v2")
         second = await open_gate(handle, after=[first.gate_id])
-        assert (second.gate_id, second.attempt) == ("implement-question-2", 2)  # stage `needs_human` again
+        assert (second.gate_id, second.attempt) == ("needs_human-2", 2)  # stage `needs_human` again
         with pytest.raises(WorkflowUpdateFailedError) as closed:
             await answer(handle, first.gate_id, GateDecision.REJECT)
         assert first.gate_id in str(closed.value.cause)
@@ -119,7 +119,7 @@ async def test_each_question_has_its_own_gate_and_a_closed_gate_cannot_be_answer
         await answer(handle, second.gate_id, GateDecision.APPROVE, "blue")
         result: RunResult = await handle.result()
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert [s.resume_session_id for s in _implements(fakes)] == [None, "s-1", "s-1"]
 
 
@@ -132,7 +132,7 @@ async def test_steering_reaches_the_next_agent_session_only() -> None:
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "v2")
         result: RunResult = await handle.result()
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     sessions = fakes.of(AGENT_STEP)
     assert all(STEERING_HEADING not in s.context for s in sessions[:sessions_before])
     resumed, *later = sessions[sessions_before:]

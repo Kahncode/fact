@@ -1,37 +1,37 @@
 """
-Workflow base class and stage manifest for project workflows in `.fact/workflows/`.
+Workflow base class, its decorator and the stage manifest for project workflows in `.fact/workflows/`.
 
-A project workflow subclasses `FactWorkflow`, declares its stages with `@stages([...])` and calls the helpers, which
-run the factory's activities by name (see `fact.core.activity_contract`), so this module never imports the worker.
-Workflow code is replayed: it must do no I/O and read no clock; the helpers only schedule activities.
+A project workflow subclasses `FactWorkflow`, is decorated with `@workflow(name)` (`define`, exported by `fact.sdk`),
+declares its stages with `@stages([...])` and implements only `async def steps(self)`, calling the helpers. The
+framework owns the run method and runs the lifecycle steps around `steps()` (`fact.sdk.lifecycle`). The helpers run the
+factory's activities by name (see `fact.core.activity_contract`), so this module never imports the worker. Workflow
+code is replayed: it must do no I/O and read no clock; the helpers only schedule activities.
 """
 
-import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any, ClassVar
 
 from temporalio import workflow
-from temporalio.exceptions import ActivityError, FailureError
+from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
         PREPARE_WORKSPACE,
-        RECORD_RUN_FINISHED,
-        RECORD_RUN_STARTED,
         SHELL_STEP,
         TEARDOWN_WORKSPACE,
         Check,
         CheckResult,
         OpenChangeSetInput,
         PostCostCommentInput,
+        RecordOutputInput,
         RunFinishedInput,
         RunStartedInput,
         RunWaitingInput,
         ShellStepInput,
     )
-    from fact.core.enums import RunOutcome, StepOutcome
+    from fact.core.enums import StepOutcome
     from fact.core.experiments import RunExperiments
     from fact.core.types import PRRef, RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
     from fact.sdk.activities import call_activity
@@ -42,6 +42,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.human import HumanSteps
+    from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
     from fact.sdk.stages import Stage, stages
@@ -49,14 +50,13 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.stop import StopSteps
     from fact.sdk.task_status import TaskStatusSteps
 
-__all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "Stage", "failure_context", "stages"]
+__all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "Stage", "define", "failure_context", "stages"]
 
-# the work is pushed (or no longer wanted), so the workspace goes; any other end leaves it on disk, holding its branch
 SHELL_SLACK_S = 60  # on top of the check's own timeout, for reporting the step
-PUSHED_OUTCOMES = frozenset({RunOutcome.PR_OPENED, RunOutcome.MERGED, RunOutcome.CLOSED, RunOutcome.ABANDONED})
 
 
 class FactWorkflow(
+    LifecycleSteps,
     AgentSteps,
     AskSteps,
     PullRequestSteps,
@@ -68,7 +68,7 @@ class FactWorkflow(
     StopSteps,
     TaskStatusSteps,
 ):
-    """Base class for project workflows: bookkeeping and step helpers; agents, PRs, review, gates, stop in mixins."""
+    """Base class for project workflows: step helpers; lifecycle, agents, PRs, review, gates, stop in mixins."""
 
     stage_manifest: ClassVar[tuple[Stage, ...]] = ()
     sandbox: ClassVar[str | None] = None  # `.fact/sandboxes/<name>/` of the home repository; None: the pool's default
@@ -100,7 +100,7 @@ class FactWorkflow(
     @property
     def input(self) -> RunInput:
         if self._input is None:
-            msg = "the run has not started: call `execute` from the workflow's run method"
+            msg = "the run has not started: decorate the workflow with `@workflow(name)`, which runs it"
             raise RuntimeError(msg)
         return self._input
 
@@ -115,47 +115,6 @@ class FactWorkflow(
             msg = "no workspace: call `prepare` first"
             raise RuntimeError(msg)
         return self._handle
-
-    async def execute(self, run_input: RunInput, body: Callable[[], Awaitable[RunResult]]) -> RunResult:
-        """
-        Record the run as started, run `body`, and record how it finished: `failed` if it raised a Temporal failure.
-
-        The start carries the worker deployment version (build id `<factory SHA>+<home SHA>`) the run is pinned to.
-        A run that ends in `PUSHED_OUTCOMES` tears its workspace down; any other leaves it for a person. A stopped
-        (cancelled) run ends through `stop`. Every ending that recorded its outcome then posts the cost comment on the
-        run's PRs, last, so it covers every step.
-
-        Any other exception is a bug in workflow code: it fails the workflow task, which Temporal retries once the
-        code is fixed, so the run is not recorded as finished.
-        """
-        self._input = run_input
-        version = workflow.info().get_current_deployment_version()  # from the workflow task: replay-safe
-        started = RunStartedInput(run_id=run_input.run_id, worker_version=version.build_id if version else None)
-        try:
-            await self._record(RECORD_RUN_STARTED, started)
-            await self.report_task("run_started")
-            result = await body()
-        except (FailureError, asyncio.CancelledError) as exc:  # a cancelled activity may raise either
-            if self.stop_requested():
-                return await self.stop()
-            if isinstance(exc, FailureError):
-                await self.record_run_end(RunOutcome.FAILED)
-            raise
-        if self.stop_requested() and result.outcome not in PUSHED_OUTCOMES:
-            return await self.stop()  # stopped as it ended: free the branch for the restart
-        self._stopping = True  # the work is over (pushed): a late stop must not stop its bookkeeping
-        await self._record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=run_input.run_id, outcome=result.outcome))
-        await self.report_run_end(result)
-        if result.outcome in PUSHED_OUTCOMES:
-            await self._teardown()
-        await self.post_cost_comment(self.prs)
-        return result
-
-    async def record_run_end(self, outcome: RunOutcome) -> None:
-        """Record how the run ended, then post the cost comment on its PRs (if any), so it covers every step."""
-        self._stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
-        await self._record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=self.input.run_id, outcome=outcome))
-        await self.post_cost_comment(self.prs)
 
     def next_attempt(self, stage_id: str) -> int:
         """Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt."""
@@ -258,10 +217,39 @@ class FactWorkflow(
             workflow.logger.warning("teardown failed for run %s: %s", self._handle.run_id, exc.cause or exc)
 
     async def _record(
-        self, name: str, arg: RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput
+        self,
+        name: str,
+        arg: RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput | RecordOutputInput,
     ) -> None:
         """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""
         try:
             await self._activity(name, arg, type(None))
         except ActivityError as exc:
             workflow.logger.warning("%s failed for run %s: %s", name, arg.run_id, exc.cause or exc)
+
+
+def define[W: FactWorkflow](name: str) -> Callable[[type[W]], type[W]]:
+    """
+    Make a `FactWorkflow` subclass the workflow `name`: Temporal's `workflow.defn`, with the framework's run method.
+
+    The run method runs the lifecycle around the class's `steps()` (`fact.sdk.lifecycle`); a class defining its own
+    `run` is refused, as the framework owns the run.
+    """
+
+    def apply(cls: type[W]) -> type[W]:
+        if not issubclass(cls, FactWorkflow):
+            msg = f"{cls.__name__} must subclass FactWorkflow"
+            raise TypeError(msg)
+        if "run" in vars(cls):
+            msg = f"{cls.__name__} defines `run`: the framework owns the run method; implement `steps` instead"
+            raise TypeError(msg)
+
+        # no annotation on `self`: Temporal would read it as the workflow's first argument
+        async def run(self, run_input: RunInput) -> RunResult:  # noqa: ANN001
+            return await self.run_lifecycle(run_input)
+
+        run.__module__, run.__qualname__ = cls.__module__, f"{cls.__qualname__}.run"  # Temporal: defined on `cls`
+        cls.run = workflow.run(run)  # type: ignore[attr-defined]
+        return workflow.defn(name=name)(cls)
+
+    return apply

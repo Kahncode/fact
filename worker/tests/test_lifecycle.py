@@ -1,0 +1,72 @@
+"""The lifecycle the framework runs around a workflow's `steps()`: its end, outcome, notifications and gate ids."""
+
+import pytest
+from fact.core.activity_contract import (
+    NOTIFY,
+    POST_COST_COMMENT,
+    RECORD_GATE_OPENED,
+    RECORD_OUTPUT,
+    RECORD_RUN_FINISHED,
+    REPORT_STATUS,
+    TEARDOWN_WORKSPACE,
+)
+from fact.core.enums import NotificationKind, RunOutcome
+from fact.core.types import RunResult
+from lifecycle_workflows import Idle, OpensThenFails, TwoGates
+from standard_env import WORKFLOW_QUEUE
+from standard_harness import FakeActivities, finished, workers
+from standard_inputs import PR, run_input
+from temporal_env import time_skipping_env
+from temporalio.client import WorkflowFailureError
+from temporalio.exceptions import ApplicationError
+
+
+async def _run(fakes: FakeActivities, workflow_cls: type, workflow_id: str) -> RunResult:
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, workflow_cls):
+        fakes.client = env.client
+        return await env.client.execute_workflow(
+            workflow_cls.run, run_input(), id=workflow_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+
+
+async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeeping() -> None:
+    fakes = FakeActivities(implement_script=[ApplicationError("the harness broke", non_retryable=True)])
+
+    with pytest.raises(WorkflowFailureError):
+        await _run(fakes, OpensThenFails, "run-fails")
+
+    assert finished(fakes) == RunOutcome.FAILED
+    (ended,) = fakes.of(NOTIFY)
+    assert (ended.kind, ended.title) == (NotificationKind.RUN_FAILED, "task:M1-99 ended failed")
+    assert "the harness broke" in ended.body
+    assert [c.prs for c in fakes.of(POST_COST_COMMENT)] == [[PR]]
+    names = [n for n, _ in fakes.calls]
+    assert names.index(RECORD_RUN_FINISHED) < names.index(NOTIFY)
+    assert names[-1] == POST_COST_COMMENT  # last, so it covers every step
+    assert fakes.of(TEARDOWN_WORKSPACE) == []  # failed: the workspace stays for a person
+    assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "prs_opened"]  # the scheduler retries it
+
+
+async def test_a_run_that_produced_nothing_ends_nothing_to_do() -> None:
+    fakes = FakeActivities()
+
+    result = await _run(fakes, Idle, "run-idle")
+
+    assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
+    assert finished(fakes) == RunOutcome.NOTHING_TO_DO
+    assert fakes.of(RECORD_OUTPUT) == []
+    assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
+    assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "nothing_to_do"]
+
+
+async def test_two_gates_at_the_same_stage_get_their_own_ids() -> None:
+    fakes = FakeActivities()  # each gate is answered (rejected) as it opens
+
+    await _run(fakes, TwoGates, "run-two-gates")
+
+    opened = fakes.of(RECORD_GATE_OPENED)
+    assert [(g.gate_id, g.stage_id, g.attempt) for g in opened] == [
+        ("approve-1", "approve", 1),
+        ("approve-2", "approve", 2),
+    ]

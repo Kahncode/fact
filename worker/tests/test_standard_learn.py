@@ -25,8 +25,8 @@ async def test_without_learn_text_the_pr_falls_back_to_the_implement_session(lea
     fakes = FakeActivities(learn=learn)
     result, _ = await run_standard(fakes, "run-learn-fallback")
 
-    assert result.outcome == RunOutcome.MERGED  # a learn session that does not pass costs only the docs
-    assert finished(fakes) == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED  # a learn session that does not pass costs only the docs
+    assert finished(fakes) == RunOutcome.SUCCEEDED
     (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
     assert (pr_spec.title, pr_spec.summary) == (IMPLEMENT_TITLE, "implement done")
 

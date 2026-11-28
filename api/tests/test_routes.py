@@ -13,6 +13,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): ["test_runs.test_list_runs_filters"],
+    ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
+        "test_run_outputs.test_an_output_of_an_unknown_run_or_kind_is_refused",
+    ],
+    ("/api/v1/runs/{run_id}/outputs", "GET"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
+    ],
     ("/api/v1/runs/start", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",
         "test_run_start.test_unknown_task_and_project",

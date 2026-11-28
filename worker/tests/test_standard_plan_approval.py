@@ -29,7 +29,7 @@ async def test_no_gate_when_plan_approval_is_off() -> None:
     fakes = FakeActivities()
     result, _ = await run_standard(fakes, "run-plan-off")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert all(g.kind != "approve_plan" for g in fakes.gates(RECORD_GATE_OPENED))
 
 
@@ -37,10 +37,10 @@ async def test_approve_continues_the_run() -> None:
     fakes = FakeActivities(gate_decisions=[GateDecision.APPROVE])
     result, _ = await run_standard(fakes, "run-plan-approve", _gated_input())
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     (opened,) = fakes.gates(RECORD_GATE_OPENED)
     assert (opened.gate_id, opened.kind, opened.stage_id, opened.attempt) == (
-        "approve_plan",
+        "approve_plan-1",
         "approve_plan",
         "approve_plan",
         1,
@@ -58,7 +58,7 @@ async def test_reject_stops_the_run_with_the_note() -> None:
     fakes = FakeActivities(gate_decisions=None)
     async with started_standard(fakes, "run-plan-reject", _gated_input()) as (_, handle):
         gate = await open_gate(handle)
-        assert (gate.gate_id, gate.kind) == ("approve_plan", "approve_plan")
+        assert (gate.gate_id, gate.kind) == ("approve_plan-1", "approve_plan")
         await answer(handle, gate.gate_id, GateDecision.REJECT, "out of scope this quarter")
         result: RunResult = await handle.result()
 

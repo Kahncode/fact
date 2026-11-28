@@ -79,10 +79,10 @@ async def test_stop_refuses_a_finished_or_unknown_run(
     app.state.temporal = _Connection(env.client)
     assert (await client.post("/api/v1/runs/nope/stop", json={})).status_code == HTTPStatus.NOT_FOUND
     run_id = await _run(client, "run-stop-2")
-    await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "merged"})
+    await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
     response = await client.post(f"/api/v1/runs/{run_id}/stop", json={})
     assert response.status_code == HTTPStatus.CONFLICT
-    assert "already ended merged" in response.json()["detail"]
+    assert "already ended succeeded" in response.json()["detail"]
 
 
 async def _add_run(app: FastAPI, outcome: RunOutcome | None, minutes: int, *, started: bool = True) -> str:
@@ -131,5 +131,5 @@ async def test_latest_handoff_follows_the_stopped_runs(app: FastAPI) -> None:
     await _add_run(app, None, 5)  # still running: not an ended run
     assert await _latest(app) == newer
 
-    await _add_run(app, RunOutcome.MERGED, 6)
+    await _add_run(app, RunOutcome.SUCCEEDED, 6)
     assert await _latest(app) is None  # the task moved on: the note is stale

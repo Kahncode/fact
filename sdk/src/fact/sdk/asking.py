@@ -33,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.failures import CONTEXT_MAX_BYTES
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 QUESTION_KIND = "needs_human"  # the gate's kind, and its stage
 ANSWER_STAGE = "answer"
@@ -88,25 +88,19 @@ def _issue(key: str) -> tuple[str, int] | None:
 
 
 class AskSteps:
-    def __init__(self) -> None:
-        super().__init__()
-        self._questions = 0  # questions asked so far, for unique gate ids
-
     async def ask_person(self: FactWorkflow, stage_id: str, question: str) -> Answered:
         """Ask `question` on the task (stage `stage_id` asked it) and wait for the answer."""
-        self._questions += 1
-        gate_id = f"{stage_id}-question-{self._questions}"
         issue = _issue(self.input.task.key)
         slug = await self._app_slug() if issue else None
         how = f"Answer by mentioning @{slug} in a comment here, or" if slug else "Answer"
         command = f"`fact gate {self.input.run_id} approve|reject`"
         need = f"the {stage_id} session asks:\n\n{_quote(question)}\n\n{how} with {command}"
         details = {"summary": f"{stage_id} asks: {question}", "question": question, "stage": stage_id}
-        gate, step_id = await self.open_gate(gate_id, QUESTION_KIND, details, need)
+        gate, step_id = await self.open_gate(QUESTION_KIND, details, need)
         thread: list[Comment] = []
         if issue and slug:
             thread = await self._watch_issue(gate, issue, question)
-        await workflow.wait_condition(lambda: self.gate_answered(gate_id))
+        await workflow.wait_condition(lambda: self.gate_answered(gate.gate_id))
         return Answered(answer=await self.close_gate(gate, step_id), thread=thread)
 
     async def _watch_issue(self: FactWorkflow, gate: OpenGate, issue: tuple[str, int], question: str) -> list[Comment]:

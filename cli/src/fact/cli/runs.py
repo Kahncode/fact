@@ -120,6 +120,7 @@ def list_runs(
             r["workflow_id"],
             r["status"],
             r["outcome"] or "-",
+            ", ".join(_output(o) for o in r["outputs"]) or "-",
             _build(r["worker_version"]),
             _cost(r["cost_usd"]),
             r["created_at"][:19],
@@ -127,7 +128,13 @@ def list_runs(
         )
         for r in runs
     ]
-    typer.echo(format_table(("WORKFLOW", "STATUS", "OUTCOME", "BUILD", "COST", "CREATED", "RUN"), rows))
+    typer.echo(format_table(("WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "BUILD", "COST", "CREATED", "RUN"), rows))
+
+
+def _output(output: dict[str, Any], *, url: bool = False) -> str:
+    """One output, such as `change_set merged`, with its link when `url`."""
+    text = " ".join(part for part in (output["kind"], output["state"]) if part)
+    return f"{text} {output['url']}" if url and output["url"] else text
 
 
 def _build(worker_version: str | None) -> str:
@@ -172,6 +179,8 @@ def status(run_ref: Annotated[str, typer.Argument(metavar="RUN", help="Run id or
     typer.echo(f"{r['workflow_id']}  {r['task_key']}  ({r['workflow_type']})")
     typer.echo(f"Run:      {r['id']}")
     typer.echo(f"Status:   {r['status']}  outcome: {r['outcome'] or '-'}")
+    for output in r["outputs"]:
+        typer.echo(f"Output:   {_output(output, url=True)}")
     typer.echo(f"Duration: {_duration(r['started_at'], r['ended_at'])}  machine: {r['machine_seconds']:.0f}s")
     typer.echo(f"Build:    {r['worker_version'] or '-'}  home: {r['home_sha'] or '-'}")
     for line in _run_usage(r):

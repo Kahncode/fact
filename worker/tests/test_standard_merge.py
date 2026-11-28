@@ -23,7 +23,7 @@ from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.review_wait import REVIEW_STAGE
 from standard_env import load_standard
-from standard_harness import FakeActivities, finished, run_standard
+from standard_harness import FakeActivities, change_set_states, finished, run_standard
 from standard_inputs import PR, REPO, run_input
 from temporalio.client import WorkflowFailureError
 
@@ -31,20 +31,23 @@ MERGE_REFUSED = load_standard().MERGE_REFUSED
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
 
 ENDS = [
-    ("merged", RunOutcome.MERGED, GateDecision.APPROVE, StepOutcome.PASSED),
-    ("closed", RunOutcome.CLOSED, GateDecision.REJECT, StepOutcome.NEEDS_HUMAN),
+    ("merged", GateDecision.APPROVE, StepOutcome.PASSED),
+    ("closed", GateDecision.REJECT, StepOutcome.NEEDS_HUMAN),
 ]
 
 
-@pytest.mark.parametrize(("state", "outcome", "decision", "step_outcome"), ENDS)
-async def test_run_ends_as_its_pr_did_and_tears_down(
-    state: str, outcome: RunOutcome, decision: GateDecision, step_outcome: StepOutcome
+@pytest.mark.parametrize(("state", "decision", "step_outcome"), ENDS)
+async def test_run_succeeds_with_its_change_set_as_its_pr_ended_and_tears_down(
+    state: str, decision: GateDecision, step_outcome: StepOutcome
 ) -> None:
     fakes = FakeActivities(pr_state=state, merges=False)  # type: ignore[arg-type]
     result, _ = await run_standard(fakes, f"run-pr-{state}")
 
-    assert (result.outcome, result.prs, result.summary) == (outcome, [PR], PR.url)
-    assert finished(fakes) == outcome
+    assert (result.outcome, result.prs, result.summary) == (RunOutcome.SUCCEEDED, [PR], PR.url)
+    assert finished(fakes) == RunOutcome.SUCCEEDED
+    (change_set,) = result.outputs
+    assert (change_set.kind, change_set.state, change_set.change_set_prs()) == ("change_set", state, [PR])
+    assert change_set_states(fakes) == ["open", state]
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
     (waited,) = fakes.of(WAIT_FOR_REVIEW)
     assert waited.prs == [PR]
@@ -106,8 +109,8 @@ async def test_an_auto_merge_change_set_is_merged_with_the_project_method_and_no
     run = run_input().model_copy(update={"merge_method": "rebase"})
     result, _ = await run_standard(fakes, "run-auto-merge", run)
 
-    assert (result.outcome, result.prs) == (RunOutcome.MERGED, [PR])
-    assert finished(fakes) == RunOutcome.MERGED
+    assert (result.outcome, result.prs) == (RunOutcome.SUCCEEDED, [PR])
+    assert finished(fakes) == RunOutcome.SUCCEEDED
     (merged,) = fakes.of(MERGE_CHANGE_SET)
     assert (merged.prs, merged.method) == ([PR], "rebase")
     assert not fakes.of(WAIT_FOR_REVIEW)
@@ -127,7 +130,7 @@ async def test_a_human_review_change_set_is_not_merged_and_notifies_its_reasons(
     assert "changes the database schema" in ready.body
     names = [n for n, _ in fakes.calls]
     assert names.index(NOTIFY) < names.index(WAIT_FOR_REVIEW)
-    assert result.outcome == RunOutcome.MERGED  # the person merged it
+    assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
 
 
 @pytest.mark.parametrize(("forced", "route"), [(True, "human_review"), (False, "auto_merge")])
@@ -153,7 +156,7 @@ async def test_a_refused_merge_falls_back_to_needs_review_and_notifies() -> None
     assert MERGE_REFUSED in ready.body
     names = [n for n, _ in fakes.calls]
     assert names.index(MERGE_CHANGE_SET) < names.index(NOTIFY) < names.index(WAIT_FOR_REVIEW)
-    assert result.outcome == RunOutcome.MERGED  # the person merged it
+    assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
 
 
 async def test_auto_merge_off_relabels_for_review_without_merging() -> None:
@@ -163,4 +166,4 @@ async def test_auto_merge_off_relabels_for_review_without_merging() -> None:
     assert not fakes.of(MERGE_CHANGE_SET)
     assert fakes.of(LABEL_CHANGE_SET)[-1].change_set.classification.route == "human_review"
     assert len(_prs_ready(fakes)) == 1
-    assert result.outcome == RunOutcome.MERGED  # the person merged it
+    assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it

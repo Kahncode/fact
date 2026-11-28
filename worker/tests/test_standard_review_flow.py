@@ -45,7 +45,7 @@ async def test_an_approval_waits_for_ci_on_its_head_and_merges_with_the_project_
     fakes = FakeActivities(review_script=["approved"])
     result, _ = await run_standard(fakes, "run-approved", REVIEWED)
 
-    assert (result.outcome, finished(fakes)) == (RunOutcome.MERGED, RunOutcome.MERGED)
+    assert (result.outcome, finished(fakes)) == (RunOutcome.SUCCEEDED, RunOutcome.SUCCEEDED)
     (merged,) = fakes.of(MERGE_CHANGE_SET)
     assert (merged.prs, merged.method) == ([PR], "rebase")
     names = _names(fakes)
@@ -57,7 +57,7 @@ async def test_an_approval_whose_ci_fix_moves_the_head_needs_a_new_one() -> None
     fakes = FakeActivities(review_script=["approved", "closed"], ci_failures_after_approval=1)
     result, _ = await run_standard(fakes, "run-approved-fixed", REVIEWED)
 
-    assert result.outcome == RunOutcome.CLOSED  # nobody approved the fix, and the PR was closed
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "closed")  # nobody approved the fix
     assert not fakes.of(MERGE_CHANGE_SET)
     assert fakes.of(WAIT_FOR_REVIEW)[-1].prs[0].head_sha == "fix1"  # waited again on the fixed head
 
@@ -66,7 +66,7 @@ async def test_an_approved_pr_github_refuses_to_merge_tells_a_person_and_waits()
     fakes = FakeActivities(review_script=["approved", "closed"], merges=False)
     result, _ = await run_standard(fakes, "run-approved-refused", REVIEWED)
 
-    assert result.outcome == RunOutcome.CLOSED
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "closed")
     keys = [n.dedupe_key for n in fakes.of(NOTIFY)]
     assert "run-1:merge_refused:101" in keys
 
@@ -76,7 +76,7 @@ async def test_changes_requested_get_one_reply_round_then_a_new_review_request()
     fakes.review_reply = [_reply("reply")]
     result, _ = await run_standard(fakes, "run-reply", REVIEWED)
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     replies = [s for s in agent_sessions(fakes) if s[2] == "review_reply"]
     assert replies == [("review_reply", 1, "review_reply")]
     (posted,) = fakes.of(POST_REPLIES)
@@ -94,7 +94,7 @@ async def test_implement_runs_the_chain_again_on_the_same_pr_without_classifying
     fakes.review_reply = [_reply("implement", "Rename `widget` to `gadget`.")]
     result, history = await run_standard(fakes, "run-rework", REVIEWED)
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     names = _names(fakes)
     after = names[names.index(POST_REPLIES) :]
     assert CLASSIFY_SIGNALS not in after

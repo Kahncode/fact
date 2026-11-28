@@ -10,8 +10,8 @@ import pytest
 from fact.core.experiments import Assignment, RunExperiments
 from fact.core.settings import Settings
 from fact.core.types import RunInput, Task, WorkspaceHandle
+from fact.sdk.base import FactWorkflow
 from fact.sdk.experiments import ExperimentsInterceptor as WorkflowExperiments
-from fact.sdk.workflow import FactWorkflow
 from fact.worker.experiments import ExperimentsInterceptor, run_experiments
 from fact.worker.harnesses import ClaudeCodeHarness, HarnessRequest, claude_code
 from fact.worker.runners import LocalRunner

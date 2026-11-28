@@ -25,7 +25,7 @@ with workflow.unsafe.imports_passed_through():
         GateOpenedInput,
         NotifyInput,
     )
-    from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+    from fact.core.enums import NotificationKind, StepOutcome
     from fact.core.gates import (
         ANSWER_GATE,
         STATUS,
@@ -37,15 +37,19 @@ with workflow.unsafe.imports_passed_through():
         StageOutcome,
         WorkflowStatus,
     )
-    from fact.core.types import PRRef, RunResult
+    from fact.core.types import PRRef
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 STEERING_HEADING = "## Additional instructions"
 TITLE_MAX_CHARS = 300
 KEY_MAX_CHARS = 300  # `NotifyInput` refuses longer: a ValidationError would fail the workflow task
-BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
+
+
+def gate_id(stage_id: str, attempt: int) -> str:
+    """Return a gate's id: its stage and attempt, so every gate of a run has its own, however many share a stage."""
+    return f"{stage_id}-{attempt}"
 
 
 class HumanSteps:
@@ -59,38 +63,36 @@ class HumanSteps:
         self._outcomes: list[StageOutcome] = []
         self._waiting: str | None = None
 
-    async def gate(self: FactWorkflow, gate_id: str, kind: str, details: dict[str, Any] | None = None) -> GateAnswer:
+    async def gate(self: FactWorkflow, kind: str, details: dict[str, Any] | None = None) -> GateAnswer:
         """
         Open a gate and wait for a person to answer it through the `answer_gate` update; return the answer.
 
-        `gate_id` is unique within the run. The gate's step is stage `kind`, numbered like any other stage.
+        The gate's step is stage `kind`, numbered like any other stage; its id is unique within the run (`gate_id`).
         """
-        gate, step_id = await self.open_gate(gate_id, kind, details)
-        await workflow.wait_condition(lambda: gate_id in self._answers)
+        gate, step_id = await self.open_gate(kind, details)
+        await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
 
     async def open_gate(
-        self: FactWorkflow, gate_id: str, kind: str, details: dict[str, Any] | None = None, need: str = ""
+        self: FactWorkflow, kind: str, details: dict[str, Any] | None = None, need: str = ""
     ) -> tuple[OpenGate, str | None]:
         """
         Open a gate without waiting: record its step, notify, report `gate_opened`; return it and its step id.
 
         `need` is the task comment's text (by default the summary and how to answer with `fact gate`). Wait until
-        `gate_answered(gate_id)`, then call `close_gate`.
+        `gate_answered(gate.gate_id)`, then call `close_gate`.
         """
-        if gate_id in self._open_gates or gate_id in self._answers:
-            msg = f"gate {gate_id!r} was already opened in this run"
-            raise ValueError(msg)
+        attempt = self.next_attempt(kind)
         gate = OpenGate(
-            gate_id=gate_id,
+            gate_id=gate_id(kind, attempt),
             kind=kind,
             stage_id=kind,
-            attempt=self.next_attempt(kind),
+            attempt=attempt,
             details=details or {},
             opened_at=workflow.now(),
         )
-        self._open_gates[gate_id] = gate
-        workflow.logger.info("gate %s (%s) is open", gate_id, kind)
+        self._open_gates[gate.gate_id] = gate
+        workflow.logger.info("gate %s (%s) is open", gate.gate_id, kind)
         step_id = await self._record_gate(RECORD_GATE_OPENED, self._opened_input(gate), str)
         await self._notify_gate(gate)
         await self.report_task("gate_opened", detail=need or self._gate_need(gate))
@@ -134,26 +136,6 @@ class HumanSteps:
             await self._activity(NOTIFY, spec, int)
         except ActivityError as exc:
             workflow.logger.warning("notify failed for %s: %s", spec.dedupe_key, exc.cause or exc)
-
-    async def notify_run_end(self: FactWorkflow, result: RunResult) -> None:
-        """
-        Notify how the run ended: `prs_ready` with PRs open, `run_failed` if it failed or needs a person.
-
-        A run that waited for its PRs to merge or close was told `prs_ready` before that wait; it ends `run_finished`.
-        A change set fact merged itself (`merged_by_fact`) needs no one, so its `merged` end sends nothing.
-        """
-        if result.outcome == RunOutcome.MERGED and self.merged_by_fact:
-            return
-        key = self.input.task.key
-        link = result.prs[0].url if result.prs else None
-        if result.outcome == RunOutcome.PR_OPENED:
-            await self.notify_prs_ready(result.prs, result.summary)
-            return
-        if result.outcome in BAD_ENDS:
-            kind, title = NotificationKind.RUN_FAILED, f"{key} ended {result.outcome}"
-        else:
-            kind, title = NotificationKind.RUN_FINISHED, f"{key} ended {result.outcome}"
-        await self.notify(kind, title, result.summary, link)
 
     async def notify_prs_ready(
         self: FactWorkflow, prs: Sequence[PRRef], body: str = "", reasons: Sequence[str] = ()

@@ -123,7 +123,7 @@ async def test_restart_hands_the_note_to_every_agent_session() -> None:
     fakes = FakeActivities()
     result, _ = await run_standard(fakes, "run-restart", run_input().model_copy(update={"handoff_ref": HANDOFF}))
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     sessions = fakes.of(AGENT_STEP)
     assert [s.prompt_name for s in sessions] == ["implement", "review", "learn", "classify"]
     assert {s.handoff_ref for s in sessions} == {HANDOFF}

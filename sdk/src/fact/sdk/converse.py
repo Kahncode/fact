@@ -33,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.failures import CONTEXT_MAX_BYTES
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 COMMENT_MAX_CHARS = 4000  # of one comment, in the session's context
 

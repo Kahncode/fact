@@ -65,7 +65,7 @@ def test_usage_holds_only_what_the_caps_let_start() -> None:
         ([FAILED, FAILED], (True, 2, None)),
         ([FAILED, FAILED, FAILED], (True, 3, Hold.FAILURE_CAP)),
         # a merged run (then reopened) ends the count
-        ([FAILED, FAILED, RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.MERGED), FAILED], (True, 2, None)),
+        ([FAILED, FAILED, RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.SUCCEEDED), FAILED], (True, 2, None)),
         # a run a person started resets the count: it counts itself, nothing older
         ([FAILED, FAILED_BY_HAND, FAILED, FAILED], (True, 2, None)),
         ([FAILED_BY_HAND, FAILED, FAILED, FAILED], (True, 1, None)),

@@ -31,8 +31,8 @@ async def test_each_gate_notifies_once_then_the_end() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN  # the second gate is rejected
     assert _sent(fakes) == [
-        (NotificationKind.GATE_WAITING, "run-1:gate:implement-question-1"),
-        (NotificationKind.GATE_WAITING, "run-1:gate:implement-question-2"),
+        (NotificationKind.GATE_WAITING, "run-1:gate:needs_human-1"),
+        (NotificationKind.GATE_WAITING, "run-1:gate:needs_human-2"),
         (NotificationKind.TASK_HELD, "run-1:held"),  # needs_human holds the task
         (NotificationKind.RUN_FAILED, "run-1:run_failed"),
     ]

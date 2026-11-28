@@ -60,6 +60,6 @@ async def start(client: AsyncClient, **body: Any) -> Any:  # noqa: ANN401
     return await client.post("/api/v1/runs/start", json={"project": PROJECT, **body})
 
 
-async def finish(client: AsyncClient, run_id: str, outcome: str = "merged") -> None:
+async def finish(client: AsyncClient, run_id: str, outcome: str = "succeeded") -> None:
     update = {"status": "finished", "outcome": outcome, "started_at": "2026-11-01T00:00:00Z"}
     assert (await client.patch(f"/api/v1/runs/{run_id}", json=update)).status_code == HTTPStatus.OK

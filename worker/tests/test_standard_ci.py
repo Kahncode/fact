@@ -23,7 +23,7 @@ async def test_ci_failure_goes_to_a_fix_session_then_pushes_and_waits_again() ->
     fakes = FakeActivities(ci_failures=1)
     result, _ = await run_standard(fakes, "run-ci-fixed")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert _fix_ci_sessions(fakes) == [("fix_ci", 1, "fix_ci")]
     fix = next(s for s in fakes.of(AGENT_STEP) if s.stage_id == "fix_ci")
     assert "https://ci/1" in fix.context

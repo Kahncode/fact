@@ -12,6 +12,7 @@ from fact.core.activity_contract import (
     PREPARE_WORKSPACE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
+    RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
@@ -25,6 +26,7 @@ from fact.core.activity_contract import (
     HandoffInput,
     MarkTaskDoneInput,
     NotifyInput,
+    RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
     RunStartedInput,
@@ -43,7 +45,7 @@ from standard_env import OPTIONS, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
 from standard_inputs import BRANCH, CLEAN_REVIEW, LEARNED, LOW_RISK, REPLY, run_input
 from standard_pr_fakes import FakePRSteps
 from standard_question_fakes import FakeQuestionSteps
-from standard_results import agent_sessions, checks, finished  # noqa: F401 - re-exported for the tests
+from standard_results import agent_sessions, change_set_states, checks, finished  # noqa: F401 - re-exported
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import Client, WorkflowHandle, WorkflowHistory
@@ -85,6 +87,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_RUN_FINISHED)
     async def record_run_finished(self, spec: RunFinishedInput) -> None:
         self._call(RECORD_RUN_FINISHED, spec)
+
+    @activity.defn(name=RECORD_OUTPUT)
+    async def record_output(self, spec: RecordOutputInput) -> None:
+        self._call(RECORD_OUTPUT, spec)
 
     @activity.defn(name=RECORD_RUN_WAITING)
     async def record_run_waiting(self, spec: RunWaitingInput) -> None:
@@ -195,6 +201,7 @@ async def workers(client: Client, fakes: FakeActivities, workflow_cls: type) -> 
     activities = [
         fakes.record_run_started,
         fakes.record_run_finished,
+        fakes.record_output,
         fakes.record_run_waiting,
         fakes.prepare_workspace,
         fakes.teardown_workspace,

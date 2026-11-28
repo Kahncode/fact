@@ -17,6 +17,7 @@ HELD_ENDS: dict[str, str] = {
     "needs_human": "its run needs a person",
     "pr_opened": "its run ended with a PR open for review",
     "closed": "its PR was closed without merging",
+    "nothing_to_do": "its run found nothing to do",
 }
 
 

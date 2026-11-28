@@ -1,10 +1,10 @@
-"""Request and response models for runs, steps and events."""
+"""Request and response models for runs, their outputs, steps and events."""
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StepKind, StepOutcome, StepStatus
+from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StepKind, StepOutcome, StepStatus
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -96,6 +96,29 @@ class StepOut(BaseModel):
     outputs: dict[str, Any] | None
 
 
+class OutputIn(BaseModel):
+    """What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path."""
+
+    kind: OutputKind
+    state: str | None = Field(default=None, max_length=20)
+    pushed: bool = True
+    url: str | None = None
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class OutputOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    kind: str
+    state: str | None
+    pushed: bool
+    url: str | None
+    data: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+
+
 class RunOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -122,6 +145,7 @@ class RunOut(BaseModel):
     cost_usd: Decimal
     cost_unknown_steps: int
     human_touches: int
+    outputs: list[OutputOut] = Field(default_factory=list)  # what the run produced, as its steps recorded it
 
 
 class RunDetail(RunOut):

@@ -11,16 +11,16 @@ from fact.core.activity_contract import CONTROL_QUEUE
 from fact.core.enums import RunOutcome
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput, RunResult, Task
-from fact.sdk.workflow import FactWorkflow
+from fact.sdk import FactWorkflow
+from fact.sdk import workflow as fact_workflow
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fastapi import FastAPI
-from temporalio import workflow
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.testing import WorkflowEnvironment
-from temporalio.worker import Worker
+from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 QUEUE = "wf-acme"
 WF_ID = "run-task-M9-02-1"
@@ -29,16 +29,12 @@ WAIT_S = 20.0
 POLL_S = 0.05
 
 
-@workflow.defn(name="gated", sandboxed=False)
+@fact_workflow("gated")
 class Gated(FactWorkflow):
     """Opens one `needs_human` gate through `FactWorkflow.gate`, then ends with the decision."""
 
-    @workflow.run
-    async def run(self, run_input: RunInput) -> RunResult:
-        return await self.execute(run_input, self._body)
-
-    async def _body(self) -> RunResult:
-        answer = await self.gate("checks-1", "needs_human", {"summary": "test still failing"})
+    async def steps(self) -> RunResult:
+        answer = await self.gate("needs_human", {"summary": "test still failing"})
         return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary=answer.decision)
 
 
@@ -93,7 +89,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) 
         task = Task(key="task:M9-02", id="M9-02", title="Gate it")
         run_input = RunInput(run_id=run_id, project="acme", task=task, run_url="http://ui.test/run")
         async with (
-            Worker(env.client, task_queue=QUEUE, workflows=[Gated]),
+            Worker(env.client, task_queue=QUEUE, workflows=[Gated], workflow_runner=UnsandboxedWorkflowRunner()),
             Worker(env.client, task_queue=CONTROL_QUEUE, activities=activities),
         ):
             handle = await env.client.start_workflow(Gated.run, run_input, id=WF_ID, task_queue=QUEUE)
@@ -102,7 +98,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) 
             inbox = await fact("inbox")
             assert inbox.exit_code == 0, inbox.output
             assert inbox.output.count("gate_waiting") == 1
-            assert "task:M9-02 waits for you at gate checks-1 (needs_human)" in inbox.output
+            assert "task:M9-02 waits for you at gate needs_human-1 (needs_human)" in inbox.output
             assert "http://ui.test/run" in inbox.output
 
             answered = await fact("gate", WF_ID, "reject")
@@ -110,10 +106,11 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) 
             result = await handle.result(rpc_timeout=None)
         assert result.outcome == RunOutcome.NEEDS_HUMAN
 
-        held, notification = (await client.get("/api/v1/notifications")).json()  # newest first
+        ended, held, notification = (await client.get("/api/v1/notifications")).json()  # newest first
+        assert (ended["kind"], ended["dedupe_key"]) == ("run_failed", f"{run_id}:run_failed")  # the framework's
         assert (held["kind"], held["dedupe_key"]) == ("task_held", f"{run_id}:held")  # needs_human holds the task
-        assert notification["dedupe_key"] == f"{run_id}:gate:checks-1"
-        for n in (held, notification):
+        assert notification["dedupe_key"] == f"{run_id}:gate:needs_human-1"
+        for n in (ended, held, notification):
             read = await fact("inbox", "read", str(n["id"]))
             assert read.exit_code == 0, read.output
         assert (await fact("inbox")).output.strip() == "No unread notifications."

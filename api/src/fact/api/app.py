@@ -15,6 +15,7 @@ from fact.api.routers import (
     human,
     notifications,
     projects,
+    run_outputs,
     run_start,
     runs,
     scheduler,
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects.router)
     app.include_router(run_start.router)
     app.include_router(runs.router)
+    app.include_router(run_outputs.router)
     app.include_router(human.router)
     app.include_router(artifacts.router)
     app.include_router(notifications.router)
