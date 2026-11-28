@@ -32,6 +32,7 @@ with workflow.unsafe.imports_passed_through():
         ShellStepInput,
     )
     from fact.core.enums import StepOutcome
+    from fact.core.experiments import RunExperiments
     from fact.core.types import PRRef, RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
     from fact.sdk.activities import call_activity
     from fact.sdk.agents import AgentSteps
@@ -102,6 +103,11 @@ class FactWorkflow(
             msg = "the run has not started: decorate the workflow with `@workflow(name)`, which runs it"
             raise RuntimeError(msg)
         return self._input
+
+    @property
+    def experiments(self) -> RunExperiments:
+        """The variant of each experiment the run got (name and payload); one that gave it the default is absent."""
+        return self.input.experiments
 
     @property
     def handle(self) -> WorkspaceHandle:

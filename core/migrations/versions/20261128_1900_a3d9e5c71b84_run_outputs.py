@@ -6,8 +6,8 @@ change set output, so stored runs that ended so read `succeeded`. Breaking: an o
 with outcomes the API no longer takes, so the follower stops every open run before upgrading.
 
 Revision ID: a3d9e5c71b84
-Revises: f8b4d0e26a53
-Create Date: 2026-11-28 18:00:00.000000
+Revises: a9c5e1f37b64
+Create Date: 2026-11-28 19:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a3d9e5c71b84"  # pragma: allowlist secret
-down_revision: str | None = "f8b4d0e26a53"  # pragma: allowlist secret
+down_revision: str | None = "a9c5e1f37b64"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True

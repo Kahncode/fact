@@ -22,23 +22,19 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from fact.cli.drainage import Version
-from fact.cli.processes import ChildSpec, RunDir, find_process
+from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
 from fact.cli.use import PinError, current_pin, factory_checkout
 from fact.core import generations
-from fact.core.generations import Generation
+from fact.core.generations import Generation, worker_name
+from fact.core.process_records import find_process
 from fact.core.settings import Settings
 
 CHECK_INTERVAL_S = 15.0
-WORKER_PREFIX = "worker-"
 
 WorkerSpec = Callable[[Path, Generation], ChildSpec]  # (its pin's checkout, generation) to the worker's command
 ApiSpec = Callable[[Path], ChildSpec]  # a pin's checkout to the API's command
 InUse = Callable[[Sequence[Version]], set[Version] | None]
-
-
-def worker_name(generation: Generation) -> str:
-    return f"{WORKER_PREFIX}{generation.id}"
 
 
 class Generations:

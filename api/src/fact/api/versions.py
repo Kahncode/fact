@@ -1,0 +1,188 @@
+"""
+The factory's versions, for `GET /versions` and `fact versions`: the worker generations, their workers and open runs.
+
+A generation (`fact.core.generations`) is a factory pin with each project's home SHA; the newest is current. For each
+one this reads whether its worker process runs (its record `worker-<id>` in `<data_dir>/run/`, the pid alive with the
+same start time), each project version's state in Temporal (the `wf-<project>` worker deployment: current, ramping,
+`DRAINING`, `DRAINED`) and the runs still open on it (queued, running or waiting, by `Run.worker_version`). It also
+lists the pins on disk no generation names and the SHA in `pinned/current`
+(`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs).
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+from enum import StrEnum
+
+from fact.api.temporal import TemporalConnection
+from fact.core import generations, pins, process_records
+from fact.core.activity_contract import workflow_queue
+from fact.core.enums import RunStatus
+from fact.core.generations import Generation, version_id, worker_name
+from fact.core.models import Project, Run
+from fact.core.settings import Settings
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from temporalio.api.deployment.v1 import WorkerDeploymentVersion
+from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
+from temporalio.api.workflowservice.v1 import (
+    DescribeWorkerDeploymentVersionRequest,
+    DescribeWorkerDeploymentVersionResponse,
+)
+from temporalio.client import Client
+from temporalio.service import RPCError, RPCStatusCode
+
+TEMPORAL_TIMEOUT_S = 10.0  # every version together; the server is local
+OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+Version = tuple[str, str]  # (deployment name, build id)
+
+
+class VersionState(StrEnum):
+    """A worker deployment version as Temporal reports it."""
+
+    CURRENT = "current"  # new runs start on it
+    RAMPING = "ramping"
+    DRAINING = "draining"  # not current, runs still pinned to it
+    DRAINED = "drained"  # not current, no run pinned to it
+    INACTIVE = "inactive"  # never current, or Temporal has not checked its drainage yet
+    NOT_FOUND = "not_found"  # never polled: Temporal does not know it
+
+
+DrainageLookup = Callable[[Sequence[Version]], Awaitable[dict[Version, VersionState]]]
+
+
+class ProjectVersionOut(BaseModel):
+    project: str
+    home_sha: str
+    version_id: str  # `<factory SHA[:12]>+<home SHA>`, the build id of the project's `wf-<project>` deployment
+    state: VersionState | None  # None: Temporal could not be asked (`VersionsOut.temporal_error`)
+    open_runs: int
+
+
+class GenerationOut(BaseModel):
+    id: str
+    factory_sha: str
+    current: bool  # the newest generation: its versions are the ones new runs start on
+    starting: bool  # its worker has not got through its start yet
+    worker_running: bool
+    worker_pid: int | None
+    open_runs: int
+    projects: list[ProjectVersionOut]
+
+
+class PinOut(BaseModel):
+    path: str  # `pinned/factory/<sha>` or `pinned/projects/<project>/<sha>`
+    sha: str
+    project: str | None  # None: a factory pin
+
+
+class VersionsOut(BaseModel):
+    current_pin: str | None  # the SHA in `pinned/current`; None when nothing is pinned
+    generations: list[GenerationOut]  # newest first
+    unused_pins: list[PinOut]  # pins on disk that belong to no generation
+    temporal_error: str | None = None  # why Temporal could not be asked, when it could not
+
+
+def state_of(response: DescribeWorkerDeploymentVersionResponse) -> VersionState:
+    info = response.worker_deployment_version_info
+    if info.status == WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT:
+        return VersionState.CURRENT
+    if info.status == WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING:
+        return VersionState.RAMPING
+    drainage = info.drainage_info.status
+    if drainage == VersionDrainageStatus.VERSION_DRAINAGE_STATUS_DRAINING:
+        return VersionState.DRAINING
+    if drainage == VersionDrainageStatus.VERSION_DRAINAGE_STATUS_DRAINED:
+        return VersionState.DRAINED
+    return VersionState.INACTIVE
+
+
+async def _describe(client: Client, version: Version) -> VersionState:
+    deployment, build_id = version
+    request = DescribeWorkerDeploymentVersionRequest(
+        namespace=client.namespace,
+        deployment_version=WorkerDeploymentVersion(deployment_name=deployment, build_id=build_id),
+    )
+    try:
+        response = await client.workflow_service.describe_worker_deployment_version(request)
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:
+            return VersionState.NOT_FOUND
+        raise
+    return state_of(response)
+
+
+def temporal_drainage(connection: Callable[[], TemporalConnection]) -> DrainageLookup:
+    """Return a lookup of each version's state in Temporal; it raises while Temporal cannot be asked."""
+
+    async def lookup(versions: Sequence[Version]) -> dict[Version, VersionState]:
+        if not versions:
+            return {}
+        async with asyncio.timeout(TEMPORAL_TIMEOUT_S):
+            client = await connection().client()
+            return {v: await _describe(client, v) for v in versions}
+
+    return lookup
+
+
+async def open_runs_by_version(session: AsyncSession) -> dict[tuple[str, str], int]:
+    """Count the open runs by (project, worker version)."""
+    query = (
+        select(Project.name, Run.worker_version, func.count())
+        .join(Project, Run.project_id == Project.id)
+        .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
+        .group_by(Project.name, Run.worker_version)
+    )
+    return {(name, str(version)): count for name, version, count in (await session.execute(query)).all()}
+
+
+def _unused_pins(settings: Settings, found: list[Generation]) -> list[PinOut]:
+    factory = {g.factory for g in found}
+    projects = {item for g in found for item in g.projects.items()}
+    return [
+        PinOut(path=pin.label, sha=pin.sha, project=pin.project)
+        for pin in pins.on_disk(settings.pinned_dir)
+        if (pin.sha not in factory if pin.project is None else (pin.project, pin.sha) not in projects)
+    ]
+
+
+async def list_versions(settings: Settings, session: AsyncSession, drainage: DrainageLookup) -> VersionsOut:
+    directory = generations.generations_dir(settings.data_dir)
+    found = generations.all_generations(directory)
+    live = process_records.live_records(process_records.run_dir(settings.data_dir))
+    open_runs = await open_runs_by_version(session)
+    states: dict[Version, VersionState] | None
+    temporal_error = None
+    try:
+        states = await drainage([v for g in found for v in g.versions()])
+    except (RPCError, RuntimeError, OSError, TimeoutError) as exc:
+        states, temporal_error = None, f"cannot ask Temporal: {exc or type(exc).__name__}"
+    out: list[GenerationOut] = []
+    for generation in reversed(found):
+        projects = []
+        for project, home in sorted(generation.projects.items()):
+            build = version_id(generation.factory, home)
+            state = None if states is None else states.get((workflow_queue(project), build))
+            runs = open_runs.get((project, build), 0)
+            projects.append(
+                ProjectVersionOut(project=project, home_sha=home, version_id=build, state=state, open_runs=runs)
+            )
+        record = live.get(worker_name(generation))
+        out.append(
+            GenerationOut(
+                id=generation.id,
+                factory_sha=generation.factory,
+                current=generation is found[-1],
+                starting=not generations.started(directory, generation.id),
+                worker_running=record is not None,
+                worker_pid=None if record is None else record.pid,
+                open_runs=sum(p.open_runs for p in projects),
+                projects=projects,
+            )
+        )
+    return VersionsOut(
+        current_pin=pins.current_sha(settings.pinned_dir),
+        generations=out,
+        unused_pins=_unused_pins(settings, found),
+        temporal_error=temporal_error,
+    )

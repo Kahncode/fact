@@ -88,6 +88,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_usage.test_newer_report_wins_and_unmentioned_windows_stay",
     ],
     ("/api/v1/usage", "GET"): ["test_usage.test_report_then_list"],
+    ("/api/v1/versions", "GET"): [
+        "test_versions.test_versions_lists_generations_workers_drainage_open_runs_and_stray_pins",
+        "test_versions.test_versions_with_nothing_pinned",
+    ],
 }
 
 

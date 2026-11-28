@@ -11,6 +11,7 @@ from fact.core.settings import Settings
 from typer.testing import CliRunner
 
 BASE = "http://127.0.0.1:8100"
+FACTORY, HOME = "a" * 40, "d" * 40
 RUN = {
     "id": "abc123",
     "workflow_id": "run-task-M1-02-1",
@@ -20,8 +21,8 @@ RUN = {
     "status": "finished",
     "outcome": "succeeded",
     "complexity": "standard",
-    "worker_version": None,
-    "home_sha": None,
+    "worker_version": f"{FACTORY[:12]}+{HOME}",
+    "home_sha": HOME,
     "created_at": "2026-01-01T00:00:00Z",
     "started_at": "2026-01-01T00:00:00Z",
     "ended_at": "2026-01-01T00:02:05Z",
@@ -129,8 +130,18 @@ def test_runs_lists_with_filters(settings: Settings, monkeypatch: pytest.MonkeyP
     assert seen[0].params["project"] == "fact"  # the filters reach the API
     assert seen[0].params["status"] == "finished"
     lines = result.output.splitlines()
-    assert lines[0].split() == ["WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "COST", "CREATED", "RUN"]
-    row = ["run-task-M1-02-1", "finished", "succeeded", "change_set", "open", "$1.23", "2026-01-01T00:00:00", "abc123"]
+    assert lines[0].split() == ["WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "BUILD", "COST", "CREATED", "RUN"]
+    row = [
+        "run-task-M1-02-1",
+        "finished",
+        "succeeded",
+        "change_set",
+        "open",
+        FACTORY[:12],
+        "$1.23",
+        "2026-01-01T00:00:00",
+        "abc123",
+    ]
     assert lines[1].split() == row
 
 
@@ -158,6 +169,7 @@ def test_status_by_workflow_id(settings: Settings, monkeypatch: pytest.MonkeyPat
     assert "outcome: succeeded" in result.output
     assert "Output:   change_set open https://github.com/o/r/pull/3" in result.output
     assert "Duration: 2m05s" in result.output
+    assert f"Build:    {FACTORY[:12]}+{HOME}  home: {HOME}" in result.output
     assert "$1.23" in result.output
     assert "cache read 60" in result.output
     step_line = next(line for line in result.output.splitlines() if line.startswith("implement"))

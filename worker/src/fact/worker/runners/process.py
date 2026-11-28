@@ -21,9 +21,19 @@ _QUEUED = 1024  # lines read ahead of the consumer
 _IS_WINDOWS = sys.platform == "win32"
 
 
+# Set by a Claude Code session the worker was started from (`CLAUDE_CODE_ENTRYPOINT=cli`): passed on, it would label
+# every session the worker runs, so only a caller that means it (the `claude_entrypoint` experiment) sets it.
+NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT"})
+
+
 def build_env(extra: Mapping[str, str] | None) -> dict[str, str]:
-    """Return the worker's own environment plus what the caller passes: a local machine is a trusted environment."""
-    return {**os.environ, **(extra or {})}
+    """
+    Return the worker's own environment plus what the caller passes: a local machine is a trusted environment.
+
+    The variables in `NOT_INHERITED` come only from the caller, never from the worker's environment.
+    """
+    inherited = {k: v for k, v in os.environ.items() if k.upper() not in NOT_INHERITED}
+    return {**inherited, **(extra or {})}
 
 
 async def kill_tree(proc: asyncio.subprocess.Process) -> None:
