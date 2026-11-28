@@ -2,15 +2,16 @@
 Notifications: what a person should look at, such as a run waiting at a gate.
 
 Creating one is idempotent on `dedupe_key`: a repeat for the same run state (an activity retry, a replayed step)
-returns the notification that already exists, unchanged, with 200 instead of 201.
+returns the notification that already exists, unchanged, with 200 instead of 201. Its severity is its kind's default
+(`DEFAULT_SEVERITY`) unless the sender gives one; it is addressed to its run's project, else to the `project` named.
 """
 
 from datetime import datetime
 from typing import Annotated
 
 from fact.api.deps import get_session
-from fact.core.enums import NotificationKind
-from fact.core.models import Notification, Run, utcnow
+from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
+from fact.core.models import Notification, Project, Run, utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -27,6 +28,8 @@ LIST_MAX = 500
 class NotificationCreate(BaseModel):
     run_id: str | None = None
     kind: NotificationKind
+    severity: NotificationSeverity | None = None  # None: the kind's default
+    project: str | None = None  # the project it is about when it has no run; a run's is its run's project
     title: str = Field(min_length=1, max_length=300)
     body: str = ""
     link: str | None = None
@@ -38,7 +41,9 @@ class NotificationOut(BaseModel):
 
     id: int
     run_id: str | None
+    project_id: int | None
     kind: str
+    severity: str
     title: str
     body: str
     link: str | None
@@ -51,14 +56,28 @@ async def _by_key(session: AsyncSession, key: str) -> Notification | None:
     return await session.scalar(select(Notification).where(Notification.dedupe_key == key))
 
 
+async def _project_id(session: AsyncSession, body: NotificationCreate) -> int | None:
+    if body.run_id is not None:
+        if (run := await session.get(Run, body.run_id)) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
+        return run.project_id
+    if body.project is None:
+        return None
+    if (project_id := await session.scalar(select(Project.id).where(Project.name == body.project))) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {body.project}")
+    return project_id
+
+
 @router.post("/notifications", status_code=status.HTTP_201_CREATED)
 async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
         return NotificationOut.model_validate(existing)
-    if body.run_id is not None and await session.get(Run, body.run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
-    notification = Notification(**body.model_dump())
+    notification = Notification(
+        **body.model_dump(exclude={"severity", "project"}),
+        severity=body.severity or DEFAULT_SEVERITY[body.kind],
+        project_id=await _project_id(session, body),
+    )
     session.add(notification)
     try:
         await session.commit()

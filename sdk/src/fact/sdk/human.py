@@ -26,7 +26,7 @@ with workflow.unsafe.imports_passed_through():
         GateOpenedInput,
         NotifyInput,
     )
-    from fact.core.enums import NotificationKind, StepOutcome
+    from fact.core.enums import NotificationKind, NotificationSeverity, StepOutcome
     from fact.core.gates import (
         STEER_MAX_CHARS,
         GateAnswer,
@@ -117,18 +117,27 @@ class HumanSteps(Component):
         await self.run.tasks.report("gate_answered")
         return answer
 
-    async def notify(
-        self, kind: NotificationKind, title: str, body: str = "", link: str | None = None, key: str = ""
+    async def notify(  # noqa: PLR0913 - the notification's fields
+        self,
+        kind: NotificationKind,
+        title: str,
+        body: str = "",
+        link: str | None = None,
+        key: str = "",
+        *,
+        severity: NotificationSeverity | None = None,
     ) -> None:
         """
         Tell a person through a notification, best effort: a failed one is logged, and the run goes on.
 
         One notification per run and `key` (`kind` if empty): calling again with the same one changes nothing.
+        `severity` None is the kind's default.
         """
         run_id = self.run.input.run_id
         spec = NotifyInput(
             run_id=run_id,
             kind=kind,
+            severity=severity,
             title=title[:TITLE_MAX_CHARS],
             body=body,
             link=link or self.run.input.run_url or None,

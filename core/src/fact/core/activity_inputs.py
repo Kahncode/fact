@@ -7,7 +7,7 @@ Re-exported by `fact.core.activity_contract`, which names the activities and dec
 from datetime import datetime
 from typing import Any, Literal
 
-from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+from fact.core.enums import NotificationKind, NotificationSeverity, RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import (
     Complexity,
@@ -237,6 +237,7 @@ class NotifyInput(_Input):
 
     run_id: str
     kind: NotificationKind
+    severity: NotificationSeverity | None = None  # None: the kind's default (`DEFAULT_SEVERITY`)
     title: str = Field(max_length=300)
     body: str = ""
     link: str | None = None
