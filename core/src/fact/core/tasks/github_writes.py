@@ -19,6 +19,8 @@ from fact.core.types import PRRef
 
 log = get_logger(__name__)
 
+_UNPROCESSABLE = 422
+
 CONTEXT_START = "<!-- fact:context:start -->"
 CONTEXT_END = "<!-- fact:context:end -->"
 
@@ -210,5 +212,12 @@ class GitHubIssueWrites:
             if issue is None:
                 return
             client, path = issue
-            await client.patch(path, json={"state": "closed", "state_reason": "completed"})
+            try:
+                await client.patch(path, json={"state": "closed", "state_reason": "completed"})
+            except GitHubError as exc:
+                # GitHub answers 422 to closing a closed issue, as one its merged PR closed moments before
+                if exc.status_code != _UNPROCESSABLE or (await client.get(path)).json().get("state") != "closed":
+                    raise
+                log.info("task_already_closed", task_key=key)
+                return
         log.info("task_closed", task_key=key)
