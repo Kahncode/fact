@@ -1,11 +1,18 @@
-"""When an agent session is resumed: `interrupted_session` and `retry_reason`."""
+"""When an agent session is resumed: `interrupted_session`, `retry_reason` and `error_retry_context`."""
 
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fact.core.activity_contract import AGENT_INTERRUPTED
-from fact.sdk.sessions import LIMIT_FALLBACK, interrupted_session, limit_resume_at, limit_session, retry_reason
+from fact.sdk.sessions import (
+    LIMIT_FALLBACK,
+    error_retry_context,
+    interrupted_session,
+    limit_resume_at,
+    limit_session,
+    retry_reason,
+)
 from fact.sdk.types import StepOutcome, StepResult
 from temporalio.exceptions import (
     ActivityError,
@@ -69,6 +76,11 @@ def test_interrupted_session(cause: BaseException, expected: str | None) -> None
 )
 def test_retry_reason(result: StepResult, expected: str | None) -> None:
     assert retry_reason(result) == expected
+
+
+@pytest.mark.parametrize("outcome", [StepOutcome.PASSED, BLOCKED, StepOutcome.RATE_LIMITED, StepOutcome.FAILED_CHECKS])
+def test_only_failed_error_is_tried_again(outcome: StepOutcome) -> None:
+    assert error_retry_context(StepResult(outcome=outcome, session_id="s")) is None
 
 
 NOW = datetime(2030, 1, 2, 12, 0, tzinfo=UTC)

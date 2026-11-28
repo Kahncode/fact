@@ -6,14 +6,17 @@ A session is resumed at most `MAX_RESUMES` times per `agent` call, and only when
 - the worker stopped or died during the session (the agent did not fail, fact did), or
 - the agent answered `blocked` with `retryable: true`, after `RESUME_DELAY`.
 
+Separately, a step that ended `failed_error` (no structured answer, a harness error, an oversized answer) is tried
+once more (`MAX_ERROR_RETRIES`): its session resumed when it has one, else started over. One more try costs less than
+the run that the scheduler would start again from a fresh clone.
+
 Separately, a session the subscription's usage limit refused (`rate_limited`) is resumed once the limit resets, at
 its `resume_at`, up to `MAX_LIMIT_PAUSES` times; these pauses do not count against `MAX_RESUMES`.
 
 A session that answered `blocked` with a `question` is resumed once a person answered it (`fact.sdk.asking`, through
 `FactWorkflow.agent`), as many times as it asks; this is not a resume these rules count.
 
-Everything else (no answer, the turn limit, a timeout, a blocked answer that is neither retryable nor a question) is
-final.
+Everything else (the turn limit, a timeout, a blocked answer that is neither retryable nor a question) is final.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -29,6 +32,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
 
 MAX_RESUMES = 1
+MAX_ERROR_RETRIES = 1  # per `agent` call, counted apart from `MAX_RESUMES`
 RESUME_DELAY = timedelta(minutes=2)  # a durable timer: a temporary problem gets time to pass
 INTERRUPTED = "the fact worker running it stopped."
 MAX_LIMIT_PAUSES = 20  # per `agent` call; one more limit hit ends the step `needs_human`
@@ -70,3 +74,14 @@ def limit_session(result: StepResult) -> str | None:
     """Return the session a `rate_limited` step ran, to resume; None when it never started one."""
     session = result.outputs.get("session_id") or result.session_id
     return session if isinstance(session, str) and session else None
+
+
+def error_retry_context(result: StepResult) -> str | None:
+    """Return the context to try a `failed_error` step again with, or None when its result is not one."""
+    if result.outcome != StepOutcome.FAILED_ERROR:
+        return None
+    return (
+        f"your previous attempt ended in an error: {result.summary}\n\n"
+        "Finish the work, wait for every background command and subagent you started, then give your structured"
+        " final answer."
+    )
