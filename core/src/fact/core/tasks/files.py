@@ -2,13 +2,16 @@
 
 import asyncio
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 from fact.core.logging import get_logger
 from fact.core.tasks.base import FILE_PREFIX, ReadyItem, TaskStatus
+from fact.core.tasks.file_cycles import cycle_errors
 from fact.core.tasks.front_matter import split_front_matter
+from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import PRRef, Task
 from pydantic import ValidationError
 
@@ -81,29 +84,6 @@ def _is_finished(dep: str, entries: dict[str, _Entry]) -> bool:
     if same:
         return wanted[1] < max(same)
     return bool(present) and wanted[0] < max(mil for mil, _ in present)
-
-
-def _cycle_errors(entries: dict[str, _Entry]) -> list[str]:
-    errors: list[str] = []
-    state: dict[str, int] = {}  # 1 = on the current path, 2 = finished
-
-    def visit(key: str, path: list[str]) -> None:
-        state[key] = 1
-        for dep in entries[key].task.depends_on:
-            dk = KEY_PREFIX + dep
-            if dk not in entries:
-                continue
-            if state.get(dk) == 1:
-                cycle = [*path[path.index(dk) :], dk]
-                errors.append("dependency cycle: " + " -> ".join(k.removeprefix(KEY_PREFIX) for k in cycle))
-            elif dk not in state:
-                visit(dk, [*path, dk])
-        state[key] = 2
-
-    for key in entries:
-        if key not in state:
-            visit(key, [key])
-    return errors
 
 
 class FileTaskSource:
@@ -202,9 +182,39 @@ class FileTaskSource:
             for e in entries.values():
                 if e.status != "ready":
                     continue
-                waiting = tuple(KEY_PREFIX + d for d in e.task.depends_on if not self._dep_done(d, entries))
-                items.append(ReadyItem(e.task, depths.get(e.task.key, 0), waiting))
+                items.append(ReadyItem(e.task, depths.get(e.task.key, 0), self._waiting(e.task, entries)))
             return items
+
+        return await asyncio.to_thread(read)
+
+    @classmethod
+    def _waiting(cls, task: Task, entries: dict[str, _Entry]) -> tuple[str, ...]:
+        return tuple(KEY_PREFIX + d for d in task.depends_on if not cls._dep_done(d, entries))
+
+    @classmethod
+    def _view(cls, entry: _Entry, entries: dict[str, _Entry], running: Collection[str]) -> TaskView:
+        """View a file task: no labels, parent nor holds, so its state comes from its status, dependencies and runs."""
+        waiting = cls._waiting(entry.task, entries)
+        running_now = is_running(entry.task.key, running)
+        ready = entry.status == "ready"
+        state = open_state(
+            closed=entry.status == "done", needs_human=False, running=running_now, ready=ready, blocked_by=waiting
+        )
+        return TaskView(entry.task, state, waiting)
+
+    async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
+        """Every task whose status is not `done`, in folder and file order."""
+
+        def read() -> list[TaskView]:
+            entries = self._entries()
+            return [self._view(e, entries, running) for e in entries.values() if e.status != "done"]
+
+        return await asyncio.to_thread(read)
+
+    async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
+        def read() -> TaskView | None:
+            entries = self._entries()
+            return self._view(entries[key], entries, running) if key in entries else None
 
         return await asyncio.to_thread(read)
 
@@ -244,7 +254,7 @@ class FileTaskSource:
                 for d in e.task.depends_on
                 if KEY_PREFIX + d not in seen and not _is_finished(d, seen)
             )
-        errors.extend(_cycle_errors(seen))
+        errors.extend(cycle_errors(seen))
         return errors
 
     def mark_done(self, worktree: Path, key: str) -> str:
