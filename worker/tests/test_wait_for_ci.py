@@ -26,6 +26,7 @@ PULL = f"/repos/{REPO}/pulls/7"
 JOB_LOGS = f"/repos/{REPO}/actions/jobs/{{}}/logs"
 BLOB = "https://blob.test/logs/{}"
 TRANSIENT = 2  # polls that answer 502 before GitHub recovers
+UNCHANGED_POLLS = 2  # a pending poll repeated, and the green one read twice in a row
 
 
 def _run(name: str, status: str, conclusion: str | None = None, job_id: int = 1, app: str = "github-actions") -> dict:
@@ -254,3 +255,28 @@ async def test_a_stale_answer_about_the_previous_head_is_not_a_conflict(
 
     assert result.outcome == StepOutcome.PASSED  # no conflict known for this head, and no CI: nothing to wait for
     assert fake.pull_reads == 1  # one read per poll: the poll is the retry
+
+
+async def test_unchanged_checks_are_polled_with_their_etag(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    fake = FakeGitHub(
+        polls=[[_run("test", "in_progress")], [_run("test", "in_progress")], [_run("test", "completed", "success")]]
+    )
+    not_modified: list[str] = []
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        response = await fake.handle(request)
+        if request.url.path != CHECK_RUNS:
+            return response
+        etag = f'"{hash(response.content)}"'
+        if request.headers.get("If-None-Match") == etag:
+            not_modified.append(etag)
+            return httpx.Response(304, headers={"ETag": etag})
+        return httpx.Response(response.status_code, content=response.content, headers={"ETag": etag})
+
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(handle))
+    result = await _wait(CIActivities(github, reporter, poll_interval_s=0), run_id)
+
+    assert result.outcome == StepOutcome.PASSED
+    assert len(not_modified) == UNCHANGED_POLLS

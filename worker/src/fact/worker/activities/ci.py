@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, WaitForCIInput
 from fact.core.enums import StepKind, StepOutcome
-from fact.core.github import GitHubApp, GitHubError
+from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.types import SUMMARY_MAX_BYTES, PRRef, StepResult, limit_text
 from fact.worker.ci_checks import CICheck, job_log, list_checks
 from fact.worker.heartbeats import previous_details, report
@@ -88,9 +88,10 @@ class CIActivities:
         pr, started = spec.pr, _started_at()
         step.log(f"waiting for CI on {pr.repo}@{pr.head_sha} ({pr.url})")
         checks: list[CICheck] = []
+        etags = ETagCache()  # unchanged checks cost no rate limit
         done_before = False  # every check was complete on the previous poll too
         while True:
-            polled = await self._poll(github, pr, step)
+            polled = await self._poll(github, pr, step, etags)
             waited = time.time() - started
             if polled is not None:
                 checks = polled
@@ -143,11 +144,11 @@ class CIActivities:
         return True
 
     @staticmethod
-    async def _poll(github: GitHubApp, pr: PRRef, step: StepContext) -> list[CICheck] | None:
+    async def _poll(github: GitHubApp, pr: PRRef, step: StepContext, etags: ETagCache) -> list[CICheck] | None:
         """List the checks; None after a transient error, so one bad poll in an hour's wait does not end it."""
         try:
             token = await github.installation_token(pr.repo)  # cached until near expiry
-            async with github.api_client(token.token) as client:
+            async with github.api_client(token.token, etags) as client:
                 return await list_checks(client, pr.repo, pr.head_sha)
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
