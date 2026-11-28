@@ -154,3 +154,7 @@ The SDK refactor (27 Nov 2026) builds only the seam for this: a workspace handle
 - Several named workspaces in one run, each on its own runner.
 - Work-in-progress refs: push to `refs/fact/<run>/wip` after each step that commits, so a lost machine loses no commits.
 
+
+## Claude Code session variables leak into agent sessions
+
+A worker started from inside a Claude Code session (a person or an agent running `fact dev` from Claude Code) inherits that session's variables, and the harness passes the worker's whole environment to every agent session (`fact.worker.runners.process.build_env`): `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`, `CLAUDE_CODE_CHILD_SESSION`, `CLAUDE_CODE_MESSAGING_SOCKET`/`_TOKEN`, `CLAUDE_CODE_SSE_PORT` and more. An agent session may then believe it is a child of that session, talk to its socket or report its entrypoint. The harness should start Claude Code without the variables of the session that launched the worker (the experiments issue only clears `CLAUDE_CODE_ENTRYPOINT`).

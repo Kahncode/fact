@@ -211,7 +211,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 
 ### 3. Git workflow
 
-Branch first, before editing any files (planning sessions that only edit docs follow `docs/agents/domain.md` instead: they commit on the `planning` branch, rebase on `origin/main` and push straight to `main`):
+Branch first, before editing any files (planning sessions that only edit docs follow `docs/agents/domain.md` instead: each works in its own temporary worktree under `.claude/worktrees/`, detached at `origin/main`, pushes straight to `main` and removes the worktree when done; there is no shared `planning` worktree or branch):
 
 ```bash
 git checkout -b feat/<task-name>

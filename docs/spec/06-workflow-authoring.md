@@ -174,6 +174,26 @@ Each project has its own catalog of workflows, and a triage step picks one for e
 
 Preview deploys are never left to an agent: each project configures them as steps with its own conditions (some projects get previews from external tools when a dev branch is pushed). They will be designed when the first project needs them.
 
+### Experiments
+
+An experiment tries an alternative path on a share of a project's runs, so its effect shows in the runs' own metrics (cost, tokens, turns, wall time, outcome, usage windows) next to the runs that kept the default (`05-domain-model.md`, Terms).
+
+- **Declared in project config**, any number at once, under `experiments` in `.fact/project.yaml`: each experiment lists its variants, each with the probability a run gets it and an optional `payload` (any YAML mapping, handed to the code as is). The probabilities add up to at most 1, and the rest of the runs get the default. One variant at 0.1 means a tenth of the runs try it and the others run as they always did. `default` is reserved: no variant takes that name. Like any project config, a change takes effect with the next worker generation; deleting an experiment ends it.
+
+  ```yaml
+  experiments:
+    claude_entrypoint:
+      variants:
+        labelled:
+          probability: 0.5
+          payload: {entrypoint: fact}
+  ```
+
+- **Assigned once per run, when it starts**, by hashing the experiment's name with the run's id into a number between 0 and 1 and taking the variant whose share of that range it falls in (as GrowthBook does): random across runs, independent between experiments running at the same time, and the same answer if the start is retried. Every run of the project takes part, scheduled or manual; a variant cannot be forced. The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh.
+- **Only enabled variants are passed.** A run's *experiments* are a mapping from each experiment that gave it a variant to that variant's name and payload; an experiment that gave it the default is absent, so code only ever checks whether its experiment's key is there. The mapping is recorded on the run in the factory database and is the same everywhere in the run. Which experiments were active for a run that got only defaults follows from its pinned project config (`home_sha`). Results are queries joining runs to their steps' metrics; there is no CLI or UI for experiments for now. Renaming an experiment or a variant is not supported: its later runs read as a new one.
+- **Readable everywhere in the run.** The workflow (the framework's code and a project's own) reads the run's experiments from its input, and every activity the run calls receives them without any step passing them along: the step library, a harness adapter and a project's own steps read them the same way.
+- **A variant does nothing by itself.** Code branches on the run's experiments. A variant that no code reads changes nothing, which is how a project can declare an experiment before the code that acts on it ships.
+
 ### Steps and acceptance
 
 Checks are run by the factory with the project's own frameworks, never reported by an agent, and each failure is fed to a new agent session in the same sandbox. Everything up to a clean, reviewed change happens before any PR is opened.
