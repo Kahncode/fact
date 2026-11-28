@@ -1,0 +1,535 @@
+{
+  "project_yaml": {
+    "$defs": {
+      "AgentStepDefaults": {
+        "additionalProperties": false,
+        "properties": {
+          "max_turns": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "permission_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timeout_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "ClassifyConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "always_review_paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "api_paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "review_spec_ambiguous": {
+            "default": true,
+            "type": "boolean"
+          },
+          "schema_paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ExperimentConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "variants": {
+            "additionalProperties": {
+              "$ref": "#/$defs/VariantConfig"
+            },
+            "minProperties": 1,
+            "type": "object"
+          }
+        },
+        "required": [
+          "variants"
+        ],
+        "type": "object"
+      },
+      "RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "Route": {
+        "additionalProperties": false,
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "harness",
+          "model"
+        ],
+        "type": "object"
+      },
+      "RouteOverride": {
+        "additionalProperties": false,
+        "properties": {
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "RoutingConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "$ref": "#/$defs/Route",
+            "default": {
+              "harness": "claude-code",
+              "model": "sonnet"
+            }
+          },
+          "rules": {
+            "additionalProperties": {
+              "$ref": "#/$defs/RouteOverride"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "RunnerPoolConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "cpus": {
+            "default": 4,
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "default_sandbox": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "kind": {
+            "default": "local",
+            "enum": [
+              "local",
+              "docker"
+            ],
+            "type": "string"
+          },
+          "max_concurrent_runs": {
+            "default": 2,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "memory": {
+            "default": "8g",
+            "pattern": "^[0-9]+[bkmgBKMG]?$",
+            "type": "string"
+          },
+          "pids": {
+            "default": 4096,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "run_args": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ShellStepDefaults": {
+        "additionalProperties": false,
+        "properties": {
+          "timeout_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "StepDefaultsConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "$ref": "#/$defs/AgentStepDefaults"
+          },
+          "shell": {
+            "$ref": "#/$defs/ShellStepDefaults"
+          }
+        },
+        "type": "object"
+      },
+      "TaskSourceConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "files",
+            "enum": [
+              "files",
+              "github"
+            ],
+            "type": "string"
+          },
+          "path": {
+            "default": "tasks",
+            "type": "string"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "VariantConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "additionalProperties": true,
+            "default": {},
+            "type": "object"
+          },
+          "probability": {
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "probability"
+        ],
+        "type": "object"
+      },
+      "WorkflowsConfig": {
+        "additionalProperties": true,
+        "properties": {
+          "default": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "default"
+        ],
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "auto_merge": {
+        "default": true,
+        "type": "boolean"
+      },
+      "budget_usd_per_day": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "classify": {
+        "$ref": "#/$defs/ClassifyConfig",
+        "default": {
+          "always_review_paths": [],
+          "api_paths": [],
+          "review_spec_ambiguous": true,
+          "schema_paths": []
+        }
+      },
+      "experiments": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ExperimentConfig"
+        },
+        "default": {},
+        "type": "object"
+      },
+      "fact": {
+        "type": "string"
+      },
+      "merge_method": {
+        "default": "squash",
+        "enum": [
+          "squash",
+          "merge",
+          "rebase"
+        ],
+        "type": "string"
+      },
+      "merge_policy": {
+        "const": "human",
+        "default": "human",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "repositories": {
+        "items": {
+          "$ref": "#/$defs/RepositoryConfig"
+        },
+        "minItems": 1,
+        "type": "array"
+      },
+      "require_plan_approval": {
+        "default": true,
+        "type": "boolean"
+      },
+      "routing": {
+        "$ref": "#/$defs/RoutingConfig",
+        "default": {
+          "default": {
+            "harness": "claude-code",
+            "model": "sonnet"
+          },
+          "rules": {}
+        }
+      },
+      "runner_pool": {
+        "$ref": "#/$defs/RunnerPoolConfig",
+        "default": {
+          "cpus": 4.0,
+          "default_sandbox": null,
+          "kind": "local",
+          "max_concurrent_runs": 2,
+          "memory": "8g",
+          "pids": 4096,
+          "run_args": []
+        }
+      },
+      "step_defaults": {
+        "$ref": "#/$defs/StepDefaultsConfig",
+        "default": {
+          "agent": {
+            "max_turns": null,
+            "permission_mode": null,
+            "timeout_minutes": null
+          },
+          "shell": {
+            "timeout_minutes": null
+          }
+        }
+      },
+      "task_source": {
+        "$ref": "#/$defs/TaskSourceConfig",
+        "default": {
+          "kind": "files",
+          "path": "tasks",
+          "repo": null
+        }
+      },
+      "workflows": {
+        "$ref": "#/$defs/WorkflowsConfig"
+      }
+    },
+    "required": [
+      "name",
+      "fact",
+      "repositories",
+      "workflows"
+    ],
+    "type": "object"
+  },
+  "sdk": {
+    "Agent": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "needs_workspace": "attribute: bool",
+        "parse": "def (self, step: StepResult) -> AgentResult[A]",
+        "prompt": "property -> str",
+        "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
+        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True) -> AgentResult[A]"
+      },
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True) -> None"
+    },
+    "AgentResult": {
+      "kind": "class",
+      "members": {
+        "answer": "attribute: A | None",
+        "outcome": "property -> StepOutcome",
+        "passed": "property -> bool",
+        "summary": "property -> str"
+      },
+      "signature": "(step: StepResult, answer: A | None = None) -> None"
+    },
+    "Checks": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "needs_workspace": "attribute: bool",
+        "run_on": "async def (self, run: Run) -> list[CheckResult]"
+      },
+      "signature": "(label: str, checks: Sequence[Check], *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None) -> None"
+    },
+    "Stage": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "needs_workspace": "attribute: bool"
+      },
+      "signature": "(label: str, kind: StepKind, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"
+    },
+    "StageGroup": {
+      "kind": "class",
+      "members": {
+        "entries": "def (self) -> list[ManifestStage]"
+      },
+      "signature": "(stages: Sequence[Stage], *, needs_workspace: bool = True) -> None"
+    },
+    "Workflow": {
+      "kind": "class",
+      "members": {
+        "answer_gate": "def (self, answer: GateAnswer) -> None",
+        "classify": "async def (self, prs: Sequence[PRRef], review: Review | None = None) -> Classification",
+        "experiments": "property -> RunExperiments",
+        "fact_run": "attribute: cached_property",
+        "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
+        "input": "property -> RunInput",
+        "manifest": "classmethod () -> list[dict[str, Any]]",
+        "mark_task_done": "async def (self) -> bool",
+        "merge_change_set": "async def (self, prs: Sequence[PRRef], method: MergeMethod = 'squash') -> MergeResult",
+        "notify_merge_refused": "async def (self, event: ReviewEvent) -> None",
+        "notify_prs_ready": "async def (self, prs: Sequence[PRRef], reasons: Sequence[str] = ()) -> None",
+        "open_change_set": "async def (self, title: str, summary: str, criteria: Sequence[CriterionResult] = ()) -> list[PRRef]",
+        "pr_text": "def (self, fallback_summary: str = '') -> tuple[str, str]",
+        "prs": "property -> list[PRRef]",
+        "push_change_set": "async def (self, criteria: Sequence[CriterionResult] | None = None) -> list[PRRef]",
+        "request_review": "async def (self, pr: PRRef, reviewers: Sequence[str]) -> None",
+        "review_reply": "async def (self, event: ReviewEvent) -> Conversation",
+        "route_to_review": "async def (self, prs: Sequence[PRRef], classification: Classification, reason: str) -> Classification",
+        "sandbox": "attribute: ClassVar[str | None]",
+        "sandbox_args": "attribute: ClassVar[tuple[str, ...]]",
+        "stage_manifest": "attribute: ClassVar[tuple[ManifestStage, ...]]",
+        "status": "def (self) -> WorkflowStatus",
+        "steer": "def (self, text: str) -> None",
+        "steps": "async def (self) -> RunResult | None",
+        "sync_with_base": "async def (self) -> BaseSync",
+        "until_ci_green": "async def (self, prs: Sequence[PRRef], fix_prompt: str, max_attempts: int) -> CIOutcome",
+        "until_reviewed": "async def (self, prs: Sequence[PRRef], on_review: Callable[[ReviewEvent], Awaitable[RunResult | None]]) -> RunResult | None"
+      },
+      "signature": "()"
+    },
+    "workflow": {
+      "kind": "function",
+      "signature": "(name: str) -> Callable[[type[W]], type[W]]"
+    }
+  },
+  "version": "0.2.0"
+}

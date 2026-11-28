@@ -224,7 +224,8 @@
           "parent",
           "failure_cap",
           "cap",
-          "usage"
+          "usage",
+          "incompatible"
         ],
         "title": "Hold",
         "type": "string"
@@ -750,6 +751,11 @@
               }
             ]
           },
+          "incompatible": {
+            "default": "",
+            "title": "Incompatible",
+            "type": "string"
+          },
           "last_run_id": {
             "anyOf": [
               {
@@ -921,6 +927,17 @@
             ],
             "title": "Complexity"
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "cost_unknown_steps": {
             "title": "Cost Unknown Steps",
             "type": "integer"
@@ -945,6 +962,17 @@
               }
             ],
             "title": "Ended At"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
           },
           "home_sha": {
             "anyOf": [
@@ -1066,6 +1094,8 @@
           "trigger",
           "worker_version",
           "home_sha",
+          "fact_version",
+          "config_version",
           "created_at",
           "started_at",
           "ended_at",
@@ -1104,6 +1134,17 @@
             ],
             "title": "Complexity"
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "cost_unknown_steps": {
             "title": "Cost Unknown Steps",
             "type": "integer"
@@ -1128,6 +1169,17 @@
               }
             ],
             "title": "Ended At"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
           },
           "home_sha": {
             "anyOf": [
@@ -1242,6 +1294,8 @@
           "trigger",
           "worker_version",
           "home_sha",
+          "fact_version",
+          "config_version",
           "created_at",
           "started_at",
           "ended_at",
@@ -1357,6 +1411,18 @@
       },
       "RunUpdate": {
         "properties": {
+          "config_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "ended_at": {
             "anyOf": [
               {
@@ -1368,6 +1434,18 @@
               }
             ],
             "title": "Ended At"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
           },
           "home_sha": {
             "anyOf": [

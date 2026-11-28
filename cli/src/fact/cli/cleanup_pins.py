@@ -3,9 +3,10 @@
 
 The newest generation is current and always kept. An older one is kept while its worker runs or Temporal reports any
 of its versions current, ramping or `DRAINING` (runs pinned to it, `fact.cli.drainage`); while Temporal cannot be
-asked, every older one is kept. The others are drained: their versions are deleted from Temporal (one Temporal
-refuses to delete keeps its generation for the next cleanup), then their generation records, then every pin no kept
-generation names. The pin a running `fact dev --in-pin` runs from is kept (`fact.cli.dev_lock.running_pin`). A pin
+asked, every older one is kept. One with no worker whose versions are all the newest's (a home commit outside
+`.fact/`), once the newest started, is superseded: its record and pins go, but not the versions the newest shares.
+The others are drained: their versions are deleted from Temporal (one Temporal refuses to delete keeps its generation
+for the next cleanup), then their generation records, then every pin no kept generation names. The pin a running `fact dev --in-pin` runs from is kept (`fact.cli.dev_lock.running_pin`). A pin
 no generation names at all is kept while it is recent (`fact use` or a worker building it now)
 or, for a project pin, while a worker from the source tree runs (it records no generation). `.trash-` folders left by
 an earlier cleanup are deleted.
@@ -41,6 +42,7 @@ class State:
     current: str | None
     live: dict[str, ProcessRecord]
     in_use: set[Version] | None  # None: Temporal cannot be asked
+    newest_started: bool = True  # the newest generation's worker got through its start
 
 
 @dataclass
@@ -61,6 +63,8 @@ def decide(state: State) -> Decision:
             decision.keep.append((generation, "its worker is running"))
         elif state.in_use is None:
             decision.keep.append((generation, "Temporal cannot be reached to tell whether runs are pinned to it"))
+        elif state.newest_started and newest.supersedes(generation):
+            decision.remove.append((generation, "superseded: the current generation has all its versions"))
         elif any(v in state.in_use for v in generation.versions()):
             decision.keep.append((generation, "Temporal reports runs pinned to it (draining)"))
         else:
@@ -70,7 +74,8 @@ def decide(state: State) -> Decision:
 
 def drop_versions(decision: Decision, delete_versions: DeleteVersions, report: Report) -> None:
     """Delete the drained generations' versions from Temporal; a generation Temporal refuses for moves to kept."""
-    versions = [v for g, _ in decision.remove for v in g.versions()]
+    kept = {v for g, _ in decision.keep for v in g.versions()}  # a superseded generation shares the current's
+    versions = [v for g, _ in decision.remove for v in g.versions() if v not in kept]
     errors = {} if report.dry_run else delete_versions(versions)
     remaining: list[tuple[Generation, str]] = []
     for generation, why in decision.remove:
@@ -79,7 +84,7 @@ def drop_versions(decision: Decision, delete_versions: DeleteVersions, report: R
             report.failures += 1
             decision.keep.append((generation, f"Temporal refused to delete {'; '.join(failed)}; retried next time"))
             continue
-        for deployment, build_id in generation.versions():
+        for deployment, build_id in (v for v in generation.versions() if v not in kept):
             report.remove(f"Temporal version {deployment}@{build_id}", f"generation {generation.id} is {why}", _none)
         remaining.append((generation, why))
     decision.remove = remaining
@@ -189,10 +194,12 @@ def clean_versions(  # noqa: PLR0913
     now: float | None = None,
 ) -> None:
     """Remove the drained generations' versions, records and pins, and the `.trash-` folders."""
-    found = generations.all_generations(generations.generations_dir(settings.data_dir))
+    directory = generations.generations_dir(settings.data_dir)
+    found = generations.all_generations(directory)
     live = process_records.live_records(run_dir.path)
     older_versions = [v for g in found[:-1] for v in g.versions()]
-    state = State(found, current_sha(settings.pinned_dir), live, in_use(older_versions))
+    started = not found or generations.started(directory, found[-1].id)
+    state = State(found, current_sha(settings.pinned_dir), live, in_use(older_versions), started)
     decision = decide(state)
     for generation, why in decision.keep:
         report.keep(f"generation {generation.id}", why)

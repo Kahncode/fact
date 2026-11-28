@@ -6,6 +6,7 @@ from pathlib import Path
 
 PROJECT = "acme"
 PROJECT_YAML = """name: acme
+fact: "~0.2"
 repositories:
   - full_name: acme/home
     role: backend
