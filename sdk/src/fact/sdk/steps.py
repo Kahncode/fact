@@ -1,0 +1,153 @@
+"""
+The `Agent` step type: a stage declared as a class attribute, whose call runs an agent session.
+
+```python
+class Standard(Workflow):
+    review = Agent("Review", prompt="review", answer=Review)
+
+    async def steps(self) -> None:
+        review = await self.review()  # an AgentResult[Review]
+```
+
+A call runs one session (`AgentSteps.session`: resumes, usage pauses, questions to a person) and returns an
+`AgentResult`, typed by the step's `answer` model. A step that does not pass, or whose answer does not parse, ends the
+run with the matching outcome (`needs_human` if the agent needs a person, else `failed`), unless the step is
+`required=False`: then it is logged and the run goes on, even past an activity that failed (timed out, interrupted
+twice). With `then`, a passed step runs that step next (`address = Agent(..., then=checks)`), which is also where its
+stage loops back to in the manifest.
+"""
+
+import functools
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from pydantic import BaseModel, ValidationError
+from temporalio import workflow
+from temporalio.exceptions import ActivityError
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.enums import StepKind, StepOutcome
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.sdk.outcomes import RunEnded, step_ended
+    from fact.sdk.stages import Stage
+
+if TYPE_CHECKING:
+    from fact.sdk.base import FactWorkflow
+    from fact.sdk.run import Run
+
+
+@dataclass(frozen=True)
+class AgentResult[A: BaseModel]:
+    """An `Agent` step's result: its last session's step, and its answer parsed as the step's `answer` model."""
+
+    step: StepResult
+    answer: A | None = None
+
+    @property
+    def passed(self) -> bool:
+        return self.step.outcome == StepOutcome.PASSED
+
+    @property
+    def outcome(self) -> StepOutcome:
+        return self.step.outcome
+
+    @property
+    def summary(self) -> str:
+        return self.step.summary
+
+
+def session_failed(exc: ActivityError) -> StepResult:
+    """Return the `failed_error` step of a session whose activity failed (timed out, interrupted twice, never started)."""
+    summary = limit_text(f"the session failed: {exc.cause or exc}", SUMMARY_MAX_BYTES)
+    return StepResult(outcome=StepOutcome.FAILED_ERROR, summary=summary)
+
+
+class Step(Stage):
+    """A stage whose declaration is also a step type: read on a workflow, it is bound to that workflow's run."""
+
+    def __get__(self, instance: FactWorkflow | None, owner: type) -> Any:  # noqa: ANN401 - the step or its call
+        """Return the declaration on the class, and on a workflow the step's call, bound to that workflow's run."""
+        if instance is None:
+            return self
+        return functools.partial(self.run_on, instance.fact_run)
+
+    async def run_on(self, run: Run, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        raise NotImplementedError
+
+
+class Agent[A: BaseModel](Step):
+    """An agent session on `.fact/prompts/<prompt>.md` (by default the stage's id)."""
+
+    needs_workspace = True
+
+    def __init__(  # noqa: PLR0913 - the step's options, each a keyword
+        self,
+        label: str,
+        *,
+        prompt: str | None = None,
+        answer: type[A] | None = None,
+        required: bool = True,
+        then: Step | None = None,
+        pr_text: bool = True,
+        ask: bool = True,
+    ) -> None:
+        super().__init__(label, StepKind.AGENT, loops_to=then)
+        self._prompt = prompt
+        self.answer = answer
+        self.required = required
+        self.then = then
+        self.pr_text = pr_text  # a passed session's `title` and `summary` become the PR's (off for a review)
+        self.ask = ask
+        self.asks = ask
+
+    @property
+    def prompt(self) -> str:
+        return self._prompt or self.id
+
+    async def run_on(self, run: Run, context: str = "", *, required: bool | None = None) -> AgentResult[A]:
+        """Run the step: one session, then `then` if it passed. `required` overrides the declaration's."""
+        required = self.required if required is None else required
+        result = await self.session(run, context, required=required)
+        if not result.passed:
+            if required:
+                raise RunEnded(step_ended(self.id, result.step))
+            workflow.logger.warning("%s ended %s: %s; the run goes on", self.id, result.outcome, result.summary)
+            return result
+        if self.then is not None:
+            await self.then.run_on(run)
+        return result
+
+    async def session(
+        self,
+        run: Run,
+        context: str = "",
+        *,
+        prompt: str | None = None,
+        pr_text: bool | None = None,
+        required: bool = True,
+    ) -> AgentResult[A]:
+        """
+        Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
+
+        Not `required`, an activity that failed gives a `failed_error` result instead of failing the run.
+        """
+        pr_text = self.pr_text if pr_text is None else pr_text
+        try:
+            step = await run.agents.session(self.id, prompt or self.prompt, context, pr_text=pr_text, ask=self.ask)
+        except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
+            run.raise_if_stopped()
+            if required:
+                raise
+            step = session_failed(exc)
+        return self.parse(step)
+
+    def parse(self, step: StepResult) -> AgentResult[A]:
+        """Parse a passed step's answer; one that does not parse makes the step `failed_error`."""
+        if self.answer is None or step.outcome != StepOutcome.PASSED:
+            return AgentResult(step=step)
+        try:
+            answer = self.answer.model_validate({k: step.outputs.get(k) for k in self.answer.model_fields})
+        except ValidationError as exc:
+            summary = limit_text(f"the {self.id} ended without a valid structured answer: {exc}", SUMMARY_MAX_BYTES)
+            return AgentResult(step=step.model_copy(update={"outcome": StepOutcome.FAILED_ERROR, "summary": summary}))
+        return AgentResult(step=step, answer=answer)

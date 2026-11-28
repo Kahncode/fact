@@ -98,7 +98,8 @@ async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> No
     )
     result, _ = await run_standard(fakes, "run-sync-ci-red")
 
-    assert _needs_a_person(fakes, result)
+    assert result.outcome == RunOutcome.NEEDS_HUMAN  # a person, asked at the `needs_human` gate, ended the loop
+    assert [g.kind for g in fakes.gates("record_gate_opened")] == ["needs_human"]
     assert "checks still failing" in result.summary
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 

@@ -105,7 +105,7 @@ async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient
 async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.1"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.2"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}

@@ -1,0 +1,169 @@
+"""
+The run: the framework's state of one workflow run, and the components that act on it.
+
+A `FactWorkflow` owns one `Run` (`FactWorkflow.fact_run`, made the first time anything needs it), so a project's
+subclass holds no framework state and needs no `super().__init__()`. Steps find what they need here themselves:
+
+- the run's input, attempt numbers and stop state;
+- its default workspace, prepared (and set up) the first time a step needs it (`workspace`);
+- what the change set is made of: the last checks, the PR text and assumptions agents wrote, the PRs pushed;
+- the components (`lifecycle`, `human`, `agents`, ...), the parts of the framework that once were mixins.
+"""
+
+import asyncio
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
+
+from temporalio import workflow
+from temporalio.exceptions import ActivityError
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import (
+        PREPARE_WORKSPACE,
+        TEARDOWN_WORKSPACE,
+        CheckResult,
+        OpenChangeSetInput,
+        PostCostCommentInput,
+        RecordOutputInput,
+        RunFinishedInput,
+        RunStartedInput,
+        RunWaitingInput,
+    )
+    from fact.core.enums import RunOutcome, StepOutcome
+    from fact.core.experiments import RunExperiments
+    from fact.core.types import PRRef, RunInput, RunOutput, RunResult, WorkspaceHandle, WorkspaceSpec
+    from fact.sdk.activities import call_activity
+    from fact.sdk.agents import AgentSteps
+    from fact.sdk.asking import AskSteps
+    from fact.sdk.base_sync import BaseSyncSteps
+    from fact.sdk.checks import shell_step
+    from fact.sdk.classify import ClassifySteps
+    from fact.sdk.converse import ConverseSteps
+    from fact.sdk.human import HumanSteps
+    from fact.sdk.lifecycle import LifecycleSteps
+    from fact.sdk.outcomes import RunEnded
+    from fact.sdk.pull_requests import PullRequestSteps
+    from fact.sdk.review_wait import ReviewWaitSteps
+    from fact.sdk.stop import StopSteps
+    from fact.sdk.task_status import TaskStatusSteps
+
+if TYPE_CHECKING:
+    from fact.sdk.base import FactWorkflow
+
+SETUP_STAGE = "setup"
+BookkeepingInput = RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput | RecordOutputInput
+
+
+class Run:
+    """The framework's state of one run, and its components."""
+
+    def __init__(self, owner: FactWorkflow) -> None:
+        self.workflow = owner
+        self._input: RunInput | None = None
+        self.handle: WorkspaceHandle | None = None  # the default workspace, once a step needed it
+        self.stopping = False  # the run's work is over: a stop arriving now must not skip its bookkeeping
+        self._attempts: dict[str, int] = {}
+        self.check_results: list[CheckResult] = []  # from the last checks round, for the PR description
+        self.pr_title: str | None = None  # from the last agent session whose structured answer had a `title`
+        self.pr_summary: str | None = None  # likewise, `summary`
+        self.assumptions: list[str] = []  # every passed agent session's `assumptions`, for the PR description
+        self.spec_ambiguous = False  # an agent session found the spec ambiguous
+        self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed
+        self.merged_by_fact = False  # `merge_change_set` merged the change set: its end notifies no one
+        self.pushed_at: datetime | None = None  # workflow time of the last push
+        self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again
+        self.outputs: dict[str, RunOutput] = {}  # what the run produced, by key, as its steps last recorded it
+        self.lifecycle = LifecycleSteps(self)
+        self.human = HumanSteps(self)
+        self.stops = StopSteps(self)
+        self.tasks = TaskStatusSteps(self)
+        self.agents = AgentSteps(self)
+        self.asking = AskSteps(self)
+        self.conversations = ConverseSteps(self)
+        self.pull_requests = PullRequestSteps(self)
+        self.reviews = ReviewWaitSteps(self)
+        self.classifier = ClassifySteps(self)
+        self.base_sync = BaseSyncSteps(self)
+
+    def start(self, run_input: RunInput) -> None:
+        self._input = run_input
+
+    @property
+    def input(self) -> RunInput:
+        if self._input is None:
+            msg = "the run has not started: decorate the workflow with `@workflow(name)`, which runs it"
+            raise RuntimeError(msg)
+        return self._input
+
+    @property
+    def experiments(self) -> RunExperiments:
+        return self.input.experiments
+
+    def attempts(self, stage_id: str) -> int:
+        """Return how many attempts of `stage_id` started so far."""
+        return self._attempts.get(stage_id, 0)
+
+    def next_attempt(self, stage_id: str) -> int:
+        """Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt."""
+        self.raise_if_stopped()
+        self._attempts[stage_id] = self._attempts.get(stage_id, 0) + 1
+        self.human.note_stage(stage_id, self._attempts[stage_id])
+        return self._attempts[stage_id]
+
+    @staticmethod
+    def stop_requested() -> bool:
+        """Return whether a person asked to stop the run: Temporal delivered a cancellation of the workflow."""
+        return workflow.in_workflow() and workflow.cancellation_reason() is not None
+
+    def raise_if_stopped(self) -> None:
+        """Raise `CancelledError` before a new step of a stopped run, so no step starts after the stop."""
+        if not self.stopping and self.stop_requested():
+            raise asyncio.CancelledError
+
+    async def workspace(self) -> WorkspaceHandle:
+        """
+        Return the run's default workspace, preparing it and running each repository's `setup` the first time.
+
+        It lasts as long as the run, so its branches and PR never change. A setup that does not pass ends the run
+        `failed`.
+        """
+        if self.handle is not None:
+            return self.handle
+        cls = type(self.workflow)
+        spec = WorkspaceSpec(
+            run_id=self.input.run_id,
+            task_key=self.input.task.key,
+            repos=self.input.repos,
+            sandbox=cls.sandbox,  # None: the worker maps it to the pool default of the run's own version
+            sandbox_args=list(cls.sandbox_args),
+        )
+        self.handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
+        for repo in self.handle.repos:
+            step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
+            if step.outcome != StepOutcome.PASSED:
+                summary = f"setup ended {step.outcome}: {step.summary}"
+                raise RunEnded(RunResult(outcome=RunOutcome.FAILED, summary=summary))
+        return self.handle
+
+    async def teardown(self) -> None:
+        """Best effort: a workspace left behind only takes disk space."""
+        if self.handle is None:
+            return
+        try:
+            await self.activity(TEARDOWN_WORKSPACE, self.handle, type(None))
+        except ActivityError as exc:
+            workflow.logger.warning("teardown failed for run %s: %s", self.handle.run_id, exc.cause or exc)
+
+    async def activity[T](
+        self, name: str, arg: object, result_type: type[T], *, max_duration: timedelta | None = None
+    ) -> T:
+        """Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped."""
+        self.raise_if_stopped()
+        return await call_activity(name, arg, result_type, handle=self.handle, max_duration=max_duration)
+
+    async def record(self, name: str, arg: BookkeepingInput) -> None:
+        """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""
+        try:
+            await self.activity(name, arg, type(None))
+        except ActivityError as exc:
+            workflow.logger.warning("%s failed for run %s: %s", name, arg.run_id, exc.cause or exc)

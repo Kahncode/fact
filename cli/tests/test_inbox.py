@@ -11,7 +11,7 @@ from fact.core.activity_contract import CONTROL_QUEUE
 from fact.core.enums import RunOutcome
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput, RunResult, Task
-from fact.sdk import FactWorkflow
+from fact.sdk import Workflow
 from fact.sdk import workflow as fact_workflow
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.gates import GateActivities
@@ -30,8 +30,8 @@ POLL_S = 0.05
 
 
 @fact_workflow("gated")
-class Gated(FactWorkflow):
-    """Opens one `needs_human` gate through `FactWorkflow.gate`, then ends with the decision."""
+class Gated(Workflow):
+    """Opens one `needs_human` gate through `Workflow.gate`, then ends with the decision."""
 
     async def steps(self) -> RunResult:
         answer = await self.gate("needs_human", {"summary": "test still failing"})

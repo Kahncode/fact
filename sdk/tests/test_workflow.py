@@ -1,36 +1,79 @@
 import pytest
-from fact.sdk import workflow
-from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, Stage, failure_context, stages
+from fact.sdk import Agent, Checks, Stage, StageGroup, workflow
+from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
 from fact.sdk.types import CheckResult, PRRef, StepKind, StepOutcome, StepResult
 
 
-def test_stages_stores_the_manifest_as_data() -> None:
-    @stages([Stage("a", "A", StepKind.AGENT), Stage("b", "B", StepKind.SHELL, loops_to="a")])
-    class Flow(FactWorkflow):
-        pass
+class Declared(FactWorkflow):
+    approve = Stage("Approve", StepKind.GATE)
+    build = Agent("Build")
+    check = Checks("Check", ["test"], fix=build)
+    tidy = Agent("Tidy", then=check)
+    later = StageGroup([Stage("Ship", StepKind.GITHUB, id="ship")])
 
-    assert Flow.stage_manifest == (Stage("a", "A", StepKind.AGENT), Stage("b", "B", StepKind.SHELL, loops_to="a"))
-    assert Flow.manifest() == [
-        {"id": "a", "label": "A", "kind": "agent", "loops_to": None},
-        {"id": "b", "label": "B", "kind": "shell", "loops_to": "a"},
+
+def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
+    assert [(s["id"], s["kind"], s["loops_to"]) for s in Declared.manifest()] == [
+        ("approve", "gate", None),
+        ("prepare", "shell", None),  # the workspace's stages come before the first stage that needs one
+        ("setup", "shell", None),
+        ("build", "agent", None),
+        ("check", "shell", "build"),  # a check loops back to its fix stage
+        ("tidy", "agent", "check"),  # an agent to its `then`
+        ("ship", "github", None),
+        ("needs_human", "gate", None),  # an agent may ask a person
+        ("answer", "agent", None),
     ]
     assert FactWorkflow.manifest() == []  # the base class keeps its own empty manifest
 
 
-def test_stages_refuses_duplicate_ids() -> None:
+def test_a_subclass_inherits_its_bases_stages() -> None:
+    class More(Declared):
+        extra = Stage("Extra", StepKind.GATE)
+
+    assert [s["id"] for s in More.manifest()][-3:] == ["extra", "needs_human", "answer"]
+
+
+async def _fix(*_: object) -> bool:
+    return False
+
+
+async def _give_up(*_: object) -> None:
+    return None
+
+
+def test_checks_asking_at_the_gate_bring_the_asking_stages() -> None:
+    class Quiet(FactWorkflow):
+        build = Agent("Build", ask=False)
+        check = Checks("Check", ["test"], fix=_fix)  # no agent asks, but the gate does
+
+    class Silent(FactWorkflow):
+        build = Agent("Build", ask=False)
+        check = Checks("Check", ["test"], fix=_fix, on_exhausted=_give_up)
+
+    assert [s["id"] for s in Quiet.manifest()][-2:] == ["needs_human", "answer"]
+    assert "needs_human" not in [s["id"] for s in Silent.manifest()]
+
+
+def test_a_library_stage_id_taken_by_an_attribute_is_refused() -> None:
     with pytest.raises(ValueError, match="duplicate"):
-        stages([Stage("a", "A", StepKind.AGENT), Stage("a", "Again", StepKind.SHELL)])
+
+        class Twice(FactWorkflow):
+            ship = Stage("Ship", StepKind.GITHUB)
+            again = StageGroup([Stage("Ship again", StepKind.GITHUB, id="ship")])
 
 
-def test_stages_refuses_an_unknown_loop_target() -> None:
+def test_an_unknown_loop_target_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown stage 'nope'"):
-        stages([Stage("a", "A", StepKind.AGENT, loops_to="nope")])
+
+        class Lost(FactWorkflow):
+            a = Stage("A", StepKind.AGENT, loops_to="nope")
 
 
 def test_attempts_are_numbered_per_stage() -> None:
-    flow = FactWorkflow()
-    assert [flow.next_attempt("checks"), flow.next_attempt("implement"), flow.next_attempt("checks")] == [1, 1, 2]
+    run = FactWorkflow().fact_run
+    assert [run.next_attempt("checks"), run.next_attempt("implement"), run.next_attempt("checks")] == [1, 1, 2]
 
 
 def test_input_before_start_is_an_error() -> None:

@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from fact.sdk import FactWorkflow
+from fact.sdk import Workflow
 from fact.sdk.api_snapshot import (
     REGENERATE_COMMAND,
     SNAPSHOT_PATH,
@@ -36,26 +36,26 @@ def test_snapshot_file_is_exactly_what_the_script_writes() -> None:
     assert SNAPSHOT_PATH.read_bytes() == dump(live_snapshot()).encode("utf-8")
 
 
-async def _changed_agent(self: FactWorkflow, stage_id: str, prompt: str) -> None: ...
+async def _changed_gate(self: Workflow, stage_id: str, prompt: str) -> None: ...
 
 
 def test_a_changed_signature_without_moving_the_version_fails(published: dict, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(FactWorkflow, "agent", _changed_agent)
+    monkeypatch.setattr(Workflow, "gate", _changed_gate)
 
     problems = check(published, live_snapshot(BASE))
 
     assert "still 0.1.0" in problems[0]
-    assert any("/sdk/FactWorkflow/members/agent" in line for line in problems)
+    assert any("/sdk/Workflow/members/gate" in line for line in problems)
 
 
 def test_a_removal_that_moves_only_the_patch_fails(published: dict) -> None:
     live = copy.deepcopy(published) | {"version": "0.1.1"}
-    del live["sdk"]["stages"]
+    del live["sdk"]["Stage"]
 
     problems = check(published, live)
 
     assert "needs a minor bump from 0.1.0, but 0.1.1 moves only the patch" in problems[0]
-    assert "removed /sdk/stages" in problems[1]
+    assert "removed /sdk/Stage" in problems[1]
     assert not refusal(published, live | {"version": "0.2.0"})  # the minor is enough: regenerate
 
 

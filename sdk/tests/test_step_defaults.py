@@ -6,7 +6,7 @@ from fact.core.project_config import load_project_config
 from fact.sdk.step_defaults import SDK_STEP_DEFAULTS, resolve
 
 PROJECT = """name: acme
-fact: "~0.1"
+fact: "~0.2"
 repositories:
   - full_name: acme/home
     role: backend

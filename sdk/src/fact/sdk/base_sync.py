@@ -1,13 +1,13 @@
 """
-The steps of `FactWorkflow` that keep the run's branch up to date with its base branch.
+The steps that keep the run's branch up to date with its base branch.
 
 `sync_with_base` merges each repository's default branch into the run's branch (a merge commit: the PR is squashed in
 the end) and hands conflicts to an agent session, which resolves them and commits the merge. `BaseSyncSteps` is a
-mixin of `FactWorkflow` only: it uses the workflow's `input`, `handle`, `next_attempt`, `note_outcome`, `agent` and
-`_activity`.
+component of the run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome`, `agents.session`
+and `activity`.
 """
 
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from temporalio import workflow
 
@@ -15,9 +15,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import SYNC_BASE, SyncBaseInput
     from fact.core.enums import StepOutcome
     from fact.core.types import StepResult
-
-if TYPE_CHECKING:
-    from fact.sdk.base import FactWorkflow
+    from fact.sdk.component import Component
 
 SYNC_STAGE = "sync_base"
 RESOLVE_STAGE = "resolve_conflicts"
@@ -38,8 +36,8 @@ def conflict_context(result: StepResult) -> str:
     return "Merging the base branch left these files unmerged:\n\n" + "\n\n".join(parts)
 
 
-class BaseSyncSteps:
-    async def sync_base(self: FactWorkflow, stage_id: str = SYNC_STAGE, *, verify_only: bool = False) -> StepResult:
+class BaseSyncSteps(Component):
+    async def sync_base(self, stage_id: str = SYNC_STAGE, *, verify_only: bool = False) -> StepResult:
         """
         Merge the default branch into every repository's branch: `passed`, or `failed_checks` on a conflict.
 
@@ -48,20 +46,21 @@ class BaseSyncSteps:
         are all resolved. `verify_only` (after a resolve session) only checks and concludes that merge: a base that
         moved on meanwhile is GitHub's to report, not this step's to chase.
         """
+        handle = await self.run.workspace()
         spec = SyncBaseInput(
-            run_id=self.input.run_id,
-            handle=self.handle,
-            repos=self.input.repos,
+            run_id=self.run.input.run_id,
+            handle=handle,
+            repos=self.run.input.repos,
             stage_id=stage_id,
-            attempt=self.next_attempt(stage_id),
+            attempt=self.run.next_attempt(stage_id),
             verify_only=verify_only,
         )
-        result = await self._activity(SYNC_BASE, spec, StepResult)
-        self.note_outcome(stage_id, spec.attempt, result.outcome)
+        result = await self.run.activity(SYNC_BASE, spec, StepResult)
+        self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
         return result
 
     async def sync_with_base(
-        self: FactWorkflow,
+        self,
         fix_prompt: str = RESOLVE_STAGE,
         max_attempts: int = MAX_RESOLVE_ATTEMPTS,
         *,
@@ -83,7 +82,9 @@ class BaseSyncSteps:
                 return "merged" if result.outputs.get("merged") else "up_to_date"
             if sessions == max_attempts:
                 break
-            fixed = await self.agent(fix_stage, fix_prompt, context=conflict_context(result), pr_text=False)
+            fixed = await self.run.agents.session(
+                fix_stage, fix_prompt, context=conflict_context(result), pr_text=False
+            )
             if fixed.outcome != StepOutcome.PASSED:
                 break
             resolved = True

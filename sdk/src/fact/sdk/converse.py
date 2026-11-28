@@ -1,5 +1,5 @@
 """
-`converse`, a library step as a mixin of `FactWorkflow`: answer people's comments on a PR or an issue.
+`converse`, a library step and a component of the run: answer people's comments on a PR or an issue.
 
 Collect the people's comments since a point (`collect_comments`, a control activity), run a read-only agent session
 with a prompt whose schema adds `decision`, `replies` (`{comment_id, body}`) or one `reply` (to the latest comment),
@@ -8,12 +8,11 @@ and return its decision. The session holds no GitHub token: it only reads the wo
 are never resolved. A session that does not pass, or whose answer does not parse or names a decision not offered,
 posts nothing; replies that cannot be posted are logged, and the decision stands.
 
-`ConverseSteps` uses the workflow's `input`, `agent`, `_attempts` and `_activity`.
+`ConverseSteps` uses the run's `input`, `agents.session`, `attempts` and `activity`.
 """
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from temporalio import workflow
@@ -30,10 +29,8 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.sdk.component import Component
     from fact.sdk.failures import CONTEXT_MAX_BYTES
-
-if TYPE_CHECKING:
-    from fact.sdk.base import FactWorkflow
 
 COMMENT_MAX_CHARS = 4000  # of one comment, in the session's context
 
@@ -101,9 +98,9 @@ def parse_conversation(result: StepResult, decisions: Sequence[str]) -> tuple[St
     return failed, None
 
 
-class ConverseSteps:
+class ConverseSteps(Component):
     async def converse(  # noqa: PLR0913 - where to read, from when, and what the session may decide
-        self: FactWorkflow,
+        self,
         stage_id: str,
         prompt: str,
         *,
@@ -122,7 +119,7 @@ class ConverseSteps:
         `context` goes before the comments in the session's `$context`. With `review_id`, that review's body and
         comments are read whatever `since` says. With `mentioning_app`, only the comments that mention the App.
         """
-        run_id = self.input.run_id
+        run_id = self.run.input.run_id
         spec = CollectCommentsInput(
             run_id=run_id,
             repo=repo,
@@ -132,17 +129,19 @@ class ConverseSteps:
             review_id=review_id,
             mentioning_app=mentioning_app,
         )
-        comments = await self._activity(COLLECT_COMMENTS, spec, list[Comment])
+        comments = await self.run.activity(COLLECT_COMMENTS, spec, list[Comment])
         brief = "\n\n".join(p for p in (context, f"## Comments\n\n{comments_text(comments)}") if p)
-        step = await self.agent(stage_id, prompt, limit_text(brief, CONTEXT_MAX_BYTES), pr_text=False, ask=False)
+        step = await self.run.agents.session(
+            stage_id, prompt, limit_text(brief, CONTEXT_MAX_BYTES), pr_text=False, ask=False
+        )
         step, answer = parse_conversation(step, decisions)
         if answer is not None and (replies := answer.to_post(comments)):
-            key = f"{run_id}:{stage_id}-{self._attempts.get(stage_id, 0)}"
+            key = f"{run_id}:{stage_id}-{self.run.attempts(stage_id)}"
             post = PostRepliesInput(
                 run_id=run_id, repo=repo, number=number, comments=comments, replies=replies, key=key
             )
             try:
-                await self._activity(POST_REPLIES, post, int)
+                await self.run.activity(POST_REPLIES, post, int)
             except ActivityError as exc:  # the decision still stands; a person sees the replies are missing
                 workflow.logger.warning("%s: posting the replies failed: %s", stage_id, exc.cause or exc)
         return Conversation(step=step, answer=answer, comments=comments)

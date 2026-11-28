@@ -25,16 +25,16 @@ class NamedSandbox(FactWorkflow):
 
     @workflow.run
     async def run(self, run_input: RunInput) -> None:
-        self._input = run_input
-        await self.prepare()
+        self.fact_run.start(run_input)
+        await self.fact_run.workspace()
 
 
 @workflow.defn(name="default_sandbox")
 class DefaultSandbox(FactWorkflow):
     @workflow.run
     async def run(self, run_input: RunInput) -> None:
-        self._input = run_input
-        await self.prepare()
+        self.fact_run.start(run_input)
+        await self.fact_run.workspace()
 
 
 @pytest.mark.parametrize(

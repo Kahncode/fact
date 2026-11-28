@@ -1,7 +1,21 @@
-"""The stage manifest: the graph a workflow expects to run, declared with `@stages([...])` for the UI to draw."""
+"""
+Stage declarations and the stage manifest: the graph a workflow expects to run, for the UI to draw.
 
-from collections.abc import Callable, Sequence
+A workflow declares its stages once, as class attributes; each one's id is its attribute name (`__set_name__`):
+
+```python
+class Standard(Workflow):
+    approve_plan = Stage("Approve plan", StepKind.GATE)
+    implement = Agent("Implement", prompt="implement")
+```
+
+The manifest is derived from them (`derive_manifest`) plus the framework's lifecycle stages, so a stage id is never
+written twice. A `StageGroup` declares a library's stages, whose ids are the library's.
+"""
+
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from temporalio import workflow
 
@@ -10,7 +24,7 @@ with workflow.unsafe.imports_passed_through():
 
 
 @dataclass(frozen=True)
-class Stage:
+class ManifestStage:
     """One node of a workflow's expected graph; `loops_to` is the stage a failure here loops back to."""
 
     id: str
@@ -19,20 +33,106 @@ class Stage:
     loops_to: str | None = None
 
 
-def stages[T: type](manifest: Sequence[Stage]) -> Callable[[T], T]:
-    """Class decorator: store the workflow's stage manifest on the class, for the UI to draw."""
-    items = tuple(manifest)
-    ids = [s.id for s in items]
+class Stage:
+    """
+    A stage declaration: a label, a kind and the stage it loops back to; its id is the attribute it is assigned to.
+
+    `needs_workspace`: the stage runs in the run's workspace, so the workspace's lifecycle stages come before the
+    first one that does. A library stage (in a `StageGroup`) passes its `id`.
+    """
+
+    needs_workspace = False
+    asks = False  # its sessions may ask a person: the asking stages join the manifest
+
+    def __init__(
+        self, label: str, kind: StepKind, *, loops_to: Stage | str | None = None, id: str | None = None  # noqa: A002
+    ) -> None:
+        self.label = label
+        self.kind = kind
+        self.loops_to = loops_to
+        self._id = id
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        """Take the attribute's name as the stage's id."""
+        if self._id is not None and self._id != name:
+            msg = f"stage {self._id!r} is declared again as {owner.__name__}.{name}: declare each stage once"
+            raise TypeError(msg)
+        self._id = name
+
+    @property
+    def id(self) -> str:
+        if self._id is None:
+            msg = f"stage {self.label!r} has no id: declare it as a class attribute of the workflow"
+            raise RuntimeError(msg)
+        return self._id
+
+    def entries(self) -> list[ManifestStage]:
+        """Return the manifest entries this declaration adds."""
+        target = self.loops_to.id if isinstance(self.loops_to, Stage) else self.loops_to
+        return [ManifestStage(self.id, self.label, self.kind, target)]
+
+    def __repr__(self) -> str:
+        """Show the stage's id, or its label before it has one."""
+        return f"{type(self).__name__}({self._id or self.label!r})"
+
+
+class StageGroup:
+    """Several library stages declared together, each with the id its library steps use."""
+
+    def __init__(self, stages: Sequence[Stage], *, needs_workspace: bool = True) -> None:
+        self.stages = tuple(stages)
+        self.needs_workspace = needs_workspace
+        self.asks = any(s.asks for s in self.stages)
+
+    def entries(self) -> list[ManifestStage]:
+        return [e for s in self.stages for e in s.entries()]
+
+
+Declaration = Stage | StageGroup
+
+
+def declarations(cls: type) -> list[Declaration]:
+    """Return the stage declarations of `cls` and its bases, in definition order; a subclass's replace its base's."""
+    found: dict[str, Declaration] = {}
+    for klass in reversed(cls.__mro__):
+        found |= {name: v for name, v in vars(klass).items() if isinstance(v, Stage | StageGroup)}
+    return list(found.values())
+
+
+def derive_manifest(
+    declared: Iterable[Declaration], *, workspace: Sequence[Stage], asking: Sequence[Stage]
+) -> tuple[ManifestStage, ...]:
+    """
+    Derive the manifest from the declarations, refusing duplicate ids and unknown loop targets.
+
+    The declared stages come in order, the `workspace` stages before the first that needs one, and the `asking`
+    stages last when a declared stage may ask a person.
+    """
+    entries: list[ManifestStage] = []
+    prepared = asks = False
+    for declaration in declared:
+        if declaration.needs_workspace and not prepared:
+            entries += [e for s in workspace for e in s.entries()]
+            prepared = True
+        asks = asks or declaration.asks
+        entries += declaration.entries()
+    if asks:
+        entries += [e for s in asking for e in s.entries()]
+    _check(entries)
+    return tuple(entries)
+
+
+def _check(entries: Sequence[ManifestStage]) -> None:
+    ids = [e.id for e in entries]
     if len(set(ids)) != len(ids):
         msg = f"duplicate stage ids in {ids}"
         raise ValueError(msg)
-    for stage in items:
-        if stage.loops_to is not None and stage.loops_to not in ids:
-            msg = f"stage {stage.id!r} loops to unknown stage {stage.loops_to!r}"
+    for entry in entries:
+        if entry.loops_to is not None and entry.loops_to not in ids:
+            msg = f"stage {entry.id!r} loops to unknown stage {entry.loops_to!r}"
             raise ValueError(msg)
 
-    def decorate(cls: T) -> T:
-        cls.stage_manifest = items  # type: ignore[attr-defined]
-        return cls
 
-    return decorate
+def as_data(manifest: Sequence[ManifestStage]) -> list[dict[str, Any]]:
+    """Return the manifest as plain data."""
+    return [{"id": s.id, "label": s.label, "kind": s.kind, "loops_to": s.loops_to} for s in manifest]
