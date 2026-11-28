@@ -1,4 +1,4 @@
-"""`fact cleanup --older-than`: the files of runs ended before the cutoff go, their rows and open runs stay."""
+"""`fact cleanup`: the files of ended runs (before `--older-than`'s cutoff) go, their rows and open runs stay."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 import typer
 from fact.cli.removal import Report
-from fact.cli.retention import clean_old_runs, parse_duration
+from fact.cli.retention import clean_ended_runs, parse_duration
 from fact.core import migrate
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.enums import RunStatus
@@ -71,17 +71,24 @@ def seeded(settings: Settings) -> Settings:
     return settings
 
 
-def test_older_than_removes_only_the_files_of_runs_ended_before_the_cutoff(seeded: Settings) -> None:
-    ended = clean_old_runs(seeded, timedelta(days=30), Report(dry_run=False, echo=lambda _line: None), now=NOW)
+@pytest.mark.parametrize(
+    ("older_than", "gone"),
+    [(None, {"old", "recent"}), (timedelta(days=30), {"old"})],
+    ids=["every-ended-run", "only-before-the-cutoff"],
+)
+def test_the_files_of_ended_runs_go_and_open_runs_stay(
+    seeded: Settings, older_than: timedelta | None, gone: set[str]
+) -> None:
+    ended = clean_ended_runs(seeded, older_than, Report(dry_run=False, echo=lambda _line: None), now=NOW)
 
-    assert set(ended) == {"old"}  # whose sandboxes go too (`fact.cli.sandbox_cleanup`)
+    assert set(ended) == gone  # whose sandboxes go too (`fact.cli.sandbox_cleanup`)
 
     with_files = {
         run_id
         for run_id in RUNS
         if (seeded.artifacts_dir / "runs" / run_id).exists() or (seeded.data_dir / "step-logs" / run_id).exists()
     }
-    assert with_files == {"recent", "open"}
+    assert with_files == set(RUNS) - gone
     assert asyncio.run(_rows(seeded)) == dict.fromkeys(RUNS, Decimal("1.25"))  # cost history survives
 
 
@@ -99,6 +106,6 @@ def test_parse_duration_refuses(text: str) -> None:
 
 
 def test_no_database_is_nothing_to_do(settings: Settings) -> None:
-    clean_old_runs(settings, timedelta(days=1), Report(dry_run=False, echo=lambda _line: None), now=NOW)
+    clean_ended_runs(settings, timedelta(days=1), Report(dry_run=False, echo=lambda _line: None), now=NOW)
 
     assert not settings.db_path.exists()
