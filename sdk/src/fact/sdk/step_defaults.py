@@ -8,15 +8,16 @@ from fact.core.step_defaults import AgentStepDefaults, ShellStepDefaults, StepDe
 
 SECONDS_PER_MINUTE = 60
 
-# permission_mode "auto": Claude Code keeps its checks on and a classifier decides, without prompting anyone.
+# permission_mode unset: the runner pool's default. Claude Code's "auto" on `local` (checks on, a classifier decides,
+# nobody is prompted), "bypassPermissions" on `docker` (checks off: the container is the boundary).
 SDK_STEP_DEFAULTS = StepDefaultsConfig(
-    agent=AgentStepDefaults(timeout_minutes=60.0, max_turns=300, permission_mode="auto"),
+    agent=AgentStepDefaults(timeout_minutes=60.0, max_turns=300),
     shell=ShellStepDefaults(timeout_minutes=15.0),
 )
 
 
 def resolve(project: StepDefaultsConfig) -> StepDefaultsConfig:
-    """Return the SDK's defaults with every value the project sets replaced by it; every field is set."""
+    """Return the SDK's defaults with every value the project sets replaced by it; all but `permission_mode` are set."""
     return project.over(SDK_STEP_DEFAULTS)
 
 

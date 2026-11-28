@@ -21,7 +21,8 @@ class StepDefaults(_Section):
 class AgentStepDefaults(StepDefaults):
     max_turns: int | None = Field(default=None, ge=1)  # caps the agent's turns
     # Harness permission mode, such as Claude Code's "auto" (a classifier approves or denies, nobody is asked) or
-    # "bypassPermissions" (checks off: only in an isolated runner).
+    # "bypassPermissions" (checks off: only the docker pool accepts it). Unset: the pool's default, "auto" on local,
+    # "bypassPermissions" on docker.
     permission_mode: str | None = None
 
 

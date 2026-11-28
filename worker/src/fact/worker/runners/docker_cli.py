@@ -113,21 +113,31 @@ async def remove(run_id: str) -> None:
     await docker_ok(["volume", "rm", "--force", volume_name(run_id)])
 
 
-async def exec_stream(
+async def exec_stream(  # noqa: PLR0913 - options are keyword-only
     container: str,
     argv: Sequence[str],
     workdir: PurePosixPath,
     env: Mapping[str, str],
     timeout: float | None,  # noqa: ASYNC109 - enforced by `stream`
+    *,
+    stdin: bytes | None = None,
+    merge_stderr: bool = True,
 ) -> AsyncIterator[ExecOutput]:
-    """Run `argv` in the running container; when it ends (exit, timeout or cancel) kill its process group inside."""
+    """
+    Run `argv` in the running container; when it ends (exit, timeout or cancel) kill its process group inside.
+
+    With `stdin`, the command reads it on its standard input (`docker exec --interactive`); without, its stdin is
+    closed. Without a TTY `docker exec` keeps the command's stderr apart, so `merge_stderr=False` gets it as such.
+    """
     pidfile = f"/tmp/fact-exec-{uuid.uuid4().hex}.pid"  # noqa: S108 - the container's own /tmp
     names = [flag for name in sorted(env) for flag in ("--env", name)]
-    args = [DOCKER, "exec", "--workdir", str(workdir), *names, container, "sh", "-c", _WRAPPER, pidfile, *argv]
-    proc = await spawn(args, _HOST_CWD, {**os.environ, **env})
+    interactive = ["--interactive"] if stdin is not None else []
+    wrapped = [container, "sh", "-c", _WRAPPER, pidfile, *argv]
+    args = [DOCKER, "exec", *interactive, "--workdir", str(workdir), *names, *wrapped]
+    proc = await spawn(args, _HOST_CWD, {**os.environ, **env}, pipe_stdin=stdin is not None, merge_stderr=merge_stderr)
     ended = False
     try:
-        async for item in stream(proc, timeout):
+        async for item in stream(proc, timeout, stdin=stdin):
             if isinstance(item, ExecExit):
                 # after a normal exit the pid file is written (or never will be): no need to wait for it
                 await _kill_group(container, pidfile, wait=item.timed_out)

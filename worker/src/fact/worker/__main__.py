@@ -135,8 +135,9 @@ def factory_activities(
     """
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
     workspace = WorkspaceActivities(runner, reporter, default_sandbox)
-    harness = ClaudeCodeHarness()
-    agent = AgentActivities({harness.name: harness}, reporter)
+    token = settings.claude_code_oauth_token
+    harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
+    agent = AgentActivities({harness.name: harness}, reporter, runner)
     change_set = ChangeSetActivities(github, reporter)
     control = ControlActivities(settings.api_url, http)
     gates = GateActivities(settings.api_url, http)

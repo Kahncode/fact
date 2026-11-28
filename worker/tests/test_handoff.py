@@ -6,11 +6,13 @@ import pytest
 from fact.core.activity_contract import HandoffInput, HandoffStep
 from fact.core.artifacts import handoff_key
 from fact.core.enums import StepOutcome
+from fact.core.settings import Settings
 from fact.core.types import PRRef, Route, RoutingConfig, Task, WorkspaceHandle
 from fact.worker.activities.agent import AgentActivities, AgentStepInput
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.handoff import HANDOFF_HEADING, render_handoff
 from fact.worker.reporting import StepReporter
+from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
 from temporalio.testing import ActivityEnvironment
 from test_agent_step import FakeHarness
@@ -66,7 +68,7 @@ def workspace(tmp_path: Path, run_id: str) -> WorkspaceHandle:
 
 def _agent(client: AsyncClient, tmp_path: Path, harness: FakeHarness) -> AgentActivities:
     reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
-    return AgentActivities({harness.name: harness}, reporter)
+    return AgentActivities({harness.name: harness}, reporter, LocalRunner(Settings()))
 
 
 def _input(workspace: WorkspaceHandle, handoff_ref: str | None) -> AgentStepInput:
