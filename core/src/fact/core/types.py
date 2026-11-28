@@ -8,6 +8,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 from typing import Any, Literal, get_args
 
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.experiments import RunExperiments
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -180,6 +181,7 @@ class RunInput(_Model):
     auto_merge: bool = True  # the project's `auto_merge`: fact merges a change set classified `auto_merge`
     merge_method: MergeMethod = "squash"  # the project's `merge_method`
     review_spec_ambiguous: bool = True  # the project's `classify.review_spec_ambiguous`
+    experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
 
 
 class RunResult(_Model):

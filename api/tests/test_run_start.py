@@ -10,6 +10,8 @@ from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, 
 from fact.api.task_ref import TaskCheck
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import handoff_key
+from fact.core.experiments import dump
+from fact.core.models import Run
 from fact.core.project_config import ProjectConfig
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fact.core.types import RunInput, Task
@@ -188,6 +190,26 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     assert [(r.full_name, r.branch) for r in got.repos] == [("acme/home", "fact/task-m1-02")]
     run = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()
     assert (run["status"], run["workflow_id"], run["task_key"]) == ("queued", "run-task-M1-02-1", "task:M1-02")
+    always = {"always": {"variant": "on", "payload": {"key": "value"}}}  # `rare` gave the default: absent
+    assert dump(got.experiments) == always
+    async with app.state.sessions() as session:
+        assert (await session.get(Run, started["run_id"])).experiments == always  # type: ignore[union-attr]
+
+
+def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
+    rare = {"variants": {"on": {"probability": 1e-12}}}
+    config = ProjectConfig.model_validate(
+        {
+            "name": PROJECT,
+            "repositories": [{"full_name": "acme/home", "role": "backend"}],
+            "workflows": {"default": "standard"},
+            "experiments": {"rare": rare},
+        }
+    )
+    found = FoundTask(
+        ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(Task(key="task:M1-01", id="M1-01", title="t"), [])
+    )
+    assert run_input(found, "r1").experiments == {}
 
 
 async def test_start_refused_while_the_task_has_an_active_run(app: FastAPI, client: AsyncClient) -> None:

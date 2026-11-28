@@ -4,7 +4,8 @@ The activity workers of one project version: each activity on the queue of its z
 Every registered activity needs an `ActivitySpec` in `fact.core.activity_contract` (`by_zone` raises otherwise). A
 `control` activity runs on the control queue; a `workspace` one on the queue the runner's handles name. Both workers
 join the project's worker deployment version (`deployments.py`), so a run pinned to that version runs its activities
-on workers of the same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor`.
+on workers of the same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor` and
+`ExperimentsInterceptor`.
 
 The queues only route work; they cap nothing. How many runs go at once is the runner pool's `max_concurrent_runs`,
 which the scheduler and `POST /runs/start` enforce, and each run's workspace steps run one after another.
@@ -15,6 +16,7 @@ from typing import Any
 
 from fact.core.activity_contract import CONTROL_QUEUE, Zone, spec_for
 from fact.worker.deployments import deployment_config
+from fact.worker.experiments import ExperimentsInterceptor
 from fact.worker.heartbeats import HeartbeatInterceptor
 from fact.worker.loader import ProjectWorkflows
 from temporalio import activity
@@ -48,7 +50,7 @@ def activity_workers(
     zones = by_zone(activities)
     common: dict[str, Any] = {
         "deployment_config": deployment_config(project),
-        "interceptors": [HeartbeatInterceptor()],
+        "interceptors": [HeartbeatInterceptor(), ExperimentsInterceptor()],
     }
     queues: dict[Zone, str] = {"control": CONTROL_QUEUE, "workspace": workspace_queue}
     return [
