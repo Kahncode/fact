@@ -6,6 +6,7 @@ from fact.core.types import PRRef, change_set_output
 from fact.core.version import VERSION
 from fact.worker.activities.control import ControlActivities
 from httpx import AsyncClient
+from standard_harness import STANDARD
 
 BASE = "http://test"
 
@@ -22,6 +23,16 @@ async def test_record_run_started_and_finished(client: AsyncClient, run_id: str)
     run = (await client.get(f"/api/v1/runs/{run_id}")).json()
     assert (run["status"], run["outcome"]) == ("finished", "needs_human")
     assert run["ended_at"] is not None
+
+
+async def test_record_run_started_stores_the_manifest_in_run_detail(client: AsyncClient, run_id: str) -> None:
+    activities = ControlActivities(BASE, client)
+
+    await activities.record_run_started(RunStartedInput(run_id=run_id, manifest=STANDARD.manifest()))
+
+    manifest = (await client.get(f"/api/v1/runs/{run_id}")).json()["manifest"]
+    assert manifest == STANDARD.manifest()
+    assert {"id": "checks", "label": "Lint and test", "kind": "shell", "loops_to": "implement"} in manifest
 
 
 async def test_record_run_waiting_and_running_again(client: AsyncClient, run_id: str) -> None:
