@@ -3,8 +3,6 @@ from typing import Annotated, Any
 from fact.api.deps import get_session
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_schemas import (
-    EventIn,
-    EventsAccepted,
     RunCreate,
     RunDetail,
     RunOut,
@@ -16,7 +14,7 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.core.enums import RunStatus, StepStatus
-from fact.core.models import Event, Project, Run, Step
+from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -182,17 +180,3 @@ async def update_step(step_id: str, body: StepUpdate, session: Session) -> StepO
     await recompute_totals(session, await _run_or_404(session, step.run_id))
     await session.commit()
     return StepOut.model_validate(step)
-
-
-@router.post("/runs/{run_id}/events", status_code=status.HTTP_201_CREATED)
-async def add_events(run_id: str, body: list[EventIn], session: Session) -> EventsAccepted:
-    await _run_or_404(session, run_id)
-    for item in body:
-        if item.step_id is not None:
-            step = await session.get(Step, item.step_id)
-            if step is None or step.run_id != run_id:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown step in this run: {item.step_id}")
-        values = item.model_dump(exclude_none=True, exclude={"payload"})
-        session.add(Event(run_id=run_id, payload=item.payload, **values))
-    await session.commit()
-    return EventsAccepted(accepted=len(body))

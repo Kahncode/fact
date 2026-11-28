@@ -9,7 +9,7 @@ Every step attempt writes one row with its timing, tokens and cost, plus a log f
 3. **Live (decided 26 Nov 2026, M4, not built yet):** while the step runs, the worker sends new log and transcript text to the API about once a second; the API appends it to those artifact files and pushes it to open log panels over SSE. The upload at step end stays as a final reconcile. Today both files are uploaded only when the step ends.
 4. Every past run stays inspectable: its stages, every step attempt, and each attempt's log, transcript and artifacts.
 
-The `events` table and `POST /runs/{id}/events` from M0 were never used; M4 removes them (a new migration).
+The `events` table and `POST /runs/{id}/events` from M0 were never used; #17 removed them (migration `a4781e504925` drops the table).
 
 **What is measured**
 

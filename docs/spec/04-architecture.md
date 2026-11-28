@@ -8,8 +8,8 @@ flowchart LR
     T --> CW["Worker: control zone"]
     CW --> SB["Run sandbox: git clones"]
     CW -->|push, PRs, comments| GH["GitHub"]
-    CW -->|events, logs, time, cost| API
-    SB -->|events, logs, time, cost| API
+    CW -->|steps, logs, time, cost| API
+    SB -->|steps, logs, time, cost| API
     API --> DB[("Factory DB: SQLite")]
     API --> AS[("Artifact store: local folder")]
 ```

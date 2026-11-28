@@ -7,7 +7,7 @@ from alembic.migration import MigrationContext
 from fact.core.db import Base, create_engine, database_url, session_factory
 from fact.core.enums import RunStatus, StepKind, StepOutcome, StepStatus
 from fact.core.migrate import upgrade
-from fact.core.models import Event, Project, Run, Step
+from fact.core.models import Project, Run, Step
 from fact.core.settings import Settings
 from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, Numeric, String, Text
 from sqlalchemy import create_engine as create_sync_engine
@@ -32,7 +32,7 @@ def _run(project_id: int, n: int = 1) -> Run:
     return Run(workflow_id=f"run-FACT-1-{n}", project_id=project_id, task_key="FACT-1", workflow_type="implement_issue")
 
 
-async def test_insert_project_run_steps_event(url: str) -> None:
+async def test_insert_project_run_steps(url: str) -> None:
     engine = create_engine(url)
     try:
         async with session_factory(engine)() as session:
@@ -46,7 +46,6 @@ async def test_insert_project_run_steps_event(url: str) -> None:
             second = Step(run_id=run.id, stage_id="plan", kind=StepKind.AGENT, attempt=2)
             session.add_all([first, second])
             await session.flush()
-            session.add(Event(run_id=run.id, step_id=first.id, type="step_started", payload={"a": 1}))
             await session.commit()
 
             await session.refresh(run)
