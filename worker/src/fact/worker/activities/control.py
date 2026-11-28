@@ -7,6 +7,8 @@ Control activities: bookkeeping a workflow needs around its steps.
 - `record_run_waiting`: mark the run `waiting` while it sleeps without a gate (a usage limit), then `running` again.
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
+- `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
+  `Script` whose result does not match its output model); patching it again changes nothing.
 """
 
 from datetime import UTC, datetime
@@ -18,10 +20,12 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
+    RECORD_STEP_OUTCOME,
     RecordOutputInput,
     RunFinishedInput,
     RunStartedInput,
     RunWaitingInput,
+    StepOutcomeInput,
 )
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
@@ -84,6 +88,13 @@ class ControlActivities:
         await self._send(spec.run_id, "put", f"{self._base}/runs/{spec.run_id}/outputs/{output.key}", body)
         with bind_run(spec.run_id):
             log.info("output_recorded", key=output.key, kind=output.kind, state=output.state)
+
+    @activity.defn(name=RECORD_STEP_OUTCOME)
+    async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
+        body = {"outcome": spec.outcome, "outputs": spec.outputs}
+        await self._send(spec.run_id, "patch", f"{self._base}/steps/{spec.step_id}", body)
+        with bind_run(spec.run_id, spec.step_id):
+            log.info("step_outcome_recorded", outcome=spec.outcome)
 
     async def _patch_run(self, run_id: str, body: dict[str, Any]) -> None:
         await self._send(run_id, "patch", f"{self._base}/runs/{run_id}", body)

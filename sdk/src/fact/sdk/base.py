@@ -21,7 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import ANSWER_GATE, STATUS, STEER, GateAnswer, WorkflowStatus
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
-    from fact.sdk.library_stages import ASKING_STAGES, WORKSPACE_STAGES
+    from fact.sdk.library_stages import ASKING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
     from fact.sdk.review import Review
     from fact.sdk.run import Run
@@ -40,7 +40,9 @@ class FactWorkflow:
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""
         super().__init_subclass__(**kwargs)
-        cls.stage_manifest = derive_manifest(declarations(cls), workspace=WORKSPACE_STAGES, asking=ASKING_STAGES)
+        cls.stage_manifest = derive_manifest(
+            declarations(cls), runner=RUNNER_STAGES, workspace=WORKSPACE_STAGES, asking=ASKING_STAGES
+        )
 
     @cached_property
     def fact_run(self) -> Run:

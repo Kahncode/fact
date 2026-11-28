@@ -1,0 +1,69 @@
+"""Workflows with project `Script` steps: alone, without a checkout, and in `ChangeSet`'s `describe` slot."""
+
+from fact.core.enums import RunOutcome
+from fact.core.types import RunResult
+from fact.sdk import Agent, ChangeSet, ChangeSetFacts, PRDescription, Script, Workflow, workflow
+from pydantic import BaseModel
+
+WHERE = 'import json, os; json.dump({"cwd": os.getcwd()}, open(os.environ["FACT_RESULT"], "w"))'
+
+
+class Greeting(BaseModel):
+    name: str
+
+
+class Reply(BaseModel):
+    text: str
+    length: int
+
+
+@workflow("scripted")
+class Scripted(Workflow):
+    greet = Script("Greet", run=["python", ".fact/steps/greet.py"], input=Greeting, output=Reply, max_duration="2m")
+
+    async def steps(self) -> RunResult:
+        reply = await self.greet(Greeting(name="widget"))
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=f"{reply.text} ({reply.length})")
+
+
+@workflow("described_by_a_script")
+class DescribedByAScript(Workflow):
+    implement = Agent("Implement")
+    ship = ChangeSet(
+        describe=Script(
+            "Describe", run=["python", ".fact/steps/describe.py"], input=ChangeSetFacts, output=PRDescription
+        ),
+        on_green="wait",
+    )
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.ship()
+
+
+class Where(BaseModel):
+    cwd: str
+
+
+@workflow("scripted_without_a_checkout")
+class ScriptedWithoutACheckout(Workflow):
+    """A `workspace=False` script, then one in the clone: the workspace is prepared once, with the checkout."""
+
+    where = Script("Where", run=["python", "-c", WHERE], output=Where, workspace=False)
+    greet = Script("Greet", run=["python", ".fact/steps/greet.py"], input=Greeting, output=Reply)
+
+    async def steps(self) -> RunResult:
+        where = await self.where()
+        reply = await self.greet(Greeting(name="widget"))
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=f"{where.cwd}|{reply.text}")
+
+
+@workflow("runner_only")
+class RunnerOnly(Workflow):
+    """Only a `workspace=False` script: the workspace is prepared without repositories, and never set up."""
+
+    where = Script("Where", run=["python", "-c", WHERE], output=Where, workspace=False, max_duration="90s")
+
+    async def steps(self) -> RunResult:
+        where = await self.where()
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=where.cwd)

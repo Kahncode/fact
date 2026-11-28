@@ -45,6 +45,7 @@ from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
+from fact.worker.activities.script import ScriptActivities
 from fact.worker.activities.shell import ShellActivities
 from fact.worker.activities.task_done import TaskDoneActivities
 from fact.worker.activities.task_status import TaskStatusActivities
@@ -163,6 +164,7 @@ def factory_activities(
         PushActivities(runner, github, reporter).push_branch,
         TaskDoneActivities(runner).mark_task_done,
         ShellActivities(runner, reporter).shell_step,
+        ScriptActivities(runner, reporter).script_step,
         agent.agent_step,
         DescribeActivities(runner).describe_change_set,
         change_set.open_change_set,
@@ -180,6 +182,7 @@ def factory_activities(
         control.record_run_waiting,
         control.record_run_finished,
         control.record_output,
+        control.record_step_outcome,
         TaskStatusActivities(settings, http).report_status,
         ClassifyActivities(runner, settings).classify_signals,
         gates.record_gate_opened,

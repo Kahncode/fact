@@ -33,11 +33,15 @@ from fact.core.activity_inputs import (
     RunFinishedInput,
     RunStartedInput,
     RunWaitingInput,
+    ScriptStepInput,
     ShellStepInput,
+    StepNotice,
+    StepOutcomeInput,
     SyncBaseInput,
     TaskEvent,
 )
 from fact.core.change_set_inputs import (
+    ChangeSetFacts,
     CIPoll,
     DescribeChangeSetInput,
     LabelChangeSetInput,
@@ -93,11 +97,13 @@ __all__ = [
     "RECORD_RUN_FINISHED",
     "RECORD_RUN_STARTED",
     "RECORD_RUN_WAITING",
+    "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
     "REQUEST_REVIEW",
     "REVIEW_POLL",
     "REVIEW_TIMEOUT",
     "SANDBOX_QUEUE",
+    "SCRIPT_STEP",
     "SHELL_STEP",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
@@ -111,6 +117,7 @@ __all__ = [
     "AppSlugInput",
     "CIPoll",
     "Cancellation",
+    "ChangeSetFacts",
     "Check",
     "CheckResult",
     "ClassifySignalsInput",
@@ -144,7 +151,10 @@ __all__ = [
     "RunFinishedInput",
     "RunStartedInput",
     "RunWaitingInput",
+    "ScriptStepInput",
     "ShellStepInput",
+    "StepNotice",
+    "StepOutcomeInput",
     "SyncBaseInput",
     "TaskEvent",
     "UnknownActivityError",
@@ -164,6 +174,7 @@ PREPARE_WORKSPACE = "prepare_workspace"
 TEARDOWN_WORKSPACE = "teardown_workspace"
 AGENT_STEP = "agent_step"
 SHELL_STEP = "shell_step"
+SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
 PUSH_BRANCH = "push_branch"
 OPEN_CHANGE_SET = "open_change_set"
 MARK_TASK_DONE = "mark_task_done"
@@ -179,6 +190,9 @@ RECORD_RUN_WAITING = "record_run_waiting"
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"
+RECORD_STEP_OUTCOME = (
+    "record_step_outcome"  # the workflow corrects a reported step (a Script result that does not match)
+)
 NOTIFY = "notify"
 WRITE_HANDOFF = "write_handoff"
 REPORT_STATUS = "report_status"
@@ -252,6 +266,8 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # a stop tears the workspace down only once the session, the check or git has stopped in it
     AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
     SHELL_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
+    # a step's `max_duration` replaces the default; only an infrastructure error (the runner) is retried
+    SCRIPT_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
     SYNC_BASE: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # a fetch and a merge per repo
     # git in the run's clone: through the runner, so on the run's queue (`docker`: in its container)
     PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
@@ -271,6 +287,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_GATE_OPENED: _CONTROL,
     RECORD_GATE_ANSWERED: _CONTROL,
     RECORD_OUTPUT: _CONTROL,
+    RECORD_STEP_OUTCOME: _CONTROL,
     NOTIFY: _CONTROL,
     WRITE_HANDOFF: _CONTROL,
     REPORT_STATUS: _CONTROL,
