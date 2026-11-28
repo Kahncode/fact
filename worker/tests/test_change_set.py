@@ -18,7 +18,7 @@ from fact.worker.activities.change_set import ChangeSetActivities, OpenChangeSet
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.git_push import auth_header
-from fact.worker.pr_body import CheckResult
+from fact.worker.pr_body import FOOTER_MARKER
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from temporalio.exceptions import ApplicationError
@@ -113,8 +113,7 @@ def _input(run_id: str, worktree: Path, branch: str = BRANCH) -> OpenChangeSetIn
         handle=_handle(run_id, worktree),
         branch=branch,
         title="Open the PR",
-        summary="Pushes and opens.",
-        check_results=[CheckResult(name="test", outcome="passed")],
+        body="Pushes and opens.\n\n- [ ] It works\n",  # from the `describe` slot
         run_url="http://fact.test/runs/1",
     )
 
@@ -157,6 +156,7 @@ async def test_pushes_then_creates_then_reuses_pr(  # noqa: PLR0913, PLR0917
     assert (created["head"], created["base"], created["title"]) == (BRANCH, "main", "Open the PR")
     assert created["body"].startswith("Pushes and opens.")
     assert "- [ ] It works" in created["body"]
+    assert created["body"].endswith(f"{FOOTER_MARKER}\n\n[fact run](http://fact.test/runs/1)\n")  # the framework's
 
     _commit(worktree, "two.txt")
     await _push(push, run_id, worktree, attempt=2)

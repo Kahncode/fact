@@ -1,6 +1,8 @@
 """wait_for_ci against a mocked GitHub API, reporting to the real API app: pending then green, failures with logs."""
 
+import itertools
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -114,12 +116,21 @@ def reporter(client: httpx.AsyncClient, tmp_path: Path) -> StepReporter:
 
 def _activities(fake: FakeGitHub, private_key: str, reporter: StepReporter) -> CIActivities:
     github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
-    return CIActivities(github, reporter, poll_interval_s=0)
+    return CIActivities(github, reporter)
 
 
-async def _wait(activities: CIActivities, run_id: str, **kw: float) -> StepResult:
-    spec = WaitForCIInput(run_id=run_id, stage_id="wait_for_ci", attempt=1, pr=PR, **kw)
-    return await ActivityEnvironment().run(activities.wait_for_ci, spec)
+async def _wait(activities: CIActivities, run_id: str, *, poll_s: float = 30.0, **kw: float) -> StepResult:
+    """Poll as the workflow does, one activity per poll `poll_s` apart (without sleeping), until one ends the wait."""
+    done, wait = False, {"run_id": run_id, "stage_id": "wait_for_ci", "attempt": 1, "started_at": datetime.now(UTC)}
+    for poll in itertools.count(1):  # pytest-timeout ends a wait that never ends
+        spec = WaitForCIInput.model_validate(
+            {**wait, **kw, "pr": PR, "poll": poll, "waited_s": (poll - 1) * poll_s, "done_before": done}
+        )
+        polled = await ActivityEnvironment().run(activities.wait_for_ci, spec)
+        if polled.result is not None:
+            return polled.result
+        done = polled.done
+    raise AssertionError  # unreachable
 
 
 async def test_pending_then_success(
@@ -276,7 +287,7 @@ async def test_unchanged_checks_are_polled_with_their_etag(
         return httpx.Response(response.status_code, content=response.content, headers={"ETag": etag})
 
     github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(handle))
-    result = await _wait(CIActivities(github, reporter, poll_interval_s=0), run_id)
+    result = await _wait(CIActivities(github, reporter), run_id)  # one instance: its ETags span the polls
 
     assert result.outcome == StepOutcome.PASSED
     assert len(not_modified) == UNCHANGED_POLLS

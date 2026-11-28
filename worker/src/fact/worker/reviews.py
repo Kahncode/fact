@@ -59,7 +59,7 @@ def by_person(item: dict[str, Any]) -> bool:
 
 class Maintainers:
     """
-    Which logins have write access to one repository, each looked up once per instance (one per activity call).
+    Which logins have write access to one repository, each looked up once per instance (one per run and process).
 
     A 404 (not a collaborator, or no such user) means not a maintainer; any other failure raises, never counting the
     author by default.

@@ -58,7 +58,8 @@ async def call_activity[T](
     """
     Schedule activity `name` as its spec says and return its result; `max_duration` replaces the spec's default.
 
-    The maximum duration bounds each attempt; with unlimited retries (`maximum_attempts` 0) it bounds them all.
+    The maximum duration bounds each attempt; with unlimited retries (`maximum_attempts` 0) it bounds them all, and
+    the spec's `attempt_duration` (when set) each attempt.
     """
     spec = spec_for(name)
     duration = max_duration or spec.max_duration
@@ -67,7 +68,7 @@ async def call_activity[T](
         arg,
         result_type=result_type,
         task_queue=task_queue(name, spec, handle),
-        start_to_close_timeout=duration,
+        start_to_close_timeout=spec.attempt_duration or duration,
         schedule_to_close_timeout=duration if spec.retry.maximum_attempts == 0 else None,
         heartbeat_timeout=HEARTBEAT_TIMEOUT,
         retry_policy=retry_policy(spec.retry),

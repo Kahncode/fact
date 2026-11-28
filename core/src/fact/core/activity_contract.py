@@ -22,12 +22,10 @@ from fact.core.activity_inputs import (
     GateOpenedInput,
     HandoffInput,
     HandoffStep,
-    LabelChangeSetInput,
     MarkTaskDoneInput,
     MergeChangeSetInput,
     MergeResult,
     NotifyInput,
-    OpenChangeSetInput,
     PostCostCommentInput,
     PushBranchInput,
     RecordOutputInput,
@@ -38,6 +36,13 @@ from fact.core.activity_inputs import (
     ShellStepInput,
     SyncBaseInput,
     TaskEvent,
+)
+from fact.core.change_set_inputs import (
+    CIPoll,
+    DescribeChangeSetInput,
+    LabelChangeSetInput,
+    OpenChangeSetInput,
+    PRDescription,
     WaitForCIInput,
 )
 from fact.core.review_inputs import (
@@ -65,6 +70,7 @@ __all__ = [
     "COLLECT_COMMENTS",
     "CONTROL_DURATION",
     "CONTROL_QUEUE",
+    "DESCRIBE_CHANGE_SET",
     "HEARTBEAT_INTERVAL",
     "HEARTBEAT_TIMEOUT",
     "INFRA_RETRY",
@@ -72,9 +78,11 @@ __all__ = [
     "LONG_WAIT_RETRY",
     "MARK_TASK_DONE",
     "MERGE_CHANGE_SET",
+    "NOTHING_YET",
     "NOTIFY",
     "NO_RETRY",
     "OPEN_CHANGE_SET",
+    "POLL_RETRY",
     "POST_COST_COMMENT",
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
@@ -87,6 +95,7 @@ __all__ = [
     "RECORD_RUN_WAITING",
     "REPORT_STATUS",
     "REQUEST_REVIEW",
+    "REVIEW_POLL",
     "REVIEW_TIMEOUT",
     "SANDBOX_QUEUE",
     "SHELL_STEP",
@@ -100,6 +109,7 @@ __all__ = [
     "ActivitySpec",
     "AgentStepInput",
     "AppSlugInput",
+    "CIPoll",
     "Cancellation",
     "Check",
     "CheckResult",
@@ -108,6 +118,7 @@ __all__ = [
     "Comment",
     "CommentKind",
     "CriterionResult",
+    "DescribeChangeSetInput",
     "GateAnsweredInput",
     "GateOpenedInput",
     "HandoffInput",
@@ -119,6 +130,7 @@ __all__ = [
     "MergeResult",
     "NotifyInput",
     "OpenChangeSetInput",
+    "PRDescription",
     "PostCostCommentInput",
     "PostRepliesInput",
     "PushBranchInput",
@@ -156,8 +168,9 @@ PUSH_BRANCH = "push_branch"
 OPEN_CHANGE_SET = "open_change_set"
 MARK_TASK_DONE = "mark_task_done"
 POST_COST_COMMENT = "post_cost_comment"
-WAIT_FOR_CI = "wait_for_ci"
-WAIT_FOR_REVIEW = "wait_for_review"
+WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
+DESCRIBE_CHANGE_SET = "describe_change_set"
+WAIT_FOR_REVIEW = "wait_for_review"  # one round of polls per attempt, retried until something happens
 MERGE_CHANGE_SET = "merge_change_set"
 SYNC_BASE = "sync_base"
 RECORD_RUN_STARTED = "record_run_started"
@@ -204,16 +217,27 @@ class Retry:
 NO_RETRY = Retry(maximum_attempts=1)  # agent sessions are resumed only by `AgentSteps.session`, deliberately
 INFRA_RETRY = Retry(maximum_attempts=5)  # only infrastructure errors raise, and those may pass on retry
 LONG_WAIT_RETRY = Retry(maximum_attempts=0)  # a wait of days outlives worker restarts
+REVIEW_POLL = timedelta(seconds=60)  # between two rounds of `wait_for_review`
+# a wait whose every attempt is one poll: an attempt that finds nothing yet fails (`NOTHING_YET`), and Temporal's retry
+# timer waits for the next poll on the server, holding no worker slot and adding nothing to the run's history
+POLL_RETRY = Retry(maximum_attempts=0, initial_interval=REVIEW_POLL, maximum_interval=REVIEW_POLL)
+NOTHING_YET = "NothingYet"  # the error type of a poll that found nothing yet
 
 
 @dataclass(frozen=True)
 class ActivitySpec:
-    """How an activity runs: where, for how long at most (a step may ask for another), its retries and cancellation."""
+    """
+    How an activity runs: where, for how long at most (a step may ask for another), its retries and cancellation.
+
+    `attempt_duration` bounds each attempt of an activity with unlimited retries, whose `max_duration` bounds them
+    all; None: `max_duration` bounds each attempt too.
+    """
 
     zone: Zone
     max_duration: timedelta
     retry: Retry = INFRA_RETRY
     cancellation: Cancellation = "try"
+    attempt_duration: timedelta | None = None
 
 
 CONTROL_DURATION = timedelta(minutes=10)
@@ -236,8 +260,10 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _CONTROL,
     POST_COST_COMMENT: _CONTROL,
-    WAIT_FOR_CI: ActivitySpec("control", timedelta(minutes=65)),  # CI's 60 min, plus polling and log downloads
-    WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, LONG_WAIT_RETRY),  # the run passes what is left of it
+    DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
+    WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
+    # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
+    WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),
     MERGE_CHANGE_SET: _CONTROL,
     RECORD_RUN_STARTED: _CONTROL,
     RECORD_RUN_FINISHED: _CONTROL,

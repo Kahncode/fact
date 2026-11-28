@@ -38,6 +38,7 @@ from fact.worker.activities.classify import ClassifyActivities
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
 from fact.worker.activities.cost_comment import CostCommentActivities
+from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
@@ -143,8 +144,7 @@ def factory_activities(
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
 
-    `project` is that version: its `runner_pool.default_sandbox` serves a workflow naming no sandbox, and its home SHA
-    and config version are recorded with each run it starts.
+    `project` is that version: its `runner_pool.default_sandbox` serves a workflow naming no sandbox.
     """
     default_sandbox = project.runner_pool.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
@@ -164,6 +164,7 @@ def factory_activities(
         TaskDoneActivities(runner).mark_task_done,
         ShellActivities(runner, reporter).shell_step,
         agent.agent_step,
+        DescribeActivities(runner).describe_change_set,
         change_set.open_change_set,
         change_set.label_change_set,
         CostCommentActivities(github, settings.api_url, http).post_cost_comment,

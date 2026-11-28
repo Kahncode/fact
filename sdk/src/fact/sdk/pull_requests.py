@@ -1,16 +1,16 @@
 """
-The steps that act on the run's PRs: open and push, comment the cost, wait for CI and fix it, merge.
+The mechanics that act on the run's PRs: push and open them, comment the cost, wait for CI, merge.
 
-`PullRequestSteps` is a component of the run: it uses the run's `input`, `workspace`, `check_results`, `next_attempt`,
-`human.note_outcome`, `agents.session`, `tasks.report`, `activity`, `record`, `lifecycle.record_output`, and the
-`pr_title`, `pr_summary`, `assumptions`, `spec_ambiguous`, `prs`, `pushed_at` and `change_set` it holds. Every push records the
-change set as the run's output (`record_output`), `open`; a merge of all its PRs records it `merged`. Waiting for review is in
-`fact.sdk.review_wait`.
+The `ChangeSet` step (`fact.sdk.change_set_step`) runs them through its slots. `PullRequestSteps` is a component of the
+run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome`, `activity`, `record`,
+`lifecycle.record_output`, and the `pr_title`, `pr_summary`, `pr_fallback`, `assumptions`, `spec_ambiguous`, `prs`,
+`pushed_at` and `change_set` it holds. Every push records the change set as the run's output (`record_output`),
+`open`; a merge of all its PRs records it `merged`. Waiting for review is in `fact.sdk.review_wait`.
 """
 
+import itertools
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Literal
 
 from temporalio import workflow
 
@@ -21,11 +21,12 @@ with workflow.unsafe.imports_passed_through():
         POST_COST_COMMENT,
         PUSH_BRANCH,
         WAIT_FOR_CI,
-        CriterionResult,
+        CIPoll,
         MergeChangeSetInput,
         MergeMethod,
         MergeResult,
         PostCostCommentInput,
+        PRDescription,
         WaitForCIInput,
     )
     from fact.core.enums import ChangeSetState, StepOutcome
@@ -39,30 +40,32 @@ with workflow.unsafe.imports_passed_through():
         text_output,
     )
     from fact.sdk.component import Component
-    from fact.sdk.failures import ci_failure_context
 
 PUSH_STAGE = "push"
 OPEN_PR_STAGE = "open_pr"
 CI_STAGE = "wait_for_ci"
 FIX_CI_STAGE = "fix_ci"
-CI_TIMEOUT = timedelta(minutes=60)  # give up on checks still running after this long; `wait_for_ci`'s spec adds 5 min
-# how `until_ci_green` ended: green, a PR conflicting with its base (merge the base), or out of fixes
-CIOutcome = Literal["passed", "conflict", "needs_human"]
+CI_TIMEOUT = timedelta(minutes=60)  # give up on checks still running after this long
+CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workflow timer
 
 
 class PullRequestSteps(Component):
-    def pr_text(self, fallback_summary: str = "") -> tuple[str, str]:
-        """PR title and summary: what an agent wrote to its outputs, else a conventional title from the task."""
+    def pr_text(self) -> tuple[str, str]:
+        """
+        PR title and summary: what an agent wrote to its outputs, else a conventional title from the task.
+
+        Without a `summary` answer, the summary of the first session that writes the PR text (implement's).
+        """
         run = self.run
         task = run.input.task
-        return run.pr_title or default_title(task), run.pr_summary or fallback_summary or task.title
+        return run.pr_title or default_title(task), run.pr_summary or run.pr_fallback or task.title
 
     def remember(self, result: StepResult, *, pr_text: bool) -> None:
         """
         Keep what a passed session wrote for the PR description.
 
         Its `assumptions` (fix sessions may add some too) and its `spec_ambiguous` verdict always; with `pr_text`, its
-        `title` and `summary` replace the earlier ones.
+        `title` and `summary` replace the earlier ones, and the first one's step summary is the fallback.
         """
         run = self.run
         run.assumptions += [a for a in assumptions_output(result) if a not in run.assumptions]
@@ -70,49 +73,31 @@ class PullRequestSteps(Component):
         if pr_text:
             run.pr_title = text_output(result, "title") or run.pr_title
             run.pr_summary = text_output(result, "summary") or run.pr_summary
+            run.pr_fallback = run.pr_fallback or result.summary.strip() or None
 
-    async def open_change_set(self, title: str, summary: str, criteria: Sequence[CriterionResult] = ()) -> list[PRRef]:
-        """Push, open the PR, and post its link on the task; `criteria`, from a review, replace the task's list."""
+    async def push(self, description: PRDescription) -> list[PRRef]:
+        """
+        Push the branch and open or update its PR with `description`, as the next attempts of `push` and `open_pr`.
+
+        `push_branch` pushes from the workspace; `open_change_set` then reads the branch from GitHub and opens the PR,
+        or updates it with the new title and body (`## Review`, once classified, is kept). Sets `prs`, `pushed_at` and
+        `change_set`, and records the change set as the run's output, `open`.
+        """
         run = self.run
+        previous = run.change_set
         run.change_set = change_set_input(
             run.input,
             await run.workspace(),
-            title,
-            summary,
-            run.check_results,
-            criteria=list(criteria),
-            assumptions=run.assumptions,
-            spec_ambiguous=run.spec_ambiguous,
+            description,
+            classification=previous.classification if previous is not None else None,
+            attempt=run.next_attempt(OPEN_PR_STAGE),
         )
-        prs = await self.push_change_set()
-        await run.tasks.report("prs_opened", prs=prs)
-        return prs
-
-    async def push_change_set(self, criteria: Sequence[CriterionResult] | None = None) -> list[PRRef]:
-        """
-        Push the branch again and update its PR, as the next attempts of `push` and `open_pr`; sets `prs`, `pushed_at`.
-
-        `push_branch` pushes from the workspace; `open_change_set` then reads the branch from GitHub. The description takes the new assumptions, and `criteria` (from a new review) when given.
-        """
-        run = self.run
-        if run.change_set is None:
-            msg = "no change set: call `open_change_set` first"
-            raise RuntimeError(msg)
-        if criteria is not None:
-            run.change_set = run.change_set.model_copy(update={"criteria": list(criteria)})
-        update = {
-            "attempt": run.next_attempt(OPEN_PR_STAGE),
-            "check_results": list(run.check_results),  # a review round runs the checks again
-            "assumptions": list(run.assumptions),  # a CI fix session may have added some
-            "spec_ambiguous": run.spec_ambiguous,
-        }
-        spec = run.change_set.model_copy(update=update)
-        pushed = push_input(run.input, spec, run.next_attempt(PUSH_STAGE))
+        pushed = push_input(run.input, run.change_set, run.next_attempt(PUSH_STAGE))
         await run.activity(PUSH_BRANCH, pushed, str)
         run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.PASSED)
-        run.prs = await run.activity(OPEN_CHANGE_SET, spec, list[PRRef])
+        run.prs = await run.activity(OPEN_CHANGE_SET, run.change_set, list[PRRef])
         run.pushed_at = workflow.now()
-        run.human.note_outcome(OPEN_PR_STAGE, spec.attempt, StepOutcome.PASSED)
+        run.human.note_outcome(OPEN_PR_STAGE, run.change_set.attempt, StepOutcome.PASSED)
         await self.record_change_set(ChangeSetState.OPEN)
         return run.prs
 
@@ -126,62 +111,35 @@ class PullRequestSteps(Component):
             await self.run.record(POST_COST_COMMENT, PostCostCommentInput(run_id=self.run.input.run_id, prs=list(prs)))
 
     async def wait_for_ci(self, pr: PRRef, stage_id: str = CI_STAGE) -> StepResult:
-        """Wait for CI on the PR's head commit: `passed` or `failed_checks` (`outputs.timed_out` if it never ended)."""
-        spec = WaitForCIInput(
-            run_id=self.run.input.run_id,
-            stage_id=stage_id,
-            attempt=self.run.next_attempt(stage_id),
-            pr=pr,
-            timeout_s=CI_TIMEOUT.total_seconds(),
-        )
-        result = await self.run.activity(WAIT_FOR_CI, spec, StepResult)
-        self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
-        return result
-
-    async def until_ci_green(
-        self,
-        prs: Sequence[PRRef],
-        fix_prompt: str,
-        max_attempts: int,
-        *,
-        stage_id: str = CI_STAGE,
-        fix_stage: str = FIX_CI_STAGE,
-    ) -> CIOutcome:
         """
-        Wait for CI on every PR; on failure, a fresh `fix_stage` session gets the failing jobs, then push and wait again.
+        Wait for CI on the PR's head commit: `passed` or `failed_checks` (`outputs.timed_out` if it never ended).
 
-        `max_attempts` caps the fix sessions. Returns `passed`; `conflict` at once when a PR conflicts with its base
-        (GitHub runs no CI on it: the workflow merges the base, `sync_with_base`, pushes and calls this again); or
-        `needs_human` once the fixes are exhausted, a fix session does not pass or commits nothing, or CI never
-        finished. `prs` holds the PRs at their latest head SHA.
+        One step, polled every `CI_POLL` by a short `wait_for_ci` activity with a workflow timer in between, so no
+        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`).
         """
-        current = list(prs)
-        for fixes in range(max_attempts + 1):
-            results = [(pr, await self.wait_for_ci(pr, stage_id)) for pr in current]
-            failed = [(pr, r) for pr, r in results if r.outcome != StepOutcome.PASSED]
-            if not failed:
-                return "passed"
-            if any(r.outputs.get("conflict") for _, r in failed):
-                return "conflict"
-            if fixes == max_attempts or any(r.outputs.get("timed_out") for _, r in failed):
-                break  # a fix cannot make a stuck CI finish
-            pushed = await self._fix_ci(failed, fix_prompt, fix_stage)
-            if pushed is None:
-                break
-            if [pr.head_sha for pr in pushed] == [pr.head_sha for pr in current]:
-                workflow.logger.warning("%s: the fix session committed nothing; CI would fail the same way", fix_stage)
-                break
-            current = pushed
-        return "needs_human"
-
-    async def _fix_ci(
-        self, failed: list[tuple[PRRef, StepResult]], fix_prompt: str, fix_stage: str
-    ) -> list[PRRef] | None:
-        """Run a CI fix session and push what it committed; None if it did not pass."""
-        fixed = await self.run.agents.session(fix_stage, fix_prompt, context=ci_failure_context(failed), pr_text=False)
-        if fixed.outcome != StepOutcome.PASSED:
-            return None
-        return await self.push_change_set()
+        run = self.run
+        attempt = run.next_attempt(stage_id)
+        started = workflow.now()
+        done = False
+        for poll in itertools.count(1):
+            spec = WaitForCIInput(
+                run_id=run.input.run_id,
+                stage_id=stage_id,
+                attempt=attempt,
+                pr=pr,
+                started_at=started,
+                poll=poll,
+                waited_s=(workflow.now() - started).total_seconds(),
+                done_before=done,
+                timeout_s=CI_TIMEOUT.total_seconds(),
+            )
+            polled = await run.activity(WAIT_FOR_CI, spec, CIPoll)
+            if polled.result is not None:
+                run.human.note_outcome(stage_id, attempt, polled.result.outcome)
+                return polled.result
+            done = polled.done
+            await workflow.sleep(CI_POLL)
+        raise AssertionError  # unreachable: `itertools.count` never ends
 
     async def merge_change_set(self, prs: Sequence[PRRef], method: MergeMethod = "squash") -> MergeResult:
         """

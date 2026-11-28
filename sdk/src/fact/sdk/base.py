@@ -10,23 +10,19 @@ lifecycle steps around `steps()` (`fact.sdk.lifecycle`). The framework's state l
 activities, by name (`fact.core.activity_contract`), so this module never imports the worker.
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable
 from functools import cached_property
 from typing import Any, ClassVar
 
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import CriterionResult, MergeMethod, MergeResult, ReviewEvent
-    from fact.core.classification import Classification
     from fact.core.experiments import RunExperiments
     from fact.core.gates import ANSWER_GATE, STATUS, STEER, GateAnswer, WorkflowStatus
     from fact.core.types import PRRef, RunInput, RunResult
-    from fact.sdk.base_sync import BaseSync
-    from fact.sdk.converse import Conversation
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, WORKSPACE_STAGES
-    from fact.sdk.pull_requests import CIOutcome
+    from fact.sdk.outcomes import needs_human
     from fact.sdk.review import Review
     from fact.sdk.run import Run
     from fact.sdk.stages import ManifestStage, Stage, as_data, declarations, derive_manifest
@@ -35,7 +31,7 @@ __all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "Stage", "define", "failure_cont
 
 
 class FactWorkflow:
-    """Base class for project workflows: the Temporal handlers, and the library steps not yet declared as stages."""
+    """Base class for project workflows: the Temporal handlers, the run's state, gates, and the `rework` hook."""
 
     stage_manifest: ClassVar[tuple[ManifestStage, ...]] = ()
     sandbox: ClassVar[str | None] = None  # `.fact/sandboxes/<name>/` of the home repository; None: the pool's default
@@ -97,52 +93,15 @@ class FactWorkflow:
         """Queue instructions for the next agent session; a running session is never interrupted."""
         self.fact_run.human.steer(text)
 
-    # The change set's steps, on today's helpers until `ChangeSet` declares them.
-    def pr_text(self, fallback_summary: str = "") -> tuple[str, str]:
-        return self.fact_run.pull_requests.pr_text(fallback_summary)
+    async def rework(self, context: str) -> Review | None:
+        """
+        Rework the change as a review asked (`context`, from its `review_reply` session), before `ChangeSet` pushes it.
 
-    async def mark_task_done(self) -> bool:
-        return await self.fact_run.tasks.mark_done()
-
-    async def open_change_set(self, title: str, summary: str, criteria: Sequence[CriterionResult] = ()) -> list[PRRef]:
-        return await self.fact_run.pull_requests.open_change_set(title, summary, criteria)
-
-    async def push_change_set(self, criteria: Sequence[CriterionResult] | None = None) -> list[PRRef]:
-        return await self.fact_run.pull_requests.push_change_set(criteria)
-
-    async def until_ci_green(self, prs: Sequence[PRRef], fix_prompt: str, max_attempts: int) -> CIOutcome:
-        return await self.fact_run.pull_requests.until_ci_green(prs, fix_prompt, max_attempts)
-
-    async def merge_change_set(self, prs: Sequence[PRRef], method: MergeMethod = "squash") -> MergeResult:
-        return await self.fact_run.pull_requests.merge_change_set(prs, method)
-
-    async def sync_with_base(self) -> BaseSync:
-        return await self.fact_run.base_sync.sync_with_base()
-
-    async def classify(self, prs: Sequence[PRRef], review: Review | None = None) -> Classification:
-        return await self.fact_run.classifier.classify(prs, review)
-
-    async def route_to_review(
-        self, prs: Sequence[PRRef], classification: Classification, reason: str
-    ) -> Classification:
-        return await self.fact_run.classifier.route_to_review(prs, classification, reason)
-
-    async def notify_prs_ready(self, prs: Sequence[PRRef], reasons: Sequence[str] = ()) -> None:
-        await self.fact_run.human.notify_prs_ready(prs, reasons=reasons)
-
-    async def until_reviewed(
-        self, prs: Sequence[PRRef], on_review: Callable[[ReviewEvent], Awaitable[RunResult | None]]
-    ) -> RunResult | None:
-        return await self.fact_run.reviews.until_reviewed(prs, on_review)
-
-    async def review_reply(self, event: ReviewEvent) -> Conversation:
-        return await self.fact_run.reviews.review_reply(event)
-
-    async def request_review(self, pr: PRRef, reviewers: Sequence[str]) -> None:
-        await self.fact_run.reviews.request_review(pr, reviewers)
-
-    async def notify_merge_refused(self, event: ReviewEvent) -> None:
-        await self.fact_run.reviews.notify_merge_refused(event)
+        A workflow whose `ChangeSet` may meet a review asking for changes runs its chain again here (implement, checks,
+        review, ...) and returns the new review, if any. The default cannot: it ends the run `needs_human`.
+        """
+        msg = f"a review asked for changes, and {type(self).__name__} defines no `rework`: {context[:200]}"
+        raise needs_human(msg)
 
 
 def define[W: FactWorkflow](name: str) -> Callable[[type[W]], type[W]]:

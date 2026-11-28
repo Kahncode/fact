@@ -1,6 +1,8 @@
 """
 `open_change_set`: open or update the PR of the branch `push_branch` pushed, as a `github` step in stage `open_pr`.
 
+Its title and body are the `describe` slot's; the framework adds `## Review` once classified, and its footer.
+
 It reads the branch's head from GitHub, never from the run's clone: this is the control zone.
 
 `label_change_set`: label each PR with its classification and re-render its description with `## Review`, as a
@@ -11,9 +13,8 @@ from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET, Label
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubApp, GitHubError
 from fact.core.types import PRRef, WorkspaceHandle
-from fact.worker.pr_body import render_pr_body
+from fact.worker.pr_body import full_body
 from fact.worker.pull_requests import (
-    RepoInfo,
     branch_head,
     open_or_update_pr,
     repo_info,
@@ -32,17 +33,12 @@ def _non_retryable(message: str) -> ApplicationError:
     return ApplicationError(message, non_retryable=True)
 
 
-def _body(spec: OpenChangeSetInput, repo: RepoInfo) -> str:
-    return render_pr_body(
-        summary=spec.summary,
+def _body(spec: OpenChangeSetInput) -> str:
+    """Return the `describe` slot's body, with the framework's `## Review` (once classified) and footer."""
+    return full_body(
+        spec.body,
         task=spec.task,
-        repo_url=repo.html_url,
-        default_branch=repo.default_branch,
-        check_results=spec.check_results,
         run_url=spec.run_url,
-        criteria=spec.criteria,
-        assumptions=spec.assumptions,
-        spec_ambiguous=spec.spec_ambiguous,
         classification=spec.classification,
         pr_count=1,  # single-repo in v0: one PR is the whole change set
     )
@@ -90,9 +86,7 @@ class ChangeSetActivities:
                 for pr in spec.prs:
                     token = await github.installation_token(pr.repo)
                     async with github.api_client(token.token) as client:
-                        await update_pr_body(
-                            client, pr.repo, pr.number, _body(spec.change_set, await repo_info(client, pr.repo))
-                        )
+                        await update_pr_body(client, pr.repo, pr.number, _body(spec.change_set))
                         await swap_label(client, pr.repo, pr.number, add, remove)
                     step.log(f"{pr.url}: {add}")
             except GitHubError as exc:
@@ -119,6 +113,6 @@ class ChangeSetActivities:
                 raise _non_retryable(msg)
             sha = await branch_head(client, full_name, spec.branch)
             step.log(f"{full_name} {spec.branch} is at {sha}")
-            pr = await open_or_update_pr(client, repo, branch=spec.branch, title=spec.title, body=_body(spec, repo))
+            pr = await open_or_update_pr(client, repo, branch=spec.branch, title=spec.title, body=_body(spec))
         step.log(f"{'opened' if pr.created else 'updated'} PR #{pr.number}: {pr.url}")
         return PRRef(repo=full_name, number=pr.number, url=pr.url, head_sha=sha)

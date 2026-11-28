@@ -1,17 +1,41 @@
-"""Render the scripted PR description from `templates/pr_body.md` and the run's data."""
+"""
+The PR description: the project's part, filled from a template, and the framework's, added to whatever body it got.
+
+The default `describe` slot fills `.fact/templates/pr_body.md` of the home repository, or the default template
+(`templates/pr_body.md`) when the project has none, from the run's data and its agents' answers (`describe_values`,
+`render_description`). Whatever body the slot wrote, the framework adds only the `## Review` section once the change
+set is classified, and its footer: the marker, the line linking (or closing) the task's issue and the run link
+(`full_body`).
+"""
 
 from pathlib import Path
 from string import Template
 
-from fact.core.activity_contract import CheckResult, CriterionResult
+from fact.core.activity_contract import CheckResult, CriterionResult, DescribeChangeSetInput
 from fact.core.classification import Classification
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.tasks import parse_key
 from fact.core.types import Task
 
-__all__ = ["CheckResult", "CriterionResult", "issue_reference", "render_pr_body", "task_link"]
+__all__ = [
+    "PROJECT_TEMPLATE",
+    "CheckResult",
+    "CriterionResult",
+    "PRTemplateError",
+    "describe_values",
+    "full_body",
+    "issue_reference",
+    "render_description",
+    "task_link",
+]
 
-TEMPLATE_PATH = Path(__file__).parent / "templates" / "pr_body.md"
+DEFAULT_TEMPLATE_PATH = Path(__file__).parent / "templates" / "pr_body.md"
+PROJECT_TEMPLATE = ".fact/templates/pr_body.md"  # in the home repository: replaces the default template
+FOOTER_MARKER = "<!-- fact:footer -->"  # where the framework's part of the description starts
+
+
+class PRTemplateError(ValueError):
+    """The PR template uses an unknown `$placeholder`, or a lone `$`."""
 
 
 def _issue(task: Task) -> str | None:
@@ -114,39 +138,49 @@ def _review(classification: Classification | None) -> str:
     return "\n## Review\n\n" + "\n\n".join(parts) + "\n"
 
 
-def render_pr_body(  # noqa: PLR0913 - options are keyword-only
-    *,
-    summary: str,
-    task: Task,
-    repo_url: str,
-    default_branch: str,
-    check_results: list[CheckResult],
-    run_url: str,
-    criteria: list[CriterionResult] | None = None,
-    assumptions: list[str] | None = None,
-    spec_ambiguous: bool = False,
-    classification: Classification | None = None,
-    pr_count: int = 1,
+def describe_values(spec: DescribeChangeSetInput) -> dict[str, str]:
+    """Return what a PR template's placeholders stand for: the run's data and what its agents answered."""
+    repo_url = f"https://github.com/{spec.repo.full_name}"
+    task = spec.task
+    return {
+        "title": spec.title,
+        "summary": spec.summary.strip() or "(no summary)",
+        "assumptions": _assumptions(spec.assumptions, spec_ambiguous=spec.spec_ambiguous),
+        "task": task_link(task, repo_url, spec.repo.default_branch),
+        "task_id": task.id,
+        "task_title": task.title,
+        "acceptance_criteria": _criteria(task, spec.criteria),
+        "checks": _checks(spec.check_results),
+    }
+
+
+def default_template() -> str:
+    return DEFAULT_TEMPLATE_PATH.read_text(encoding="utf-8")
+
+
+def render_description(template: str, values: dict[str, str]) -> str:
+    """Fill a PR template (`string.Template`: `$$` is a literal `$`); an unknown `$name` raises `PRTemplateError`."""
+    try:
+        return Template(template).substitute(values)
+    except KeyError as exc:
+        msg = f"unknown placeholder ${exc.args[0]} in the PR template; known: {', '.join(sorted(values))}"
+        raise PRTemplateError(msg) from exc
+    except ValueError as exc:
+        msg = f"invalid placeholder in the PR template: {exc}; write $$ for a literal $"
+        raise PRTemplateError(msg) from exc
+
+
+def full_body(
+    body: str, *, task: Task, run_url: str, classification: Classification | None = None, pr_count: int = 1
 ) -> str:
     """
-    Render the PR description.
+    Return the PR's description: `body` (the `describe` slot's), `## Review` once classified, then the footer.
 
-    `pr_count`: how many PRs the change set has, which decides between closing and only linking an issue.
-    `assumptions` and `spec_ambiguous`, from the agent sessions, make an `## Assumptions` section after the summary,
-    absent when there are none; the description becomes the squash commit's body, so they stay in git history.
-    `classification`, once classify ran, makes a `## Review` section after them: the route and its reasons, the
-    signals with their paths, risk and door with their reasons, and the security findings.
+    `pr_count`: how many PRs the change set has, which decides between closing and only linking an issue. The
+    description becomes the squash commit's body, so the assumptions a body lists stay in git history.
     """
-    task_line = task_link(task, repo_url, default_branch)
+    footer = [FOOTER_MARKER]
     if reference := issue_reference(task, pr_count):
-        task_line = f"{task_line}\n\n{reference}"
-    values = {
-        "summary": summary.strip() or "(no summary)",
-        "assumptions": _assumptions(assumptions or [], spec_ambiguous=spec_ambiguous),
-        "review": _review(classification),
-        "task": task_line,
-        "acceptance_criteria": _criteria(task, criteria or []),
-        "checks": _checks(check_results),
-        "run_link": f"[fact run]({run_url})" if run_url else "fact run: (no link)",
-    }
-    return Template(TEMPLATE_PATH.read_text(encoding="utf-8")).substitute(values)
+        footer.append(reference)
+    footer.append(f"[fact run]({run_url})" if run_url else "fact run: (no link)")
+    return f"{body.rstrip()}\n{_review(classification)}\n---\n\n" + "\n\n".join(footer) + "\n"

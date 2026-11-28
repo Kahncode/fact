@@ -36,6 +36,7 @@ from fact.core.activity_contract import (
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.activity_workers import by_zone
@@ -209,6 +210,7 @@ async def workers(client: Client, fakes: FakeActivities, workflow_cls: type) -> 
         fakes.teardown_workspace,
         fakes.mark_task_done,
         fakes.push_branch,
+        fakes.describe_change_set,
         fakes.open_change_set,
         fakes.post_cost_comment,
         fakes.wait_for_ci,
@@ -251,7 +253,6 @@ async def workers(client: Client, fakes: FakeActivities, workflow_cls: type) -> 
 _standard = load_standard()
 STANDARD = _standard.Standard
 MAX_FIX_ATTEMPTS = _standard.MAX_FIX_ATTEMPTS
-MAX_BASE_SYNCS = _standard.MAX_BASE_SYNCS
 
 
 @asynccontextmanager

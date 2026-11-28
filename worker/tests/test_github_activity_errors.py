@@ -44,7 +44,7 @@ async def _merge(github: GitHubApp | None) -> object:
 
 
 async def _wait_for_review(github: GitHubApp | None) -> object:
-    activities = ReviewWaitActivities(github, poll_interval_s=0)
+    activities = ReviewWaitActivities(github)
     return await ActivityEnvironment().run(activities.wait_for_review, WaitForReviewInput(run_id="r", prs=[PR]))
 
 

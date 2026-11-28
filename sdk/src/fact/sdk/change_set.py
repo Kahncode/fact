@@ -1,46 +1,47 @@
-"""Pure helpers behind `FactWorkflow.open_change_set`, `pr_text` and the assumptions: no I/O, safe in workflow code."""
+"""Pure helpers behind opening the change set, its PR text and the assumptions: no I/O, safe in workflow code."""
 
-from fact.core.activity_contract import CheckResult, CriterionResult, OpenChangeSetInput, PushBranchInput
-from fact.core.types import RunInput, StepResult, Task, WorkspaceHandle
+from fact.core.activity_contract import OpenChangeSetInput, PRDescription, PushBranchInput
+from fact.core.classification import Classification
+from fact.core.types import RepoCheckout, RunInput, StepResult, Task, WorkspaceHandle
 from temporalio.exceptions import ApplicationError
 
 COMMIT_TYPES = {"feature": "feat", "chore": "chore", "bug": "fix"}
 
 
-def change_set_input(  # noqa: PLR0913 - the PR's parts, each from a different step
+def change_set_input(
     run: RunInput,
     handle: WorkspaceHandle,
-    title: str,
-    summary: str,
-    check_results: list[CheckResult],
+    description: PRDescription,
     *,
-    criteria: list[CriterionResult] | None = None,
-    assumptions: list[str] | None = None,
-    spec_ambiguous: bool = False,
+    classification: Classification | None = None,
+    attempt: int = 1,
 ) -> OpenChangeSetInput:
     """Build the input of `open_change_set` for the run's first repository, on the branch the workspace checked out."""
-    if not run.repos:
-        msg = "the run has no repositories"
-        raise ApplicationError(msg, non_retryable=True)
-    repo = run.repos[0]
+    repo = first_repo(run)
     return OpenChangeSetInput(
         run_id=run.run_id,
         task=run.task,
         handle=handle,
         branch=handle.branches.get(repo.full_name, repo.branch),
-        title=title,
-        summary=summary,
-        check_results=check_results,
-        criteria=criteria or [],
-        assumptions=assumptions or [],
-        spec_ambiguous=spec_ambiguous,
+        title=description.title,
+        body=description.body,
+        classification=classification,
         run_url=run.run_url,
+        attempt=attempt,
     )
+
+
+def first_repo(run: RunInput) -> RepoCheckout:
+    """Return the repository the change set's PR is opened in (single repository in v0)."""
+    if not run.repos:
+        msg = "the run has no repositories"
+        raise ApplicationError(msg, non_retryable=True)
+    return run.repos[0]
 
 
 def push_input(run: RunInput, change_set: OpenChangeSetInput, attempt: int) -> PushBranchInput:
     """Build the input of `push_branch` for the change set's branch, in the run's first repository."""
-    repo = run.repos[0]  # `change_set_input` refused a run without one
+    repo = first_repo(run)
     return PushBranchInput(
         run_id=run.run_id,
         handle=change_set.handle,

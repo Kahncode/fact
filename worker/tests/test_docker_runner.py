@@ -243,7 +243,7 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
     push = PushBranchInput(run_id=api_run_id, handle=handle, repo=FULL_NAME, branch=branch, default_branch="main")
     pushed = await ActivityEnvironment().run(PushActivities(runner, github, reporter).push_branch, push)
     task = Task(key="gh:acme/widget#146", id="146", title="Push from the sandbox")
-    change_set = OpenChangeSetInput(run_id=api_run_id, task=task, handle=handle, branch=branch, title="t", summary="s")
+    change_set = OpenChangeSetInput(run_id=api_run_id, task=task, handle=handle, branch=branch, title="t", body="b")
     (pr,) = await ActivityEnvironment().run(ChangeSetActivities(github, reporter).open_change_set, change_set)
 
     assert pr.head_sha == pushed == head

@@ -1,5 +1,5 @@
 $summary
-$assumptions$review
+$assumptions
 ## Task
 
 $task
@@ -11,7 +11,3 @@ $acceptance_criteria
 ## Checks
 
 $checks
-
----
-
-$run_link

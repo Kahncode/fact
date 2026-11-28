@@ -1,7 +1,7 @@
 """The review stage of `Standard`: findings go to `address`, an invalid answer fails the run."""
 
 import pytest
-from fact.core.activity_contract import AGENT_STEP, OPEN_CHANGE_SET
+from fact.core.activity_contract import AGENT_STEP, DESCRIBE_CHANGE_SET, OPEN_CHANGE_SET
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_harness import (
@@ -37,7 +37,7 @@ async def test_review_findings_are_addressed_then_checked(criteria: list, findin
     assert all(f["message"] in address.context for f in findings)
     assert all(c["text"] in address.context for c in criteria if not c["met"])
     assert [(s.attempt, s.check) for s in checks(fakes)] == [(1, "lint"), (2, "test"), (3, "lint"), (4, "test")]
-    (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
+    (pr_spec,) = fakes.of(DESCRIBE_CHANGE_SET)
     assert pr_spec.title == LEARNED["title"]  # neither review nor address rewrites the PR text
     assert [c.text for c in pr_spec.criteria] == [c["text"] for c in criteria]
 

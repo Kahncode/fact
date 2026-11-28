@@ -21,13 +21,12 @@ from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import StepResult
+from fact.sdk.change_set_flow import MERGE_REFUSED
 from fact.sdk.review_wait import REVIEW_STAGE
-from standard_env import load_standard
 from standard_harness import FakeActivities, change_set_states, finished, run_standard
 from standard_inputs import PR, REPO, run_input
 from temporalio.client import WorkflowFailureError
 
-MERGE_REFUSED = load_standard().MERGE_REFUSED
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
 
 ENDS = [
