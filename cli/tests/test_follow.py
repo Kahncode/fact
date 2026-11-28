@@ -117,3 +117,36 @@ def test_a_failed_check_is_retried_at_the_next(
     newest = generations.newest(workers.directory)
     assert newest is not None
     assert newest.factory == NEW
+
+
+def test_with_on_version_only_a_new_fact_version_at_main_pins_it(
+    project_settings: Settings, workers: Generations, remote: Remote, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    versions = {OLD: "0.2.1", NEW: "0.2.1"}
+    monkeypatch.setattr(follow, "fact_version", lambda sha, _repo: versions[sha])
+    lines: list[str] = []
+    follower = Follower(
+        project_settings,
+        "main",
+        uv="uv",
+        workers=workers,
+        breaking=BreakingUpgrade(project_settings, workers=workers, log=lambda _: None, api=NoApi()),
+        log=lines.append,
+        clock=clock,
+        resolve_home=lambda _home: remote.home,
+        on="version",
+    )
+    remote.main = NEW
+
+    assert _tick(follower, clock) is None  # same version: nothing pinned, restarted nor printed
+    assert (remote.pins, lines) == (0, [])
+    assert len(generations.all_generations(workers.directory)) == 1
+
+    versions[NEW] = "0.3.0"
+    changes = _tick(follower, clock)
+
+    newest = generations.newest(workers.directory)
+    assert newest is not None
+    assert newest.factory == NEW
+    assert changes == Changes([ChildSpec("api", [NEW]), ChildSpec(f"worker-{newest.id}", [NEW, newest.id])])
+    assert lines == ["main moved to fact 0.3.0 (pinned 0.2.1): pinning it"]

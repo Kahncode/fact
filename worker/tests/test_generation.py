@@ -10,6 +10,7 @@ import httpx
 import pytest
 from fact.core import generations
 from fact.core.settings import ProjectRef, Settings
+from fact.core.version import VERSION
 from fact.worker.generation import GenerationMismatchError, Refused, make_current, notify_refused, serve
 from fact.worker.loader import factory_sha
 from fact.worker.runners import LocalRunner
@@ -88,7 +89,9 @@ async def test_the_newest_generation_records_the_heads_it_loads(
 
     assert served.current
     assert [p.home_sha for p in served.projects] == [head]
-    assert generations.read(_dir(one_project), created.id).projects == {project: head}
+    recorded = generations.read(_dir(one_project), created.id)
+    assert recorded.projects == {project: head}
+    assert recorded.configs == {project: served.projects[0].config_version}  # with the home SHA, its build id
 
 
 async def test_an_older_generation_loads_its_recorded_sha_and_is_never_current(
@@ -149,3 +152,27 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
     assert sent[0]["kind"] == "error"
     assert sent[0]["body"] == first.error
     assert sent[0]["dedupe_key"] == sent[1]["dedupe_key"]  # the API keeps one per key: a restart repeats nothing
+
+
+async def test_the_newest_generation_records_the_projects_it_refuses_as_incompatible_until_they_load(
+    one_project: Settings, project: str, home: Home, runner: LocalRunner
+) -> None:
+    yaml = home.seed / ".fact" / "project.yaml"
+    yaml.parent.mkdir(parents=True, exist_ok=True)
+    body = f"name: {project}\nfact: '~0.0'\nrepositories: [{{full_name: acme/home, role: app}}]\nworkflows: {{default: hello}}\n"
+    yaml.write_text(body, encoding="utf-8")
+    home.push("first")
+    created = generations.create(_dir(one_project), await factory_sha())
+
+    served = await serve(one_project, runner, created.id)
+
+    assert served.projects == []
+    assert [r.incompatible for r in served.refused] == [True]
+    reason = generations.refused_incompatible(one_project.data_dir, project)
+    assert "declares fact '~0.0'" in reason  # what the API holds the project's tasks on
+
+    yaml.write_text(body.replace("~0.0", f"~{VERSION}"), encoding="utf-8")
+    home.push("second")  # the same generation started again loads the head, now compatible
+    await serve(one_project, runner, created.id)
+
+    assert generations.refused_incompatible(one_project.data_dir, project) == ""

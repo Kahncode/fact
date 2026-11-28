@@ -324,7 +324,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -365,7 +365,6 @@ dev = [
 
 [[package]]
 name = "fact-api"
-version = "0.1.0"
 source = { editable = "api" }
 dependencies = [
     { name = "fact-core" },
@@ -384,7 +383,6 @@ requires-dist = [
 
 [[package]]
 name = "fact-cli"
-version = "0.1.0"
 source = { editable = "cli" }
 dependencies = [
     { name = "fact-core" },
@@ -405,7 +403,6 @@ requires-dist = [
 
 [[package]]
 name = "fact-core"
-version = "0.1.0"
 source = { editable = "core" }
 dependencies = [
     { name = "aiosqlite" },
@@ -434,7 +431,6 @@ requires-dist = [
 
 [[package]]
 name = "fact-sdk"
-version = "0.1.0"
 source = { editable = "sdk" }
 dependencies = [
     { name = "fact-core" },
@@ -449,7 +445,6 @@ requires-dist = [
 
 [[package]]
 name = "fact-worker"
-version = "0.1.0"
 source = { editable = "worker" }
 dependencies = [
     { name = "fact-core" },

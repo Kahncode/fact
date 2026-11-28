@@ -1,15 +1,14 @@
 """
-The run's task, as a mixin of `FactWorkflow`: tell its source what the run is doing, and mark it done on the branch.
+The run's task, a component of the run: tell its source what the run is doing, and mark it done on the branch.
 
 Each event goes through the `report_status` control activity, which applies it as `fact.core.tasks.events` says
 (labels, comments, PR links, closing the issue). Reporting is best effort: a tracker outage must not fail a run.
 
-`TaskStatusSteps` uses the workflow's `input`, `handle`, `raise_if_stopped`, `notify` and `_activity`. A run end that
+`TaskStatusSteps` uses the run's `input`, `workspace`, `raise_if_stopped`, `human.notify` and `activity`. A run end that
 holds the task (`fact.core.holds.HELD_ENDS`; which end is which: `fact.sdk.lifecycle`) also sends a `task_held` notification, once per run (`<run id>:held`).
 """
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -25,15 +24,13 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import NotificationKind
     from fact.core.holds import HELD_ENDS, held_text, held_title
     from fact.core.types import PRRef
-
-if TYPE_CHECKING:
-    from fact.sdk.base import FactWorkflow
+    from fact.sdk.component import Component
 
 
-class TaskStatusSteps:
-    async def report_task(self: FactWorkflow, event: TaskEvent, detail: str = "", prs: Sequence[PRRef] = ()) -> None:
+class TaskStatusSteps(Component):
+    async def report(self, event: TaskEvent, detail: str = "", prs: Sequence[PRRef] = ()) -> None:
         """Send `event` to the task's source, best effort: a failure is logged, and the run goes on."""
-        run = self.input
+        run = self.run.input
         spec = ReportStatusInput(
             run_id=run.run_id,
             project=run.project,
@@ -44,20 +41,23 @@ class TaskStatusSteps:
             prs=list(prs),
         )
         try:
-            await self._activity(REPORT_STATUS, spec, type(None))
+            await self.run.activity(REPORT_STATUS, spec, type(None))
         except ActivityError as exc:
-            self.raise_if_stopped()  # a stop that cancelled the report must still stop the run
+            self.run.raise_if_stopped()  # a stop that cancelled the report must still stop the run
             workflow.logger.warning("report_status %s failed for run %s: %s", event, run.run_id, exc.cause or exc)
 
-    async def report_end(self: FactWorkflow, event: TaskEvent, detail: str) -> None:
+    async def report_end(self, event: TaskEvent, detail: str) -> None:
         """Report the run's end; one that holds the task also sends one `task_held` notification (best effort)."""
-        await self.report_task(event, detail=detail)
+        await self.report(event, detail=detail)
         if (reason := HELD_ENDS.get(event)) is not None:
-            key = self.input.task.key
-            await self.notify(NotificationKind.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held")
+            key = self.run.input.task.key
+            await self.run.human.notify(
+                NotificationKind.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held"
+            )
 
-    async def mark_task_done(self: FactWorkflow) -> bool:
+    async def mark_done(self) -> bool:
         """Record the task's completion in a commit on the branch (a file task's file); False when nothing to do."""
-        run = self.input
-        spec = MarkTaskDoneInput(run_id=run.run_id, task=run.task, handle=self.handle, home_repo=run.home_repo)
-        return await self._activity(MARK_TASK_DONE, spec, bool)
+        run = self.run.input
+        handle = await self.run.workspace()
+        spec = MarkTaskDoneInput(run_id=run.run_id, task=run.task, handle=handle, home_repo=run.home_repo)
+        return await self.run.activity(MARK_TASK_DONE, spec, bool)

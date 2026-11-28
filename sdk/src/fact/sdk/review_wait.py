@@ -1,5 +1,5 @@
 """
-Waiting for review as a mixin of `FactWorkflow`, GitHub's review flow (`07-reference-workflow.md`).
+Waiting for review, a component of the run, GitHub's review flow (`07-reference-workflow.md`).
 
 `until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval and each
 review requesting changes to the workflow; a PR fact merges is seen merged by the next wait. `wait_for_review` waits until something happens on the open PRs and returns it, at most one event per PR: `merged`,
@@ -10,8 +10,8 @@ so a new run on a PR an earlier run opened does not answer that run's reviews ag
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied; `request_review` asks the reviewer to look again.
 
-`ReviewWaitSteps` uses the workflow's `input`, `next_attempt`, `note_outcome`, `pushed_at`, `converse`, `_activity`
-and the gate recording helpers of `HumanSteps`.
+`ReviewWaitSteps` uses the run's `input`, `next_attempt`, `prs`, `pushed_at`, `conversations.converse`, `activity`,
+`pull_requests.record_change_set`, and `human` (its notes, notifications and gate recording helpers).
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -35,12 +35,13 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import ChangeSetState, NotificationKind, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate
     from fact.core.types import PRRef, RunResult, limit_text
+    from fact.sdk.component import Component
     from fact.sdk.converse import Conversation, comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES
     from fact.sdk.human import gate_id
 
 if TYPE_CHECKING:
-    from fact.sdk.base import FactWorkflow
+    from fact.sdk.run import Run
 
 REVIEW_STAGE = "wait_for_review"
 REVIEW_REPLY_STAGE = "review_reply"
@@ -49,13 +50,15 @@ MIN_WAIT = timedelta(minutes=1)  # once the 30 days are spent, the next wait tim
 PASSING_EVENTS = frozenset({"merged", "approved"})
 
 
-class ReviewWaitSteps:
-    handled_reviews: list[int]  # review ids `wait_for_review` returned: never acted on twice
-    _review_deadline: datetime | None  # when the run's 30 days of review end, from its first wait
-    _replied_at: datetime | None  # when the last review round read its comments
+class ReviewWaitSteps(Component):
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        self.handled_reviews: list[int] = []  # review ids `wait_for_review` returned: never acted on twice
+        self._review_deadline: datetime | None = None  # when the run's 30 days of review end, from its first wait
+        self._replied_at: datetime | None = None  # when the last review round read its comments
 
     async def until_reviewed(
-        self: FactWorkflow, prs: Sequence[PRRef], on_review: Callable[[ReviewEvent], Awaitable[RunResult | None]]
+        self, prs: Sequence[PRRef], on_review: Callable[[ReviewEvent], Awaitable[RunResult | None]]
     ) -> RunResult | None:
         """
         Wait for review until every PR of `prs` is merged or closed; then record the change set and return None.
@@ -73,15 +76,13 @@ class ReviewWaitSteps:
                     ended[event.pr.repo, event.pr.number] = event.kind
                 elif (end := await on_review(event)) is not None:
                     return end
-            waiting = [pr for pr in self.prs if (pr.repo, pr.number) in keys - ended.keys()]
+            waiting = [pr for pr in self.run.prs if (pr.repo, pr.number) in keys - ended.keys()]
         if ended:
             merged = all(state == "merged" for state in ended.values())
-            await self.record_change_set(ChangeSetState.MERGED if merged else ChangeSetState.CLOSED)
+            await self.run.pull_requests.record_change_set(ChangeSetState.MERGED if merged else ChangeSetState.CLOSED)
         return None
 
-    async def wait_for_review(
-        self: FactWorkflow, prs: Sequence[PRRef], stage_id: str = REVIEW_STAGE
-    ) -> list[ReviewEvent]:
+    async def wait_for_review(self, prs: Sequence[PRRef], stage_id: str = REVIEW_STAGE) -> list[ReviewEvent]:
         """
         Wait until something happens on one of `prs` (each still open) and return what, in `prs` order.
 
@@ -89,7 +90,7 @@ class ReviewWaitSteps:
         of the step's time is human wait time. Nobody answers it through `answer_gate`; GitHub does. If the wait fails
         (the run's 30 days pass, or GitHub refuses), its step is ended `needs_human` and the error raised.
         """
-        attempt = self.next_attempt(stage_id)
+        attempt = self.run.next_attempt(stage_id)
         urls = [pr.url for pr in prs]
         details = {"summary": f"Review, approve, merge or close: {', '.join(urls)}", "prs": urls}
         gate = OpenGate(
@@ -100,18 +101,19 @@ class ReviewWaitSteps:
             details=details,
             opened_at=workflow.now(),
         )  # never in `_open_gates`, so `answer_gate` cannot answer it
-        step_id = await self._record_gate(RECORD_GATE_OPENED, self._opened_input(gate), str)
+        human = self.run.human
+        step_id = await human.record_gate(RECORD_GATE_OPENED, human.opened_input(gate), str)
         if self._review_deadline is None:
             self._review_deadline = workflow.now() + REVIEW_TIMEOUT
         left = max(self._review_deadline - workflow.now(), MIN_WAIT)
         spec = WaitForReviewInput(
-            run_id=self.input.run_id,
+            run_id=self.run.input.run_id,
             prs=list(prs),
             handled_reviews=list(self.handled_reviews),
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
         )
         try:
-            events = await self._activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
+            events = await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
         except ActivityError as exc:
             await self._end_review(gate, step_id, GateDecision.REJECT, f"waiting failed: {exc.cause or exc}")
             raise
@@ -122,7 +124,7 @@ class ReviewWaitSteps:
         return events
 
     async def review_reply(
-        self: FactWorkflow, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"
+        self, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"
     ) -> Conversation:
         """
         Answer a review requesting changes with one read-only session; its decision is `implement` or `reply`.
@@ -130,14 +132,14 @@ class ReviewWaitSteps:
         The session reads the review and every comment since fact last pushed (or last replied); its replies are
         posted, and `implement` comes with `instructions` for the implement session.
         """
-        since = max((t for t in (self.pushed_at, self._replied_at) if t is not None), default=None)
+        since = max((t for t in (self.run.pushed_at, self._replied_at) if t is not None), default=None)
         self._replied_at = workflow.now()
         pr = event.pr
         context = (
             f"## The review\n\nReview {event.review_id} by @{event.reviewer} requested changes on {pr.url} "
             f"(head `{pr.head_sha}`). Its comments, and every comment on the PR since fact last pushed, are below."
         )
-        return await self.converse(
+        return await self.run.conversations.converse(
             stage_id,
             prompt,
             repo=pr.repo,
@@ -148,30 +150,31 @@ class ReviewWaitSteps:
             context=context,
         )
 
-    async def request_review(self: FactWorkflow, pr: PRRef, reviewers: Sequence[str]) -> None:
+    async def request_review(self, pr: PRRef, reviewers: Sequence[str]) -> None:
         """Ask `reviewers` to review the PR again, best effort: a failure is logged and the run goes on."""
-        spec = RequestReviewInput(run_id=self.input.run_id, pr=pr, reviewers=[r for r in reviewers if r])
+        spec = RequestReviewInput(run_id=self.run.input.run_id, pr=pr, reviewers=[r for r in reviewers if r])
         try:
-            await self._activity(REQUEST_REVIEW, spec, type(None))
+            await self.run.activity(REQUEST_REVIEW, spec, type(None))
         except ActivityError as exc:
             workflow.logger.warning("request_review failed for %s: %s", pr.url, exc.cause or exc)
 
-    async def notify_merge_refused(self: FactWorkflow, event: ReviewEvent) -> None:
+    async def notify_merge_refused(self, event: ReviewEvent) -> None:
         """Tell a person an approved PR did not merge (branch protection, say): the run waits for them, once per review."""
         pr = event.pr
-        title = f"{self.input.task.key}: {pr.url} is approved, but GitHub refused the merge"
+        title = f"{self.run.input.task.key}: {pr.url} is approved, but GitHub refused the merge"
         body = f"@{event.reviewer} approved `{pr.head_sha}`. Merge or close the PR yourself; the run waits for it."
         workflow.logger.warning("%s is approved, but GitHub refused the merge: waiting for a person", pr.url)
-        await self.notify(NotificationKind.PRS_READY, title, body, pr.url, key=f"merge_refused:{event.review_id}")
+        await self.run.human.notify(
+            NotificationKind.PRS_READY, title, body, pr.url, key=f"merge_refused:{event.review_id}"
+        )
 
-    async def _end_review(
-        self: FactWorkflow, gate: OpenGate, step_id: str | None, decision: GateDecision, note: str
-    ) -> None:
+    async def _end_review(self, gate: OpenGate, step_id: str | None, decision: GateDecision, note: str) -> None:
         outcome = StepOutcome.PASSED if decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
         answer = GateAnswer(gate_id=gate.gate_id, decision=decision, note=note[:NOTE_MAX_CHARS])
-        self.note_outcome(gate.stage_id, gate.attempt, outcome)
-        answered = self._answered_input(gate, answer, step_id, outcome)
-        await self._record_gate(RECORD_GATE_ANSWERED, answered, type(None))
+        human = self.run.human
+        human.note_outcome(gate.stage_id, gate.attempt, outcome)
+        answered = human.answered_input(gate, answer, step_id, outcome)
+        await human.record_gate(RECORD_GATE_ANSWERED, answered, type(None))
 
 
 def rework_context(event: ReviewEvent, conversation: Conversation) -> str:

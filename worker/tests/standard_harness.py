@@ -61,6 +61,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     implement_outcome: StepOutcome = StepOutcome.PASSED
     setup_outcome: StepOutcome = StepOutcome.PASSED
     implement_script: list[StepResult | Exception] = field(default_factory=list)  # first implement sessions, in order
+    fix_checks_script: list[StepResult | Exception] = field(default_factory=list)  # first `fix_checks` sessions
     review: StepResult = field(
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, summary="looks good", outputs=CLEAN_REVIEW)
     )
@@ -141,8 +142,9 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         self._call(AGENT_STEP, spec)
         implementing = spec.prompt_name == "implement"
-        if implementing and self.implement_script:
-            scripted = self.implement_script.pop(0)
+        script = {"implement": self.implement_script, "fix_checks": self.fix_checks_script}.get(spec.prompt_name)
+        if script:
+            scripted = script.pop(0)
             if isinstance(scripted, Exception):
                 raise scripted
             return scripted

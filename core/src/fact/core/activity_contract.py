@@ -201,7 +201,7 @@ class Retry:
     maximum_interval: timedelta = timedelta(minutes=2)
 
 
-NO_RETRY = Retry(maximum_attempts=1)  # agent sessions are resumed only by `FactWorkflow.agent`, deliberately
+NO_RETRY = Retry(maximum_attempts=1)  # agent sessions are resumed only by `AgentSteps.session`, deliberately
 INFRA_RETRY = Retry(maximum_attempts=5)  # only infrastructure errors raise, and those may pass on retry
 LONG_WAIT_RETRY = Retry(maximum_attempts=0)  # a wait of days outlives worker restarts
 

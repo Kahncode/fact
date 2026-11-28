@@ -1,6 +1,6 @@
 [project]
 name = "fact-sdk"
-version = "0.1.0"
+dynamic = ["version"]  # the root pyproject.toml's: fact has one version
 description = "fact sdk package"
 requires-python = ">=3.15"
 dependencies = [
@@ -17,3 +17,10 @@ packages = ["src/fact"]
 
 [tool.uv.sources]
 fact-core = { workspace = true }
+
+[tool.hatch.version]
+path = "../pyproject.toml"
+pattern = "(?m)^version = \"(?P<version>[^\"]+)\""
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "../pyproject.toml" }]

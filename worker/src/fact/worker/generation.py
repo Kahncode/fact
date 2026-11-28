@@ -5,8 +5,11 @@ The projects a worker serves: every registered project at its head, or a worker 
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
 by the newest generation; an older one skips it, since it never had it. Only the newest generation makes its versions
 current, so an older one started again (after a reboot, say) serves its pinned runs and takes no new ones.
-A project version that fails to load (its workflows, its config or its sandbox images) is refused: logged, skipped and,
-once the worker reaches the API, reported in an `error` notification; every other project keeps running.
+A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, or its
+sandbox images) is refused: logged, skipped and, once the worker reaches the API, reported in an `error`
+notification; every other project keeps running. The newest generation records the projects it refused as
+incompatible, and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
+`.fact/project.yaml` in its own checkout excludes this fact version (`fact.core.project_config.incompatible`).
 """
 
 import hashlib
@@ -20,7 +23,13 @@ from fact.core.generations import Generation
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.worker.deployments import set_current_version
-from fact.worker.loader import ProjectWorkflows, WorkflowLoadError, factory_sha, load_project
+from fact.worker.loader import (
+    IncompatibleProjectError,
+    ProjectWorkflows,
+    WorkflowLoadError,
+    factory_sha,
+    load_project,
+)
 from fact.worker.runners import LocalRunner, RunnerError
 from temporalio.client import Client
 
@@ -41,6 +50,7 @@ class Refused:
     error: str
     home_sha: str | None = None  # the version refused, once known
     sandbox: str | None = None  # the sandbox that could not be built, if that is why
+    incompatible: bool = False  # its `fact` range excludes this fact version
 
 
 @dataclass(frozen=True)
@@ -84,7 +94,8 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
                 home_sha, sandbox = getattr(exc, "home_sha", None), getattr(exc, "sandbox", None)
-                refused.append(Refused(ref.name, str(exc), home_sha, sandbox))
+                bad_range = isinstance(exc, IncompatibleProjectError)
+                refused.append(Refused(ref.name, str(exc), home_sha, sandbox, incompatible=bad_range))
             continue
         if not project.workflows:
             log.warning("no_workflows", project=ref.name, checkout=str(project.checkout))
@@ -114,16 +125,33 @@ async def serve(settings: Settings, runner: LocalRunner, generation_id: str | No
     projects = await load_projects(
         settings, runner, factory, generation.projects, only_pinned=not current, refused=refused
     )
-    _record(directory, generation, projects)
+    _record(directory, generation, projects, refused if current else None)
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
     return Served(projects, current=current, refused=refused)
 
 
-def _record(directory: Path, generation: Generation, projects: list[ProjectWorkflows]) -> None:
-    """Record the home SHA of each project loaded for the first time, so every later start loads the same one."""
+def _record(
+    directory: Path, generation: Generation, projects: list[ProjectWorkflows], refused: list[Refused] | None
+) -> None:
+    """
+    Record the home SHA of each project loaded for the first time, so every later start loads the same one.
+
+    With it goes its config version, which makes the version's build id (`Generation.versions`). The newest generation
+    (given `refused`) also records the projects it refused as incompatible, as of this start, for the API to hold.
+    """
     added = {p.project: p.home_sha for p in projects if p.project not in generation.projects}
-    if added:
-        generations.write(directory, replace(generation, projects={**generation.projects, **added}))
+    configs = {p.project: p.config_version for p in projects if generation.configs.get(p.project) != p.config_version}
+    incompatible = generation.incompatible
+    if refused is not None:
+        incompatible = {r.project: r.error for r in refused if r.incompatible}
+    if added or configs or incompatible != generation.incompatible:
+        updated = replace(
+            generation,
+            projects={**generation.projects, **added},
+            configs={**generation.configs, **configs},
+            incompatible=incompatible,
+        )
+        generations.write(directory, updated)
 
 
 async def make_current(client: Client, served: Served) -> None:

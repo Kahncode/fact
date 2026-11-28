@@ -1,6 +1,18 @@
 import pytest
-from fact.sdk.review import Review, parse_review, review_context
+from fact.sdk import Agent, Workflow
+from fact.sdk.review import Review, review_context
 from fact.sdk.types import StepOutcome, StepResult
+
+
+class Reviews(Workflow):
+    review = Agent("Review", answer=Review)
+
+
+def parse_review(step: StepResult) -> tuple[StepResult, Review | None]:
+    """Parse a review session's step as the `Agent` step does (`answer=Review`)."""
+    result = Reviews.review.parse(step)
+    return result.step, result.answer
+
 
 MET = {"text": "Tests pass", "met": True, "evidence": "312 passed"}
 UNMET = {"text": "Docs updated", "met": False, "evidence": "README untouched"}

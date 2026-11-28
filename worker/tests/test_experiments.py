@@ -33,7 +33,7 @@ async def read_experiments() -> RunExperiments:
 class ReadsExperiments(FactWorkflow):
     @workflow.run
     async def run(self, run_input: RunInput) -> list[RunExperiments]:
-        self._input = run_input
+        self.fact_run.start(run_input)
         seen = await workflow.execute_activity(
             "read_experiments", result_type=RunExperiments, start_to_close_timeout=timedelta(seconds=30)
         )

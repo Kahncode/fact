@@ -131,6 +131,8 @@ A project's workflows are Python classes in its `.fact/workflows/`, built on `Fa
 
 The worker loads each registered project's workflows from the latest commit on its home repository's default branch and pins every run to that version, so a run finishes on the code it started with. Merged workflow changes take effect when the worker restarts; runs still pinned to the old version then wait, and a plain `fact stop` cannot end them because their worker is gone, so stop runs before restarting (otherwise end them with `fact stop --force` and delete their workspace folder by hand). See `.fact/workflows/README.md` and `worker/README.md`.
 
+fact has one version (`0.2.0`, in the root `pyproject.toml`; before 1.0 a breaking change moves the minor). Each project's `.fact/project.yaml` must say which fact versions it works with, such as `fact: "~0.2"`. The worker refuses a project whose range excludes the running version: it logs the error, sends an `error` notification (`fact inbox`) and keeps serving every other project, while the scheduler holds that project's tasks (`incompatible` in `fact scheduler status`) and `fact run` refuses them. `sdk/api-snapshot.json` records what fact promises projects (the public `fact.sdk` API and the `project.yaml` schema); a test fails when it changes without the version moving, and `uv run python scripts/sdk_snapshot.py` regenerates it once the version has moved. `fact status` shows each run's fact version and config version (the git tree hash of `.fact/`). See `docs/spec/06-workflow-authoring.md`, Versions.
+
 ## Documentation
 
 - **Design:** `docs/spec/`, one file per section, starting from `docs/spec/README.md`.

@@ -77,8 +77,10 @@ class Run(Base):
     outcome: Mapped[str | None] = mapped_column(String(20))
     complexity: Mapped[str | None] = mapped_column(String(50))
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
-    worker_version: Mapped[str | None] = mapped_column(String(64))
+    worker_version: Mapped[str | None] = mapped_column(String(64))  # the build id: `<factory SHA[:12]>+<config>`
     home_sha: Mapped[str | None] = mapped_column(String(64))
+    fact_version: Mapped[str | None] = mapped_column(String(32))  # `fact.core.version.VERSION` of its worker
+    config_version: Mapped[str | None] = mapped_column(String(64))  # the git tree hash of the home's `.fact/`
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
     started_at: Mapped[datetime | None] = _ts()
     ended_at: Mapped[datetime | None] = _ts()

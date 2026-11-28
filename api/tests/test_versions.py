@@ -14,8 +14,9 @@ from httpx import AsyncClient
 
 OLD, NEW, STRAY = "a" * 40, "b" * 40, "c" * 40
 HOME = "d" * 40
-OLD_GEN = Generation(id=f"1-{OLD[:12]}", factory=OLD, projects={"fact": HOME})
-NEW_GEN = Generation(id=f"2-{NEW[:12]}", factory=NEW, projects={"fact": HOME})
+CONFIG = "e" * 40  # the git tree hash of its `.fact/`: the build id part
+OLD_GEN = Generation(id=f"1-{OLD[:12]}", factory=OLD, projects={"fact": HOME}, configs={"fact": CONFIG})
+NEW_GEN = Generation(id=f"2-{NEW[:12]}", factory=NEW, projects={"fact": HOME}, configs={"fact": CONFIG})
 
 
 def _setup_disk(settings: Settings) -> None:
@@ -46,7 +47,7 @@ async def test_versions_lists_generations_workers_drainage_open_runs_and_stray_p
     app: FastAPI, client: AsyncClient, settings: Settings
 ) -> None:
     _setup_disk(settings)
-    old_version, new_version = f"{OLD[:12]}+{HOME}", f"{NEW[:12]}+{HOME}"
+    old_version, new_version = f"{OLD[:12]}+{CONFIG}", f"{NEW[:12]}+{CONFIG}"
     await _open_run(client, "run-1", old_version, "waiting")
     await _open_run(client, "run-2", old_version, "finished")
     asked: list[Version] = []

@@ -38,12 +38,12 @@ TEMPORAL = shutil.which("temporal")
 PINNED = """
 from temporalio import workflow
 
-from fact.sdk import FactWorkflow
+from fact.sdk import Workflow
 from fact.sdk import workflow as fact_workflow
 
 
 @fact_workflow("pinned")
-class Pinned(FactWorkflow):
+class Pinned(Workflow):
     def __init__(self) -> None:
         super().__init__()
         self.go = False

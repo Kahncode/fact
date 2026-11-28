@@ -27,6 +27,8 @@ class RunUpdate(BaseModel):
     human_touches: int | None = Field(default=None, ge=0)
     worker_version: str | None = Field(default=None, max_length=64)
     home_sha: str | None = Field(default=None, max_length=64)
+    fact_version: str | None = Field(default=None, max_length=32)
+    config_version: str | None = Field(default=None, max_length=64)
 
 
 class StepCreate(BaseModel):
@@ -133,6 +135,8 @@ class RunOut(BaseModel):
     trigger: str
     worker_version: str | None
     home_sha: str | None
+    fact_version: str | None  # the fact version of the worker that ran it
+    config_version: str | None  # the git tree hash of `.fact/` it loaded: with the fact version, the run's version
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None

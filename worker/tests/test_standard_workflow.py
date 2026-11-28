@@ -21,6 +21,7 @@ from fact.core.activity_contract import (
     WAIT_FOR_CI,
 )
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.sessions import MAX_RESUMES
 from fact.worker.loader import sandbox_runner
@@ -35,6 +36,7 @@ from standard_harness import (
     run_standard,
 )
 from standard_inputs import BRANCH, LEARNED, MET, PR, RUN_URL
+from standard_question_fakes import blocked
 from temporalio.client import WorkflowFailureError, WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import ApplicationError
@@ -120,10 +122,12 @@ async def test_two_failures_then_green() -> None:
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
 
-async def test_exhausted_checks_need_a_human() -> None:
-    fakes = FakeActivities(test_failures=100)
+async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
+    fakes = FakeActivities(test_failures=100)  # the gate is rejected
     result, _ = await run_standard(fakes, "run-exhausted")
 
+    (gate,) = fakes.gates(RECORD_GATE_OPENED)
+    assert (gate.kind, gate.details["stage"]) == ("needs_human", "checks")
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert result.prs == []
     assert "test" in result.summary
@@ -134,7 +138,52 @@ async def test_exhausted_checks_need_a_human() -> None:
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert finished(fakes) == RunOutcome.NEEDS_HUMAN
     assert fakes.of(TEARDOWN_WORKSPACE) == []  # left on disk, holding its branch and commits
-    assert fakes.gates(RECORD_GATE_OPENED) == []  # no gate: the run-end hold asks the person on the task
+
+
+async def test_a_person_approving_exhausted_checks_sends_them_round_again() -> None:
+    fixes_and_one_more = MAX_FIX_ATTEMPTS + 2  # every check round of the first loop fails, then one fix more
+    fakes = FakeActivities(test_failures=fixes_and_one_more, gate_decisions=[GateDecision.APPROVE])
+    result, _ = await run_standard(fakes, "run-exhausted-again")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [g.kind for g in fakes.gates(RECORD_GATE_OPENED)] == ["needs_human"]
+    fixes = [p for _, _, p in agent_sessions(fakes) if p == "fix_checks"]
+    assert len(fixes) == MAX_FIX_ATTEMPTS + 1  # the second loop's first fix made them green
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+
+
+async def test_a_fix_that_does_not_pass_asks_saying_how_many_fixes_ran() -> None:
+    fakes = FakeActivities(test_failures=100, fix_checks_script=[blocked()])  # blocked without a question
+    result, _ = await run_standard(fakes, "run-fix-blocked")
+
+    (gate,) = fakes.gates(RECORD_GATE_OPENED)
+    assert (gate.kind, gate.details["stage"]) == ("needs_human", "checks")
+    assert "after 1 fix session:" in gate.details["summary"]
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert "after 1 fix session:" in result.summary
+
+
+async def test_a_person_stopping_a_fix_ends_the_run_without_asking_again() -> None:
+    fakes = FakeActivities(test_failures=100, fix_checks_script=[blocked("which fixture?")])  # its gate is rejected
+    result, _ = await run_standard(fakes, "run-fix-stopped")
+
+    (gate,) = fakes.gates(RECORD_GATE_OPENED)  # the question's: no second gate at `checks`
+    assert gate.details["question"] == "which fixture?"
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert result.summary.startswith("implement ended needs_human")
+    assert [s.check for s in checks(fakes)] == ["lint", "test"]  # one round: the stopped fix ends the loop
+    assert finished(fakes) == RunOutcome.NEEDS_HUMAN
+
+
+async def test_a_fix_whose_activity_fails_ends_the_run_failed() -> None:
+    error = ApplicationError("harness crashed", non_retryable=True)
+    fakes = FakeActivities(test_failures=100, fix_checks_script=[error])
+    result, _ = await run_standard(fakes, "run-fix-errored")
+
+    assert result.outcome == RunOutcome.FAILED
+    assert result.summary.startswith("implement ended failed_error: the session failed")
+    assert fakes.gates(RECORD_GATE_OPENED) == []
+    assert finished(fakes) == RunOutcome.FAILED
 
 
 async def test_pr_goes_on_the_branch_the_workspace_checked_out() -> None:

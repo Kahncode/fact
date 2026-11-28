@@ -65,7 +65,7 @@ def _factory(settings: Settings, source: Path) -> list[Generation]:
     for n, sha in enumerate(shas, start=1):
         _git("worktree", "add", "--detach", str(settings.pinned_dir / "factory" / sha), sha, cwd=source)
         (settings.pinned_dir / "projects" / "fact" / HOMES[n] / ".git").mkdir(parents=True)
-        generation = Generation(f"{n}-{sha[:12]}", sha, {"fact": HOMES[n]})
+        generation = Generation(f"{n}-{sha[:12]}", sha, {"fact": HOMES[n]}, {"fact": HOMES[n]})
         generations.write(directory, generation)
         found.append(generation)
     (settings.pinned_dir / "current").write_text(f"{shas[-1]}\n", encoding="utf-8")
@@ -179,3 +179,19 @@ def test_dry_run_changes_nothing(settings: Settings, source: Path, temporal: Tem
     assert report.removed  # it said what it would remove
     assert temporal.deleted == []
     assert _snapshot(settings.data_dir) == before
+
+
+def test_cleanup_removes_a_superseded_generation_but_not_the_version_it_shares(
+    settings: Settings, source: Path, temporal: Temporal
+) -> None:
+    *_, previous, current = _factory(settings, source)
+    directory = generations.generations_dir(settings.data_dir)
+    superseded = Generation(previous.id, current.factory, {"fact": HOMES[3]}, dict(current.configs))
+    generations.write(directory, superseded)  # the same pin and `.fact/` tree as the current, at another home SHA
+    temporal.in_use = set(current.versions())  # current: in use, and shared
+
+    _clean(settings, source)
+
+    assert previous.id not in [g.id for g in generations.all_generations(directory)]
+    assert not (settings.pinned_dir / "projects" / "fact" / HOMES[3]).exists()
+    assert current.versions()[0] not in temporal.deleted

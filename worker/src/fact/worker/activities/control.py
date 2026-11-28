@@ -2,7 +2,8 @@
 Control activities: bookkeeping a workflow needs around its steps.
 
 - `record_run_started` and `record_run_finished`: move the run row through the runs API; the start also records the
-  worker version the run is pinned to and its home SHA.
+  fact version, and the worker version the run is pinned to with its config version and home SHA. Those two come from
+  the project version whose activity workers these are (`activity_workers.py`): a run's activities run on its build.
 - `record_run_waiting`: mark the run `waiting` while it sleeps without a gate (a usage limit), then `running` again.
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
@@ -24,7 +25,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
-from fact.worker.loader import home_sha_of
+from fact.core.version import VERSION
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -39,15 +40,29 @@ def _non_retryable(message: str) -> ApplicationError:
 
 
 class ControlActivities:
-    def __init__(self, api_base_url: str, http_client: httpx.AsyncClient) -> None:
+    def __init__(
+        self,
+        api_base_url: str,
+        http_client: httpx.AsyncClient,
+        *,
+        home_sha: str | None = None,
+        config_version: str | None = None,
+    ) -> None:
+        """`home_sha` and `config_version`: the project version these activities serve, recorded with its runs."""
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
+        self._home_sha = home_sha
+        self._config_version = config_version
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
-        body: dict[str, Any] = {"status": RunStatus.RUNNING, "started_at": _now()}
+        body: dict[str, Any] = {"status": RunStatus.RUNNING, "started_at": _now(), "fact_version": VERSION}
         if spec.worker_version:
-            body |= {"worker_version": spec.worker_version, "home_sha": home_sha_of(spec.worker_version)}
+            body |= {
+                "worker_version": spec.worker_version,
+                "home_sha": self._home_sha,
+                "config_version": self._config_version,
+            }
         await self._patch_run(spec.run_id, body)
 
     @activity.defn(name=RECORD_RUN_FINISHED)

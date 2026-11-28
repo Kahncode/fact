@@ -4,7 +4,7 @@ task mirror: the tasks fact knows from its trackers, each task repository's sync
 Additive: new tables, and a nullable `runs.task_id`.
 
 Revision ID: b4e0f6a82c95
-Revises: a3d9e5c71b84
+Revises: b7e2c4f91d36
 Create Date: 2026-11-28 21:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b4e0f6a82c95"  # pragma: allowlist secret
-down_revision: str | None = "a3d9e5c71b84"  # pragma: allowlist secret
+down_revision: str | None = "b7e2c4f91d36"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

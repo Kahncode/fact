@@ -154,7 +154,7 @@ class SyncBaseInput(_Input):
 class RunStartedInput(_Input):
     run_id: str
     worker_version: str | None = (
-        None  # `<factory SHA>+<home SHA>`, the build id the run is pinned to; None: unversioned
+        None  # `<factory SHA[:12]>+<config version>`, the build id the run is pinned to; None: unversioned
     )
 
 

@@ -183,6 +183,7 @@ def status(run_ref: Annotated[str, typer.Argument(metavar="RUN", help="Run id or
         typer.echo(f"Output:   {_output(output, url=True)}")
     typer.echo(f"Duration: {_duration(r['started_at'], r['ended_at'])}  machine: {r['machine_seconds']:.0f}s")
     typer.echo(f"Build:    {r['worker_version'] or '-'}  home: {r['home_sha'] or '-'}")
+    typer.echo(f"Version:  fact {r.get('fact_version') or '-'}  config: {r.get('config_version') or '-'}")
     for line in _run_usage(r):
         typer.echo(line)
     if r["status"] != RunStatus.FINISHED:
