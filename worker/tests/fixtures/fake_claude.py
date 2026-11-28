@@ -49,6 +49,7 @@ def main() -> int:
             "disable_auto_memory": os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY"),
             "oauth_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
             "config_dir": os.environ.get("CLAUDE_CONFIG_DIR"),
+            "entrypoint": os.environ.get("CLAUDE_CODE_ENTRYPOINT"),
         }
         Path(record).write_text(json.dumps(recorded), encoding="utf-8")
     if not _resumable(sys.argv):

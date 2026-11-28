@@ -88,6 +88,8 @@ class Run(Base):
     cost_usd: Mapped[Decimal] = mapped_column(USD, default=Decimal(0))  # sum of the steps' known costs
     cost_unknown_steps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # agent steps, no cost
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
+    # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
+    experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
 
 
 class Step(Base):

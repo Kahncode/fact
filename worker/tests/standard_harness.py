@@ -34,6 +34,7 @@ from fact.core.activity_contract import (
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.sdk.experiments import ExperimentsInterceptor
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.activity_workers import by_zone
 from fact.worker.loader import sandbox_runner
@@ -223,7 +224,12 @@ async def workers(client: Client, fakes: FakeActivities, workflow_cls: type) -> 
     zones = by_zone(activities)  # each fake on the queue of its spec's zone, as the worker registers the real ones
     async with AsyncExitStack() as stack:
         workflows = Worker(
-            client, task_queue=WORKFLOW_QUEUE, workflows=[workflow_cls], workflow_runner=sandbox_runner(), **OPTIONS
+            client,
+            task_queue=WORKFLOW_QUEUE,
+            workflows=[workflow_cls],
+            workflow_runner=sandbox_runner(),
+            interceptors=[ExperimentsInterceptor()],  # as the worker runs it
+            **OPTIONS,
         )
         await stack.enter_async_context(workflows)
         control = Worker(client, task_queue=CONTROL_QUEUE, activities=zones["control"], **OPTIONS)

@@ -6,7 +6,8 @@ and only the newest generation makes its versions current. Without it, every pro
 One workflow worker per served project on `wf-<project>` (versioned and pinned, see `deployments.py`), and for
 each the `control` and workspace activity workers of the same version (`activity_workers.py`): every activity on the
 queue of its spec's zone, the workspace ones on the runner's queue (`sandbox`). Every activity heartbeats through
-`heartbeats.HeartbeatInterceptor`.
+`heartbeats.HeartbeatInterceptor`, and reads the run's experiments, which every workflow worker adds to each
+activity call, through `experiments.run_experiments()`.
 Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler ticks in the API now. While runs
 are active the worker keeps Windows awake (`keep_awake.py`). Loading a version whose `runner_pool` is `docker` builds
 its sandbox images (`sandboxes.py`), and its workspace activities run on a `DockerRunner` with those images (one
@@ -28,6 +29,7 @@ from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import configure_logging, get_logger
 from fact.core.settings import Settings, get_settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
+from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.activities.change_set import ChangeSetActivities
@@ -107,6 +109,7 @@ def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
         workflows=list(project.workflows),
         workflow_runner=sandbox_runner(),
         deployment_config=deployment_config(project),
+        interceptors=[ExperimentsInterceptor()],  # every activity call carries the run's experiments
     )
 
 

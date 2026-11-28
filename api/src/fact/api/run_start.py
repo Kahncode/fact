@@ -7,6 +7,7 @@ from urllib.parse import quote
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import RunOutcome, RunStatus
+from fact.core.experiments import RunExperiments, assign
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError, ProjectConfig
@@ -154,6 +155,11 @@ async def find_task(settings: Settings, task_key: str, project: str | None) -> F
     return found[0]
 
 
+def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
+    """Assign the run a variant or the default of each experiment its project declares; keep only the variants."""
+    return assign(found.config.experiments, run_id)
+
+
 def run_input(found: FoundTask, run_id: str, run_url: str = "", handoff_ref: str | None = None) -> RunInput:
     task = found.check.task
     repos = [
@@ -177,6 +183,7 @@ def run_input(found: FoundTask, run_id: str, run_url: str = "", handoff_ref: str
         auto_merge=found.config.auto_merge,
         merge_method=found.config.merge_method,
         review_spec_ambiguous=found.config.classify.review_spec_ambiguous,
+        experiments=run_experiments(found, run_id),
     )
 
 
