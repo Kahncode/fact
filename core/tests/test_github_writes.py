@@ -35,13 +35,19 @@ class FakeGitHub:
     body: str | None = ""
     labels: set[str] = field(default_factory=set)
     status: str | None = NO_STATUSES
+    closed: bool = False
     writes: list[tuple[str, str, object]] = field(default_factory=list)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         payload = json.loads(request.content) if request.content else None
         if request.method == "GET":
-            found: dict[str, object] = {"number": 7, "node_id": "I_7", "body": self.body}
+            found: dict[str, object] = {
+                "number": 7,
+                "node_id": "I_7",
+                "body": self.body,
+                "state": "closed" if self.closed else "open",
+            }
             if self.status != NO_STATUSES:
                 found["status"] = {"name": self.status} if self.status else None
             return httpx.Response(200, json=found)
@@ -57,6 +63,10 @@ class FakeGitHub:
             self.labels.update(payload["labels"])
         elif request.method == "PATCH" and "body" in payload:
             self.body = payload["body"]
+        elif request.method == "PATCH" and payload.get("state") == "closed":
+            if self.closed:
+                return httpx.Response(422, json={"message": "Validation Failed"})
+            self.closed = True
         return httpx.Response(200, json={})
 
     def _graphql(self, payload: dict) -> httpx.Response:
@@ -133,6 +143,12 @@ async def test_merged_closes_as_completed_and_clears_running() -> None:
     writes = await _report(github, "merged")
     assert writes[0] == ("PATCH", ISSUE, {"state": "closed", "state_reason": "completed"})
     assert github.labels == set()  # `fact:needs-human` was not there: its 404 is not an error
+
+
+async def test_merged_on_an_issue_its_pr_already_closed_still_clears_running() -> None:
+    github = FakeGitHub(labels={RUNNING}, closed=True)
+    await _report(github, "merged")
+    assert github.labels == set()
 
 
 @pytest.mark.parametrize("event", ["stopped", "needs_human", "pr_opened", "closed"])
