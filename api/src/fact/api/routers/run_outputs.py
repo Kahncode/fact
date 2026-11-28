@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fact.api.deps import get_session
+from fact.api.notification_resolve import output_recorded
 from fact.api.run_schemas import OutputIn, OutputOut
 from fact.core.models import Run, RunOutputRow, utcnow
 from fastapi import APIRouter, Depends, HTTPException, Path, status
@@ -30,7 +31,11 @@ async def outputs_by_run(session: AsyncSession, run_ids: Sequence[str]) -> dict[
 
 @router.put("/runs/{run_id}/outputs/{key}")
 async def record_output(run_id: str, key: Key, body: OutputIn, session: Session) -> OutputOut:
-    """Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent)."""
+    """
+    Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
+
+    A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
+    """
     if await session.get(Run, run_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
     row = await _output(session, run_id, key)
@@ -45,10 +50,13 @@ async def record_output(run_id: str, key: Key, body: OutputIn, session: Session)
             if row is None:
                 raise
         else:
+            await output_recorded(session, run_id, body.kind, body.state)
+            await session.commit()
             return OutputOut.model_validate(row)
     for field, value in body.model_dump().items():
         setattr(row, field, value)
     row.updated_at = utcnow()
+    await output_recorded(session, run_id, body.kind, body.state)
     await session.commit()
     return OutputOut.model_validate(row)
 

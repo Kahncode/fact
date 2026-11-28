@@ -1,6 +1,8 @@
 """
 A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
+PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`).
+
 The listing takes `since` (or `state=open`, the Tasks page's), pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
 sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
 labels, comments and closing.
@@ -44,6 +46,7 @@ class MirrorGitHub:
     requests: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
+    pulls: dict[int, str] = field(default_factory=dict)  # PR number -> `open`, `merged` or `closed`
 
     def add(self, n: int, *labels: str, **kw: Any) -> Fake:  # noqa: ANN401
         self.issues[n] = Fake(title=f"Issue {n}", labels=list(labels), **kw)
@@ -110,6 +113,13 @@ class MirrorGitHub:
         return httpx.Response(
             200, json={**self._rest(n, self.issues[n]), "sub_issues_summary": {"total": len(children)}}
         )
+
+    def _pull(self, n: int) -> httpx.Response:
+        if n not in self.pulls:
+            return httpx.Response(404, json={"message": "Not Found"})
+        merged = self.pulls[n] == "merged"
+        state = "open" if self.pulls[n] == "open" else "closed"
+        return httpx.Response(200, json={"number": n, "state": state, "merged": merged})
 
     def _found(self, n: int | None) -> httpx.Response:
         if n is None or n not in self.issues:
@@ -194,6 +204,8 @@ class MirrorGitHub:
             parts = request.url.path.strip("/").split("/")
             if parts[3:] == ["issues"] and request.method == "GET":
                 response = self._listing(request)
+            elif parts[3] == "pulls":
+                response = self._pull(int(parts[4]))
             elif request.method == "GET":
                 response = self._read(parts)
             else:
