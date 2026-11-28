@@ -8,6 +8,15 @@ from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StepK
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class ManifestStage(BaseModel):
+    """One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back."""
+
+    id: str
+    label: str
+    kind: StepKind
+    loops_to: str | None = None
+
+
 class RunCreate(BaseModel):
     workflow_id: str
     project: str
@@ -29,6 +38,7 @@ class RunUpdate(BaseModel):
     home_sha: str | None = Field(default=None, max_length=64)
     fact_version: str | None = Field(default=None, max_length=32)
     config_version: str | None = Field(default=None, max_length=64)
+    manifest: list[ManifestStage] | None = None  # the workflow's stages, recorded once at its start
 
 
 class StepCreate(BaseModel):
@@ -146,4 +156,6 @@ class RunOut(BaseModel):
 
 
 class RunDetail(RunOut):
+    # the stages the workflow expected at the run's start, in graph order; None for a run that has not started
+    manifest: list[ManifestStage] | None = None
     steps: list[StepOut]
