@@ -44,6 +44,14 @@ class WorkspaceGit:
         code, _ = await self(*args)
         return code == 0
 
+    async def lines(self, *args: str) -> list[str]:
+        """Return the non-empty output lines of `git <args>`, stripped; `RunnerError` unless it exits 0."""
+        code, lines = await self(*args)
+        if code != 0:
+            msg = f"git {' '.join(args)} failed ({code}) in {self.worktree}: {' '.join(lines)[-500:]}"
+            raise RunnerError(msg)
+        return [line.strip() for line in lines if line.strip()]
+
     async def value(self, *args: str) -> str:
         """Return the first output line of `git <args>`, stripped; `RunnerError` unless it exits 0."""
         code, lines = await self(*args)

@@ -2,7 +2,7 @@
 The SDK API snapshot (`sdk/api-snapshot.json`): what fact promises projects, and the version check against it.
 
 The snapshot holds fact's version and what a project's `.fact/` depends on: every public `fact.sdk` name (`__all__`)
-with its signature and, for a class, its public members' signatures; and the JSON schema of `.fact/project.yaml`
+with its signature and, for a class, its public members' signatures (for an enum, its values); and the JSON schema of `.fact/project.yaml`
 (its prose descriptions left out); and the step protocol of project `Script` steps (`fact.core.step_protocol`).
 
 `check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
@@ -12,6 +12,7 @@ far enough, regenerate the snapshot: `uv run python scripts/sdk_snapshot.py`, wh
 """
 
 import annotationlib
+import enum
 import inspect
 import json
 from collections.abc import Callable
@@ -78,16 +79,22 @@ def _describe_class(cls: type) -> dict[str, Json]:
     return {"kind": "class", "signature": _signature(cls), "members": members}
 
 
+def _describe(obj: object) -> dict[str, Json]:
+    """Describe a class with its members (an enum with its values), or a function with its signature."""
+    if inspect.isclass(obj) and issubclass(obj, enum.Enum):
+        return {"kind": "enum", "values": {member.name: member.value for member in obj}}
+    if inspect.isclass(obj):
+        return _describe_class(obj)
+    return {"kind": "function", "signature": _signature(obj)}  # type: ignore[arg-type]
+
+
 def sdk_api() -> dict[str, Json]:
     """Every public `fact.sdk` name with its signature, and a class's public members."""
     import fact.sdk  # noqa: PLC0415 - the package whose API this is, imported when asked
 
     described: dict[str, Json] = {}
     for name in sorted(fact.sdk.__all__):
-        obj = getattr(fact.sdk, name)
-        described[name] = (
-            _describe_class(obj) if inspect.isclass(obj) else {"kind": "function", "signature": _signature(obj)}
-        )
+        described[name] = _describe(getattr(fact.sdk, name))
     return described
 
 

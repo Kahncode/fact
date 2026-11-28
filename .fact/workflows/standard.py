@@ -21,19 +21,26 @@ that does not pass keeps the earlier PR text. The framework runs the lifecycle a
 task reporting, stop, teardown, the run-end notifications and the cost comment (`fact.sdk.lifecycle`).
 """
 
-from temporalio import workflow
-
-with workflow.unsafe.imports_passed_through():
-    from fact.sdk import Agent, ChangeSet, Checks, Stage, Workflow
-    from fact.sdk import workflow as fact_workflow
-    from fact.sdk.review import Review, review_context
-    from fact.sdk.types import GateDecision, RunOutcome, RunResult, StepKind
+from fact.sdk import (
+    Agent,
+    ChangeSet,
+    Checks,
+    GateDecision,
+    Review,
+    RunOutcome,
+    RunResult,
+    Stage,
+    StepKind,
+    Workflow,
+    review_context,
+    workflow,
+)
 
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
 
 
-@fact_workflow("standard")
+@workflow("standard")
 class Standard(Workflow):
     sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node and Claude Code
 

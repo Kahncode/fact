@@ -1,14 +1,31 @@
-"""`shell_step`: run a repository's own lint or test commands in the run's workspace, as a reported step."""
+"""
+`shell_step`: run a repository's own lint or test commands in the run's workspace, as a reported step.
+
+The `fact_check` check is the framework's, not `.fact/repo.yaml`'s: `fact.sdk.check` on the clone's `.fact/`, with the
+workspace's own SDK in fact's repository (its `.fact/project.yaml` gives it the role `factory`) and with fact `main`
+through `uvx` elsewhere (`fact.core.fact_check`). `fact_dir_changed` says whether the change touches `.fact/`, so the
+`Checks` step adds it only then.
+"""
 
 import time
 from collections import deque
 
-from fact.core.activity_contract import SHELL_STEP, ShellStepInput
+from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP, FactDirChangedInput, ShellStepInput
 from fact.core.enums import StepKind, StepOutcome
-from fact.core.project_config import FACT_DIR, REPO_FILE, ConfigError, RepoConfig, parse_repo_config
+from fact.core.fact_check import FACT_CHECK, FACTORY_ROLE, check_command
+from fact.core.project_config import (
+    FACT_DIR,
+    PROJECT_FILE,
+    REPO_FILE,
+    ConfigError,
+    RepoConfig,
+    parse_project_config,
+    parse_repo_config,
+)
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
+from fact.worker.workspace_git import WorkspaceGit
 from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -38,9 +55,46 @@ class ShellActivities:
             raise RuntimeError(msg)
         return step.result
 
+    @activity.defn(name=FACT_DIR_CHANGED)
+    async def fact_dir_changed(self, spec: FactDirChangedInput) -> bool:
+        """
+        Whether the clone's change touches `.fact/`: committed or not, since its merge base with the default branch.
+
+        Without a merge base (a branch with no common history), it says yes: the check runs rather than being skipped.
+        """
+        worktree = spec.handle.repos.get(spec.repo)
+        if worktree is None:
+            msg = f"repository {spec.repo!r} is not in the workspace"
+            raise ApplicationError(msg, non_retryable=True)
+        git = WorkspaceGit(self._runner, spec.handle, worktree)
+        code, lines = await git("merge-base", "HEAD", f"origin/{spec.default_branch}")
+        if code != 0 or not lines:
+            return True
+        changed = await git.lines("diff", "--name-only", lines[0].strip(), "--", FACT_DIR)
+        untracked = await git.lines("ls-files", "--others", "--exclude-standard", "--", FACT_DIR)
+        return bool(changed or untracked)
+
+    async def _commands(self, spec: ShellStepInput, worktree: str) -> list[list[str]]:
+        """Return the check's commands: `.fact/repo.yaml`'s, or for `fact_check` the one running `fact.sdk.check`."""
+        if spec.check == FACT_CHECK:
+            return [check_command(factory=await self._is_factory(spec, worktree))]
+        commands: list[list[str]] = getattr(await self._load_config(spec, worktree), spec.check)
+        return commands
+
+    async def _is_factory(self, spec: ShellStepInput, worktree: str) -> bool:
+        """Whether the clone is fact's own repository: its `.fact/project.yaml` gives it the role `factory`."""
+        relative = f"{FACT_DIR}/{PROJECT_FILE}"
+        try:
+            text = await read_text(self._runner, spec.handle, worktree, relative)
+            config = None if text is None else parse_project_config(text, f"{spec.repo}:{relative}")
+        except ConfigError, RunnerError, UnicodeDecodeError:
+            return False  # the check itself reports a project.yaml it cannot read
+        repos = config.repositories if config is not None else []
+        return any(r.full_name == spec.repo and r.role == FACTORY_ROLE for r in repos)
+
     async def _run_check(self, spec: ShellStepInput, step: StepContext) -> None:
         worktree = self._worktree(spec)
-        commands = getattr(await self._load_config(spec, worktree), spec.check)
+        commands = await self._commands(spec, worktree)
         step.log(f"{spec.check} in {spec.repo}: {len(commands)} command(s)")
         deadline = time.monotonic() + spec.timeout_s
         for argv in commands:

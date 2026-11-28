@@ -120,7 +120,7 @@ A Script step runs in the run's runner, through one generic framework activity, 
 It runs in three places:
 - In the project's CI, through a reusable GitHub Action or the same `uvx` command, against fact `main` until 1.0.
 - Inside a run whose change touches `.fact/`, as one of its checks, in the workspace and against the fact version that change targets. In fact's own repository that is the workspace's own SDK, so a run can make a breaking change to the SDK and the workflows that use it together.
-- When the worker loads a config version. A version that fails is refused (today only the range is checked, and `python -m fact.sdk.check` is not built yet):
+- When the worker loads a config version. A version that fails is refused:
   - its runs do not start (`POST /runs/start` answers 409), and the scheduler holds its tasks (`incompatible`);
   - an `error` notification says why;
   - every other project and version keeps running.

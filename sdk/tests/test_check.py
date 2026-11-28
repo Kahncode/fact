@@ -1,0 +1,163 @@
+"""`python -m fact.sdk.check <dir>`: a project's `.fact/` against this fact version."""
+
+import shutil
+import uuid
+from pathlib import Path
+
+import pytest
+from fact.core.version import VERSION
+from fact.sdk import check
+
+FACT_DIR = Path(__file__).resolve().parents[2] / ".fact"
+
+PROJECT = f"""name: acme
+fact: "~{VERSION}"
+repositories: [{{full_name: acme/app, role: app}}]
+workflows: {{default: {{name}}}}
+"""
+
+WORKFLOW = """
+from fact.sdk import Agent, Checks, Workflow, workflow
+
+
+@workflow("{name}")
+class Small(Workflow):
+    implement = Agent("Implement")
+    checks = Checks("Lint and test", ["lint", "test"], fix=implement)
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.checks()
+"""
+
+
+def _project(root: Path, workflow: str = WORKFLOW, fact_range: str = f"~{VERSION}") -> Path:
+    """Write a project's `.fact/` with one workflow (its name unique per test) and the prompts it reads."""
+    name = f"small_{uuid.uuid4().hex[:8]}"
+    fact_dir = root / ".fact"
+    (fact_dir / "workflows").mkdir(parents=True)
+    (fact_dir / "prompts").mkdir()
+    project = PROJECT.replace("{name}", name).replace(f"~{VERSION}", fact_range)
+    (fact_dir / "project.yaml").write_text(project, encoding="utf-8")
+    (fact_dir / "workflows" / "small.py").write_text(workflow.replace("{name}", name), encoding="utf-8")
+    for prompt in ("implement", "fix_checks", "answer"):
+        (fact_dir / "prompts" / f"{prompt}.md").write_text("Do it.\n", encoding="utf-8")
+    return fact_dir
+
+
+def _messages(fact_dir: Path) -> str:
+    return "\n".join(str(p) for p in check.check(fact_dir))
+
+
+def test_facts_own_fact_dir_passes(tmp_path: Path) -> None:
+    """Fact's `.fact/`, copied so the check's imports leave the real one's module names alone."""
+    copy = tmp_path / ".fact"
+    shutil.copytree(FACT_DIR, copy)
+    assert check.check(copy) == []
+
+
+def test_a_small_project_passes_and_exits_0(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert check.main([str(_project(tmp_path))]) == 0
+    assert "passes" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        ("from temporalio import workflow\n", "imports temporalio.workflow"),
+        ("import temporalio\n", "imports temporalio"),
+        ("from fact.core.enums import StepKind\n", "imports fact.core.enums"),
+        ("from fact.sdk.types import RunResult\n", "imports fact.sdk.types"),
+        ("from fact.sdk import types\n", "imports types from fact.sdk, which does not export it"),
+        ("from fact import worker\n", "imports fact.worker"),
+        ("def f(w):\n    return w.execute_activity('x')\n", "calls execute_activity"),
+    ],
+)
+def test_forbidden_imports_and_calls(source: str, found: str) -> None:
+    (problem,) = check.source_problems(source, "w.py")
+    assert found in problem.message
+
+
+def test_public_sdk_stdlib_and_pydantic_imports_are_allowed() -> None:
+    source = "import json\nimport fact.sdk\nfrom fact import sdk\nfrom fact.sdk import Agent, Workflow\nfrom pydantic import BaseModel\n"
+    assert check.source_problems(source, "w.py") == []
+
+
+def test_a_workflow_importing_temporalio_fails_and_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    fact_dir = _project(tmp_path, "from temporalio import workflow as _t\n" + WORKFLOW)
+
+    assert check.main([str(fact_dir)]) == 1
+    assert ".fact/workflows/small.py: line 1: imports temporalio.workflow" in capsys.readouterr().err
+
+
+def test_a_missing_prompt_fails(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path, WORKFLOW.replace('Agent("Implement")', 'Agent("Implement", prompt="build")'))
+
+    assert "names prompt 'build', but .fact/prompts/build.md is missing" in _messages(fact_dir)
+
+
+def test_a_framework_stage_prompt_is_required(tmp_path: Path) -> None:
+    """`answer` is the asking stage's prompt: an agent that may ask a person needs it."""
+    fact_dir = _project(tmp_path)
+    (fact_dir / "prompts" / "answer.md").unlink()
+
+    assert "names prompt 'answer'" in _messages(fact_dir)
+
+
+def test_an_out_of_range_fact_version_fails(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path, fact_range="~0.0")
+
+    assert f"declares fact '~0.0' in .fact/project.yaml, but this is fact {VERSION}" in _messages(fact_dir)
+
+
+def test_a_workflow_that_does_not_import_fails(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path, WORKFLOW + "\nraise RuntimeError('boom')\n")
+
+    assert ".fact/workflows/small.py: does not import: RuntimeError: boom" in _messages(fact_dir)
+
+
+def test_an_underivable_manifest_fails(tmp_path: Path) -> None:
+    """A stage looping back to a step the workflow never declares: the manifest cannot be derived at class creation."""
+    stray = WORKFLOW.replace('    implement = Agent("Implement")\n', "").replace("fix=implement", 'fix=Agent("Stray")')
+    fact_dir = _project(tmp_path, stray)
+
+    assert "does not import: RuntimeError: stage 'Stray' has no id" in _messages(fact_dir)
+
+
+def test_a_script_naming_a_missing_file_fails(tmp_path: Path) -> None:
+    script = WORKFLOW.replace(
+        "from fact.sdk import Agent, Checks, Workflow, workflow",
+        "from fact.sdk import Agent, Checks, Script, Workflow, workflow",
+    ).replace(
+        '    implement = Agent("Implement")\n',
+        '    implement = Agent("Implement")\n    deploy = Script("Deploy", run=["uv", "run", ".fact/steps/deploy.py"])\n',
+    )
+    fact_dir = _project(tmp_path, script)
+
+    assert "deploy: runs .fact/steps/deploy.py, which is not in the repository" in _messages(fact_dir)
+    (fact_dir / "steps").mkdir()
+    (fact_dir / "steps" / "deploy.py").write_text("", encoding="utf-8")
+    assert check.check(fact_dir) == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "found"),
+    [
+        ('["lint", "test"]', '["lint", "tests"]', "checks: unknown check 'tests'"),
+        ("fix=implement)", "fix=implement, max_fixes=-1)", "checks: max_fixes must be 0 or more"),
+        ("    async def steps(self) -> None:", "    async def _steps(self) -> None:", "defines no `steps` method"),
+    ],
+)
+def test_invalid_step_declarations_fail(tmp_path: Path, before: str, after: str, found: str) -> None:
+    fact_dir = _project(tmp_path, WORKFLOW.replace(before, after))
+
+    assert found in _messages(fact_dir)
+
+
+def test_project_yaml_must_name_a_defined_workflow(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path)
+    project = fact_dir / "project.yaml"
+    text = project.read_text(encoding="utf-8").replace("workflows: {default: ", "workflows: {bug: triage, default: ")
+    project.write_text(text, encoding="utf-8")
+
+    assert "workflows.bug names workflow 'triage', which no workflow defines" in _messages(fact_dir)

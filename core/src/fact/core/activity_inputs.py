@@ -22,7 +22,8 @@ from fact.core.types import (
 )
 from pydantic import BaseModel, ConfigDict, Field
 
-Check = Literal["lint", "test", "build", "setup"]
+# `fact_check` is the framework's: `fact.sdk.check` on the home repository's `.fact/`, added when the change touches it
+Check = Literal["lint", "test", "build", "setup", "fact_check"]
 # a change in a run that the task's source hears of through `report_status` (`fact.core.tasks.events`)
 TaskEvent = Literal[
     "run_started",
@@ -155,6 +156,14 @@ class MergeChangeSetInput(_Input):
     run_id: str
     prs: list[PRRef]  # merged in this order, each only at its `head_sha`
     method: MergeMethod = "squash"
+
+
+class FactDirChangedInput(_Input):
+    """Whether the change in clone `repo` touches `.fact/`: since its merge base with `origin/<default_branch>`."""
+
+    handle: WorkspaceHandle
+    repo: str  # full name, a key of `handle.repos`
+    default_branch: str = "main"
 
 
 class SyncBaseInput(_Input):

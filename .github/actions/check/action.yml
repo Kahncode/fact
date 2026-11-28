@@ -1,0 +1,26 @@
+# Check a project's `.fact/` against fact: `fact.sdk.check` (docs/spec/06-workflow-authoring.md, Checking a project's
+# workflows). In a project's workflow, after `actions/checkout`:
+#
+#   - uses: Kahncode/fact/.github/actions/check@main
+#
+# It runs fact `main` through uvx (there are no tags before 1.0), the same command a run's `fact_check` runs
+# (`fact.core.fact_check.check_command`). fact's own CI runs the check from source instead.
+name: fact check
+description: Check a project's .fact/ workflows, prompts and config against fact.
+inputs:
+  path:
+    description: The project's .fact/ folder.
+    default: .fact
+  fact-ref:
+    description: The fact branch or commit to check against.
+    default: main
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - name: fact check
+      shell: bash
+      env:
+        FACT_DIR: ${{ inputs.path }}
+        FACT_REF: ${{ inputs.fact-ref }}
+      run: uvx --python 3.15 --from "fact-sdk @ git+https://github.com/Kahncode/fact@${FACT_REF}#subdirectory=sdk" fact-check "$FACT_DIR"

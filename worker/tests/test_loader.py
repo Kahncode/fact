@@ -25,25 +25,21 @@ from temporalio.worker import Worker
 
 HOME = "acme/home"
 HELLO = '''
-from temporalio import workflow
-
-with workflow.unsafe.imports_passed_through():
-    from fact.sdk.base import FactWorkflow
+from fact.sdk import Workflow, workflow
 
 
 class Helper:
     """Not a workflow: ignored."""
 
 
-class Base(FactWorkflow):
-    """A FactWorkflow subclass without @workflow.defn: ignored."""
+class Base(Workflow):
+    """A Workflow subclass without @workflow: ignored."""
 
 
-@workflow.defn(name="hello")
+@workflow("hello")
 class Hello(Base):
-    @workflow.run
-    async def run(self, name: str) -> str:
-        return f"hello {name}"
+    async def steps(self) -> None:
+        return None
 '''
 
 
@@ -156,20 +152,22 @@ async def test_invalid_project_name_is_refused(settings: Settings, runner: Local
         await load_project("../escape", HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
 
 
-async def test_loaded_workflow_runs_in_the_sandbox(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
+async def test_loaded_workflow_passes_the_sandbox(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
     home.push({".fact/workflows/hello.py": HELLO})
     loaded = await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
     env_cm = await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter)
-    async with (
-        env_cm as env,
+    async with env_cm as env:
+        # the worker imports each workflow again inside the sandbox and refuses one that fails there
         Worker(
             env.client, task_queue=loaded.task_queue, workflows=list(loaded.workflows), workflow_runner=sandbox_runner()
-        ),
-    ):
-        result = await env.client.execute_workflow(
-            "hello", "fact", id=f"hello-{loaded.project}", task_queue=loaded.task_queue, result_type=str
         )
-    assert result == "hello fact"
+
+
+async def test_a_version_failing_the_check_is_refused(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
+    home.push({".fact/workflows/hello.py": "from temporalio import workflow as _w\n" + HELLO})
+
+    with pytest.raises(WorkflowLoadError, match=r"fails fact\.sdk\.check: .*hello\.py: line 1: imports temporalio"):
+        await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
 
 
 def test_version_id_format() -> None:

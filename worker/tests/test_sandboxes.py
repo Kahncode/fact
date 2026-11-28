@@ -17,25 +17,20 @@ from fact.worker.runners import LocalRunner
 from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, DockerUnavailableError, image_tag
 
 WORKFLOW = """
-from temporalio import workflow
-
-with workflow.unsafe.imports_passed_through():
-    from fact.sdk.base import FactWorkflow
+from fact.sdk import Workflow, workflow
 
 
-@workflow.defn(name="boxed")
-class Boxed(FactWorkflow):
+@workflow("boxed")
+class Boxed(Workflow):
     sandbox = "tiny"
 
-    @workflow.run
-    async def run(self) -> None:
+    async def steps(self) -> None:
         return None
 
 
-@workflow.defn(name="plain")
-class Plain(FactWorkflow):
-    @workflow.run
-    async def run(self) -> None:
+@workflow("plain")
+class Plain(Workflow):
+    async def steps(self) -> None:
         return None
 """
 CONFIG = """name: p
