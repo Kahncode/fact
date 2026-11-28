@@ -1,5 +1,6 @@
 """Worker generation records: numbered in creation order, the newest last."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -38,3 +39,24 @@ def test_a_new_generation_is_starting_until_its_worker_marks_it_started(tmp_path
     second = generations.create(tmp_path, "b" * 40)
     generations.delete(tmp_path, second.id)  # its worker failed to start
     assert generations.newest(tmp_path) == first
+
+
+def test_a_record_from_before_config_versions_keeps_its_home_sha_build_ids(tmp_path: Path) -> None:
+    (tmp_path / "1-aaaaaaaaaaaa.json").write_text(
+        json.dumps({"factory": "a" * 40, "projects": {"acme": "c" * 40}}), encoding="utf-8"
+    )  # as an older pin's worker wrote it: no `configs`
+
+    old = generations.read(tmp_path, "1-aaaaaaaaaaaa")
+
+    assert old.build_id("acme") == f"{'a' * 12}+{'c' * 40}"  # the build id its runs are pinned to
+    assert old.versions() == [("wf-acme", f"{'a' * 12}+{'c' * 40}")]
+
+
+def test_a_generation_supersedes_an_older_one_with_the_same_build_ids() -> None:
+    older = Generation("1-aaaaaaaaaaaa", "a" * 40, {"acme": "c" * 40}, {"acme": "d" * 40})
+    same_tree = Generation("2-aaaaaaaaaaaa", "a" * 40, {"acme": "e" * 40}, {"acme": "d" * 40})  # commit outside .fact/
+    new_tree = Generation("3-aaaaaaaaaaaa", "a" * 40, {"acme": "f" * 40}, {"acme": "9" * 40})
+
+    assert same_tree.supersedes(older)
+    assert not new_tree.supersedes(older)
+    assert not same_tree.supersedes(Generation("0-aaaaaaaaaaaa", "a" * 40))  # nothing recorded: nothing to leave

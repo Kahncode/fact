@@ -4,7 +4,8 @@ Worker generations: a factory pin with each project's home SHA, served by one wo
 A generation's record is `<data_dir>/run/generations/<id>.json`. `fact dev` creates it, with the factory SHA, when it
 starts a pin's worker for the first time; that worker (`python -m fact.worker --generation <id>`) records each
 project's home SHA and config version (the git tree hash of its `.fact/`) once it has loaded it, so the generation
-loads the same SHAs at every later start, and its build ids (`<factory SHA[:12]>+<config version>`) are known. Ids are
+loads the same SHAs at every later start, and its build ids (`<factory SHA[:12]>+<config version>`) are known. It also
+records the projects it refused as incompatible, which the API holds (`refused_incompatible`). Ids are
 `<n>-<factory SHA[:12]>`, `n` counting up, so the newest generation is the one with the greatest `n`: only it makes
 its versions current (`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs). A new record comes with
 `<id>.starting`, which its worker removes once through its start: a newest generation whose worker exits while it is
@@ -45,15 +46,27 @@ class Generation:
     factory: str  # the factory SHA (`pinned/factory/<sha>`)
     projects: dict[str, str] = field(default_factory=dict)  # project name to home SHA, as its worker loaded it
     configs: dict[str, str] = field(default_factory=dict)  # project name to its config version at that home SHA
+    # project name to why its worker refused the version it loaded: its `fact` range excludes the worker's fact version
+    incompatible: dict[str, str] = field(default_factory=dict)
 
     @property
     def number(self) -> int:
         return _number(self.id)
 
     def build_id(self, project: str) -> str | None:
-        """Return the build id of the project's version, or None when its config version is not recorded."""
-        config = self.configs.get(project)
+        """
+        Return the build id of the project's version, or None when the project is not recorded.
+
+        A record written by a pin from before config versions has no `configs`: its build ids were
+        `<factory SHA[:12]>+<home SHA>`, and runs are still pinned to them.
+        """
+        config = self.configs.get(project) or self.projects.get(project)
         return None if config is None else version_id(self.factory, config)
+
+    def supersedes(self, older: Generation) -> bool:
+        """Return whether every version of `older` is one of this generation's: same factory and `.fact/` trees."""
+        theirs = older.versions()
+        return bool(theirs) and set(theirs) <= set(self.versions())
 
     def versions(self) -> list[tuple[str, str]]:
         """Return the (deployment, build id) of each recorded project's version."""
@@ -77,6 +90,16 @@ def generations_dir(data_dir: Path) -> Path:
     return data_dir / GENERATIONS_SUBDIR
 
 
+def refused_incompatible(data_dir: Path, project: str) -> str:
+    """
+    Return why the newest generation's worker refused the project as incompatible; "" when it did not (or none ran).
+
+    The worker decides from the `.fact/project.yaml` at the SHA it loaded, which may differ from the API's checkout.
+    """
+    latest = newest(generations_dir(data_dir))
+    return "" if latest is None else latest.incompatible.get(project, "")
+
+
 def _path(directory: Path, generation_id: str) -> Path:
     _number(generation_id)  # never a path outside the directory
     return directory / f"{generation_id}.json"
@@ -91,6 +114,7 @@ def read(directory: Path, generation_id: str) -> Generation:
             factory=data["factory"],
             projects=dict(data.get("projects", {})),
             configs=dict(data.get("configs", {})),
+            incompatible=dict(data.get("incompatible", {})),
         )
     except (OSError, ValueError, TypeError, KeyError) as exc:
         msg = f"cannot read generation {generation_id} at {path}: {exc}"

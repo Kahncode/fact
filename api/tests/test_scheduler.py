@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from fact.api.listings import Listings
 from fact.api.scheduler import find_ready
+from fact.core import generations
+from fact.core.generations import Generation
 from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS
 from fact.core.scheduler import ReadyTasks
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -117,3 +119,17 @@ async def test_active_runs(client: AsyncClient) -> None:
     await add_run(client, 1, "task:M1-02", status="waiting")  # paused on the usage limit: counts
     await add_run(client, 2, "task:M2-01", **FAILED)
     assert (await client.get("/api/v1/scheduler/active")).json() == {"active": 1}
+
+
+async def test_a_project_the_newest_worker_generation_refused_starts_nothing(app: FastAPI, client: AsyncClient) -> None:
+    reason = f"project {PROJECT} declares fact '~0.0' in .fact/project.yaml, but this is fact {VERSION}"
+    directory = generations.generations_dir(app.state.settings.data_dir)
+    generations.write(directory, Generation("1-aaaaaaaaaaaa", "a" * 40, incompatible={PROJECT: reason}))
+    # the API's checkout is compatible, but the worker loaded a default-branch SHA that is not
+
+    preview = (await client.get(PREVIEW)).json()
+    assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
+    assert preview["tasks"][0]["detail"] == reason
+    refused = await client.post("/api/v1/runs/start", json={"task_key": "task:M2-01"})
+    assert refused.status_code == status.HTTP_409_CONFLICT
+    assert reason in refused.json()["detail"]

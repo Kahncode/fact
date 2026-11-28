@@ -12,7 +12,9 @@ still needs a worker for (`fact.cli.drainage`: current, ramping or `DRAINING`). 
 - a newest generation whose worker exits before it started (`<id>.started`, written by the worker) failed: it is
   deleted, so the one before it stays current and newest, and the next check tries again (`exited`);
 - an older generation that should run and has no worker gets one, from its own pin (after a reboot, say);
-- an older generation whose versions are all drained has its worker stopped gracefully.
+- an older generation whose versions are all drained has its worker stopped gracefully, and so has one whose
+  versions are all the newest's once that one started (a home commit outside `.fact/` keeps the build ids): the
+  newest's worker polls the same build ids.
 
 While Temporal cannot be asked, no older generation is started or stopped.
 """
@@ -169,14 +171,20 @@ class Generations:
         if in_use is None:
             return []
         stop: list[str] = []
+        latest = found[-1] if found else None
         for generation in older:
-            needed = any(v in in_use for v in generation.versions())
+            # one with the newest's versions (a home commit outside `.fact/`) leaves them to the newest's worker
+            superseded = (
+                latest is not None and generations.started(self.directory, latest.id) and latest.supersedes(generation)
+            )
+            needed = not superseded and any(v in in_use for v in generation.versions())
             if needed and generation.id not in self.running and (spec := self._spec(generation)) is not None:
                 self._log(f"generation {generation.id} still has runs: starting its worker")
                 start.append(spec)
                 self.running.add(generation.id)
             elif not needed and generation.id in self.running:
-                self._log(f"generation {generation.id} has no run left: stopping its worker")
+                why = "has the newest generation's versions" if superseded else "has no run left"
+                self._log(f"generation {generation.id} {why}: stopping its worker")
                 stop.append(worker_name(generation))
                 self.running.discard(generation.id)
         return stop

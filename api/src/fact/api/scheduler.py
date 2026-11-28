@@ -36,6 +36,7 @@ from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_counts import active_by_project, run_histories
 from fact.api.task_ref import TaskReadError, project_tasks, urgent_ready
 from fact.api.usage_gate import UsageGate
+from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
 from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS, ConfigError, incompatible
 from fact.core.scheduler import (
@@ -96,7 +97,8 @@ async def _ready_in(settings: Settings, ref: ProjectRef, *, close_parents: bool 
     Read the project's ready tasks from its task source (`files`: on `origin/<default>`), and its pool's cap.
 
     A project without a checkout or with a broken config or task source offers no task (and keeps the default cap).
-    A project whose `fact` range excludes this fact version lists every task held `incompatible`.
+    A project whose `fact` range excludes this fact version lists every task held `incompatible`: the range in the
+    API's checkout, or the one the newest worker generation refused at the SHA it loaded (they can differ).
     A task's effective priority is raised by the project's listed tasks that wait on it (`effective_priorities`).
     """
     cap = DEFAULT_MAX_CONCURRENT_RUNS
@@ -105,7 +107,7 @@ async def _ready_in(settings: Settings, ref: ProjectRef, *, close_parents: bool 
             if tasks is None:
                 return [], cap
             cap = tasks.config.runner_pool.max_concurrent_runs
-            refused = incompatible(tasks.config)
+            refused = incompatible(tasks.config) or refused_incompatible(settings.data_dir, ref.name)
             found = await tasks.source.list_ready(include_waiting=True, close_parents=close_parents)
     except (ConfigError, TaskReadError) as exc:
         log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))

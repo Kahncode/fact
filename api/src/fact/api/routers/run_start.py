@@ -24,6 +24,7 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import LocalArtifactStore
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.experiments import dump
+from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, release_hint
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, new_id
@@ -71,7 +72,9 @@ async def _find(settings: Settings, body: RunStart) -> FoundTask:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except TaskReadError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    if reason := incompatible(found.config):  # the worker refuses the project's version: its run would never start
+    # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
+    # would never start
+    if reason := incompatible(found.config) or refused_incompatible(settings.data_dir, found.ref.name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
     if found.check.closed:  # every start, scheduled or manual: a tick's listing may predate the close
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")

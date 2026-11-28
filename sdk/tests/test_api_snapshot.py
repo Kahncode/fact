@@ -1,6 +1,8 @@
 """The committed SDK API snapshot matches the live SDK, and a change to it cannot land without moving the version."""
 
 import copy
+import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,7 @@ from fact.sdk.api_snapshot import (
 )
 
 BASE = "0.1.0"  # the published version these tests move from
+DEFAULT_BRANCH = "origin/main"  # what this branch merges into
 
 
 @pytest.fixture
@@ -78,3 +81,29 @@ def test_an_addition_needs_the_patch_then_a_regenerated_snapshot(published: dict
 
 def test_the_version_never_goes_back(published: dict) -> None:
     assert check(published | {"version": "0.2.0"}, published) == ["fact's version went back from 0.2.0 to 0.1.0"]
+
+
+def _snapshot_on(ref: str) -> dict | None:
+    """Return the snapshot committed on `ref`; None without git, the ref or the file (a shallow CI checkout)."""
+    repo = SNAPSHOT_PATH.parent.parent
+    path = SNAPSHOT_PATH.relative_to(repo).as_posix()
+    try:
+        shown = subprocess.run(  # noqa: S603
+            ["git", "show", f"{ref}:{path}"],  # noqa: S607
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except OSError, subprocess.CalledProcessError:
+        return None
+    return json.loads(shown.stdout)
+
+
+def test_the_live_sdk_may_follow_the_default_branchs_snapshot() -> None:
+    """A snapshot edited by hand with an SDK change, the version unmoved, still fails against the default branch's."""
+    base = _snapshot_on(DEFAULT_BRANCH)
+    if base is None:
+        pytest.skip(f"no snapshot on {DEFAULT_BRANCH} to compare with")
+    problems = refusal(base, live_snapshot())
+    assert not problems, "\n".join(problems)
