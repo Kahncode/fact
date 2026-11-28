@@ -80,11 +80,11 @@ async def test_patch_run(client: AsyncClient) -> None:
     run = await _make_run(client)
     response = await client.patch(
         f"/api/v1/runs/{run['id']}",
-        json={"status": "finished", "outcome": "merged", "ended_at": T0.isoformat()},
+        json={"status": "finished", "outcome": "succeeded", "ended_at": T0.isoformat()},
     )
     assert response.status_code == HTTPStatus.OK
     assert response.json()["status"] == "finished"
-    assert response.json()["outcome"] == "merged"
+    assert response.json()["outcome"] == "succeeded"
 
 
 async def test_list_runs_filters(client: AsyncClient) -> None:

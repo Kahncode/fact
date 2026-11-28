@@ -2,12 +2,12 @@
 Stopping a run, as a mixin of `FactWorkflow`: a person cancels the workflow (`fact stop`) to restart its task.
 
 The run ends `stopped`: it writes a handoff note to the artifact store (the last stage reached, each agent step's
-summary, the PR links), tears its workspace down so the task branch is free, tells the task's source, and records the
-outcome, so a run shown `stopped` already has its note, and comments the run's cost on its PRs last. The remote branch and the PRs stay: the next run of the
-task starts from that branch, reuses the open PRs and gets the note as `$handoff` in its prompts.
+summary, the PR links) and tears its workspace down so the task branch is free; then it ends like any run
+(`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source,
+notifies, and comments the run's cost on its PRs last. The remote branch and the PRs stay: the next run of the task
+starts from that branch, reuses the open PRs and gets the note as `$handoff` in its prompts.
 
-`StopSteps` uses the workflow's `input`, `prs`, `_stage`, `_stage_attempt`, `_activity`, `_teardown`, `report_end`
-and `record_run_end`.
+`StopSteps` uses the workflow's `input`, `prs`, `_stage`, `_stage_attempt`, `_activity`, `_teardown` and `end_run`.
 """
 
 import asyncio
@@ -23,10 +23,10 @@ with workflow.unsafe.imports_passed_through():
         HandoffStep,
     )
     from fact.core.enums import RunOutcome
-    from fact.core.types import SUMMARY_MAX_BYTES, RunResult, StepResult, limit_text
+    from fact.core.types import RunResult, StepResult
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 
 class StopSteps:
@@ -54,7 +54,7 @@ class StopSteps:
         )
 
     async def stop(self: FactWorkflow) -> RunResult:
-        """End the stopped run: handoff note, teardown, then the `stopped` outcome; every step is best effort."""
+        """End the stopped run: handoff note, teardown, then the `stopped` end; every step is best effort."""
         self._stopping = True
         reason = workflow.cancellation_reason() or ""
         run_id = self.input.run_id
@@ -73,7 +73,8 @@ class StopSteps:
         except ActivityError as exc:
             workflow.logger.warning("handoff note failed for run %s: %s", run_id, exc.cause or exc)
         await self._teardown()
-        await self.report_end("stopped", reason)
-        await self.record_run_end(RunOutcome.STOPPED)  # and the cost comment, if a PR was opened
         summary = f"stopped: {reason}" if reason else "stopped"
-        return RunResult(outcome=RunOutcome.STOPPED, prs=self.prs, summary=limit_text(summary, SUMMARY_MAX_BYTES))
+        result = RunResult(
+            outcome=RunOutcome.STOPPED, prs=self.prs, summary=summary, outputs=list(self.outputs.values())
+        )
+        return await self.end_run(result, detail=reason)  # and the cost comment, if a PR was opened

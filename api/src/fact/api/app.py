@@ -9,7 +9,18 @@ from datetime import timedelta
 from fact.api.listings import Listings
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
-from fact.api.routers import artifacts, health, human, notifications, projects, run_start, runs, scheduler, usage
+from fact.api.routers import (
+    artifacts,
+    health,
+    human,
+    notifications,
+    projects,
+    run_outputs,
+    run_start,
+    runs,
+    scheduler,
+    usage,
+)
 from fact.api.scheduler import SchedulerRuntime
 from fact.api.scheduler_loop import scheduler_loop
 from fact.api.temporal import TemporalConnection
@@ -62,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects.router)
     app.include_router(run_start.router)
     app.include_router(runs.router)
+    app.include_router(run_outputs.router)
     app.include_router(human.router)
     app.include_router(artifacts.router)
     app.include_router(notifications.router)

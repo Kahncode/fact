@@ -38,12 +38,11 @@ TEMPORAL = shutil.which("temporal")
 PINNED = """
 from temporalio import workflow
 
-with workflow.unsafe.imports_passed_through():
-    from fact.sdk.types import RunInput, RunOutcome, RunResult
-    from fact.sdk.workflow import FactWorkflow
+from fact.sdk import FactWorkflow
+from fact.sdk import workflow as fact_workflow
 
 
-@workflow.defn(name="pinned")
+@fact_workflow("pinned")
 class Pinned(FactWorkflow):
     def __init__(self) -> None:
         super().__init__()
@@ -53,14 +52,9 @@ class Pinned(FactWorkflow):
     def release(self) -> None:
         self.go = True
 
-    @workflow.run
-    async def run(self, run_input: RunInput) -> RunResult:
-        return await self.execute(run_input, self._body)
-
-    async def _body(self) -> RunResult:
+    async def steps(self) -> None:
         if self.input.task.title == "wait":
             await workflow.wait_condition(lambda: self.go)
-        return RunResult(outcome=RunOutcome.PR_OPENED, summary="ok")
 """
 
 
@@ -90,7 +84,7 @@ class Build:
             self._record(REPORT_STATUS, self.name)
 
         @activity.defn(name=NOTIFY)
-        async def notify(spec: NotifyInput) -> int:  # noqa: ARG001 - `pr_opened` holds the task: `task_held`
+        async def notify(spec: NotifyInput) -> int:  # noqa: ARG001 - `nothing_to_do` holds the task: `task_held`
             self._record(NOTIFY, self.name)
             return 1
 
@@ -134,7 +128,7 @@ async def test_run_is_pinned_and_runs_its_activities_on_its_build(tmp_path: Path
         result = await handle.result()
         description = await handle.describe()
 
-    assert result.outcome == RunOutcome.PR_OPENED
+    assert result.outcome == RunOutcome.NOTHING_TO_DO
     assert description.status == WorkflowExecutionStatus.COMPLETED
     behavior = description.raw_description.workflow_execution_info.versioning_info.behavior
     assert behavior == VersioningBehavior.PINNED.value
@@ -194,9 +188,9 @@ async def test_two_generations_each_run_their_own_runs_activities(tmp_path: Path
             await builds[gen_a.version].any_ran.wait()
         await set_current_version(env.client, gen_b)  # `fact use`: B's worker starts and is current
         newer = await start("b-1", "done")
-        assert (await newer.result()).outcome == RunOutcome.PR_OPENED
+        assert (await newer.result()).outcome == RunOutcome.NOTHING_TO_DO
         await waiting.signal("release")  # the waiting run's PR merges
-        assert (await waiting.result()).outcome == RunOutcome.PR_OPENED
+        assert (await waiting.result()).outcome == RunOutcome.NOTHING_TO_DO
 
     ran_a, ran_b = builds[gen_a.version].ran, builds[gen_b.version].ran
     assert ran_a[0] == (RECORD_RUN_STARTED, gen_a.version)

@@ -32,14 +32,15 @@ with workflow.unsafe.imports_passed_through():
         ReviewEvent,
         WaitForReviewInput,
     )
-    from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+    from fact.core.enums import ChangeSetState, NotificationKind, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate
     from fact.core.types import PRRef, RunResult, limit_text
     from fact.sdk.converse import Conversation, comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES
+    from fact.sdk.human import gate_id
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 REVIEW_STAGE = "wait_for_review"
 REVIEW_REPLY_STAGE = "review_reply"
@@ -55,12 +56,13 @@ class ReviewWaitSteps:
 
     async def until_reviewed(
         self: FactWorkflow, prs: Sequence[PRRef], on_review: Callable[[ReviewEvent], Awaitable[RunResult | None]]
-    ) -> RunResult:
+    ) -> RunResult | None:
         """
-        Wait for review until every PR of `prs` is merged or closed: `merged` if all were merged, else `closed`.
+        Wait for review until every PR of `prs` is merged or closed; then record the change set and return None.
 
-        `on_review` acts on an `approved` or `changes_requested` event: None to wait again, or the run's end. The PRs
-        are waited for at their latest pushed head (`prs`); with no PR there is nothing to wait for: `pr_opened`.
+        The change set is recorded `merged` if all were merged, else `closed`. `on_review` acts on an `approved` or `changes_requested` event: None to wait again, or the run's end, which
+        this returns. The PRs are waited for at their latest pushed head (`prs`); with no PR there is nothing to wait
+        for.
         """
         keys = {(pr.repo, pr.number) for pr in prs}
         ended: dict[tuple[str, int], str] = {}
@@ -72,12 +74,10 @@ class ReviewWaitSteps:
                 elif (end := await on_review(event)) is not None:
                     return end
             waiting = [pr for pr in self.prs if (pr.repo, pr.number) in keys - ended.keys()]
-        current = [pr for pr in self.prs if (pr.repo, pr.number) in keys] or list(prs)
-        summary = ", ".join(pr.url for pr in current)
-        if not ended:
-            return RunResult(outcome=RunOutcome.PR_OPENED, prs=current, summary=summary)
-        merged = all(state == "merged" for state in ended.values())
-        return RunResult(outcome=RunOutcome.MERGED if merged else RunOutcome.CLOSED, prs=current, summary=summary)
+        if ended:
+            merged = all(state == "merged" for state in ended.values())
+            await self.record_change_set(ChangeSetState.MERGED if merged else ChangeSetState.CLOSED)
+        return None
 
     async def wait_for_review(
         self: FactWorkflow, prs: Sequence[PRRef], stage_id: str = REVIEW_STAGE
@@ -93,7 +93,7 @@ class ReviewWaitSteps:
         urls = [pr.url for pr in prs]
         details = {"summary": f"Review, approve, merge or close: {', '.join(urls)}", "prs": urls}
         gate = OpenGate(
-            gate_id=f"{stage_id}-{attempt}",
+            gate_id=gate_id(stage_id, attempt),
             kind=stage_id,
             stage_id=stage_id,
             attempt=attempt,

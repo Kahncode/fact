@@ -30,6 +30,7 @@ from fact.core.activity_inputs import (
     OpenChangeSetInput,
     PostCostCommentInput,
     PushBranchInput,
+    RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
     RunStartedInput,
@@ -80,6 +81,7 @@ __all__ = [
     "PUSH_BRANCH",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
+    "RECORD_OUTPUT",
     "RECORD_RUN_FINISHED",
     "RECORD_RUN_STARTED",
     "RECORD_RUN_WAITING",
@@ -120,6 +122,7 @@ __all__ = [
     "PostCostCommentInput",
     "PostRepliesInput",
     "PushBranchInput",
+    "RecordOutputInput",
     "Reply",
     "ReportStatusInput",
     "RequestReviewInput",
@@ -162,6 +165,7 @@ RECORD_RUN_FINISHED = "record_run_finished"
 RECORD_RUN_WAITING = "record_run_waiting"
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
+RECORD_OUTPUT = "record_output"
 NOTIFY = "notify"
 WRITE_HANDOFF = "write_handoff"
 REPORT_STATUS = "report_status"
@@ -240,6 +244,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_RUN_WAITING: _CONTROL,
     RECORD_GATE_OPENED: _CONTROL,
     RECORD_GATE_ANSWERED: _CONTROL,
+    RECORD_OUTPUT: _CONTROL,
     NOTIFY: _CONTROL,
     WRITE_HANDOFF: _CONTROL,
     REPORT_STATUS: _CONTROL,

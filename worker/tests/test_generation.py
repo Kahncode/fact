@@ -18,7 +18,7 @@ HELLO = """
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 
 @workflow.defn(name="hello")

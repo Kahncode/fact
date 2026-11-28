@@ -32,7 +32,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.review import Review
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 CLASSIFY_STAGE = "classify"
 LABEL_STAGE = "label_prs"

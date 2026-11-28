@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.settings import REPO_ROOT, ProjectRef, Settings
-from fact.sdk.workflow import FactWorkflow
+from fact.sdk.base import FactWorkflow
 from fact.worker.generation import DuplicateVersionError, load_projects
 from fact.worker.loader import (
     WorkflowLoadError,
@@ -27,7 +27,7 @@ HELLO = '''
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 
 class Helper:

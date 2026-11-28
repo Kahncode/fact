@@ -1,0 +1,64 @@
+"""What a run produced: one output per run and key, recorded (and recorded again as it changes) by its steps."""
+
+from collections.abc import Sequence
+from typing import Annotated
+
+from fact.api.deps import get_session
+from fact.api.run_schemas import OutputIn, OutputOut
+from fact.core.models import Run, RunOutputRow, utcnow
+from fastapi import APIRouter, Depends, HTTPException, Path, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+Key = Annotated[str, Path(max_length=100)]
+
+
+async def outputs_by_run(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, list[OutputOut]]:
+    """Each run's outputs, oldest first, for the runs that have any."""
+    if not run_ids:
+        return {}
+    query = select(RunOutputRow).where(RunOutputRow.run_id.in_(run_ids)).order_by(RunOutputRow.id)
+    found: dict[str, list[OutputOut]] = {}
+    for row in (await session.scalars(query)).all():
+        found.setdefault(row.run_id, []).append(OutputOut.model_validate(row))
+    return found
+
+
+@router.put("/runs/{run_id}/outputs/{key}")
+async def record_output(run_id: str, key: Key, body: OutputIn, session: Session) -> OutputOut:
+    """Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent)."""
+    if await session.get(Run, run_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    row = await _output(session, run_id, key)
+    if row is None:
+        row = RunOutputRow(run_id=run_id, key=key, **body.model_dump())
+        session.add(row)
+        try:
+            await session.commit()
+        except IntegrityError:  # the same output recorded at the same moment: update the row that won
+            await session.rollback()
+            row = await _output(session, run_id, key)
+            if row is None:
+                raise
+        else:
+            return OutputOut.model_validate(row)
+    for field, value in body.model_dump().items():
+        setattr(row, field, value)
+    row.updated_at = utcnow()
+    await session.commit()
+    return OutputOut.model_validate(row)
+
+
+@router.get("/runs/{run_id}/outputs")
+async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
+    if await session.get(Run, run_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    return (await outputs_by_run(session, [run_id])).get(run_id, [])
+
+
+async def _output(session: AsyncSession, run_id: str, key: str) -> RunOutputRow | None:
+    return await session.scalar(select(RunOutputRow).where(RunOutputRow.run_id == run_id, RunOutputRow.key == key))

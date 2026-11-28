@@ -1,7 +1,7 @@
 """`HumanSteps` state outside a workflow: steering and the status query."""
 
+from fact.sdk.base import FactWorkflow
 from fact.sdk.human import STEER_MAX_CHARS, STEERING_HEADING
-from fact.sdk.workflow import FactWorkflow
 
 
 def test_steering_is_appended_once_then_cleared() -> None:

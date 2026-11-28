@@ -4,6 +4,8 @@ Control activities: bookkeeping a workflow needs around its steps.
 - `record_run_started` and `record_run_finished`: move the run row through the runs API; the start also records the
   worker version the run is pinned to and its home SHA.
 - `record_run_waiting`: mark the run `waiting` while it sleeps without a gate (a usage limit), then `running` again.
+- `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
+  replaces it, so a retry is harmless.
 """
 
 from datetime import UTC, datetime
@@ -11,9 +13,11 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import (
+    RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
+    RecordOutputInput,
     RunFinishedInput,
     RunStartedInput,
     RunWaitingInput,
@@ -58,18 +62,29 @@ class ControlActivities:
             with bind_run(spec.run_id):
                 log.info("run_waiting" if spec.waiting else "run_resumed", reason=spec.reason)
 
+    @activity.defn(name=RECORD_OUTPUT)
+    async def record_output(self, spec: RecordOutputInput) -> None:
+        output = spec.output
+        body = output.model_dump(mode="json", exclude={"key"})
+        await self._send(spec.run_id, "put", f"{self._base}/runs/{spec.run_id}/outputs/{output.key}", body)
+        with bind_run(spec.run_id):
+            log.info("output_recorded", key=output.key, kind=output.kind, state=output.state)
+
     async def _patch_run(self, run_id: str, body: dict[str, Any]) -> None:
-        """PATCH the run; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""
+        await self._send(run_id, "patch", f"{self._base}/runs/{run_id}", body)
+        with bind_run(run_id):
+            log.info("run_recorded", **{k: str(v) for k, v in body.items()})
+
+    async def _send(self, run_id: str, method: str, url: str, body: dict[str, Any]) -> None:
+        """Send `body`; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""
         try:
-            response = await self._http.patch(f"{self._base}/runs/{run_id}", json=body)
+            response = await self._http.request(method, url, json=body)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code < SERVER_ERROR:
                 msg = f"runs API refused the update of run {run_id}: {exc.response.status_code} {exc.response.text}"
                 raise _non_retryable(msg) from exc
             raise
-        with bind_run(run_id):
-            log.info("run_recorded", **{k: str(v) for k, v in body.items()})
 
 
 def _now() -> str:

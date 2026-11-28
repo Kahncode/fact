@@ -11,13 +11,25 @@ class RunStatus(StrEnum):
 
 
 class RunOutcome(StrEnum):
-    PR_OPENED = "pr_opened"  # the run ended with its change set open for review (M1, before the merge stage)
-    NEEDS_HUMAN = "needs_human"  # the run gave up and needs a person, such as an exhausted checks loop
-    MERGED = "merged"
-    CLOSED = "closed"
-    ABANDONED = "abandoned"
+    """How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`)."""
+
+    SUCCEEDED = "succeeded"  # the run did its work: its outputs say what (a change set and its state, ...)
+    NOTHING_TO_DO = "nothing_to_do"  # it succeeded with nothing to do: no output
     FAILED = "failed"
+    NEEDS_HUMAN = "needs_human"  # the run gave up and needs a person, such as an exhausted checks loop
     STOPPED = "stopped"  # a person stopped the run (`fact stop`), or rejected its plan at the `approve_plan` gate
+
+
+class OutputKind(StrEnum):
+    """What a run's step recorded the run produced (`fact.core.types.RunOutput`)."""
+
+    CHANGE_SET = "change_set"  # the run's PRs, one per repository
+
+
+class ChangeSetState(StrEnum):
+    OPEN = "open"  # its PRs are open, for review
+    MERGED = "merged"  # every PR merged
+    CLOSED = "closed"  # every PR merged or closed, at least one closed without merging
 
 
 class RunTrigger(StrEnum):

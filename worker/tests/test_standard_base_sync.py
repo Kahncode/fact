@@ -45,7 +45,7 @@ async def test_a_pr_github_can_merge_never_merges_the_base() -> None:
     fakes = FakeActivities(merges=True)
     result, _ = await run_standard(fakes, "run-sync-none")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert fakes.of(SYNC_BASE) == []
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
@@ -54,7 +54,7 @@ async def test_a_conflicting_pr_merges_the_base_pushes_and_waits_for_ci_again() 
     fakes = FakeActivities(merges=True, ci_conflicts=1, sync_script=["merged"])
     result, _ = await run_standard(fakes, "run-sync-ci-conflict")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert _syncs(fakes) == [(1, False)]
     (sync,) = fakes.of(SYNC_BASE)
     assert [r.full_name for r in sync.repos] == [REPO]
@@ -69,7 +69,7 @@ async def test_conflicts_go_to_an_agent_and_the_checks_run_before_the_push() -> 
     fakes = FakeActivities(merges=True, ci_conflicts=1, sync_script=["conflicted", "up_to_date"])
     result, _ = await run_standard(fakes, "run-sync-ci-resolve")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert _syncs(fakes) == [(1, False), (2, True)]  # the second only checks the agent concluded the merge
     assert _resolves(fakes) == [RESOLVE]
     resolve = next(s for s in fakes.of("agent_step") if s.prompt_name == "resolve_conflicts")
@@ -118,7 +118,7 @@ async def test_an_out_of_date_merge_merges_the_base_and_tries_again() -> None:
     fakes = FakeActivities(merges=True, merge_script=["out_of_date"], sync_script=["merged"])
     result, _ = await run_standard(fakes, "run-sync-out-of-date")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert _syncs(fakes) == [(1, False)]
     assert len(fakes.of(MERGE_CHANGE_SET)) == TWICE
     assert len(fakes.of(OPEN_CHANGE_SET)) == TWICE
@@ -140,7 +140,7 @@ async def test_a_merge_still_out_of_date_after_the_syncs_waits_for_a_person() ->
     fakes = FakeActivities(merge_script=["out_of_date"] * (MAX_BASE_SYNCS + 1))
     result, _ = await run_standard(fakes, "run-sync-give-up")
 
-    assert result.outcome == RunOutcome.MERGED  # the person merged it
+    assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
     assert len(fakes.of(MERGE_CHANGE_SET)) == MAX_BASE_SYNCS + 1
     assert [a for a, _ in _syncs(fakes)] == list(range(1, MAX_BASE_SYNCS + 1))
     assert next(n.kind for n in fakes.of(NOTIFY)) == NotificationKind.PRS_READY

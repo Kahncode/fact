@@ -57,7 +57,7 @@ async def test_limited_session_sleeps_until_the_reset_and_resumes_it() -> None:
         history = await handle.fetch_history()
         after = await handle.query(STATUS, result_type=WorkflowStatus)
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert now >= resume_at  # the run slept on a durable timer until the reset
     first, resumed = _implements(fakes)
     assert (first.attempt, first.resume_session_id) == (1, None)
@@ -94,7 +94,7 @@ async def test_a_limit_pause_does_not_use_up_the_resumes() -> None:
     async with started_standard(fakes, "run-limited-then-retryable") as (_, handle):
         result: RunResult = await handle.result()
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert [(s.attempt, s.resume_session_id) for s in _implements(fakes)] == [(1, None), (2, "s-1"), (3, "s-1")]
 
 
@@ -103,7 +103,7 @@ async def test_limit_without_a_session_starts_the_session_over() -> None:
     async with started_standard(fakes, "run-limited-no-session") as (_, handle):
         result: RunResult = await handle.result()
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     first, again = _implements(fakes)
     assert (again.resume_session_id, again.context) == (None, first.context)
 

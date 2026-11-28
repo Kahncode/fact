@@ -1,7 +1,8 @@
 import pytest
+from fact.sdk import workflow
+from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, Stage, failure_context, stages
 from fact.sdk.failures import ci_failure_context
 from fact.sdk.types import CheckResult, PRRef, StepKind, StepOutcome, StepResult
-from fact.sdk.workflow import CONTEXT_MAX_BYTES, FactWorkflow, Stage, failure_context, stages
 
 
 def test_stages_stores_the_manifest_as_data() -> None:
@@ -69,3 +70,26 @@ def test_ci_failure_context_shows_each_failed_job() -> None:
     for shown in ("test (windows)", "acme/widget#7", "0123456789ab", "https://ci/42", "E assert 1 == 2"):
         assert shown in text
     assert "CI still running" in text
+
+
+class Flow(FactWorkflow):
+    async def steps(self) -> None:
+        return None
+
+
+Defined = workflow("flow")(Flow)
+
+
+def test_the_workflow_decorator_gives_the_class_the_frameworks_run_method() -> None:
+    assert vars(Defined)["__temporal_workflow_definition"].name == "flow"
+    assert Defined.run.__qualname__ == "Flow.run"
+
+
+class OwnRun(FactWorkflow):
+    async def run(self) -> None:
+        return None
+
+
+def test_the_workflow_decorator_refuses_a_run_method_of_the_projects() -> None:
+    with pytest.raises(TypeError, match="the framework owns the run method"):
+        workflow("own_run")(OwnRun)

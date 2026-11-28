@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
 from fact.core.types import RunInput, Task, WorkspaceHandle, WorkspaceSpec
-from fact.sdk.workflow import FactWorkflow
+from fact.sdk.base import FactWorkflow
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
 from httpx import AsyncClient

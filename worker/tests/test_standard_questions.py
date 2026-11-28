@@ -54,7 +54,7 @@ async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread
     )
     result, _ = await run_standard(fakes, "run-ask-continue", issue_run_input())
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     opened = next(r for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened")
     assert QUESTION in opened.detail
     assert "@sofact-dev" in opened.detail
@@ -109,7 +109,7 @@ async def test_fact_gate_wins_over_the_issue() -> None:
         await answer_gate(handle, gate.gate_id, GateDecision.APPROVE, "v2")
         result: RunResult = await handle.result()
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert _sessions(fakes, "answer") == []
     assert len(fakes.of(WAIT_FOR_ANSWER)) == 1
     _, resumed = _sessions(fakes, "implement")

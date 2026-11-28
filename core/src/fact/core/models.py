@@ -1,5 +1,5 @@
 """
-ORM models: projects, repositories, runs, steps, events, notifications, usage windows, the scheduler switch.
+ORM models: projects, repositories, runs, run outputs, steps, events, notifications, usage windows, scheduler switch.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -88,6 +88,24 @@ class Run(Base):
     cost_usd: Mapped[Decimal] = mapped_column(USD, default=Decimal(0))  # sum of the steps' known costs
     cost_unknown_steps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # agent steps, no cost
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class RunOutputRow(Base):
+    """One thing a run produced (`fact.core.types.RunOutput`): one row per run and key, updated as it changes."""
+
+    __tablename__ = "run_outputs"
+    __table_args__ = (UniqueConstraint("run_id", "key", name="uq_run_outputs_run_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
+    key: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(30))
+    state: Mapped[str | None] = mapped_column(String(20))
+    pushed: Mapped[bool] = mapped_column(Boolean, default=True)
+    url: Mapped[str | None] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
 class Step(Base):

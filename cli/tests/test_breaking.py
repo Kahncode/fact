@@ -242,7 +242,7 @@ def test_a_run_that_ended_otherwise_while_stopping_is_not_started_again(
     project_settings: Settings, workers: Generations, remote: MigratingRemote
 ) -> None:
     api = FakeApi()
-    api.ended = {"r1": RunOutcome.MERGED}
+    api.ended = {"r1": RunOutcome.SUCCEEDED}
     factory = _factory(project_settings, workers, remote, api)
     factory.tick()
     api.finish()

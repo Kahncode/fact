@@ -18,7 +18,7 @@ RUN = {
     "task_key": "task:M1-02",
     "workflow_type": "standard",
     "status": "finished",
-    "outcome": "pr_opened",
+    "outcome": "succeeded",
     "complexity": "standard",
     "worker_version": None,
     "home_sha": None,
@@ -34,6 +34,7 @@ RUN = {
     "cost_usd": "1.234",
     "cost_unknown_steps": 0,
     "human_touches": 0,
+    "outputs": [{"key": "change_set", "kind": "change_set", "state": "open", "url": "https://github.com/o/r/pull/3"}],
 }
 STEP = {
     "id": "s1",
@@ -128,8 +129,9 @@ def test_runs_lists_with_filters(settings: Settings, monkeypatch: pytest.MonkeyP
     assert seen[0].params["project"] == "fact"  # the filters reach the API
     assert seen[0].params["status"] == "finished"
     lines = result.output.splitlines()
-    assert lines[0].split() == ["WORKFLOW", "STATUS", "OUTCOME", "COST", "CREATED", "RUN"]
-    assert lines[1].split() == ["run-task-M1-02-1", "finished", "pr_opened", "$1.23", "2026-01-01T00:00:00", "abc123"]
+    assert lines[0].split() == ["WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "COST", "CREATED", "RUN"]
+    row = ["run-task-M1-02-1", "finished", "succeeded", "change_set", "open", "$1.23", "2026-01-01T00:00:00", "abc123"]
+    assert lines[1].split() == row
 
 
 def test_runs_empty(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -153,7 +155,8 @@ def test_status_by_workflow_id(settings: Settings, monkeypatch: pytest.MonkeyPat
     result = CliRunner().invoke(app, ["status", "run-task-M1-02-1"])
 
     assert result.exit_code == 0, result.output
-    assert "outcome: pr_opened" in result.output
+    assert "outcome: succeeded" in result.output
+    assert "Output:   change_set open https://github.com/o/r/pull/3" in result.output
     assert "Duration: 2m05s" in result.output
     assert "$1.23" in result.output
     assert "cache read 60" in result.output

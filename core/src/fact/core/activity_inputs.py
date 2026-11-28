@@ -17,6 +17,7 @@ from fact.core.types import (
     RepoCheckout,
     RouteOverride,
     RoutingConfig,
+    RunOutput,
     Task,
     WorkspaceHandle,
 )
@@ -34,6 +35,7 @@ TaskEvent = Literal[
     "stopped",
     "needs_human",
     "pr_opened",
+    "nothing_to_do",
 ]
 # how `merge_change_set` ended: `out_of_date` when GitHub refused because the branch conflicts with or is behind its
 # base (`mergeable_state` `dirty` or `behind`), which a merge of the base fixes; `refused` for anything else
@@ -159,6 +161,13 @@ class RunStartedInput(_Input):
 class RunFinishedInput(_Input):
     run_id: str
     outcome: RunOutcome
+
+
+class RecordOutputInput(_Input):
+    """A step recorded what the run produced, or how it changed: stored by `run_id` and `output.key`."""
+
+    run_id: str
+    output: RunOutput
 
 
 class RunWaitingInput(_Input):

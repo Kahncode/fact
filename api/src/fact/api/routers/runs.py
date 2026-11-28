@@ -1,6 +1,7 @@
 from typing import Annotated, Any
 
 from fact.api.deps import get_session
+from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_schemas import (
     EventIn,
     EventsAccepted,
@@ -106,7 +107,9 @@ async def list_runs(
         query = query.where(Run.task_key == task_key)
     if workflow_id is not None:
         query = query.where(Run.workflow_id == workflow_id)
-    return [RunOut.model_validate(r) for r in (await session.scalars(query)).all()]
+    found = (await session.scalars(query)).all()
+    outputs = await outputs_by_run(session, [r.id for r in found])
+    return [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
 
 
 @router.get("/runs/{run_id}")
@@ -114,7 +117,9 @@ async def get_run(run_id: str, session: Session) -> RunDetail:
     run = await _run_or_404(session, run_id)
     order = (Step.queued_at, Step.started_at, Step.stage_id, Step.attempt)
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
-    return RunDetail(**RunOut.model_validate(run).model_dump(), steps=[StepOut.model_validate(s) for s in steps])
+    outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
+    out = RunOut.model_validate(run).model_copy(update={"outputs": outputs})
+    return RunDetail(**out.model_dump(), steps=[StepOut.model_validate(s) for s in steps])
 
 
 @router.post("/runs/{run_id}/steps", status_code=status.HTTP_201_CREATED)

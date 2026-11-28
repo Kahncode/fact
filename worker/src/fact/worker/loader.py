@@ -33,7 +33,7 @@ from fact.core.project_config import (
     load_project_config,
 )
 from fact.core.settings import REPO_ROOT
-from fact.sdk.workflow import FactWorkflow
+from fact.sdk.base import FactWorkflow
 from fact.worker.git_push import run_git
 from fact.worker.runners.workspace_files import make_writable_and_retry
 from fact.worker.sandboxes import SandboxError, build_sandboxes
@@ -180,7 +180,7 @@ def _import(name: str, file: Path) -> ModuleType:
 
 
 def _workflow_classes(module: ModuleType) -> list[type[FactWorkflow]]:
-    """`FactWorkflow` subclasses defined in `module` and decorated with `@workflow.defn` themselves."""
+    """`FactWorkflow` subclasses defined in `module` and decorated themselves (`@fact.sdk.workflow`, or `@workflow.defn`)."""
     return [
         cls
         for _, cls in inspect.getmembers(module, inspect.isclass)

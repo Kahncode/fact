@@ -17,7 +17,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 SYNC_STAGE = "sync_base"
 RESOLVE_STAGE = "resolve_conflicts"

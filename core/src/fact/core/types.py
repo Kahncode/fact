@@ -7,7 +7,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 
 from typing import Any, Literal, get_args
 
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StepOutcome
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -182,15 +182,48 @@ class RunInput(_Model):
     review_spec_ambiguous: bool = True  # the project's `classify.review_spec_ambiguous`
 
 
+class RunOutput(_Model):
+    """
+    One thing a run produced, recorded by the step that made it.
+
+    Unique by `key` within the run, recorded again when it changes (a change set's `state`). `pushed` says its work is
+    off the workspace (pushed, published), so the workspace may go.
+    """
+
+    kind: OutputKind
+    key: str = Field(max_length=100)  # such as `change_set`
+    state: str | None = Field(default=None, max_length=20)  # such as a change set's `ChangeSetState`
+    pushed: bool = True
+    url: str | None = None  # where a person sees it, such as the first PR
+    data: dict[str, Any] = Field(default_factory=dict)  # by kind: a change set's `prs`
+
+    def change_set_prs(self) -> list[PRRef]:
+        return [PRRef.model_validate(pr) for pr in self.data.get("prs", [])]
+
+
+CHANGE_SET_KEY = "change_set"
+
+
+def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
+    """Return the run's change set as an output: its PRs, at their latest pushed head, and its state."""
+    return RunOutput(
+        kind=OutputKind.CHANGE_SET,
+        key=CHANGE_SET_KEY,
+        state=state,
+        url=prs[0].url if prs else None,
+        data={"prs": [pr.model_dump() for pr in prs]},
+    )
+
+
 class RunResult(_Model):
+    """How a run ended: a generic outcome, the outputs its steps recorded, and a summary (cut to fit a payload)."""
+
     outcome: RunOutcome
-    prs: list[PRRef] = Field(default_factory=list)
+    prs: list[PRRef] = Field(default_factory=list)  # the change set's PRs, if it has one
     summary: str = Field(default="")
+    outputs: list[RunOutput] = Field(default_factory=list)
 
     @field_validator("summary")
     @classmethod
     def _summary_fits(cls, v: str) -> str:
-        if len(v.encode("utf-8")) > SUMMARY_MAX_BYTES:
-            msg = f"summary is over {SUMMARY_MAX_BYTES} bytes; cut it with limit_text"
-            raise ValueError(msg)
-        return v
+        return limit_text(v, SUMMARY_MAX_BYTES)

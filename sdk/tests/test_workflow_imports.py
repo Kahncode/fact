@@ -40,7 +40,7 @@ def test_forbidden_imports_catches_worker_api_and_cli() -> None:
     source = """
 from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
     from fact.core.enums import WorkflowStatus
     from fact.worker.loader import load
     import fact.api.app

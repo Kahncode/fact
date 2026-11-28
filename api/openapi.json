@@ -366,6 +366,125 @@
         "title": "OpenGate",
         "type": "object"
       },
+      "OutputIn": {
+        "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OutputKind"
+          },
+          "pushed": {
+            "default": true,
+            "title": "Pushed",
+            "type": "boolean"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "OutputIn",
+        "type": "object"
+      },
+      "OutputKind": {
+        "description": "What a run's step recorded the run produced (`fact.core.types.RunOutput`).",
+        "enum": [
+          "change_set"
+        ],
+        "title": "OutputKind",
+        "type": "string"
+      },
+      "OutputOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "pushed": {
+            "title": "Pushed",
+            "type": "boolean"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "state",
+          "pushed",
+          "url",
+          "data",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OutputOut",
+        "type": "object"
+      },
       "PlannedTask": {
         "properties": {
           "detail": {
@@ -738,6 +857,13 @@
             ],
             "title": "Outcome"
           },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/OutputOut"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
           "project_id": {
             "title": "Project Id",
             "type": "integer"
@@ -914,6 +1040,13 @@
             ],
             "title": "Outcome"
           },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/OutputOut"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
           "project_id": {
             "title": "Project Id",
             "type": "integer"
@@ -999,13 +1132,12 @@
         "type": "object"
       },
       "RunOutcome": {
+        "description": "How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`).",
         "enum": [
-          "pr_opened",
-          "needs_human",
-          "merged",
-          "closed",
-          "abandoned",
+          "succeeded",
+          "nothing_to_do",
           "failed",
+          "needs_human",
           "stopped"
         ],
         "title": "RunOutcome",
@@ -2794,6 +2926,109 @@
           }
         },
         "summary": "Steer"
+      }
+    },
+    "/api/v1/runs/{run_id}/outputs": {
+      "get": {
+        "operationId": "list_outputs_api_v1_runs__run_id__outputs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OutputOut"
+                  },
+                  "title": "Response List Outputs Api V1 Runs  Run Id  Outputs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Outputs"
+      }
+    },
+    "/api/v1/runs/{run_id}/outputs/{key}": {
+      "put": {
+        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).",
+        "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutputIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Output"
       }
     },
     "/api/v1/runs/{run_id}/status": {

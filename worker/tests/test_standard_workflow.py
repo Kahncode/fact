@@ -29,6 +29,7 @@ from standard_harness import (
     STANDARD,
     FakeActivities,
     agent_sessions,
+    change_set_states,
     checks,
     finished,
     run_standard,
@@ -44,8 +45,11 @@ async def test_green_path() -> None:
     fakes = FakeActivities()
     result, history = await run_standard(fakes, "run-green")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert result.prs == [PR]
+    (change_set,) = result.outputs  # opened, then merged by fact
+    assert (change_set.kind, change_set.state, change_set.change_set_prs()) == ("change_set", "merged", [PR])
+    assert change_set_states(fakes) == ["open", "merged"]
     order = [n for n, _ in fakes.calls]
     assert order[0] == RECORD_RUN_STARTED
     assert order.index(PREPARE_WORKSPACE) < order.index(AGENT_STEP)
@@ -88,7 +92,7 @@ async def test_green_path() -> None:
     (ci_spec,) = fakes.of(WAIT_FOR_CI)
     assert (ci_spec.stage_id, ci_spec.attempt, ci_spec.pr) == ("wait_for_ci", 1, PR)
     assert [(c.run_id, c.prs) for c in fakes.of(POST_COST_COMMENT)] == [("run-1", [PR])]
-    assert finished(fakes) == RunOutcome.MERGED
+    assert finished(fakes) == RunOutcome.SUCCEEDED
 
     # Replay through JSON: the code is deterministic and the history serializes with our converter.
     replayed = WorkflowHistory.from_json("run-green", history.to_json())
@@ -100,7 +104,7 @@ async def test_two_failures_then_green() -> None:
     fakes = FakeActivities(test_failures=2)
     result, _ = await run_standard(fakes, "run-two-failures")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     assert agent_sessions(fakes) == [
         ("implement", 1, "implement"),
         ("implement", 2, "fix_checks"),
@@ -137,7 +141,7 @@ async def test_pr_goes_on_the_branch_the_workspace_checked_out() -> None:
     fakes = FakeActivities(checked_out=f"{BRANCH}-2")
     result, _ = await run_standard(fakes, "run-branch-taken")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
     assert pr_spec.branch == f"{BRANCH}-2"
 
@@ -177,7 +181,7 @@ async def test_retryable_block_resumes_the_session_once() -> None:
     fakes = FakeActivities(implement_script=[RETRYABLE])
     result, _ = await run_standard(fakes, "run-retryable")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     first, second, _review, _learn, _classify = fakes.of(AGENT_STEP)
     assert (first.attempt, first.resume_session_id) == (1, None)
     assert (second.stage_id, second.attempt, second.prompt_name) == ("implement", 2, "implement")
@@ -203,7 +207,7 @@ async def test_failed_error_resumes_the_session_once() -> None:
     fakes = FakeActivities(implement_script=[NO_ANSWER])
     result, _ = await run_standard(fakes, "run-no-answer")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     _, again, _review, _learn, _classify = fakes.of(AGENT_STEP)
     assert (again.attempt, again.resume_session_id) == (2, "s-1")
     assert "structured final answer" in again.context
@@ -213,7 +217,7 @@ async def test_interrupted_worker_resumes_the_session() -> None:
     fakes = FakeActivities(implement_script=[INTERRUPTED])
     result, _ = await run_standard(fakes, "run-interrupted")
 
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
     _, resumed, _review, _learn, _classify = fakes.of(AGENT_STEP)
     assert (resumed.attempt, resumed.resume_session_id) == (2, "s-1")
     assert "worker" in resumed.context
@@ -232,7 +236,7 @@ async def test_interrupted_twice_fails_the_run() -> None:
 async def test_best_effort_activity_failure_does_not_fail_the_run(broken: str) -> None:
     fakes = FakeActivities(broken=broken)
     result, _ = await run_standard(fakes, "run-best-effort")
-    assert result.outcome == RunOutcome.MERGED
+    assert result.outcome == RunOutcome.SUCCEEDED
 
 
 async def test_failing_activity_fails_the_run_and_records_it() -> None:

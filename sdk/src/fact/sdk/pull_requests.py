@@ -3,7 +3,8 @@ The steps of `FactWorkflow` that act on its PRs: open and push, comment the cost
 
 `PullRequestSteps` is a mixin of `FactWorkflow` only: it uses the workflow's `input`, `handle`, `check_results`,
 `next_attempt`, `note_outcome`, `agent`, `report_task`, `_activity`, `_record`, and the `pr_title`, `pr_summary`,
-`assumptions`, `spec_ambiguous`, `prs`, `pushed_at` and `_change_set` its `__init__` sets. Waiting for review is in
+`assumptions`, `spec_ambiguous`, `prs`, `pushed_at` and `_change_set` its `__init__` sets. Every push records the
+change set as the run's output (`record_output`), `open`; a merge of all its PRs records it `merged`. Waiting for review is in
 `fact.sdk.review_wait`.
 """
 
@@ -28,8 +29,8 @@ with workflow.unsafe.imports_passed_through():
         PostCostCommentInput,
         WaitForCIInput,
     )
-    from fact.core.enums import StepOutcome
-    from fact.core.types import PRRef, StepResult
+    from fact.core.enums import ChangeSetState, StepOutcome
+    from fact.core.types import PRRef, StepResult, change_set_output
     from fact.sdk.change_set import (
         assumptions_output,
         change_set_input,
@@ -41,7 +42,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.failures import ci_failure_context
 
 if TYPE_CHECKING:
-    from fact.sdk.workflow import FactWorkflow
+    from fact.sdk.base import FactWorkflow
 
 PUSH_STAGE = "push"
 OPEN_PR_STAGE = "open_pr"
@@ -119,7 +120,12 @@ class PullRequestSteps:
         self.prs = await self._activity(OPEN_CHANGE_SET, spec, list[PRRef])
         self.pushed_at = workflow.now()
         self.note_outcome(OPEN_PR_STAGE, spec.attempt, StepOutcome.PASSED)
+        await self.record_change_set(ChangeSetState.OPEN)
         return self.prs
+
+    async def record_change_set(self: FactWorkflow, state: ChangeSetState) -> None:
+        """Record the change set as the run's output: its PRs at their latest pushed head, and `state`."""
+        await self.record_output(change_set_output(list(self.prs), state))
 
     async def post_cost_comment(self: FactWorkflow, prs: Sequence[PRRef]) -> None:
         """Comment the run's time and cost per step and per model on each PR, or update it; best effort."""
@@ -197,4 +203,6 @@ class PullRequestSteps:
         spec = MergeChangeSetInput(run_id=self.input.run_id, prs=list(prs), method=method)
         merged: MergeResult = await self._activity(MERGE_CHANGE_SET, spec, str)  # type: ignore[assignment]
         self.merged_by_fact = self.merged_by_fact or merged == "merged"
+        if merged == "merged" and {(pr.repo, pr.number) for pr in self.prs} <= {(pr.repo, pr.number) for pr in prs}:
+            await self.record_change_set(ChangeSetState.MERGED)
         return merged

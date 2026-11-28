@@ -45,7 +45,7 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
         case "merged":
             await source.close(key)
             await source.set_labels(key, add=[], remove=[RUNNING, NEEDS_HUMAN])
-        case "stopped" | "needs_human" | "pr_opened" | "closed":
+        case "stopped" | "needs_human" | "pr_opened" | "closed" | "nothing_to_do":
             reason = f": {spec.detail}" if spec.detail else ""
             ended = f"Run {_run_link(spec)} ended {spec.event}{reason}."
             await hold(source, key, f"{ended}\n\n{held_text(key, HELD_ENDS[spec.event])}")
