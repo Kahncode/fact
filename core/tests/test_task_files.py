@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.settings import REPO_ROOT
-from fact.core.tasks import FileTaskSource
+from fact.core.tasks import FileTaskSource, TaskState
 
 TEMPLATE = """---
 id: {id}
@@ -182,3 +182,20 @@ async def test_is_closed(tmp_path: Path) -> None:
     assert await src.is_closed("task:M1-01") is True
     assert await src.is_closed("task:M1-02") is False
     assert await src.is_closed("task:M1-03") is True  # its file is gone
+
+
+async def test_list_open_gives_each_open_task_its_state(tmp_path: Path) -> None:
+    _task(tmp_path, "M1-01", status="done")
+    _task(tmp_path, "M1-02", status="ready", deps="M1-01")
+    _task(tmp_path, "M1-03", status="ready", deps="M1-04")
+    _task(tmp_path, "M1-04")
+    _task(tmp_path, "M1-05", status="ready")
+
+    views = await FileTaskSource(tmp_path).list_open(running={"task:M1-05"})
+
+    assert [(v.task.id, v.state, v.blocked_by) for v in views] == [
+        ("M1-02", TaskState.ready, ()),
+        ("M1-03", TaskState.blocked, ("task:M1-04",)),
+        ("M1-04", TaskState.planned, ()),
+        ("M1-05", TaskState.running, ()),
+    ]

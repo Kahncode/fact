@@ -1,0 +1,172 @@
+"""
+The Tasks page over HTTP: a project's open tasks, one task's detail, and Mark ready (`11-ui-and-notifications.md`).
+
+Every request reads the project's task source (`fact.core.tasks.TaskSource.list_open` and `view`), never the task
+mirror, so a row shows the tracker as it is now; a task is `running` while fact has a run of it queued, running or
+waiting. Mark ready adds `fact:ready` (dropping `fact:planned`) through the task source, then hydrates the issue into the mirror (best effort), as
+every write-back does. Keys go in the path with their `#` sent as `%23`.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from typing import Annotated
+
+from fact.api.deps import get_session
+from fact.api.routers.run_outputs import outputs_by_run
+from fact.api.routers.tasks import refresh_mirror
+from fact.api.run_schemas import RunOut
+from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.task_ref import TaskReadError, project_tasks
+from fact.api.task_schemas import TaskDetail, TaskOut
+from fact.core.logging import get_logger
+from fact.core.models import Project, Run
+from fact.core.project_config import ConfigError
+from fact.core.settings import Settings
+from fact.core.tasks import TaskSource, TaskState, TaskView, is_issue, parse_key
+from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.views import is_running, open_state
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = get_logger(__name__)
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+@asynccontextmanager
+async def _source(settings: Settings, project: str) -> AsyncIterator[TaskSource]:
+    """Open the project's task source; its failures become HTTP errors (404, 422, 502)."""
+    ref = next((r for r in settings.projects if r.name == project), None)
+    if ref is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    try:
+        async with project_tasks(settings, ref) as tasks:
+            if tasks is None:
+                detail = f"Project {project} has no local path in fact.yaml: its tasks cannot be read"
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+            yield tasks.source
+    except ConfigError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except TaskReadError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+
+
+async def _running(session: AsyncSession, project: str) -> set[str]:
+    """Keys of the project's tasks with a run queued, running or waiting."""
+    query = (
+        select(Run.task_key)
+        .join(Project, Project.id == Run.project_id)
+        .where(Project.name == project, Run.status.in_(ACTIVE_STATUSES))
+    )
+    return set((await session.scalars(query)).all())
+
+
+def _check_key(key: str) -> None:
+    try:
+        parse_key(key)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+async def _read(source: TaskSource, project: str, key: str, running: set[str]) -> TaskView:
+    view = await source.view(key, running)
+    if view is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Task {key} not found in project {project}")
+    return view
+
+
+async def _view(request: Request, session: AsyncSession, project: str, key: str) -> TaskView:
+    _check_key(key)
+    running = await _running(session, project)
+    async with _source(request.app.state.settings, project) as source:
+        return await _read(source, project, key, running)
+
+
+def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
+    """Return the view once `fact:ready` replaced `fact:planned`, without reading the task's graph again."""
+    gone = {PLANNED_LABEL.lower(), READY_LABEL.lower()}
+    labels = (*(n for n in view.labels if n.lower() not in gone), READY_LABEL)
+    state = open_state(
+        closed=False,
+        needs_human=view.task.needs_human,
+        running=is_running(view.task.key, running),
+        ready=True,
+        blocked_by=view.blocked_by,
+    )
+    return replace(view, labels=labels, state=state)
+
+
+class TaskFilter(BaseModel):
+    """The Tasks page's filters; each one given narrows the list."""
+
+    state: TaskState | None = None
+    type: str | None = None  # the work type: `feature`, `bug`, ...
+    text: str | None = Field(None, description="Case-insensitive, in the key or the title")
+
+    def matches(self, task: TaskOut) -> bool:
+        if self.state is not None and task.state != self.state:
+            return False
+        if self.type is not None and task.type != self.type.lower():
+            return False
+        return not self.text or self.text.lower() in f"{task.key}\n{task.title}".lower()
+
+
+@router.get("/projects/{project}/tasks")
+async def list_tasks(
+    project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
+) -> list[TaskOut]:
+    """List the project's open tasks with their state, as the task source has them now."""
+    running = await _running(session, project)
+    async with _source(request.app.state.settings, project) as source:
+        views = await source.list_open(running)
+    return [t for t in (TaskOut.of(v) for v in views) if filters.matches(t)]
+
+
+@router.get("/projects/{project}/tasks/{key:path}")
+async def get_task(project: str, key: str, request: Request, session: Session) -> TaskDetail:
+    """Show one task: its body, acceptance criteria, relations, tracker URL and every run of it, newest first."""
+    view = await _view(request, session, project, key)
+    query = (
+        select(Run)
+        .join(Project, Project.id == Run.project_id)
+        .where(Project.name == project, Run.task_key == view.task.key)
+        .order_by(Run.created_at.desc(), Run.id)
+    )
+    found = (await session.scalars(query)).all()
+    outputs = await outputs_by_run(session, [r.id for r in found])
+    runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
+    out = TaskOut.of(view).model_dump()
+    return TaskDetail(**out, body=view.task.body, acceptance_criteria=view.task.acceptance_criteria, runs=runs)
+
+
+@router.post("/projects/{project}/tasks/{key:path}/ready")
+async def mark_ready(
+    project: str, key: str, request: Request, session: Session, background: BackgroundTasks
+) -> TaskOut:
+    """
+    Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
+
+    A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
+    """
+    _check_key(key)
+    running = await _running(session, project)
+    async with _source(request.app.state.settings, project) as source:
+        view = await _read(source, project, key, running)
+        if not is_issue(view.task.key):
+            detail = f"{view.task.key} is a file task: set its status to ready in its file"
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+        if view.state == TaskState.closed:
+            detail = f"{view.task.key} is closed: reopen it in the tracker first"
+            raise HTTPException(status.HTTP_409_CONFLICT, detail)
+        await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
+    try:
+        await refresh_mirror(request, session, background, view.task.key)
+    except (HTTPException, IntegrityError) as exc:  # the next sync pass mirrors it
+        log.warning("task_ready_mirror_failed", task_key=view.task.key, error=str(exc))
+    return TaskOut.of(_marked_ready(view, running))

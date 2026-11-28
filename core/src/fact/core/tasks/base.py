@@ -7,11 +7,13 @@ does not care whether a task is a file or an issue. Keys carry their source: `ta
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
 
+from fact.core.tasks.views import TaskView
 from fact.core.types import PRRef, Task
 
 if TYPE_CHECKING:
@@ -123,6 +125,18 @@ class TaskSource(Protocol):
 
     async def deps_done(self, task: Task) -> bool:
         """Whether every task in `task.depends_on` is done."""
+        ...
+
+    async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
+        """
+        Return every open task with its state (`fact.core.tasks.views.open_state`).
+
+        `running` holds the keys of the tasks fact has a run of in progress (queued, running or waiting).
+        """
+        ...
+
+    async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
+        """Return task `key` as `list_open` shows it, open or closed; None when the source has no such task."""
         ...
 
     async def is_closed(self, key: str) -> bool:
