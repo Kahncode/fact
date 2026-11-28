@@ -35,6 +35,16 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
         "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
     ],
+    ("/api/v1/projects/{project}/tasks", "GET"): [
+        "test_project_tasks.test_each_open_task_gets_its_state",
+        "test_project_tasks.test_filters_narrow_the_list",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}", "GET"): [
+        "test_project_tasks.test_task_detail_has_its_runs_and_tracker_url"
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
+        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+    ],
     ("/api/v1/scheduler/run-next", "POST"): [
         "test_start_next.test_off_starts_nothing_and_run_next_starts_exactly_one",
         "test_scheduler_switch.test_prod_has_no_switch_but_run_next",

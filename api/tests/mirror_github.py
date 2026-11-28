@@ -1,7 +1,7 @@
 """
 A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
-The listing takes `since`, pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
+The listing takes `since` (or `state=open`, the Tasks page's), pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
 sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
 labels, comments and closing.
 
@@ -66,17 +66,21 @@ class MirrorGitHub:
             "labels": [{"name": name} for name in f.labels],
             "updated_at": (_START + timedelta(minutes=f.updated)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "repository_url": f"https://gh.test/repos/{REPO}",
+            "html_url": f"https://github.test/{REPO}/issues/{n}",
         }
 
     def _listing(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
-        assert params["state"] == "all"
-        assert (params["sort"], params["direction"]) == ("updated", "asc")
+        if params["state"] == "open":  # the Tasks page's listing: open issues in GitHub's default order
+            found = [self._rest(n, f) for n, f in sorted(self.issues.items(), reverse=True) if f.state == "open"]
+        else:
+            assert params["state"] == "all"
+            assert (params["sort"], params["direction"]) == ("updated", "asc")
+            found = sorted(
+                (self._rest(n, f) for n, f in self.issues.items()),
+                key=lambda i: (i["updated_at"], i["number"]),
+            )
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
-        found = sorted(
-            (self._rest(n, f) for n, f in self.issues.items()),
-            key=lambda i: (i["updated_at"], i["number"]),
-        )
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
         page = int(params.get("page", "1"))
         items = found[(page - 1) * self.page_size : page * self.page_size]

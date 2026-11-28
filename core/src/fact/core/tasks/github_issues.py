@@ -1,8 +1,9 @@
 """
 GitHub Issues task source: open issues labelled `fact:ready` in one repository are tasks (`gh:owner/repo#12`).
 
-Write-backs (labels, comments, the context section between markers in the body, closing) are in `github_writes`; the
-issue's fields (type, complexity, priority, acceptance criteria, `Depends on` lines) are read in `github_fields`.
+Write-backs (labels, comments, the context section between markers in the body, closing) are in `github_writes`, the
+Tasks page's listing and views in `github_views`; the issue's fields (type, complexity, priority, acceptance criteria,
+`Depends on` lines) are read in `github_fields`.
 
 - Dependencies come from GitHub's blocked-by links, from `Depends on #n` lines in the body and from the issue's open
   sub-issues. A blocked-by or `Depends on` dependency is done when its issue is closed as completed; a sub-issue
@@ -42,6 +43,7 @@ from fact.core.tasks.github_fields import (
     task_type,
     unique_keys,
 )
+from fact.core.tasks.github_views import GitHubIssueViews
 from fact.core.tasks.github_writes import GitHubIssueWrites
 from fact.core.types import Task
 
@@ -53,7 +55,7 @@ PER_PAGE = 100
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
 
 
-class GitHubIssuesSource(GitHubIssueWrites):
+class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews):
     """
     Issues of `repo` ("owner/repo") read and written with the App's installation token. Implements `TaskSource`.
 
@@ -68,6 +70,7 @@ class GitHubIssuesSource(GitHubIssueWrites):
         self._issues: dict[str, dict[str, Any]] = {}  # lower-cased key -> issue, as fetched
         self._parents: dict[str, str | None] = {}  # lower-cased key -> its parent's key; None: a top-level issue
         self._blockers: dict[str, list[str]] = {}  # lower-cased key -> keys of its blocked-by issues
+        self._sub_issues: dict[str, list[str]] = {}  # lower-cased key -> keys of its open sub-issues, as last read
 
     @asynccontextmanager
     async def _client(self, repo: str) -> AsyncIterator[httpx.AsyncClient]:
@@ -169,11 +172,12 @@ class GitHubIssuesSource(GitHubIssueWrites):
 
     async def _open_sub_issues(self, client: httpx.AsyncClient, issue: dict[str, Any]) -> list[str]:
         """Keys of the issue's open sub-issues; each one's parent is known from here on, without asking GitHub."""
+        own = issue_key(issue, self.repo)
         summary = issue.get("sub_issues_summary")
         if isinstance(summary, dict) and not summary.get("total"):
+            self._sub_issues[own.lower()] = []
             return []  # GitHub says it has none: skip the request
         owner, name = split_full_name(self.repo)
-        own = issue_key(issue, self.repo)
         url = f"/repos/{owner}/{name}/issues/{issue['number']}/sub_issues?per_page={PER_PAGE}"
         keys = []
         for sub in await self._pages(client, url):
@@ -181,6 +185,7 @@ class GitHubIssuesSource(GitHubIssueWrites):
             self._parents[key.lower()] = own
             if sub.get("state") == "open":
                 keys.append(key)
+        self._sub_issues[own.lower()] = keys
         return keys
 
     async def _task(self, client: httpx.AsyncClient, issue: dict[str, Any]) -> Task:
