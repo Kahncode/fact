@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StepKind, StepOutcome, StepStatus
+from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StartedBy, StepKind, StepOutcome, StepStatus
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -26,6 +26,7 @@ class RunCreate(BaseModel):
     worker_version: str | None = None
     home_sha: str | None = None
     trigger: RunTrigger = RunTrigger.MANUAL
+    started_by: StartedBy = StartedBy.PERSON
 
 
 class RunUpdate(BaseModel):
@@ -136,6 +137,7 @@ class RunOut(BaseModel):
     outcome: str | None
     complexity: str | None
     trigger: str
+    started_by: str  # `person` or `scheduler`
     worker_version: str | None
     home_sha: str | None
     fact_version: str | None  # the fact version of the worker that ran it

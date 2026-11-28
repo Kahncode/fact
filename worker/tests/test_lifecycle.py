@@ -10,8 +10,8 @@ from fact.core.activity_contract import (
     REPORT_STATUS,
     TEARDOWN_WORKSPACE,
 )
-from fact.core.enums import NotificationKind, RunOutcome
-from fact.core.types import RunResult
+from fact.core.enums import NotificationKind, NotificationSeverity, RunOutcome, StartedBy
+from fact.core.types import RunInput, RunResult
 from lifecycle_workflows import Idle, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, finished, workers
@@ -21,12 +21,12 @@ from temporalio.client import WorkflowFailureError
 from temporalio.exceptions import ApplicationError
 
 
-async def _run(fakes: FakeActivities, workflow_cls: type, workflow_id: str) -> RunResult:
+async def _run(fakes: FakeActivities, workflow_cls: type, workflow_id: str, run: RunInput | None = None) -> RunResult:
     env = await time_skipping_env()
     async with workers(env.client, fakes, workflow_cls):
         fakes.client = env.client
         return await env.client.execute_workflow(
-            workflow_cls.run, run_input(), id=workflow_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            workflow_cls.run, run or run_input(), id=workflow_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
 
 
@@ -48,16 +48,19 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "prs_opened"]  # the scheduler retries it
 
 
-async def test_a_run_that_produced_nothing_ends_nothing_to_do() -> None:
+async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -> None:
     fakes = FakeActivities()
+    scheduled = run_input().model_copy(update={"started_by": StartedBy.SCHEDULER})
 
-    result = await _run(fakes, Idle, "run-idle")
+    result = await _run(fakes, Idle, "run-idle", scheduled)
 
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
     assert finished(fakes) == RunOutcome.NOTHING_TO_DO
     assert fakes.of(RECORD_OUTPUT) == []
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "nothing_to_do"]
+    ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run
+    assert (ended.kind, ended.severity) == (NotificationKind.RUN_FINISHED, NotificationSeverity.WARNING)
 
 
 async def test_two_gates_at_the_same_stage_get_their_own_ids() -> None:

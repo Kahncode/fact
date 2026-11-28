@@ -18,7 +18,7 @@ from fact.api.scheduler import run_ended
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import temporal_client
 from fact.core.activity_contract import ReportStatusInput
-from fact.core.enums import NotificationKind, RunOutcome, RunStatus
+from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, RunOutcome, RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
     NOTE_MAX_CHARS,
@@ -208,7 +208,9 @@ async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
     session.add(
         Notification(
             run_id=run.id,
+            project_id=run.project_id,
             kind=NotificationKind.TASK_HELD,
+            severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
             title=held_title(run.task_key, reason)[:300],
             body=held_text(run.task_key, reason),
             link=link,

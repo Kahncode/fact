@@ -474,6 +474,17 @@
             ],
             "title": "Link"
           },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -484,6 +495,16 @@
               }
             ],
             "title": "Run Id"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationSeverity"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "maxLength": 300,
@@ -508,7 +529,8 @@
           "run_finished",
           "task_held",
           "step_notice",
-          "error"
+          "error",
+          "usage_wait"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -547,6 +569,17 @@
             ],
             "title": "Link"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "read_at": {
             "anyOf": [
               {
@@ -570,6 +603,10 @@
             ],
             "title": "Run Id"
           },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -578,7 +615,9 @@
         "required": [
           "id",
           "run_id",
+          "project_id",
           "kind",
+          "severity",
           "title",
           "body",
           "link",
@@ -588,6 +627,15 @@
         ],
         "title": "NotificationOut",
         "type": "object"
+      },
+      "NotificationSeverity": {
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ],
+        "title": "NotificationSeverity",
+        "type": "string"
       },
       "OpenGate": {
         "properties": {
@@ -1061,6 +1109,10 @@
             "title": "Project",
             "type": "string"
           },
+          "started_by": {
+            "$ref": "#/components/schemas/StartedBy",
+            "default": "person"
+          },
           "task_key": {
             "title": "Task Key",
             "type": "string"
@@ -1241,6 +1293,10 @@
             ],
             "title": "Started At"
           },
+          "started_by": {
+            "title": "Started By",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1298,6 +1354,7 @@
           "outcome",
           "complexity",
           "trigger",
+          "started_by",
           "worker_version",
           "home_sha",
           "fact_version",
@@ -1448,6 +1505,10 @@
             ],
             "title": "Started At"
           },
+          "started_by": {
+            "title": "Started By",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1498,6 +1559,7 @@
           "outcome",
           "complexity",
           "trigger",
+          "started_by",
           "worker_version",
           "home_sha",
           "fact_version",
@@ -1832,6 +1894,15 @@
         ],
         "title": "StageOutcome",
         "type": "object"
+      },
+      "StartedBy": {
+        "description": "Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`).",
+        "enum": [
+          "person",
+          "scheduler"
+        ],
+        "title": "StartedBy",
+        "type": "string"
       },
       "StepCreate": {
         "properties": {

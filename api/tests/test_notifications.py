@@ -1,4 +1,4 @@
-"""Notifications: one per `dedupe_key`, listed newest first, read once."""
+"""Notifications: one per `dedupe_key`, listed newest first, read once, with a severity and a project."""
 
 from http import HTTPStatus
 from typing import Any
@@ -57,3 +57,19 @@ async def test_notification_errors(client: AsyncClient) -> None:
     assert unknown_run.status_code == HTTPStatus.NOT_FOUND
     no_run = await client.post("/api/v1/notifications", json=_body(None, "planning:1"))
     assert no_run.status_code == HTTPStatus.CREATED  # a notification need not belong to a run
+
+
+async def test_severity_defaults_by_kind_and_project_comes_from_the_run(client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    gate = (await client.post("/api/v1/notifications", json=_body(run_id, "g"))).json()
+    empty = _body(run_id, "e", kind="run_finished", severity="warning")
+    nothing = (await client.post("/api/v1/notifications", json=empty)).json()
+    refused = _body(None, "r", kind="error", project="fact")
+    error = (await client.post("/api/v1/notifications", json=refused)).json()
+    run = (await client.get(f"/api/v1/runs/{run_id}")).json()
+
+    assert (gate["severity"], gate["project_id"]) == ("warning", run["project_id"])
+    assert nothing["severity"] == "warning"  # the sender's
+    assert (error["severity"], error["project_id"]) == ("error", run["project_id"])
+    unknown = await client.post("/api/v1/notifications", json=_body(None, "u", project="nope"))
+    assert unknown.status_code == HTTPStatus.NOT_FOUND

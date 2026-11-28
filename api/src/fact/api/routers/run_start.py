@@ -23,7 +23,7 @@ from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import LocalArtifactStore
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, release_hint
@@ -53,7 +53,9 @@ class RunStart(BaseModel):
     task_key: str
     project: str | None = None
     override_deps: bool = False
-    scheduled: bool = False  # the scheduler's start: 409 unless the scheduler may still start it (`scheduler_refusal`)
+    # the scheduler's start (`started_by` `scheduler`; any other is a person's): 409 unless the scheduler may still start
+    # it (`scheduler_refusal`)
+    scheduled: bool = False
 
 
 class RunStarted(BaseModel):
@@ -125,7 +127,7 @@ async def _release(settings: Settings, found: FoundTask) -> None:
     log.info("task_released", task_key=key)
 
 
-async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigger: RunTrigger) -> Run:
+async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool) -> Run:
     """Insert the run as `queued` under the next free workflow id; its first activity updates this row."""
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
     if project is None:
@@ -143,7 +145,8 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigge
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
             complexity=task.complexity,
-            trigger=trigger,
+            trigger=RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL,
+            started_by=StartedBy.SCHEDULER if scheduled else StartedBy.PERSON,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
         )
@@ -188,14 +191,13 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, found)
-    trigger = RunTrigger.SCHEDULER if body.scheduled else RunTrigger.MANUAL
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(session, found, wf_type, trigger)
+        run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
         handoff = await latest_handoff(session, store, run.project_id, run.task_key)
         try:
             await client.start_workflow(
                 wf_type,
-                run_input(found, run.id, temporal_link(settings, run.workflow_id), handoff),
+                run_input(found, run.id, temporal_link(settings, run.workflow_id), handoff, StartedBy(run.started_by)),
                 id=run.workflow_id,
                 task_queue=workflow_queue(found.ref.name),
             )

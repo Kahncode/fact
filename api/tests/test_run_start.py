@@ -10,6 +10,7 @@ from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, 
 from fact.api.task_ref import TaskCheck
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import handoff_key
+from fact.core.enums import StartedBy
 from fact.core.experiments import dump
 from fact.core.models import Run
 from fact.core.project_config import ProjectConfig
@@ -189,9 +190,11 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     assert got.complexity == "complex"
     assert got.home_repo == "acme/home"
     assert got.run_url == started["temporal_url"]
+    assert got.started_by == StartedBy.PERSON
     assert [(r.full_name, r.branch) for r in got.repos] == [("acme/home", "fact/task-m1-02")]
     run = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()
     assert (run["status"], run["workflow_id"], run["task_key"]) == ("queued", "run-task-M1-02-1", "task:M1-02")
+    assert run["started_by"] == "person"
     always = {"always": {"variant": "on", "payload": {"key": "value"}}}  # `rare` gave the default: absent
     assert dump(got.experiments) == always
     async with app.state.sessions() as session:

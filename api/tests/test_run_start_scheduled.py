@@ -36,9 +36,9 @@ async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, cli
     assert again.status_code == HTTPStatus.CONFLICT, again.text  # the scheduler never restarts an ended run
     by_hand = await start(client, task_key="task:M1-02")
     assert by_hand.status_code == HTTPStatus.CREATED  # `fact run` still can
-    runs = {r["id"]: r["trigger"] for r in (await client.get("/api/v1/runs")).json()}
-    assert runs[started.json()["run_id"]] == "scheduler"
-    assert runs[by_hand.json()["run_id"]] == "manual"
+    runs = {r["id"]: (r["trigger"], r["started_by"]) for r in (await client.get("/api/v1/runs")).json()}
+    assert runs[started.json()["run_id"]] == ("scheduler", "scheduler")
+    assert runs[by_hand.json()["run_id"]] == ("manual", "person")
 
 
 @pytest.mark.parametrize(

@@ -15,11 +15,11 @@ import httpx
 from fact.api.mirror import store as mirror_store
 from fact.api.run_counts import run_histories
 from fact.api.task_ref import TaskReadError, project_tasks
-from fact.core.enums import NotificationKind
+from fact.core.enums import DEFAULT_SEVERITY, NotificationKind
 from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
-from fact.core.models import Notification
+from fact.core.models import Notification, Run
 from fact.core.project_config import ConfigError
 from fact.core.scheduler import Hold, ReadyTask, run_history_hold
 from fact.core.settings import ProjectRef, Settings
@@ -70,7 +70,9 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
     session.add(
         Notification(
             run_id=last,
+            project_id=await session.scalar(select(Run.project_id).where(Run.id == last)),
             kind=NotificationKind.TASK_HELD,
+            severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
             title=held_title(task_key, reason)[:300],
             body=held_text(task_key, reason),
             dedupe_key=held_key(last),
