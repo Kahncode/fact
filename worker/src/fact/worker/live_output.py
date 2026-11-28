@@ -3,7 +3,9 @@ Live step output: while a step runs, its new log and transcript bytes reach the 
 
 `LiveOutput.run` tails local files and appends what is new to their artifacts (`PATCH /artifacts/<key>?offset=N`,
 idempotent at an offset already written). It is best effort: a failed send is tried again on the next tick, and the
-upload at step end stays the final reconcile, so a lost chunk never changes the file the step leaves.
+upload at step end stays the final reconcile, so a lost chunk never changes the file the step leaves. Before its first
+append each artifact is emptied (`PUT` of no bytes): a retried activity attempt writes the same keys, and the bytes an
+earlier try left must not be kept as a prefix of this one's.
 """
 
 import asyncio
@@ -34,19 +36,36 @@ class LiveOutput:
     def __init__(self, http: httpx.AsyncClient, artifacts_url: str, files: dict[str, Path], interval: float) -> None:
         self._http, self._url, self._files, self._interval = http, artifacts_url.rstrip("/"), files, interval
         self._sent = dict.fromkeys(files, 0)  # bytes of each file the artifact holds
+        self._unreset = set(files)  # artifacts not emptied yet: nothing is appended to them until they are
 
     async def run(self) -> None:
-        """Send until cancelled."""
+        """Send until cancelled; the first send (the resets) goes at once."""
         while True:
-            await asyncio.sleep(self._interval)
             await self.flush()
+            await asyncio.sleep(self._interval)
 
     async def flush(self) -> None:
         """Send what each file gained since the last send."""
         for key, path in self._files.items():
             await self._send_new(key, path)
 
+    async def _reset(self, key: str) -> bool:
+        """Empty the artifact once, so an earlier try's bytes never stay under this one's; False to try next tick."""
+        if key in self._unreset:
+            try:
+                response = await self._http.put(f"{self._url}/{key}", content=b"")
+            except (httpx.HTTPError, OSError) as exc:
+                log.debug("live_output_failed", key=key, error=str(exc) or type(exc).__name__)
+                return False
+            if response.is_error:
+                log.debug("live_output_failed", key=key, status=response.status_code)
+                return False
+            self._unreset.discard(key)
+        return True
+
     async def _send_new(self, key: str, path: Path) -> None:
+        if not await self._reset(key):
+            return
         while chunk := _read(path, offset := self._sent[key]):
             try:
                 response = await self._http.patch(f"{self._url}/{key}", params={"offset": offset}, content=chunk)

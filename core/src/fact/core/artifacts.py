@@ -3,6 +3,7 @@
 import asyncio
 import os
 import shutil
+import sys
 import tempfile
 from collections.abc import AsyncIterable, Iterator
 from contextlib import contextmanager
@@ -10,11 +11,35 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO, Protocol, runtime_checkable
 
 TMP_DIR = ".tmp"
+_WINDOWS_LOCK_OFFSET = 2**31 - 2  # Windows locks byte ranges (32-bit offsets): one byte far past any log
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
 class InvalidArtifactKeyError(ValueError):
     """The key is empty, absolute, or would leave the store root."""
+
+
+@contextmanager
+def _locked(f: BinaryIO) -> Iterator[None]:
+    """Hold an exclusive lock on the open file, across processes and threads, for the body."""
+    if sys.platform == "win32":
+        import msvcrt  # noqa: PLC0415
+
+        f.seek(_WINDOWS_LOCK_OFFSET)
+        msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        try:
+            yield
+        finally:
+            f.seek(_WINDOWS_LOCK_OFFSET)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl  # noqa: PLC0415
+
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 class AppendOffsetError(ValueError):
@@ -146,10 +171,11 @@ class LocalArtifactStore:
 
         Idempotent: bytes already written (a retried chunk, or one the end-of-step upload already covered) are skipped,
         so a chunk is never written twice. An offset past the end raises `AppendOffsetError`: a chunk is missing.
+        The file is locked from reading its size to the write, so two requests with the same chunk add it once.
         """
         path = self.path_for(key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("ab") as f:
+        with path.open("ab") as f, _locked(f):
             size = f.seek(0, os.SEEK_END)
             if offset > size:
                 raise AppendOffsetError(key, offset, size)
