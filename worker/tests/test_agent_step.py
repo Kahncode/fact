@@ -3,9 +3,11 @@
 import asyncio
 import json
 from dataclasses import dataclass
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fact.core.activity_contract import AGENT_INTERRUPTED
 from fact.core.enums import StepOutcome
@@ -370,6 +372,37 @@ async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:
     )
     died.__cause__ = timeout
     assert interrupted_session(died) == "s-1"
+
+
+async def test_the_transcript_is_readable_while_the_step_runs(env: Env) -> None:
+    expected = "".join(json.dumps(m) + "\n" for m in MESSAGES)
+    key = f"runs/{env.handle.run_id}/implement/1/transcript.jsonl"
+    sent = asyncio.Event()  # set once a live append brought the artifact to the whole transcript
+    real = env.client._transport  # noqa: SLF001
+
+    class Watch(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            response = await real.handle_async_request(request)
+            if request.method == "PATCH" and request.url.path.endswith(key):
+                await response.aread()
+                if response.json().get("size") == len(expected.encode()):
+                    sent.set()
+            return response
+
+    harness = FakeHarness(delay=30)
+    async with AsyncClient(transport=Watch(), base_url="http://test") as watched:
+        reporter = StepReporter("http://test", watched, log_dir=env.tmp_path / "logs", live_interval=0.01)
+        activities = AgentActivities({harness.name: harness}, reporter, LocalRunner(Settings()))
+        activity_env = ActivityEnvironment()
+        task = asyncio.create_task(activity_env.run(activities.agent_step, env.input()))
+        async with asyncio.timeout(5):
+            await sent.wait()
+        got = await env.client.get(f"/api/v1/artifacts/{key}")
+        assert (got.status_code, got.text) == (HTTPStatus.OK, expected)
+        assert (await env.step())["status"] == "running"
+        activity_env.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
 
 
 async def test_cancel_keeps_the_transcript(env: Env) -> None:

@@ -2,7 +2,8 @@
 Step reporter: the one way an activity reports a step to the factory API.
 
 `StepReporter.step(...)` creates the step row, binds `run_id` and `step_id` to logs, keeps the step's output in a local
-log file, and on exit uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Steps
+log file, sends that file and the agent transcript next to it as they grow (`fact.worker.live_output`), and on exit
+uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Steps
 never depend on the API being up: every API call is best effort, failures are logged, and the log file stays on disk.
 The worker's client retries while the API restarts (`fact.core.http_retry`, `api_http`); on top of that each call is
 retried once, and a streamed upload the transport cannot send again is retried here on 502/503/504 for as long.
@@ -24,6 +25,7 @@ from fact.core.enums import StepKind, StepOutcome, StepStatus
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
+from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
 
 log = get_logger(__name__)
 
@@ -62,6 +64,7 @@ class StepContext:
         # the usage reported so far (a whole session's, or a cut-short session's messages), recorded if the body
         # raises or never calls `finish`
         self.reported_usage: Usage | None = None
+        self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
 
     def log(self, line: str) -> None:
         """Append a line to the step's local `output.log`."""
@@ -114,7 +117,7 @@ def _usage_fields(usage: Usage) -> dict[str, Any]:
 
 
 class StepReporter:
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         api_base_url: str,
         http_client: httpx.AsyncClient,
@@ -122,11 +125,12 @@ class StepReporter:
         *,
         policy: RetryPolicy = WORKER_POLICY,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        live_interval: float = LIVE_INTERVAL,
     ) -> None:
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
         self._log_dir = log_dir or DEFAULT_LOG_DIR
-        self._policy, self._sleep = policy, sleep
+        self._policy, self._sleep, self._live_interval = policy, sleep, live_interval
 
     @asynccontextmanager
     async def step(  # noqa: PLR0913, PLR0917
@@ -151,9 +155,12 @@ class StepReporter:
         log_path = self._log_dir / run_id / stage_id / str(attempt) / LOG_NAME
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.unlink(missing_ok=True)  # a fresh attempt never appends to an old file
+        log_path.with_name(TRANSCRIPT_NAME).unlink(missing_ok=True)
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
         ctx.step_id = await self._create_step(run_id, stage_id, kind, attempt, harness, model, started, name=name)
+        if ctx.step_id is not None:
+            ctx.live = asyncio.create_task(self._live(ctx).run())
         try:
             with bind_run(run_id, ctx.step_id):
                 try:
@@ -172,7 +179,15 @@ class StepReporter:
         """Show a step running before the activity that ends it (a wait's first poll); `step(...)` takes it over."""
         await self._create_step(run_id, stage_id, kind, attempt, None, None, started_at)
 
+    def _live(self, ctx: StepContext) -> LiveOutput:
+        names = (LOG_NAME, TRANSCRIPT_NAME)
+        files = {step_key(ctx.run_id, ctx.stage_id, ctx.attempt, n): ctx.log_path.with_name(n) for n in names}
+        return LiveOutput(self._http, f"{self._base}/artifacts", files, self._live_interval)
+
     async def _finalize(self, ctx: StepContext, started: datetime) -> None:
+        if ctx.live is not None:  # stopped before the final upload, which replaces what it sent
+            ctx.live.cancel()
+            await asyncio.wait([ctx.live])
         if ctx.result is None:
             ctx.log("step ended without reporting an outcome")
             ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome", usage=ctx.reported_usage)

@@ -17,6 +17,14 @@ class InvalidArtifactKeyError(ValueError):
     """The key is empty, absolute, or would leave the store root."""
 
 
+class AppendOffsetError(ValueError):
+    """An append starts past the end of the file: a chunk before it is missing. `size` is the file's current size."""
+
+    def __init__(self, key: str, offset: int, size: int) -> None:
+        super().__init__(f"Append to {key!r} at offset {offset}, but it holds {size} bytes")
+        self.size = size
+
+
 @runtime_checkable
 class ArtifactStore(Protocol):
     """Backend-neutral interface; an S3 backend can implement it later."""
@@ -28,6 +36,10 @@ class ArtifactStore(Protocol):
     def open(self, key: str) -> BinaryIO: ...
 
     def exists(self, key: str) -> bool: ...
+
+    def size(self, key: str) -> int: ...
+
+    def append(self, key: str, offset: int, data: bytes) -> int: ...
 
 
 def step_key(run_id: str, stage_id: str, attempt: int, name: str) -> str:
@@ -122,3 +134,25 @@ class LocalArtifactStore:
 
     def exists(self, key: str) -> bool:
         return self.path_for(key).is_file()
+
+    def size(self, key: str) -> int:
+        """Bytes the artifact holds now; 0 when it does not exist yet."""
+        path = self.path_for(key)
+        return path.stat().st_size if path.is_file() else 0
+
+    def append(self, key: str, offset: int, data: bytes) -> int:
+        """
+        Write `data` at byte `offset` of the artifact and return its new size.
+
+        Idempotent: bytes already written (a retried chunk, or one the end-of-step upload already covered) are skipped,
+        so a chunk is never written twice. An offset past the end raises `AppendOffsetError`: a chunk is missing.
+        """
+        path = self.path_for(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("ab") as f:
+            size = f.seek(0, os.SEEK_END)
+            if offset > size:
+                raise AppendOffsetError(key, offset, size)
+            if (new := data[size - offset :]) != b"":
+                f.write(new)
+            return size + len(new)
