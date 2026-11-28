@@ -62,4 +62,5 @@ Decided 28 Nov 2026, holding until 1.0. **The organization is trusted; external 
 - **The write token is the sandbox's.** For up to an hour after a push, a compromised sandbox holding the push token (`contents: write`, `workflows: write`) can push to other branches of the repository, including another run's PR branch, and change their GitHub Actions workflows; the recommended ruleset stops force-pushes, deletions and tags, not that.
 - **Classification reads the run's clone.** `classify_signals` diffs inside the sandbox, whose git state the agent controls.
 - **Sandbox images are project code.** An agent's PR can change a Dockerfile, and an `auto_merge` classification merges it; the next pin builds it.
+- **GitHub runner logs are public.** On the GitHub runners pool the job's log is readable by anyone and masks only registered secrets; a fact bug that logs a fetched token or command output publishes it. The job logs only run id, step names and exit codes (`09-runners-and-harnesses.md`).
 - **Project config can loosen the sandbox.** A project's or workflow's `docker run` arguments come after fact's hardening.

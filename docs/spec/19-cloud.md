@@ -88,7 +88,7 @@ The deployment is on the public internet and runs code on your machine, so every
 | Class | Who | Credential |
 | --- | --- | --- |
 | `user` | A person signed in to the UI or CLI | Supabase Auth JWT, verified against Supabase's JWKS |
-| `runner` | A runner worker | Runner token: only runner routes, only its own pool's runs |
+| `runner` | A runner worker | Runner token: only runner routes, only its own pool's runs. A GitHub runners job has no runner token: it exchanges its GitHub OIDC token for credentials limited to the one run it was dispatched for (`09-runners-and-harnesses.md`) |
 | `service` | Internal callers (the control worker, other factory services) | Service token |
 | `webhook` | GitHub | The App's webhook HMAC signature |
 | `public` | Anyone | `/health` only |
