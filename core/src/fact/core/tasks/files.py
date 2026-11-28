@@ -254,7 +254,7 @@ class FileTaskSource:
                 for d in e.task.depends_on
                 if KEY_PREFIX + d not in seen and not _is_finished(d, seen)
             )
-        errors.extend(cycle_errors(seen))
+        errors.extend(cycle_errors({k: e.task for k, e in seen.items()}))
         return errors
 
     def mark_done(self, worktree: Path, key: str) -> str:

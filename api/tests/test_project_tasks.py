@@ -102,7 +102,9 @@ async def test_mark_ready_adds_the_label_and_mirrors_it(
 
     assert response.status_code == 200  # noqa: PLR2004
     assert READY in github.issues[4].labels
+    assert PLANNED not in github.issues[4].labels  # a planned task becomes a ready one
     assert response.json()["state"] == "ready"
+    assert response.json()["labels"] == [READY]
     async with app.state.sessions() as session:
         assert READY in (await load(session))["gh:acme/app#4"].labels
     assert (await client.post(f"{TASKS}/gh:acme/app%232/ready")).status_code == 409  # noqa: PLR2004 - closed

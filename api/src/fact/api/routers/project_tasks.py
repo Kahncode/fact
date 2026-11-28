@@ -3,12 +3,13 @@ The Tasks page over HTTP: a project's open tasks, one task's detail, and Mark re
 
 Every request reads the project's task source (`fact.core.tasks.TaskSource.list_open` and `view`), never the task
 mirror, so a row shows the tracker as it is now; a task is `running` while fact has a run of it queued, running or
-waiting. Mark ready adds `fact:ready` through the task source, then hydrates the issue into the mirror (best effort), as
+waiting. Mark ready adds `fact:ready` (dropping `fact:planned`) through the task source, then hydrates the issue into the mirror (best effort), as
 every write-back does. Keys go in the path with their `#` sent as `%23`.
 """
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Annotated
 
 from fact.api.deps import get_session
@@ -23,7 +24,8 @@ from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_issue, parse_key
-from fact.core.tasks.github_fields import READY_LABEL
+from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -65,17 +67,39 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
     return set((await session.scalars(query)).all())
 
 
-async def _view(request: Request, session: AsyncSession, project: str, key: str) -> TaskView:
+def _check_key(key: str) -> None:
     try:
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    running = await _running(session, project)
-    async with _source(request.app.state.settings, project) as source:
-        view = await source.view(key, running)
+
+
+async def _read(source: TaskSource, project: str, key: str, running: set[str]) -> TaskView:
+    view = await source.view(key, running)
     if view is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Task {key} not found in project {project}")
     return view
+
+
+async def _view(request: Request, session: AsyncSession, project: str, key: str) -> TaskView:
+    _check_key(key)
+    running = await _running(session, project)
+    async with _source(request.app.state.settings, project) as source:
+        return await _read(source, project, key, running)
+
+
+def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
+    """Return the view once `fact:ready` replaced `fact:planned`, without reading the task's graph again."""
+    gone = {PLANNED_LABEL.lower(), READY_LABEL.lower()}
+    labels = (*(n for n in view.labels if n.lower() not in gone), READY_LABEL)
+    state = open_state(
+        closed=False,
+        needs_human=view.task.needs_human,
+        running=is_running(view.task.key, running),
+        ready=True,
+        blocked_by=view.blocked_by,
+    )
+    return replace(view, labels=labels, state=state)
 
 
 class TaskFilter(BaseModel):
@@ -125,17 +149,24 @@ async def get_task(project: str, key: str, request: Request, session: Session) -
 async def mark_ready(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
-    """Add `fact:ready` to the issue through the task source; a file task is marked ready in its file instead (422)."""
-    view = await _view(request, session, project, key)
-    if not is_issue(view.task.key):
-        detail = f"{view.task.key} is a file task: set its status to ready in its file"
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-    if view.state == TaskState.closed:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{view.task.key} is closed: reopen it in the tracker first")
+    """
+    Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
+
+    A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
+    """
+    _check_key(key)
+    running = await _running(session, project)
     async with _source(request.app.state.settings, project) as source:
-        await source.set_labels(view.task.key, add=[READY_LABEL], remove=[])
+        view = await _read(source, project, key, running)
+        if not is_issue(view.task.key):
+            detail = f"{view.task.key} is a file task: set its status to ready in its file"
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+        if view.state == TaskState.closed:
+            detail = f"{view.task.key} is closed: reopen it in the tracker first"
+            raise HTTPException(status.HTTP_409_CONFLICT, detail)
+        await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
     try:
         await refresh_mirror(request, session, background, view.task.key)
     except (HTTPException, IntegrityError) as exc:  # the next sync pass mirrors it
         log.warning("task_ready_mirror_failed", task_key=view.task.key, error=str(exc))
-    return TaskOut.of(await _view(request, session, project, view.task.key))
+    return TaskOut.of(_marked_ready(view, running))

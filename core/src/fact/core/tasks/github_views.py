@@ -3,9 +3,11 @@ The Tasks page's half of the GitHub Issues task source: every open task with its
 
 `GitHubIssueViews` is a mixin of `GitHubIssuesSource`, which provides the reads it uses. A task is an open issue (not a
 PR) carrying a `fact:*` label, as the task mirror keeps; its state follows `fact.core.tasks.views.open_state`. Each
-issue's relations are read over REST, so a listing costs a few requests per task (the instance caches what it read).
+issue's relations are read over REST, so a listing costs a few requests per task (the instance caches what it read);
+`list_open` reads up to `CONCURRENT_READS` issues at a time, so a page load takes about as long as its slowest few.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Callable, Collection, Coroutine
 from contextlib import AbstractAsyncContextManager
 from typing import Any
@@ -18,6 +20,7 @@ from fact.core.types import Task
 
 PER_PAGE = 100
 FACT_PREFIX = "fact:"
+CONCURRENT_READS = 8  # issues whose relations list_open reads at a time
 
 
 def is_task_issue(issue: dict[str, Any]) -> bool:
@@ -72,8 +75,15 @@ class GitHubIssueViews:
 
     async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
         """Every open issue of the repository carrying a `fact:*` label, in GitHub's order (newest first)."""
+        gate = asyncio.Semaphore(CONCURRENT_READS)
+
+        async def read(client: httpx.AsyncClient, issue: dict[str, Any]) -> TaskView:
+            async with gate:
+                return await self._view(client, issue, running)
+
         async with self._client(self.repo) as client:
-            return [await self._view(client, issue, running) async for issue in self._open_issues(client)]
+            issues = [issue async for issue in self._open_issues(client)]
+            return list(await asyncio.gather(*(read(client, issue) for issue in issues)))
 
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """Issue `key` of this repository, open or closed; None for a PR or another source's key."""

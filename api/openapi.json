@@ -3323,7 +3323,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
       "post": {
-        "description": "Add `fact:ready` to the issue through the task source; a file task is marked ready in its file instead (422).",
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nA file task is marked ready in its file instead (422). One task source reads the task and writes the labels.",
         "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
         "parameters": [
           {
