@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Annotated
 
@@ -133,6 +134,20 @@ def latest(ref: str, repo: Path = REPO_ROOT) -> str:
     """Fetch `origin` and return the SHA `ref` names now."""
     _run(fetch_argv(), repo, timeout=FETCH_TIMEOUT_S)
     return resolve_ref(repo, ref)
+
+
+def fact_version(sha: str, repo: Path = REPO_ROOT) -> str:
+    """Return the fact version (the root `pyproject.toml`'s) at commit `sha`, read with `git show`, no checkout."""
+    text = _run(["git", "show", f"{sha}:pyproject.toml"], repo)
+    try:
+        version = tomllib.loads(text)["project"]["version"]
+    except (tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
+        msg = f"no fact version in pyproject.toml at {sha}: {exc}"
+        raise PinError(msg) from exc
+    if not isinstance(version, str):
+        msg = f"no fact version in pyproject.toml at {sha}: {version!r}"
+        raise PinError(msg)
+    return version
 
 
 def github_url(full_name: str) -> str:
