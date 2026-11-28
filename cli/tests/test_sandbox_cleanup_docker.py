@@ -1,4 +1,4 @@
-"""`fact cleanup` and `fact reset` against real Docker; skipped without it. Each test sees only what it made."""
+"""`fact cleanup` and `fact reset` against real Docker running Linux containers. Each test sees only what it made."""
 
 import shutil
 import subprocess
@@ -12,14 +12,23 @@ from fact.core.sandboxes import LABEL_RUN, LABEL_SANDBOX, container_name, image_
 from fact.core.settings import Settings
 
 
-def _docker_up() -> bool:
-    return (
-        shutil.which("docker") is not None
-        and subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0  # noqa: S607
+def _linux_docker() -> bool:
+    """Whether Docker is up and runs Linux containers (`docker info` OSType), as fact's sandboxes need."""
+    if shutil.which("docker") is None:
+        return False
+    info = subprocess.run(
+        ["docker", "info", "--format", "{{.OSType}}"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
     )
+    return info.returncode == 0 and info.stdout.strip() == "linux"
 
 
-pytestmark = pytest.mark.skipif(not _docker_up(), reason="needs Docker")
+# Skipped on the Windows CI runner (windows-latest): its Docker is up but runs Windows containers, which cannot build
+# the Linux images below (`FROM scratch` fails), and GitHub's Windows runners cannot switch to Linux containers.
+# Linux CI always runs this test, as does a Windows machine with Docker Desktop on Linux containers.
+pytestmark = pytest.mark.skipif(not _linux_docker(), reason="needs Docker running Linux containers")
 
 
 def _docker(*args: str, check: bool = True) -> str:
