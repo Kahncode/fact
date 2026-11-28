@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
-        app.state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude))
+        app.state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude, sessions=app.state.sessions))
         try:
             await sync_projects(settings, app.state.sessions)
             yield

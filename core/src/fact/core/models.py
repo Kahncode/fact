@@ -249,6 +249,22 @@ class SchedulerSwitch(Base):
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
+class UsageGateAnswer(Base):
+    """
+    The usage gate's last answer (`fact.api.usage_gate`), shared by the API and the task sync process; one row (`id` 1).
+
+    `answer` is the `UsageCheck` as JSON (its `next_call_at` holds every start until then); `stalls` counts the calls
+    that found a window still full past its reset, for the backoff.
+    """
+
+    __tablename__ = "usage_gate"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON)
+    stalls: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
 class PoolLock(Base):
     """
     The lease that serializes `start_next` for one runner pool (`fact.api.pool_lock`): a row while a call holds it.

@@ -8,8 +8,10 @@ import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.api.usage_gate import ROW_ID
 from fact.core import generations
 from fact.core.generations import Generation
+from fact.core.models import UsageGateAnswer
 from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS
 from fact.core.scheduler import ReadyTasks
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -100,9 +102,10 @@ async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient
     ]
     resets = datetime.now(UTC) + timedelta(hours=2)
     window = GateWindow(name="five_hour", utilization=0.93, reserve=0.1, resets_at=resets, full=True)
-    app.state.scheduler.gate.last = UsageCheck(
-        state=GateState.FULL, windows=[window], reason="five_hour 93%", next_call_at=resets
-    )  # the gate's last answer, read as it is: the preview never calls the usage endpoint
+    answer = UsageCheck(state=GateState.FULL, windows=[window], reason="five_hour 93%", next_call_at=resets)
+    async with app.state.sessions() as session:  # any process's last answer, read as it is: no call to the endpoint
+        await session.merge(UsageGateAnswer(id=ROW_ID, answer=answer.model_dump(mode="json"), stalls=0))
+        await session.commit()
     preview = (await client.get(PREVIEW)).json()
     assert preview["usage"]["windows"][0]["reserve"] == 0.1  # noqa: PLR2004
     assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("usage", "five_hour 93%")] * 3

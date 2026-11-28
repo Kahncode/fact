@@ -12,15 +12,18 @@ from pathlib import Path
 
 import pytest
 from fact.api import scheduler
+from fact.api.pool_lock import PoolLease
 from fact.api.routers.run_start import RunStart, RunStarted
-from fact.api.scheduler import BUSY, OFF, start_all, start_next
+from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.api.usage_gate import UsageGate
+from fact.core.models import PoolLock
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import FakeTemporal, FakeUsage, five_hour, write_config
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 from task_repo import PROJECT
@@ -133,3 +136,25 @@ async def test_off_starts_nothing_and_run_next_starts_exactly_one(
     assert temporal.started == IN_ORDER[:1]
     acme = next(r for r in response.json() if r["pool"] == PROJECT)
     assert [r["workflow_id"] for r in acme["started"]] == IN_ORDER[:1]
+
+
+@pytest.mark.parametrize("cap", [3])
+async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
+    app: FastAPI, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = scheduler.candidates
+
+    async def slow(*args: object) -> list:
+        found = await real(*args)  # type: ignore[arg-type]
+        async with app.state.sessions() as session:  # the lease expires and another call takes the pool
+            past = datetime.now(UTC) - timedelta(seconds=1)
+            await session.execute(update(PoolLock).where(PoolLock.pool == PROJECT).values(expires_at=past))
+            await session.commit()
+        assert await PoolLease(app.state.sessions, PROJECT).acquire()
+        return found
+
+    monkeypatch.setattr(scheduler, "candidates", slow)
+    result = await start_next(app.state, PROJECT)
+
+    assert result.reason == LEASE_LOST
+    assert temporal.started == []

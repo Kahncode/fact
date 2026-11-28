@@ -27,13 +27,13 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _state(settings: Settings, engine: AsyncEngine) -> State:
-    """Build what `start_next` needs, as the API's `app.state` holds it; this process's usage gate starts with no answer."""
+    """Build what `start_next` needs, as the API's `app.state` holds it; the usage gate shares its answer with the API's through the database."""
     state = State()
     state.settings = settings
     state.sessions = session_factory(engine)
     state.artifacts = LocalArtifactStore(settings.artifacts_dir)
     state.temporal = TemporalConnection(settings)
-    state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude))
+    state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude, sessions=state.sessions))
     return state
 
 

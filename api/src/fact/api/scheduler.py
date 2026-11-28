@@ -6,7 +6,7 @@ A pool is a project's runner pool (each project has its own, `runner_pool.max_co
 1. starts nothing while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
 2. takes the pool's database lease (`fact.api.pool_lock`); a call that finds it held returns at once and the holder
-   runs once more for it;
+   runs once more for it; the holder renews the lease before each re-read and start;
 3. starts nothing while the pool is at its cap, or when no candidate is ready (`fact.api.candidates`);
 4. asks the usage gate (`UsageGate`), only now that a task would start;
 5. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; a file task is read
@@ -50,6 +50,7 @@ log = get_logger(__name__)
 
 OFF = "the scheduler is off"
 BUSY = "another start_next holds the pool: it runs again for this call"
+LEASE_LOST = "the pool's lease expired and another start_next took it"
 
 
 @dataclass
@@ -75,7 +76,7 @@ class NextStart(BaseModel):
 
 class SchedulerPreview(BaseModel):
     tasks: list[PlannedTask] = Field(default_factory=list)  # in the order `start_next` would start them
-    usage: UsageCheck | None = None  # the usage gate's last answer; None before the first since the API started
+    usage: UsageCheck | None = None  # the usage gate's last answer (any process's); None before the first
     projects: list[ProjectLoad] = Field(default_factory=list)  # each project's active runs against its pool's cap
 
 
@@ -96,9 +97,9 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     if not await lease.acquire():
         return NextStart(pool=pool, reason=BUSY)
     try:
-        result = await _next(state, await read_pool(state.settings, ref))
+        result = await _next(state, await read_pool(state.settings, ref), lease)
         while not await lease.release():  # a call came meanwhile: do its work too
-            more = await _next(state, await read_pool(state.settings, ref))
+            more = await _next(state, await read_pool(state.settings, ref), lease)
             result = result.model_copy(
                 update={"started": [*result.started, *more.started], "skipped": [*result.skipped, *more.skipped]}
             )
@@ -108,7 +109,7 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     return result
 
 
-async def _next(state: State, pool: Pool) -> NextStart:
+async def _next(state: State, pool: Pool, lease: PoolLease) -> NextStart:
     settings: Settings = state.settings
     async with state.sessions() as session:
         active = (await active_by_project(session)).get(pool.project, 0)
@@ -119,11 +120,20 @@ async def _next(state: State, pool: Pool) -> NextStart:
         return NextStart(pool=pool.project, reason="nothing ready")
     if reason := await _usage_full(state.scheduler.gate):
         return NextStart(pool=pool.project, reason=f"usage full: {reason}")
+    return await _first_valid(state, pool, found, lease)
+
+
+async def _first_valid(state: State, pool: Pool, found: list[ReadyTask], lease: PoolLease) -> NextStart:
+    """Re-read the candidates in turn and start the first still valid, renewing the lease before each step."""
     skipped: list[Skipped] = []
     for task in found:
+        if not await lease.renew():  # it outran the lease and another call holds the pool now: leave the start to it
+            return NextStart(pool=pool.project, skipped=skipped, reason=LEASE_LOST)
         if why := await _reread(state, pool, task):
             skipped.append(Skipped(task_key=task.task_key, reason=why))
             continue
+        if not await lease.renew():
+            return NextStart(pool=pool.project, skipped=skipped, reason=LEASE_LOST)
         started = await _start(state, task, skipped)
         if started is not None:
             return NextStart(pool=pool.project, started=[started], skipped=skipped)
@@ -197,7 +207,7 @@ async def preview(state: State, now: datetime | None = None) -> SchedulerPreview
     """Say what `start_next` would do, from the mirror, judged on the usage gate's last answer (never a new call)."""
     async with state.sessions() as session:
         ready = await ready_tasks(state.settings, session)
-    usage: UsageCheck | None = state.scheduler.gate.last
+    usage: UsageCheck | None = await state.scheduler.gate.latest()
     held = usage is not None and usage.held(now or datetime.now(UTC))
     return SchedulerPreview(
         tasks=plan(ready, usage.reason if held and usage else ""), usage=usage, projects=ready.projects
