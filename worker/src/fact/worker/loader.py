@@ -145,7 +145,8 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
             return path
         log.warning("pinned_checkout_replaced", project=project, path=str(path))
     # A leading dot: never a SHA, so a clone cut short is never taken; the pid: two workers never share one folder.
-    partial = path.with_name(f".{sha}.{os.getpid()}.clone")
+    # The short SHA keeps the clone's own paths (its pack files) under Windows' 260-character limit.
+    partial = path.with_name(f".{sha[:12]}.{os.getpid()}.clone")
     for stale in (partial, path):
         if stale.exists():
             shutil.rmtree(stale, onexc=make_writable_and_retry)
