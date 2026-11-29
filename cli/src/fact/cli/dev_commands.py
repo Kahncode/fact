@@ -1,5 +1,5 @@
 """
-The processes `fact dev` runs: Temporal, the API and the workers, each as a `ChildSpec`.
+The processes `fact dev` runs: Temporal, the API, the UI's Vite dev server and the workers, each as a `ChildSpec`.
 
 Every factory process starts without the venv activation `fact dev` may have inherited, so the workspaces they create
 see a plain environment.
@@ -17,6 +17,8 @@ from fact.core.generations import Generation, worker_name
 from fact.core.settings import Settings
 
 TEMPORAL_UI_PORT = 8233
+UI_PORT = 5173  # Vite's own default; `--strictPort` makes a taken port an error rather than another URL
+WEB = "web"
 IS_WINDOWS = sys.platform == "win32"
 # what activating a venv sets; children get neither, so workspaces never see an activation from VS Code or `uv run`
 VENV_VARS = ("VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT")
@@ -82,14 +84,31 @@ def worker_command(
     return ChildSpec(name, argv, build=build, wait_for=wait_for, env=_child_env(environ), unset=VENV_VARS)
 
 
-def build_commands(
+def ui_url() -> str:
+    return f"http://localhost:{UI_PORT}"
+
+
+def web_command(settings: Settings, pnpm: str, web: Path, environ: Mapping[str, str] | None = None) -> ChildSpec:
+    """
+    Return the UI's Vite dev server in `web` (the source tree's `web/`), proxying `/api` to the API (`FACT_API_URL`).
+
+    It watches no stop file: it is stopped by killing its process tree.
+    """
+    argv = [pnpm, "--dir", str(web), "dev", "--port", str(UI_PORT), "--strictPort"]
+    env = {**_child_env(environ), "FACT_API_URL": settings.api_url}
+    return ChildSpec(WEB, argv, port=UI_PORT, graceful=False, env=env, unset=VENV_VARS)
+
+
+def build_commands(  # noqa: PLR0913
     settings: Settings,
     temporal_exe: str,
     pinned: Path | None = None,
     environ: Mapping[str, str] | None = None,
     workers: list[ChildSpec] | None = None,
+    *,
+    web: ChildSpec | None = None,
 ) -> list[ChildSpec]:
-    """Return the processes `fact dev` starts, in order: Temporal, the API, then `workers` (the source tree's one)."""
+    """Return the processes `fact dev` starts, in order: Temporal, the API, `workers` (the source tree's one), `web`."""
     _, temporal_port = temporal_endpoint(settings)
     temporal = [
         temporal_exe,
@@ -105,7 +124,8 @@ def build_commands(
     api = api_command(settings, pinned, environ)
     workers = [worker_command(settings, environ=environ)] if workers is None else workers
     # killed, not stopped gracefully: it has no stop file to watch
-    return [ChildSpec("temporal", temporal, build=api.build, port=temporal_port, graceful=False), api, *workers]
+    ui = [] if web is None else [web]
+    return [ChildSpec("temporal", temporal, build=api.build, port=temporal_port, graceful=False), api, *workers, *ui]
 
 
 def plain_env(environ: Mapping[str, str]) -> dict[str, str]:

@@ -1,0 +1,57 @@
+"""The API serves the built UI (`web/dist`) for paths no route answers, and the API stays as it was."""
+
+from collections.abc import AsyncIterator
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api.app import create_app
+from fact.core.settings import Settings
+from httpx import ASGITransport, AsyncClient
+
+INDEX = "<!doctype html><title>fact</title>"
+
+
+async def _client(settings: Settings, dist: Path) -> AsyncIterator[AsyncClient]:
+    app = create_app(settings, ui_dist=dist)
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://test") as c:
+            yield c
+
+
+@pytest.fixture
+async def built(settings: Settings, tmp_path: Path) -> AsyncIterator[AsyncClient]:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text(INDEX, encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    async for client in _client(settings, dist):
+        yield client
+
+
+@pytest.mark.parametrize("path", ["/", "/runs/run-1", "/projects/fact/tasks"])
+async def test_ui_paths_get_index_html(built: AsyncClient, path: str) -> None:
+    response = await built.get(path)
+    assert response.status_code == HTTPStatus.OK
+    assert response.text == INDEX
+
+
+async def test_built_files_are_served(built: AsyncClient) -> None:
+    response = await built.get("/assets/app.js")
+    assert response.text == "console.log(1)"
+
+
+async def test_the_api_is_unaffected(built: AsyncClient) -> None:
+    assert (await built.get("/api/v1/projects")).status_code == HTTPStatus.OK
+    assert (await built.get("/health")).status_code == HTTPStatus.OK
+    for path in ("/api/v1/nope", "/api"):
+        missing = await built.get(path)
+        assert missing.status_code == HTTPStatus.NOT_FOUND
+        assert missing.json() == {"detail": "Not Found"}
+    assert (await built.post("/api/v1/nope")).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_without_a_build_nothing_is_served(settings: Settings, tmp_path: Path) -> None:
+    async for client in _client(settings, tmp_path / "dist"):
+        assert (await client.get("/runs/run-1")).status_code == HTTPStatus.NOT_FOUND

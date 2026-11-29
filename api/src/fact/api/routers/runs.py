@@ -3,10 +3,12 @@ from typing import Annotated, Any
 from fact.api.deps import get_session
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
+from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, RunFilter, list_rows
 from fact.api.run_schemas import (
     RunCreate,
     RunDetail,
     RunOut,
+    RunRow,
     RunUpdate,
     StepCreate,
     StepOut,
@@ -106,23 +108,18 @@ async def update_run(
 @router.get("/runs")
 async def list_runs(
     session: Session,
-    project: str | None = None,
-    run_status: Annotated[str | None, Query(alias="status")] = None,
-    task_key: str | None = None,
-    workflow_id: str | None = None,
-) -> list[RunOut]:
-    query = select(Run).order_by(Run.created_at.desc(), Run.id)
-    if project is not None:
-        query = query.join(Project, Project.id == Run.project_id).where(Project.name == project)
-    if run_status is not None:
-        query = query.where(Run.status == run_status)
-    if task_key is not None:
-        query = query.where(Run.task_key == task_key)
-    if workflow_id is not None:
-        query = query.where(Run.workflow_id == workflow_id)
-    found = (await session.scalars(query)).all()
-    outputs = await outputs_by_run(session, [r.id for r in found])
-    return [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
+    scope: Annotated[RunFilter, Query()],
+    *,
+    limit: Annotated[int, Query(ge=1, le=LIST_MAX)] = LIST_DEFAULT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[RunRow]:
+    """
+    Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.
+
+    Filters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`
+    (created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.
+    """
+    return await list_rows(session, scope, limit, offset)
 
 
 @router.get("/runs/{run_id}")

@@ -17,6 +17,8 @@ API = "/api/v1"
 WORKFLOW_ID_PREFIX = "run-"
 SECONDS_PER_MINUTE = 60
 HTTP_CONFLICT = 409
+RUNS_DEFAULT = 50
+RUNS_MAX = 200  # the most `GET /runs` lists at once
 
 
 def _fail(message: str) -> typer.Exit:
@@ -105,11 +107,16 @@ def list_runs(
     *,
     project: Annotated[str | None, typer.Option(help="Only this project's runs.")] = None,
     status: Annotated[str | None, typer.Option(help="Only runs with this status, such as running.")] = None,
+    limit: Annotated[int, typer.Option(min=1, max=RUNS_MAX, help="Show at most this many runs.")] = RUNS_DEFAULT,
+    offset: Annotated[int, typer.Option(min=0, help="Skip this many runs first.")] = 0,
 ) -> None:
-    """List runs, newest first."""
-    params = {k: v for k, v in {"project": project, "status": status}.items() if v is not None}
+    """List runs, active ones first, then the newest; a page of `--limit` after `--offset`."""
+    filters = {k: v for k, v in {"project": project, "status": status}.items() if v is not None}
     try:
-        runs = call_api("GET", f"{API}/runs", params=params)
+        runs = call_api("GET", f"{API}/runs", params={**filters, "limit": limit, "offset": offset})
+        more = len(runs) == limit and call_api(
+            "GET", f"{API}/runs", params={**filters, "limit": 1, "offset": offset + limit}
+        )
     except httpx.HTTPStatusError as e:
         raise api_error(e) from e
     if not runs:
@@ -129,6 +136,9 @@ def list_runs(
         for r in runs
     ]
     typer.echo(format_table(("WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "BUILD", "COST", "CREATED", "RUN"), rows))
+    if more:
+        shown = f"{offset + 1}-{offset + len(runs)}"
+        typer.echo(f"Showing runs {shown}; more follow: --offset {offset + limit}.")
 
 
 def _output(output: dict[str, Any], *, url: bool = False) -> str:

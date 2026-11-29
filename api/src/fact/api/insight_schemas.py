@@ -1,0 +1,72 @@
+"""Response models of the Insights API: a project's numbers and one workflow's (`fact.api.insights`)."""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from fact.api.run_schemas import ManifestStage
+from pydantic import BaseModel, Field
+
+
+class DayRuns(BaseModel):
+    """The runs created on one UTC day, by how they ended."""
+
+    day: date
+    merged_by_fact: int = 0  # the change set merged with `fact:auto-merge`
+    merged_after_review: int = 0  # the change set merged after a person reviewed it
+    failed: int = 0  # outcome `failed` or `needs_human`
+    other: int = 0  # anything else, runs still going included
+
+
+class StageInsight(BaseModel):
+    """How one stage behaved over the window's runs; cost and time count finished steps only."""
+
+    stage_id: str
+    label: str
+    runs: int  # runs with at least one step of it
+    attempts: int  # its step rows, every attempt
+    retries: int  # attempts after the first
+    cost_usd: Decimal  # known costs only
+    cost_unknown_steps: int  # agent steps that reported no cost
+    cost_per_run_usd: Decimal
+    machine_seconds: float
+    machine_seconds_per_run: float
+    failed_runs: int  # failed runs whose failure was at this stage
+
+
+class InsightsWindow(BaseModel):
+    """The runs created in [`from_`, `to`) (`from` in JSON)."""
+
+    from_: datetime = Field(serialization_alias="from")
+    to: datetime
+
+
+class ProjectInsights(InsightsWindow):
+    project: str
+    runs: int
+    days: list[DayRuns]
+    tasks_done: int  # tasks with a run that succeeded and whose change set, if any, merged
+    cost_usd: Decimal  # known costs only
+    cost_unknown_steps: int
+    cost_per_task_usd: Decimal | None  # total cost over tasks done; None when none is done
+    needed_person_share: float | None  # finished runs a person touched or reviewed; None without finished runs
+    auto_merged_share: float | None  # merged change sets merged by fact; None without a merged change set
+    stages: list[StageInsight]
+
+
+class BuildInsight(BaseModel):
+    """One build (`worker_version`) that ran the workflow; None for runs that recorded none."""
+
+    worker_version: str | None
+    runs: int
+    finished: int
+    succeeded: int  # outcome `succeeded` or `nothing_to_do`
+    success_rate: float | None  # succeeded over finished; None while none finished
+
+
+class WorkflowInsights(InsightsWindow):
+    project: str
+    workflow_type: str
+    runs: int
+    stages: list[StageInsight]
+    builds: list[BuildInsight]  # most runs first
+    manifest: list[ManifestStage] | None  # of the newest run of the workflow that recorded one, in or out of the window
