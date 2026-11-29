@@ -865,10 +865,12 @@ export interface paths {
         };
         /**
          * Change Stream
-         * @description Change hints, one `message` event per changed row: data `{"type": "run|step|notification|project", "id", "project"}`.
+         * @description Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
          *
-         *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
-         *     the client refetches what it shows.
+         *     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps) or `home` (every
+         *     project's runs, notifications and projects: what Home and the global inbox show); no topic, or an unknown one,
+         *     is refused (400). Published after each write that commits the change; the client refetches. No ids and no
+         *     replay: on reconnect the client refetches what it shows.
          */
         get: operations["change_stream_api_v1_stream_get"];
         put?: never;
@@ -1032,12 +1034,16 @@ export interface components {
         /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
+         *
+         *     `run` is the run a run or step hint is about (the run's own id for a run), None for any other.
          */
         ChangeEvent: {
             /** Id */
             id: string;
             /** Project */
             project: string | null;
+            /** Run */
+            run?: string | null;
             type: components["schemas"]["ChangeType"];
         };
         /**
@@ -4104,7 +4110,10 @@ export interface operations {
     };
     change_stream_api_v1_stream_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description What the page shows, one or more: `project:<name>`, `run:<id>` or `home`. */
+                topic?: string[] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4117,6 +4126,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

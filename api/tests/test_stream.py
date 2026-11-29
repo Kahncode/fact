@@ -23,20 +23,26 @@ RUN = {
 }
 T0 = "2026-01-01T00:00:00+00:00"
 STEP = {"stage_id": "implement", "kind": "agent", "attempt": 1, "queued_at": T0, "started_at": T0}
-MARK = ChangeEvent(type=ChangeType.PROJECT, id="mark", project=None)
+MARK = ChangeEvent(type=ChangeType.PROJECT, id="mark", project="fact")
 
 
-async def _until_mark(app: FastAPI, stream: SseStream) -> list[dict[str, Any]]:
-    """Return the change events up to a marker published after them: everything the writes before it published."""
-    app.state.broker.publish(MARK)
+async def _until_mark(app: FastAPI, stream: SseStream, mark: ChangeEvent = MARK) -> list[dict[str, Any]]:
+    """
+    Return the change events up to a marker published after them: everything the writes before it published.
+
+    The marker must match the stream's topics, or it never arrives.
+    """
+    app.state.broker.publish(mark)
     seen = []
-    while (data := json.loads((await stream.next()).data)) != MARK.model_dump(mode="json"):
+    while (data := json.loads((await stream.next()).data)) != mark.model_dump(mode="json"):
         seen.append(data)
     return seen
 
 
-async def _run_and_step(client: AsyncClient) -> tuple[dict[str, Any], dict[str, Any]]:
-    run = (await client.post("/api/v1/runs", json=RUN)).json()
+async def _run_and_step(
+    client: AsyncClient, project: str = "fact", workflow_id: str = "wf-1"
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    run = (await client.post("/api/v1/runs", json={**RUN, "project": project, "workflow_id": workflow_id})).json()
     return run, (await client.post(f"/api/v1/runs/{run['id']}/steps", json=STEP)).json()
 
 
@@ -51,24 +57,69 @@ def _of(seen: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
 
 async def test_each_change_is_one_event(app: FastAPI, client: AsyncClient) -> None:
     run, step = await _run_and_step(client)
-    async with open_stream(app, "/api/v1/stream") as stream:
+    async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
         assert stream.status == HTTPStatus.OK
 
         await _finish(client, step["id"])
-        assert _of(await _until_mark(app, stream), "step") == [{"type": "step", "id": step["id"], "project": "fact"}]
+        step_hint = {"type": "step", "id": step["id"], "project": "fact", "run": run["id"]}
+        assert _of(await _until_mark(app, stream), "step") == [step_hint]
 
         await client.patch(f"/api/v1/runs/{run['id']}", json={"status": "running"})
-        assert _of(await _until_mark(app, stream), "run") == [{"type": "run", "id": run["id"], "project": "fact"}]
+        run_hint = {"type": "run", "id": run["id"], "project": "fact", "run": run["id"]}
+        assert _of(await _until_mark(app, stream), "run") == [run_hint]
 
         body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
         notification = (await client.post("/api/v1/notifications", json=body)).json()
         seen = _of(await _until_mark(app, stream), "notification")
-        assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact"}]
+        assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact", "run": None}]
+
+
+async def test_a_project_topic_gets_no_hint_of_another_project(app: FastAPI, client: AsyncClient) -> None:
+    async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
+        theirs, their_step = await _run_and_step(client, "remote", "wf-remote")
+        await _finish(client, their_step["id"])
+        body = {"run_id": theirs["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+        ours, _ = await _run_and_step(client)
+
+        seen = await _until_mark(app, stream)
+    assert {e["project"] for e in seen} == {"fact"}
+    assert {e["id"] for e in _of(seen, "run")} == {ours["id"]}
+
+
+async def test_a_run_topic_gets_only_that_run_and_its_steps(app: FastAPI, client: AsyncClient) -> None:
+    run, step = await _run_and_step(client)
+    mark = ChangeEvent(type=ChangeType.RUN, id="mark", project="fact", run=run["id"])
+    async with open_stream(app, f"/api/v1/stream?topic=run:{run['id']}") as stream:
+        _, other_step = await _run_and_step(client, workflow_id="wf-2")  # the same project's other run
+        await _finish(client, other_step["id"])
+        body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+        await _finish(client, step["id"])
+        await client.patch(f"/api/v1/runs/{run['id']}", json={"status": "running"})
+
+        seen = await _until_mark(app, stream, mark)
+    assert {(e["type"], e["id"]) for e in seen} == {("run", run["id"]), ("step", step["id"])}
+
+
+async def test_home_gets_every_projects_runs_and_notifications_but_no_step(app: FastAPI, client: AsyncClient) -> None:
+    async with open_stream(app, "/api/v1/stream?topic=home") as stream:
+        run, step = await _run_and_step(client, "remote")
+        await _finish(client, step["id"])
+
+        seen = await _until_mark(app, stream)
+    assert {(e["type"], e["id"]) for e in seen} == {("run", run["id"])}
+
+
+async def test_a_stream_without_a_topic_or_with_an_unknown_one_is_refused(app: FastAPI) -> None:
+    for path in ("/api/v1/stream", "/api/v1/stream?topic=project:fact&topic=everything", "/api/v1/stream?topic=run:"):
+        async with open_stream(app, path) as stream:
+            assert stream.status == HTTPStatus.BAD_REQUEST, path
 
 
 async def test_a_write_from_another_process_is_forwarded_to_the_stream(app: FastAPI, client: AsyncClient) -> None:
     run, _ = await _run_and_step(client)
-    async with open_stream(app, "/api/v1/stream") as stream:
+    async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
         async with Forwarder(client) as forwarder:  # what the task sync pass builds its sessions on
             sessions = session_factory(app.state.engine, session_class(forwarder))
             async with sessions() as session:
@@ -76,7 +127,8 @@ async def test_a_write_from_another_process_is_forwarded_to_the_stream(app: Fast
                 assert row is not None
                 row.status = RunStatus.RUNNING
                 await session.commit()
-        assert _of(await _until_mark(app, stream), "run") == [{"type": "run", "id": run["id"], "project": "fact"}]
+        run_hint = {"type": "run", "id": run["id"], "project": "fact", "run": run["id"]}
+        assert _of(await _until_mark(app, stream), "run") == [run_hint]
 
 
 async def test_output_replays_from_offset_follows_appends_and_ends_with_the_step(
