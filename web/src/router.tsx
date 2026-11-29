@@ -4,6 +4,7 @@ import { Page } from "@/components/page";
 import { AppShell } from "@/components/shell/app-shell";
 import { Empty } from "@/components/states";
 import { HomePage } from "@/routes/home";
+import { InboxPage } from "@/routes/inbox";
 import { ProjectLayout, ProjectTabPage } from "@/routes/project";
 import { ProjectsPage } from "@/routes/projects";
 import { RunsPage } from "@/routes/runs";
@@ -21,8 +22,6 @@ const rootRoute = createRootRoute({
     </Page>
   ),
 });
-
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomePage });
 
 const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -60,6 +59,26 @@ function tab<const TPath extends string>(path: TPath, title: string) {
   });
 }
 
+/** The `item` search parameter: the opened notification, so a desktop notification can open it (Home: one without a project). */
+function inboxSearch(search: Record<string, unknown>): { item?: number } {
+  const item = Number(search.item);
+  return Number.isInteger(item) && item > 0 ? { item } : {};
+}
+
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  validateSearch: inboxSearch,
+  component: HomePage,
+});
+
+const inboxRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "inbox",
+  validateSearch: inboxSearch,
+  component: InboxPage,
+});
+
 const projectRunsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "runs",
@@ -92,9 +111,10 @@ const routeTree = rootRoute.addChildren([
   runsRoute,
   projectRoute.addChildren([
     tab("/", "Home"),
-    tab("inbox", "Inbox"),
+    inboxRoute,
     tab("tasks", "Tasks"),
     projectRunsRoute,
+    tab("runs/$runId", "Run"),
     tab("insights", "Insights"),
     projectSettingsRoute,
   ]),

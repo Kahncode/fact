@@ -1,4 +1,4 @@
-"""`fact run`, `fact status`, `fact gate`, `fact steer` and `fact stop`: start, follow, answer, stop runs."""
+"""`fact run`, `fact status`, `fact steer` and `fact stop`: start, follow, steer, stop runs."""
 
 from datetime import datetime
 from typing import Annotated, Any
@@ -9,7 +9,6 @@ import typer
 from fact.cli import projects
 from fact.cli.projects import format_table
 from fact.core.enums import RunStatus
-from fact.core.gates import GateDecision
 from fact.core.settings import get_settings
 
 API = "/api/v1"
@@ -201,31 +200,6 @@ def _live_lines(run_id: str) -> list[str]:
     if waiting := live.get("waiting"):
         lines.append(f"Waiting:  {waiting}")
     return lines
-
-
-def gate(
-    run_ref: Annotated[str, typer.Argument(metavar="RUN", help="Run id or workflow id (run-...).")],
-    decision: Annotated[GateDecision, typer.Argument(help="approve or reject.")],
-    *,
-    note: Annotated[str, typer.Option(help="Note for the run, such as why you reject.")] = "",
-    gate_id: Annotated[
-        str | None, typer.Option("--gate", help="Gate id to answer; the run's open gate if omitted.")
-    ] = None,
-) -> None:
-    """Answer the gate a run is waiting at."""
-    try:
-        run_id = _find_run(run_ref)["id"]
-        if gate_id is None:
-            open_gate = _live(run_id)["gate"]
-            if open_gate is None:
-                msg = f"{run_ref} has no open gate"
-                raise _fail(msg)
-            gate_id = str(open_gate["gate_id"])
-        path = f"{API}/runs/{quote(run_id, safe='')}/gates/{quote(gate_id, safe='')}"
-        call_api("POST", path, json={"decision": decision.value, "note": note})
-    except httpx.HTTPStatusError as e:
-        raise api_error(e) from e
-    typer.echo(f"Answered gate {gate_id} of {run_ref}: {decision.value}")
 
 
 def steer(

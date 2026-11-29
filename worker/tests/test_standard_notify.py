@@ -45,7 +45,7 @@ async def test_each_gate_notifies_once_then_the_end() -> None:
     ]
     gate: NotifyInput = fakes.of(NOTIFY)[0]
     assert gate.link == RUN_URL
-    assert "run-1" in gate.body  # how to answer it
+    assert "inbox" in gate.body  # how to answer it
     ended: NotifyInput = fakes.of(NOTIFY)[-1]
     assert ended.link == RUN_URL  # no PR to point at
 

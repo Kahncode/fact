@@ -172,6 +172,12 @@ async def _notification_or_404(session: AsyncSession, notification_id: int) -> N
     return notification
 
 
+@router.get("/notifications/{notification_id}")
+async def get_notification(notification_id: int, session: Session) -> NotificationOut:
+    """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
+    return NotificationOut.model_validate(await _notification_or_404(session, notification_id))
+
+
 @router.post("/notifications/{notification_id}/read")
 async def mark_read(notification_id: int, session: Session) -> NotificationOut:
     """Mark a notification read; reading it again keeps the first time."""

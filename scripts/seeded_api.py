@@ -4,8 +4,10 @@ Run the API on a temporary database seeded with sample runs, for the web UI's Pl
 The one project, `demo`, is paused and has a local home whose `.fact/` holds its settings and one workflow file.
 
 `uv run python scripts/seeded_api.py --port 8765` (`web/playwright.config.ts` starts it). The data folder is
-removed when the server stops. Runs are seeded through the API's own routes, so they are stored as the worker
-would store them.
+removed when the server stops. Runs, steps, outputs and notifications are seeded through the API's own routes, so
+they are stored as the worker would store them: a failed run (`run_failed`), a passed one with a PR to review
+(`prs_ready`) and a running one waiting at a gate (`gate_waiting`). There is no Temporal: a stand-in answers a gate
+as the run's workflow and worker would (`SeededTemporal`), ending its step, which resolves its notification.
 """
 
 import argparse
@@ -13,6 +15,8 @@ import asyncio
 import os
 import signal
 import tempfile
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -20,9 +24,13 @@ from typing import Any
 import httpx
 import uvicorn
 from fact.api.app import create_app
+from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fastapi import FastAPI, HTTPException
 
 PROJECT = "demo"
+GATE_ID = "approve_plan-1"
+PR_URL = f"https://github.com/example/{PROJECT}/pull/7"
 
 # Each sample run: its create body, then the update the worker would send, if any.
 SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
@@ -77,7 +85,7 @@ def write_config(data_dir: Path, port: int) -> Path:
     return config
 
 
-async def _send(client: httpx.AsyncClient, method: str, url: str, body: dict[str, Any]) -> dict[str, Any]:
+async def _send(client: httpx.AsyncClient, method: str, url: str, body: dict[str, Any]) -> Any:  # noqa: ANN401
     response = await client.request(method, url, json=body)
     if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
         msg = f"{method} {url} answered {response.status_code}: {response.text}"
@@ -85,19 +93,117 @@ async def _send(client: httpx.AsyncClient, method: str, url: str, body: dict[str
     return response.json()
 
 
+async def _notify(client: httpx.AsyncClient, run_id: str, key: str, fields: dict[str, str]) -> None:
+    """Notify as the workflow's `notify` would: `fields` are the kind, title and body, the key is per run."""
+    notification = {"run_id": run_id, "dedupe_key": f"{run_id}:{key}", **fields}
+    await _send(client, "POST", "/api/v1/notifications", notification)
+
+
+async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
+    """Open gate `approve_plan-1` as `record_gate_opened` and the workflow's notification would."""
+    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "approve_plan", "kind": "gate"})
+    outputs = {"gate_id": GATE_ID, "kind": "approve_plan", "details": {"summary": "Approve the plan to go on."}}
+    await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
+    await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
+    title = f"task:seed-running waits for you at gate {GATE_ID} (approve_plan)"
+    fields = {"kind": "gate_waiting", "title": title, "body": "Approve the plan to go on."}
+    await _notify(client, run_id, f"gate:{GATE_ID}", fields)
+
+
+async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -> None:
+    failed = {"kind": "run_failed", "title": "task:seed-failed failed", "body": "Checks failed."}
+    await _notify(client, runs["seed-failed"], "run_failed", failed)
+    change_set = {
+        "kind": "change_set",
+        "state": "open",
+        "data": {"prs": [{"repo": f"example/{PROJECT}", "number": 7, "url": PR_URL}]},
+    }
+    await _send(client, "PUT", f"/api/v1/runs/{runs['seed-passed']}/outputs/change_set", change_set)
+    body = f"{PR_URL}\n\nWhy a review:\n- touches the API"
+    ready = {"kind": "prs_ready", "title": "task:seed-passed: 1 PR(s) ready for review", "body": body}
+    await _notify(client, runs["seed-passed"], "prs_ready", ready)
+    await _open_gate(client, runs["seed-running"])
+
+
 async def seed(settings: Settings) -> None:
-    """Create the sample runs and pause the project through the API in process; the database outlives this app."""
+    """
+    Create the sample runs and their notifications, then pause the project, through the API in process.
+
+    The database outlives this app.
+    """
     app = create_app(settings)
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://seed") as client,
     ):
+        runs: dict[str, str] = {}
         for create, update in SAMPLE_RUNS:
             body = {"project": PROJECT, "workflow_type": "task", **create}
             run = await _send(client, "POST", "/api/v1/runs", body)
+            runs[create["workflow_id"]] = run["id"]
             if update is not None:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
+        await _seed_notifications(client, runs)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
+
+
+class _SeededHandle:
+    """A run's workflow as the API sees it: answering its open gate ends the gate step as the worker would."""
+
+    def __init__(self, app: FastAPI, workflow_id: str) -> None:
+        self._app = app
+        self._workflow_id = workflow_id
+
+    async def execute_update(self, name: str, answer: GateAnswer, **_: object) -> None:
+        if name != ANSWER_GATE:
+            raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=self._app), base_url="http://seed") as client:
+            runs = await _send(client, "GET", f"/api/v1/runs?workflow_id={self._workflow_id}", {})
+            run_id = runs[0]["id"]
+            steps = (await _send(client, "GET", f"/api/v1/runs/{run_id}", {}))["steps"]
+            step = next((s for s in steps if (s["outputs"] or {}).get("gate_id") == answer.gate_id), None)
+            if step is None or step["status"] != "waiting":
+                raise HTTPException(HTTPStatus.CONFLICT, f"gate {answer.gate_id!r} is not open")
+            outcome = "passed" if answer.decision == GateDecision.APPROVE else "needs_human"
+            outputs = {**step["outputs"], "decision": answer.decision, "note": answer.note}
+            update = {"status": "finished", "outcome": outcome, "outputs": outputs}
+            await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", update)
+            await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
+
+
+class _SeededClient:
+    def __init__(self, app: FastAPI) -> None:
+        self._app = app
+
+    def get_workflow_handle(self, workflow_id: str) -> _SeededHandle:
+        return _SeededHandle(self._app, workflow_id)
+
+
+class SeededTemporal:
+    """Stands in for `TemporalConnection` (`app.state.temporal`): the seeded runs have no workflow to call."""
+
+    address = "seeded"
+
+    def __init__(self, app: FastAPI) -> None:
+        self._client = _SeededClient(app)
+
+    async def client(self) -> _SeededClient:
+        return self._client
+
+
+def serving_app(settings: Settings) -> FastAPI:
+    """Return the API with `SeededTemporal` in place of Temporal once its lifespan has started."""
+    app = create_app(settings)
+    lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def seeded_lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with lifespan(app):
+            app.state.temporal = SeededTemporal(app)
+            yield
+
+    app.router.lifespan_context = seeded_lifespan
+    return app
 
 
 def _exit_on_sigterm(_signum: int, _frame: object) -> None:
@@ -116,7 +222,7 @@ def main() -> None:
         settings = Settings()
         asyncio.run(seed(settings))
         # The server answers /health only once seeding is done, which is what Playwright waits for.
-        uvicorn.run(create_app(settings), host="127.0.0.1", port=args.port, log_config=None, access_log=False)
+        uvicorn.run(serving_app(settings), host="127.0.0.1", port=args.port, log_config=None, access_log=False)
 
 
 if __name__ == "__main__":
