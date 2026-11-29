@@ -12,7 +12,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
-    ("/api/v1/runs", "GET"): ["test_runs.test_list_runs_filters"],
+    ("/api/v1/runs", "GET"): [
+        "test_run_list.test_each_filter_narrows_the_list",
+        "test_run_list.test_active_runs_come_first_then_the_newest",
+        "test_run_list.test_paging_walks_every_run_once_in_order",
+        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_labelled_prs",
+    ],
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_kind_is_refused",
