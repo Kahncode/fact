@@ -1,4 +1,4 @@
-"""`fact cleanup`: drained generations lose their pins, Temporal versions and records; nothing else does."""
+"""`fact.cli.ops cleanup`: drained generations lose their pins, Temporal versions and records; nothing else does."""
 
 import subprocess
 from collections.abc import Sequence

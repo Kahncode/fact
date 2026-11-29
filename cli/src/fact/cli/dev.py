@@ -193,7 +193,7 @@ def _supervise(  # noqa: PLR0913
 
 
 def _locked(settings: Settings, body: Callable[[], int], *, pin: str | None = None) -> int:
-    """Run `body` holding the dev lock; `pin` is the pin this process runs from, kept by `fact cleanup` meanwhile."""
+    """Run `body` holding the dev lock; `pin` is the pin this process runs from, kept by `fact.cli.ops cleanup` meanwhile."""
     lock = DevLock(settings.data_dir / LOCK_NAME)
     try:
         lock.acquire()
@@ -272,7 +272,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
     """
     Start Temporal, the API and the worker, or adopt those still running; keep them running.
 
-    Ctrl-C stops all three, and so does `fact shutdown`; open runs carry on at the next start. Killing `fact dev`
+    Ctrl-C stops all three, and so does `fact.cli.ops shutdown`; open runs carry on at the next start. Killing `fact dev`
     leaves them running.
     """
     trigger = _trigger(on, follow)

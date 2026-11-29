@@ -1,5 +1,5 @@
 """
-`fact cleanup`'s old versions: the pins, Temporal versions and records of generations nothing needs any more.
+`fact.cli.ops cleanup`'s old versions: the pins, Temporal versions and records of generations nothing needs any more.
 
 The newest generation is current and always kept. An older one is kept while its worker runs or Temporal reports any
 of its versions current, ramping or `DRAINING` (runs pinned to it, `fact.cli.drainage`); while Temporal cannot be

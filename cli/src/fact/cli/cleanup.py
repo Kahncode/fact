@@ -1,5 +1,5 @@
 """
-`fact cleanup`: remove what old versions and ended runs leave on disk, in Temporal and in Docker; safe at any time.
+`fact.cli.ops cleanup`: remove what old versions and ended runs leave on disk, in Temporal and in Docker; safe at any time.
 
 Old versions (`fact.cli.cleanup_pins`): the pins, Temporal versions and generation records of drained generations,
 the `.trash-` folders an earlier cleanup could not delete, and the records of processes that have exited (only while
