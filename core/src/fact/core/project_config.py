@@ -6,7 +6,7 @@ from typing import Any, Literal, Self
 import yaml
 from fact.core.experiments import ExperimentConfig
 from fact.core.step_defaults import StepDefaultsConfig
-from fact.core.types import RoutingConfig
+from fact.core.types import DEFAULT_ROUTE, Route
 from fact.core.version import VERSION, in_range, parse_range
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -50,23 +50,13 @@ class TaskSourceConfig(_Model):
 
 
 class WorkflowsConfig(_Model):
-    """Maps a task type label to a workflow name; `default` is used when no label matches."""
+    """
+    The project's default workflow: a task no workflow file serves runs it.
 
-    model_config = ConfigDict(extra="allow", frozen=True)
+    Which tasks each workflow serves is in its own file, `.fact/workflows/<name>.yaml` (`fact.core.workflow_config`).
+    """
 
     default: str
-
-    @property
-    def by_type(self) -> dict[str, str]:
-        return {k: v for k, v in (self.model_extra or {}).items() if isinstance(v, str)}
-
-    @model_validator(mode="after")
-    def _extras_are_names(self) -> Self:
-        for key, value in (self.model_extra or {}).items():
-            if not isinstance(value, str):
-                msg = f"{key}: workflow name must be a string"
-                raise ValueError(msg)  # noqa: TRY004
-        return self
 
 
 class ClassifyConfig(_Model):
@@ -116,9 +106,16 @@ class ProjectConfig(_Model):
     classify: ClassifyConfig = ClassifyConfig()
     auto_merge: bool = True  # merge a change set classified `auto_merge` once CI is green
     merge_method: Literal["squash", "merge", "rebase"] = "squash"
-    routing: RoutingConfig = RoutingConfig()  # harness and model per agent step
+    # harness and model of every agent step no workflow file stage sets (`fact.worker.routing`)
+    defaults: Route = DEFAULT_ROUTE
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
+
+    @field_validator("defaults", mode="before")
+    @classmethod
+    def _defaults_fill_in(cls, value: object) -> object:
+        """Either field may be left out: it keeps the built-in default."""
+        return {**DEFAULT_ROUTE.model_dump(), **value} if isinstance(value, dict) else value
 
     @field_validator("fact")
     @classmethod
@@ -151,7 +148,8 @@ def _format_errors(path: Path | str, err: ValidationError) -> str:
     return "\n".join(lines)
 
 
-def _load[T: BaseModel](path: Path, model: type[T]) -> T:
+def load_config_file[T: BaseModel](path: Path, model: type[T]) -> T:
+    """Load and validate one YAML config file; `ConfigError` names the file and the field."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -182,12 +180,12 @@ def _parse[T: BaseModel](text: str, path: str, model: type[T]) -> T:
 
 def load_project_config(home_path: Path) -> ProjectConfig:
     """Load `<home_path>/.fact/project.yaml`."""
-    return _load(Path(home_path) / FACT_DIR / PROJECT_FILE, ProjectConfig)
+    return load_config_file(Path(home_path) / FACT_DIR / PROJECT_FILE, ProjectConfig)
 
 
 def load_repo_config(repo_path: Path) -> RepoConfig:
     """Load `<repo_path>/.fact/repo.yaml`."""
-    return _load(Path(repo_path) / FACT_DIR / REPO_FILE, RepoConfig)
+    return load_config_file(Path(repo_path) / FACT_DIR / REPO_FILE, RepoConfig)
 
 
 def parse_project_config(text: str, path: str) -> ProjectConfig:

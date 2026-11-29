@@ -1,6 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-fact: "~0.4"
+# `~0.4` too: a run's fact_check runs fact `main`, still 0.4, on this file until this config lands there.
+fact: "~0.4 || ~0.5"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -9,6 +10,7 @@ task_source:
   repo: Kahncode/fact
 # A task is approved when a person labels its issue `fact:ready`, so no plan approval gate on top of that.
 require_plan_approval: false
+# The workflow of a task no workflow file serves (each file's `serves` picks the tasks it takes).
 workflows:
   default: standard
 # Before 1.0 fact makes broad breaking changes all the time (AGENTS.md: no backwards compatibility), so no path
@@ -24,17 +26,8 @@ runner_pool:
   kind: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
   max_concurrent_runs: 3
   default_sandbox: python # .fact/sandboxes/python/Dockerfile
-# Harness and model per agent step: rules are "<complexity>.<stage>" with "*" wildcards. Most specific wins:
-# a step override, then <complexity>.<stage>, <complexity>.*, *.<stage>, then default. Unset fields fall through.
-routing:
-  default:
-    harness: claude-code
-    model: opus # temporarily opus for every step; set back to sonnet to restore the rules below
-  rules:
-    complex.implement:
-      model: opus
-    "*.review":
-      model: opus
+# Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
+# built-in `defaults` (claude-code, sonnet), left unset so fact `main`'s check, which runs on this file, accepts it.
 # Step limits (timeout_minutes, max_turns, permission_mode per step kind) keep the SDK's defaults
 # (fact.sdk.step_defaults); set `step_defaults.<kind>.<field>` here to override one.
 # Experiments: each run gets a variant of each (by its probability) or the default, fixed at its start and stored in

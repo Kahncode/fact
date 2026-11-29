@@ -14,7 +14,7 @@ from fact.core.activity_contract import AgentStepInput, ShellStepInput
 from fact.core.enums import StepOutcome
 from fact.core.project_config import RunnerPoolConfig
 from fact.core.settings import Settings
-from fact.core.types import RepoCheckout, Route, RoutingConfig, StepResult, Task, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import RepoCheckout, Route, StepResult, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.activities.shell import ShellActivities
 from fact.worker.harnesses import ClaudeCodeHarness
@@ -113,7 +113,7 @@ class Sandbox:
             handle=handle,
             task=TASK,
             prompt_name="implement",
-            routing=RoutingConfig(default=Route(harness="claude-code", model="sonnet")),
+            defaults=Route(harness="claude-code", model="sonnet"),
             resume_session_id=resume,
             context="the worker restarted",
         )

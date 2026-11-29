@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from fact.core.project_config import ConfigError, load_project_config, load_repo_config
 from fact.core.settings import REPO_ROOT
+from fact.core.types import Route
 
 
 def _write(root: Path, name: str, text: str) -> Path:
@@ -36,19 +37,15 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.4'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.5'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
 
 
-def test_workflow_type_map(tmp_path: Path) -> None:
-    _write(
-        tmp_path,
-        "project.yaml",
-        "name: p\nfact: '~0.4'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s, bug: fixer}\n",
-    )
-    assert load_project_config(tmp_path).workflows.by_type == {"bug": "fixer"}
+def test_project_defaults_fill_in_the_route(tmp_path: Path) -> None:
+    _write(tmp_path, "project.yaml", BASE + "defaults: {model: opus}\n")
+    assert load_project_config(tmp_path).defaults == Route(harness="claude-code", model="opus")
 
 
 def test_missing_file_named(tmp_path: Path) -> None:
@@ -56,7 +53,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.4'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.5'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
 def test_merge_method_is_checked(tmp_path: Path) -> None:

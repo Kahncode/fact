@@ -129,53 +129,6 @@
         ],
         "type": "object"
       },
-      "RouteOverride": {
-        "additionalProperties": false,
-        "properties": {
-          "harness": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
-        },
-        "type": "object"
-      },
-      "RoutingConfig": {
-        "additionalProperties": false,
-        "properties": {
-          "default": {
-            "$ref": "#/$defs/Route",
-            "default": {
-              "harness": "claude-code",
-              "model": "sonnet"
-            }
-          },
-          "rules": {
-            "additionalProperties": {
-              "$ref": "#/$defs/RouteOverride"
-            },
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
       "RunnerPoolConfig": {
         "additionalProperties": false,
         "properties": {
@@ -308,7 +261,7 @@
         "type": "object"
       },
       "WorkflowsConfig": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "default": {
             "type": "string"
@@ -345,6 +298,13 @@
           "api_paths": [],
           "review_spec_ambiguous": true,
           "schema_paths": []
+        }
+      },
+      "defaults": {
+        "$ref": "#/$defs/Route",
+        "default": {
+          "harness": "claude-code",
+          "model": "sonnet"
         }
       },
       "experiments": {
@@ -384,16 +344,6 @@
       "require_plan_approval": {
         "default": true,
         "type": "boolean"
-      },
-      "routing": {
-        "$ref": "#/$defs/RoutingConfig",
-        "default": {
-          "default": {
-            "harness": "claude-code",
-            "model": "sonnet"
-          },
-          "rules": {}
-        }
       },
       "runner_pool": {
         "$ref": "#/$defs/RunnerPoolConfig",
@@ -473,6 +423,7 @@
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
+        "max_ci_fixes_on": "def (self, run: Run) -> int",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
@@ -519,7 +470,9 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "fix_prompt_on": "def (self, run: Run) -> str",
         "id": "property -> str",
+        "max_fixes_on": "def (self, run: Run) -> int",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
@@ -822,5 +775,5 @@
       "passed": 0
     }
   },
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

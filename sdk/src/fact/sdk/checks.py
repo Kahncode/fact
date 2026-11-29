@@ -111,7 +111,7 @@ async def fix_with_agent(checks: Checks, run: Run, context: str) -> bool:
     if not isinstance(fix, Agent):
         return False
     try:
-        fixed = await fix.session(run, context, prompt=checks.fix_prompt, pr_text=False)
+        fixed = await fix.session(run, context, prompt=checks.fix_prompt_on(run), pr_text=False)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
         raise RunEnded(step_ended(fix.id, session_failed(exc))) from exc
     if fix.ask and question_of(fixed.step) is not None:  # it asked, and the person stopped it instead of answering
@@ -162,6 +162,15 @@ class Checks(Step):
         self.exhausted_slot: ExhaustedSlot = on_exhausted or ask_a_person
         self.asks = self.exhausted_slot is ask_a_person  # its gate is at stage `needs_human`, in the manifest
 
+    def max_fixes_on(self, run: Run) -> int:
+        """Return the fix limit: the workflow file's `max_fixes` for this stage, else the declaration's."""
+        limit = run.stage(self.id).max_fixes
+        return self.max_fixes if limit is None else limit
+
+    def fix_prompt_on(self, run: Run) -> str:
+        """Return the fix prompt: the workflow file's `prompt` for this stage, else the declaration's."""
+        return run.stage(self.id).prompt or self.fix_prompt
+
     async def run_on(self, run: Run) -> list[CheckResult]:
         """Loop until every check passes, and return their results; a person who ends the loop ends the run."""
         instructions: str | None = ""
@@ -179,7 +188,7 @@ class Checks(Step):
         fixes = 0
         while True:
             failures = await self.run_slot(self, run)
-            if not failures or fixes == self.max_fixes:
+            if not failures or fixes == self.max_fixes_on(run):
                 break
             context = failure_context(failures)
             if instructions:

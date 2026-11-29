@@ -5,7 +5,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 `ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
 """
 
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
@@ -113,12 +113,30 @@ class StepResult(_Model):
 
 
 class RouteOverride(_Model):
-    """A partial harness and model choice: a routing rule, or a step-level override. Unset fields fall through."""
+    """A partial harness and model choice: a step-level override. Unset fields fall through."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     harness: str | None = None
     model: str | None = None
+
+
+STAGE_NAME = r"^[a-z][a-z0-9_]*$"  # a stage id
+PROMPT_NAME = r"^[A-Za-z0-9][A-Za-z0-9_-]*$"  # `.fact/prompts/<name>.md`
+ANY_STAGE = "*"  # the stage key whose harness and model apply to every stage of a workflow
+
+
+class StageSettings(RouteOverride):
+    """
+    One stage's settings in a workflow file (`.fact/workflows/<name>.yaml`). Unset fields fall through.
+
+    `harness` and `model` route its agent sessions (`fact.worker.routing`); `prompt` replaces the prompt the workflow
+    code names (an `Agent`'s, or a `Checks` step's fix prompt); `max_fixes` replaces its fix limit (a `Checks` step's
+    `max_fixes`; on `wait_for_ci`, the `ChangeSet` step's `max_ci_fixes`).
+    """
+
+    prompt: str | None = Field(default=None, pattern=PROMPT_NAME)
+    max_fixes: int | None = Field(default=None, ge=0)
 
 
 class Route(_Model):
@@ -131,29 +149,6 @@ class Route(_Model):
 
 
 DEFAULT_ROUTE = Route(harness="claude-code", model="sonnet")
-
-
-class RoutingConfig(_Model):
-    """
-    Harness and model per `<complexity>.<stage>`; either side may be `*`. Resolution is in `fact.worker.routing`.
-
-    A project's `routing` in `.fact/project.yaml`; `default` is used for any field no rule sets.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    default: Route = DEFAULT_ROUTE
-    rules: dict[str, RouteOverride] = Field(default_factory=dict)
-
-    @field_validator("rules")
-    @classmethod
-    def _rule_keys(cls, v: dict[str, RouteOverride]) -> dict[str, RouteOverride]:
-        for key in v:
-            complexity, dot, stage = key.partition(".")
-            if not dot or not stage or "." in stage or complexity not in {*get_args(Complexity), "*"}:
-                msg = f"routing rule {key!r} must be '<complexity>.<stage>' (either may be '*')"
-                raise ValueError(msg)
-        return v
 
 
 class PRRef(_Model):
@@ -173,7 +168,8 @@ class RunInput(_Model):
     repos: list[RepoCheckout] = Field(default_factory=list)
     complexity: Complexity = "standard"
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository
-    routing: RoutingConfig = Field(default_factory=RoutingConfig)  # the project's `routing`
+    defaults: Route = DEFAULT_ROUTE  # the project's `defaults`: harness and model where no stage sets them
+    stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
     require_plan_approval: bool = False  # open an `approve_plan` gate before any work (task, else project setting)

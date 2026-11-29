@@ -7,7 +7,7 @@ from fact.core.activity_contract import HandoffInput, HandoffStep
 from fact.core.artifacts import handoff_key
 from fact.core.enums import StepOutcome
 from fact.core.settings import Settings
-from fact.core.types import PRRef, Route, RoutingConfig, Task, WorkspaceHandle
+from fact.core.types import PRRef, Route, Task, WorkspaceHandle
 from fact.worker.activities.agent import AgentActivities, AgentStepInput
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.handoff import HANDOFF_HEADING, render_handoff
@@ -79,7 +79,7 @@ def _input(workspace: WorkspaceHandle, handoff_ref: str | None) -> AgentStepInpu
         handle=workspace,
         task=TASK,
         prompt_name="implement",
-        routing=RoutingConfig(default=Route(harness="fake", model="sonnet")),
+        defaults=Route(harness="fake", model="sonnet"),
         handoff_ref=handoff_ref,
     )
 

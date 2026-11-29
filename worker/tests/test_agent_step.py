@@ -13,7 +13,7 @@ from fact.core.activity_contract import AGENT_INTERRUPTED
 from fact.core.enums import StepOutcome
 from fact.core.project_config import load_project_config
 from fact.core.settings import Settings
-from fact.core.types import Route, RouteOverride, RoutingConfig, StepResult, Task, Usage, WorkspaceHandle
+from fact.core.types import Route, RouteOverride, StageSettings, StepResult, Task, Usage, WorkspaceHandle
 from fact.sdk.sessions import interrupted_session
 from fact.worker.activities import agent as agent_module
 from fact.worker.activities.agent import AgentActivities, AgentStepInput
@@ -141,10 +141,9 @@ def handle(tmp_path: Path, run_id: str) -> WorkspaceHandle:
     return WorkspaceHandle(run_id=run_id, root=str(root), task_queue="sandbox", repos={HOME: str(root / "widget")})
 
 
-# the run's project routing, as `AgentSteps.session` passes it
-ROUTING = RoutingConfig(
-    default=Route(harness="fake", model="sonnet"), rules={"complex.implement": RouteOverride(model="opus")}
-)
+# the run's project defaults and workflow file stages, as `AgentSteps.session` passes them
+DEFAULTS = Route(harness="fake", model="sonnet")
+STAGES = {"implement": StageSettings(model="opus")}
 
 
 @dataclass
@@ -168,8 +167,8 @@ class Env:
             "task": TASK,
             "prompt_name": "implement",
             "context": "ctx here",
-            "complexity": "complex",
-            "routing": ROUTING,
+            "defaults": DEFAULTS,
+            "stages": STAGES,
             "max_turns": 100,
             "permission_mode": "auto",
         }
@@ -223,15 +222,15 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
     assert "result 2/2: success, 9 turns, session cost $0.2500" in log
 
 
-async def test_the_projects_routing_picks_the_model(env: Env) -> None:
+async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nfact: '~0.4'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
-        "routing:\n  default:\n    harness: fake\n    model: haiku\n"
+        f"name: widget\nfact: '~0.5'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        "defaults:\n  harness: fake\n  model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     harness = FakeHarness()
-    await env.run(harness, routing=load_project_config(home).routing)
+    await env.run(harness, stages={}, defaults=load_project_config(home).defaults)
     assert harness.requests[0].model == "haiku"
     assert (await env.step())["model"] == "haiku"
 
@@ -242,7 +241,7 @@ async def test_step_is_named_after_its_prompt(env: Env) -> None:
 
 
 async def test_harness_error_result_is_failed_error(env: Env) -> None:
-    result = await env.run(FakeHarness(_result("error_during_execution", is_error=True)), complexity="standard")
+    result = await env.run(FakeHarness(_result("error_during_execution", is_error=True)), stages={})
     assert result.outcome == StepOutcome.FAILED_ERROR
     step = await env.step()
     assert step["outcome"] == "failed_error"

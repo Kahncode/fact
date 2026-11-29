@@ -1,7 +1,9 @@
 """
 Factory settings, lowest to highest priority: defaults, fact.yaml, fact.<env>.yaml, .env, FACT_* variables.
 
-How a project's tasks run (routing, step limits, its own cap) is project config, `fact.core.project_config`.
+How a project's tasks run (default harness and model, step limits, its own cap) is project config,
+`fact.core.project_config`, and each workflow's settings are its `.fact/workflows/<name>.yaml`,
+`fact.core.workflow_config`.
 
 As everywhere in pydantic-settings, a real environment variable wins over the same key in `.env`.
 """

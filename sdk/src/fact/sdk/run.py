@@ -33,7 +33,15 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import RunOutcome, StepOutcome
     from fact.core.experiments import RunExperiments
-    from fact.core.types import PRRef, RunInput, RunOutput, RunResult, WorkspaceHandle, WorkspaceSpec
+    from fact.core.types import (
+        PRRef,
+        RunInput,
+        RunOutput,
+        RunResult,
+        StageSettings,
+        WorkspaceHandle,
+        WorkspaceSpec,
+    )
     from fact.sdk.activities import call_activity
     from fact.sdk.agents import AgentSteps
     from fact.sdk.asking import AskSteps
@@ -107,6 +115,10 @@ class Run:
     @property
     def experiments(self) -> RunExperiments:
         return self.input.experiments
+
+    def stage(self, stage_id: str) -> StageSettings:
+        """Return what the run's workflow file sets for `stage_id` (`.fact/workflows/<name>.yaml`); empty if none."""
+        return self.input.stages.get(stage_id) or StageSettings()
 
     def attempts(self, stage_id: str) -> int:
         """Return how many attempts of `stage_id` started so far."""
