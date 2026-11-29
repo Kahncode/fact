@@ -64,3 +64,12 @@ async def test_scheduled_start_refused_only_when_its_pool_is_full(
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
     assert reason in scheduled.json()["detail"]
     assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # `fact run` ignores caps
+
+
+async def test_scheduled_start_refused_while_its_project_is_paused(app: FastAPI, client: AsyncClient) -> None:
+    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    assert (await client.post(f"/api/v1/projects/{PROJECT}/pause")).status_code == HTTPStatus.OK
+    scheduled = await start(client, task_key="task:M1-02", scheduled=True)
+    assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
+    assert f"project {PROJECT} is paused" in scheduled.json()["detail"]
+    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # `fact run` still starts

@@ -7,7 +7,8 @@ A pool is a project's runner pool (each project has its own, `runner_pool.max_co
    (`POST /scheduler/run-next`);
 2. takes the pool's database lease (`fact.api.pool_lock`); a call that finds it held returns at once and the holder
    runs once more for it; the holder renews the lease before each re-read and start;
-3. starts nothing while the pool is at its cap, or when no candidate is ready (`fact.api.candidates`);
+3. starts nothing while its project is paused (`projects.paused`; runs already going continue), while the pool is at
+   its cap, or when no candidate is ready (`fact.api.candidates`);
 4. asks the usage gate (`UsageGate`), only now that a task would start;
 5. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; a file task is read
    again by the start itself) and starts the first still valid through `start_task` (`POST /runs/start` with
@@ -30,7 +31,7 @@ from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_lock import PoolLease
-from fact.api.projects import lookup, registry
+from fact.api.projects import is_paused, lookup, registry
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler_switch import is_on
@@ -39,7 +40,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.scheduler import PlannedTask, ProjectLoad, ReadyTask, plan
-from fact.core.settings import Settings
+from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import is_issue
 from fact.core.usage_gate import GateState, UsageCheck
 from fastapi import HTTPException
@@ -51,6 +52,7 @@ log = get_logger(__name__)
 
 OFF = "the scheduler is off"
 BUSY = "another start_next holds the pool: it runs again for this call"
+PAUSED = "the project is paused"
 LEASE_LOST = "the pool's lease expired and another start_next took it"
 
 
@@ -94,9 +96,9 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     if not await lease.acquire():
         return NextStart(pool=pool, reason=BUSY)
     try:
-        result = await _next(state, await read_pool(state.settings, ref), lease)
+        result = await _next(state, await _pool(state, ref), lease)
         while not await lease.release():  # a call came meanwhile: do its work too
-            more = await _next(state, await read_pool(state.settings, ref), lease)
+            more = await _next(state, await _pool(state, ref), lease)
             result = result.model_copy(
                 update={"started": [*result.started, *more.started], "skipped": [*result.skipped, *more.skipped]}
             )
@@ -106,8 +108,16 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     return result
 
 
+async def _pool(state: State, ref: ProjectRef) -> Pool:
+    async with state.sessions() as session:
+        paused = await is_paused(session, ref.name)
+    return await read_pool(state.settings, ref, paused=paused)
+
+
 async def _next(state: State, pool: Pool, lease: PoolLease) -> NextStart:
     settings: Settings = state.settings
+    if pool.paused:
+        return NextStart(pool=pool.project, reason=PAUSED)
     async with state.sessions() as session:
         active = (await active_by_project(session)).get(pool.project, 0)
         if active >= pool.max_concurrent_runs:

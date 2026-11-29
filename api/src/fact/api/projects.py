@@ -33,6 +33,15 @@ async def registered_ref(session: AsyncSession, name: str) -> ProjectRef | None:
     return ref_of(project) if project is not None else None
 
 
+async def paused_projects(session: AsyncSession) -> set[str]:
+    """Return the names of the paused projects: the scheduler starts none of their tasks."""
+    return set(await session.scalars(select(Project.name).where(Project.paused)))
+
+
+async def is_paused(session: AsyncSession, name: str) -> bool:
+    return bool(await session.scalar(select(Project.paused).where(Project.name == name)))
+
+
 async def registry(sessions: async_sessionmaker[AsyncSession]) -> list[ProjectRef]:
     """Return `registered`, in a session of its own."""
     async with sessions() as session:

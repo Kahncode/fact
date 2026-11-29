@@ -2,9 +2,9 @@
 What `start_next` may start, read from the task mirror alone: no task source, no GitHub.
 
 A pool's tasks are its project's ready rows (an open file task, or an open issue labelled `fact:ready`), each with why it
-waits, if it does: INCOMPATIBLE (the project's `fact` range excludes this version, from the API's checkout or the
-newest worker generation's record), NEEDS_HUMAN (the label), PARENT (an ancestor not ready), DEPENDENCY (the stored
-`waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
+waits, if it does: PAUSED (its project is paused, `projects.paused`), INCOMPATIBLE (the project's `fact` range excludes
+this version, from the API's checkout or the newest worker generation's record), NEEDS_HUMAN (the label), PARENT (an
+ancestor not ready), DEPENDENCY (the stored `waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
 with a run in progress (or, for a file task, one that ended any way but `failed`) and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`).
 
@@ -13,11 +13,11 @@ effective priority, depth, id). The mirror may be stale: `start_next` re-reads e
 """
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
-from fact.api.projects import registered
+from fact.api.projects import paused_projects, registered
 from fact.api.run_counts import active_by_project, run_histories
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN
@@ -41,6 +41,7 @@ class Pool:
     project: str
     max_concurrent_runs: int = DEFAULT_MAX_CONCURRENT_RUNS
     incompatible: str = ""
+    paused: bool = False  # its project is paused: the scheduler starts none of its tasks
 
 
 def _read_pool(settings: Settings, ref: ProjectRef) -> Pool:
@@ -56,13 +57,15 @@ def _read_pool(settings: Settings, ref: ProjectRef) -> Pool:
     return Pool(ref.name, config.runner_pool.max_concurrent_runs, refused)
 
 
-async def read_pool(settings: Settings, ref: ProjectRef) -> Pool:
+async def read_pool(settings: Settings, ref: ProjectRef, *, paused: bool = False) -> Pool:
     """Read the project's pool from its `.fact/project.yaml` (the default cap without a checkout or a valid config)."""
-    return await asyncio.to_thread(_read_pool, settings, ref)
+    return replace(await asyncio.to_thread(_read_pool, settings, ref), paused=paused)
 
 
 def _hold(row: MirroredTask, rows: Rows, pool: Pool) -> tuple[Hold | None, str | None]:
     gated_by = not_ready_ancestor(row, rows) if is_issue(row.key) else None
+    if pool.paused:
+        return Hold.PAUSED, gated_by
     if pool.incompatible:
         return Hold.INCOMPATIBLE, gated_by
     if has_label(row, NEEDS_HUMAN):
@@ -124,8 +127,9 @@ async def still_ready(settings: Settings, session: AsyncSession, pool: Pool, key
 
 async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     """Every project's ready tasks with their holds, and its active runs against its pool's cap: the preview's input."""
-    active = await active_by_project(session)
-    pools = await asyncio.gather(*(read_pool(settings, ref) for ref in await registered(session)))
+    active, paused = await active_by_project(session), await paused_projects(session)
+    refs = await registered(session)
+    pools = await asyncio.gather(*(read_pool(settings, ref, paused=ref.name in paused) for ref in refs))
     tasks = [t for pool in pools for t in await pool_tasks(settings, session, pool)]
     loads = [
         ProjectLoad(project=p.project, active=active.get(p.project, 0), max_concurrent_runs=p.max_concurrent_runs)
