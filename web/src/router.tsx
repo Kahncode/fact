@@ -5,12 +5,14 @@ import { AppShell } from "@/components/shell/app-shell";
 import { Empty } from "@/components/states";
 import { HomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
+import { InsightsPage } from "@/routes/insights";
 import { ProjectLayout, ProjectTabPage } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
 import { SettingsPage } from "@/routes/settings";
+import { parseInsightsSearch } from "@/lib/insights";
 import { parseRunsSearch } from "@/lib/runs-search";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, `/runs`, and a project at `/<project>` with its
@@ -132,6 +134,24 @@ const projectRunRoute = createRoute({
   },
 });
 
+// The Insights tab: the project view, or one workflow's (`?workflow=`), over a time range (`?range=`).
+const projectInsightsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "insights",
+  validateSearch: parseInsightsSearch,
+  component: function ProjectInsights() {
+    const { project } = projectInsightsRoute.useParams();
+    const navigate = projectInsightsRoute.useNavigate();
+    return (
+      <InsightsPage
+        project={project}
+        search={projectInsightsRoute.useSearch()}
+        onSearchChange={(search) => void navigate({ search })}
+      />
+    );
+  },
+});
+
 const projectSettingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "settings",
@@ -152,7 +172,7 @@ const routeTree = rootRoute.addChildren([
     tab("tasks", "Tasks"),
     projectRunsRoute,
     projectRunRoute,
-    tab("insights", "Insights"),
+    projectInsightsRoute,
     projectSettingsRoute,
   ]),
 ]);
