@@ -9,6 +9,7 @@ The GitHub side of a conversation (`fact.sdk.converse`) and of a review round, a
   comment on the PR or issue that quotes what it answers. Each carries a hidden key, and a reply whose key is already
   there is skipped, so a retried attempt never posts twice. A reply to a comment the session never read is dropped.
   Threads are never resolved: that is the reviewer's call.
+- `post_comment`: post one comment on a PR or an issue, once: a comment carrying its hidden key is not posted again.
 - `request_review`: ask the reviewers for a review again; GitHub refusing (such as a reviewer without access) is logged.
 - `app_slug`: the App's slug, which people mention to answer fact on an issue.
 
@@ -21,11 +22,13 @@ import httpx
 from fact.core.activity_contract import (
     APP_SLUG,
     COLLECT_COMMENTS,
+    POST_COMMENT,
     POST_REPLIES,
     REQUEST_REVIEW,
     AppSlugInput,
     CollectCommentsInput,
     Comment,
+    PostCommentInput,
     PostRepliesInput,
     Reply,
     RequestReviewInput,
@@ -42,6 +45,10 @@ PERMANENT_STATUSES = frozenset({401, 404})  # bad credentials, PR or App not fou
 REFUSED = 422
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
 QUOTE_CHARS = 300
+
+
+def comment_marker(key: str) -> str:
+    return f"<!-- fact:comment {key} -->"
 
 
 def reply_marker(key: str, comment_id: int) -> str:
@@ -117,6 +124,23 @@ class ConversationActivities:
         """Post each reply once; return how many were posted by this attempt."""
         with bind_run(spec.run_id):
             return await self._with_client(spec.repo, lambda client: _post_all(client, spec))
+
+    @activity.defn(name=POST_COMMENT)
+    async def post_comment(self, spec: PostCommentInput) -> bool:
+        """Post the comment unless one with its key is there already; return whether this attempt posted it."""
+        marker = comment_marker(spec.key)
+        path = f"/repos/{spec.repo}/issues/{spec.number}/comments"
+
+        async def work(client: httpx.AsyncClient) -> bool:
+            if any(marker in (c.get("body") or "") for c in await paged(client, path)):
+                return False
+            await client.post(path, json={"body": f"{spec.body}\n\n{marker}"})
+            return True
+
+        with bind_run(spec.run_id):
+            posted = await self._with_client(spec.repo, work)
+            log.info("comment_posted", repo=spec.repo, number=spec.number, key=spec.key, posted=posted)
+            return posted
 
     @activity.defn(name=REQUEST_REVIEW)
     async def request_review(self, spec: RequestReviewInput) -> None:

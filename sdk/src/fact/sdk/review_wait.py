@@ -3,13 +3,15 @@ Waiting for review, a component of the run, GitHub's review flow (`07-reference-
 
 `until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval and each
 review requesting changes to the workflow; a PR fact merges is seen merged by the next wait. `wait_for_review` waits until something happens on the open PRs and returns it, at most one event per PR: `merged`,
-`closed`, `approved` (an `APPROVED` review on the PR's head) or `changes_requested` (a `CHANGES_REQUESTED` review).
+`closed`, `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes) or `changes_requested` (a
+`CHANGES_REQUESTED` review, which a later approval replaces).
 Every review it returns is added to `handled_reviews`, workflow state that survives worker restarts, so the same
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
 so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
 waits between rounds (`POLL_RETRY`), so no activity is held for the wait.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
-comment since fact last pushed or last replied; `request_review` asks the reviewer to look again.
+comment since fact last pushed or last replied; `request_review` asks the reviewer to look again;
+`note_pushed_after_approval` says on a PR fact merged what it pushed after the approval.
 
 `ReviewWaitSteps` uses the run's `input`, `next_attempt`, `prs`, `pushed_at`, `conversations.converse`, `activity`,
 `pull_requests.record_change_set`, and `human` (its notes, notifications and gate recording helpers).
@@ -24,11 +26,13 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
+        POST_COMMENT,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
         REQUEST_REVIEW,
         REVIEW_TIMEOUT,
         WAIT_FOR_REVIEW,
+        PostCommentInput,
         RequestReviewInput,
         ReviewEvent,
         WaitForReviewInput,
@@ -119,6 +123,7 @@ class ReviewWaitSteps(Component):
             await self._end_review(gate, step_id, GateDecision.REJECT, f"waiting failed: {exc.cause or exc}")
             raise
         self.handled_reviews += [e.review_id for e in events if e.review_id is not None]
+        self.handled_reviews += [older for e in events for older in e.older_approvals]
         passed = all(e.kind in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.kind}" for e in events)
         await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
@@ -159,11 +164,37 @@ class ReviewWaitSteps(Component):
         except ActivityError as exc:
             workflow.logger.warning("request_review failed for %s: %s", pr.url, exc.cause or exc)
 
+    async def note_pushed_after_approval(self, event: ReviewEvent, merged: PRRef) -> None:
+        """
+        Comment on `merged` what fact pushed after the approval `event` (a base merge, resolutions, CI fixes).
+
+        Nothing when the PR merged at the approved commit. Best effort: a failure is logged and the run goes on.
+        """
+        if not event.commit_id or event.commit_id == merged.head_sha:
+            return
+        compare = f"{merged.url.split('/pull/')[0]}/compare/{event.commit_id}...{merged.head_sha}"
+        body = (
+            f"Merged at `{merged.head_sha[:12]}`, approved by {event.reviewer} at `{event.commit_id[:12]}`. fact pushed "
+            f"after that approval without asking for a new one (a merge of the base branch, conflicts it resolved, CI "
+            f"fixes): [what changed since the approval]({compare})."
+        )
+        spec = PostCommentInput(
+            run_id=self.run.input.run_id,
+            repo=merged.repo,
+            number=merged.number,
+            body=body,
+            key=f"pushed_after_approval:{event.review_id}",
+        )
+        try:
+            await self.run.activity(POST_COMMENT, spec, bool)
+        except ActivityError as exc:
+            workflow.logger.warning("post_comment failed for %s: %s", merged.url, exc.cause or exc)
+
     async def notify_merge_refused(self, event: ReviewEvent) -> None:
         """Tell a person an approved PR did not merge (branch protection, say): the run waits for them, once per review."""
         pr = event.pr
         title = f"{self.run.input.task.key}: {pr.url} is approved, but GitHub refused the merge"
-        body = f"@{event.reviewer} approved `{pr.head_sha}`. Merge or close the PR yourself; the run waits for it."
+        body = f"@{event.reviewer} approved it; `{pr.head_sha}` did not merge. Merge or close it; the run waits for it."
         workflow.logger.warning("%s is approved, but GitHub refused the merge: waiting for a person", pr.url)
         await self.run.human.notify(
             NotificationKind.PRS_READY, title, body, pr.url, key=f"merge_refused:{event.review_id}"

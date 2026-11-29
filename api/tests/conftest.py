@@ -46,10 +46,22 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
+class NoTemporal:
+    """`app.state.temporal` unless a test sets its own: never the developer's `localhost:7233`, as in CI."""
+
+    address = "no-temporal-in-tests"
+
+    async def client(self) -> None:
+        msg = "no Temporal in tests"
+        raise RuntimeError(msg)
+
+
 @pytest.fixture
 async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        # A run ending starts the next task in the background: it must not reach a real Temporal.
+        application.state.temporal = NoTemporal()
         yield application
 
 

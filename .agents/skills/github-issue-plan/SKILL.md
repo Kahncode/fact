@@ -119,7 +119,7 @@ Ask thorough questions. Keep going until the scope is clear.
 
 14. What's explicitly out of scope?
 15. Phased approach? (MVP vs polish vs future)
-16. Dependencies or blockers on other issues?
+16. Dependencies or blockers on other issues? Only where this issue truly cannot be done before the other merges (it builds on its code, interface or migration); overlapping files are not a dependency, since dependencies serialize runs (`docs/agents/issue-tracker.md`).
 
 **Execution:**
 

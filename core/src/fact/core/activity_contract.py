@@ -55,6 +55,7 @@ from fact.core.review_inputs import (
     CollectCommentsInput,
     Comment,
     CommentKind,
+    PostCommentInput,
     PostRepliesInput,
     Reply,
     RequestReviewInput,
@@ -89,6 +90,7 @@ __all__ = [
     "NO_RETRY",
     "OPEN_CHANGE_SET",
     "POLL_RETRY",
+    "POST_COMMENT",
     "POST_COST_COMMENT",
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
@@ -141,6 +143,7 @@ __all__ = [
     "NotifyInput",
     "OpenChangeSetInput",
     "PRDescription",
+    "PostCommentInput",
     "PostCostCommentInput",
     "PostRepliesInput",
     "PushBranchInput",
@@ -204,6 +207,7 @@ CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"
 POST_REPLIES = "post_replies"
+POST_COMMENT = "post_comment"
 REQUEST_REVIEW = "request_review"
 WAIT_FOR_ANSWER = "wait_for_answer"
 APP_SLUG = "app_slug"
@@ -298,6 +302,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     REPORT_STATUS: _CONTROL,
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _CONTROL,
+    POST_COMMENT: _CONTROL,
     REQUEST_REVIEW: _CONTROL,
     WAIT_FOR_ANSWER: ActivitySpec("control", ANSWER_TIMEOUT, LONG_WAIT_RETRY),
     APP_SLUG: _CONTROL,
