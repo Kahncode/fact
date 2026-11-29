@@ -27,6 +27,17 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",
     ],
+    ("/api/v1/projects/{name}/workflows", "GET"): [
+        "test_project_settings.test_workflow_files_are_read_from_the_home_on_github",
+        "test_project_settings.test_an_invalid_workflow_file_is_said_not_raised",
+    ],
+    ("/api/v1/projects/{name}/github/check", "POST"): [
+        "test_project_settings.test_the_access_check_reports_each_repository_never_the_token",
+    ],
+    ("/api/v1/projects/{name}/labels/sync", "POST"): [
+        "test_project_settings.test_labels_are_synced_on_the_task_repository",
+        "test_project_settings.test_a_project_whose_tasks_are_files_has_no_labels_to_sync",
+    ],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [

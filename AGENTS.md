@@ -95,8 +95,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | The same, keeping the files and sandboxes of runs that ended within the cutoff (a time filter only) | `uv run fact cleanup --older-than 30d` |
 | Wipe the factory's data under `data_dir` (database, `temporal.db`, artifacts, step logs, workspaces, `repos/`, pins, `run/`) and every sandbox container, volume and image fact made in Docker; refuses while `fact dev` runs; `.env`, the source tree and GitHub labels stay (`fact:needs-human` issues stay held) | `uv run fact reset` (`--yes`, `--dry-run`) |
 | Run every ready task    | `uv run fact dev` (the scheduler is on unless `fact scheduler off` turned it off; an API restart keeps it) |
-| Check GitHub App access | `uv run fact github check <owner/repo>`         |
-| Create fact's labels on a repo | `uv run fact github labels sync <owner/repo>` |
+| Check GitHub App access to a project's repositories, or create fact's labels on its task repository | the project's Settings tab in the UI (`POST /api/v1/projects/{name}/github/check`, `.../labels/sync`) |
 | Run one task sync pass (`fact dev` runs it every 2 minutes with a 60 s time box) | `uv run python -m fact.api.sync --max-seconds 60` |
 | Regenerate the OpenAPI snapshot `api/openapi.json` (after an intended API change; `api/tests/test_openapi_compat.py` fails until you do) | `uv run python scripts/openapi_snapshot.py`, then `pnpm gen:api` in `web/` |
 | Regenerate the SDK API snapshot `sdk/api-snapshot.json` (after an intended change to `fact.sdk` or the `.fact/project.yaml` schema, once the version in the root `pyproject.toml` moved; `sdk/tests/test_api_snapshot.py` fails until you do, and the script refuses while the version has not moved far enough) | `uv run python scripts/sdk_snapshot.py` |

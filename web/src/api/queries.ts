@@ -30,6 +30,38 @@ export const unresolvedCountQuery = queryOptions({
   },
 });
 
+/** One project with its project-wide settings, as its `.fact/project.yaml` has them now. */
+export function projectQuery(name: string) {
+  return queryOptions({
+    queryKey: ["projects", name],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{name}", {
+        params: { path: { name } },
+      });
+      if (error) {
+        throw new Error(`could not load project ${name}`, { cause: error });
+      }
+      return data;
+    },
+  });
+}
+
+/** Each of the project's workflow files (`.fact/workflows/<name>.yaml`), with its settings. */
+export function projectWorkflowsQuery(name: string) {
+  return queryOptions({
+    queryKey: ["projects", name, "workflows"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{name}/workflows", {
+        params: { path: { name } },
+      });
+      if (error) {
+        throw new Error(`could not load the workflows of ${name}`, { cause: error });
+      }
+      return data;
+    },
+  });
+}
+
 export type NotificationQuery = NonNullable<
   operations["list_notifications_api_v1_notifications_get"]["parameters"]["query"]
 >;
