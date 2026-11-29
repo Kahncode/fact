@@ -73,7 +73,7 @@ async def list_rows(session: AsyncSession, scope: RunFilter, limit: int, offset:
     outputs = await outputs_by_run(session, [r.id for r in runs])
     stages = await _current_stages(session, [r for r in runs if r.status != RunStatus.FINISHED])
     with_prs = [r.id for r in runs if any(o.kind == OutputKind.CHANGE_SET for o in outputs.get(r.id, []))]
-    labels = await _labels(session, with_prs)
+    labels = await classification_labels(session, with_prs)
     return [
         RunRow(
             **RunOut.model_validate(run).model_dump(exclude={"outputs"}),
@@ -108,7 +108,7 @@ async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[st
     return found
 
 
-async def _labels(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, str]:
+async def classification_labels(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, str]:
     """Return the label classify last put on each run's PRs, from the latest labelling step's `classification`."""
     if not run_ids:
         return {}

@@ -10,6 +10,7 @@ from fact.api.routers import (
     artifacts,
     health,
     human,
+    insights,
     notifications,
     project_tasks,
     projects,
@@ -74,4 +75,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(project_tasks.router)
     app.include_router(usage.router)
     app.include_router(versions.router)
+    app.include_router(insights.router)
     return app

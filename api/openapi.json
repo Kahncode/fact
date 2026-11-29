@@ -14,6 +14,54 @@
         "title": "ActiveRuns",
         "type": "object"
       },
+      "BuildInsight": {
+        "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.",
+        "properties": {
+          "finished": {
+            "title": "Finished",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          },
+          "worker_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Version"
+          }
+        },
+        "required": [
+          "worker_version",
+          "runs",
+          "finished",
+          "succeeded",
+          "success_rate"
+        ],
+        "title": "BuildInsight",
+        "type": "object"
+      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -36,6 +84,41 @@
           "status"
         ],
         "title": "CurrentStage",
+        "type": "object"
+      },
+      "DayRuns": {
+        "description": "The runs created on one UTC day, by how they ended.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "merged_after_review": {
+            "default": 0,
+            "title": "Merged After Review",
+            "type": "integer"
+          },
+          "merged_by_fact": {
+            "default": 0,
+            "title": "Merged By Fact",
+            "type": "integer"
+          },
+          "other": {
+            "default": 0,
+            "title": "Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayRuns",
         "type": "object"
       },
       "GateAnswerIn": {
@@ -901,6 +984,103 @@
           "task"
         ],
         "title": "PlannedTask",
+        "type": "object"
+      },
+      "ProjectInsights": {
+        "properties": {
+          "auto_merged_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Merged Share"
+          },
+          "cost_per_task_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Task Usd"
+          },
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRuns"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "needed_person_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed Person Share"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageInsight"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "project",
+          "runs",
+          "days",
+          "tasks_done",
+          "cost_usd",
+          "cost_unknown_steps",
+          "cost_per_task_usd",
+          "needed_person_share",
+          "auto_merged_share",
+          "stages"
+        ],
+        "title": "ProjectInsights",
         "type": "object"
       },
       "ProjectLoad": {
@@ -2214,6 +2394,70 @@
         "title": "Skipped",
         "type": "object"
       },
+      "StageInsight": {
+        "description": "How one stage behaved over the window's runs; cost and time count finished steps only.",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_per_run_usd": {
+            "title": "Cost Per Run Usd",
+            "type": "string"
+          },
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "failed_runs": {
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "machine_seconds_per_run": {
+            "title": "Machine Seconds Per Run",
+            "type": "number"
+          },
+          "retries": {
+            "title": "Retries",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage_id",
+          "label",
+          "runs",
+          "attempts",
+          "retries",
+          "cost_usd",
+          "cost_unknown_steps",
+          "cost_per_run_usd",
+          "machine_seconds",
+          "machine_seconds_per_run",
+          "failed_runs"
+        ],
+        "title": "StageInsight",
+        "type": "object"
+      },
       "StageOutcome": {
         "properties": {
           "attempt": {
@@ -3304,6 +3548,72 @@
         "title": "WindowOut",
         "type": "object"
       },
+      "WorkflowInsights": {
+        "properties": {
+          "builds": {
+            "items": {
+              "$ref": "#/components/schemas/BuildInsight"
+            },
+            "title": "Builds",
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageInsight"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          },
+          "workflow_type": {
+            "title": "Workflow Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "project",
+          "workflow_type",
+          "runs",
+          "stages",
+          "builds",
+          "manifest"
+        ],
+        "title": "WorkflowInsights",
+        "type": "object"
+      },
       "WorkflowStatus": {
         "properties": {
           "attempt": {
@@ -3836,6 +4146,84 @@
         "summary": "List Projects"
       }
     },
+    "/api/v1/projects/{project}/insights": {
+      "get": {
+        "description": "Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.\n\nAt most 366 days; `days` lists every UTC day of the window, empty ones included.",
+        "operationId": "get_project_insights_api_v1_projects__project__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Runs created at or after; default `to` - 30 days",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after; default `to` - 30 days",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Runs created before; default now",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before; default now",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Insights"
+      }
+    },
     "/api/v1/projects/{project}/tasks": {
       "get": {
         "description": "List the project's open tasks with their state, as the task source has them now.",
@@ -4026,6 +4414,93 @@
           }
         },
         "summary": "Mark Ready"
+      }
+    },
+    "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {
+      "get": {
+        "description": "One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest.",
+        "operationId": "get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_type",
+            "required": true,
+            "schema": {
+              "title": "Workflow Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Runs created at or after; default `to` - 30 days",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after; default `to` - 30 days",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Runs created before; default now",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before; default now",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Insights"
       }
     },
     "/api/v1/runs": {
