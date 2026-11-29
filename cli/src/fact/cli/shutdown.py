@@ -3,7 +3,8 @@
 
 It acts on the records in `<data_dir>/run/` (`fact.cli.processes`), so it works whether or not `fact dev` runs: it
 writes the stop file of every worker and waits for them to exit, then the API's (and any other recorded process's),
-then stops Temporal and the UI's Vite dev server, last (killed: neither watches a stop file). A process still alive after `STOP_TIMEOUT_S` has its tree killed. A worker's graceful stop
+then stops Temporal, last (killed: it watches no stop file). A process still alive after `STOP_TIMEOUT_S` has its tree
+killed. The UI's Vite dev server is not recorded: it ends with the `fact dev` that started it. A worker's graceful stop
 ends a running agent step `AGENT_INTERRUPTED`, so the next `fact dev` resumes its session; runs stay open in Temporal.
 A running `fact dev` sees a stop file it did not write, or a child exited with its record removed, and stops
 everything itself, then exits 0.
@@ -14,18 +15,17 @@ from collections.abc import Callable
 import psutil
 import typer
 from fact.cli.dev import run_dir
-from fact.cli.dev_commands import WEB
 from fact.cli.processes import STOP_TIMEOUT_S, RunDir, kill_tree
 from fact.core.process_records import ProcessRecord, find_process
 from fact.core.settings import get_settings
 
 TEMPORAL = "temporal"
 WORKER = "worker"
-KILLED = (TEMPORAL, WEB)  # they watch no stop file
+KILLED = (TEMPORAL,)  # it watches no stop file
 
 
 def _phase(name: str, record: ProcessRecord) -> int:
-    """Stop order: the workers first, then the API and the rest, Temporal and the Vite dev server last."""
+    """Stop order: the workers first, then the API and the rest, Temporal last."""
     if record.role in KILLED or name in KILLED:
         return 2
     return 0 if record.role.startswith(WORKER) else 1
