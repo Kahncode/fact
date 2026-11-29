@@ -13,8 +13,7 @@ from typing import Annotated, Any
 import httpx
 import typer
 from fact.cli import api_client, use
-from fact.cli.api_client import format_table
-from fact.cli.runs import API, api_error
+from fact.cli.api_client import API, api_error, format_table
 from fact.core import pins
 from fact.core.generations import SHORT_SHA
 from fact.core.settings import REPO_ROOT, Settings, get_settings

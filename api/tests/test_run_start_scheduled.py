@@ -35,7 +35,7 @@ async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, cli
     again = await start(client, task_key="task:M1-02", scheduled=True)
     assert again.status_code == HTTPStatus.CONFLICT, again.text  # the scheduler never restarts an ended run
     by_hand = await start(client, task_key="task:M1-02")
-    assert by_hand.status_code == HTTPStatus.CREATED  # `fact run` still can
+    assert by_hand.status_code == HTTPStatus.CREATED  # Run now still can
     runs = {r["id"]: (r["trigger"], r["started_by"]) for r in (await client.get("/api/v1/runs")).json()}
     assert runs[started.json()["run_id"]] == ("scheduler", "scheduler")
     assert runs[by_hand.json()["run_id"]] == ("manual", "person")
@@ -63,7 +63,7 @@ async def test_scheduled_start_refused_only_when_its_pool_is_full(
         return
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
     assert reason in scheduled.json()["detail"]
-    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # `fact run` ignores caps
+    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # Run now ignores caps
 
 
 async def test_scheduled_start_refused_while_its_project_is_paused(app: FastAPI, client: AsyncClient) -> None:
@@ -72,4 +72,4 @@ async def test_scheduled_start_refused_while_its_project_is_paused(app: FastAPI,
     scheduled = await start(client, task_key="task:M1-02", scheduled=True)
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
     assert f"project {PROJECT} is paused" in scheduled.json()["detail"]
-    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # `fact run` still starts
+    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # Run now still starts

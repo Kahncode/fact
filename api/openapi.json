@@ -3742,6 +3742,16 @@
             "title": "Labels",
             "type": "array"
           },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "parent": {
             "anyOf": [
               {
@@ -3816,7 +3826,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One row of the Tasks page, as the task source has it now (never the mirror).\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task).",
+        "description": "One row of the Tasks page, as the task source has it now (never the mirror).\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer).",
         "properties": {
           "blocked_by": {
             "items": {
@@ -3850,6 +3860,16 @@
             },
             "title": "Labels",
             "type": "array"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "parent": {
             "anyOf": [
@@ -3912,6 +3932,43 @@
           "url"
         ],
         "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskRun": {
+        "description": "The latest run of a task, as a row of the Tasks page shows it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "outcome",
+          "created_at"
+        ],
+        "title": "TaskRun",
         "type": "object"
       },
       "TaskState": {
@@ -5229,7 +5286,7 @@
     },
     "/api/v1/projects/{name}/pause": {
       "post": {
-        "description": "Start none of the project's tasks by the scheduler; runs already going continue, and `fact run` still starts.",
+        "description": "Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.",
         "operationId": "pause_project_api_v1_projects__name__pause_post",
         "parameters": [
           {
@@ -5426,7 +5483,7 @@
     },
     "/api/v1/projects/{project}/tasks": {
       "get": {
-        "description": "List the project's open tasks with their state, as the task source has them now.",
+        "description": "List the project's open tasks with their state, as the task source has them now, each with its latest run.",
         "operationId": "list_tasks_api_v1_projects__project__tasks_get",
         "parameters": [
           {

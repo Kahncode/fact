@@ -54,7 +54,7 @@ async def _add_run(client: AsyncClient, n: int, task: str, **update: str) -> str
 
 async def test_each_open_task_gets_its_state(client: AsyncClient) -> None:
     await _add_run(client, 1, "gh:acme/app#6")
-    await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
+    failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
 
     tasks = (await client.get(TASKS)).json()
 
@@ -71,6 +71,8 @@ async def test_each_open_task_gets_its_state(client: AsyncClient) -> None:
     parent = next(t for t in tasks if t["key"] == "gh:acme/app#10")
     assert (parent["sub_issues"], parent["labels"]) == (["gh:acme/app#11"], [PLANNED])
     assert next(t for t in tasks if t["key"] == "gh:acme/app#11")["parent"] == "gh:acme/app#10"
+    last = {t["id"]: t["last_run"] and (t["last_run"]["id"], t["last_run"]["outcome"]) for t in tasks}
+    assert (last["1"], last["3"]) == ((failed, "failed"), None)
 
 
 async def test_filters_narrow_the_list(client: AsyncClient) -> None:

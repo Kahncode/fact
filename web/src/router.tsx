@@ -12,8 +12,10 @@ import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
 import { SettingsPage } from "@/routes/settings";
+import { TaskPage, TasksPage } from "@/routes/tasks";
 import { parseInsightsSearch } from "@/lib/insights";
 import { parseRunsSearch } from "@/lib/runs-search";
+import { parseTasksSearch } from "@/lib/tasks-search";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, `/runs`, and a project at `/<project>` with its
 // tabs. Static paths win over `$project`, so a project cannot be reached under a name the app uses itself.
@@ -113,6 +115,34 @@ const projectRunsRoute = createRoute({
   },
 });
 
+// The Tasks tab, its filters in the URL (`?state=&type=&text=`).
+const projectTasksRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "tasks",
+  validateSearch: parseTasksSearch,
+  component: function ProjectTasks() {
+    const { project } = projectTasksRoute.useParams();
+    const navigate = projectTasksRoute.useNavigate();
+    return (
+      <TasksPage
+        project={project}
+        search={projectTasksRoute.useSearch()}
+        onSearchChange={(search) => void navigate({ search })}
+      />
+    );
+  },
+});
+
+// One task's page; the key (`gh:owner/repo#12`, `task:M1-02`) is one encoded path segment.
+const projectTaskRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "tasks/$key",
+  component: function ProjectTask() {
+    const { project, key } = projectTaskRoute.useParams();
+    return <TaskPage project={project} taskKey={key} />;
+  },
+});
+
 // One run's page; the step attempt whose side panel is open is `?step=<id>`.
 const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -169,7 +199,8 @@ const routeTree = rootRoute.addChildren([
   projectRoute.addChildren([
     tab("/", "Home"),
     inboxRoute,
-    tab("tasks", "Tasks"),
+    projectTasksRoute,
+    projectTaskRoute,
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,

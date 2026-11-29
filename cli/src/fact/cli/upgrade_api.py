@@ -104,7 +104,7 @@ class HttpUpgradeApi:
 
     def start(self, task_key: str, project: str) -> str | None:
         """
-        Start the task as a person would (`fact run --force-deps`); return why it was refused (409), or None.
+        Start the task as a person would (`POST /runs/start` with `override_deps`); return why it was refused (409), or None.
 
         A refused start is not retried: the task already has a run (started before a crash), or was closed meanwhile.
         """

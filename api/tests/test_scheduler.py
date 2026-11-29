@@ -85,7 +85,7 @@ async def test_failure_cap_and_its_reset_by_a_manual_run(app: FastAPI, client: A
     held = next(p for p in preview["tasks"] if p["task"]["task_id"] == "M2-01")
     assert held["hold"] == "failure_cap"
     assert "3 failed runs in a row" in held["detail"]
-    await add_run(client, 4, "task:M2-01", trigger="manual", **FAILED)  # `fact run`, failed again
+    await add_run(client, 4, "task:M2-01", trigger="manual", **FAILED)  # Run now, failed again
     m2_01 = next(t for t in (await _ready(app)).tasks if t.task_id == "M2-01")
     assert (m2_01.failed_runs, m2_01.hold) == (1, None)
 

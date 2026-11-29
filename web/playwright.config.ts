@@ -13,7 +13,16 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: webUrl, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // `tasks.spec.ts` starts a run, which the runs lists and Home would show, so it runs once the others are done.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /tasks\.spec\.ts/ },
+    {
+      name: "chromium-starts-runs",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: /tasks\.spec\.ts/,
+      dependencies: ["chromium"],
+    },
+  ],
   webServer: [
     {
       command: `uv run python ../scripts/seeded_api.py --port ${String(apiPort)}`,

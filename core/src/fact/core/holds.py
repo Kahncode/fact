@@ -4,7 +4,7 @@ A task held for a person: the `fact:needs-human` label, and the words that say w
 An issue the scheduler will not start for a reason only a person can lift carries `fact:needs-human` (kept with
 `fact:ready`). Run ends that hold the task add it (`fact.core.tasks.events`), and so does the run end at which a
 task reaches `concurrency.max_failed_runs` failed runs in a row (`fact.api.failure_cap`); each also sends one
-`task_held` notification. A person releases it by removing the label, or with `fact run`, which removes it first.
+`task_held` notification. A person releases it by removing the label, or with Run now on the task's page in the UI, which removes it first.
 
 Plain strings only, so workflow code (`fact.sdk`) can import this module.
 """
@@ -26,8 +26,8 @@ def failure_cap_reason(failed: int) -> str:
 
 
 def release_hint(task_key: str) -> str:
-    """How a person releases the task: remove the label (issues only) or start it with `fact run`."""
-    run = f"start it with `fact run {task_key}`"
+    """How a person releases the task: remove the label (issues only) or start it with Run now in the UI."""
+    run = f"start it with Run now on its page in the Tasks tab ({task_key})"
     return f"remove the `{NEEDS_HUMAN}` label, or {run}" if task_key.startswith("gh:") else run
 
 

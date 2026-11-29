@@ -1,8 +1,21 @@
 """What the Tasks page reads: a project's open tasks with their state, and one task's detail with its runs."""
 
+from datetime import datetime
+
 from fact.api.run_schemas import RunOut
 from fact.core.tasks import TaskState, TaskView
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
+
+class TaskRun(BaseModel):
+    """The latest run of a task, as a row of the Tasks page shows it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    status: str
+    outcome: str | None
+    created_at: datetime
 
 
 class TaskOut(BaseModel):
@@ -10,7 +23,8 @@ class TaskOut(BaseModel):
     One row of the Tasks page, as the task source has it now (never the mirror).
 
     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
-    `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task).
+    `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
+    newest run (None for a task fact never ran, and in Mark ready's answer).
     """
 
     key: str
@@ -26,6 +40,7 @@ class TaskOut(BaseModel):
     parent: str | None
     sub_issues: list[str]
     url: str | None
+    last_run: TaskRun | None = None
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:

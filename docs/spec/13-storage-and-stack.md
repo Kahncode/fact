@@ -7,7 +7,7 @@ Everything runs as three local processes (Temporal, the API, the worker) with tw
 | Web UI | React + TypeScript, built with Vite; TanStack Router and TanStack Query; React Flow for the run graph; Tailwind CSS + shadcn/ui; live updates over SSE (EventSource); browser Notification API | Same, plus auth |
 | Factory API | Built from [Kahncode/py-fastapi-template](https://github.com/Kahncode/py-fastapi-template): Python 3.15, FastAPI, Pydantic v2, Uvicorn, and the template's shared library (config, logging, middlewares, services); SSE via `sse-starlette`; serves the built UI as static files | Same, plus auth |
 | MCP server (planning from Claude) | Official MCP Python SDK, mounted in the FastAPI app | Same |
-| CLI (`fact run`, `fact upgrade`) | Typer, calling the API | Same |
+| CLI (Run now, `fact upgrade`) | Typer, calling the API | Same |
 | Orchestration engine | Temporal dev server (`temporal server start-dev`), SQLite file | Self-hosted Temporal on Railway (M5), on its own Railway Postgres; TLS and Temporal's JWT authorizer on the frontend so runners can poll from anywhere (`19-cloud.md`); Temporal Cloud rejected on cost |
 | Worker (workflows and steps) | Temporal Python SDK (`temporalio`); steps run CLIs with `asyncio` subprocesses | A stateless control worker on Railway, and runner workers per pool wherever the compute is (M5: your PC) |
 | Factory DB | SQLite with plain SQLAlchemy 2 async (aiosqlite driver) and Alembic, without the template's database service, so agents write standard SQLAlchemy; Postgres-compatible types only | Supabase Postgres (M5), through the session pooler |

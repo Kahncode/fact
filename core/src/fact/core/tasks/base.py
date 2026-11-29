@@ -1,7 +1,7 @@
 """
 The task source interface: how fact reads work from a tracker and reports back to it.
 
-Every caller (the scheduler, `fact run`, the worker's activities) goes through `TaskSource` and `source_for`, so it
+Every caller (the scheduler, a person's Run now, the worker's activities) goes through `TaskSource` and `source_for`, so it
 does not care whether a task is a file or an issue. Keys carry their source: `task:M1-02` is a file task, and
 `gh:owner/repo#12` a GitHub issue (`GitHubIssuesSource`).
 """
