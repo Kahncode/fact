@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
+import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // How the UI refers to a task and to a pull request, the same everywhere. A task's main link is fact's own page of it;
@@ -26,21 +27,24 @@ export function TrackerIcon({ url, taskKey }: { url: string; taskKey: string }) 
 
 /**
  * A task: its key linking to its page in fact (plain text while the project is unknown), and the tracker icon when it
- * has a page in its tracker. `row` makes the key the link a table row follows.
+ * has a page in its tracker. `row` makes the key the link a table row follows; `short` shows only its id (`#12`).
  */
 export function TaskLink({
   project,
   taskKey,
   url,
   row = false,
+  short = false,
   className,
 }: {
   project: string | undefined;
   taskKey: string;
   url?: string | null | undefined;
   row?: boolean;
+  short?: boolean;
   className?: string;
 }) {
+  const label = short ? shortKey(taskKey) : taskKey;
   return (
     <span className={cn("inline-flex max-w-full min-w-0 items-center gap-0.5", className)}>
       {project ? (
@@ -50,10 +54,10 @@ export function TaskLink({
           params={{ project, key: taskKey }}
           className="truncate font-mono text-sm text-sage-ink hover:underline"
         >
-          {taskKey}
+          {label}
         </Link>
       ) : (
-        <code className="truncate text-sm">{taskKey}</code>
+        <code className="truncate text-sm">{label}</code>
       )}
       {url && <TrackerIcon url={url} taskKey={taskKey} />}
     </span>

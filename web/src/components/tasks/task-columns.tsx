@@ -1,22 +1,42 @@
 import type { Task } from "@/api/task-queries";
 import { TaskActions } from "@/components/tasks/task-actions";
-import { Priority, TaskCell, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
+import {
+  After,
+  Priority,
+  TaskCell,
+  TaskRunLink,
+  TaskStateBadge,
+} from "@/components/tasks/task-bits";
 import { apiDate } from "@/lib/format";
+import type { Optimistic } from "@/lib/optimistic-queue";
 import type { Column } from "@/lib/table";
 import { priorityRank } from "@/lib/tasks-search";
 
 // The columns of the Tasks page's tables (`DataTable`): the whole row opens fact's page of the task (its key is the
 // row link); its tracker icon, its last run and its actions work on their own.
 
+/** The tasks a queue's table shows after Next up, by lower-cased key (`@/lib/optimistic-queue`). */
+export type Joined = ReadonlyMap<string, Optimistic<Task>>;
+
 export function taskColumns(
   project: string,
-  { position = false, why = false }: { position?: boolean; why?: boolean } = {},
+  {
+    position = false,
+    why = false,
+    joined,
+  }: { position?: boolean; why?: boolean; joined?: Joined | undefined } = {},
 ): Column<Task>[] {
+  const place = (task: Task) => joined?.get(task.key.toLowerCase());
   const columns: Column<Task>[] = [
     {
       id: "task",
       header: "Task",
-      cell: (task) => <TaskCell project={project} task={task} />,
+      cell: (task) => (
+        <div className="flex flex-col gap-0.5">
+          <TaskCell project={project} task={task} />
+          {place(task) && <After project={project} keys={place(task)?.after ?? []} />}
+        </div>
+      ),
       sort: (task) => task.title.toLowerCase(),
     },
     {
@@ -67,8 +87,15 @@ export function taskColumns(
     columns.unshift({
       id: "position",
       header: "#",
-      cell: (task) => <span className="font-mono font-bold">{task.position}</span>,
-      sort: (task) => task.position,
+      cell: (task) => {
+        const optimistic = place(task);
+        return optimistic ? (
+          <span className="font-mono">{optimistic.position}</span>
+        ) : (
+          <span className="font-mono font-bold">{task.position}</span>
+        );
+      },
+      sort: (task) => place(task)?.position ?? task.position,
       className: "w-10",
     });
   }

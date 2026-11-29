@@ -46,6 +46,17 @@ const BLOCKED = task({
   hold: "dependency",
   hold_detail: "waits on gh:acme/app#3",
 });
+const CHAINED = task({
+  key: "gh:acme/app#5",
+  id: "5",
+  title: "Chained task",
+  state: "blocked",
+  blocked_by: ["gh:acme/app#4"],
+  queue: "held",
+  position: null,
+  hold: "dependency",
+  hold_detail: "waits on gh:acme/app#4",
+});
 const PLANNED = task({
   key: "gh:acme/app#3",
   id: "3",
@@ -59,7 +70,7 @@ const PLANNED = task({
 function serve(calls: { starts: unknown[]; ready: string[]; searches: string[] }) {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([FIRST, SECOND, BLOCKED, PLANNED]),
+      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, PLANNED]),
     ),
     http.get("/api/v1/projects/{project}/tracker", ({ query, response }) => {
       calls.searches.push(query.get("text") ?? "");
@@ -94,7 +105,7 @@ async function row(title: string) {
   return (await screen.findByText(title)).closest("tr") as HTMLElement;
 }
 
-test("the queue lists what starts next in order, then what is held and why, then what is not ready", async () => {
+test("the queue lists what starts next in order, then what would join it, then what is held and why, then what is not ready", async () => {
   serve(newCalls());
   renderWithRouter(<TasksList project="acme" search={{}} onSearchChange={() => undefined} />);
 
@@ -103,9 +114,12 @@ test("the queue lists what starts next in order, then what is held and why, then
   expect(rows.map((each) => each.textContent)).toEqual([
     expect.stringMatching(/^1gh:acme\/app#1.*First in line.*low→ high/),
     expect.stringMatching(/^2gh:acme\/app#4.*Second in line/),
+    expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*after#4/), // once #4 is done
   ]);
+  expect(rows[2]).toHaveAttribute("data-optimistic", "true");
   const held = screen.getByRole("table", { name: "Held: Waits on a dependency" });
-  expect(held).toHaveTextContent("waits on gh:acme/app#3");
+  expect(held).toHaveTextContent("waits on gh:acme/app#3"); // #3 is not ready: nothing starts it
+  expect(held).not.toHaveTextContent("Chained task");
   expect(screen.getByRole("table", { name: "Planned, not ready" })).not.toBeVisible(); // folded
 });
 

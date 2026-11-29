@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { taskColumns } from "@/components/tasks/task-columns";
+import { taskColumns, type Joined } from "@/components/tasks/task-columns";
 import { SearchNotice, TasksFilters } from "@/components/tasks/task-filters";
 import { HOLD_LABELS, HOLD_ORDER } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
+import { optimisticQueue } from "@/lib/optimistic-queue";
 import { matchesSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the queue, what comes next.
@@ -20,11 +21,14 @@ function Group({
   title,
   icon,
   count,
+  extra,
   children,
 }: {
   title: string;
   icon: IconName;
   count: number;
+  /** Shown after the count. */
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +37,7 @@ function Group({
         <Icon name={icon} className="text-ink-muted" />
         {title}
         <span className="font-mono text-sm font-bold text-muted-foreground">{count}</span>
+        {extra}
       </h2>
       {children}
     </section>
@@ -45,20 +50,29 @@ function Table({
   tasks,
   position = false,
   why = false,
+  joined,
 }: {
   label: string;
   project: string;
   tasks: readonly Task[];
   position?: boolean;
   why?: boolean;
+  joined?: Joined | undefined;
 }) {
   return (
     <DataTable
       label={label}
-      columns={taskColumns(project, { position, why })}
+      columns={taskColumns(project, { position, why, joined })}
       rows={tasks}
       rowKey={(task) => task.key}
-      rowProps={(task) => ({ "data-task": task.key })}
+      rowProps={(task) => {
+        const optimistic = joined?.has(task.key.toLowerCase());
+        return {
+          "data-task": task.key,
+          "data-optimistic": optimistic ? "true" : undefined,
+          className: optimistic ? "text-muted-foreground" : undefined,
+        };
+      }}
       linked
       minWidth="min-w-[56rem]"
     />
@@ -101,9 +115,81 @@ function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] 
   );
 }
 
-function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+const OPTIMISTIC_NOTE =
+  "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
+
+/** Why nothing in Next up starts now, when something project-wide holds it: its project paused, or the usage limit. */
+function whyNothingStarts(all: readonly Task[]): string | undefined {
+  if (all.some((task) => task.hold === "paused")) {
+    return "The project is paused: nothing starts until it resumes.";
+  }
+  const usage = all.find((task) => task.queue === "next" && task.hold === "usage");
+  if (usage) {
+    return `Nothing starts until the Claude usage limit allows${usage.hold_detail ? `: ${usage.hold_detail}` : "."}`;
+  }
+  return undefined;
+}
+
+function NextUp({
+  project,
+  next,
+  joined,
+  note,
+}: {
+  project: string;
+  next: readonly Task[];
+  joined: Joined;
+  note: string | undefined;
+}) {
+  const later = [...joined.values()].map((entry) => entry.task);
+  const extra = later.length > 0 && (
+    <>
+      <span className="font-mono text-sm text-muted-foreground">+{later.length}</span>
+      <span title={OPTIMISTIC_NOTE} aria-label={OPTIMISTIC_NOTE} role="img" className="inline-flex">
+        <Icon name="info" className="text-ink-muted" />
+      </span>
+    </>
+  );
+  return (
+    <Group title="Next up" icon="queue" count={next.length} extra={extra}>
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      {next.length + later.length > 0 ? (
+        <Table
+          label="Next up"
+          project={project}
+          tasks={[...next, ...later]}
+          position
+          joined={joined}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">Nothing is ready to start.</p>
+      )}
+    </Group>
+  );
+}
+
+/** `all` is every listed task (the optimistic queue reads them whatever the search); `tasks` the ones it shows. */
+function Queue({
+  project,
+  tasks,
+  all,
+}: {
+  project: string;
+  tasks: readonly Task[];
+  all: readonly Task[];
+}) {
+  const joined: Joined = useMemo(() => {
+    const shown = new Set(tasks.map((task) => task.key.toLowerCase()));
+    return new Map(
+      optimisticQueue(all)
+        .filter((entry) => shown.has(entry.task.key.toLowerCase()))
+        .map((entry) => [entry.task.key.toLowerCase(), entry]),
+    );
+  }, [all, tasks]);
   const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
-  const [running, next, held, notReady] = [of("running"), of("next"), of("held"), of("not_ready")];
+  const [running, next, notReady] = [of("running"), of("next"), of("not_ready")];
+  // a task that joins the queue shows there, not again among the held
+  const held = of("held").filter((task) => !joined.has(task.key.toLowerCase()));
   return (
     <>
       {running.length > 0 && (
@@ -111,13 +197,7 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
           <Table label="Running now" project={project} tasks={running} />
         </Group>
       )}
-      <Group title="Next up" icon="queue" count={next.length}>
-        {next.length > 0 ? (
-          <Table label="Next up" project={project} tasks={next} position />
-        ) : (
-          <p className="text-sm text-muted-foreground">Nothing is ready to start.</p>
-        )}
-      </Group>
+      <NextUp project={project} next={next} joined={joined} note={whyNothingStarts(all)} />
       {held.length > 0 && <Held project={project} tasks={held} />}
       {notReady.length > 0 && <NotReady project={project} tasks={notReady} />}
     </>
@@ -147,7 +227,7 @@ export function TasksList({
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}
       {tasks.data && shown.length === 0 && <Empty title="No open tasks match" />}
-      {shown.length > 0 && <Queue project={project} tasks={shown} />}
+      {tasks.data && shown.length > 0 && <Queue project={project} tasks={shown} all={tasks.data} />}
     </div>
   );
 }

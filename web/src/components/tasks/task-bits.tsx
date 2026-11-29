@@ -86,3 +86,16 @@ export function TaskCell({ project, task }: { project: string; task: Task }) {
     </div>
   );
 }
+
+/** What an optimistically queued task waits on, each a task link. */
+export function After({ project, keys }: { project: string; keys: readonly string[] }) {
+  if (keys.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-1 text-xs">
+      after
+      {keys.map((key) => (
+        <TaskLink key={key} project={project} taskKey={key} short />
+      ))}
+    </span>
+  );
+}

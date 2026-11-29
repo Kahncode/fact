@@ -12,6 +12,7 @@ import {
   Hand,
   House,
   Inbox,
+  Info,
   ListOrdered,
   Pause,
   Pencil,
@@ -53,6 +54,7 @@ export const Icons = {
   external: ExternalLink,
   edit: Pencil,
   ai: Sparkles,
+  info: Info,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;
