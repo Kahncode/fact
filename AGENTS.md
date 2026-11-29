@@ -32,7 +32,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py); scripts/tests/ tests the .claude/hooks scripts
+├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py); scripts/tests/ tests the .claude/hooks scripts
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── .fact/                 fact's own project config, workflows and prompts
 ├── docs/spec/             design, one file per section (start at README.md)
@@ -108,7 +108,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Regenerate the UI's API types `web/src/api/schema.ts` from `api/openapi.json` (in `web/`; `pnpm gen:api:check` fails in CI until you do) | `pnpm gen:api` |
 | Run the web UI's unit and component tests: Vitest, Testing Library, MSW (in `web/`) | `pnpm test` (`pnpm test:watch`) |
 | Run the web UI's Playwright scenarios against a seeded API (in `web/`; first `pnpm exec playwright install chromium`) | `pnpm e2e` |
-| Run the API alone on a temporary database seeded with sample runs and notifications, one run waiting at a gate that a stand-in for Temporal answers (Playwright starts it) | `uv run python scripts/seeded_api.py --port 8765` |
+| Run the API alone on a temporary database seeded with sample runs and notifications, one run waiting at a gate that a stand-in for Temporal answers and one running agent step whose output follows live (Playwright starts it) | `uv run python scripts/seeded_api.py --port 8765` |
 
 **Prerequisites:** Python 3.15 and uv; git LFS (the assets are in LFS: runner clones and `fact use` need it); Node.js 22 or later and pnpm (`corepack enable` installs the version `web/package.json` pins), as `fact dev` always runs the UI and `fact use` builds it (run `pnpm install --frozen-lockfile` in `web/` once before `fact dev`); the Temporal CLI (`temporal`) on PATH for `fact dev`; Docker Desktop (Linux containers) running, since fact's own project runs on the `docker` pool (`.fact/project.yaml`) and the worker refuses to start without it; `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`, which agent sessions in the container sign in with. Copy `.env.example` to `.env` for local secrets.
 
