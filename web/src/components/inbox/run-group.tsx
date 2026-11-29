@@ -58,9 +58,9 @@ function Row({
           {item.title}
         </span>
       </button>
-      <span className="flex shrink-0 items-center gap-2 pl-4 @sm:pl-0">
+      <span className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-4 @sm:pl-0">
         <RowChips item={item} run={run} />
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs whitespace-nowrap text-muted-foreground">
           <RelativeTime value={item.created_at} />
         </span>
       </span>

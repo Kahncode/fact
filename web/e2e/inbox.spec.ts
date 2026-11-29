@@ -13,7 +13,8 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   await pane.getByLabel("Reply").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
 
-  await expect(pane).toBeHidden();
+  // the pane, always beside the list, opens the next item
+  await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /waits for you at gate/ })).toHaveCount(0);
   await expect(filters.getByRole("button", { name: "Waiting on you 2" })).toBeVisible();
 });

@@ -102,6 +102,7 @@ test("no page scrolls sideways at phone width", async ({ page }) => {
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(await overflow(page), path).toBe(0);
+    // at most 0: the page keeps its scrollbar's room (`scrollbar-gutter: stable`) whether it scrolls or not
+    expect(await overflow(page), path).toBeLessThanOrEqual(0);
   }
 });

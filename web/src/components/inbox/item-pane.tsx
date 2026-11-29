@@ -42,7 +42,7 @@ function Gate({ note, onNote, onDecide, answering }: PaneProps) {
           className="rounded-md border bg-card px-2 py-1.5 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         />
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={answering}>
           Approve <kbd className="text-xs opacity-70">a</kbd>
         </Button>
