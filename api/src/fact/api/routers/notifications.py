@@ -15,7 +15,7 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 from fact.api.deps import get_session
-from fact.api.notification_resolve import read_resolves
+from fact.api.notification_resolve import notification_created, read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
 from fact.core.models import Notification, Project, Run, utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -57,31 +57,35 @@ class NotificationOut(BaseModel):
     read_at: datetime | None
     resolved_at: datetime | None
     dedupe_key: str
-    task_key: str | None = None  # its run's task, which the inbox groups by; None without a run
+    task_key: str | None = None  # the task it is about, which the inbox groups by: its own, else its run's
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
-    """Show the notifications as the API does, each with its run's task key."""
-    run_ids = {n.run_id for n in items if n.run_id}
+    """Show the notifications as the API does, each with its task key (its own, else its run's)."""
+    run_ids = {n.run_id for n in items if n.run_id and not n.task_key}
     rows = await session.execute(select(Run.id, Run.task_key).where(Run.id.in_(run_ids)))
     keys = dict(rows.all())
-    return [NotificationOut.model_validate(n).model_copy(update={"task_key": keys.get(n.run_id or "")}) for n in items]
+    return [
+        NotificationOut.model_validate(n).model_copy(update={"task_key": n.task_key or keys.get(n.run_id or "")})
+        for n in items
+    ]
 
 
 async def _by_key(session: AsyncSession, key: str) -> Notification | None:
     return await session.scalar(select(Notification).where(Notification.dedupe_key == key))
 
 
-async def _project_id(session: AsyncSession, body: NotificationCreate) -> int | None:
+async def _addressed(session: AsyncSession, body: NotificationCreate) -> tuple[int | None, str | None]:
+    """Return the project and task the notification is about: its run's, else the `project` named and no task."""
     if body.run_id is not None:
         if (run := await session.get(Run, body.run_id)) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
-        return run.project_id
+        return run.project_id, run.task_key
     if body.project is None:
-        return None
+        return None, None
     if (project_id := await session.scalar(select(Project.id).where(Project.name == body.project))) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {body.project}")
-    return project_id
+    return project_id, None
 
 
 @router.post("/notifications", status_code=status.HTTP_201_CREATED)
@@ -89,12 +93,15 @@ async def create_notification(body: NotificationCreate, response: Response, sess
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
         return (await _out(session, existing))[0]
+    project_id, task_key = await _addressed(session, body)
     notification = Notification(
         **body.model_dump(exclude={"severity", "project"}),
         severity=body.severity or DEFAULT_SEVERITY[body.kind],
-        project_id=await _project_id(session, body),
+        project_id=project_id,
+        task_key=task_key,
     )
     session.add(notification)
+    await notification_created(session, notification)
     try:
         await session.commit()
     except IntegrityError:  # another request with the same key got there first

@@ -1,0 +1,91 @@
+"""The task sync's sweep resolves, from state alone, what no longer asks for a person, and notifies every held task."""
+
+import uuid
+from datetime import UTC, datetime
+from http import HTTPStatus
+
+from fact.api.held_notifications import notify_held_tasks
+from fact.api.notification_sweep import resolve_stale
+from fact.api.task_needs import task_needs
+from fact.core.models import MirroredTask, Notification
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+NOW = datetime(2026, 11, 29, tzinfo=UTC)
+
+
+async def _run(client: AsyncClient, task_key: str, *, outcome: str | None = "failed") -> str:
+    body = {
+        "workflow_id": f"wf-{uuid.uuid4().hex}",
+        "project": "fact",
+        "task_key": task_key,
+        "workflow_type": "standard",
+    }
+    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    if outcome is not None:
+        await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": outcome})
+    return run_id
+
+
+async def _notify(client: AsyncClient, run_id: str, kind: str) -> None:
+    body = {"run_id": run_id, "kind": kind, "title": kind, "dedupe_key": f"{run_id}:{kind}"}
+    assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+
+def _task(key: str, state: str, *labels: str) -> MirroredTask:
+    return MirroredTask(key=key, project="fact", title=f"Task {key}", state=state, labels=["fact:ready", *labels])
+
+
+async def _inbox(client: AsyncClient) -> set[tuple[str | None, str]]:
+    return {(n["task_key"], n["kind"]) for n in (await client.get("/api/v1/notifications")).json()}
+
+
+async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, app: FastAPI) -> None:
+    released, closed, held, live = "gh:o/r#1", "gh:o/r#2", "gh:o/r#3", "gh:o/r#4"
+    for key in (released, closed, held):
+        run_id = await _run(client, key)
+        for kind in ("task_held", "run_failed", "usage_wait"):
+            await _notify(client, run_id, kind)
+    merged = await _run(client, "gh:o/r#9", outcome="succeeded")
+    output = {"kind": "change_set", "state": "merged", "data": {"prs": []}}
+    await client.put(f"/api/v1/runs/{merged}/outputs/change_set", json=output)
+    async with app.state.sessions() as session:
+        session.add_all([_task(released, "open"), _task(closed, "closed"), _task(held, "open", "fact:needs-human")])
+        ready = Notification(run_id=merged, kind="prs_ready", title="ready", dedupe_key=f"{merged}:prs_ready")
+        session.add(ready)  # recorded before the change set's resolve rule existed
+        await session.commit()
+    running = await _run(client, live, outcome=None)
+    await _notify(client, running, "gate_waiting")
+
+    async with app.state.sessions() as session:
+        await resolve_stale(session)
+        await session.commit()
+
+    assert await _inbox(client) == {
+        (released, "run_failed"),  # the task is open and not held: the failure still asks
+        (held, "task_held"),
+        (held, "run_failed"),
+        (live, "gate_waiting"),
+    }
+
+
+async def test_every_held_task_without_one_gets_its_task_held(client: AsyncClient, app: FastAPI) -> None:
+    planned, held_by_fact, running = "gh:o/r#5", "gh:o/r#6", "gh:o/r#7"
+    await _notify(client, await _run(client, held_by_fact, outcome="needs_human"), "task_held")
+    await _run(client, running, outcome=None)
+    async with app.state.sessions() as session:
+        needs = "fact:needs-human"
+        session.add_all(
+            [_task(planned, "open", needs), _task(held_by_fact, "open", needs), _task(running, "open", needs)]
+        )
+        await session.commit()
+
+    async with app.state.sessions() as session:
+        assert await notify_held_tasks(session, NOW) == [planned]
+        assert await notify_held_tasks(session, NOW) == []  # once
+        await session.commit()
+        needs_of_planned = await task_needs(session, planned, [])
+
+    assert needs_of_planned is not None
+    assert (needs_of_planned.run_id, needs_of_planned.kind) == (None, "task_held")
+    assert needs_of_planned.body == "It carries fact:needs-human in the task tracker."

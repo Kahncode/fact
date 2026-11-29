@@ -61,7 +61,7 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
     assert await _state(client, run_id) == (ended, 0)
 
 
-async def test_an_undone_prs_ready_stays_once_its_change_set_is_recorded_ended(
+async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_stays_resolved(
     app: FastAPI, client: AsyncClient
 ) -> None:
     github = MirrorGitHub(pulls={5: "merged"})
@@ -73,5 +73,5 @@ async def test_an_undone_prs_ready_stays_once_its_change_set_is_recorded_ended(
 
     await _sync(app, github)
 
-    assert await _state(client, run_id) == ("merged", 1)
+    assert await _state(client, run_id) == ("merged", 0)  # the sweep reads the state: an undo does not hold
     assert not github.paths("GET", "/repos/acme/app/pulls/5")  # not read again

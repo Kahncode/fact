@@ -93,7 +93,7 @@ class TaskOut(BaseModel):
 
 
 class TaskNeeds(BaseModel):
-    """What a task held for a person needs: the newest unresolved notification of its runs that asks for someone."""
+    """What a task held for a person needs: the newest unresolved notification of it or its runs asking for someone."""
 
     run_id: str | None
     kind: str  # `gate_waiting`, `task_held` or `run_failed`

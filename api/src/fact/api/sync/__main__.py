@@ -68,6 +68,8 @@ async def run(max_seconds: float | None) -> int:
         relations=report.relations.read if report.relations else 0,
         closed_parents=report.closed_parents,
         held=report.held,
+        resolved=report.resolved,
+        held_notified=report.held_notified,
         started=report.started,
     )
     return 0

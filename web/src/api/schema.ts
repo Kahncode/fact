@@ -2384,7 +2384,7 @@ export interface components {
         };
         /**
          * TaskNeeds
-         * @description What a task held for a person needs: the newest unresolved notification of its runs that asks for someone.
+         * @description What a task held for a person needs: the newest unresolved notification of it or its runs asking for someone.
          */
         TaskNeeds: {
             /** Body */

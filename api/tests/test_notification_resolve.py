@@ -112,3 +112,12 @@ async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
         assert (await client.post(f"/api/v1/notifications/{notification}/read")).status_code == HTTPStatus.OK
 
     assert await _inbox(client) == {"run_failed"}  # read, it still asks a person
+
+
+async def test_a_newer_refusal_resolves_the_older_ones_of_its_project_alone(client: AsyncClient) -> None:
+    for key in ("version_refused:acme:1:", "version_refused:acme-two:1:", "version_refused:acme:2:"):
+        body = {"kind": "error", "title": key, "dedupe_key": key}
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+    left = {n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()}
+    assert left == {"version_refused:acme-two:1:", "version_refused:acme:2:"}

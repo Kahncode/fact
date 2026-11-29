@@ -72,6 +72,7 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
         Notification(
             run_id=last,
             project_id=await session.scalar(select(Run.project_id).where(Run.id == last)),
+            task_key=task_key,
             kind=NotificationKind.TASK_HELD,
             severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
             title=held_title(task_key, reason)[:300],

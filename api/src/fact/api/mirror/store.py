@@ -1,7 +1,8 @@
 """
 Writing the task mirror: upsert an issue read from GitHub with the rows it references, delete a row, link runs.
 
-A task released from its hold as it is written resolves its `task_held` (`fact.api.notification_resolve`).
+A task released from its hold as it is written resolves its `task_held` (`fact.api.notification_resolve`); one first
+seen held, or becoming held, gets a `task_held` unless it has one or a run in progress (`fact.api.held_notifications`).
 
 An issue is a full row when it carries a `fact:*` label and its repository is a project's task repository (`project`
 given); otherwise it is kept as a minimal row while a full row references it (`compute.prune` drops it after). An
@@ -12,9 +13,9 @@ the issue changed, so the relations phase reads it first. Keys are matched case-
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
+from fact.api.held_notifications import is_held, notify_held
 from fact.api.mirror.issue import Issue, Ref
 from fact.api.notification_resolve import task_released
-from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Run
 from fact.core.tasks.github_fields import priority, work_type
 from sqlalchemy import func, select, update
@@ -107,24 +108,23 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, now: datetime) -
         row.relations_synced_at = now
 
 
-def _held(row: MirroredTask) -> bool:
-    return row.state == "open" and any(n.lower() == NEEDS_HUMAN for n in row.labels or [])
-
-
 async def upsert(session: AsyncSession, issue: Issue, project: str | None, now: datetime) -> MirroredTask:
     """
     Write `issue` (full when labelled in a task repository of `project`) and the issues it references.
 
-    A task that loses its hold here (`fact:needs-human` removed, or the issue closed) resolves its `task_held`.
+    A task that loses its hold here (`fact:needs-human` removed, or the issue closed) resolves its `task_held`; one
+    that gains it (or is first seen with it) gets one (`notify_held`).
     """
     row = await find(session, issue.key)
     if row is None:
         row = _new(issue.key)
         session.add(row)
-    was_held = _held(row)
+    was_held = is_held(row)
     _fill(row, issue, project, now)
-    if was_held and not _held(row):
+    if was_held and not is_held(row):
         await task_released(session, row.key)
+    elif not was_held and is_held(row):
+        await notify_held(session, row, now)
     if not row.minimal:
         refs = [*([issue.parent] if issue.parent else []), *(issue.sub_issues or []), *(issue.blockers or [])]
         for ref in refs:

@@ -193,7 +193,7 @@ async def get_task(
     out = TaskOut.of(view).placed(placed).model_dump() | {
         "last_run": TaskRun.model_validate(found[0]) if found else None
     }
-    needs = await task_needs(session, [r.id for r in found])
+    needs = await task_needs(session, view.task.key, [r.id for r in found])
     return TaskDetail(
         **out, body=view.task.body, acceptance_criteria=view.task.acceptance_criteria, runs=runs, needs=needs
     )

@@ -1,7 +1,9 @@
 """
 One sync pass: the files sources, the changes and relations phases, the actions, then the pull requests phase.
 
-The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`).
+The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The pass
+ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
+adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`).
 
 `sync_and_start` is what `python -m fact.api.sync` runs: the pass, then `start_next` for every pool (`start_all`),
 the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
@@ -12,11 +14,13 @@ rows). Each step's failure is logged and the pass goes on with the next one.
 """
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
+from fact.api.held_notifications import notify_held_tasks
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
+from fact.api.notification_sweep import resolve_stale
 from fact.api.projects import registry
 from fact.api.scheduler import start_all
 from fact.api.sync.actions import close_finished_parents, hold_unreadable
@@ -43,6 +47,8 @@ class SyncReport:
     closed_parents: list[str] = field(default_factory=list)
     held: list[str] = field(default_factory=list)
     pull_requests: PullRequests | None = None
+    resolved: int = 0  # notifications the sweep resolved
+    held_notified: list[str] = field(default_factory=list)  # tasks held without a notification that got one
     finished: bool = True  # False: the time box cut it
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
 
@@ -99,7 +105,18 @@ async def sync_pass(
             await _github(ctx, report, max_age)
         await refresh(session)
         await session.commit()
+        await _sweep(session, report)
     return report
+
+
+async def _sweep(session: AsyncSession, report: SyncReport) -> None:
+    try:
+        report.resolved = await resolve_stale(session)
+        report.held_notified = await notify_held_tasks(session, datetime.now(UTC))
+        await session.commit()
+    except IntegrityError as exc:  # a hydrate wrote the same notification meanwhile: the next pass
+        await session.rollback()
+        log.warning("task_sync_sweep_failed", error=str(exc))
 
 
 async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline) -> SyncReport:
