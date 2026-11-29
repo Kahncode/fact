@@ -79,7 +79,10 @@ function matches(item: CommandItem, text: string): boolean {
   return `${item.label}\n${item.detail ?? ""}`.toLowerCase().includes(text.toLowerCase());
 }
 
-/** The box's items for `text`, in the order listed: actions first, then projects, tasks and runs. */
+/**
+ * The box's items for `text`, in the order listed: the pages to go to, then projects, tasks and runs, and last the
+ * actions that start a run, so that Enter on a task's key opens the task and starting a run is always a deliberate choice.
+ */
 export function commandItems(
   text: string,
   project: string | undefined,
@@ -123,5 +126,5 @@ export function commandItems(
       target: { to: "/$project/runs/$runId", params: { project: run.project, runId: run.id } },
     },
   }));
-  return [...actions, ...starts, ...projects, ...tasks, ...runs];
+  return [...actions, ...projects, ...tasks, ...runs, ...starts];
 }

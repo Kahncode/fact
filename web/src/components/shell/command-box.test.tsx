@@ -12,7 +12,7 @@ const TASK = {
   can_start: true,
 };
 
-test("typing a task key finds the task, and Enter opens its page", async () => {
+test("typing a task key finds the task, and Enter opens its page rather than starting a run", async () => {
   const queries: string[] = [];
   server.use(
     http.get("/api/v1/search", ({ query, response }) => {
@@ -31,11 +31,37 @@ test("typing a task key finds the task, and Enter opens its page", async () => {
   expect(screen.getByRole("option", { name: /Start a run for gh:acme\/app#12/ })).toBeVisible();
   expect(queries).toEqual(["#12"]);
 
-  fireEvent.keyDown(box, { key: "ArrowDown" }); // past the start action, to the task
   fireEvent.keyDown(box, { key: "Enter" });
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/acme/tasks/${encodeURIComponent(TASK.key)}`);
+});
+
+test("Enter right after typing never chooses from the previous text's results", async () => {
+  const ONE = { ...TASK, key: "gh:acme/app#1", title: "First" };
+  server.use(
+    http.get("/api/v1/search", ({ query, response }) =>
+      response(200).json({
+        projects: [],
+        tasks: query.get("q") === "#1" ? [ONE] : [TASK],
+        runs: [],
+      }),
+    ),
+  );
+  const { router } = renderWithRouter(<CommandBox />);
+  const box = await screen.findByRole("combobox", { name: "Search" });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: "#1" } });
+  await screen.findByRole("option", { name: /Tasks\s*gh:acme\/app#1(?!\d)/ });
+  const before = router.state.location.pathname;
+
+  fireEvent.change(box, { target: { value: "#12" } });
+  expect(screen.queryByRole("option", { name: /gh:acme\/app#1(?!\d)/ })).toBeNull();
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  expect(router.state.location.pathname).toBe(before);
+  expect(box).toHaveValue("#12");
+  await screen.findByRole("option", { name: /Tasks\s*gh:acme\/app#12/ });
 });
 
 test("Ctrl+K focuses the box from anywhere, and it lists the actions before any text", async () => {

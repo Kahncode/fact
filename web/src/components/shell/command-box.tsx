@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -70,8 +70,10 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
   const [active, setActive] = useState(0);
   const [error, setError] = useState<string>();
   const settled = useSettled(text);
-  const found = useQuery({ ...searchQuery(settled), placeholderData: keepPreviousData });
-  const items = commandItems(text, project, text.trim() ? found.data : undefined);
+  const found = useQuery(searchQuery(settled));
+  // Only the results for the text as it is now: Enter must never choose from an earlier text's results.
+  const current = settled === text && text.trim() !== "";
+  const items = commandItems(text, project, current ? found.data : undefined);
   const at = Math.min(active, items.length - 1);
   const runCommand = useRunCommand(setError);
 
@@ -105,7 +107,7 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
     setOpen(true);
     setError(undefined);
   };
-  const searching = found.isFetching;
+  const searching = settled !== text || found.isFetching;
   return {
     text,
     open,
