@@ -1,148 +1,41 @@
 import "@xyflow/react/dist/base.css";
 
 import {
-  BaseEdge,
-  Handle,
+  Background,
+  BackgroundVariant,
   MarkerType,
   Position,
   ReactFlow,
+  useReactFlow,
+  useViewportStore,
   type Edge,
-  type EdgeProps,
-  type Node,
   type NodeHandle,
-  type NodeProps,
 } from "@xyflow/react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { formatDuration } from "@/lib/format";
-import {
-  buildGraph,
-  NODE_DOTS,
-  NODE_STATUS_LABELS,
-  NODE_STYLES,
-  type GraphNode,
-} from "@/lib/run-graph";
-import { cn } from "@/lib/utils";
+import { ViewControls } from "@/components/run/graph-controls";
+import { LoopEdge, RoutedEdge, StageNodeView, type StageNode } from "@/components/run/graph-parts";
+import { layoutGraph, type Placed, type Size } from "@/lib/graph-layout";
+import { buildGraph, type Graph } from "@/lib/run-graph";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
 
-// The run graph (docs/spec/11-ui-and-notifications.md, Run graph): the workflow's stages left to right, each node with
-// its status, total duration and an `×n` badge once it ran more than once; a `loops_to` is a curved back-arrow above
-// the nodes. Lines stay clean (Look and feel: no hand-drawn strokes on the graph). Without a run (Insights) the nodes
-// carry no status and are not clickable; Insights gives each node lines of numbers instead (`annotations`).
+// The run graph (docs/spec/11-ui-and-notifications.md, Run graph) on a pan and zoom canvas, like a map: drag to pan,
+// wheel to zoom, no scrollbars. It opens at zoom 1 centred on the run's cursor (the stage running or waiting, else
+// the one that ran last) and, while "Follow" is on, pans (never zooms) to keep the cursor centred as the run moves.
+// Panning or zooming by hand turns Follow off, and while the pointer is over the canvas the view stays still; Follow
+// or Recenter turns it back on. The edges the run took are drawn in the accent colour. Without a run (Insights) the
+// nodes carry no status and are not clickable; Insights gives each node lines of numbers instead (`annotations`).
 
-const WIDTH = 168;
-const ANNOTATED_WIDTH = 208; // room for a line such as "10 attempts · 100% failed"
-const HEIGHT = 64;
-const ANNOTATED_HEIGHT = 84;
-const GAP = 56;
-
-interface StageData extends Record<string, unknown> {
-  node: GraphNode;
-  lines: readonly string[];
-  clickable: boolean;
-  selected: boolean;
-}
-
-type StageNode = Node<StageData, "stage">;
-
-function describe(node: GraphNode, lines: readonly string[]): string {
-  const parts = [node.label];
-  if (node.status) parts.push(NODE_STATUS_LABELS[node.status]);
-  if (node.attempts.length > 1) parts.push(`${String(node.attempts.length)} attempts`);
-  if (node.seconds !== null) parts.push(formatDuration(node.seconds));
-  parts.push(...lines);
-  return parts.join(", ");
-}
-
-function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] }) {
-  return (
-    <>
-      <span className="flex items-center gap-1.5">
-        {node.status && (
-          <span
-            aria-hidden="true"
-            className={cn("size-2.5 shrink-0 rounded-full", NODE_DOTS[node.status])}
-          />
-        )}
-        <span className="truncate text-sm font-medium">{node.label}</span>
-        {node.attempts.length > 1 && (
-          <span
-            aria-hidden="true"
-            data-badge="attempts"
-            className="ml-auto rounded-sm bg-paper-sunken px-1 font-mono text-xs font-bold"
-          >
-            ×{node.attempts.length}
-          </span>
-        )}
-      </span>
-      {node.status && (
-        <span className="flex justify-between gap-2 text-xs text-muted-foreground">
-          <span>{NODE_STATUS_LABELS[node.status]}</span>
-          {node.seconds !== null && (
-            <span className="font-mono">{formatDuration(node.seconds)}</span>
-          )}
-        </span>
-      )}
-      {lines.map((line) => (
-        <span key={line} className="truncate font-mono text-xs text-muted-foreground">
-          {line}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function StageNodeView({ data }: NodeProps<StageNode>) {
-  const { node, lines, clickable, selected } = data;
-  const box = cn(
-    "flex h-full w-full flex-col justify-center gap-1 rounded-md border-2 bg-card px-2.5 text-left",
-    node.status ? NODE_STYLES[node.status] : "border-border",
-    selected && "ring-2 ring-ink",
-  );
-  return (
-    <>
-      <Handle type="target" position={Position.Left} id="in" className="opacity-0" />
-      <Handle type="source" position={Position.Right} id="out" className="opacity-0" />
-      <Handle type="target" position={Position.Top} id="loop-in" className="opacity-0" />
-      <Handle type="source" position={Position.Top} id="loop-out" className="opacity-0" />
-      {/* React Flow's `onNodeClick` selects: a click (or Enter) on the button bubbles to the node. */}
-      {clickable ? (
-        <button
-          type="button"
-          aria-label={describe(node, lines)}
-          aria-pressed={selected}
-          data-status={node.status}
-          className={cn(box, "nodrag nopan cursor-pointer hover:bg-accent")}
-        >
-          <StageBody node={node} lines={lines} />
-        </button>
-      ) : (
-        <div
-          role="img"
-          aria-label={describe(node, lines)}
-          data-status={node.status}
-          className={box}
-        >
-          <StageBody node={node} lines={lines} />
-        </div>
-      )}
-    </>
-  );
-}
-
-/** A back-arrow: from the top of the stage that loops to the top of the one it loops to, curving above the row. */
-function LoopEdge({ sourceX, sourceY, targetX, targetY, markerEnd, style }: EdgeProps) {
-  const lift = Math.min(28 + Math.abs(sourceX - targetX) * 0.12, 56); // stays inside the pane
-  const top = Math.min(sourceY, targetY) - lift;
-  const path = `M ${String(sourceX)} ${String(sourceY)} C ${String(sourceX)} ${String(top)}, ${String(targetX)} ${String(top)}, ${String(targetX)} ${String(targetY)}`;
-  return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
-}
-
+const SIZE = { width: 176, height: 64 };
+const ANNOTATED_SIZE = { width: 216, height: 84 }; // room for a line such as "10 attempts · 100% failed"
 const NODE_TYPES = { stage: StageNodeView };
-const EDGE_TYPES = { loop: LoopEdge };
+const EDGE_TYPES = { routed: RoutedEdge, loop: LoopEdge };
+const UNTAKEN = { stroke: "var(--graph-untaken)", strokeWidth: 1.25, strokeDasharray: "5 4" };
+const TAKEN = { stroke: "var(--graph-taken)", strokeWidth: 2.4 };
 
 function handles(width: number, height: number): NodeHandle[] {
   return [
@@ -153,7 +46,159 @@ function handles(width: number, height: number): NodeHandle[] {
   ];
 }
 
-const LINE = { stroke: "var(--ink-muted)", strokeWidth: 1.5 };
+function flowEdges(graph: Graph, placed: Placed): Edge[] {
+  const label = (stage: string) => graph.nodes.find((node) => node.stage === stage)?.label ?? stage;
+  return graph.edges.map((edge) => {
+    const key = `${edge.source}->${edge.target}`;
+    const style = edge.taken ? TAKEN : UNTAKEN;
+    return {
+      id: key,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.back ? "loop-out" : "out",
+      targetHandle: edge.back ? "loop-in" : "in",
+      type: edge.back ? "loop" : "routed",
+      data: edge.back ? { top: placed.arcs.get(key) } : { points: placed.routes.get(key) },
+      ...(edge.taken && { className: "taken" }),
+      style,
+      markerEnd: { type: MarkerType.ArrowClosed, color: style.stroke, width: 16, height: 16 },
+      focusable: false,
+      ariaLabel: edge.back
+        ? `${label(edge.source)} loops back to ${label(edge.target)}`
+        : `${label(edge.source)} to ${label(edge.target)}`,
+    };
+  });
+}
+
+/** Centre on the cursor (panning only) whenever it moves while following, and the controls. */
+function Viewport({
+  cursor,
+  follow,
+  still,
+  onFollow,
+  followable,
+}: {
+  cursor: { x: number; y: number } | undefined;
+  follow: boolean;
+  still: boolean;
+  onFollow: (follow: boolean) => void;
+  /** A run moves: it can be followed; the workflow alone cannot. */
+  followable: boolean;
+}) {
+  const flow = useReactFlow();
+  const width = useViewportStore((state) => state.width);
+  const placed = useRef(false);
+  const center = (animate: boolean) => {
+    if (!cursor || width === 0) return;
+    void flow.setCenter(cursor.x, cursor.y, { zoom: flow.getZoom(), duration: animate ? 300 : 0 });
+  };
+  useEffect(() => {
+    if (!follow || still || !cursor || width === 0) return;
+    center(placed.current);
+    placed.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- centre only when the cursor, the pane or Follow change
+  }, [cursor?.x, cursor?.y, follow, still, width]);
+  return (
+    <ViewControls
+      follow={follow}
+      followable={followable}
+      onCenter={() => {
+        center(true);
+      }}
+      onFollow={onFollow}
+    />
+  );
+}
+
+interface Options {
+  run: Pick<Run, "steps" | "status"> | undefined;
+  selected: Step | undefined;
+  onSelect: ((step: Step) => void) | undefined;
+  annotations: Readonly<Record<string, readonly string[]>> | undefined;
+}
+
+function flowNodes(graph: Graph, placed: Placed, size: Size, options: Options): StageNode[] {
+  const nodeHandles = handles(size.width, size.height);
+  return graph.nodes.map((node) => ({
+    id: node.stage,
+    type: "stage",
+    position: placed.positions.get(node.stage) ?? { x: 0, y: 0 },
+    ...size,
+    handles: nodeHandles,
+    data: {
+      node,
+      lines: options.annotations?.[node.stage] ?? [],
+      clickable: Boolean(options.run && options.onSelect && node.attempts.length > 0),
+      selected: options.selected?.stage_id === node.stage,
+      cursor: node.stage === graph.cursor,
+    },
+  }));
+}
+
+/** Where the view centres: a run's cursor stage, or the workflow alone's middle (Insights). */
+function viewCenter(graph: Graph, placed: Placed, size: Size, followsRun: boolean) {
+  if (!followsRun) return { x: placed.width / 2, y: placed.height / 2 };
+  const at = graph.cursor ? placed.positions.get(graph.cursor) : undefined;
+  return at && { x: at.x + size.width / 2, y: at.y + size.height / 2 };
+}
+
+function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: Options }) {
+  const [follow, setFollow] = useState(true);
+  const [hovered, setHovered] = useState(false);
+  const placed = layoutGraph(graph, size);
+  const height = Math.min(Math.max(placed.height + 120, 200), 440);
+  return (
+    <section
+      aria-label={options.annotations ? "Workflow graph" : "Run graph"}
+      onPointerEnter={() => {
+        setHovered(true);
+      }}
+      onPointerLeave={() => {
+        setHovered(false);
+      }}
+      style={{ height: `${String(height)}px` }}
+      className="overflow-hidden rounded-md border bg-(--graph-bg)"
+    >
+      <ReactFlow
+        nodes={flowNodes(graph, placed, size, options)}
+        edges={flowEdges(graph, placed)}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        defaultViewport={{ x: 16, y: 16, zoom: 1 }}
+        minZoom={0.3}
+        maxZoom={1.75}
+        onMoveStart={(event) => {
+          if (event) setFollow(false); // moved by hand: stop following
+        }}
+        onNodeClick={(_, clicked) => {
+          const latest = clicked.data.node.attempts.at(-1);
+          if (clicked.data.clickable && latest) options.onSelect?.(latest);
+        }}
+        nodesDraggable={false}
+        nodesFocusable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        zoomOnDoubleClick={false}
+        forceColorMode="light"
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={18}
+          size={1.1}
+          color="var(--graph-dot)"
+          bgColor="var(--graph-bg)"
+        />
+        <Viewport
+          cursor={viewCenter(graph, placed, size, Boolean(options.run))}
+          follow={follow}
+          still={hovered}
+          onFollow={setFollow}
+          followable={Boolean(options.run)}
+        />
+      </ReactFlow>
+    </section>
+  );
+}
 
 export function RunGraph({
   manifest,
@@ -181,67 +226,6 @@ export function RunGraph({
   if (graph.nodes.length === 0) {
     return <p className="text-sm text-muted-foreground">No stages recorded.</p>;
   }
-  const nodeWidth = annotations ? ANNOTATED_WIDTH : WIDTH;
-  const height = annotations ? ANNOTATED_HEIGHT : HEIGHT;
-  const nodeHandles = handles(nodeWidth, height);
-  const nodes: StageNode[] = graph.nodes.map((node, index) => ({
-    id: node.stage,
-    type: "stage",
-    position: { x: index * (nodeWidth + GAP), y: 0 },
-    width: nodeWidth,
-    height,
-    handles: nodeHandles,
-    data: {
-      node,
-      lines: annotations?.[node.stage] ?? [],
-      clickable: Boolean(run && onSelect && node.attempts.length > 0),
-      selected: selected?.stage_id === node.stage,
-    },
-  }));
-  const label = (stage: string) => graph.nodes.find((node) => node.stage === stage)?.label ?? stage;
-  const edges: Edge[] = graph.edges.map((edge) => ({
-    id: `${edge.loop ? "loop" : "next"}:${edge.source}->${edge.target}`,
-    source: edge.source,
-    target: edge.target,
-    sourceHandle: edge.loop ? "loop-out" : "out",
-    targetHandle: edge.loop ? "loop-in" : "in",
-    ...(edge.loop && { type: "loop" }),
-    style: LINE,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "var(--ink-muted)", width: 16, height: 16 },
-    focusable: false,
-    ariaLabel: edge.loop
-      ? `${label(edge.source)} loops back to ${label(edge.target)}`
-      : `${label(edge.source)} to ${label(edge.target)}`,
-  }));
-  const width = graph.nodes.length * (nodeWidth + GAP) - GAP;
-  return (
-    <section aria-label={annotations ? "Workflow graph" : "Run graph"} className="overflow-x-auto">
-      <div
-        style={{ minWidth: `${String(width + 32)}px` }}
-        className={annotations ? "h-48" : "h-40"}
-      >
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          fitView
-          fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-          onNodeClick={(_, clicked) => {
-            const latest = clicked.data.node.attempts.at(-1);
-            if (clicked.data.clickable && latest) onSelect?.(latest);
-          }}
-          nodesDraggable={false}
-          nodesFocusable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          panOnDrag={false}
-          zoomOnScroll={false}
-          zoomOnPinch={false}
-          zoomOnDoubleClick={false}
-          preventScrolling={false}
-        />
-      </div>
-    </section>
-  );
+  const size = annotations ? ANNOTATED_SIZE : SIZE;
+  return <Canvas graph={graph} size={size} options={{ run, selected, onSelect, annotations }} />;
 }

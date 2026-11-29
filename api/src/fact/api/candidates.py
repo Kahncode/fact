@@ -27,17 +27,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 CANDIDATES = 10  # read from the mirror per project and `start_next`; each is re-read in turn until one starts
 
 
-def _hold(row: MirroredTask, rows: Rows, member: Member) -> tuple[Hold | None, str | None]:
-    gated_by = not_ready_ancestor(row, rows) if is_issue(row.key) else None
-    if member.paused:
-        return Hold.PAUSED, gated_by
-    if member.incompatible:
-        return Hold.INCOMPATIBLE, gated_by
+def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
+    """Return what holds the task itself, whatever holds its project."""
     if has_label(row, NEEDS_HUMAN):
-        return Hold.NEEDS_HUMAN, gated_by
+        return Hold.NEEDS_HUMAN
     if gated_by is not None:
-        return Hold.PARENT, gated_by
-    return (Hold.DEPENDENCY if row.waiting_on else None), gated_by
+        return Hold.PARENT
+    return Hold.DEPENDENCY if row.waiting_on else None
+
+
+def _project_hold(member: Member) -> Hold | None:
+    if member.paused:
+        return Hold.PAUSED
+    return Hold.INCOMPATIBLE if member.incompatible else None
 
 
 def _offered(row: MirroredTask, member: Member) -> bool:
@@ -46,7 +48,8 @@ def _offered(row: MirroredTask, member: Member) -> bool:
 
 
 def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
-    hold, gated_by = _hold(row, rows, member)
+    gated_by = not_ready_ancestor(row, rows) if is_issue(row.key) else None
+    own = _own_hold(row, gated_by)
     return ReadyTask(
         project=member.project,
         task_key=row.key,
@@ -56,7 +59,8 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         depth=row.depth,
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
-        hold=hold,
+        hold=_project_hold(member) or own,
+        task_hold=own,
         incompatible=member.incompatible,
     )
 
@@ -67,7 +71,13 @@ def apply_history(task: ReadyTask, history: list[RunRecord], max_failed: int) ->
     if not offered:
         return None
     last = history[0].run_id if history else None
-    return task.model_copy(update={"failed_runs": failed, "last_run_id": last, "hold": task.hold or hold})
+    update = {
+        "failed_runs": failed,
+        "last_run_id": last,
+        "hold": task.hold or hold,
+        "task_hold": task.task_hold or hold,
+    }
+    return task.model_copy(update=update)
 
 
 async def pool_tasks(settings: Settings, session: AsyncSession, member: Member) -> list[ReadyTask]:

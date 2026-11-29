@@ -1,0 +1,175 @@
+"""
+The Tasks page's list, read from the task mirror (`fact.api.mirror`), never from the tracker, with each task's place.
+
+Its place in the queue (`11-ui-and-notifications.md`, Tasks).
+
+The queue is the scheduler's own answer, never computed again here: `fact.api.scheduler.preview` (`plan` over the
+mirror's ready tasks) gives the start order and why each ready task waits. A task is in one of these places:
+
+- `running`: fact has a run of it queued, running or waiting.
+- `next`: the scheduler would start it in this order (`position`, from 1), as soon as a slot of its runner pool is free
+  (`hold` CAP) or the Claude usage limit allows (`hold` USAGE), or now (`hold` None).
+- `held`: ready, but something holds it (`hold`: paused, needs a person, a dependency, its parent, the failure cap,
+  incompatible; a paused or incompatible project first, as the scheduler reads it, while `task_hold` and
+  `task_hold_detail` name the task's own hold whatever holds its project), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a file task whose
+  last run ended, a parent without a work type).
+- `not_ready`: not marked ready (`fact:planned`, or no `fact:ready`).
+
+A closed task, listed only when asked for (`project_tasks`), has no place.
+
+A task's state is `fact.core.tasks.views.open_state` over the mirror's row, as the task source decides it over the
+tracker. The mirror keeps every issue carrying a `fact:*` label and the ready file tasks, so a planned file task is not
+listed. A file task's complexity is not mirrored: it reads `standard`.
+"""
+
+from enum import StrEnum
+
+from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
+from fact.api.scheduler import preview
+from fact.api.tracker_links import task_url
+from fact.core.holds import NEEDS_HUMAN
+from fact.core.models import MirroredTask
+from fact.core.scheduler import Hold, PlannedTask, hold_detail
+from fact.core.tasks import is_issue, parse_key
+from fact.core.tasks.github_fields import complexity, task_type
+from fact.core.tasks.views import open_state
+from fact.core.types import PRIORITIES
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import State
+
+# what only delays a task the scheduler would start: it stays in the queue, in its order
+_WAITING_TURN = {None, Hold.CAP, Hold.USAGE}
+_PARENT_WITHOUT_WORK = "a parent task without a work type does not run itself: its sub-issues do"
+_NOT_OFFERED = "the scheduler does not start it again: its last run ended (start it with Run now)"
+
+
+class TaskQueue(StrEnum):
+    running = "running"
+    next = "next"
+    held = "held"
+    not_ready = "not_ready"
+
+
+class QueuePlace(BaseModel):
+    """Where a task stands in the queue."""
+
+    queue: TaskQueue
+    position: int | None = None  # in `next`: its place in the start order, from 1
+    hold: Hold | None = None  # what the scheduler reads first: a paused or incompatible project before the task's own
+    hold_detail: str = ""
+    task_hold: Hold | None = None  # the task's own hold, whatever holds its project: what to show for the task
+    task_hold_detail: str = ""
+
+
+class MirroredView(BaseModel):
+    """What the Tasks page shows of a mirrored task besides its runs."""
+
+    key: str
+    id: str
+    title: str
+    state: str
+    blocked_by: list[str]
+    labels: list[str]
+    type: str
+    complexity: str
+    priority: str
+    effective_priority: str
+    depends_on: list[str]
+    parent: str | None
+    sub_issues: list[str]
+    url: str | None
+    place: QueuePlace | None  # None for a closed task
+
+
+def _open_subs(row: MirroredTask, rows: Rows) -> list[str]:
+    return [k for k in row.sub_issues or [] if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
+
+
+def _place(row: MirroredTask, *, running: bool, planned: dict[str, tuple[int | None, PlannedTask]]) -> QueuePlace:
+    if running:
+        return QueuePlace(queue=TaskQueue.running)
+    found = planned.get(row.key.lower())
+    if found is not None:
+        position, entry = found
+        own = entry.task.task_hold
+        holds = {"hold": entry.hold, "hold_detail": entry.detail, "task_hold": own}
+        holds["task_hold_detail"] = hold_detail(entry.task, own)
+        if entry.hold in _WAITING_TURN:
+            return QueuePlace(queue=TaskQueue.next, position=position, **holds)
+        return QueuePlace(queue=TaskQueue.held, **holds)
+    if not is_ready(row):
+        return QueuePlace(queue=TaskQueue.not_ready)
+    parent = is_issue(row.key) and bool(row.sub_issues) and row.work_type is None
+    return QueuePlace(queue=TaskQueue.held, hold_detail=_PARENT_WITHOUT_WORK if parent else _NOT_OFFERED)
+
+
+def view_of(
+    row: MirroredTask, rows: Rows, *, running: bool, planned: dict[str, tuple[int | None, PlannedTask]]
+) -> MirroredView:
+    """Show the row as the Tasks page does, its state decided as the task source decides it."""
+    labels = list(row.labels or [])
+    gated = not_ready_ancestor(row, rows) if is_issue(row.key) else None
+    blocked_by = [*([gated] if gated else []), *(row.waiting_on or [])]
+    state = open_state(
+        closed=row.state == "closed",
+        needs_human=has_label(row, NEEDS_HUMAN),
+        running=running,
+        ready=is_ready(row),
+        blocked_by=blocked_by,
+    )
+    return MirroredView(
+        key=row.key,
+        id=parse_key(row.key).id,
+        title=row.title,
+        state=state,
+        blocked_by=blocked_by,
+        labels=labels,
+        type=row.work_type or task_type(labels),
+        complexity=complexity(labels),
+        priority=row.priority,
+        effective_priority=row.effective_priority,
+        depends_on=list(row.depends_on or []),
+        parent=row.parent,
+        sub_issues=_open_subs(row, rows),
+        url=task_url(row.key),
+        place=None if row.state == "closed" else _place(row, running=running, planned=planned),
+    )
+
+
+def _planned(tasks: list[PlannedTask], project: str) -> dict[str, tuple[int | None, PlannedTask]]:
+    """Key the project's planned tasks by lower-cased key, each with its position among those waiting their turn."""
+    found: dict[str, tuple[int | None, PlannedTask]] = {}
+    position = 0
+    for entry in (t for t in tasks if t.task.project == project):
+        if entry.hold in _WAITING_TURN:
+            position += 1
+        found[entry.task.task_key.lower()] = (position if entry.hold in _WAITING_TURN else None, entry)
+    return found
+
+
+_QUEUE_ORDER = list(TaskQueue)
+
+
+def _order(view: MirroredView) -> tuple[int, int, int, str]:
+    """Order running, the queue in start order, held and not ready by effective priority, then closed; then key."""
+    place = view.place
+    priority = PRIORITIES.index(view.effective_priority) if view.effective_priority in PRIORITIES else len(PRIORITIES)
+    if place is None:
+        return len(_QUEUE_ORDER), 0, priority, view.key.lower()
+    return _QUEUE_ORDER.index(place.queue), place.position or 0, priority, view.key.lower()
+
+
+async def project_queue(
+    state: State, session: AsyncSession, project: str, running: set[str], states: frozenset[str] = frozenset({"open"})
+) -> list[MirroredView]:
+    """Every task of the project in the mirror in `states`, with its place in the queue, in the page's order."""
+    rows = await load(session)
+    planned = _planned((await preview(state)).tasks, project)
+    active = {k.lower() for k in running}
+    views = [
+        view_of(row, rows, running=row.key.lower() in active, planned=planned)
+        for row in rows.values()
+        if row.project == project and not row.minimal and row.state in states
+    ]
+    return sorted(views, key=_order)

@@ -3,8 +3,8 @@ import { Link } from "@tanstack/react-router";
 
 import { activeRunsQuery } from "@/api/home-queries";
 import { projectsQuery } from "@/api/queries";
-import { RUN_COLUMNS } from "@/components/runs/columns";
-import { RunRow } from "@/components/runs/run-row";
+import { DataTable } from "@/components/data-table";
+import { runColumns } from "@/components/runs/run-columns";
 import { ErrorState, Loading } from "@/components/states";
 import { useNow } from "@/lib/use-now";
 
@@ -41,30 +41,18 @@ export function RunningNow({ project }: { project?: string | undefined }) {
       )}
       {runs.data?.length === 0 && <p className="text-muted-foreground">Nothing is running.</p>}
       {runs.data && runs.data.length > 0 && (
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <table aria-label="Running now" className="w-full min-w-[56rem] text-left">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                {RUN_COLUMNS.map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2 font-medium">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {runs.data.map((run) => (
-                <RunRow
-                  key={run.id}
-                  run={run}
-                  now={now}
-                  project={project ? undefined : names.get(run.project_id)}
-                  projectName={project ?? names.get(run.project_id)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Running now"
+          columns={runColumns({
+            projectOf: (run) => project ?? names.get(run.project_id),
+            across: !project,
+            now,
+          })}
+          rows={runs.data}
+          rowKey={(run) => run.id}
+          linked
+          minWidth="min-w-[56rem]"
+        />
       )}
     </section>
   );

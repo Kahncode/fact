@@ -3,7 +3,11 @@ import { cn } from "@/lib/utils";
 // Hand-drawn touches (docs/spec/11-ui-and-notifications.md, Look and feel): the circled active tab, the inbox badge,
 // the empty states. Pencil-like strokes that do not close cleanly; never used on data or the workflow graph.
 
-/** A loose pencil loop around its positioned parent, as if circled by hand. */
+/**
+ * A loose pencil loop around its positioned parent, as if circled by hand. The loop's bounds are symmetric in its
+ * viewBox (x 3 to 97, y 2.5 to 37.5), so it sits centred on the label; the stroke overshoots its start a little
+ * along the top, inside those bounds, as a pencil does.
+ */
 export function HandCircle({ className }: { className?: string }) {
   return (
     <svg
@@ -11,12 +15,12 @@ export function HandCircle({ className }: { className?: string }) {
       viewBox="0 0 100 40"
       preserveAspectRatio="none"
       className={cn(
-        "pointer-events-none absolute -inset-x-2 -inset-y-1.5 overflow-visible",
+        "pointer-events-none absolute -inset-x-1.5 -inset-y-1 overflow-visible",
         className,
       )}
     >
       <path
-        d="M10 14 C 22 3, 70 1, 90 9 C 101 14, 98 29, 80 35 C 58 41, 22 40, 8 31 C -1 25, 3 13, 18 8 C 26 5, 36 4, 44 4"
+        d="M44 3.2 C 72 2, 96.5 8, 97 19.5 C 97.5 31, 75 37.8, 50 37.5 C 25 37.2, 2.5 31.5, 3 20 C 3.4 9.5, 26 2.4, 57 4.6"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"

@@ -158,17 +158,16 @@ test("an added instruction shows queued until a step takes it", async () => {
   expect(posts).toEqual([{ path: "instructions", body: { text: "use the fixture" } }]);
 });
 
-test("a bar opens the side panel with a tab per attempt of its stage", async () => {
+test("a row of the steps table opens the side panel with a tab per attempt of its stage", async () => {
   serve();
   renderWithRouter(<Harness />);
 
-  const implement = await screen.findByRole("group", { name: "Implement" });
-  const bars = within(implement).getAllByRole("button");
-  expect(bars.map((bar) => bar.dataset.attempt)).toEqual(["1", "2"]); // the loop: two bars on one row
-  // hovering shows stage, attempt, times and outcome
-  fireEvent.click(
-    within(implement).getByRole("button", { name: /^Implement, attempt 1: .*Passed$/ }),
-  );
+  const steps = await screen.findByRole("table", { name: "Steps" });
+  const rows = within(steps).getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.dataset.step)).toEqual(["s1", "s2", "s3"]); // in the order they ran
+  const first = rows[0];
+  if (!first) throw new Error("no step row");
+  fireEvent.click(within(first).getByText("Passed")); // anywhere in the row
 
   const panel = screen.getByRole("complementary", { name: "Step Implement" });
   const attempts = within(panel).getByRole("tablist", { name: "Attempts" });

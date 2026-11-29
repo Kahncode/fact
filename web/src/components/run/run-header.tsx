@@ -1,13 +1,18 @@
+import type { ReactNode } from "react";
+
 import type { Schemas } from "@/api/client";
-import { PullRequestChips, StatusBadge } from "@/components/runs/run-bits";
-import { OUTCOME_LABELS } from "@/lib/run-status";
+import { Icon } from "@/components/icons";
+import { PullRequestLink, TaskLink } from "@/components/links";
+import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
+import { OUTCOME_LABELS, runTone } from "@/lib/run-status";
 import { waitReason } from "@/lib/run-wait";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 type Live = Schemas["WorkflowStatus"];
 
-// The top of the run page: the task (its key linked to the tracker), the status and why it waits, and what the run
-// produced (a change set's PRs, a deployment's URL).
+// The top of the run page, outcome and outputs first: the task (`TaskLink`), how the run ended or where it is and why
+// it waits, its duration and cost, and what it produced (a change set's PRs, a deployment's URL).
 
 function Deployments({ outputs }: { outputs: Run["outputs"] }) {
   const deployed = (outputs ?? []).filter((output) => output.kind === "deployment" && output.url);
@@ -20,9 +25,10 @@ function Deployments({ outputs }: { outputs: Run["outputs"] }) {
             href={output.url ?? undefined}
             target="_blank"
             rel="noreferrer"
-            className="text-sage-ink hover:underline"
+            className="inline-flex items-center gap-1 text-sage-ink hover:underline"
           >
             {output.key}
+            <Icon name="external" className="size-3.5" />
           </a>
         </li>
       ))}
@@ -30,37 +36,81 @@ function Deployments({ outputs }: { outputs: Run["outputs"] }) {
   );
 }
 
-/** The task's key, linked to the tracker; the page's heading while the task has no title. */
-function TaskKey({ run }: { run: Run }) {
-  const key = run.task_title ? (
-    <code className="text-sm">{run.task_key}</code>
-  ) : (
-    <h1 className="font-mono text-2xl font-semibold">{run.task_key}</h1>
-  );
-  if (!run.task_url) return key;
+function Figure({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon: "time" | "cost";
+  children: ReactNode;
+}) {
   return (
-    <a href={run.task_url} target="_blank" rel="noreferrer" className="hover:underline">
-      {key}
-    </a>
+    <div role="group" aria-label={label} className="flex items-center gap-1.5">
+      <Icon name={icon} className="text-ink-muted" />
+      <span className="font-mono text-lg font-bold">{children}</span>
+    </div>
   );
 }
 
-export function RunHeader({ run, live }: { run: Run; live: Live | undefined }) {
+function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
   const reason = waitReason(run, live);
   const outcome = run.outcome ? (OUTCOME_LABELS[run.outcome] ?? run.outcome) : null;
   return (
-    <div className="flex flex-col gap-2">
-      <TaskKey run={run} />
-      {run.task_title && <h1 className="text-3xl font-semibold">{run.task_title}</h1>}
-      <div className="flex flex-wrap items-center gap-3">
-        <StatusBadge run={run} />
-        {outcome && <span className="text-sm font-medium">{outcome}</span>}
-        {reason && (
-          <span role="status" className="rounded-md bg-status-waiting/20 px-2 py-0.5 text-sm">
-            {reason}
-          </span>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1 font-medium">
+        <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", runTone(run))} />
+        {outcome ?? run.status}
+      </span>
+      {reason && (
+        <span role="status" className="rounded-md bg-status-waiting/20 px-2 py-1 text-sm">
+          {reason}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function RunHeader({
+  run,
+  live,
+  project,
+  now,
+}: {
+  run: Run;
+  live: Live | undefined;
+  project: string | undefined;
+  now: Date;
+}) {
+  const total = elapsedSeconds(run.started_at, run.ended_at, now);
+  const prs = run.prs ?? [];
+  const repos = new Set(prs.map((pr) => pr.repo));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <TaskLink project={project} taskKey={run.task_key} url={run.task_url} />
+        <h1 className="text-3xl font-semibold wrap-anywhere">
+          {run.task_title ?? `Run ${run.workflow_id}`}
+        </h1>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Outcome run={run} live={live} />
+        <Figure label="Duration" icon="time">
+          {total === null ? "—" : formatDuration(total)}
+        </Figure>
+        <Figure label="Total cost" icon="cost">
+          {formatUsd(run.cost_usd)}
+          {run.cost_unknown_steps > 0 && <span className="text-muted-foreground">+?</span>}
+        </Figure>
+        {prs.length > 0 && (
+          <ul aria-label="Pull requests" className="flex flex-wrap items-center gap-3">
+            {prs.map((pr) => (
+              <li key={pr.url} className="rounded-md border bg-card px-2 py-1">
+                <PullRequestLink pr={pr} withRepo={repos.size > 1} />
+              </li>
+            ))}
+          </ul>
         )}
-        {(run.prs ?? []).length > 0 && <PullRequestChips prs={run.prs} />}
         <Deployments outputs={run.outputs} />
       </div>
     </div>

@@ -1,30 +1,61 @@
 import { expect, test } from "vitest";
 
-import { gateOf, groupInbox, reviewReasons } from "@/components/inbox/model";
+import type { Schemas } from "@/api/client";
+import { askOf, gateOf, groupRows, reviewReasons, sortRows } from "@/components/inbox/model";
 import { notification } from "@/test/fixtures";
 
-const NOW = new Date(2026, 10, 29, 15, 0); // local time: Sunday 29 Nov 2026, 15:00
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString();
 
-test("the inbox groups by run, each run in the section of its newest notification", () => {
+test("one row per task, newest item first; a factory item is a row of its own", () => {
   const items = [
-    notification({ id: 5, run_id: "a", created_at: at(29, 9) }),
-    notification({ id: 4, run_id: "b", created_at: at(27, 12) }),
-    notification({ id: 3, run_id: "a", created_at: at(20, 12) }), // older, but its run's newest is today
-    notification({ id: 2, run_id: null, created_at: at(23, 8) }), // the first day of this week
-    notification({ id: 1, run_id: "c", created_at: at(22, 23) }),
+    notification({ id: 5, run_id: "a2", task_key: "gh:o/r#1", created_at: at(29, 9) }),
+    notification({ id: 4, run_id: "b", task_key: "gh:o/r#2", created_at: at(27, 12) }),
+    notification({ id: 3, run_id: "a1", task_key: "GH:o/r#1", created_at: at(20, 12) }), // an earlier run
+    notification({ id: 2, run_id: null, task_key: null, created_at: at(23, 8) }),
   ];
 
-  const sections = groupInbox(items, NOW).map(({ day, groups }) => [
-    day,
-    groups.map((group) => group.items.map((item) => item.id)),
+  expect(groupRows(items).map((row) => row.items.map((item) => item.id))).toEqual([
+    [5, 3],
+    [4],
+    [2],
   ]);
+});
 
-  expect(sections).toEqual([
-    ["Today", [[5, 3]]],
-    ["This week", [[4], [2]]],
-    ["Older", [[1]]],
+test("rows sort by their task's effective priority, then newest; or newest alone", () => {
+  const rows = groupRows([
+    notification({ id: 3, task_key: "gh:o/r#1", created_at: at(29, 9) }),
+    notification({ id: 2, task_key: "gh:o/r#2", created_at: at(28, 9) }),
+    notification({ id: 1, task_key: null, run_id: null, created_at: at(29, 10) }),
   ]);
+  const priorities: Record<string, Partial<Schemas["TaskOut"]>> = {
+    "gh:o/r#1": { priority: "low", effective_priority: "low" },
+    "gh:o/r#2": { priority: "medium", effective_priority: "urgent" },
+  };
+  const taskOf = (row: (typeof rows)[number]) =>
+    row.taskKey ? (priorities[row.taskKey] as Schemas["TaskOut"]) : undefined;
+  const ids = (sort: "priority" | "newest") =>
+    sortRows(rows, sort, taskOf).map((row) => row.items[0]?.id);
+
+  expect(ids("priority")).toEqual([2, 3, 1]); // a factory item has no priority: last
+  expect(ids("newest")).toEqual([1, 3, 2]);
+});
+
+test("a row says what its item needs", () => {
+  expect(
+    askOf(notification({ body: "Is the plan right?\n\nApprove or reject it in the inbox." })),
+  ).toBe("The agent asks: Is the plan right?");
+  expect(askOf(notification({ body: "Approve or reject it in the inbox." }))).toBe(
+    "Waits for a person",
+  );
+  expect(
+    askOf(notification({ kind: "prs_ready", link: "https://github.com/o/r/pull/230", body: "" })),
+  ).toBe("PR #230 waits for your review");
+  expect(askOf(notification({ kind: "run_failed", body: "checks failed\nmore" }))).toBe(
+    "Run failed: checks failed",
+  );
+  expect(
+    askOf(notification({ kind: "task_held", title: "gh:o/r#1 is held: 3 failed runs in a row" })),
+  ).toBe("Held: 3 failed runs in a row");
 });
 
 test("a gate notification names its gate; a review's reasons are read from its body", () => {

@@ -1,0 +1,123 @@
+import { Link } from "@tanstack/react-router";
+
+import type { Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
+import { shortKey } from "@/lib/task-key";
+import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
+
+// How the UI refers to a task and to a pull request, the same everywhere. A task's main link is fact's own page of it;
+// beside it a small icon opens it in the task tracker (whatever the tracker, it is "the task tracker"). A PR reads as
+// GitHub's issue list shows a linked one: a small icon coloured by its state, and its number.
+
+/** The external link to the task in its tracker, beside the task's key. */
+export function TrackerIcon({ url, taskKey }: { url: string; taskKey: string }) {
+  return (
+    <Tooltip content="Open in the task tracker">
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${taskKey} in the task tracker`}
+        className="inline-grid size-5 shrink-0 place-items-center rounded-sm text-ink-muted hover:bg-accent hover:text-ink"
+      >
+        <Icon name="external" className="size-3.5" />
+      </a>
+    </Tooltip>
+  );
+}
+
+/**
+ * A task: its key linking to its page in fact (plain text while the project is unknown), and the tracker icon when it
+ * has a page in its tracker. `row` makes the key the link a table row follows; `short` shows only its id (`#12`).
+ */
+export function TaskLink({
+  project,
+  taskKey,
+  url,
+  row = false,
+  short = false,
+  className,
+}: {
+  project: string | undefined;
+  taskKey: string;
+  url?: string | null | undefined;
+  row?: boolean;
+  short?: boolean;
+  className?: string;
+}) {
+  const label = short ? shortKey(taskKey) : taskKey;
+  return (
+    <span className={cn("inline-flex max-w-full min-w-0 items-center gap-0.5", className)}>
+      {project ? (
+        <Link
+          data-row-link={row || undefined}
+          to="/$project/tasks/$key"
+          params={{ project, key: taskKey }}
+          className="truncate font-mono text-sm text-sage-ink hover:underline"
+        >
+          {label}
+        </Link>
+      ) : (
+        <code className="truncate text-sm">{label}</code>
+      )}
+      {url && <TrackerIcon url={url} taskKey={taskKey} />}
+    </span>
+  );
+}
+
+type PR = Schemas["RunPR"];
+
+const PR_LOOKS = {
+  open: { icon: "pr", tone: "text-pr-open", word: "open" },
+  merged: { icon: "merged", tone: "text-pr-merged", word: "merged" },
+  closed: { icon: "prClosed", tone: "text-pr-closed", word: "closed" },
+} as const;
+
+/** `fact:needs-review` reads "needs review". */
+function labelText(label: string): string {
+  return label.replace(/^fact:/, "").replace(/-/g, " ");
+}
+
+/** One PR: its state's icon and its number (with its repository's name when the run has PRs in several). */
+export function PullRequestLink({ pr, withRepo = false }: { pr: PR; withRepo?: boolean }) {
+  const state = pr.state && pr.state in PR_LOOKS ? (pr.state as keyof typeof PR_LOOKS) : "open";
+  const look = PR_LOOKS[state];
+  const title = [
+    `${pr.repo}#${String(pr.number)}`,
+    pr.state && look.word,
+    pr.label && labelText(pr.label),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <a
+      href={pr.url}
+      target="_blank"
+      rel="noreferrer"
+      title={title}
+      aria-label={`Pull request ${title}`}
+      className="inline-flex items-center gap-1 rounded-sm text-sm text-ink-muted hover:text-ink hover:underline"
+    >
+      <Icon name={look.icon} className={look.tone} />
+      <span className="font-mono">
+        {withRepo && pr.repo.split("/").pop()}#{pr.number}
+      </span>
+    </a>
+  );
+}
+
+/** The run's PRs, or a dash. */
+export function PullRequestLinks({ prs = [] }: { prs?: readonly PR[] | undefined }) {
+  if (prs.length === 0) return <span className="text-muted-foreground">—</span>;
+  const repos = new Set(prs.map((pr) => pr.repo));
+  return (
+    <ul aria-label="Pull requests" className="flex flex-wrap gap-x-2 gap-y-1">
+      {prs.map((pr) => (
+        <li key={pr.url}>
+          <PullRequestLink pr={pr} withRepo={repos.size > 1} />
+        </li>
+      ))}
+    </ul>
+  );
+}

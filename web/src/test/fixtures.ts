@@ -18,6 +18,7 @@ export function notification(
     read_at: null,
     resolved_at: null,
     dedupe_key: "r1:gate:approve_plan-1",
+    task_key: "gh:Kahncode/fact#30",
     ...fields,
   };
 }
@@ -121,6 +122,33 @@ export function runRow(fields: Partial<Schemas["RunRow"]>): Schemas["RunRow"] {
     outputs: [],
     prs: [],
     current_stage: { id: "implement", label: "Implement", status: "running" },
+    ...fields,
+  };
+}
+
+/** A task as the Tasks list has it: ready, first in the queue. */
+export function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
+  return {
+    key: "gh:acme/app#1",
+    id: "1",
+    title: "Ready task",
+    state: "ready",
+    blocked_by: [],
+    labels: ["fact:ready"],
+    type: "feature",
+    complexity: "standard",
+    priority: "medium",
+    effective_priority: "medium",
+    depends_on: [],
+    parent: null,
+    sub_issues: [],
+    url: "https://github.com/acme/app/issues/1",
+    last_run: null,
+    queue: "next",
+    position: 1,
+    hold: null,
+    hold_detail: "",
+    task_hold_detail: "",
     ...fields,
   };
 }

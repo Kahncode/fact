@@ -2,6 +2,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
+import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 type Run = Schemas["RunDetail"];
@@ -163,7 +164,7 @@ export function QueuedInstructions({ instructions }: { instructions: readonly st
         {instructions.map((text, index) => (
           <li
             key={index}
-            className="rounded-md border border-dashed bg-card px-3 py-2 whitespace-pre-wrap"
+            className="reading rounded-md border border-dashed bg-card px-3 py-2 whitespace-pre-wrap"
           >
             {text}
           </li>
@@ -207,9 +208,10 @@ export function RunActions({ run }: { run: Run }) {
           </>
         )}
         {run.temporal_url && (
-          <Button variant="link" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild>
             <a href={run.temporal_url} target="_blank" rel="noreferrer">
               Open in Temporal
+              <Icon name="external" />
             </a>
           </Button>
         )}

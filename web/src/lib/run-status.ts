@@ -1,3 +1,5 @@
+import type { Schemas } from "@/api/client";
+
 // How runs and steps read and which colour they take (the status tokens of `src/styles/index.css`).
 
 export const OUTCOME_LABELS: Record<string, string> = {
@@ -50,4 +52,14 @@ export function stepTone({ status, outcome }: Stated): string {
 export function stepState({ status, outcome }: Stated): string {
   if (status !== "finished" || !outcome) return status;
   return STEP_OUTCOME_LABELS[outcome] ?? outcome;
+}
+
+/** Where an active run is (its current stage), or how a finished one ended. */
+export function stageOrOutcome(
+  run: Pick<Schemas["RunRow"], "status" | "outcome" | "current_stage">,
+): string {
+  if (run.status === "finished") {
+    return run.outcome ? (OUTCOME_LABELS[run.outcome] ?? run.outcome) : "Ended";
+  }
+  return run.current_stage?.label ?? "Not started";
 }

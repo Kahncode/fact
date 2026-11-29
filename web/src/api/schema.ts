@@ -200,7 +200,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Read
-         * @description Mark a notification read; reading it again keeps the first time.
+         * @description Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.
          */
         post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
         delete?: never;
@@ -432,7 +432,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List the project's open tasks with their state, as the task source has them now, each with its latest run.
+         * @description List the project's tasks from the task mirror, each with its place in the queue and its latest run.
          */
         get: operations["list_tasks_api_v1_projects__project__tasks_get"];
         put?: never;
@@ -452,7 +452,7 @@ export interface paths {
         };
         /**
          * Get Task
-         * @description Show one task: its body, acceptance criteria, relations, tracker URL and every run of it, newest first.
+         * @description Show one task as its tracker has it now (mirrored again), with its place in the queue and every run of it.
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;
@@ -479,6 +479,26 @@ export interface paths {
          *     A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tracker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Tracker
+         * @description Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters.
+         */
+        get: operations["project_tracker_api_v1_projects__project__tracker_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1311,6 +1331,16 @@ export interface components {
             repo: string;
         };
         /**
+         * LineRange
+         * @description Lines of a file, from 1, both included.
+         */
+        LineRange: {
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+        };
+        /**
          * ManifestStage
          * @description One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
          */
@@ -1436,6 +1466,8 @@ export interface components {
             run_id: string | null;
             /** Severity */
             severity: string;
+            /** Task Key */
+            task_key?: string | null;
             /** Title */
             title: string;
         };
@@ -1601,6 +1633,10 @@ export interface components {
             } | null;
             /** Settings Error */
             settings_error?: string | null;
+            /** Settings Lines */
+            settings_lines?: {
+                [key: string]: components["schemas"]["LineRange"];
+            };
         };
         /** ProjectInsights */
         ProjectInsights: {
@@ -1746,6 +1782,7 @@ export interface components {
             priority: "urgent" | "high" | "medium" | "low";
             /** Project */
             project: string;
+            task_hold?: components["schemas"]["Hold"] | null;
             /** Task Id */
             task_id: string;
             /** Task Key */
@@ -2023,6 +2060,8 @@ export interface components {
             task_key: string;
             /** Task Title */
             task_title?: string | null;
+            /** Task Url */
+            task_url?: string | null;
             /** Tokens In */
             tokens_in: number;
             /** Tokens Out */
@@ -2408,6 +2447,14 @@ export interface components {
             complexity: string;
             /** Depends On */
             depends_on: string[];
+            /** Effective Priority */
+            effective_priority?: string | null;
+            hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Hold Detail
+             * @default
+             */
+            hold_detail: string;
             /** Id */
             id: string;
             /** Key */
@@ -2415,15 +2462,25 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            needs?: components["schemas"]["TaskNeeds"] | null;
             /** Parent */
             parent: string | null;
+            /** Position */
+            position?: number | null;
             /** Priority */
             priority: string;
+            queue?: components["schemas"]["TaskQueue"] | null;
             /** Runs */
             runs: components["schemas"]["RunOut"][];
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
             sub_issues: string[];
+            task_hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Task Hold Detail
+             * @default
+             */
+            task_hold_detail: string;
             /** Title */
             title: string;
             /** Type */
@@ -2432,12 +2489,28 @@ export interface components {
             url: string | null;
         };
         /**
+         * TaskNeeds
+         * @description What a task held for a person needs: the newest unresolved notification of it or its runs asking for someone.
+         */
+        TaskNeeds: {
+            /** Body */
+            body: string;
+            /** Kind */
+            kind: string;
+            /** Run Id */
+            run_id: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
          * TaskOut
-         * @description One row of the Tasks page, as the task source has it now (never the mirror).
+         * @description One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.
          *
          *     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
          *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
-         *     newest run (None for a task fact never ran, and in Mark ready's answer).
+         *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
+         *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
+         *     preview; None (and "") where the mirror does not have the task.
          */
         TaskOut: {
             /** Blocked By */
@@ -2446,6 +2519,14 @@ export interface components {
             complexity: string;
             /** Depends On */
             depends_on: string[];
+            /** Effective Priority */
+            effective_priority?: string | null;
+            hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Hold Detail
+             * @default
+             */
+            hold_detail: string;
             /** Id */
             id: string;
             /** Key */
@@ -2455,11 +2536,20 @@ export interface components {
             last_run?: components["schemas"]["TaskRun"] | null;
             /** Parent */
             parent: string | null;
+            /** Position */
+            position?: number | null;
             /** Priority */
             priority: string;
+            queue?: components["schemas"]["TaskQueue"] | null;
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
             sub_issues: string[];
+            task_hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Task Hold Detail
+             * @default
+             */
+            task_hold_detail: string;
             /** Title */
             title: string;
             /** Type */
@@ -2468,8 +2558,13 @@ export interface components {
             url: string | null;
         };
         /**
+         * TaskQueue
+         * @enum {string}
+         */
+        TaskQueue: "running" | "next" | "held" | "not_ready";
+        /**
          * TaskRun
-         * @description The latest run of a task, as a row of the Tasks page shows it.
+         * @description The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).
          */
         TaskRun: {
             /**
@@ -2481,6 +2576,8 @@ export interface components {
             id: string;
             /** Outcome */
             outcome: string | null;
+            /** Prs */
+            prs?: components["schemas"]["RunPR"][];
             /** Status */
             status: string;
         };
@@ -2495,6 +2592,15 @@ export interface components {
             human_touches: number;
             /** Run Id */
             run_id: string;
+        };
+        /** TrackerLinks */
+        TrackerLinks: {
+            /** Kind */
+            kind: string;
+            /** Search Url */
+            search_url: string | null;
+            /** Tasks Url */
+            tasks_url: string | null;
         };
         /** UsageCheck */
         UsageCheck: {
@@ -2611,6 +2717,7 @@ export interface components {
         WorkflowOut: {
             /** Complexities */
             complexities: string[];
+            lines?: components["schemas"]["LineRange"] | null;
             /** Name */
             name: string;
             /** Path */
@@ -3459,8 +3566,12 @@ export interface operations {
     list_tasks_api_v1_projects__project__tasks_get: {
         parameters: {
             query?: {
+                /** @description The mirror's open tasks, its closed ones, or both */
+                scope?: "open" | "closed" | "all";
                 state?: components["schemas"]["TaskState"] | null;
                 type?: string | null;
+                complexity?: string | null;
+                priority?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
             };
@@ -3543,6 +3654,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_tracker_api_v1_projects__project__tracker_get: {
+        parameters: {
+            query?: {
+                text?: string | null;
+                state?: string | null;
+                type?: string | null;
+                complexity?: string | null;
+                priority?: string | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackerLinks"];
                 };
             };
             /** @description Validation Error */

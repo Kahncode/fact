@@ -10,7 +10,7 @@ token, which `--token-file` copies out for the Playwright scenarios to sign in w
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`). The project's tasks are the fake GitHub's
-issues of `example/demo`. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
+issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued.
 """
@@ -179,6 +179,7 @@ async def seed(settings: Settings) -> None:
         await _seed_loop(client)
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
+        await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
 
 

@@ -8,7 +8,7 @@ export function NewProjectPage({
   onRegistered: (name: string) => void | Promise<void>;
 }) {
   return (
-    <Page title="New project">
+    <Page title="New project" width="narrow">
       <NewProject onRegistered={onRegistered} />
     </Page>
   );

@@ -1,39 +1,35 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import type { Schemas } from "@/api/client";
-import { TasksList } from "@/components/tasks/tasks-list";
+import { TasksQueue } from "@/components/tasks/tasks-list";
+import { task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
-  return {
-    key: "gh:acme/app#1",
-    id: "1",
-    title: "Ready task",
-    state: "ready",
-    blocked_by: [],
-    labels: ["fact:ready"],
-    type: "feature",
-    complexity: "standard",
-    priority: "medium",
-    depends_on: [],
-    parent: null,
-    sub_issues: [],
-    url: "https://github.com/acme/app/issues/1",
-    last_run: null,
-    ...fields,
-  };
-}
-
-const READY = task({});
+// As the API lists them: the queue in start order, then held, then not ready.
+const SECOND = task({ key: "gh:acme/app#4", id: "4", title: "Second in line", position: 2 });
+const FIRST = task({ title: "First in line", priority: "low", effective_priority: "high" });
 const BLOCKED = task({
   key: "gh:acme/app#2",
   id: "2",
   title: "Blocked task",
   state: "blocked",
   blocked_by: ["gh:acme/app#3"],
-  depends_on: ["gh:acme/app#3"],
+  queue: "held",
+  position: null,
+  hold: "dependency",
+  hold_detail: "waits on gh:acme/app#3",
+});
+const CHAINED = task({
+  key: "gh:acme/app#5",
+  id: "5",
+  title: "Chained task",
+  state: "blocked",
+  blocked_by: ["gh:acme/app#4"],
+  queue: "held",
+  position: null,
+  hold: "dependency",
+  hold_detail: "waits on gh:acme/app#4",
 });
 const PLANNED = task({
   key: "gh:acme/app#3",
@@ -41,15 +37,14 @@ const PLANNED = task({
   title: "Planned task",
   state: "planned",
   labels: ["fact:planned"],
+  queue: "not_ready",
+  position: null,
 });
 
 function serve(calls: { starts: unknown[]; ready: string[] }) {
   server.use(
-    http.get("/api/v1/projects/{name}", ({ response }) =>
-      response.untyped(new Response(null, { status: 404 })),
-    ),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([PLANNED, BLOCKED, READY]),
+      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, PLANNED]),
     ),
     http.post("/api/v1/runs/start", async ({ request, response }) => {
       calls.starts.push(await request.json());
@@ -68,21 +63,44 @@ function serve(calls: { starts: unknown[]; ready: string[] }) {
   );
 }
 
+function newCalls() {
+  return { starts: [] as unknown[], ready: [] as string[] };
+}
+
 async function row(title: string) {
   return (await screen.findByText(title)).closest("tr") as HTMLElement;
 }
 
-test("Run now is off for a blocked task and starts a run of a ready one, opening its page", async () => {
-  const calls = { starts: [] as unknown[], ready: [] as string[] };
+test("the queue lists what starts next in order, then what would join it, then what is held and why, then what is not ready", async () => {
+  serve(newCalls());
+  renderWithRouter(<TasksQueue project="acme" />);
+
+  const next = await screen.findByRole("table", { name: "Next up" });
+  const rows = within(next).getAllByRole("row").slice(1);
+  expect(rows.map((each) => each.textContent)).toEqual([
+    expect.stringMatching(/^1gh:acme\/app#1.*First in line.*low→ high/),
+    expect.stringMatching(/^2gh:acme\/app#4.*Second in line/),
+    expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*after#4/), // once #4 is done
+  ]);
+  expect(rows[2]).toHaveAttribute("data-optimistic", "true");
+  const held = screen.getByRole("table", { name: "Held: Waits on a dependency" });
+  expect(held).toHaveTextContent("waits on gh:acme/app#3"); // #3 is not ready: nothing starts it
+  expect(held).not.toHaveTextContent("Chained task");
+  expect(screen.getByRole("table", { name: "Planned" })).not.toBeVisible(); // folded
+});
+
+test("a click anywhere in a row opens fact's page of the task, and Run now on a row starts it", async () => {
+  const calls = newCalls();
   serve(calls);
-  const { router } = renderWithRouter(
-    <TasksList project="acme" search={{}} onSearchChange={() => undefined} />,
-  );
+  const { router } = renderWithRouter(<TasksQueue project="acme" />);
+
+  fireEvent.click(within(await row("Blocked task")).getByText("blocked"));
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 
   expect(within(await row("Blocked task")).getByRole("button", { name: "Run now" })).toBeDisabled();
-  expect(within(await row("Planned task")).getByRole("button", { name: "Run now" })).toBeDisabled();
-  fireEvent.click(within(await row("Ready task")).getByRole("button", { name: "Run now" }));
-
+  fireEvent.click(within(await row("First in line")).getByRole("button", { name: "Run now" }));
   await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r9");
   expect(calls.starts).toEqual([
     { task_key: "gh:acme/app#1", project: "acme", override_deps: false, scheduled: false },
@@ -90,11 +108,13 @@ test("Run now is off for a blocked task and starts a run of a ready one, opening
 });
 
 test("Mark ready calls the API for a task not marked ready, and only for it", async () => {
-  const calls = { starts: [] as unknown[], ready: [] as string[] };
+  const calls = newCalls();
   serve(calls);
-  renderWithRouter(<TasksList project="acme" search={{}} onSearchChange={() => undefined} />);
+  renderWithRouter(<TasksQueue project="acme" />);
 
-  expect(within(await row("Ready task")).queryByRole("button", { name: "Mark ready" })).toBeNull();
+  expect(
+    within(await row("First in line")).queryByRole("button", { name: "Mark ready" }),
+  ).toBeNull();
   fireEvent.click(within(await row("Planned task")).getByRole("button", { name: "Mark ready" }));
 
   await expect.poll(() => calls.ready).toEqual(["gh:acme/app#3"]);

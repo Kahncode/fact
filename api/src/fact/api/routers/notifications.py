@@ -16,6 +16,7 @@ from typing import Annotated, Any
 
 from fact.api.auth import SERVICE, USER
 from fact.api.deps import get_session
+from fact.api.notification_resolve import notification_created, read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
 from fact.core.models import Notification, Project, Run, utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -57,35 +58,51 @@ class NotificationOut(BaseModel):
     read_at: datetime | None
     resolved_at: datetime | None
     dedupe_key: str
+    task_key: str | None = None  # the task it is about, which the inbox groups by: its own, else its run's
+
+
+async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
+    """Show the notifications as the API does, each with its task key (its own, else its run's)."""
+    run_ids = {n.run_id for n in items if n.run_id and not n.task_key}
+    rows = await session.execute(select(Run.id, Run.task_key).where(Run.id.in_(run_ids)))
+    keys = dict(rows.all())
+    return [
+        NotificationOut.model_validate(n).model_copy(update={"task_key": n.task_key or keys.get(n.run_id or "")})
+        for n in items
+    ]
 
 
 async def _by_key(session: AsyncSession, key: str) -> Notification | None:
     return await session.scalar(select(Notification).where(Notification.dedupe_key == key))
 
 
-async def _project_id(session: AsyncSession, body: NotificationCreate) -> int | None:
+async def _addressed(session: AsyncSession, body: NotificationCreate) -> tuple[int | None, str | None]:
+    """Return the project and task the notification is about: its run's, else the `project` named and no task."""
     if body.run_id is not None:
         if (run := await session.get(Run, body.run_id)) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
-        return run.project_id
+        return run.project_id, run.task_key
     if body.project is None:
-        return None
+        return None, None
     if (project_id := await session.scalar(select(Project.id).where(Project.name == body.project))) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {body.project}")
-    return project_id
+    return project_id, None
 
 
 @router.post("/notifications", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
 async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
-        return NotificationOut.model_validate(existing)
+        return (await _out(session, existing))[0]
+    project_id, task_key = await _addressed(session, body)
     notification = Notification(
         **body.model_dump(exclude={"severity", "project"}),
         severity=body.severity or DEFAULT_SEVERITY[body.kind],
-        project_id=await _project_id(session, body),
+        project_id=project_id,
+        task_key=task_key,
     )
     session.add(notification)
+    await notification_created(session, notification)
     try:
         await session.commit()
     except IntegrityError:  # another request with the same key got there first
@@ -94,8 +111,8 @@ async def create_notification(body: NotificationCreate, response: Response, sess
         if existing is None:
             raise
         response.status_code = status.HTTP_200_OK
-        return NotificationOut.model_validate(existing)
-    return NotificationOut.model_validate(notification)
+        return (await _out(session, existing))[0]
+    return (await _out(session, notification))[0]
 
 
 class ResolvedFilter(StrEnum):
@@ -156,7 +173,7 @@ async def list_notifications(
     """
     order = (Notification.created_at.desc(), Notification.id.desc())
     query = _filtered(select(Notification), scope).order_by(*order).offset(offset).limit(limit)
-    return [NotificationOut.model_validate(n) for n in (await session.scalars(query)).all()]
+    return await _out(session, *(await session.scalars(query)).all())
 
 
 @router.get("/notifications/count", dependencies=[USER])
@@ -176,17 +193,19 @@ async def _notification_or_404(session: AsyncSession, notification_id: int) -> N
 @router.get("/notifications/{notification_id}", dependencies=[USER])
 async def get_notification(notification_id: int, session: Session) -> NotificationOut:
     """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
-    return NotificationOut.model_validate(await _notification_or_404(session, notification_id))
+    return (await _out(session, await _notification_or_404(session, notification_id)))[0]
 
 
 @router.post("/notifications/{notification_id}/read", dependencies=[USER])
 async def mark_read(notification_id: int, session: Session) -> NotificationOut:
-    """Mark a notification read; reading it again keeps the first time."""
+    """Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it."""
     notification = await _notification_or_404(session, notification_id)
     if notification.read_at is None:
         notification.read_at = utcnow()
+        if read_resolves(notification) and notification.resolved_at is None:
+            notification.resolved_at = notification.read_at
         await session.commit()
-    return NotificationOut.model_validate(notification)
+    return (await _out(session, notification))[0]
 
 
 @router.post("/notifications/{notification_id}/resolve", dependencies=[USER])
@@ -196,7 +215,7 @@ async def resolve(notification_id: int, session: Session) -> NotificationOut:
     if notification.resolved_at is None:
         notification.resolved_at = utcnow()
         await session.commit()
-    return NotificationOut.model_validate(notification)
+    return (await _out(session, notification))[0]
 
 
 @router.post("/notifications/{notification_id}/unresolve", dependencies=[USER])
@@ -206,4 +225,4 @@ async def unresolve(notification_id: int, session: Session) -> NotificationOut:
     if notification.resolved_at is not None:
         notification.resolved_at = None
         await session.commit()
-    return NotificationOut.model_validate(notification)
+    return (await _out(session, notification))[0]

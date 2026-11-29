@@ -12,6 +12,7 @@ from typing import Any
 
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
+from fact.api.tracker_links import task_url
 from fact.core.enums import OutputKind, RunOutcome, RunStatus, StartedBy, StepKind, StepStatus
 from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import MirroredTask, Project, Run, Step
@@ -79,6 +80,7 @@ async def list_rows(session: AsyncSession, scope: RunFilter, limit: int, offset:
             **RunOut.model_validate(run).model_dump(exclude={"outputs"}),
             outputs=outputs.get(run.id, []),
             task_title=title,
+            task_url=task_url(run.task_key),
             current_stage=stages.get(run.id),
             prs=prs_of(outputs.get(run.id, []), labels.get(run.id)),
         )

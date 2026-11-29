@@ -18,6 +18,7 @@ import importlib
 import importlib.abc
 import importlib.machinery
 import importlib.util
+import os
 import re
 import shutil
 import sys
@@ -143,14 +144,21 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
         if code == 0 and lines and lines[0].strip() == sha:
             return path
         log.warning("pinned_checkout_replaced", project=project, path=str(path))
-    partial = path.with_name(f".{sha}.clone")  # a leading dot: never a SHA, so a clone cut short is never taken
+    # A leading dot: never a SHA, so a clone cut short is never taken; the pid: two workers never share one folder.
+    # The short SHA keeps the clone's own paths (its pack files) under Windows' 260-character limit.
+    partial = path.with_name(f".{sha[:12]}.{os.getpid()}.clone")
     for stale in (partial, path):
         if stale.exists():
             shutil.rmtree(stale, onexc=make_writable_and_retry)
     path.parent.mkdir(parents=True, exist_ok=True)
     await _git(["clone", "--no-checkout", url, str(partial)], path.parent)
     await _git(["checkout", "--detach", sha], partial)
-    partial.rename(path)
+    try:
+        partial.rename(path)
+    except OSError:  # another worker's clone of the same SHA landed first: take it
+        if not (path / ".git").exists():
+            raise
+        shutil.rmtree(partial, onexc=make_writable_and_retry)
     return path
 
 

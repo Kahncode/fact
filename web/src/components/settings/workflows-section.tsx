@@ -2,11 +2,43 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { projectWorkflowsQuery } from "@/api/queries";
-import { EditOnGitHub } from "@/components/settings/edit-on-github";
+import { DataTable } from "@/components/data-table";
+import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
 import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import type { Column } from "@/lib/table";
 
-const STAGE_COLUMNS = ["Stage", "Harness", "Model", "Prompt", "Retries"];
+type StageSettings = Schemas["WorkflowOut"]["stages"][number];
+
+const UNSET = <span className="text-muted-foreground">—</span>;
+
+const STAGE_COLUMNS: Column<StageSettings>[] = [
+  {
+    id: "stage",
+    header: "Stage",
+    cell: (stage) => <code>{stage.stage === "*" ? "* (every stage)" : stage.stage}</code>,
+    sort: (stage) => stage.stage,
+  },
+  {
+    id: "harness",
+    header: "Harness",
+    cell: (stage) => stage.harness ?? UNSET,
+    sort: (s) => s.harness,
+  },
+  { id: "model", header: "Model", cell: (stage) => stage.model ?? UNSET, sort: (s) => s.model },
+  {
+    id: "prompt",
+    header: "Prompt",
+    cell: (stage) => (stage.prompt ? <code>.fact/prompts/{stage.prompt}.md</code> : UNSET),
+    sort: (stage) => stage.prompt,
+  },
+  {
+    id: "retries",
+    header: "Retries",
+    cell: (stage) => stage.max_fixes ?? UNSET,
+    sort: (stage) => stage.max_fixes,
+  },
+];
 
 function StagesTable({ workflow }: { workflow: Schemas["WorkflowOut"] }) {
   if (workflow.stages.length === 0) {
@@ -16,36 +48,13 @@ function StagesTable({ workflow }: { workflow: Schemas["WorkflowOut"] }) {
       </p>
     );
   }
-  const unset = <span className="text-muted-foreground">—</span>;
   return (
-    <div className="overflow-x-auto">
-      <table aria-label={`Stages of ${workflow.name}`} className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b text-muted-foreground">
-            {STAGE_COLUMNS.map((column) => (
-              <th key={column} scope="col" className="py-1.5 pr-4 font-normal">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {workflow.stages.map((stage) => (
-            <tr key={stage.stage} className="border-b last:border-0">
-              <td className="py-1.5 pr-4">
-                <code>{stage.stage === "*" ? "* (every stage)" : stage.stage}</code>
-              </td>
-              <td className="py-1.5 pr-4">{stage.harness ?? unset}</td>
-              <td className="py-1.5 pr-4">{stage.model ?? unset}</td>
-              <td className="py-1.5 pr-4">
-                {stage.prompt ? <code>.fact/prompts/{stage.prompt}.md</code> : unset}
-              </td>
-              <td className="py-1.5 pr-4">{stage.max_fixes ?? unset}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={`Stages of ${workflow.name}`}
+      columns={STAGE_COLUMNS}
+      rows={workflow.stages}
+      rowKey={(stage) => stage.stage}
+    />
   );
 }
 
@@ -53,7 +62,7 @@ function WorkflowCard({
   project,
   workflow,
 }: {
-  project: Schemas["ProjectOut"];
+  project: Schemas["ProjectDetail"];
   workflow: Schemas["WorkflowOut"];
 }) {
   return (
@@ -62,7 +71,7 @@ function WorkflowCard({
         <h3 className="font-heading text-lg">
           {workflow.name} <code className="text-sm text-muted-foreground">{workflow.path}</code>
         </h3>
-        <EditOnGitHub project={project} path={workflow.path} />
+        <ViewOnGitHub project={project} path={workflow.path} lines={workflow.lines} />
       </div>
       <Fields>
         <Field term="Task types">
@@ -78,13 +87,22 @@ function WorkflowCard({
 }
 
 /** Each workflow file's settings (`.fact/workflows/<name>.yaml`), read-only; edits go through GitHub. */
-export function WorkflowsSection({ project }: { project: Schemas["ProjectOut"] }) {
+export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"] }) {
   const workflows = useQuery(projectWorkflowsQuery(project.name));
   return (
-    <Section title="Workflows">
+    <Section
+      title="Workflows"
+      action={
+        <ViewOnGitHub
+          project={project}
+          path={PROJECT_FILE}
+          lines={project.settings_lines?.workflows}
+        />
+      }
+    >
       <p className="text-sm text-muted-foreground">
-        Editing here, through a pull request on the default branch, is coming; until then each
-        workflow&apos;s file opens on GitHub.
+        Each workflow&apos;s file opens on GitHub with its pencil; edit the config with Edit on
+        GitHub at the top of the page.
       </p>
       {workflows.isPending && <Loading label="Loading workflows…" />}
       {workflows.isError && (

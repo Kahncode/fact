@@ -91,3 +91,49 @@ async def test_hydrate_reads_again_when_the_sync_inserted_the_same_row_meanwhile
     assert response.status_code == 200  # noqa: PLR2004
     assert response.json()["task"]["key"] == TASK
     assert len(calls) == 2  # noqa: PLR2004
+
+
+async def test_removing_the_hold_on_the_task_resolves_its_task_held(client: AsyncClient, github: MirrorGitHub) -> None:
+    github.issues[1].labels.append(NEEDS_HUMAN)
+    await client.post(HYDRATE)
+    body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": TASK, "workflow_type": "standard"}
+    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
+    await client.post("/api/v1/notifications", json=held)
+
+    github.issues[1].labels.remove(NEEDS_HUMAN)  # a person released it on GitHub
+    await client.post(HYDRATE)
+
+    assert (await client.get("/api/v1/notifications")).json() == []
+
+
+async def test_a_task_held_outside_fact_gets_one_task_held_until_released(
+    client: AsyncClient, github: MirrorGitHub
+) -> None:
+    github.issues[1].labels.append(NEEDS_HUMAN)  # the planner created it held, or a person added the label
+
+    await client.post(HYDRATE)
+    await client.post(HYDRATE)  # still held: no second one
+
+    inbox = (await client.get("/api/v1/notifications")).json()
+    assert [(n["kind"], n["run_id"], n["task_key"], n["body"]) for n in inbox] == [
+        ("task_held", None, TASK, "It carries fact:needs-human in the task tracker.")
+    ]
+    github.issues[1].labels.remove(NEEDS_HUMAN)
+    await client.post(HYDRATE)
+    assert (await client.get("/api/v1/notifications")).json() == []
+
+
+async def test_a_task_its_running_run_holds_waits_for_the_runs_own_task_held(
+    client: AsyncClient, github: MirrorGitHub
+) -> None:
+    body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": TASK, "workflow_type": "standard"}
+    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    github.issues[1].labels.append(NEEDS_HUMAN)  # the run's end reports the hold before it records the end
+
+    await client.post(HYDRATE)
+    assert (await client.get("/api/v1/notifications")).json() == []
+
+    held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
+    created = (await client.post("/api/v1/notifications", json=held)).json()
+    assert created["task_key"] == TASK  # the run's task, stored on the notification

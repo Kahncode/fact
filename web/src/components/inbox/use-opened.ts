@@ -17,8 +17,8 @@ function useMarkRead(opened: Notification | undefined, markRead: (id: number) =>
 }
 
 /**
- * The opened item (`selected`) and what can be done with it. It stays shown once it leaves the list (resolved by
- * hand, for its Undo) until another is opened; its note is cleared when another is opened. One the list does not
+ * The opened item (`selected`) and what can be done with it. It stays shown once it leaves the list (once read, an
+ * informational item resolves) until another is opened; its note is cleared when another is opened. One the list does not
  * hold is read by its id, so `?item=<id>` opens it whatever the filter.
  */
 export function useOpened(
@@ -42,14 +42,13 @@ export function useOpened(
     setNoteFor(selected);
     setNote("");
   }
-  const { mark, answer, markRead } = useInboxActions();
+  const { answer, markRead } = useInboxActions();
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
   useMarkRead(opened, markRead);
 
   const open = (item: Notification) => {
     keep(item);
     answer.reset();
-    mark.reset();
     onSelect(item.id);
   };
   const decide = (decision: Decision) => {
@@ -62,15 +61,7 @@ export function useOpened(
     };
     answer.mutate({ runId: opened.run_id, gateId, decision, note }, { onSuccess: closePane });
   };
-  const setResolved = (resolved: boolean) => {
-    if (opened) {
-      mark.mutate(
-        { id: opened.id, action: resolved ? "resolve" : "unresolve" },
-        { onSuccess: keep },
-      );
-    }
-  };
-  const error = answer.error?.message ?? mark.error?.message;
+  const error = answer.error?.message;
   return {
     opened,
     run: run.data,
@@ -78,7 +69,6 @@ export function useOpened(
     setNote,
     open,
     decide,
-    setResolved,
     answering: answer.isPending,
     error,
   };

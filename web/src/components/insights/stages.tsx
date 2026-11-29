@@ -1,55 +1,94 @@
 import type { Schemas } from "@/api/client";
+import { DataTable } from "@/components/data-table";
 import { formatDuration, formatUsd } from "@/lib/format";
 import { failingStages, failureRate, formatCost, formatShare } from "@/lib/insights";
+import type { Column } from "@/lib/table";
 
 type StageInsight = Schemas["StageInsight"];
 
-// Per-stage numbers (docs/spec/11-ui-and-notifications.md, Insights): cost and machine time per stage, attempts and
-// retries, and where runs fail. Cost and time count finished steps only; a cost some steps did not report ends in `+`.
+// A workflow's per-stage numbers (docs/spec/11-ui-and-notifications.md, Insights): cost and machine time per stage,
+// attempts and retries, and where runs fail. Cost and time count finished steps only; a cost some steps did not
+// report ends in `+`. "Total" is a sum, "Avg" a sum over the runs that reached the stage.
 
-const cell = "py-1.5 pr-4 text-right";
+const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
+
+const COLUMNS: Column<StageInsight>[] = [
+  {
+    id: "stage",
+    header: "Stage",
+    cell: (stage) => <span className="font-medium">{stage.label}</span>,
+    sort: (stage) => stage.label,
+  },
+  {
+    id: "runs",
+    header: "Runs",
+    cell: (stage) => stage.runs,
+    sort: (stage) => stage.runs,
+    ...NUMBER,
+  },
+  {
+    id: "attempts",
+    header: "Attempts",
+    cell: (stage) => stage.attempts,
+    sort: (stage) => stage.attempts,
+    ...NUMBER,
+  },
+  {
+    id: "retries",
+    header: "Retries",
+    cell: (stage) => stage.retries,
+    sort: (stage) => stage.retries,
+    ...NUMBER,
+  },
+  {
+    id: "cost",
+    header: "Total cost",
+    cell: (stage) => formatCost(stage.cost_usd, stage.cost_unknown_steps),
+    sort: (stage) => Number(stage.cost_usd),
+    ...NUMBER,
+  },
+  {
+    id: "cost_per_run",
+    header: "Avg cost per run",
+    cell: (stage) => formatUsd(stage.cost_per_run_usd),
+    sort: (stage) => Number(stage.cost_per_run_usd),
+    ...NUMBER,
+  },
+  {
+    id: "time",
+    header: "Total machine time",
+    cell: (stage) => formatDuration(stage.machine_seconds),
+    sort: (stage) => stage.machine_seconds,
+    ...NUMBER,
+  },
+  {
+    id: "time_per_run",
+    header: "Avg machine time per run",
+    cell: (stage) => formatDuration(stage.machine_seconds_per_run),
+    sort: (stage) => stage.machine_seconds_per_run,
+    ...NUMBER,
+  },
+  {
+    id: "failed",
+    header: "Failed runs",
+    cell: (stage) => `${String(stage.failed_runs)} (${formatShare(failureRate(stage))})`,
+    sort: (stage) => stage.failed_runs,
+    ...NUMBER,
+  },
+];
 
 export function StagesTable({ stages }: { stages: readonly StageInsight[] }) {
   if (stages.length === 0) {
     return <p className="text-sm text-muted-foreground">No stage ran in this range.</p>;
   }
   return (
-    <div className="overflow-x-auto">
-      <table aria-label="Stages" className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground">
-          <tr>
-            <th className="py-1.5 pr-4 font-normal">Stage</th>
-            <th className={`${cell} font-normal`}>Runs</th>
-            <th className={`${cell} font-normal`}>Attempts</th>
-            <th className={`${cell} font-normal`}>Retries</th>
-            <th className={`${cell} font-normal`}>Cost</th>
-            <th className={`${cell} font-normal`}>Cost per run</th>
-            <th className={`${cell} font-normal`}>Time</th>
-            <th className={`${cell} font-normal`}>Time per run</th>
-            <th className={`${cell} font-normal`}>Failed runs</th>
-          </tr>
-        </thead>
-        <tbody className="font-mono">
-          {stages.map((stage) => (
-            <tr key={stage.stage_id} className="border-t">
-              <th scope="row" className="py-1.5 pr-4 text-left font-sans font-medium">
-                {stage.label}
-              </th>
-              <td className={cell}>{stage.runs}</td>
-              <td className={cell}>{stage.attempts}</td>
-              <td className={cell}>{stage.retries}</td>
-              <td className={cell}>{formatCost(stage.cost_usd, stage.cost_unknown_steps)}</td>
-              <td className={cell}>{formatUsd(stage.cost_per_run_usd)}</td>
-              <td className={cell}>{formatDuration(stage.machine_seconds)}</td>
-              <td className={cell}>{formatDuration(stage.machine_seconds_per_run)}</td>
-              <td className={cell}>
-                {stage.failed_runs} ({formatShare(failureRate(stage))})
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Stages"
+      columns={COLUMNS}
+      rows={stages}
+      rowKey={(stage) => stage.stage_id}
+      minWidth="min-w-[52rem]"
+    />
   );
 }
 

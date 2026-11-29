@@ -33,7 +33,7 @@ const rootRoute = createRootRoute({
   },
   component: AppShell,
   notFoundComponent: () => (
-    <Page title="Not found">
+    <Page title="Not found" width="narrow">
       <Empty title="There is no page here" />
     </Page>
   ),
@@ -138,7 +138,7 @@ const projectRunsRoute = createRoute({
   },
 });
 
-// The Tasks tab, its filters in the URL (`?state=&type=&text=`).
+// The Tasks tab, its view and filters in the URL (`?view=all&state=&type=&text=`).
 const projectTasksRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks",
@@ -181,7 +181,7 @@ const projectRunRoute = createRoute({
         runId={runId}
         project={project}
         step={projectRunRoute.useSearch().step}
-        onStepChange={(step) => void navigate({ search: { step } })}
+        onStepChange={(step) => void navigate({ search: { step }, resetScroll: false })}
       />
     );
   },

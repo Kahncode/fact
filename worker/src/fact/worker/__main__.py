@@ -43,9 +43,11 @@ from fact.worker.generation import (
     record_drained,
     record_replaced,
     serve,
+    still_newest,
 )
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, factory_sha, load_project
+from fact.worker.refusals import resolve_refusals
 from fact.worker.registry import ApiRegistry, Registry
 from fact.worker.runners import LocalRunner
 from fact.worker.sandboxes import DockerUnavailableError
@@ -110,12 +112,16 @@ def _version_ops(workers: VersionWorkers, served: Served, factory: str, registry
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
 
+    async def make_current(loaded: ProjectWorkflows) -> None:
+        await set_current_version(workers.client, loaded)
+        await resolve_refusals(workers.http, settings.api_url, loaded.project)  # its version loads now
+
     return VersionOps(
         start=workers.run,
         head=head,
         tree=tree,
         load=load,
-        make_current=lambda p: set_current_version(workers.client, p),
+        make_current=make_current,
         drained=lambda p: version_drained(workers.client, p),
         refused=refused,
         replaced=lambda old, new: record_replaced(settings, served.generation, old, new),
@@ -148,13 +154,20 @@ async def run(generation: str | None = None) -> None:
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
         served = await serve(settings, runner, generation, refs)
         projects = served.projects
-        await notify_refused(http, settings.api_url, served.refused)
+        # a transient failure is retried (and notified if it lasts) by the config rounds of the worker that watches
+        await notify_refused(
+            http, settings.api_url, [r for r in served.refused if r.incompatible or not served.current]
+        )
         workers = VersionWorkers(client, settings, http, runner, github)
-        versions = ConfigVersions(_version_ops(workers, served, await factory_sha(), registry), watch=served.current)
+        ops = _version_ops(workers, served, await factory_sha(), registry)
+        versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         homes = {ref.name: ref.home for ref in refs}  # each one watched, a refused one included
         await versions.start(projects, served.draining, homes, served.refused)
         await make_current(client, served)
+        if served.current:
+            for loaded in projects:
+                await resolve_refusals(http, settings.api_url, loaded.project)
         if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
         await delete_leftover_schedule(client)

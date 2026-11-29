@@ -101,3 +101,23 @@ async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client
     await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "stopped", "human_touches": 1})
 
     assert await _inbox(client) == {"gate:g-1", "run_failed"}
+
+
+async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
+    run_id = await _run(client)
+    finished = await _notify(client, run_id, "run_finished", "run_finished")
+    failed = await _notify(client, run_id, "run_failed", "run_failed")
+
+    for notification in (finished, failed):
+        assert (await client.post(f"/api/v1/notifications/{notification}/read")).status_code == HTTPStatus.OK
+
+    assert await _inbox(client) == {"run_failed"}  # read, it still asks a person
+
+
+async def test_a_newer_refusal_resolves_the_older_ones_of_its_project_alone(client: AsyncClient) -> None:
+    for key in ("version_refused:acme:1:", "version_refused:acme-two:1:", "version_refused:acme:2:"):
+        body = {"kind": "error", "title": key, "dedupe_key": key}
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+    left = {n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()}
+    assert left == {"version_refused:acme-two:1:", "version_refused:acme:2:"}

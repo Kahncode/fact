@@ -18,6 +18,7 @@
   --paper-sunken: #e6e1d3;
   --sage: #748d78;
   --sage-ink: #4f6553;
+  --sage-soft: #dfe7dc; /* a selected row's fill */
   --ink: #2f2e2b;
   --ink-muted: #6b6760;
   --line: #d5cebf;
@@ -35,12 +36,23 @@
   /*
    * Insights: how a run ended, one hue per bucket, each at its own OKLCH lightness (checked with the dataviz
    * skill's validator against --paper-raised: lightness band, chroma, colour-blind and normal-vision separation
-   * on every pair). Below 3:1 contrast, so the chart always has a legend and a table view.
+   * on every pair). Below 3:1 contrast, so the chart always has a legend with each bucket's total, and a tooltip.
    */
   --chart-merged-by-fact: oklch(0.56 0.12 150);
   --chart-merged-after-review: oklch(0.74 0.13 120);
   --chart-other: oklch(0.65 0.11 240);
   --chart-failed: oklch(0.46 0.16 28);
+
+  /* A pull request's state, as GitHub colours it: open, merged, closed (each at its own lightness). */
+  --pr-open: oklch(0.52 0.12 150);
+  --pr-merged: oklch(0.5 0.15 300);
+  --pr-closed: oklch(0.5 0.16 28);
+
+  /* The run graph's canvas (G1): soft dots on raised paper, the edges a run took in sage ink, the others dashed. */
+  --graph-bg: var(--paper-raised);
+  --graph-dot: #d6cfbf;
+  --graph-taken: var(--sage-ink);
+  --graph-untaken: #a49d8e;
 
   --radius: 6px;
 
@@ -75,6 +87,7 @@
   --color-paper-sunken: var(--paper-sunken);
   --color-sage: var(--sage);
   --color-sage-ink: var(--sage-ink);
+  --color-sage-soft: var(--sage-soft);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
@@ -84,6 +97,10 @@
   --color-status-running: var(--status-running);
   --color-status-passed: var(--status-passed);
   --color-status-failed: var(--status-failed);
+
+  --color-pr-open: var(--pr-open);
+  --color-pr-merged: var(--pr-merged);
+  --color-pr-closed: var(--pr-closed);
 
   --color-chart-merged-by-fact: var(--chart-merged-by-fact);
   --color-chart-merged-after-review: var(--chart-merged-after-review);
@@ -115,9 +132,31 @@
   --radius-xl: var(--radius);
 }
 
+/*
+ * Light only: say so to the browser, so form controls and scrollbars never turn dark with the system. React Flow's
+ * own stylesheet asks for `color-scheme: light dark` and paints its canvas #141414 under a dark system scheme; this is
+ * unlayered, so it wins over React Flow's `@layer xyflow`.
+ */
+:root {
+  color-scheme: light;
+}
+.react-flow {
+  color-scheme: light;
+  --xy-background-color: var(--graph-bg);
+}
+
+/* Prose at a reading width (UI rules: "Use the screen, keep text readable"): about 72 characters a line. */
+@utility reading {
+  max-width: 72ch;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* the page scrollbar's room is kept whether the page scrolls or not: a page never shifts sideways when it does */
+  html {
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

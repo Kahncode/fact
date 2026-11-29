@@ -25,9 +25,11 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
     false,
 )
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column
 
 USD = Numeric(12, 6)
@@ -41,8 +43,30 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+class UTCDateTime(TypeDecorator[datetime]):
+    """
+    A moment, stored and read back as timezone-aware UTC.
+
+    SQLite drops the zone, so a value would come back naive; this reads every value back as aware UTC (a naive one
+    is UTC: fact writes only UTC), so the API emits `...+00:00` and Python compares aware moments only.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:  # noqa: ARG002
+        if value is None or value.tzinfo is None:
+            return value
+        return value.astimezone(UTC)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:  # noqa: ARG002
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def _ts(*, nullable: bool = True, default_now: bool = False) -> Mapped[Any]:
-    return mapped_column(DateTime(timezone=True), nullable=nullable, default=utcnow if default_now else None)
+    return mapped_column(UTCDateTime(), nullable=nullable, default=utcnow if default_now else None)
 
 
 class Project(Base):
@@ -215,6 +239,7 @@ class Notification(Base):
     Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly.
 
     Addressed to a project (`project_id`: its run's, else the one it is about); None only when it is about none.
+    About a task (`task_key`: its run's, or the task held when fact did not hold it itself); None when about none.
     Read once a person saw it; resolved (`resolved_at`) once what it asked for no longer applies
     (`fact.api.notification_resolve`), or by hand.
     """
@@ -224,6 +249,7 @@ class Notification(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
+    task_key: Mapped[str | None] = mapped_column(String(300), index=True)  # its task: its run's, or the one held
     kind: Mapped[str] = mapped_column(String(30))
     severity: Mapped[str] = mapped_column(
         String(10), default=NotificationSeverity.INFO, server_default=NotificationSeverity.INFO.value

@@ -7,8 +7,9 @@ test("a project's Home shows its banner, inbox, numbers and running runs", async
   await page.goto("/demo");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
-  const held = page.getByRole("region", { name: "What holds new runs" });
-  await expect(held).toContainText("demo is paused");
+  await expect(page.getByRole("status").filter({ hasText: /^Paused/ })).toContainText(
+    "the scheduler starts none of demo's tasks",
+  );
   await expect(page.getByRole("heading", { name: /^Waiting on you/ })).toBeVisible();
   await expect(page.getByRole("group", { name: "Runs" })).toContainText("6");
   await expect(page.getByRole("img", { name: /^Runs per day: 6 runs over 7 days/ })).toBeVisible();

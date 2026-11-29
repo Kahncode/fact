@@ -59,6 +59,17 @@ export function apiDate(value: string): Date {
   return new Date(ZONED.test(value) ? value : `${value}Z`);
 }
 
+/** Seconds from `start` to `end` (an API time each), or to `now` while it has not ended; null before it starts. */
+export function elapsedSeconds(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  now: Date,
+): number | null {
+  if (!start) return null;
+  const to = end ? apiDate(end) : now;
+  return Math.max(0, (to.getTime() - apiDate(start).getTime()) / 1000);
+}
+
 /** "45s", "3m 05s", "2h 10m", "3d 4h": the two largest units of a duration in seconds. */
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));

@@ -1,23 +1,30 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import type { TasksSearch } from "@/lib/tasks-search";
+import { shortKey } from "@/lib/task-key";
+import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
 // starting or ending changes a task's state and last run).
 
 export type Task = Schemas["TaskOut"];
+export type TaskDetail = Schemas["TaskDetail"];
+/** Which of the mirror's tasks a list holds: the open ones (the queue), or the closed ones too (All tasks). */
+export type TaskScope = "open" | "all";
 
-/** The project's open tasks, as its tracker has them now, narrowed by the filters. */
-export function tasksQuery(project: string, filters: TasksSearch = {}) {
-  const query = Object.fromEntries(
-    Object.entries(filters).filter(([, value]) => value !== undefined),
-  );
+/** The project's tasks from fact's copy of them (the task mirror), each with its place in the queue. */
+export function tasksQuery(project: string, scope: TaskScope = "open") {
   return queryOptions({
-    queryKey: ["tasks", project, "list", filters],
+    queryKey: scope === "open" ? ["tasks", project, "list"] : ["tasks", project, "list", scope],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/projects/{project}/tasks", {
-        params: { path: { project }, query },
+        params: { path: { project }, query: scope === "open" ? {} : { scope } },
       });
       if (error) {
         throw new Error(`could not load the tasks of ${project}`, { cause: error });
@@ -27,7 +34,27 @@ export function tasksQuery(project: string, filters: TasksSearch = {}) {
   });
 }
 
-/** One task with its body, acceptance criteria, relations and runs. */
+/** The project's task tracker: its list of tasks and its own search for the page's text and filters. */
+export function trackerQuery(project: string, search: TasksSearch) {
+  const query = Object.fromEntries(
+    Object.entries(trackerSearch(search)).filter(([, value]) => value !== undefined),
+  );
+  return queryOptions({
+    queryKey: ["tracker", project, query],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/tracker", {
+        params: { path: { project }, query },
+      });
+      if (error) {
+        throw new Error(`could not read the tracker of ${project}`, { cause: error });
+      }
+      return data;
+    },
+    staleTime: Infinity, // the links only change with the search
+  });
+}
+
+/** One task as its tracker has it now, with its relations, its place in the queue, what it needs and its runs. */
 export function taskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["tasks", project, "one", key],
@@ -39,6 +66,37 @@ export function taskQuery(project: string, key: string) {
         throw new Error(`could not load task ${key}`, { cause: error });
       }
       return data;
+    },
+  });
+}
+
+/** The task as a list of the mirror has it, from whichever list of the project is in the cache. */
+function mirrored(client: QueryClient, project: string, key: string): Task | undefined {
+  const wanted = key.toLowerCase();
+  for (const [, list] of client.getQueriesData<Task[]>({ queryKey: ["tasks", project, "list"] })) {
+    const found = list?.find((task) => task.key.toLowerCase() === wanted);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** A task's page from its mirrored row: what the tracker alone holds (its body, its runs, its needs) is not there yet. */
+function fromMirror(task: Task): TaskDetail {
+  return { ...task, body: "", acceptance_criteria: [], runs: [], needs: null };
+}
+
+/**
+ * One task, shown at once from fact's copy (the mirror's list, read as well if it is not in the cache) while the live
+ * read from its tracker is on its way (`isPlaceholderData`); it updates in place when that arrives.
+ */
+export function useTask(project: string, key: string) {
+  const client = useQueryClient();
+  useQuery(tasksQuery(project)); // the mirror's copy, quick: it seeds the placeholder below once it arrives
+  return useQuery({
+    ...taskQuery(project, key),
+    placeholderData: () => {
+      const found = mirrored(client, project, key);
+      return found && fromMirror(found);
     },
   });
 }
@@ -123,4 +181,14 @@ export function canRunNow(task: Pick<Task, "state" | "labels" | "blocked_by">): 
 /** Whether Mark ready has something to do: an open task not yet marked ready. */
 export function canMarkReady(task: Pick<Task, "state" | "labels">): boolean {
   return task.state !== "closed" && !marked(task);
+}
+
+/** Why Run now cannot start the task, in a few words; undefined when it can. */
+export function runNowBlocker(
+  task: Pick<Task, "state" | "labels" | "blocked_by">,
+): string | undefined {
+  if (canRunNow(task)) return undefined;
+  if (task.state === "closed") return "The task is closed";
+  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.map(shortKey).join(", ")}`;
+  return "Mark the task ready first";
 }

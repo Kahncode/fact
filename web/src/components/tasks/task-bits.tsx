@@ -1,13 +1,16 @@
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
+import type { Task } from "@/api/task-queries";
 import { RelativeTime } from "@/components/relative-time";
+import { TaskLink } from "@/components/links";
 import { StatusBadge } from "@/components/runs/run-bits";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import { STATE_LABELS } from "@/lib/tasks-search";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
-// Pieces the Tasks page and a task's page share: the state badge, the last run, a task key's link.
+// Pieces the Tasks page and a task's page share: the state badge, a run of the task, the priority.
 
 type TaskState = Schemas["TaskState"];
 
@@ -56,39 +59,43 @@ export function TaskRunLink({
   );
 }
 
-/** A task key, linking to its page in fact. */
-export function TaskKeyLink({
-  project,
-  taskKey,
-  row = false,
-}: {
-  project: string;
-  taskKey: string;
-  /** The link of a list's row, which `j`/`k` move between. */
-  row?: boolean;
-}) {
+/** Its priority, and its effective priority beside it when a task waiting on it makes it higher. */
+export function Priority({ task }: { task: Pick<Task, "priority" | "effective_priority"> }) {
+  const effective = task.effective_priority;
+  const higher = effective && effective !== task.priority;
   return (
-    <Link
-      data-row-link={row || undefined}
-      to="/$project/tasks/$key"
-      params={{ project, key: taskKey }}
-      className="font-mono text-sm text-sage-ink hover:underline"
-    >
-      {taskKey}
-    </Link>
+    <span className="whitespace-nowrap">
+      {task.priority}
+      {higher && (
+        <Tooltip content="A task waiting on this one has a higher priority">
+          <span tabIndex={0} className="ml-1 text-xs text-muted-foreground">
+            → {effective}
+          </span>
+        </Tooltip>
+      )}
+    </span>
   );
 }
 
-/** The task's page in its tracker, opened in a new tab. */
-export function TrackerLink({ url, label = "Open in tracker" }: { url: string; label?: string }) {
+/** A row's task: its key (the row's link, with its tracker icon) over its title. */
+export function TaskCell({ project, task }: { project: string; task: Task }) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      className="text-sm text-sage-ink hover:underline"
-    >
-      {label} ↗
-    </a>
+    <div className="flex max-w-[28rem] min-w-0 flex-col">
+      <TaskLink project={project} taskKey={task.key} url={task.url} row />
+      <span className="truncate">{task.title}</span>
+    </div>
+  );
+}
+
+/** What an optimistically queued task waits on, each a task link. */
+export function After({ project, keys }: { project: string; keys: readonly string[] }) {
+  if (keys.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-1 text-xs">
+      after
+      {keys.map((key) => (
+        <TaskLink key={key} project={project} taskKey={key} short />
+      ))}
+    </span>
   );
 }

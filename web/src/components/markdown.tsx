@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 
 // Markdown from a tracker (an issue's body), read-only. react-markdown renders no raw HTML, so a body cannot inject
-// markup; links open in a new tab.
+// markup; links open in a new tab. It keeps to a reading width (`.reading`) unless its column already bounds it.
 
 const STYLES = cn(
   "flex flex-col gap-2 text-sm leading-relaxed",
@@ -16,9 +16,18 @@ const STYLES = cn(
   "[&_table]:text-left [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2",
 );
 
-export function Markdown({ text, className }: { text: string; className?: string }) {
+export function Markdown({
+  text,
+  className,
+  reading = true,
+}: {
+  text: string;
+  className?: string;
+  /** Cap the lines at a reading width; off where the column is already about that wide. */
+  reading?: boolean;
+}) {
   return (
-    <div className={cn(STYLES, className)}>
+    <div className={cn(STYLES, reading && "reading", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

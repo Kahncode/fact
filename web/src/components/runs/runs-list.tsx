@@ -2,8 +2,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { projectsQuery } from "@/api/queries";
-import { RUN_COLUMNS } from "@/components/runs/columns";
-import { RunRow } from "@/components/runs/run-row";
+import { DataTable } from "@/components/data-table";
+import { runColumns } from "@/components/runs/run-columns";
 import { RunsFilters } from "@/components/runs/runs-filters";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -71,7 +71,8 @@ function Pager({
 
 /**
  * The Runs page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Runs): filters, one row per run and
- * paging, for one project or, without `project`, across projects. The caller keeps `search` (the URL).
+ * paging, for one project or, without `project`, across projects; a column's header sorts the page shown. The caller
+ * keeps `search` (the URL).
  */
 export function RunsList({
   project,
@@ -95,30 +96,19 @@ export function RunsList({
       )}
       {runs.data?.rows.length === 0 && <Empty title="No runs match" />}
       {runs.data && runs.data.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <table aria-label="Runs" className="w-full min-w-[56rem] text-left">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                {RUN_COLUMNS.map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2 font-medium">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {runs.data.rows.map((run) => (
-                <RunRow
-                  key={run.id}
-                  run={run}
-                  now={now}
-                  project={project ? undefined : names.get(run.project_id)}
-                  projectName={project ?? names.get(run.project_id)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Runs"
+          columns={runColumns({
+            projectOf: (run) => project ?? names.get(run.project_id),
+            across: !project,
+            now,
+          })}
+          rows={runs.data.rows}
+          rowKey={(run) => run.id}
+          rowProps={(run) => ({ "data-run": run.id })}
+          linked
+          minWidth="min-w-[56rem]"
+        />
       )}
       {runs.data && (
         <Pager

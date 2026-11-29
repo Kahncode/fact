@@ -12,31 +12,27 @@ function reason(error: unknown, fallback: string): Error {
   return new Error(typeof detail === "string" ? detail : fallback);
 }
 
-type NotificationAction = "read" | "resolve" | "unresolve";
-
-async function act(id: number, action: NotificationAction): Promise<Notification> {
+/** Mark it read; the API resolves one that only informs as it is read. */
+async function markAsRead(id: number): Promise<Notification> {
   const params = { path: { notification_id: id } };
-  const { data, error } =
-    action === "read"
-      ? await api.POST("/api/v1/notifications/{notification_id}/read", { params })
-      : action === "resolve"
-        ? await api.POST("/api/v1/notifications/{notification_id}/resolve", { params })
-        : await api.POST("/api/v1/notifications/{notification_id}/unresolve", { params });
+  const { data, error } = await api.POST("/api/v1/notifications/{notification_id}/read", {
+    params,
+  });
   if (error) {
-    throw reason(error, `could not ${action} the notification`);
+    throw reason(error, "could not mark the notification read");
   }
   return data;
 }
 
-/** What a person does from the inbox; each refetches the notifications it changed. */
+/**
+ * What a person does from the inbox: read an item and answer a gate; each refetches the notifications it changed. No
+ * item is dismissed by hand: it leaves the inbox once what it asks for is done.
+ */
 export function useInboxActions() {
   const client = useQueryClient();
   const refetch = () => client.invalidateQueries({ queryKey: ["notifications"] });
 
-  const mark = useMutation({
-    mutationFn: ({ id, action }: { id: number; action: NotificationAction }) => act(id, action),
-    onSuccess: refetch,
-  });
+  const read = useMutation({ mutationFn: markAsRead, onSuccess: refetch });
 
   const answer = useMutation({
     mutationFn: async ({
@@ -64,13 +60,13 @@ export function useInboxActions() {
     },
   });
 
-  const { mutate } = mark;
+  const { mutate } = read;
   const markRead = useCallback(
     (id: number) => {
-      mutate({ id, action: "read" });
+      mutate(id);
     },
     [mutate],
   );
 
-  return { mark, answer, markRead };
+  return { answer, markRead };
 }

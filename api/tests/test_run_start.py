@@ -264,7 +264,9 @@ async def test_start_after_every_earlier_run_ended(app: FastAPI, client: AsyncCl
     assert again.json()["workflow_id"] == "run-task-M1-02-4"
 
 
-async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure(app: FastAPI, client: AsyncClient) -> None:
+async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure_and_hold(
+    app: FastAPI, client: AsyncClient
+) -> None:
     app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
     first = (await start(client, task_key="task:M1-02")).json()["run_id"]
     other = (await start(client, task_key="task:M1-03", override_deps=True)).json()["run_id"]
@@ -272,6 +274,8 @@ async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure(app: Fa
         body = {"run_id": run_id, "kind": "run_failed", "title": "failed", "dedupe_key": f"{run_id}:run_failed"}
         await client.post("/api/v1/notifications", json=body)
         await finish(client, run_id, "failed")
+    held = {"run_id": first, "kind": "task_held", "title": "held", "dedupe_key": f"{first}:held"}
+    await client.post("/api/v1/notifications", json=held)
 
     assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED
 

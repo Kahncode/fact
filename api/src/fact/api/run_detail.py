@@ -8,10 +8,10 @@ left. Why it waits and the instructions still queued come from the workflow itse
 from fact.api.run_rows import classification_labels, prs_of
 from fact.api.run_schemas import OutputOut, RunPR
 from fact.api.run_start import temporal_link
+from fact.api.tracker_links import task_url
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.models import MirroredTask, Run
 from fact.core.settings import Settings
-from fact.core.tasks.base import parse_key
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,19 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 class RunExtras(BaseModel):
     task_title: str | None  # from the task mirror; None before its task is mirrored
-    task_url: str | None  # the issue on GitHub; None for a file task
+    task_url: str | None  # the task's page in its tracker; None for a file task
     temporal_url: str
     prs: list[RunPR]
     handoff_ref: str | None  # the artifact key of the note a stopped run left, once it is written
-
-
-def task_url(task_key: str) -> str | None:
-    """`gh:owner/repo#12` is `https://github.com/owner/repo/issues/12`; a file task has no page of its own."""
-    try:
-        key = parse_key(task_key)
-    except ValueError:
-        return None
-    return f"https://github.com/{key.repo}/issues/{key.id}" if key.kind == "gh" else None
 
 
 async def run_extras(

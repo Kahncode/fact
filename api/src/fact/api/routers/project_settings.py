@@ -13,9 +13,11 @@ from typing import Annotated
 
 import httpx
 from fact.api.auth import USER
+from fact.api.config_lines import config_lines
 from fact.api.deps import get_session
 from fact.api.project_home import HomeError, project_settings, project_workflows
 from fact.api.projects import ref_of
+from fact.api.schemas import LineRange
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
@@ -45,6 +47,7 @@ class WorkflowOut(BaseModel):
     types: list[str]  # the task types it serves; empty: any
     complexities: list[str]  # the complexities it serves; empty: any
     stages: list[WorkflowStageOut]  # as the file orders them
+    lines: LineRange | None = None  # the whole file's lines, for a link to it on GitHub; None when unreadable
 
 
 class ProjectWorkflows(BaseModel):
@@ -104,7 +107,9 @@ async def get_project_workflows(name: str, request: Request, session: Session) -
         configs = await project_workflows(request.app.state.settings, ref_of(project))
     except HomeError as exc:
         return ProjectWorkflows(error=str(exc))
-    return ProjectWorkflows(workflows=[_workflow_out(n, c) for n, c in configs.items()])
+    _, lines = await config_lines(request.app.state.settings, ref_of(project))
+    workflows = [_workflow_out(n, c).model_copy(update={"lines": lines.get(n)}) for n, c in configs.items()]
+    return ProjectWorkflows(workflows=workflows)
 
 
 async def _repository_access(app: github_app.GitHubApp, full_name: str) -> RepositoryAccess:

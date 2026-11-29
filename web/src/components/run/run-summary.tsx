@@ -2,12 +2,14 @@ import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { RelativeTime } from "@/components/relative-time";
-import { formatDuration, formatUsd } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type Run = Schemas["RunDetail"];
 
-// The run's summary in its header: who started it and how, the workflow and its build, when, how long (machine
-// time and human wait), what it cost, and its id. Harness and model are per step, in the step's side panel.
+// The run's details under its header (which shows its outcome, duration, cost and outputs): who started it and how,
+// the workflow and its build, when, its machine time and human wait, its tokens, and its id. Harness and model are
+// per step, in the step's side panel.
 
 const tokens = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -45,40 +47,29 @@ function RunId({ id }: { id: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <code className="text-xs">{id}</code>
-      <button
-        type="button"
-        onClick={copy}
-        aria-label="Copy run id"
-        title={copied ? "Copied" : "Copy run id"}
-        className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-      >
-        <CopyIcon />
-      </button>
+      <Tooltip content={copied ? "Copied" : "Copy run id"}>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label="Copy run id"
+          className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <CopyIcon />
+        </button>
+      </Tooltip>
       {copied && <span className="text-xs text-muted-foreground">Copied</span>}
     </span>
   );
 }
 
-function elapsed(run: Run, now: Date): number | null {
-  if (!run.started_at) return null;
-  const end = run.ended_at ? new Date(run.ended_at) : now;
-  return (end.getTime() - new Date(run.started_at).getTime()) / 1000;
-}
-
-function Cost({ run }: { run: Run }) {
+function Tokens({ run }: { run: Run }) {
   const unknown = run.cost_unknown_steps;
   return (
     <>
-      <span className="font-mono font-semibold">{formatUsd(run.cost_usd)}</span>
-      {unknown > 0 && (
-        <span className="text-muted-foreground">
-          {" "}
-          + {String(unknown)} step(s) with no reported cost
-        </span>
-      )}
+      {tokens.format(run.tokens_in)} in · {tokens.format(run.tokens_out)} out
       <span className="block text-xs text-muted-foreground">
-        {tokens.format(run.tokens_in)} tokens in · {tokens.format(run.tokens_out)} out ·{" "}
         {tokens.format(run.cache_read_tokens)} cache read
+        {unknown > 0 && ` · ${String(unknown)} step(s) reported no cost`}
       </span>
     </>
   );
@@ -96,12 +87,11 @@ function Build({ run }: { run: Run }) {
   );
 }
 
-export function RunSummary({ run, now }: { run: Run; now: Date }) {
-  const total = elapsed(run, now);
+export function RunSummary({ run }: { run: Run }) {
   return (
     <dl
       aria-label="Run summary"
-      className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6"
+      className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-6 gap-y-3"
     >
       <Item term="Started by">
         {run.started_by} · {run.trigger}
@@ -113,17 +103,14 @@ export function RunSummary({ run, now }: { run: Run; now: Date }) {
         {run.started_at ? <RelativeTime value={run.started_at} /> : "Not yet"}
       </Item>
       <Item term="Ended">{run.ended_at ? <RelativeTime value={run.ended_at} /> : "—"}</Item>
-      <Item term="Total time">
-        <span className="font-mono font-semibold">
-          {total === null ? "—" : formatDuration(total)}
-        </span>
+      <Item term="Total machine time">
+        <span className="font-mono">{formatDuration(run.machine_seconds)}</span>
         <span className="block text-xs text-muted-foreground">
-          machine {formatDuration(run.machine_seconds)} · human wait{" "}
-          {formatDuration(run.human_wait_seconds)}
+          human wait {formatDuration(run.human_wait_seconds)}
         </span>
       </Item>
-      <Item term="Cost">
-        <Cost run={run} />
+      <Item term="Tokens">
+        <Tokens run={run} />
       </Item>
       <Item term="Run id">
         <RunId id={run.id} />

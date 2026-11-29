@@ -14,13 +14,16 @@ from fact.core.version import VERSION
 from fact.worker.generation import (
     GenerationMismatchError,
     Refused,
+    Served,
     make_current,
     notify_refused,
     record_drained,
     record_replaced,
     serve,
+    still_newest,
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
+from fact.worker.refusals import resolve_refusals
 from fact.worker.runners import LocalRunner
 
 HELLO = """
@@ -210,3 +213,38 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
     assert generations.refused_incompatible(settings.data_dir, project) == ""
     recorded = generations.read(_dir(settings), created.id)
     assert (recorded.projects, recorded.draining) == ({project: head}, {})
+
+
+async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox() -> None:
+    resolved: list[str] = []
+    listed = [
+        {"id": 1, "project_id": 7, "dedupe_key": "version_refused:acme:abc:"},
+        {
+            "id": 2,
+            "project_id": 8,
+            "dedupe_key": "version_refused:acme-two:def:",
+        },  # another project, sharing the prefix
+        {"id": 3, "project_id": None, "dedupe_key": "version_refused:acme:0123:"},  # an older worker sent no project
+    ]
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            by_project = "project" in request.url.params
+            return httpx.Response(200, json=[n for n in listed if not by_project or n["project_id"] is not None])
+        resolved.append(request.url.path)
+        return httpx.Response(200, json={})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await resolve_refusals(http, "http://api.test", "acme")
+
+    assert resolved == ["/api/v1/notifications/1/resolve", "/api/v1/notifications/3/resolve"]
+
+
+def test_only_the_newest_generation_keeps_watching_its_projects(settings: Settings) -> None:
+    older = generations.create(_dir(settings), "f" * 40)
+    served = Served([], current=True, generation=older.id)  # newest when its worker started
+    assert still_newest(settings, served)
+
+    generations.create(_dir(settings), "f" * 40)  # `fact use` while it runs: a newer generation
+
+    assert not still_newest(settings, served)

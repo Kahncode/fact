@@ -8,15 +8,55 @@ import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
 import { EarlierRuns, HandoffNote } from "@/components/run/run-history";
 import { RunSummary } from "@/components/run/run-summary";
-import { RunTimeline } from "@/components/run/run-timeline";
 import { StepPanel } from "@/components/run/step-panel";
+import { StepsTable } from "@/components/run/steps-table";
+import { PAGE_CLASSES } from "@/lib/page";
 import { ErrorState, Loading } from "@/components/states";
+import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/use-now";
 
 type Run = Schemas["RunDetail"];
 
-// The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail). The
-// selected step attempt is in the URL (`?step=<id>`), so a link opens its side panel.
+// The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
+// and outputs first, then the actions, the graph and the steps table, the details, and lower the folded
+// classification. The selected step attempt is in the URL (`?step=<id>`), so a link opens its side panel.
+
+/** The graph, the steps table and the run's details: the run page's main column. */
+function MainColumn({
+  run,
+  project,
+  now,
+  selected,
+  onSelect,
+}: {
+  run: Run;
+  project: string | undefined;
+  now: Date;
+  selected: Schemas["StepOut"] | undefined;
+  onSelect: (step: Schemas["StepOut"]) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
+      <RunGraph
+        manifest={run.manifest}
+        run={run}
+        now={now}
+        selected={selected}
+        onSelect={onSelect}
+      />
+      <section aria-labelledby="run-steps" className="flex flex-col gap-2">
+        <h2 id="run-steps" className="text-lg font-semibold">
+          Steps
+        </h2>
+        <StepsTable run={run} now={now} selected={selected?.id} onSelect={onSelect} />
+      </section>
+      <RunSummary run={run} />
+      {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
+      <ClassificationSection run={run} />
+      <EarlierRuns run={run} project={project} />
+    </div>
+  );
+}
 
 function RunBody({
   run,
@@ -36,30 +76,25 @@ function RunBody({
     onStepChange(chosen.id);
   };
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
-      <RunHeader run={run} live={live.data} />
+    <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
+      <RunHeader run={run} live={live.data} project={project} now={now} />
       <RunActions run={run} />
       <QueuedInstructions instructions={live.data?.instructions ?? []} />
-      <RunSummary run={run} now={now} />
-      <ClassificationSection run={run} />
-      <RunGraph manifest={run.manifest} run={run} now={now} selected={selected} onSelect={select} />
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Timeline</h2>
-        <RunTimeline run={run} now={now} selected={selected?.id} onSelect={select} />
-      </section>
-      {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
-      <EarlierRuns run={run} project={project} />
-      {selected && (
-        <StepPanel
-          run={run}
-          step={selected}
-          now={now}
-          onSelect={select}
-          onClose={() => {
-            onStepChange(undefined);
-          }}
-        />
-      )}
+      {/* The graph fills the width; an opened step's panel sits beside it from 1280 px. */}
+      <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+        <MainColumn run={run} project={project} now={now} selected={selected} onSelect={select} />
+        {selected && (
+          <StepPanel
+            run={run}
+            step={selected}
+            now={now}
+            onSelect={select}
+            onClose={() => {
+              onStepChange(undefined);
+            }}
+          />
+        )}
+      </div>
     </main>
   );
 }
@@ -79,7 +114,7 @@ export function RunPage({
   if (run.isPending) return <Loading label="Loading the run…" />;
   if (run.isError) {
     return (
-      <main className="mx-auto w-full max-w-6xl px-4 py-6">
+      <main className={cn("py-6", PAGE_CLASSES.wide)}>
         <ErrorState message="Could not load the run." onRetry={() => void run.refetch()} />
       </main>
     );

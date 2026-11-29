@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { apiDate, formatExact, formatRelative } from "@/lib/format";
+import { Tooltip } from "@/components/ui/tooltip";
 
 const TICK_MS = 30_000;
 
@@ -17,8 +18,8 @@ export function RelativeTime({ value }: { value: string | Date }) {
     };
   }, []);
   return (
-    <time dateTime={date.toISOString()} title={formatExact(date)}>
-      {formatRelative(date, now)}
-    </time>
+    <Tooltip content={formatExact(date)}>
+      <time dateTime={date.toISOString()}>{formatRelative(date, now)}</time>
+    </Tooltip>
   );
 }

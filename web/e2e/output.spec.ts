@@ -19,12 +19,8 @@ test("a running step's transcript and log show appended output without a reload"
 }) => {
   const request = await playwright.request.newContext({ extraHTTPHeaders: asService() });
   await page.goto("/demo/runs");
-  await page.getByRole("link", { name: "task:seed-live" }).click();
-  await page
-    .getByRole("region", { name: "Timeline" })
-    .getByRole("group", { name: "Implement" })
-    .getByRole("button")
-    .click();
+  await page.getByRole("row").filter({ hasText: "task:seed-live" }).getByText("Implement").click();
+  await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
 
   const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {
     name: "Output",

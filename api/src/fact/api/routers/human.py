@@ -216,6 +216,7 @@ async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
         Notification(
             run_id=run.id,
             project_id=run.project_id,
+            task_key=run.task_key,
             kind=NotificationKind.TASK_HELD,
             severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
             title=held_title(run.task_key, reason)[:300],

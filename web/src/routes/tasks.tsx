@@ -1,13 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
-
-import { taskQuery } from "@/api/task-queries";
+import { useTask } from "@/api/task-queries";
 import { Page } from "@/components/page";
-import { ErrorState, Loading } from "@/components/states";
+import { PAGE_CLASSES } from "@/lib/page";
+import { cn } from "@/lib/utils";
+import { LiveQuery } from "@/components/states";
 import { TaskDetail } from "@/components/tasks/task-detail";
-import { TasksList } from "@/components/tasks/tasks-list";
+import { AllTasks } from "@/components/tasks/tasks-all";
+import { TasksQueue } from "@/components/tasks/tasks-list";
+import { Segmented } from "@/components/ui/segmented";
 import type { TasksSearch } from "@/lib/tasks-search";
 
-/** A project's Tasks tab at `/<project>/tasks`; the filters live in the URL. */
+const VIEWS = [
+  { id: "queue", label: "Queue" },
+  { id: "all", label: "All tasks" },
+] as const;
+
+/**
+ * A project's Tasks tab at `/<project>/tasks`: the Queue (the default) or All tasks (`?view=all`), whose search and
+ * filters live in the URL too.
+ */
 export function TasksPage({
   project,
   search,
@@ -17,23 +27,46 @@ export function TasksPage({
   search: TasksSearch;
   onSearchChange: (search: TasksSearch) => void;
 }) {
+  const view = search.view ?? "queue";
   return (
     <Page title="Tasks">
-      <TasksList project={project} search={search} onSearchChange={onSearchChange} />
+      <div className="flex flex-col gap-6">
+        <Segmented
+          label="View"
+          segments={VIEWS}
+          value={view}
+          onChange={(picked) => {
+            // the queue has no filters: switching to it drops them
+            onSearchChange(picked === "all" ? { view: "all" } : {});
+          }}
+          className="self-start"
+        />
+        {view === "all" ? (
+          <AllTasks project={project} search={search} onSearchChange={onSearchChange} />
+        ) : (
+          <TasksQueue project={project} />
+        )}
+      </div>
     </Page>
   );
 }
 
-/** One task's page at `/<project>/tasks/<key>`. */
+/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). */
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
-  const task = useQuery(taskQuery(project, taskKey));
+  const task = useTask(project, taskKey);
   return (
-    <Page title={task.data?.title ?? taskKey}>
-      {task.isPending && <Loading label="Loading the task…" />}
-      {task.isError && (
-        <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
-      )}
-      {task.data && <TaskDetail project={project} task={task.data} />}
-    </Page>
+    // One task: its main column and sidebar together, centred, never stretched apart on a wide window.
+    <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
+      <LiveQuery
+        query={task}
+        source="the task tracker"
+        loading="Loading the task…"
+        failed={`Could not load ${taskKey}.`}
+      >
+        {(data, { placeholder, note }) => (
+          <TaskDetail project={project} task={data} placeholder={placeholder} note={note} />
+        )}
+      </LiveQuery>
+    </main>
   );
 }

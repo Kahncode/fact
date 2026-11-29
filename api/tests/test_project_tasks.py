@@ -1,4 +1,6 @@
-"""The Tasks page's API against the fake GitHub: each open task's state, a task's detail, and Mark ready."""
+"""
+The Tasks page's API against the fake GitHub: the list from the mirror with the queue, a task's detail, Mark ready.
+"""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -6,8 +8,10 @@ from pathlib import Path
 
 import pytest
 from fact.api.mirror.compute import load
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
-from fact.core.models import Run
+from fact.core.models import Notification, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -44,6 +48,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
     reset_settings()
 
 
+async def _mirror(app: FastAPI, github: MirrorGitHub) -> None:
+    """Mirror the fake GitHub's issues, as the task sync does: the list reads only the mirror."""
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+
+
 async def _add_run(client: AsyncClient, n: int, task: str, **update: str) -> str:
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": task, "workflow_type": "standard"}
     run = (await client.post("/api/v1/runs", json=body)).json()
@@ -52,9 +61,15 @@ async def _add_run(client: AsyncClient, n: int, task: str, **update: str) -> str
     return run["id"]
 
 
-async def test_each_open_task_gets_its_state(client: AsyncClient) -> None:
+async def test_each_open_task_gets_its_state_and_place_in_the_queue(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)
     await _add_run(client, 1, "gh:acme/app#6")
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
+    pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}
+    change_set = {"kind": "change_set", "state": "closed", "data": {"prs": [pr]}}
+    await client.put(f"/api/v1/runs/{failed}/outputs/change_set", json=change_set)
 
     tasks = (await client.get(TASKS)).json()
 
@@ -73,15 +88,34 @@ async def test_each_open_task_gets_its_state(client: AsyncClient) -> None:
     assert next(t for t in tasks if t["key"] == "gh:acme/app#11")["parent"] == "gh:acme/app#10"
     last = {t["id"]: t["last_run"] and (t["last_run"]["id"], t["last_run"]["outcome"]) for t in tasks}
     assert (last["1"], last["3"]) == ((failed, "failed"), None)
+    prs = next(t for t in tasks if t["id"] == "1")["last_run"]["prs"]
+    assert [(p["number"], p["state"]) for p in prs] == [(9, "closed")]  # its change set's
+    places = [(t["id"], t["queue"], t["position"], t["hold"]) for t in tasks]
+    assert places == [  # the order the page lists them: running, the queue in start order, held, not ready
+        ("6", "running", None, None),
+        ("1", "next", 1, None),
+        ("11", "held", None, "parent"),
+        ("3", "held", None, "dependency"),
+        ("5", "held", None, "needs_human"),
+        ("10", "not_ready", None, None),
+        ("4", "not_ready", None, None),
+    ]
 
 
-async def test_filters_narrow_the_list(client: AsyncClient) -> None:
+async def test_filters_narrow_the_list(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
+    await _mirror(app, github)
+
     async def keys(**params: str) -> list[str]:
         return sorted(t["id"] for t in (await client.get(TASKS, params=params)).json())
 
     assert await keys(state="blocked") == ["11", "3"]
     assert await keys(type="bug") == ["1"]
+    assert await keys(priority="medium", complexity="standard", state="planned") == ["10", "4"]
     assert await keys(text="ISSUE 5") == ["5"]
+    assert await keys(scope="closed") == ["2"]
+    assert len(await keys(scope="all")) == 8  # noqa: PLR2004 - the 7 open ones and the closed one
+    closed = (await client.get(TASKS, params={"scope": "closed"})).json()[0]
+    assert (closed["state"], closed["queue"], closed["position"]) == ("closed", None, None)
     assert (await client.get(TASKS, params={"state": "nope"})).status_code == 422  # noqa: PLR2004
     assert (await client.get("/api/v1/projects/nope/tasks")).status_code == 404  # noqa: PLR2004
 
@@ -95,12 +129,19 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
             (await session.get_one(Run, run_id)).created_at = T0 + timedelta(minutes=minute)
         await session.commit()
 
+    async with app.state.sessions() as session:  # the gate the newest run waits at: what the task needs
+        question = {"title": "Approve the plan?", "body": "Is it right?", "dedupe_key": f"{second}:gate:g-1"}
+        session.add(Notification(run_id=second, kind="gate_waiting", **question))
+        await session.commit()
+
     detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
 
     assert [r["id"] for r in detail["runs"]] == [second, first]  # newest first
     assert detail["url"] == "https://github.test/acme/app/issues/1"
     assert (detail["state"], detail["body"], detail["acceptance_criteria"]) == ("running", BODY, ["it works"])
     assert detail["depends_on"] == ["gh:acme/app#2"]
+    assert detail["queue"] == "running"  # read into the mirror on open: the list knows it now
+    assert (detail["needs"]["run_id"], detail["needs"]["title"]) == (second, "Approve the plan?")
     assert (await client.get(f"{TASKS}/gh:acme/app%2399")).status_code == 404  # noqa: PLR2004
 
 
@@ -117,3 +158,31 @@ async def test_mark_ready_adds_the_label_and_mirrors_it(
     async with app.state.sessions() as session:
         assert READY in (await load(session))["gh:acme/app#4"].labels
     assert (await client.post(f"{TASKS}/gh:acme/app%232/ready")).status_code == 409  # noqa: PLR2004 - closed
+
+
+async def test_tracker_links_search_the_tracker_with_the_pages_filters(client: AsyncClient) -> None:
+    links = (await client.get(f"/api/v1/projects/{PROJECT}/tracker", params={"text": "login", "type": "bug"})).json()
+
+    assert links["tasks_url"] == "https://github.com/acme/app/issues"
+    assert links["search_url"] == (
+        "https://github.com/acme/app/issues?q=is%3Aissue+is%3Aopen+label%3A%22type%3Abug%22+login"
+    )
+    assert (await client.get("/api/v1/projects/nope/tracker")).status_code == 404  # noqa: PLR2004
+
+
+async def test_a_paused_project_still_shows_each_tasks_own_hold(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)
+    await client.post(f"/api/v1/projects/{PROJECT}/pause")
+
+    tasks = {t["id"]: t for t in (await client.get(TASKS)).json() if t["queue"] == "held"}
+
+    assert {i: (t["hold"], t["task_hold"]) for i, t in tasks.items()} == {
+        "1": ("paused", None),
+        "3": ("paused", "dependency"),
+        "5": ("paused", "needs_human"),
+        "6": ("paused", None),
+        "11": ("paused", "parent"),
+    }
+    assert tasks["3"]["task_hold_detail"] == "waits on gh:acme/app#4"

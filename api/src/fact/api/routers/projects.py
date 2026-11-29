@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.config_lines import config_lines
 from fact.api.deps import get_session
 from fact.api.pools import project_pool_load
 from fact.api.project_home import HomeError, project_settings, read_home_config
@@ -115,8 +116,9 @@ async def get_project(name: str, request: Request, session: Session) -> ProjectD
         config = await project_settings(request.app.state.settings, ref_of(project))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
+    lines, _ = await config_lines(request.app.state.settings, ref_of(project))
     pool = await project_pool_load(request.app.state.settings, session, config.runner_pool)
-    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), pool=pool)
+    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines, pool=pool)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)

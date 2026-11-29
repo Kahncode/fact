@@ -5,16 +5,16 @@ import { StepOutput } from "@/components/output/step-output";
 import { GateAnswer } from "@/components/run/gate-answer";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
-import { formatDuration, formatUsd } from "@/lib/format";
+import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepState, stepTone } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// The side panel of a timeline bar (docs/spec/11-ui-and-notifications.md, Run graph): one tab per attempt of its
-// stage, each with its log and transcript, status, timings, harness and model, cost and outputs; a gate also asks
-// its question.
+// The side panel of a step attempt, opened from its node in the graph or its row in the steps table
+// (docs/spec/11-ui-and-notifications.md, Run graph): one tab per attempt of its stage, each with its log and
+// transcript, status, timings, harness and model, cost and outputs; a gate also asks its question.
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -28,9 +28,8 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 }
 
 function duration(step: Step, now: Date): string {
-  if (!step.started_at) return "—";
-  const end = step.ended_at ? new Date(step.ended_at) : now;
-  return formatDuration((end.getTime() - new Date(step.started_at).getTime()) / 1000);
+  const seconds = elapsedSeconds(step.started_at, step.ended_at, now);
+  return seconds === null ? "—" : formatDuration(seconds);
 }
 
 function cost(step: Step): string {
@@ -182,9 +181,10 @@ export function StepPanel({
     <aside
       aria-label={`Step ${label}`}
       className={cn(
-        "fixed inset-y-0 right-0 z-20 flex w-full flex-col",
-        wide ? "max-w-6xl" : "max-w-3xl",
-        "gap-3 overflow-y-auto border-l bg-card p-4 shadow-lg",
+        // a side pane beside the graph from 1280 px (under it below), kept in view while the page scrolls
+        "flex w-full min-w-0 flex-col gap-3 rounded-md border bg-card p-4",
+        "xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto",
+        wide ? "xl:w-[44rem]" : "xl:w-[30rem]",
       )}
     >
       <div className="flex items-start justify-between gap-2">

@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { Button } from "@/components/ui/button";
 import { BUCKETS, dayTotal } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
@@ -9,8 +8,8 @@ type DayRuns = Schemas["DayRuns"];
 
 // Runs per day by how they ended (docs/spec/11-ui-and-notifications.md, Insights): stacked bars, one per UTC day,
 // following the dataviz rules: the buckets' colours differ in lightness (`--chart-*`), a 2px surface gap between
-// segments, 4px rounded tops anchored to the baseline, a recessive grid, a legend naming every bucket, a tooltip per
-// day and a table view with the same numbers.
+// segments, 4px rounded tops anchored to the baseline, a recessive grid, a legend naming every bucket with its
+// total, and a tooltip with each day's numbers.
 
 const WIDTH = 720;
 const HEIGHT = 176; // the SVG is `h-44`: stretched only sideways
@@ -110,37 +109,6 @@ function Legend({ days }: { days: readonly DayRuns[] }) {
   );
 }
 
-function RunsTable({ days }: { days: readonly DayRuns[] }) {
-  return (
-    <div className="overflow-x-auto">
-      <table aria-label="Runs per day" className="w-full text-sm">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className="py-1 pr-4 font-normal">Day</th>
-            {BUCKETS.map((bucket) => (
-              <th key={bucket.key} className="py-1 pr-4 text-right font-normal">
-                {bucket.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="font-mono">
-          {days.map((day) => (
-            <tr key={day.day} className="border-t">
-              <td className="py-1 pr-4 font-sans">{dayLabel(day.day)}</td>
-              {BUCKETS.map((bucket) => (
-                <td key={bucket.key} className="py-1 pr-4 text-right">
-                  {day[bucket.key]}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 function YAxis({ top }: { top: number }) {
   return (
     <div
@@ -235,26 +203,13 @@ function Plot({ days }: { days: readonly DayRuns[] }) {
 }
 
 export function RunsChart({ days }: { days: readonly DayRuns[] }) {
-  const [asTable, setAsTable] = useState(false);
   return (
     <section aria-labelledby="runs-per-day" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="runs-per-day" className="text-lg font-semibold">
-          Runs per day
-        </h2>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-pressed={asTable}
-          onClick={() => {
-            setAsTable(!asTable);
-          }}
-        >
-          Show as table
-        </Button>
-      </div>
+      <h2 id="runs-per-day" className="text-lg font-semibold">
+        Runs per day
+      </h2>
       <Legend days={days} />
-      {asTable ? <RunsTable days={days} /> : <Plot days={days} />}
+      <Plot days={days} />
     </section>
   );
 }

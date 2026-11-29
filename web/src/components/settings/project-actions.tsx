@@ -1,62 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { Section } from "@/components/settings/fields";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { detailOf } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-
-function PauseToggle({ project }: { project: Schemas["ProjectOut"] }) {
-  const client = useQueryClient();
-  const toggle = useMutation({
-    mutationFn: async (pause: boolean) => {
-      const params = { path: { name: project.name } };
-      const { data, error } = pause
-        ? await api.POST("/api/v1/projects/{name}/pause", { params })
-        : await api.POST("/api/v1/projects/{name}/resume", { params });
-      if (error) {
-        throw new Error(detailOf(error, "the API refused"));
-      }
-      return data;
-    },
-    onSettled: () => client.invalidateQueries({ queryKey: ["projects"] }),
-  });
-  const paused = project.paused;
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={paused}
-          aria-label="Pause project"
-          disabled={toggle.isPending}
-          onClick={() => {
-            toggle.mutate(!paused);
-          }}
-          className={cn(
-            "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50",
-            paused ? "bg-status-waiting" : "bg-muted",
-          )}
-        >
-          <span
-            className={cn(
-              "inline-block size-4 rounded-full bg-card shadow transition-transform",
-              paused ? "translate-x-6" : "translate-x-1",
-            )}
-          />
-        </button>
-        <span className="font-medium">{paused ? "Paused" : "Running"}</span>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        A paused project starts no new runs on its own; runs already going continue, and a run
-        started by hand still starts.
-      </p>
-      {toggle.isError && <ErrorState message={`Could not change it: ${toggle.error.message}`} />}
-    </div>
-  );
-}
 
 function AccessResult({ access }: { access: Schemas["GitHubAccess"] }) {
   if (access.error) {
@@ -79,7 +27,7 @@ function AccessResult({ access }: { access: Schemas["GitHubAccess"] }) {
   );
 }
 
-function CheckAccess({ project }: { project: string }) {
+export function CheckAccess({ project }: { project: string }) {
   const check = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.POST("/api/v1/projects/{name}/github/check", {
@@ -109,7 +57,7 @@ function CheckAccess({ project }: { project: string }) {
   );
 }
 
-function SyncLabels({ project }: { project: string }) {
+export function SyncLabels({ project }: { project: string }) {
   const sync = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.POST("/api/v1/projects/{name}/labels/sync", {
@@ -141,16 +89,5 @@ function SyncLabels({ project }: { project: string }) {
       )}
       {sync.isError && <ErrorState message={`Could not sync: ${sync.error.message}`} />}
     </div>
-  );
-}
-
-/** Pause the project, check the GitHub App reaches its repositories, create fact's labels on its tracker. */
-export function ProjectActions({ project }: { project: Schemas["ProjectOut"] }) {
-  return (
-    <Section title="Controls">
-      <PauseToggle project={project} />
-      <CheckAccess project={project.name} />
-      <SyncLabels project={project.name} />
-    </Section>
   );
 }

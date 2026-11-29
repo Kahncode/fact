@@ -1,0 +1,161 @@
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { useState, type MouseEvent } from "react";
+
+import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
+import { cn } from "@/lib/utils";
+
+// Every data table of the UI (docs/spec/11-ui-and-notifications.md, Shared patterns): rows light up on hover, a row
+// that leads somewhere is clickable anywhere (like GitHub's issue list), and each column with a sort key sorts on a
+// click of its header, ascending, then descending, then back to the order the rows came in.
+//
+// A row leads where its link marked `data-row-link` leads: a click elsewhere in the row follows that link (with the
+// click's modifier keys, so Ctrl/⌘-click opens a new tab), while the row's other links and buttons work on their own.
+// The row link is also what `j`/`k` move between and Enter follows, so the row is keyboard accessible.
+
+const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=button]";
+
+/** A click on the row, outside its own links and buttons, follows the row's link (a list's rows use it too). */
+// eslint-disable-next-line react-refresh/only-export-components -- a helper the list rows share with the table
+export function followRowLink(event: MouseEvent<HTMLElement>) {
+  const target = event.target as HTMLElement;
+  if (event.defaultPrevented || target.closest(INTERACTIVE)) return;
+  if (window.getSelection()?.toString()) return; // the person is selecting text
+  const link = event.currentTarget.querySelector<HTMLElement>("[data-row-link]");
+  link?.dispatchEvent(
+    new window.MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+    }),
+  );
+}
+
+function SortIcon({ direction }: { direction: Direction | undefined }) {
+  const Glyph = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ChevronsUpDown;
+  return <Glyph aria-hidden="true" className={cn("size-3.5", !direction && "opacity-40")} />;
+}
+
+function HeaderCell<T>({
+  column,
+  sort,
+  onSort,
+}: {
+  column: Column<T>;
+  sort: Sort | null;
+  onSort: (id: string) => void;
+}) {
+  const direction = sort?.id === column.id ? sort.direction : undefined;
+  const right = column.align === "right";
+  return (
+    <th
+      scope="col"
+      aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
+      className={cn("px-3 py-2 font-medium whitespace-nowrap", right && "text-right")}
+    >
+      {column.sort ? (
+        <button
+          type="button"
+          onClick={() => {
+            onSort(column.id);
+          }}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-sm hover:text-foreground",
+            right && "flex-row-reverse",
+          )}
+        >
+          {column.header}
+          <SortIcon direction={direction} />
+        </button>
+      ) : (
+        column.header
+      )}
+    </th>
+  );
+}
+
+export function DataTable<T>({
+  label,
+  columns,
+  rows,
+  rowKey,
+  linked = false,
+  rowProps,
+  minWidth,
+  className,
+  defaultSort = null,
+}: {
+  /** The table's accessible name. */
+  label: string;
+  columns: readonly Column<T>[];
+  rows: readonly T[];
+  rowKey: (row: T) => string;
+  /** Each row has a `data-row-link` link: the whole row follows it. */
+  linked?: boolean;
+  /** Extra attributes of a row (`data-*`, a selected state). */
+  rowProps?: (row: T) => {
+    className?: string | undefined;
+    [data: `data-${string}`]: string | undefined;
+  };
+  /** The table's minimum width (a Tailwind class such as `min-w-[56rem]`); it scrolls sideways below it. */
+  minWidth?: string;
+  className?: string;
+  /** The sort it opens with, shown on its column's header; none keeps the order the rows came in. */
+  defaultSort?: Sort | null;
+}) {
+  const [sort, setSort] = useState<Sort | null>(defaultSort);
+  const shown = sortRows(rows, columns, sort);
+  return (
+    // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
+    <div className={cn("w-full overflow-x-auto rounded-md border bg-card", className)}>
+      <table aria-label={label} className={cn("w-full text-left text-sm", minWidth)}>
+        <thead className="text-xs text-muted-foreground">
+          <tr>
+            {columns.map((column) => (
+              <HeaderCell
+                key={column.id}
+                column={column}
+                sort={sort}
+                onSort={(id) => {
+                  setSort(nextSort(sort, id));
+                }}
+              />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((row) => {
+            const { className: rowClass, ...data } = rowProps?.(row) ?? {};
+            return (
+              <tr
+                key={rowKey(row)}
+                {...data}
+                onClick={linked ? followRowLink : undefined}
+                className={cn(
+                  "border-t align-top transition-colors hover:bg-paper-sunken/50",
+                  linked && "cursor-pointer has-[[data-row-link]:focus-visible]:bg-paper-sunken/50",
+                  rowClass,
+                )}
+              >
+                {columns.map((column) => (
+                  <td
+                    key={column.id}
+                    className={cn(
+                      "px-3 py-2",
+                      column.align === "right" && "text-right",
+                      column.className,
+                    )}
+                  >
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

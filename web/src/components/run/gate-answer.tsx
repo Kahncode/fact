@@ -80,7 +80,7 @@ export function GateAnswer({ runId, step }: { runId: string; step: Step }) {
   return (
     <section aria-label="Gate" className="flex flex-col gap-2">
       <h3 className="text-base font-semibold">Gate</h3>
-      {question && <p className="text-sm whitespace-pre-wrap">{question}</p>}
+      {question && <p className="reading text-sm whitespace-pre-wrap">{question}</p>}
       {step.status === "waiting" && gateId && <GateForm runId={runId} gateId={gateId} />}
       {decision && (
         <p className="text-sm">

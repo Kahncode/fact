@@ -10,13 +10,16 @@ becomes draining: its workers keep polling until Temporal reports no run pinned 
 (`deployments.version_drained`), then stop. A project with no current version (refused at start) is watched too: its
 first version that loads is made current, and its `incompatible` record cleared. Each round reads the project
 registry again (`VersionOps.homes`), so a project created since the start is watched, and loaded, from then on.
-A version that fails to load (or cannot be made current) is refused: the current one stays, and one `error`
-notification says why. One that fails its check (`IncompatibleProjectError`) is not tried again, the next commit is;
-any other failure (a clone that failed, Docker stopped) is tried again every round, notified once. No error ends the
-watch: a round that fails is logged and the next one runs. A home moving back to a draining version makes that one
-current again. Only a worker that makes its versions current watches (an older generation only drains); a
-generation's worker records each swap and each drained version (`generation.record_replaced`, `record_drained`), so
-after a restart it serves its draining versions again. A new fact version still needs `fact use` and a new generation.
+A version that fails to load (or cannot be made current) is refused: the current one stays. One that fails its check
+(`IncompatibleProjectError`: `fact.sdk.check`, its `fact` range included) is not tried again, the next commit is, and
+one `error` notification says why. Any other failure (a clone that failed, git or the file system, Docker stopped) is
+transient: it is logged and tried again every round, and notified only once the same SHA failed
+`TRANSIENT_ROUNDS` rounds in a row. No error ends the watch: a round that fails is logged and the next one runs. A
+home moving back to a draining version makes that one current again. Only the worker that makes its versions current
+watches, and it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so
+older generations only drain and never race on the same clones); a generation's worker records each swap and each
+drained version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions
+again. A new fact version still needs `fact use` and a new generation.
 """
 
 import asyncio
@@ -29,6 +32,8 @@ from fact.worker.generation import Refused
 from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows
 
 log = get_logger(__name__)
+
+TRANSIENT_ROUNDS = 3  # rounds in a row the same SHA fails transiently before it is notified
 
 
 @dataclass(frozen=True)
@@ -52,14 +57,16 @@ class VersionOps:
 class ConfigVersions:
     """The versions this process serves: one current per project, plus the draining ones, each with its workers."""
 
-    def __init__(self, ops: VersionOps, *, watch: bool) -> None:
-        self._ops, self._watch = ops, watch
+    def __init__(self, ops: VersionOps, *, watch: Callable[[], bool]) -> None:
+        self._ops, self._watch = ops, watch  # asked each round: whether this worker still makes its versions current
         self.current: dict[str, ProjectWorkflows] = {}  # project name to its current version
         self.draining: dict[str, ProjectWorkflows] = {}  # build id to a version runs are still pinned to
         self._homes: dict[str, str] = {}  # project name to its home, for every project watched
         self._workers: dict[str, AsyncExitStack] = {}  # build id to its running workers
         self._seen: dict[str, str] = {}  # project name to the last home SHA settled (loaded, or failing its check)
         self._notified: dict[str, str] = {}  # project name to the refusal last notified, so a retry notifies once
+        self._failures: dict[str, tuple[str | None, int]] = {}  # project name to (SHA, rounds in a row) failing
+        self._watching = True
 
     async def start(
         self,
@@ -118,15 +125,22 @@ class ConfigVersions:
 
     async def check(self) -> None:
         """One round: look for a new version of each project (when watching), then stop the drained versions."""
-        if self._watch:
+        if self._still_watching():
             await self._add_registered()
             for project, home in list(self._homes.items()):
                 try:
                     await self._check_project(project, home)
                 except Exception as exc:
                     log.exception("config_check_failed", project=project)
-                    await self._refuse(Refused(project, f"cannot load its new version: {exc}"))
+                    await self._transient(Refused(project, f"cannot load its new version: {exc}"))
         await self._drain()
+
+    def _still_watching(self) -> bool:
+        watching = self._watch()
+        if self._watching and not watching:
+            log.info("config_watch_stopped")  # a newer generation watches now: this one only drains
+        self._watching = watching
+        return watching
 
     async def _add_registered(self) -> None:
         """Watch the projects registered since the last round; an unreadable registry waits for the next one."""
@@ -149,6 +163,15 @@ class ConfigVersions:
             self._notified[item.project] = key
             await self._ops.refused(item)
 
+    async def _transient(self, item: Refused) -> None:
+        """Log a failure tried again next round; notify it once the same SHA failed `TRANSIENT_ROUNDS` in a row."""
+        sha, rounds = self._failures.get(item.project, (None, 0))
+        rounds = rounds + 1 if sha == item.home_sha else 1
+        self._failures[item.project] = (item.home_sha, rounds)
+        log.warning("config_load_failed", project=item.project, home_sha=item.home_sha, rounds=rounds, error=item.error)
+        if rounds >= TRANSIENT_ROUNDS:
+            await self._refuse(item)
+
     async def _check_project(self, project: str, home: str) -> None:
         current = self.current.get(project)
         try:
@@ -163,13 +186,16 @@ class ConfigVersions:
             return
         try:
             new = await self._ops.load(project, home, sha)
-        except Exception as exc:  # noqa: BLE001 - any failure refuses the version; only a failed check settles it
-            if isinstance(exc, IncompatibleProjectError):  # it fails the check: settled until the next commit
-                self._seen[project] = sha
+        except IncompatibleProjectError as exc:  # it fails the check: settled until the next commit
+            self._seen[project] = sha
             log.error("config_version_refused", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
             await self._refuse(_refusal(project, sha, exc))
             return
+        except Exception as exc:  # noqa: BLE001 - transient (clone, git, OS, Docker): tried again next round
+            await self._transient(_refusal(project, sha, exc))
+            return
         self._seen[project] = sha
+        self._failures.pop(project, None)
         if current is None and not new.workflows:
             log.warning("no_workflows", project=project, home_sha=sha)
         elif current is None or new.version != current.version:
@@ -197,7 +223,7 @@ class ConfigVersions:
             else:
                 self.draining[new.version] = again
             self._seen.pop(new.project, None)  # tried again next round
-            await self._refuse(Refused(new.project, f"cannot make it current: {exc}", new.home_sha))
+            await self._transient(Refused(new.project, f"cannot make it current: {exc}", new.home_sha))
             return
         self.current[new.project] = again or new
         if old is not None:

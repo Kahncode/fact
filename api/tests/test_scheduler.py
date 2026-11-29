@@ -89,6 +89,16 @@ async def test_failure_cap_and_its_reset_by_a_manual_run(app: FastAPI, client: A
     assert (m2_01.failed_runs, m2_01.hold) == (1, None)
 
 
+async def test_a_paused_project_keeps_its_tasks_failure_cap_for_display(app: FastAPI, client: AsyncClient) -> None:
+    for n in range(1, 4):
+        await add_run(client, n, "task:M2-01", trigger="scheduler", **FAILED)
+    await client.post(f"/api/v1/projects/{PROJECT}/pause")
+
+    m2_01 = next(t for t in (await _ready(app)).tasks if t.task_id == "M2-01")
+
+    assert (m2_01.hold, m2_01.task_hold) == ("paused", "failure_cap")  # the scheduler reads `hold`
+
+
 async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient) -> None:
     await add_run(client, 1, "task:M2-02", trigger="scheduler", **FAILED)
     preview = (await client.get(PREVIEW)).json()

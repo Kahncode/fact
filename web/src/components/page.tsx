@@ -1,10 +1,30 @@
 import type { ReactNode } from "react";
 
-/** A page's body: its title, then its content, centered at desktop width. */
-export function Page({ title, children }: { title: string; children?: ReactNode }) {
+import { PAGE_CLASSES, type PageWidth } from "@/lib/page";
+import { cn } from "@/lib/utils";
+
+// The page body (docs/spec/11-ui-and-notifications.md, UI rules: "Use the screen, keep text readable"). The UI follows
+// the window rather than a fixed column: `wide` fills it (data pages and pane layouts), `narrow` stays centred for a
+// page with little to show (Settings, New project, Projects). Prose inside either is capped by `.reading`.
+
+/** A page's body: its title (with its actions at the right, if any), then its content. */
+export function Page({
+  title,
+  actions,
+  width = "wide",
+  children,
+}: {
+  title: string;
+  actions?: ReactNode;
+  width?: PageWidth;
+  children?: ReactNode;
+}) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
-      <h1 className="text-3xl font-semibold">{title}</h1>
+    <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES[width])}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">{title}</h1>
+        {actions}
+      </div>
       {children}
     </main>
   );
