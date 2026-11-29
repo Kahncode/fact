@@ -11,6 +11,9 @@ const reuseExistingServer = !process.env.CI;
 export default defineConfig({
   testDir: "./e2e",
   forbidOnly: Boolean(process.env.CI),
+  // Every scenario shares one seeded API (one process on SQLite): past a few workers requests only queue, and on a
+  // many-core machine (half its cores by default) an action such as answering a gate outlasts `expect`'s 5 s.
+  workers: 4,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: webUrl, trace: "retain-on-failure" },
   // `tasks.spec.ts` starts a run, which the runs lists and Home would show, so it runs once the others are done.
