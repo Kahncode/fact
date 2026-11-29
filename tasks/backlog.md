@@ -177,10 +177,6 @@ Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, H
 - An organization's pools, harness accounts and defaults as files in its config repository (the project's home when there is one project in one repository), loaded and versioned like `.fact/`; pools leave the factory settings.
 - The harness account store: credentials encrypted in the factory database, set on the organization's Settings page, handed to a runner only for its own active runs; usage windows and budgets per account; a step names an account or takes the default.
 
-## Fact's own runs on the docker pool (after 0.6 is on `main`)
-
-Fact's own `.fact/project.yaml` leaves `runner_pool` unset (the `local` pool: a plain clone, cap 2) since #232, because fact `main`'s check (0.5) still reads `runner_pool` as a mapping and refuses a pool name. Before that its runs were on the hardened docker sandbox (cap 3). Once fact 0.6 is on `main`, set `runner_pool: docker` and `default_sandbox: python` there (`.fact/sandboxes/python/Dockerfile`), check that the `docker` pool in fact's `fact.yaml` has the old limits, and drop the comment that explains the wait.
-
 ## `fact runner` as an OS service
 
 `fact runner` runs in the foreground (M5). Later, for machines you enroll: install it as a Windows service, launchd agent or systemd unit that starts at login and restarts on a crash. Only useful on personal machines; cloud pools spawn their own runners.
