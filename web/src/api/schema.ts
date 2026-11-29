@@ -172,6 +172,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{name}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Project
+         * @description Start none of the project's tasks by the scheduler; runs already going continue, and `fact run` still starts.
+         */
+        post: operations["pause_project_api_v1_projects__name__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{name}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Project
+         * @description Let the scheduler start the project's tasks again, filling its pool's free slots after the response.
+         */
+        post: operations["resume_project_api_v1_projects__name__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/insights": {
         parameters: {
             query?: never;
@@ -855,7 +895,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "usage" | "incompatible";
+        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "usage" | "incompatible";
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -1107,6 +1147,8 @@ export interface components {
          * @description A project with its project-wide settings, as its `.fact/project.yaml` has them now.
          */
         ProjectDetail: {
+            /** Held */
+            held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
             home_repo: string;
             /** Id */
@@ -1115,6 +1157,11 @@ export interface components {
             name: string;
             /** Path */
             path?: string | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /** Settings */
@@ -1168,6 +1215,8 @@ export interface components {
         };
         /** ProjectOut */
         ProjectOut: {
+            /** Held */
+            held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
             home_repo: string;
             /** Id */
@@ -1176,6 +1225,11 @@ export interface components {
             name: string;
             /** Path */
             path?: string | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
         };
@@ -1549,6 +1603,24 @@ export interface components {
             status?: components["schemas"]["RunStatus"] | null;
             /** Worker Version */
             worker_version?: string | null;
+        };
+        /**
+         * RunsHeld
+         * @description Why the scheduler starts no new run of a project now (the Home banners); runs already going continue.
+         */
+        RunsHeld: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "paused" | "usage";
+            /** Until */
+            until?: string | null;
         };
         /** SchedulerPreview */
         SchedulerPreview: {
@@ -2382,6 +2454,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_project_api_v1_projects__name__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_project_api_v1_projects__name__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */

@@ -279,6 +279,7 @@
       "Hold": {
         "description": "Why a ready task does not start now.",
         "enum": [
+          "paused",
           "needs_human",
           "dependency",
           "parent",
@@ -1037,6 +1038,13 @@
       "ProjectDetail": {
         "description": "A project with its project-wide settings, as its `.fact/project.yaml` has them now.",
         "properties": {
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/RunsHeld"
+            },
+            "title": "Held",
+            "type": "array"
+          },
           "home_repo": {
             "title": "Home Repo",
             "type": "string"
@@ -1059,6 +1067,11 @@
               }
             ],
             "title": "Path"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
           },
           "repositories": {
             "items": {
@@ -1222,6 +1235,13 @@
       },
       "ProjectOut": {
         "properties": {
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/RunsHeld"
+            },
+            "title": "Held",
+            "type": "array"
+          },
           "home_repo": {
             "title": "Home Repo",
             "type": "string"
@@ -1244,6 +1264,11 @@
               }
             ],
             "title": "Path"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
           },
           "repositories": {
             "items": {
@@ -2445,6 +2470,41 @@
           }
         },
         "title": "RunUpdate",
+        "type": "object"
+      },
+      "RunsHeld": {
+        "description": "Why the scheduler starts no new run of a project now (the Home banners); runs already going continue.",
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "paused",
+              "usage"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RunsHeld",
         "type": "object"
       },
       "SchedulerPreview": {
@@ -4438,6 +4498,86 @@
           }
         },
         "summary": "Get Project"
+      }
+    },
+    "/api/v1/projects/{name}/pause": {
+      "post": {
+        "description": "Start none of the project's tasks by the scheduler; runs already going continue, and `fact run` still starts.",
+        "operationId": "pause_project_api_v1_projects__name__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Project"
+      }
+    },
+    "/api/v1/projects/{name}/resume": {
+      "post": {
+        "description": "Let the scheduler start the project's tasks again, filling its pool's free slots after the response.",
+        "operationId": "resume_project_api_v1_projects__name__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Project"
       }
     },
     "/api/v1/projects/{project}/insights": {

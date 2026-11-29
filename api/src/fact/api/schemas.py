@@ -1,8 +1,9 @@
 """Response models of the API."""
 
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RepositoryOut(BaseModel):
@@ -14,12 +15,24 @@ class RepositoryOut(BaseModel):
     merge_order: int
 
 
+class RunsHeld(BaseModel):
+    """Why the scheduler starts no new run of a project now (the Home banners); runs already going continue."""
+
+    reason: Literal["paused", "usage"]  # paused: by a person; usage: a Claude usage window is inside its reserve
+    until: datetime | None = None  # usage: no start before this (the window's reset); None for paused
+    detail: str = ""
+
+
 class ProjectOut(BaseModel):
     id: int
     name: str
     home_repo: str
     path: str | None = None  # its local checkout, absolute; None without one
     repositories: list[RepositoryOut]
+    paused: bool = False  # the scheduler starts none of its tasks (`fact run` still does)
+    held: list[RunsHeld] = Field(
+        default_factory=list
+    )  # why its new runs are held, if they are: paused, then the usage limit
 
 
 class ProjectDetail(ProjectOut):

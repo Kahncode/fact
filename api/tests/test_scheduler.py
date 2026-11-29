@@ -109,6 +109,24 @@ async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient
     preview = (await client.get(PREVIEW)).json()
     assert preview["usage"]["windows"][0]["reserve"] == 0.1  # noqa: PLR2004
     assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("usage", "five_hour 93%")] * 3
+    (held,) = next(p for p in (await client.get("/api/v1/projects")).json() if p["name"] == PROJECT)["held"]
+    assert (held["reason"], datetime.fromisoformat(held["until"])) == ("usage", resets)  # the Home banner
+
+
+async def test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed(client: AsyncClient) -> None:
+    await client.post(f"/api/v1/projects/{PROJECT}/pause")
+
+    preview = (await client.get(PREVIEW)).json()
+    assert {(p["task"]["project"], p["hold"]) for p in preview["tasks"]} == {(PROJECT, "paused")}
+    assert f"project {PROJECT} is paused" in preview["tasks"][0]["detail"]
+    assert (await client.get(f"/api/v1/projects/{PROJECT}")).json()["held"] == [
+        {"reason": "paused", "until": None, "detail": f"project {PROJECT} is paused"}
+    ]
+
+    await client.post(f"/api/v1/projects/{PROJECT}/resume")
+    preview = (await client.get(PREVIEW)).json()
+    assert "paused" not in {p["hold"] for p in preview["tasks"]}
+    assert (await client.get(f"/api/v1/projects/{PROJECT}")).json()["held"] == []
 
 
 async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
