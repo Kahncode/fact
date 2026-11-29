@@ -164,3 +164,13 @@ A worker started from inside a Claude Code session (a person or an agent running
 ## GitHub events without webhooks for local dev (`gh event listen`)
 
 `gh` (seen 28 Nov 2026) offers `gh event listen --resource <PR url> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1`: it waits for the next event on a resource and prints it as one JSON line, with no public endpoint. Event subscriptions are in preview and may not be enabled for every account. If it fits, local `fact dev` could wake waiting runs (reviews, PR state, maybe CI and issue events) and the task mirror on events instead of polling, the same way webhooks do once hosted (#114). To find out before relying on it: which resources and event types exist (issues, labels, sub-issues, comments, check suites), whether it works with a GitHub App installation token or only a user login, whether there is an API behind it rather than the CLI, and what it costs in rate limit. Events carry no details, so fact would still read GitHub after each one.
+
+## Organizations: config repository and harness accounts (M5.2)
+
+Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, Harness accounts):
+- An organization's pools, harness accounts and defaults as files in its config repository (the project's home when there is one project in one repository), loaded and versioned like `.fact/`; pools leave the factory settings.
+- The harness account store: credentials encrypted in the factory database, set on the organization's Settings page, handed to a runner only for its own active runs; usage windows and budgets per account; a step names an account or takes the default.
+
+## `fact runner` as an OS service
+
+`fact runner` runs in the foreground (M5). Later, for machines you enroll: install it as a Windows service, launchd agent or systemd unit that starts at login and restarts on a crash. Only useful on personal machines; cloud pools spawn their own runners.
