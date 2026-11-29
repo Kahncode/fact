@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 import httpx
 import typer
-from fact.cli import projects
+from fact.cli import api_client
 
 API = "/api/v1"
 WORKFLOW_ID_PREFIX = "run-"
@@ -20,9 +20,9 @@ def call_api(method: str, path: str, **kwargs: Any) -> Any:  # noqa: ANN401
     """
     Call the API and return its JSON; HTTP errors come back as `httpx.HTTPStatusError` for the caller to read.
 
-    The client retries for a few seconds while the API restarts (`projects.make_client`); still unreachable, it fails.
+    The client retries for a few seconds while the API restarts (`api_client.make_client`); still unreachable, it fails.
     """
-    with projects.make_client() as client:
+    with api_client.make_client() as client:
         try:
             response = client.request(method, path, **kwargs)
         except httpx.HTTPError as e:

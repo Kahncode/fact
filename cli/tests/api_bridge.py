@@ -8,7 +8,7 @@ import httpx
 import pytest
 from click.testing import Result
 from fact.api.app import create_app
-from fact.cli import projects
+from fact.cli import api_client
 from fact.cli.main import app as cli
 from fact.core.settings import Settings
 from fastapi import FastAPI
@@ -47,7 +47,7 @@ async def serve_api(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Asyn
 
         transport = httpx.MockTransport(bridge)
         monkeypatch.setattr(
-            projects, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport)
+            api_client, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport)
         )
         yield application
 

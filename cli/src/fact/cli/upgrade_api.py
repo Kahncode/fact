@@ -11,7 +11,7 @@ from typing import Any, Protocol
 from urllib.parse import quote
 
 import httpx
-from fact.cli import projects
+from fact.cli import api_client
 from fact.core.enums import RunStatus
 
 API = "/api/v1"
@@ -41,11 +41,11 @@ class UpgradeApi(Protocol):
 
 
 class HttpUpgradeApi:
-    """`UpgradeApi` over HTTP, through the CLI's client (`projects.make_client`) without its retries."""
+    """`UpgradeApi` over HTTP, through the CLI's client (`api_client.make_client`) without its retries."""
 
     def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:  # noqa: ANN401
         try:
-            with projects.make_client(None) as client:
+            with api_client.make_client(None) as client:
                 return client.request(method, f"{API}{path}", **kwargs)
         except httpx.HTTPError as exc:
             msg = f"cannot reach the API ({exc})"

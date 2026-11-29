@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// The Insights tab against the seeded API (`scripts/seeded_api.py`): five runs of workflow `standard`, all created
-// today, one of which looped through implement and checks.
+// The Insights tab against the seeded API (`scripts/seeded_api.py`): six runs of workflow `standard`, all created
+// today, one of which looped through implement and checks and one of which is running its implement step.
 
 function insightsFrom(url: string): string | null {
   const parsed = new URL(url);
@@ -14,7 +14,7 @@ test("switching the time range refetches the project's insights", async ({ page 
   const first = page.waitForRequest((request) => insightsFrom(request.url()) !== null);
   await page.goto("/demo/insights");
   const thirtyDays = insightsFrom((await first).url()) ?? "";
-  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("5");
+  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 
   // Another scenario's change hints may refetch the 30 days meanwhile: wait for a request with another start.
   const next = page.waitForRequest((request) => {
@@ -30,7 +30,7 @@ test("switching the time range refetches the project's insights", async ({ page 
     "aria-pressed",
     "true",
   );
-  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("5");
+  await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 });
 
 test("the workflow view draws its stages with their numbers and the builds that ran it", async ({
@@ -40,6 +40,6 @@ test("the workflow view draws its stages with their numbers and the builds that 
   await page.getByLabel("View").selectOption("standard");
 
   await expect(page).toHaveURL(/[?&]workflow=standard/);
-  await expect(page.getByRole("img", { name: /^Implement, .*2 attempts/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Implement, .*3 attempts/ })).toBeVisible();
   await expect(page.getByRole("table", { name: "Builds" })).toContainText("Not recorded");
 });

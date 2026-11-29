@@ -12,8 +12,8 @@ from typing import Annotated, Any
 
 import httpx
 import typer
-from fact.cli import projects, use
-from fact.cli.projects import format_table
+from fact.cli import api_client, use
+from fact.cli.api_client import format_table
 from fact.cli.runs import API, api_error
 from fact.core import pins
 from fact.core.generations import SHORT_SHA
@@ -24,7 +24,7 @@ CURRENT_MARK = "*"
 
 def _fetch() -> dict[str, Any] | None:
     """Return `GET /versions`, or None when the API does not answer."""
-    with projects.make_client() as client:
+    with api_client.make_client() as client:
         try:
             response = client.get(f"{API}/versions")
         except httpx.HTTPError:

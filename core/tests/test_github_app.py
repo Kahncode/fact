@@ -15,8 +15,10 @@ from fact.core.github import (
     BotIdentity,
     GitHubApp,
     GitHubAppConfigError,
+    GitHubError,
     GitHubNotFoundError,
 )
+from fact.core.github import app as github_app
 from fact.core.logging import configure_logging
 from fact.core.settings import Settings
 
@@ -43,6 +45,9 @@ class FakeGitHub:
     installed: set[str] = field(default_factory=lambda: {"kahncode/fact"})
     requests: list[httpx.Request] = field(default_factory=list)
     minted: list[str] = field(default_factory=list)
+    page_size: int = 100  # of `/installation/repositories`
+    more_installations: list[int] = field(default_factory=list)  # listed besides INSTALLATION_ID, with no repository
+    suspended: set[int] = field(default_factory=set)  # installations whose tokens are refused
 
     @property
     def transport(self) -> httpx.MockTransport:
@@ -59,13 +64,31 @@ class FakeGitHub:
             if repo not in self.installed:
                 return httpx.Response(404, json={"message": "Not Found"})
             return httpx.Response(200, json={"id": INSTALLATION_ID, "account": {"login": "Kahncode"}})
-        if path == f"/app/installations/{INSTALLATION_ID}/access_tokens" and request.method == "POST":
-            token = f"ghs_secret_{len(self.minted)}"
-            self.minted.append(token)
-            expires = (NOW + self.token_ttl).isoformat().replace("+00:00", "Z")
-            return httpx.Response(201, json={"token": token, "expires_at": expires})
+        if path.startswith("/app/installations/") and path.endswith("/access_tokens") and request.method == "POST":
+            return self._mint(int(path.split("/")[3]))
         if path == "/users/fact-factory[bot]":
             return httpx.Response(200, json={"id": BOT_USER_ID, "login": "fact-factory[bot]"})
+        return self._listing(request)
+
+    def _mint(self, installation_id: int) -> httpx.Response:
+        if installation_id in self.suspended:
+            return httpx.Response(403, json={"message": "This installation has been suspended"})
+        if installation_id != INSTALLATION_ID:
+            return httpx.Response(404, json={"message": "Not Found"})
+        token = f"ghs_secret_{len(self.minted)}"
+        self.minted.append(token)
+        expires = (NOW + self.token_ttl).isoformat().replace("+00:00", "Z")
+        return httpx.Response(201, json={"token": token, "expires_at": expires})
+
+    def _listing(self, request: httpx.Request) -> httpx.Response:
+        """Answer the listing of the App's installations, and of its one installation's repositories by page."""
+        if request.url.path == "/app/installations":
+            listed = [INSTALLATION_ID, *self.more_installations]
+            return httpx.Response(200, json=[{"id": i, "account": {"login": "Kahncode"}} for i in listed])
+        if request.url.path == "/installation/repositories":
+            start = (int(request.url.params["page"]) - 1) * self.page_size
+            names = sorted(self.installed)[start : start + self.page_size]
+            return httpx.Response(200, json={"repositories": [{"full_name": n} for n in names]})
         return httpx.Response(404, json={"message": "Not Found"})
 
     def paths(self) -> list[str]:
@@ -169,6 +192,33 @@ async def test_installation_token_rejects_bad_names(gh: GitHubApp, fake: FakeGit
     with pytest.raises(ValueError, match="owner/repo"):
         await gh.installation_token(name)
     assert fake.requests == []
+
+
+async def test_reachable_repositories_lists_every_page(
+    gh: GitHubApp, fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(github_app, "PAGE_SIZE", 2)
+    fake.page_size = 2
+    fake.installed = {"kahncode/fact", "kahncode/web", "Kahncode/api", "kahncode/zed"}
+
+    assert await gh.reachable_repositories() == ["Kahncode/api", "kahncode/fact", "kahncode/web", "kahncode/zed"]
+    minted = [json.loads(r.content) for r in fake.requests if r.url.path.endswith("/access_tokens")]
+    assert minted == [{"permissions": {"metadata": "read"}}]
+
+
+async def test_reachable_repositories_skip_an_installation_that_fails(gh: GitHubApp, fake: FakeGitHub) -> None:
+    fake.more_installations = [7]
+    fake.suspended = {7}
+
+    assert await gh.reachable_repositories() == ["kahncode/fact"]
+
+
+async def test_reachable_repositories_fail_when_every_installation_fails(gh: GitHubApp, fake: FakeGitHub) -> None:
+    fake.more_installations = [7]
+    fake.suspended = {INSTALLATION_ID, 7}
+
+    with pytest.raises(GitHubError, match="suspended"):
+        await gh.reachable_repositories()
 
 
 async def test_bot_identity(gh: GitHubApp, fake: FakeGitHub) -> None:

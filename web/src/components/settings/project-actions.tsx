@@ -4,13 +4,8 @@ import { api, type Schemas } from "@/api/client";
 import { Section } from "@/components/settings/fields";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { detailOf } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-
-/** The `detail` of an API error answer (FastAPI's `{detail}`), else a fallback. */
-function detailOf(error: unknown, fallback: string) {
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
-  return typeof detail === "string" ? detail : fallback;
-}
 
 function PauseToggle({ project }: { project: Schemas["ProjectOut"] }) {
   const client = useQueryClient();

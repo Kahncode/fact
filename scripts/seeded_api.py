@@ -2,12 +2,15 @@
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
 The one project, `demo`, is paused and has a local home whose `.fact/` holds its settings and one workflow file.
+The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765` (`web/playwright.config.ts` starts it). The data folder is
 removed when the server stops. Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
-with a PR to review (`prs_ready`) and a running one waiting at a gate (`gate_waiting`). There is no Temporal: a stand-in answers a gate
-as the run's workflow and worker would (`SeededTemporal`), ending its step, which resolves its notification.
+with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
+running its agent step, whose output a scenario appends to (`seeded_live`). There is no Temporal: a stand-in answers a
+gate as the run's workflow and worker would (`SeededTemporal`), ending its step, which resolves its notification, and
+answers the status query with an empty status.
 """
 
 import argparse
@@ -23,11 +26,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import seeded_github
 import uvicorn
 from fact.api.app import create_app
-from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
+from fact.core.gates import ANSWER_GATE, STATUS, GateAnswer, GateDecision, WorkflowStatus
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI, HTTPException
+from seeded_live import seed_live
 
 PROJECT = "demo"
 GATE_ID = "approve_plan-1"
@@ -163,6 +168,7 @@ async def seed(settings: Settings) -> None:
             if update is not None:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
         await _seed_loop(client)
+        await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
 
@@ -189,6 +195,12 @@ class _SeededHandle:
             update = {"status": "finished", "outcome": outcome, "outputs": outputs}
             await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", update)
             await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
+
+    async def query(self, name: str, **_: object) -> WorkflowStatus:
+        """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
+        if name != STATUS:
+            raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
+        return WorkflowStatus()
 
 
 class _SeededClient:
@@ -256,6 +268,7 @@ def main() -> None:
         os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port))
         reset_settings()
         settings = Settings()
+        seeded_github.install(PROJECT_YAML)
         asyncio.run(seed(settings))
         # The server answers /health only once seeding is done, which is what Playwright waits for.
         uvicorn.run(serving_app(settings), host="127.0.0.1", port=args.port, log_config=None, access_log=False)

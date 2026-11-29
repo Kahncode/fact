@@ -33,6 +33,26 @@ export interface paths {
         patch: operations["append_artifact_api_v1_artifacts__key__patch"];
         trace?: never;
     };
+    "/api/v1/github/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reachable Repositories
+         * @description Every repository the GitHub App can reach, to pick a new project's home from.
+         */
+        get: operations["reachable_repositories_api_v1_github_repositories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -169,6 +189,26 @@ export interface paths {
         put?: never;
         /** Create Project */
         post: operations["create_project_api_v1_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Home
+         * @description Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.
+         */
+        post: operations["check_home_api_v1_projects_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1073,6 +1113,34 @@ export interface components {
          * @enum {string}
          */
         Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "usage" | "incompatible";
+        /**
+         * HomeCheck
+         * @description Whether the home can be registered: `ok` when the App reaches it and its `.fact/project.yaml` parses.
+         */
+        HomeCheck: {
+            /** Access Error */
+            access_error?: string | null;
+            /** Config Error */
+            config_error?: string | null;
+            /** Home */
+            home: string;
+            /** Name */
+            name?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Project */
+            project?: string | null;
+            /**
+             * Repositories
+             * @default []
+             */
+            repositories: string[];
+        };
+        /** HomeCheckIn */
+        HomeCheckIn: {
+            /** Home */
+            home: string;
+        };
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -1344,6 +1412,11 @@ export interface components {
             name: string;
             /** Path */
             path?: string | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
         };
         /**
          * ProjectDetail
@@ -1457,6 +1530,27 @@ export interface components {
              * @default []
              */
             workflows: components["schemas"]["WorkflowOut"][];
+        };
+        /** ReachableRepositories */
+        ReachableRepositories: {
+            /** App Slug */
+            app_slug?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Install Url */
+            install_url?: string | null;
+            /**
+             * Repositories
+             * @default []
+             */
+            repositories: components["schemas"]["ReachableRepository"][];
+        };
+        /** ReachableRepository */
+        ReachableRepository: {
+            /** Full Name */
+            full_name: string;
+            /** Project */
+            project?: string | null;
         };
         /**
          * ReadyTask
@@ -2457,6 +2551,26 @@ export interface operations {
             };
         };
     };
+    reachable_repositories_api_v1_github_repositories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReachableRepositories"];
+                };
+            };
+        };
+    };
     list_notifications_api_v1_notifications_get: {
         parameters: {
             query?: {
@@ -2726,6 +2840,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_home_api_v1_projects_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeCheck"];
                 };
             };
             /** @description Validation Error */

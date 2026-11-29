@@ -1,11 +1,13 @@
 """The Tasks page's API against the fake GitHub: each open task's state, a task's detail, and Mark ready."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from fact.api.mirror.compute import load
 from fact.core.github import app as github_app
+from fact.core.models import Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -14,6 +16,7 @@ from mirror_github import FakeApp, MirrorGitHub
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
 TASKS = f"/api/v1/projects/{PROJECT}/tasks"
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
 BODY = "Depends on #2\n\n## Acceptance criteria\n\n- [ ] it works\n"
 
 
@@ -81,10 +84,14 @@ async def test_filters_narrow_the_list(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/projects/nope/tasks")).status_code == 404  # noqa: PLR2004
 
 
-async def test_task_detail_has_its_runs_and_tracker_url(client: AsyncClient) -> None:
+async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: AsyncClient) -> None:
     first = await _add_run(client, 1, "gh:acme/app#1", status="finished", outcome="failed")
     second = await _add_run(client, 2, "gh:acme/app#1")
     await _add_run(client, 3, "gh:acme/app#3")  # another task's
+    async with app.state.sessions() as session:  # fixed times: the wall clock can step back between two requests
+        for run_id, minute in ((first, 0), (second, 1)):
+            (await session.get_one(Run, run_id)).created_at = T0 + timedelta(minutes=minute)
+        await session.commit()
 
     detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
 
