@@ -487,6 +487,99 @@
         "title": "Hydrated",
         "type": "object"
       },
+      "Insights": {
+        "description": "The numbers of every project's runs together (Home at `/`).",
+        "properties": {
+          "auto_merged_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Merged Share"
+          },
+          "cost_per_task_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Task Usd"
+          },
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRuns"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "needed_person_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed Person Share"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageInsight"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "runs",
+          "days",
+          "tasks_done",
+          "cost_usd",
+          "cost_unknown_steps",
+          "cost_per_task_usd",
+          "needed_person_share",
+          "auto_merged_share",
+          "stages"
+        ],
+        "title": "Insights",
+        "type": "object"
+      },
       "InstructionIn": {
         "properties": {
           "text": {
@@ -1434,7 +1527,6 @@
         "required": [
           "from",
           "to",
-          "project",
           "runs",
           "days",
           "tasks_done",
@@ -1443,7 +1535,8 @@
           "cost_per_task_usd",
           "needed_person_share",
           "auto_merged_share",
-          "stages"
+          "stages",
+          "project"
         ],
         "title": "ProjectInsights",
         "type": "object"
@@ -4778,6 +4871,75 @@
           }
         },
         "summary": "Reachable Repositories"
+      }
+    },
+    "/api/v1/insights": {
+      "get": {
+        "description": "Count every project's runs created in [`from`, `to`) together, as a project's insights count its own (Home).",
+        "operationId": "get_insights_api_v1_insights_get",
+        "parameters": [
+          {
+            "description": "Runs created at or after; default `to` - 30 days",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after; default `to` - 30 days",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Runs created before; default now",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before; default now",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Insights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Insights"
       }
     },
     "/api/v1/notifications": {

@@ -3,10 +3,10 @@ import { createRootRoute, createRoute, createRouter } from "@tanstack/react-rout
 import { Page } from "@/components/page";
 import { AppShell } from "@/components/shell/app-shell";
 import { Empty } from "@/components/states";
-import { HomePage } from "@/routes/home";
+import { HomePage, ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
-import { ProjectLayout, ProjectTabPage } from "@/routes/project";
+import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
@@ -70,13 +70,15 @@ const projectRoute = createRoute({
   component: ProjectLayout,
 });
 
-function tab<const TPath extends string>(path: TPath, title: string) {
-  return createRoute({
-    getParentRoute: () => projectRoute,
-    path,
-    component: () => <ProjectTabPage title={title} />,
-  });
-}
+// A project's default page: its Home.
+const projectHomeRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "/",
+  component: function ProjectHome() {
+    const { project } = projectHomeRoute.useParams();
+    return <ProjectHomePage project={project} />;
+  },
+});
 
 /** The `item` search parameter: the opened notification, so a desktop notification can open it (Home: one without a project). */
 function inboxSearch(search: Record<string, unknown>): { item?: number } {
@@ -197,7 +199,7 @@ const routeTree = rootRoute.addChildren([
   newProjectRoute,
   runsRoute,
   projectRoute.addChildren([
-    tab("/", "Home"),
+    projectHomeRoute,
     inboxRoute,
     projectTasksRoute,
     projectTaskRoute,

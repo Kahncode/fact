@@ -96,6 +96,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
     ],
+    ("/api/v1/insights", "GET"): ["test_insights.test_insights_across_projects_count_every_projects_runs"],
     ("/api/v1/projects/{project}/insights", "GET"): [
         "test_insights.test_project_insights_count_each_number",
         "test_insights.test_an_empty_window_has_no_shares_and_every_day",

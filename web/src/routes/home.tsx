@@ -1,19 +1,21 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
 
+import { HomeView } from "@/components/home/home";
 import { Inbox } from "@/components/inbox/inbox";
 import { Page } from "@/components/page";
-import { RecentRuns } from "@/components/recent-runs";
 
 const route = getRouteApi("/");
 
-// Placeholder until the Home widgets exist (M4c): the newest runs across projects. An item opened from a desktop
-// notification that belongs to no project (`?item=<id>`) opens here, in the inbox of every project.
+// Home at `/`, across projects (docs/spec/11-ui-and-notifications.md, Home). An item opened from its inbox widget or
+// from a desktop notification that belongs to no project (`?item=<id>`) opens here, in the inbox of every project.
 export function HomePage() {
   const { item } = route.useSearch();
   const navigate = route.useNavigate();
   return (
     <Page title="Home">
-      {item !== undefined && (
+      {item === undefined ? (
+        <HomeView />
+      ) : (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl">Inbox</h2>
           <Inbox
@@ -24,15 +26,15 @@ export function HomePage() {
           />
         </section>
       )}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-xl">Recent runs</h2>
-          <Link to="/runs" className="text-sm text-sage-ink hover:underline">
-            All runs
-          </Link>
-        </div>
-        <RecentRuns />
-      </section>
+    </Page>
+  );
+}
+
+/** A project's Home, its default page. */
+export function ProjectHomePage({ project }: { project: string }) {
+  return (
+    <Page title="Home">
+      <HomeView project={project} />
     </Page>
   );
 }
