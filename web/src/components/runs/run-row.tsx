@@ -44,6 +44,7 @@ function TaskKey({ run, projectName }: { run: Run; projectName: string | undefin
   if (!projectName) return key;
   return (
     <Link
+      data-row-link
       to="/$project/runs/$runId"
       params={{ project: projectName, runId: run.id }}
       className="hover:underline"

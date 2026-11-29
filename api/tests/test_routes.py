@@ -52,6 +52,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_stream.test_output_replays_from_offset_follows_appends_and_ends_with_the_step",
         "test_stream.test_output_of_an_unknown_step_is_404",
     ],
+    ("/api/v1/search", "GET"): [
+        "test_search.test_finds_open_tasks_by_key_or_title_and_says_which_can_start",
+        "test_search.test_finds_runs_by_id_task_key_or_task_title",
+        "test_search.test_finds_projects_by_name_and_nothing_without_text",
+    ],
     ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): [
         "test_run_list.test_each_filter_narrows_the_list",
