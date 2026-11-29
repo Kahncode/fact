@@ -17,7 +17,7 @@ A test is code we pay for on every run, every refactor and every review. It earn
 5. **Regressions**: a bug that shipped gets a test that fails without the fix.
 6. **Safety invariants**: secrets kept out of logs, argv and payloads; path traversal refused; workspace isolation; workflow determinism under replay.
 
-An acceptance criterion gets a test only when it falls in this list. Otherwise its evidence is a `file:line` or a command and its output: "`fact github labels sync` creates the four `priority:*` labels" is covered by the golden-path test of `labels sync` and `labels.py:<line>`, not by a test that the list holds four labels.
+An acceptance criterion gets a test only when it falls in this list. Otherwise its evidence is a `file:line` or a command and its output: "Sync labels creates the four `priority:*` labels" is covered by the golden-path test of the labels sync route and `labels.py:<line>`, not by a test that the list holds four labels.
 
 ## What a reviewer checks by reading
 

@@ -60,7 +60,7 @@ The task mirror is a set of tables in the factory database: every issue carrying
 
 Linear has native priority (Urgent, High, Medium, Low, or No priority, which counts as medium) and fact reads that instead of a label. GitHub's native Priority issue field and native issue types (both org-oriented; `Kahncode/fact` is a personal repository) are not read for now; mapping them (Priority field values one to one, Bug→`bug`, Feature→`feature`, Task→`chore`) is a later option, listed in `16-decisions.md`.
 
-`uv run fact github labels sync <owner/repo>` creates these labels on a repository (and fixes colour, description and case of existing ones; it never deletes labels).
+**Sync labels** on a project's Settings tab (`POST /api/v1/projects/{name}/labels/sync`) creates these labels on its task repository (and fixes colour, description and case of existing ones; it never deletes labels).
 
 Removing `fact:ready` from an issue with a run in progress does not stop the run; stopping it in the UI does.
 
@@ -90,4 +90,4 @@ Removing `fact:ready` from an issue with a run in progress does not stop the run
 | Events | Subscribed now, delivered once the webhook is on: Issues (including deleted and transferred), Issue comment, Label, Sub issues, Issue dependencies (if GitHub offers it), Pull request, Pull request review, Pull request review comment, Pull request review thread, Check run, Check suite, Status, Workflow run, Push |
 | Installable by | Only this account |
 
-After creating it: generate a private key (kept outside any repository), note the App ID, and install it on selected repositories only (Kahncode/fact first). The worker reads `FACT_GITHUB_APP_ID` (the App ID or the Client ID; GitHub accepts either as the JWT issuer) and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` (a relative path resolves from the folder holding `fact.yaml`) from `.env`. Installation tokens are minted per repository and can reach only that repository. `uv run fact github check <owner/repo>` verifies the setup.
+After creating it: generate a private key (kept outside any repository), note the App ID, and install it on selected repositories only (Kahncode/fact first). The worker reads `FACT_GITHUB_APP_ID` (the App ID or the Client ID; GitHub accepts either as the JWT issuer) and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` (a relative path resolves from the folder holding `fact.yaml`) from `.env`. Installation tokens are minted per repository and can reach only that repository. **Check GitHub access** on a project's Settings tab verifies the setup.
