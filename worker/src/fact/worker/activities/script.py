@@ -31,6 +31,7 @@ from fact.worker.step_protocol import (
     protocol_env,
     step_folder,
 )
+from fact.worker.workspace_git import branch_heads, moved_warning
 from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -49,7 +50,10 @@ class ScriptActivities:
     async def script_step(self, spec: ScriptStepInput) -> StepResult:
         name = spec.name or spec.stage_id
         async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.SHELL, spec.attempt, name=name) as step:
+            before = None if spec.writes or spec.repo is None else await branch_heads(self._runner, spec.handle)
             await self._run(spec, step)
+            if before is not None and (moved := moved_warning(before, await branch_heads(self._runner, spec.handle))):
+                step.warn(moved)
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)

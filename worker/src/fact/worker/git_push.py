@@ -25,6 +25,9 @@ from fact.worker.workspace_git import WorkspaceGit
 GIT_TIMEOUT = 600.0
 REDACTED = "***"
 GITHUB_URL = "https://github.com/"  # the write token's header goes to GitHub only
+# how `git push --porcelain` reports a ref the remote refused, as not a fast-forward (`non-fast-forward`) or holding
+# commits the clone lacks (`fetch first`); a hook or protection refusal says `[remote rejected]`
+REJECTED = "\t[rejected]"
 
 
 class PushError(RuntimeError):
@@ -33,6 +36,21 @@ class PushError(RuntimeError):
 
 class PushRefusedError(PushError):
     """The branch must not be pushed, such as the repository's default branch."""
+
+
+class PushRejectedError(PushError):
+    """
+    The remote refused the push as not a fast-forward: its branch holds commits the clone does not build on.
+
+    fact never force-pushes, so that is someone else's push (a foreign head), never a failure to retry.
+    `remote_head` is the commit the remote branch is at, when it could be read.
+    """
+
+    def __init__(self, branch: str, remote_head: str | None) -> None:
+        at = f"`{remote_head}`" if remote_head else "a commit this run did not push"
+        super().__init__(f"the remote refused {branch!r} as not a fast-forward: it is at {at}")
+        self.branch = branch
+        self.remote_head = remote_head
 
 
 def auth_header(token: str) -> str:
@@ -133,7 +151,9 @@ async def push_branch(
     """
     Push `branch` to the clone's `origin`, LFS objects first, without pre-push hooks; return the commit pushed.
 
-    Refuses the default branch and a branch not checked out in the clone. Output lines go to `log`, redacted.
+    Refuses the default branch and a branch not checked out in the clone, and never forces: a push the remote refuses
+    as not a fast-forward raises `PushRejectedError`, naming the remote's head; any other failure `PushError`. Output
+    lines go to `log`, redacted.
     """
     if branch == default_branch:
         msg = f"refusing to push {branch!r}: it is the repository's default branch"
@@ -150,11 +170,21 @@ async def push_branch(
         await _run(git, ["lfs", "push", "origin", branch], env, log, redact)
     else:
         log("git-lfs is not installed here: no LFS object to push")
-    await _run(
-        git,
-        ["push", "--no-verify", "--porcelain", "origin", f"refs/heads/{branch}:refs/heads/{branch}"],
-        env,
-        log,
-        redact,
-    )
+    args = ["push", "--no-verify", "--porcelain", "origin", f"refs/heads/{branch}:refs/heads/{branch}"]
+    log(f"$ git {' '.join(args)}")
+    code, lines = await git(*args, env=env, redact=redact)
+    for line in lines:
+        log(line)
+    if code != 0 and any(line.startswith("!") and REJECTED in line for line in lines):
+        raise PushRejectedError(branch, await _remote_head(git, branch, env, redact))
+    if code != 0:
+        msg = f"git push failed ({code}): {' '.join(lines)[-1000:]}"
+        raise PushError(msg)
     return await git.value("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
+
+
+async def _remote_head(git: WorkspaceGit, branch: str, env: dict[str, str], redact: Callable[[str], str]) -> str | None:
+    """Return the commit `origin`'s `branch` is at, or None if it cannot be read."""
+    code, lines = await git("ls-remote", "origin", f"refs/heads/{branch}", env=env, redact=redact)
+    fields = lines[0].split() if code == 0 and lines else []
+    return fields[0] if fields else None

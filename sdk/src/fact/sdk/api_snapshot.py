@@ -7,7 +7,9 @@ with its signature and, for a class, its public members' signatures (for an enum
 
 `check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
 the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
-changed, a field made required) that moved only the patch, where before 1.0 it needs the minor. Once the version moved
+changed, a field made required) that moved only the patch, where before 1.0 it needs the minor. A signature that only
+adds keyword-only parameters with defaults (`Agent(..., writes=True)`) is an addition: every existing call still works.
+Once the version moved
 far enough, regenerate the snapshot: `uv run python scripts/sdk_snapshot.py`, which refuses to write it otherwise.
 """
 
@@ -137,6 +139,61 @@ def _content(snapshot: dict[str, Json]) -> dict[str, Json]:
     return {k: v for k, v in snapshot.items() if k != VERSION_KEY}
 
 
+def _extended(published: Json, live: Json) -> Json:
+    """
+    Return `published` with each signature `live` only extends replaced by the live one, which then counts as added.
+
+    `added` collects nothing here: the replaced signature compares equal, and `refusal` still needs the version moved
+    for it, as the snapshots differ.
+    """
+    if isinstance(published, dict) and isinstance(live, dict):
+        return {
+            key: (
+                live[key]
+                if key == "signature" and _only_adds_keywords(value, live.get(key))
+                else _extended(value, live.get(key))
+            )
+            for key, value in published.items()
+        }
+    return published
+
+
+def _only_adds_keywords(old: Json, new: Json) -> bool:
+    """Whether signature `new` is `old` with keyword-only parameters, each with a default, added at its end."""
+    if not isinstance(old, str) or not isinstance(new, str) or old == new:
+        return False
+    old_params, old_ret = _split_signature(old)
+    new_params, new_ret = _split_signature(new)
+    if old_ret != new_ret or new_params[: len(old_params)] != old_params:
+        return False
+    star = next((i for i, p in enumerate(new_params) if p.startswith("*") and not p.startswith("**")), None)
+    added = new_params[len(old_params) :]
+    if star is None or star >= len(old_params):  # a `*` added with them is fine; a positional parameter is not
+        added = added[1:] if star == len(old_params) else []
+    return bool(added) and all(" = " in p and not p.startswith("*") for p in added)
+
+
+def _split_signature(signature: str) -> tuple[list[str], str]:
+    """Split `(a: int, *, b: str = 'x') -> None` into its top-level parameters and its return annotation."""
+    depth, params, current, end = 0, [], "", len(signature)
+    for i, char in enumerate(signature[1:], start=1):
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            if depth == 0:
+                end = i
+                break
+            depth -= 1
+        if char == "," and depth == 0:
+            params.append(current.strip())
+            current = ""
+        else:
+            current += char
+    if current.strip():
+        params.append(current.strip())
+    return params, signature[end + 1 :].strip()
+
+
 def refusal(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
     """
     Why the live version cannot follow the published snapshot; [] when it may (then regenerate if they differ).
@@ -147,7 +204,7 @@ def refusal(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
     moved = bump(old, new)
     if new != old and moved is None:
         return [f"fact's version went back from {old} to {new}"]
-    differences = schema_diff.compare(_content(published), _content(live))
+    differences = schema_diff.compare(_extended(_content(published), _content(live)), _content(live))
     if not differences:
         return []
     needed: Bump = breaking_bump(old) if differences.breaking else "patch"

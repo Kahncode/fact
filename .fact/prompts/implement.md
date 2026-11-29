@@ -26,6 +26,7 @@ $handoff
 ## Rules
 
 - Never push, and never create, switch or touch any other branch, above all the default branch.
+- The branch may already hold an earlier run's unfinished, possibly broken commits (fact pushes the branch after each step that writes, and a restarted task resumes from it): build on them, never rewrite them.
 - Never rewrite history that was there before you started: no rebase, reset or force of existing commits.
 - The task may have been written before the repository's design docs were last updated. Where they disagree, follow the docs for the design and the task for what to build; the docs may describe more than is built yet.
 - Stay within the task. Note follow-up ideas in your final message instead of doing them.

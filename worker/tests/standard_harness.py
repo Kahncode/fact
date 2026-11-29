@@ -230,6 +230,7 @@ async def workers(
         fakes.teardown_workspace,
         fakes.mark_task_done,
         fakes.push_branch,
+        fakes.checkpoint,
         fakes.describe_change_set,
         fakes.open_change_set,
         fakes.post_cost_comment,

@@ -47,7 +47,7 @@ class Standard(Workflow):
     approve_plan = Stage("Approve plan", StepKind.GATE)
     implement = Agent("Implement")
     checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
-    review = Agent("Review", answer=Review, pr_text=False)
+    review = Agent("Review", answer=Review, pr_text=False, writes=False)  # reads only: no checkpoint
     address = Agent("Address review", prompt="address_review", then=checks, pr_text=False)
     learn = Agent("Learn", required=False)  # one that does not pass leaves the earlier PR text in place
     ship = ChangeSet(

@@ -93,7 +93,9 @@ class PullRequestSteps(Component):
             attempt=run.next_attempt(OPEN_PR_STAGE),
         )
         pushed = push_input(run.input, run.change_set, run.next_attempt(PUSH_STAGE))
-        run.pushed_heads.add(await run.activity(PUSH_BRANCH, pushed, str))  # what fact pushed, not GitHub's read
+        head = await run.activity(PUSH_BRANCH, pushed, str)  # what fact pushed, not GitHub's read
+        run.pushed_heads.add(head)
+        run.pushed[pushed.repo] = head
         run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.PASSED)
         run.prs = await run.activity(OPEN_CHANGE_SET, run.change_set, list[PRRef])
         run.pushed_at = workflow.now()

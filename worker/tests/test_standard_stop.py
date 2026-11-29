@@ -4,6 +4,7 @@ import asyncio
 
 from fact.core.activity_contract import (
     AGENT_STEP,
+    CHECKPOINT,
     OPEN_CHANGE_SET,
     POST_COST_COMMENT,
     RECORD_RUN_FINISHED,
@@ -12,6 +13,7 @@ from fact.core.activity_contract import (
     WAIT_FOR_REVIEW,
     WRITE_HANDOFF,
     AgentStepInput,
+    CheckpointResult,
     ReviewEvent,
     WaitForReviewInput,
 )
@@ -21,7 +23,7 @@ from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.loader import sandbox_runner
 from gate_harness import POLL_S, open_gate, until_status
 from standard_harness import STANDARD, FakeActivities, finished, run_standard, started_standard
-from standard_inputs import PR, run_input
+from standard_inputs import PR, REPO, run_input
 from standard_question_fakes import blocked
 from temporalio import activity
 from temporalio.client import WorkflowHandle, WorkflowHistory
@@ -137,14 +139,15 @@ async def test_an_ordinary_run_has_no_handoff() -> None:
     assert fakes.of(WRITE_HANDOFF) == []
 
 
-async def test_stop_during_a_session_tears_down_once_it_stopped() -> None:
-    fakes = AgentWorks()
+async def test_stop_during_a_session_checkpoints_then_hands_off_then_tears_down() -> None:
+    fakes = AgentWorks(checkpoints=[CheckpointResult(pushed={REPO: "ck1"}, recorded=True)])
     async with started_standard(fakes, "run-stop-agent") as (_, handle):
         await _at_stage(handle, "implement")
         await handle.cancel(reason="wrong approach")
         result: RunResult = await handle.result()
 
     assert (result.outcome, result.summary) == (RunOutcome.STOPPED, "stopped: wrong approach")
-    assert _before(fakes, "session_stopped", WRITE_HANDOFF, TEARDOWN_WORKSPACE)  # nothing writes once torn down
+    # the interrupted step's commits are pushed first; nothing writes once torn down
+    assert _before(fakes, "session_stopped", CHECKPOINT, WRITE_HANDOFF, TEARDOWN_WORKSPACE)
     (note,) = fakes.of(WRITE_HANDOFF)
-    assert (note.stage_id, note.attempt, note.steps) == ("implement", 1, [])
+    assert (note.stage_id, note.attempt, note.steps, note.pushed) == ("implement", 1, [], {REPO: "ck1"})
