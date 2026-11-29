@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { StepOutput } from "@/components/output/step-output";
 import { GateAnswer } from "@/components/run/gate-answer";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,8 @@ type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // The side panel of a timeline bar (docs/spec/11-ui-and-notifications.md, Run graph): one tab per attempt of its
-// stage, each with its status, timings, harness and model, cost, outputs and links; a gate also asks its question.
+// stage, each with its log and transcript, status, timings, harness and model, cost and outputs; a gate also asks
+// its question.
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -82,31 +84,6 @@ function Cost({ step }: { step: Step }) {
   );
 }
 
-function Links({ step }: { step: Step }) {
-  const links = [
-    ["Log", step.log_ref],
-    ["Transcript", step.transcript_ref],
-  ].filter((link): link is [string, string] => Boolean(link[1]));
-  if (links.length === 0) return null;
-  // The output viewer (live log and transcript) goes here; until then, the files themselves.
-  return (
-    <ul aria-label="Links" className="flex gap-3 text-sm">
-      {links.map(([name, ref]) => (
-        <li key={name}>
-          <a
-            href={`/api/v1/artifacts/${ref}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sage-ink hover:underline"
-          >
-            {name}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Outputs({ step }: { step: Step }) {
   if (!step.outputs || Object.keys(step.outputs).length === 0) return null;
   return (
@@ -119,13 +96,28 @@ function Outputs({ step }: { step: Step }) {
   );
 }
 
-function Attempt({ run, step, now }: { run: Run; step: Step; now: Date }) {
+/** A gate has no output, and a step not started yet has none so far. */
+function hasOutput(step: Step): boolean {
+  return step.kind !== "gate" && step.started_at !== null;
+}
+
+function Attempt({
+  run,
+  step,
+  now,
+  onPaneChange,
+}: {
+  run: Run;
+  step: Step;
+  now: Date;
+  onPaneChange: (open: boolean) => void;
+}) {
   return (
     <div className="flex flex-col gap-4">
       {step.kind === "gate" && <GateAnswer runId={run.id} step={step} />}
+      {hasOutput(step) && <StepOutput key={step.id} step={step} onPaneChange={onPaneChange} />}
       <Status step={step} now={now} />
       <Cost step={step} />
-      <Links step={step} />
       <Outputs step={step} />
     </div>
   );
@@ -181,12 +173,19 @@ export function StepPanel({
   const attempts = run.steps
     .filter((other) => other.stage_id === step.stage_id)
     .sort((a, b) => a.attempt - b.attempt);
+  // the attempt whose subagent transcript is open beside its parent's, which needs a wider panel
+  const [wideFor, setWideFor] = useState<string>();
+  const wide = wideFor === step.id;
   const label =
     run.manifest?.find((stage) => stage.id === step.stage_id)?.label ?? step.name ?? step.stage_id;
   return (
     <aside
       aria-label={`Step ${label}`}
-      className="fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col gap-3 overflow-y-auto border-l bg-card p-4 shadow-lg"
+      className={cn(
+        "fixed inset-y-0 right-0 z-20 flex w-full flex-col",
+        wide ? "max-w-6xl" : "max-w-3xl",
+        "gap-3 overflow-y-auto border-l bg-card p-4 shadow-lg",
+      )}
     >
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-xl font-semibold">{label}</h2>
@@ -196,7 +195,14 @@ export function StepPanel({
       </div>
       <Tabs attempts={attempts} step={step} onSelect={onSelect} />
       <div role="tabpanel" id={`attempt-${step.id}`} aria-labelledby={`tab-${step.id}`}>
-        <Attempt run={run} step={step} now={now} />
+        <Attempt
+          run={run}
+          step={step}
+          now={now}
+          onPaneChange={(open) => {
+            setWideFor(open ? step.id : undefined);
+          }}
+        />
       </div>
     </aside>
   );
