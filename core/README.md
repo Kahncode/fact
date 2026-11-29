@@ -8,7 +8,7 @@ Shared foundation: settings, logging, database, migrations, project config, shar
 
 ## Database
 
-Plain SQLAlchemy 2 async ORM on SQLite (aiosqlite). `fact.core.db` has `Base` (constraint naming convention), `database_url(settings)`, `create_engine(url)` (sets `foreign_keys=ON` and `journal_mode=WAL` on connect) and `session_factory(engine)`.
+Plain SQLAlchemy 2 async ORM on SQLite (aiosqlite) locally, or Postgres (asyncpg) when `database_url` is set (`FACT_DATABASE_URL`, a secret for `.env`; hosted, Supabase through its pooler in session mode). `fact.core.db` has `Base` (constraint naming convention), `database_url(settings)` (a `URL` built with `URL.create`, so a `data_dir` holding `?`, `#` or `%` stays a path; a Postgres URL always gets the asyncpg driver), `render(url)` (the string Alembic needs), `create_engine(url)` (on SQLite sets `foreign_keys=ON` and `journal_mode=WAL` on connect; on Postgres `pool_pre_ping`) and `session_factory(engine)`. The migrations run on both. Tests run on SQLite; with `FACT_TEST_DATABASE_URL` set (a Postgres server URL), the core and API database tests get a fresh Postgres database each (root `conftest.py`), as CI's `postgres` job does.
 
 ### Models
 

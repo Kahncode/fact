@@ -6,8 +6,9 @@ A pool is a runner pool of the factory settings (`Settings.pools`), shared by ev
 
 1. starts nothing while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
-2. takes the pool's database lease (`fact.api.pool_lock`); a call that finds it held returns at once and the holder
-   runs once more for it; the holder renews the lease before each re-read and start;
+2. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
+   that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
+   re-read and start;
 3. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue), while
    the pool is at its cap, or when no candidate is ready (`fact.api.candidates`: the project with the fewest active
    runs in the pool first, then each project's own order);
@@ -33,7 +34,7 @@ from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
-from fact.api.pool_lock import PoolLease
+from fact.api.pool_lock import Lease, pool_lease
 from fact.api.pools import Member, counted, in_pool, members, read_member
 from fact.api.projects import lookup, registry
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
@@ -98,7 +99,7 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
         async with state.sessions() as session:
             if not await is_on(session):
                 return NextStart(pool=pool, reason=OFF)
-    lease = PoolLease(state.sessions, pool)
+    lease = pool_lease(state.sessions, pool)
     if not await lease.acquire():
         return NextStart(pool=pool, reason=BUSY)
     try:
@@ -114,7 +115,7 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     return result
 
 
-async def _next(state: State, pool: RunnerPoolSettings, lease: PoolLease) -> NextStart:
+async def _next(state: State, pool: RunnerPoolSettings, lease: Lease) -> NextStart:
     settings: Settings = state.settings
     async with state.sessions() as session:
         found_members = await members(settings, session)
@@ -133,7 +134,7 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: PoolLease) -> Nex
 
 
 async def _first_valid(
-    state: State, pool: str, on: dict[str, Member], found: list[ReadyTask], lease: PoolLease
+    state: State, pool: str, on: dict[str, Member], found: list[ReadyTask], lease: Lease
 ) -> NextStart:
     """Re-read the candidates in turn and start the first still valid, renewing the lease before each step."""
     skipped: list[Skipped] = []

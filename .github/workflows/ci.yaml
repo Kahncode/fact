@@ -42,6 +42,32 @@ jobs:
       - run: uv run pytest
         timeout-minutes: 20
 
+  postgres:
+    # The core and API database tests again, on Postgres (the hosted factory DB, docs/spec/19-cloud.md); `check` runs
+    # them on SQLite. FACT_TEST_DATABASE_URL gives each test a fresh database of its own (conftest.py).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres  # pragma: allowlist secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      FACT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres  # pragma: allowlist secret
+    steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - run: uv sync --locked
+      - run: uv run pytest core/tests api/tests
+        timeout-minutes: 15
+
   web:
     # The UI's checks: lint, types, unit tests, the generated API types against api/openapi.json, the build, and
     # the Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).

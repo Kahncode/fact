@@ -18,6 +18,8 @@ if str(Path(__file__).parent) not in sys.path:
 
 from task_repo import copy_checkout, make_checkout
 
+DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
+
 
 @pytest.fixture(autouse=True)
 def _forget_configs() -> Iterator[None]:
@@ -37,6 +39,13 @@ def checkout_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def checkout(tmp_path: Path, checkout_template: Path) -> Path:
     """Copy the template privately: origin/main holds M1-01 (done), M1-02 (needs M1-01) and M1-03 (needs M1-02)."""
     return copy_checkout(checkout_template, tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _database(migrated_postgres: str | None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With `FACT_TEST_DATABASE_URL` set, every test's factory DB is a fresh Postgres database (root conftest)."""
+    if migrated_postgres is not None:
+        monkeypatch.setenv(DATABASE_VAR, migrated_postgres)
 
 
 @pytest.fixture

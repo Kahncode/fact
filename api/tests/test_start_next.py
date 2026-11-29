@@ -177,6 +177,7 @@ async def test_off_starts_nothing_and_run_next_starts_exactly_one(
 
 
 @pytest.mark.parametrize("cap", [3])
+@pytest.mark.usefixtures("sqlite_only")  # a Postgres advisory lock has no expiry
 async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
     app: FastAPI, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
