@@ -73,7 +73,7 @@ function SortControl({ sort, onSort }: { sort: InboxSort; onSort: (sort: InboxSo
       onChange={(event) => {
         onSort(event.target.value === "newest" ? "newest" : "priority");
       }}
-      className="h-7 rounded-md border-0 bg-transparent pr-6 pl-2 text-xs text-ink-muted hover:bg-accent hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="field-sizing-content h-7 rounded-md border-0 bg-transparent pr-1 pl-2 text-xs text-ink-muted hover:bg-accent hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <option value="priority">Priority</option>
       <option value="newest">Newest</option>

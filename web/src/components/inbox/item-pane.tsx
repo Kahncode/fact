@@ -15,6 +15,7 @@ import { NeedsYou } from "@/components/inbox/needs-you";
 import { TaskContext } from "@/components/inbox/task-context";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
+import { useFillHeight } from "@/lib/use-fill-height";
 import { cn } from "@/lib/utils";
 
 export interface PaneProps {
@@ -159,10 +160,13 @@ function Asked(props: PaneProps) {
 export function ItemPane(props: PaneProps) {
   const { item, run, project } = props;
   const taskKey = item.task_key ?? run?.task_key ?? undefined;
+  const [fillRef, height] = useFillHeight<HTMLElement>();
   return (
     <aside
+      ref={fillRef}
       aria-label="Notification"
-      className="flex h-[calc(100dvh-11rem)] min-h-80 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
+      style={{ height }}
+      className="flex min-h-60 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
     >
       <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
         <Asked {...props} />

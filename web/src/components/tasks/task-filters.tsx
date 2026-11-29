@@ -45,7 +45,7 @@ function Choice<T extends string>({
         onChange(options.find((option) => option === event.target.value));
       }}
       className={cn(
-        "h-7 max-w-40 rounded-md border-0 bg-transparent pr-6 pl-2 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+        "field-sizing-content h-7 max-w-48 rounded-md border-0 bg-transparent pr-1 pl-2 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
         value ? "font-medium text-ink" : "text-ink-muted",
       )}
     >

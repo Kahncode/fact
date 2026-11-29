@@ -8,6 +8,7 @@ import {
   TaskStateBadge,
 } from "@/components/tasks/task-bits";
 import { apiDate } from "@/lib/format";
+import { taskHoldDetail } from "@/lib/holds";
 import type { Optimistic } from "@/lib/optimistic-queue";
 import type { Column } from "@/lib/table";
 import { priorityRank } from "@/lib/tasks-search";
@@ -79,7 +80,7 @@ export function taskColumns(
     columns.splice(2, 0, {
       id: "why",
       header: "Why",
-      cell: (task) => <span className="text-muted-foreground">{task.hold_detail || "—"}</span>,
+      cell: (task) => <span className="text-muted-foreground">{taskHoldDetail(task) || "—"}</span>,
       className: "max-w-80",
     });
   }
