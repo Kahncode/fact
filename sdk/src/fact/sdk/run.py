@@ -77,6 +77,7 @@ class Run:
         self.assumptions: list[str] = []  # every passed agent session's `assumptions`, for the PR description
         self.spec_ambiguous = False  # an agent session found the spec ambiguous
         self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed
+        self.pushed_heads: set[str] = set()  # every commit `push_branch` pushed; a PR head not in it is foreign
         self.merged_by_fact = False  # `merge_change_set` merged the change set: its end notifies no one
         self.pushed_at: datetime | None = None  # workflow time of the last push
         self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again

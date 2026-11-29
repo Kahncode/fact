@@ -1,4 +1,4 @@
-"""collect_comments, post_replies and request_review against a mocked GitHub API."""
+"""collect_comments, post_replies, post_comment and request_review against a mocked GitHub API."""
 
 import json
 from dataclasses import dataclass, field
@@ -12,13 +12,14 @@ from fact.core.activity_contract import (
     AppSlugInput,
     CollectCommentsInput,
     Comment,
+    PostCommentInput,
     PostRepliesInput,
     Reply,
     RequestReviewInput,
 )
 from fact.core.github import GitHubApp
 from fact.core.types import PRRef
-from fact.worker.activities.conversation import ConversationActivities, reply_marker
+from fact.worker.activities.conversation import ConversationActivities, comment_marker, reply_marker
 from temporalio.testing import ActivityEnvironment
 
 REPO = "acme/widget"
@@ -171,3 +172,14 @@ async def test_a_refused_review_request_is_not_an_error(private_key: str) -> Non
     spec = RequestReviewInput(run_id="r", pr=pr, reviewers=["octo"])
     await ActivityEnvironment().run(_activities(fake, private_key).request_review, spec)
     assert fake.writes == []
+
+
+async def test_a_comment_is_posted_once_per_key(private_key: str) -> None:
+    path = f"/repos/{REPO}/issues/7/comments"
+    fake = FakeGitHub()
+    spec = PostCommentInput(run_id="r", repo=REPO, number=7, body="Merged.", key="k")
+    activities = _activities(fake, private_key)
+    assert await ActivityEnvironment().run(activities.post_comment, spec)
+    fake.lists[path] = [{"id": 40, "user": BOT, "body": fake.writes[0][1]["body"]}]
+    assert not await ActivityEnvironment().run(activities.post_comment, spec)  # a retried attempt
+    assert fake.writes == [(path, {"body": f"Merged.\n\n{comment_marker('k')}"})]

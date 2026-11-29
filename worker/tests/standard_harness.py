@@ -237,6 +237,7 @@ async def workers(
         fakes.wait_for_review,
         fakes.collect_comments,
         fakes.post_replies,
+        fakes.post_comment,
         fakes.request_review,
         fakes.app_slug,
         fakes.wait_for_answer,

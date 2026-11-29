@@ -6,6 +6,8 @@ from fact.core.activity_contract import (
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
     OPEN_CHANGE_SET,
+    POST_COMMENT,
+    WAIT_FOR_REVIEW,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import RunOutcome, StepOutcome
@@ -32,6 +34,25 @@ async def test_a_signal_routes_to_review_and_the_session_gets_the_context() -> N
     assert classification.route == "human_review"
     assert classification.reasons == ["changes the database schema: `core/migrations/0009.py`"]
     assert (classification.risk, classification.door) == ("low", "two_way")
+
+
+async def test_merge_all_merges_a_change_set_routed_to_review_and_mentions_the_owner() -> None:
+    fakes = FakeActivities(signals=[SCHEMA])
+    result, _ = await run_standard(fakes, "run-merge-all")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    assert not fakes.of(WAIT_FOR_REVIEW)
+    (comment,) = fakes.of(POST_COMMENT)
+    assert comment.body.startswith(f"@{REPO.split('/')[0]} ")
+    assert "`core/migrations/0009.py`" in comment.body  # the reason classify gave
+
+
+async def test_merge_all_says_nothing_on_a_change_set_that_needed_no_review() -> None:
+    fakes = FakeActivities()
+    result, _ = await run_standard(fakes, "run-merge-all-clean")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    assert not fakes.of(POST_COMMENT)
 
 
 async def test_a_session_without_an_answer_routes_to_review() -> None:

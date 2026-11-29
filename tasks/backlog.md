@@ -68,6 +68,8 @@ The milestones live here, and only here. v0 is done when the factory has shipped
 
 ## Ideas
 
+- **Foreign pushes while a PR waits for review**: a PR head that none of the run's pushes left (someone took the branch over) ends the run `needs_human` only when fact acts on a review (`ChangeSetFlow.own_head`). The review wait could report such a head as its own event, so the run ends as soon as it happens rather than at the next review.
+
 - Evaluate Temporal's Claude Agent SDK plugin against the subprocess harness (the spec says during M1; it's not blocking, so it lives here until someone needs it).
 - Validate `.fact/` changes on the PR that makes them.
 

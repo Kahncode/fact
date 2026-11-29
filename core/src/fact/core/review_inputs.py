@@ -10,7 +10,7 @@ from typing import Literal
 from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
-# what `wait_for_review` saw on a PR: a person merged or closed it, approved its head, or requested changes
+# what `wait_for_review` saw on a PR: a person merged or closed it, approved it, or requested changes
 ReviewEventKind = Literal["merged", "closed", "approved", "changes_requested"]
 # a review's own body, an inline comment on the diff (`review_comment`), or a conversation comment (`comment`)
 CommentKind = Literal["review", "review_comment", "comment"]
@@ -35,6 +35,8 @@ class ReviewEvent(_Input):
     kind: ReviewEventKind
     review_id: int | None = None  # for `approved` and `changes_requested`
     reviewer: str = ""  # the review's author's login
+    commit_id: str = ""  # the commit the review was submitted on, which may be older than `pr.head_sha`
+    older_approvals: list[int] = Field(default_factory=list)  # earlier unhandled approvals this one supersedes
 
 
 class Comment(_Input):
@@ -90,6 +92,16 @@ class WaitForAnswerInput(_Input):
 
 class AppSlugInput(_Input):
     run_id: str
+
+
+class PostCommentInput(_Input):
+    """One comment by the App on a PR or an issue, posted once: a comment carrying `key` already there is not posted."""
+
+    run_id: str
+    repo: str
+    number: int
+    body: str
+    key: str
 
 
 class RequestReviewInput(_Input):
