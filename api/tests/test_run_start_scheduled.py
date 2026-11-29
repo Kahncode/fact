@@ -46,7 +46,11 @@ FULL = "runner pool local max_concurrent_runs 1 reached"
 
 @pytest.mark.parametrize(
     ("busy", "reason"),
-    [([PROJECT], FULL), (["remote"], FULL), (["broken", "broken"], None)],  # remote shares acme's pool, broken does not
+    [
+        ([PROJECT], FULL),
+        (["remote"], FULL),
+        (["broken", "broken"], None),
+    ],  # remote (never read) counts on every pool, broken not
 )
 async def test_scheduled_start_refused_only_when_its_pool_is_full(
     app: FastAPI, client: AsyncClient, busy: list[str], reason: str | None

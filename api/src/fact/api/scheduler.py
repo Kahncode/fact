@@ -34,7 +34,7 @@ from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_lock import PoolLease
-from fact.api.pools import Member, in_pool, members, read_member
+from fact.api.pools import Member, counted, in_pool, members, read_member
 from fact.api.projects import lookup, registry
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project
@@ -117,11 +117,12 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
 async def _next(state: State, pool: RunnerPoolSettings, lease: PoolLease) -> NextStart:
     settings: Settings = state.settings
     async with state.sessions() as session:
-        on = in_pool(await members(settings, session), pool.name)
+        found_members = await members(settings, session)
+        on = in_pool(found_members, pool.name)
         if on and all(m.paused for m in on):
             return NextStart(pool=pool.name, reason=PAUSED)
         active = await active_by_project(session)
-        if sum(active.get(m.project, 0) for m in on) >= pool.max_concurrent_runs:
+        if sum(active.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
             return NextStart(pool=pool.name, reason=f"max_concurrent_runs {pool.max_concurrent_runs} reached")
         found = await candidates(settings, session, on, active)
     if not found:

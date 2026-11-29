@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
+from fact.api.pools import forget_configs
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -15,6 +16,14 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 from task_repo import copy_checkout, make_checkout
+
+
+@pytest.fixture(autouse=True)
+def _forget_configs() -> Iterator[None]:
+    """Each test reads its projects' configs afresh: none cached by an earlier one."""
+    forget_configs()
+    yield
+    forget_configs()
 
 
 @pytest.fixture(scope="session")

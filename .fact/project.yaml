@@ -26,7 +26,7 @@ merge_method: squash
 # max_concurrent_runs are the pool's, shared with every project naming it. Left unset (the `local` pool) so fact
 # `main`'s check, which runs on this file and still reads `runner_pool` as a mapping, accepts it; once fact 0.6 is on
 # `main`, set `runner_pool: docker` and `default_sandbox: python` (.fact/sandboxes/python/Dockerfile). The standard
-# workflow names its sandbox itself.
+# workflow names its sandbox itself. Tracked in tasks/backlog.md (Fact's own runs on the docker pool).
 # Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
 # built-in `defaults` (claude-code, sonnet), left unset so fact `main`'s check, which runs on this file, accepts it.
 # Step limits (timeout_minutes, max_turns, permission_mode per step kind) keep the SDK's defaults

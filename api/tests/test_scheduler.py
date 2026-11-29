@@ -53,9 +53,9 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
         ("M2-01", 0, None),
         ("M2-02", 0, None),
     ]
-    # remote's config cannot be read without GitHub: the default pool, which every project here names
+    # remote's config cannot be read without GitHub, and never was: on no pool (every other project names `local`)
     assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == [
-        ("local", 0, 3, ["acme", "broken", "remote"])
+        ("local", 0, 3, ["acme", "broken"])
     ]
 
 
