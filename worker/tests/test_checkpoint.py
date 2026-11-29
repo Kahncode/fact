@@ -20,6 +20,7 @@ from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.git_push import PushError
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
+from fact.worker.runners.workspace_files import make_writable_and_retry
 from temporalio.common import RetryPolicy
 from temporalio.testing import ActivityEnvironment
 
@@ -139,7 +140,7 @@ async def test_a_resumed_branch_nobody_committed_to_is_not_pushed_again(
     push = PushActivities(runner, None, reporter)
     _commit(Path(handle.repos[REPOS[0]]), "earlier.txt")
     await _checkpoint(push, handle, repos)  # an earlier run's checkpoint
-    shutil.rmtree(handle.root)
+    shutil.rmtree(handle.root, onexc=make_writable_and_retry)
 
     resumed = await ActivityEnvironment().run(
         WorkspaceActivities(runner, reporter).prepare_workspace,
@@ -185,7 +186,7 @@ async def test_another_push_failure_retries_then_warns_on_the_last_attempt(  # n
 ) -> None:
     push = PushActivities(runner, None, reporter)
     _commit(Path(handle.repos[REPOS[1]]), "two.txt")
-    shutil.rmtree(remotes[REPOS[1]])  # the remote is gone
+    shutil.rmtree(remotes[REPOS[1]], onexc=make_writable_and_retry)  # the remote is gone
 
     env = ActivityEnvironment()
     env.info = dataclasses.replace(env.info, attempt=1, retry_policy=RetryPolicy(maximum_attempts=5))

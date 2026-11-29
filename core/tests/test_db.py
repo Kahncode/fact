@@ -13,7 +13,10 @@ def _url(tmp_path: Path) -> URL:
 
 
 def test_database_url_uses_db_path(tmp_path: Path) -> None:
-    assert render(_url(tmp_path)) == f"sqlite+aiosqlite:///{(tmp_path / 'fact.db').as_posix()}"
+    url = make_url(render(_url(tmp_path)))  # SQLAlchemy may escape the `:` of a Windows drive
+
+    assert url.drivername == "sqlite+aiosqlite"
+    assert url.database == (tmp_path / "fact.db").as_posix()
 
 
 def test_a_data_dir_with_url_characters_gives_a_valid_sqlite_url(tmp_path: Path) -> None:

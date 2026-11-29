@@ -20,7 +20,7 @@ test("the project switcher and the tabs navigate between a project's pages", asy
     ["Home", "/demo"],
   ] as const) {
     await tabs.getByRole("link", { name: tab, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`)); // the Inbox selects its first item
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(tab);
     await expect(tabs.getByRole("link", { name: tab, exact: true })).toHaveAttribute(
       "aria-current",
