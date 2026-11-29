@@ -116,5 +116,6 @@ fact has one version (`0.6.0`, in the root `pyproject.toml`; before 1.0 a breaki
 
 - **Design:** `docs/spec/`, one file per section, starting from `docs/spec/README.md`.
 - **Architecture:** `docs/ARCHITECTURE.md`, index of components and what exists in code today.
+- **Deploy:** `docs/deploy.md`, setting up a hosted factory (today: sign-in with Supabase Auth, sign-ups off, accounts created on the dashboard, email through Resend).
 - **Work:** GitHub issues on `Kahncode/fact`. `tasks/backlog.md` holds ideas not yet planned; `tasks/README.md` describes the task-file format for projects that use files.
 

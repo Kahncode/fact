@@ -26,6 +26,7 @@ from fact.api.routers import (
     runs,
     scheduler,
     search,
+    session,
     stream,
     tasks,
     usage,
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     mount(app, insights.router)
     mount(app, search.router)
     mount(app, stream.router)
+    mount(app, session.router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in
     serve_ui(app, ui_dist)

@@ -15,6 +15,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in",
         "test_auth.test_an_expired_sign_in_code_is_refused",
     ],
+    ("/api/v1/auth/session", "POST"): [
+        "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in",
+        "test_auth_supabase.test_a_jwt_that_is_not_valid_for_the_project_is_refused",
+    ],
+    ("/api/v1/auth/session", "GET"): [
+        "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in"
+    ],
+    ("/api/v1/auth/logout", "POST"): ["test_auth_supabase.test_logout_clears_the_cookie"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/projects", "POST"): [
         "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",

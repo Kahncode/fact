@@ -1,0 +1,71 @@
+import { api } from "@/api/client";
+import { supabase } from "@/lib/supabase";
+
+// The UI's session is the API's cookie (`docs/spec/19-cloud.md`, Auth). Signed in through Supabase, the UI exchanges
+// its access token for it once; every later call and stream sends the cookie alone.
+
+export const LOGIN_PATH = "/login";
+
+/** How long a confirmed session is trusted without asking again, so navigating does not wait on the API each time. */
+export const SESSION_FRESH_MS = 30_000;
+
+let confirmedAt: number | undefined;
+
+// Any call the API refuses as signed out (401) makes the next navigation ask again.
+api.use({
+  onResponse({ response }) {
+    if (response.status === 401) {
+      confirmedAt = undefined;
+    }
+  },
+});
+
+/**
+ * Whether the session cookie (or the local link's) still signs the browser in, as last confirmed within
+ * `SESSION_FRESH_MS`. An API out of reach is not a sign-out: the pages show their own offline states.
+ */
+export async function signedIn(): Promise<boolean> {
+  if (confirmedAt !== undefined && Date.now() - confirmedAt < SESSION_FRESH_MS) {
+    return true;
+  }
+  try {
+    const { response } = await api.GET("/api/v1/auth/session");
+    confirmedAt = response.ok ? Date.now() : undefined;
+    return response.ok;
+  } catch {
+    return true;
+  }
+}
+
+/** Exchange a Supabase access token for the session cookie; false when the API refuses it. */
+export async function startSession(accessToken: string): Promise<boolean> {
+  const { response } = await api.POST("/api/v1/auth/session", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.ok;
+}
+
+/** End both sessions, the API's cookie and Supabase's, then go to the login page. */
+export async function signOut(): Promise<void> {
+  confirmedAt = undefined;
+  await api.POST("/api/v1/auth/logout");
+  await supabase?.auth.signOut();
+  window.location.assign(LOGIN_PATH);
+}
+
+/** The error Supabase sent back in the URL (`?error_description=` or `#error_description=`), if any. */
+export function returnedError(location: { search: string; hash: string }): string | undefined {
+  for (const part of [location.search, location.hash.replace(/^#/, "")]) {
+    const params = new URLSearchParams(part);
+    const message = params.get("error_description") ?? params.get("error");
+    if (message) {
+      return message;
+    }
+  }
+  return undefined;
+}
+
+/** Where to go once signed in: `redirect` when it is a path on this origin (`//` and `/\` name another), else Home. */
+export function afterLogin(redirect: string | undefined): string {
+  return redirect && /^\/(?![/\\])/.test(redirect) ? redirect : "/";
+}

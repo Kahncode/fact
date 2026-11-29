@@ -56,16 +56,19 @@ The milestones live here, and only here. v0 is done when the factory has shipped
 - M0 Skeleton, M1 First run, M2 Issues and gates: done.
 - M3 Classify and auto-merge.
 - M4 UI: the web app covers everything a person does.
-- M5 Cloud (planned 27 Nov 2026, `docs/spec/19-cloud.md`): API, UI, control worker, database, Temporal and artifact store hosted; the runner worker stays on your PC. Every route authenticated. Local `fact dev` keeps working unchanged. Stretch, not required: CI deploys `main`, and upgrades that wait for or drain active runs.
-- M5.2: Multi tenancy, organizations, projects, teams, etc.
+The order below is the order we build them in (reorganized 29 Nov 2026: the planner and serverless runners come before organizations).
+
+- M5 Cloud (planned 27 Nov 2026, `docs/spec/19-cloud.md`): API, UI, control worker, database, Temporal and artifact store hosted; the runner stays on your PC. Every route authenticated. Local `fact dev` keeps working unchanged. CI deploys every version bump of `main` (#117). Epic #104.
 - M5.3 Run queue (planned 27 Nov 2026, `docs/spec/10-observability.md`, Run queue): concurrency counts compute; a run releases its slot and tears its workspace down before every long wait (not CI), and asks for a slot again when it ends; `start_next` grants those first under each runner pool's `max_concurrent_runs`. Epic #118.
   - Later: a limit on waiting runs, so open PRs and gates do not outgrow the people reviewing them.
-- M6: Planner: the planning phase as a workflow, and the MCP server for planning from Claude. Until then, Claude Code in this repository is the planner. Also how do ideas in the backlog become planned and how does the planner work with the humans to get that done?
-- M7: Using some sort of serverless compute for runners. Docker runner, even for local development, ideally.
-- M8: Landing page, self-updatding. Brand book & voice. Taking its own screenshots and animations. Stretch: generated logos on a schedule (#72). 
-- M9: Billing for third party users, Also billing for my clients when i run projects on their behalf inside of sofact
-- M10: `@fact` comment trigger, multi-repo change sets.
-- M11: Hardening: Codex harness, budgets that pause runs.
+- M5.4 Hands-off upgrades (planned 29 Nov 2026, `docs/spec/19-cloud.md`, Upgrades): workers and runners follow the API's version; on upgrade, active runs finish on their version within a drain limit and waiting runs restart on the new one; an old version goes once drained. Cloud only: local `fact dev --follow` stays as built. Epic #242.
+- M6 Planner: the planning phase as a workflow, and the MCP server for planning from Claude. Until then, Claude Code in this repository is the planner. Also how do ideas in the backlog become planned and how does the planner work with the humans to get that done?
+- M7 Serverless compute for runners (`## Distributed runs` below). Docker runner, even for local development, ideally.
+- M8 Organizations: multi tenancy, organizations, projects, teams; the organization config repository and harness accounts (`## Organizations` below). Was M5.2 until 29 Nov 2026.
+- M9 Landing page, self-updating. Brand book & voice. Taking its own screenshots and animations. Stretch: generated logos on a schedule (#72).
+- M10 Billing for third party users, also billing for my clients when I run projects on their behalf inside of sofact.
+- M11 `@fact` comment trigger, multi-repo change sets.
+- M12 Hardening: Codex harness, budgets that pause runs.
 - Linear task source: in the spec, not yet scheduled.
 - v0.1: a second runner pool.
 - v0.2: scoring and benchmarks: LLM-judge scorers on every run, and a set of past issues replayed against a new version of fact (prompts, workflows, models) to show whether it is better before it is adopted.
@@ -168,7 +171,7 @@ A worker started from inside a Claude Code session (a person or an agent running
 
 `gh` (seen 28 Nov 2026) offers `gh event listen --resource <PR url> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1`: it waits for the next event on a resource and prints it as one JSON line, with no public endpoint. Event subscriptions are in preview and may not be enabled for every account. If it fits, local `fact dev` could wake waiting runs (reviews, PR state, maybe CI and issue events) and the task mirror on events instead of polling, the same way webhooks do once hosted (#114). To find out before relying on it: which resources and event types exist (issues, labels, sub-issues, comments, check suites), whether it works with a GitHub App installation token or only a user login, whether there is an API behind it rather than the CLI, and what it costs in rate limit. Events carry no details, so fact would still read GitHub after each one.
 
-## Organizations: config repository and harness accounts (M5.2)
+## Organizations: config repository and harness accounts (M8)
 
 Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, Harness accounts):
 - An organization's pools, harness accounts and defaults as files in its config repository (the project's home when there is one project in one repository), loaded and versioned like `.fact/`; pools leave the factory settings.

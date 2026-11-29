@@ -28,6 +28,17 @@
         "title": "ArtifactSize",
         "type": "object"
       },
+      "AuthClass": {
+        "enum": [
+          "user",
+          "runner",
+          "service",
+          "webhook",
+          "public"
+        ],
+        "title": "AuthClass",
+        "type": "string"
+      },
       "BuildInsight": {
         "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.",
         "properties": {
@@ -3350,6 +3361,18 @@
         "title": "SearchTask",
         "type": "object"
       },
+      "SessionOut": {
+        "properties": {
+          "auth_class": {
+            "$ref": "#/components/schemas/AuthClass"
+          }
+        },
+        "required": [
+          "auth_class"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
       "SignInCodeOut": {
         "properties": {
           "code": {
@@ -5250,6 +5273,44 @@
           }
         },
         "summary": "Create Sign In Code"
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout"
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "read_session_api_v1_auth_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Session"
+      },
+      "post": {
+        "operationId": "create_session_api_v1_auth_session_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Session"
       }
     },
     "/api/v1/github/repositories": {
