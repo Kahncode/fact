@@ -2,7 +2,7 @@
 `Standard` asks on the issue: a blocked agent's question is posted there, and maintainers' mentions of the App answer it.
 
 Each `wait_for_answer` that returns new comments starts one `answer` session: `continue` resumes the blocked session,
-`ask` posts its reply and waits again, `stop` ends the run; `fact gate` answers too, and wins.
+`ask` posts its reply and waits again, `stop` ends the run; the inbox answers too, and wins.
 """
 
 from datetime import UTC, datetime

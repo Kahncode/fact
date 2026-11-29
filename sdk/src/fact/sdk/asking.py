@@ -7,7 +7,7 @@ gate is open, `wait_for_answer` polls the issue (every 60 s, heartbeating) for m
 since the question; each time new ones arrive, an `answer` session (`converse`, prompt `answer`) reads the question and
 every such comment since and decides: `continue` answers the gate (approve, `fact:needs-human` removed) and the blocked
 session is resumed with its `instructions` and the thread; `ask` posts its `reply` and waits again; `stop` answers the
-gate (reject), and the step stays `needs_human`. `fact gate approve|reject` answers the gate too, and wins: the wait is
+gate (reject), and the step stays `needs_human`. Approving or rejecting it in fact's inbox answers the gate too, and wins: the wait is
 cancelled and no `answer` session starts after it; its note is the instructions. A file task (no issue), or an issue
 fact cannot watch (no App, a permanent GitHub error, the wait's 30 days spent), waits on `answer_gate` only.
 
@@ -89,9 +89,8 @@ class AskSteps(Component):
         """Ask `question` on the task (stage `stage_id` asked it) and wait for the answer."""
         issue = _issue(self.run.input.task.key)
         slug = await self._app_slug() if issue else None
-        how = f"Answer by mentioning @{slug} in a comment here, or" if slug else "Answer"
-        command = f"`fact gate {self.run.input.run_id} approve|reject`"
-        need = f"the {stage_id} session asks:\n\n{_quote(question)}\n\n{how} with {command}"
+        how = f"Answer by mentioning @{slug} in a comment here, or approve or reject" if slug else "Approve or reject"
+        need = f"the {stage_id} session asks:\n\n{_quote(question)}\n\n{how} it in fact's inbox."
         details = {"summary": f"{stage_id} asks: {question}", "question": question, "stage": stage_id}
         gate, step_id = await self.run.human.open_gate(QUESTION_KIND, details, need)
         thread: list[Comment] = []
@@ -148,12 +147,12 @@ class AskSteps(Component):
             return None
         try:
             return comments.result()
-        except ActivityError as exc:  # no App, a permanent GitHub error, or 30 days: only `fact gate` answers now
+        except ActivityError as exc:  # no App, a permanent GitHub error, or 30 days: only the inbox answers now
             workflow.logger.warning("watching the issue failed, waiting on the gate only: %s", exc.cause or exc)
             return None
 
     async def _app_slug(self) -> str | None:
-        """Return the App's slug, to mention; None when it cannot be read (then only `fact gate` answers)."""
+        """Return the App's slug, to mention; None when it cannot be read (then only the inbox answers)."""
         try:
             return await self.run.activity(APP_SLUG, AppSlugInput(run_id=self.run.input.run_id), str)
         except ActivityError as exc:

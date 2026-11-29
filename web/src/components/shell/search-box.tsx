@@ -1,21 +1,13 @@
 import { useEffect, useRef } from "react";
 
-function isTyping(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
-}
+import { isShortcut } from "@/lib/keys";
 
 /** The header's search box; `/` focuses it from anywhere. Results come with the search issue. */
 export function SearchBox() {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      if (isTyping(event.target)) {
+      if (event.key !== "/" || !isShortcut(event)) {
         return;
       }
       event.preventDefault();

@@ -1,12 +1,13 @@
-"""`fact inbox`: a run waiting at a gate shows up there once, end to end through the real activities and the API."""
+"""A run waiting at a gate shows up once in the inbox, end to end through the real activities and the API."""
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
+from http import HTTPStatus
 from pathlib import Path
 
 import httpx
 import pytest
-from api_bridge import TemporalStub, fact, serve_api
+from api_bridge import TemporalStub, serve_api
 from fact.core.activity_contract import CONTROL_QUEUE
 from fact.core.enums import RunOutcome
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -67,7 +68,7 @@ async def _until_waiting(client: httpx.AsyncClient, run_id: str) -> None:
             await asyncio.sleep(POLL_S)
 
 
-async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) -> None:
+async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered(api: FastAPI) -> None:
     async with (
         await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as env,
         httpx.AsyncClient(transport=httpx.ASGITransport(app=api), base_url=BASE) as client,
@@ -95,14 +96,14 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) 
             handle = await env.client.start_workflow(Gated.run, run_input, id=WF_ID, task_queue=QUEUE)
             await _until_waiting(client, run_id)
 
-            inbox = await fact("inbox")
-            assert inbox.exit_code == 0, inbox.output
-            assert inbox.output.count("gate_waiting") == 1
-            assert "task:M9-02 waits for you at gate needs_human-1 (needs_human)" in inbox.output
-            assert "http://ui.test/run" in inbox.output
+            (waiting,) = (await client.get("/api/v1/notifications")).json()  # the inbox
+            assert waiting["kind"] == "gate_waiting"
+            assert waiting["title"] == "task:M9-02 waits for you at gate needs_human-1 (needs_human)"
+            assert waiting["link"] == "http://ui.test/run"
 
-            answered = await fact("gate", WF_ID, "reject")
-            assert answered.exit_code == 0, answered.output
+            answer = {"decision": "reject", "note": ""}
+            answered = await client.post(f"/api/v1/runs/{run_id}/gates/needs_human-1", json=answer)
+            assert answered.status_code == HTTPStatus.OK, answered.text
             result = await handle.result(rpc_timeout=None)
         assert result.outcome == RunOutcome.NEEDS_HUMAN
 
@@ -111,10 +112,3 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) 
         assert (held["kind"], held["dedupe_key"]) == ("task_held", f"{run_id}:held")  # needs_human holds the task
         (notification,) = (await client.get("/api/v1/notifications", params={"resolved": "true"})).json()
         assert notification["dedupe_key"] == f"{run_id}:gate:needs_human-1"  # answered: resolved
-        for n in (ended, held, notification):
-            read = await fact("inbox", "read", str(n["id"]))
-            assert read.exit_code == 0, read.output
-        assert (await fact("inbox")).output.strip() == "No unread notifications."
-        everything = (await fact("inbox", "--all")).output
-        assert everything.count("gate_waiting") == 1
-        assert " read " in everything
