@@ -40,7 +40,7 @@ test("the workflow view draws its stages with their numbers and the versions tha
   await page.getByRole("button", { name: "Workflow standard" }).click();
 
   await expect(page).toHaveURL(/[?&]workflow=standard/);
-  await expect(page.getByRole("img", { name: /^Implement, .*3 attempts/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Implement, .*3 attempts/ })).toBeVisible();
   const versions = page.getByRole("table", { name: "Versions" });
   await expect(versions).toContainText("0.5.2"); // the loop run's
   await expect(versions).toContainText("Not recorded");
