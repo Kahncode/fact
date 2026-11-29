@@ -8,7 +8,7 @@ The FastAPI app (`python -m fact.api`, `fact.api.app.create_app`): it migrates t
 
 ## Scheduler: `start_next`
 
-Nothing ticks. `start_next(state, pool)` (`fact.api.scheduler`) starts a pool's next task from the task mirror when something happens that may free a slot or ready a task. A pool is a project's runner pool, capped by its `runner_pool.max_concurrent_runs` (`.fact/project.yaml`, read from the API's checkout).
+Nothing ticks. `start_next(state, pool)` (`fact.api.scheduler`) starts a pool's next task from the task mirror when something happens that may free a slot or ready a task. A pool is a project's runner pool, capped by its `runner_pool.max_concurrent_runs` (`.fact/project.yaml`, read from the project's checkout, else its home on GitHub).
 
 One call:
 

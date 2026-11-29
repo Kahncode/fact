@@ -11,11 +11,12 @@ from fact.api.sync import relations
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport, sync_pass
-from fact.core.models import MirroredTask, TaskCursor
+from fact.core.models import MirroredTask, Project, TaskCursor
 from fact.core.settings import CONFIG_VAR, Settings, TaskSyncSettings, reset_settings
 from fastapi import FastAPI
-from issues_env import write_issues_config
+from issues_env import PROJECT, PROJECT_YAML, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from sqlalchemy import update
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
 LISTING = "/repos/acme/app/issues"
@@ -55,6 +56,27 @@ async def _sync(
 async def _rows(app: FastAPI) -> dict[str, MirroredTask]:
     async with app.state.sessions() as session:
         return await load(session)
+
+
+class HomeGitHub(MirrorGitHub):
+    """Also serves the home's `.fact/project.yaml`, as GitHub does for a project registered without a checkout."""
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/repos/acme/app/contents/.fact/project.yaml":
+            return httpx.Response(200, text=PROJECT_YAML)
+        return super().handle(request)
+
+
+async def test_a_project_without_a_checkout_syncs_its_task_repository_from_its_home(app: FastAPI) -> None:
+    github = HomeGitHub()
+    github.add(1, READY)
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
+        await session.commit()
+
+    await _sync(app, github)
+
+    assert set(await _rows(app)) == {key(1)}
 
 
 async def test_an_unchanged_repository_costs_one_304(app: FastAPI, github: MirrorGitHub) -> None:

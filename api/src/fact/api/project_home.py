@@ -6,6 +6,8 @@ parses. `GET /api/v1/projects/{name}` reads the project-wide settings the same w
 checkout, and `GET /api/v1/projects/{name}/workflows` its `.fact/workflows/*.yaml`.
 """
 
+import asyncio
+
 import httpx
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
@@ -73,13 +75,13 @@ async def read_home_config(settings: Settings, home: str, app: GitHubApp | None 
         raise HomeConfigError(msg) from exc
 
 
-async def project_settings(settings: Settings, ref: ProjectRef) -> ProjectConfig:
-    """Read the project-wide settings: from its local checkout when it has one (as every reader does), else GitHub."""
+async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> ProjectConfig:
+    """Read the project-wide settings: from its local checkout when it has one, else its home's default branch."""
     path = project_path(ref)
     if path is None:
-        return await read_home_config(settings, ref.home)
+        return await read_home_config(settings, ref.home, app)
     try:
-        return load_project_config(path)
+        return await asyncio.to_thread(load_project_config, path)
     except ConfigError as exc:
         raise HomeError(str(exc)) from exc
 

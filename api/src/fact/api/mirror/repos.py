@@ -1,11 +1,11 @@
 """Which repositories the mirror syncs: each `github` project's task repository, and the `files` projects."""
 
-import asyncio
 from dataclasses import dataclass, field
 
+from fact.api.project_home import HomeError, project_settings
+from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.project_config import ConfigError, load_project_config
-from fact.core.settings import ProjectRef, project_path
+from fact.core.settings import ProjectRef, Settings
 
 log = get_logger(__name__)
 
@@ -21,15 +21,17 @@ class SyncedRepos:
         return found[1] if found else None
 
 
-def _read(refs: list[ProjectRef]) -> SyncedRepos:
+async def synced_repos(settings: Settings, refs: list[ProjectRef], app: GitHubApp | None = None) -> SyncedRepos:
+    """
+    Read each registered project's `.fact/project.yaml` (its checkout, else its home on GitHub).
+
+    A project whose config cannot be read or is invalid syncs nothing this time.
+    """
     synced = SyncedRepos()
     for ref in refs:
-        path = project_path(ref)
-        if path is None:
-            continue
         try:
-            source = load_project_config(path).task_source
-        except ConfigError as exc:
+            source = (await project_settings(settings, ref, app)).task_source
+        except HomeError as exc:
             log.warning("task_sync_project_skipped", project=ref.name, error=str(exc))
             continue
         if source.kind == "files":
@@ -37,8 +39,3 @@ def _read(refs: list[ProjectRef]) -> SyncedRepos:
         elif source.repo is not None:
             synced.github.setdefault(source.repo.lower(), (source.repo, ref.name))
     return synced
-
-
-async def synced_repos(refs: list[ProjectRef]) -> SyncedRepos:
-    """Read each registered project's `.fact/project.yaml`; a project without a checkout or a valid config syncs nothing."""
-    return await asyncio.to_thread(_read, refs)

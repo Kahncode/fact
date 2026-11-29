@@ -3,7 +3,7 @@ What `start_next` may start, read from the task mirror alone: no task source, no
 
 A pool's tasks are its project's ready rows (an open file task, or an open issue labelled `fact:ready`), each with why it
 waits, if it does: PAUSED (its project is paused, `projects.paused`), INCOMPATIBLE (the project's `fact` range excludes
-this version, from the API's checkout or the newest worker generation's record), NEEDS_HUMAN (the label), PARENT (an
+this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's record), NEEDS_HUMAN (the label), PARENT (an
 ancestor not ready), DEPENDENCY (the stored `waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
 with a run in progress (or, for a file task, one that ended any way but `failed`) and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`).
@@ -13,19 +13,20 @@ effective priority, depth, id). The mirror may be stale: `start_next` re-reads e
 """
 
 import asyncio
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
+from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import paused_projects, registered
 from fact.api.run_counts import active_by_project, run_histories
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
-from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS, ConfigError, incompatible, load_project_config
+from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS, incompatible
 from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, run_history_hold, start_order
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import is_issue, parse_key
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,22 +45,15 @@ class Pool:
     paused: bool = False  # its project is paused: the scheduler starts none of its tasks
 
 
-def _read_pool(settings: Settings, ref: ProjectRef) -> Pool:
-    path = project_path(ref)
-    if path is None:
-        return Pool(ref.name)
-    try:
-        config = load_project_config(path)
-    except ConfigError as exc:
-        log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))
-        return Pool(ref.name)
-    refused = incompatible(config) or refused_incompatible(settings.data_dir, ref.name)
-    return Pool(ref.name, config.runner_pool.max_concurrent_runs, refused)
-
-
 async def read_pool(settings: Settings, ref: ProjectRef, *, paused: bool = False) -> Pool:
-    """Read the project's pool from its `.fact/project.yaml` (the default cap without a checkout or a valid config)."""
-    return replace(await asyncio.to_thread(_read_pool, settings, ref), paused=paused)
+    """Read the project's pool from its `.fact/project.yaml` (the default cap when it cannot be read or is invalid)."""
+    try:
+        config = await project_settings(settings, ref)
+    except HomeError as exc:
+        log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))
+        return Pool(ref.name, paused=paused)
+    refused = incompatible(config) or refused_incompatible(settings.data_dir, ref.name)
+    return Pool(ref.name, config.runner_pool.max_concurrent_runs, refused, paused)
 
 
 def _hold(row: MirroredTask, rows: Rows, pool: Pool) -> tuple[Hold | None, str | None]:

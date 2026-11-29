@@ -88,7 +88,7 @@ async def sync_pass(
 ) -> SyncReport:
     """Run one pass within `deadline`; without `app`, only the `files` sources."""
     report = SyncReport()
-    synced = await synced_repos(await registry(sessions))
+    synced = await synced_repos(settings, await registry(sessions), app)
     max_age = timedelta(seconds=settings.task_sync.relations_max_age_seconds)
     async with sessions() as session:
         for ref in synced.files:

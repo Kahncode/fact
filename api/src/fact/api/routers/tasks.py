@@ -93,7 +93,7 @@ async def refresh_mirror(
     A GitHub failure raises a 502 `HTTPException`.
     """
     settings = request.app.state.settings
-    app, synced = github_app.shared_app(settings), await synced_repos(await registered(session))
+    app, synced = github_app.shared_app(settings), await synced_repos(settings, await registered(session))
     before = await mirror_store.find(session, key)
     seen, project = _seen(before), before.project if before else None
     task = None
