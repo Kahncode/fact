@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
@@ -8,6 +9,7 @@ import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
 import { EarlierRuns, HandoffNote } from "@/components/run/run-history";
 import { RunSummary } from "@/components/run/run-summary";
+import { StepLayout } from "@/components/run/step-layout";
 import { StepPanel } from "@/components/run/step-panel";
 import { StepsTable } from "@/components/run/steps-table";
 import { PAGE_CLASSES } from "@/lib/page";
@@ -19,7 +21,28 @@ type Run = Schemas["RunDetail"];
 
 // The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
 // and outputs first, then the actions, the graph and the steps table, the details, and lower the folded
-// classification. The selected step attempt is in the URL (`?step=<id>`), so a link opens its side panel.
+// classification. The selected step attempt is in the URL (`?step=<id>`), so a link opens its panel; with a step open
+// the page splits across the whole window (`StepLayout`). Closing it (its button, Escape, or a click on its node or
+// row again) brings the page back to its usual width.
+
+const FIELDS = "input, textarea, select, [contenteditable=true]";
+
+/** Escape closes the open step, unless it is meant for a field or a widget that handled it. */
+function useEscapeCloses(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (target instanceof Element && target.closest(FIELDS)) return;
+      close();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+}
 
 /** The graph, the steps table and the run's details: the run page's main column. */
 function MainColumn({
@@ -75,27 +98,31 @@ function RunBody({
   const select = (chosen: Schemas["StepOut"]) => {
     onStepChange(chosen.id);
   };
+  const close = () => {
+    onStepChange(undefined);
+  };
+  // the graph's node and the table's row open a step, and close it when it is the open one
+  const toggle = (chosen: Schemas["StepOut"]) => {
+    onStepChange(chosen.id === selected?.id ? undefined : chosen.id);
+  };
+  useEscapeCloses(selected !== undefined, close);
   return (
-    <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
-      <RunHeader run={run} live={live.data} project={project} now={now} />
-      <RunActions run={run} />
-      <QueuedInstructions instructions={live.data?.instructions ?? []} />
-      {/* The graph fills the width; an opened step's panel sits beside it from 1280 px. */}
-      <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-        <MainColumn run={run} project={project} now={now} selected={selected} onSelect={select} />
-        {selected && (
-          <StepPanel
-            run={run}
-            step={selected}
-            now={now}
-            onSelect={select}
-            onClose={() => {
-              onStepChange(undefined);
-            }}
-          />
-        )}
-      </div>
-    </main>
+    <StepLayout
+      className="flex flex-col gap-6 py-6 sm:py-8"
+      main={
+        <>
+          <RunHeader run={run} live={live.data} project={project} now={now} />
+          <RunActions run={run} />
+          <QueuedInstructions instructions={live.data?.instructions ?? []} />
+          <MainColumn run={run} project={project} now={now} selected={selected} onSelect={toggle} />
+        </>
+      }
+      panel={
+        selected && (
+          <StepPanel run={run} step={selected} now={now} onSelect={select} onClose={close} />
+        )
+      }
+    />
   );
 }
 

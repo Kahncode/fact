@@ -128,7 +128,7 @@ export function LogView({
   const at = Math.min(current, matches.length - 1);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <OutputToolbar
         state={output.state}
         follow={follow}
@@ -159,7 +159,7 @@ export function LogView({
           follow={follow && output.state !== "ended"}
           onFollowChange={setFollow}
           scrollTo={matches[at]}
-          className="h-[60vh] rounded-md border bg-paper-sunken/60"
+          className="min-h-64 flex-1 rounded-md border bg-paper-sunken/60"
           row={(index) => (
             <LogLine
               number={index + 1}

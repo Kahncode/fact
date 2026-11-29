@@ -201,3 +201,25 @@ test("a graph node opens the side panel at its stage's latest attempt", async ()
     "true",
   );
 });
+
+test("the open step closes on Escape and on a click on its row again", async () => {
+  serve();
+  renderWithRouter(<Harness />);
+
+  const steps = await screen.findByRole("table", { name: "Steps" });
+  const row = () => within(steps).getAllByRole("row")[1];
+  const open = () => {
+    const first = row();
+    if (!first) throw new Error("no step row");
+    fireEvent.click(within(first).getByText("Passed"));
+  };
+  open();
+  expect(screen.getByRole("complementary", { name: "Step Implement" })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("complementary", { name: "Step Implement" })).toBeNull();
+
+  open();
+  expect(screen.getByRole("complementary", { name: "Step Implement" })).toBeInTheDocument();
+  open(); // the open row again
+  expect(screen.queryByRole("complementary", { name: "Step Implement" })).toBeNull();
+});

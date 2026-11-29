@@ -14,8 +14,9 @@ import { buildTranscript, parseMessage, type Agent, type Item } from "@/lib/tran
 import { cn } from "@/lib/utils";
 
 // An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output). A subagent is one line in its
-// parent's transcript; opening it shows its own transcript in a pane beside its parent's, with a breadcrumb back
-// up, so which agent started which stays visible at any depth.
+// parent's transcript; opening it shows its own transcript in a pane beside its parent's when the step panel is wide
+// enough (56rem, a container query), else in its parent's place, with a breadcrumb back up, so which agent started
+// which stays visible at any depth.
 
 const ROW_PX = 40;
 
@@ -85,7 +86,7 @@ function Pane({
       estimate={ROW_PX}
       follow={follow}
       onFollowChange={onFollowChange}
-      className="h-[60vh] rounded-md border bg-paper-raised px-3"
+      className="min-h-64 flex-1 rounded-md border bg-paper-raised px-3"
       row={row}
     />
   );
@@ -140,8 +141,13 @@ function Panes({
   const parent = chain[chain.length - (child ? 2 : 1)];
   if (!parent) return null;
   return (
-    <div className={cn("grid gap-3", child && "lg:grid-cols-2")}>
-      <div className={cn(child && "hidden lg:block")}>
+    <div
+      className={cn(
+        "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3",
+        child && "@4xl:grid-cols-2",
+      )}
+    >
+      <div className={cn("flex min-h-0 flex-col", child && "hidden @4xl:flex")}>
         <Pane
           agent={parent}
           opened={child?.id}
@@ -152,7 +158,7 @@ function Panes({
         />
       </div>
       {child && (
-        <section aria-label={`Subagent ${child.name}`} className="flex flex-col gap-2">
+        <section aria-label={`Subagent ${child.name}`} className="flex min-h-0 flex-col gap-2">
           <Breadcrumb
             chain={chain}
             onPick={(depth) => {
@@ -191,13 +197,10 @@ export function TranscriptView({
   stepId,
   live,
   download,
-  onPaneChange,
 }: {
   stepId: string;
   live: boolean;
   download: string;
-  /** Whether a subagent's pane is open, for the panel to make room for it. */
-  onPaneChange?: (open: boolean) => void;
 }) {
   const output = useOutputStream(stepId, "transcript", parseMessage);
   const root = useMemo(
@@ -217,7 +220,7 @@ export function TranscriptView({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <OutputToolbar
         state={output.state}
         follow={follow}
@@ -231,7 +234,6 @@ export function TranscriptView({
           shared={shared}
           onPath={(next) => {
             setPath(next);
-            onPaneChange?.(next.length > 0);
           }}
         />
       )}
