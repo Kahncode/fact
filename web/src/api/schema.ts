@@ -1079,10 +1079,19 @@ export interface components {
         /**
          * BuildInsight
          * @description One build (`worker_version`) that ran the workflow; None for runs that recorded none.
+         *
+         *     Its versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the
+         *     home's `.fact/` tree hash) and the home commit, which can differ between runs of one build.
          */
         BuildInsight: {
+            /** Config Version */
+            config_version?: string | null;
+            /** Fact Version */
+            fact_version?: string | null;
             /** Finished */
             finished: number;
+            /** Home Sha */
+            home_sha?: string | null;
             /** Runs */
             runs: number;
             /** Succeeded */
