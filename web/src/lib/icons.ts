@@ -14,12 +14,11 @@ import {
   Info,
   ListOrdered,
   MessageSquareDot,
-  MessageSquareMore,
+  MessageSquareWarning,
   Pause,
   Pencil,
   Search,
   Settings,
-  Sparkles,
   ShieldCheck,
   SquareCheck,
   Terminal,
@@ -42,7 +41,7 @@ export const Icons = {
   queue: ListOrdered,
   cost: Coins,
   time: Timer,
-  gate: MessageSquareMore, // needs you: a message, like the inbox
+  gate: MessageSquareWarning, // needs you: a message asking for action; the inbox (and header) holds them
   pr: GitPullRequestArrow,
   merged: GitMerge,
   prClosed: GitPullRequestClosed,
@@ -54,7 +53,7 @@ export const Icons = {
   passed: CircleCheck,
   external: ExternalLink,
   edit: Pencil,
-  ai: Sparkles,
+  ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
   info: Info,
   search: Search,
 } as const satisfies Record<string, LucideIcon>;
