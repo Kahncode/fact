@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# `~0.4` too: a run's fact_check runs fact `main`, still 0.4, on this file until this config lands there.
-fact: "~0.4 || ~0.5"
+# Fact 0.6 moved the runner pool's own fields to the factory settings (`runner_pool` names a pool), so no earlier one.
+fact: "~0.6"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -21,11 +21,10 @@ classify:
   review_spec_ambiguous: false
 auto_merge: true
 merge_method: squash
-# Where runs execute, and how many at once (queued, running or waiting for CI or review): the only concurrency cap.
-runner_pool:
-  kind: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
-  max_concurrent_runs: 3
-  default_sandbox: python # .fact/sandboxes/python/Dockerfile
+# The runner pool runs execute on, a pool of the factory settings (`pools` in fact.yaml): its kind, limits and
+# max_concurrent_runs are the pool's, shared with every project naming it.
+runner_pool: docker
+default_sandbox: python # .fact/sandboxes/python/Dockerfile, for a workflow naming no sandbox
 # Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
 # built-in `defaults` (claude-code, sonnet), left unset so fact `main`'s check, which runs on this file, accepts it.
 # Step limits (timeout_minutes, max_turns, permission_mode per step kind) keep the SDK's defaults

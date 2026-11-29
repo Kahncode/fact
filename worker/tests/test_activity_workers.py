@@ -1,5 +1,7 @@
 """Every registered activity has a spec, and runs on the queue of its zone: workspace steps on the handle's queue."""
 
+from pathlib import Path
+
 import httpx
 import pytest
 from fact.core.activity_contract import (
@@ -10,10 +12,13 @@ from fact.core.activity_contract import (
     UnknownActivityError,
     spec_for,
 )
+from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
+from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
+from fact.worker.loader import ProjectWorkflows
 from fact.worker.runners import LocalRunner
-from fact.worker.version_workers import factory_activities
+from fact.worker.version_workers import factory_activities, project_runner
 from standard_env import RUNNER_QUEUE
 from standard_harness import FakeActivities, run_standard
 from temporalio import activity
@@ -43,5 +48,13 @@ async def test_workspace_steps_run_on_the_queue_the_handle_names() -> None:
     assert {AGENT_STEP, SHELL_STEP} <= ran
     expected = {
         name: RUNNER_QUEUE if spec_for(name).zone == "workspace" else CONTROL_QUEUE for name in ran
-    }  # the fake handle names `RUNNER_QUEUE`, not the runner's default `sandbox`
+    }  # the fake handle names `RUNNER_QUEUE`
     assert {(name, queue) for name, queue in fakes.queues} == set(expected.items())
+
+
+@pytest.mark.parametrize("kind", ["local", "docker"])
+def test_a_versions_workspace_activities_go_to_its_pools_queue(settings: Settings, kind: str) -> None:
+    """The version's runner names `runner-<pool>` in its handles; its workspace worker polls its `task_queue`."""
+    pool = RunnerPoolSettings(name="p", kind=kind)  # type: ignore[arg-type]
+    project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
+    assert project_runner(settings, project, LocalRunner(settings), None).task_queue == "runner-p"

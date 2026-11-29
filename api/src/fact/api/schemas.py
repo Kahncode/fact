@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from fact.core.scheduler import PoolLoad
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -40,3 +41,4 @@ class ProjectDetail(ProjectOut):
 
     settings: dict[str, Any] | None = None  # None when they cannot be read: `settings_error` says why
     settings_error: str | None = None
+    pool: PoolLoad | None = None  # the runner pool `settings.runner_pool` names; None when the factory has none by it

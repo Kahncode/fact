@@ -7,16 +7,16 @@ from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from httpx import AsyncClient
 from task_repo import PROJECT, PROJECT_YAML, git, task_file, write
 
+BETA = "beta"
 
-def write_config(tmp_path: Path, checkout: Path, *, project_cap: int = 3) -> Path:
+
+def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int = 3, beta: Path | None = None) -> Path:
     """
     `acme` on origin/main: M1-02 (depth 1), M1-03 (waits on M1-02), M2-01 and M2-02 (depth 0); `broken` is skipped.
 
-    `remote` has no checkout: its task source cannot be read without GitHub, so it offers nothing. `acme`'s cap is
-    its runner pool's `max_concurrent_runs` in `.fact/project.yaml` (read from the working tree, like its config).
+    `remote` has no checkout: its task source cannot be read without GitHub, so it offers nothing. Every project is on
+    runner pool `local`, whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), so is it.
     """
-    pool = PROJECT_YAML.replace("max_concurrent_runs: 1", f"max_concurrent_runs: {project_cap}")
-    write(checkout, {".fact/project.yaml": pool})
     write(checkout, {"tasks/M2/01-next.md": task_file("M2-01", []), "tasks/M2/02-later.md": task_file("M2-02", [])})
     git(checkout, "add", "tasks/M2")  # M1-04 stays in the working tree only
     git(checkout, "commit", "-m", "more tasks")
@@ -24,13 +24,27 @@ def write_config(tmp_path: Path, checkout: Path, *, project_cap: int = 3) -> Pat
     broken = tmp_path / "broken"  # a valid config, but not a git checkout: skipped, not fatal
     write(broken, {".fact/project.yaml": PROJECT_YAML})
     config = tmp_path / "fact.yaml"
+    listed = f"  - name: {BETA}\n    home: acme/beta\n    path: {beta.as_posix()}\n" if beta else ""
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
+        f"pools:\n  - name: local\n    max_concurrent_runs: {pool_cap}\n"
         f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
-        f"  - name: remote\n    home: acme/remote\n  - name: broken\n    home: acme/b\n    path: {broken.as_posix()}\n",
+        f"  - name: remote\n    home: acme/remote\n  - name: broken\n    home: acme/b\n    path: {broken.as_posix()}\n"
+        + listed,
         encoding="utf-8",
     )
     return config
+
+
+def beta_tasks(checkout: Path) -> Path:
+    """Make a copy of the acme checkout project `beta`'s: on origin/main, its own ready tasks M5-01 and M5-02."""
+    git(checkout, "rm", "-r", "--quiet", "tasks")
+    (checkout / "tasks" / "M1" / "04-local.md").unlink()  # the working-tree-only task
+    write(checkout, {"tasks/M5/01-a.md": task_file("M5-01", []), "tasks/M5/02-b.md": task_file("M5-02", [])})
+    git(checkout, "add", "tasks")
+    git(checkout, "commit", "-m", "beta tasks")
+    git(checkout, "push", "origin", "main")
+    return checkout
 
 
 async def add_run(client: AsyncClient, n: int, task_key: str, trigger: str = "manual", **update: str) -> None:

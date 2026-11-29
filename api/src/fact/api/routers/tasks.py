@@ -4,7 +4,7 @@ The task mirror over HTTP: `POST /tasks/{key}/hydrate` re-reads a task from its 
 The worker calls it after each write-back (`report_status`), so what fact wrote is in the mirror when the activity
 returns; the worker never touches the database. `key` is a `gh:` key, its `#` sent as `%23`. A hydrate that changed what
 the scheduler reads of a task (its state, labels, what it waits on, its priority) fills its project's pool after the
-response (`start_ready`): a merged run frees its dependents at once.
+response (`start_project_pool`): a merged run frees its dependents at once.
 """
 
 from datetime import datetime
@@ -16,7 +16,7 @@ from fact.api.mirror import store as mirror_store
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
-from fact.api.scheduler import start_ready
+from fact.api.scheduler import start_project_pool
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.models import MirroredTask
@@ -111,5 +111,5 @@ async def refresh_mirror(
     after = await mirror_store.find(session, key)
     project = project or (after.project if after else None)
     if project is not None and _seen(after) != seen:
-        background.add_task(start_ready, request.app.state, project)
+        background.add_task(start_project_pool, request.app.state, project)
     return task

@@ -14,7 +14,7 @@ from httpx import AsyncClient
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.5"
+fact: "~0.6"
 repositories:
   - full_name: {HOME}
     role: backend

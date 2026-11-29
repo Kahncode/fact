@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.scheduler import Hold, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, run_history_hold
+from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, run_history_hold
 from fact.core.settings import ClaudeSettings
 from fact.core.tasks.files import FileTaskSource
 from fact.core.usage_gate import GateState, UsageCheck, full_reason, gate_windows
@@ -21,7 +21,8 @@ def _task(task_id: str, **extra: object) -> ReadyTask:
 
 
 def _ready(tasks: list[ReadyTask]) -> ReadyTasks:
-    return ReadyTasks(tasks=tasks, projects=[ProjectLoad(project="a", active=0, max_concurrent_runs=2)])
+    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=2, active=0)]
+    return ReadyTasks(tasks=tasks, projects=[ProjectLoad(project="a", pool="p", active=0)], pools=pools)
 
 
 def test_plan_gives_each_task_its_reason() -> None:
@@ -50,7 +51,7 @@ def test_usage_holds_only_what_the_caps_let_start() -> None:
     assert [(p.hold, p.detail) for p in planned] == [
         (Hold.USAGE, "five_hour 95%"),
         (Hold.USAGE, "five_hour 95%"),
-        (Hold.CAP, "project a max_concurrent_runs 2 reached"),
+        (Hold.CAP, "runner pool p max_concurrent_runs 2 reached"),
     ]
 
 

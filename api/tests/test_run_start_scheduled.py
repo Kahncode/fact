@@ -41,15 +41,18 @@ async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, cli
     assert runs[by_hand.json()["run_id"]] == ("manual", "person")
 
 
+FULL = "runner pool local max_concurrent_runs 1 reached"
+
+
 @pytest.mark.parametrize(
     ("busy", "reason"),
-    [([PROJECT], f"project {PROJECT} max_concurrent_runs 1 reached"), (["remote", "remote"], None)],
+    [([PROJECT], FULL), (["remote"], FULL), (["broken", "broken"], None)],  # remote shares acme's pool, broken does not
 )
 async def test_scheduled_start_refused_only_when_its_pool_is_full(
     app: FastAPI, client: AsyncClient, busy: list[str], reason: str | None
 ) -> None:
     app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
-    for n, project in enumerate(busy):  # active runs of other tasks: acme's own fill its pool, remote's do not
+    for n, project in enumerate(busy):  # active runs of other tasks
         body = {
             "workflow_id": f"busy-{n}",
             "project": project,

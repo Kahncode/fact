@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from docker_env import needs_docker
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fact.worker import sandboxes
 from fact.worker.generation import Refused, load_projects
 from fact.worker.loader import load_project
@@ -34,10 +34,11 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.5"
+fact: "~0.6"
 repositories: [{full_name: acme/home, role: app}]
 workflows: {default: boxed}
-runner_pool: {kind: docker, default_sandbox: base}
+runner_pool: docker
+default_sandbox: base
 """
 SCRATCH = "FROM scratch\nCOPY marker.txt /marker.txt\n"  # builds offline, without pulling a base image
 
@@ -73,6 +74,18 @@ def _sandbox_files(names: tuple[str, ...] = ("tiny", "base"), dockerfile: str = 
         files[f".fact/sandboxes/{name}/Dockerfile"] = dockerfile
         files[f".fact/sandboxes/{name}/marker.txt"] = f"{name}\n"
     return files
+
+
+@pytest.fixture
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    """Return the factory settings with the `docker` pool the project names."""
+    config = tmp_path / "fact.yaml"
+    pools = "pools: [{name: docker, kind: docker}]\n"
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n{pools}", encoding="utf-8")
+    monkeypatch.setenv(CONFIG_VAR, str(config))
+    reset_settings()
+    yield Settings()
+    reset_settings()
 
 
 @pytest.fixture
@@ -128,7 +141,7 @@ async def test_builds_each_sandbox_once(
     loaded = await load_project(project, "acme/home", lambda _: _url(home), settings.pinned_dir, "f" * 40)
     again = await load_project(project, "acme/home", lambda _: _url(home), settings.pinned_dir, "f" * 40)
 
-    assert built == ["base", "tiny"]  # `Plain` names none: the pool's default
+    assert built == ["base", "tiny"]  # `Plain` names none: the project's default
     assert again.sandbox_images == loaded.sandbox_images
     tiny = loaded.sandbox_images["tiny"]
     assert tiny == image_tag(project, "tiny", loaded.checkout / ".fact" / "sandboxes" / "tiny")

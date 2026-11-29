@@ -5,6 +5,8 @@ from typing import Any, Literal, Self
 
 import yaml
 from fact.core.experiments import ExperimentConfig
+from fact.core.pools import DEFAULT_POOL, POOL_NAME, RunnerPoolSettings
+from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.types import DEFAULT_ROUTE, Route
 from fact.core.version import VERSION, in_range, parse_range
@@ -13,12 +15,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 FACT_DIR = ".fact"
 PROJECT_FILE = "project.yaml"
 REPO_FILE = "repo.yaml"
-DEFAULT_MAX_CONCURRENT_RUNS = 2  # a runner pool's runs queued, running or waiting at once, unless configured
 
 Command = list[str]  # an argv list, never a shell string
 # a folder under `.fact/sandboxes/`, and a path component of its Docker image tag: Docker's own pattern for one
 SANDBOX_NAME = r"^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
-DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args", "default_sandbox"})
+MOVED_TO_POOL = (
+    "runner_pool names a runner pool of the factory settings (`runner_pool: <name>`): kind, max_concurrent_runs and "
+    "the docker limits are the pool's, under `pools` in fact.yaml, and default_sandbox is the project's own "
+    "top-level `default_sandbox`"
+)
 
 
 class ConfigError(ValueError):
@@ -68,37 +73,14 @@ class ClassifyConfig(_Model):
     review_spec_ambiguous: bool = True  # a change whose implementation found the spec ambiguous needs a person
 
 
-class RunnerPoolConfig(_Model):
-    """
-    Where the project's runs execute, and how many at once: its only concurrency cap.
-
-    `local` runs on this machine; `docker` runs each in its own container, with the resource limits, extra
-    `docker run` arguments and default sandbox (`.fact/sandboxes/<name>/`) below. Those fields mean nothing on
-    `local`, so setting one there is refused.
-    """
-
-    kind: Literal["local", "docker"] = "local"
-    max_concurrent_runs: int = Field(default=DEFAULT_MAX_CONCURRENT_RUNS, ge=1)  # queued, running or waiting
-    memory: str = Field(default="8g", pattern=r"^[0-9]+[bkmgBKMG]?$")  # `docker run --memory`
-    cpus: float = Field(default=4, gt=0)
-    pids: int = Field(default=4096, ge=1)  # `docker run --pids-limit`
-    run_args: list[str] = []  # after fact's own `docker run` arguments, before the workflow's
-    default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)  # for a workflow naming none
-
-    @model_validator(mode="after")
-    def _docker_fields_only_on_docker(self) -> Self:
-        if self.kind != "docker" and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
-            msg = f"{', '.join(misplaced)}: only for kind docker, not {self.kind}"
-            raise ValueError(msg)
-        return self
-
-
 class ProjectConfig(_Model):
     name: str
     fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
     task_source: TaskSourceConfig = TaskSourceConfig()
-    runner_pool: RunnerPoolConfig = RunnerPoolConfig()
+    runner_pool: str = Field(default=DEFAULT_POOL, pattern=POOL_NAME)  # a pool of the factory settings, by name
+    # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, on a `docker` pool
+    default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
     budget_usd_per_day: float | None = Field(default=None, ge=0)
     merge_policy: Literal["human"] = "human"
     require_plan_approval: bool = True
@@ -110,6 +92,14 @@ class ProjectConfig(_Model):
     defaults: Route = DEFAULT_ROUTE
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
+
+    @field_validator("runner_pool", mode="before")
+    @classmethod
+    def _pool_by_name(cls, value: object) -> object:
+        """Refuse a mapping, an old file: the pool's own fields moved to the factory settings."""
+        if isinstance(value, dict):
+            raise ValueError(MOVED_TO_POOL)  # noqa: TRY004 - pydantic reports a ValueError as a field error
+        return value
 
     @field_validator("defaults", mode="before")
     @classmethod
@@ -131,6 +121,19 @@ def incompatible(config: ProjectConfig, version: str = VERSION) -> str:
     return (
         f"project {config.name} declares fact {config.fact!r} in {FACT_DIR}/{PROJECT_FILE}, but this is fact {version}"
     )
+
+
+def project_pool(config: ProjectConfig, settings: Settings) -> RunnerPoolSettings:
+    """Return the runner pool the project names; `ConfigError` names it when the factory settings define none."""
+    pool = settings.pool(config.runner_pool)
+    if pool is None:
+        defined = ", ".join(p.name for p in settings.pools)
+        msg = (
+            f"project {config.name} names runner pool {config.runner_pool!r} in {FACT_DIR}/{PROJECT_FILE}, which the "
+            f"factory settings do not define (pools: {defined})"
+        )
+        raise ConfigError(msg)
+    return pool
 
 
 class RepoConfig(_Model):

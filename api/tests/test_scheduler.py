@@ -12,7 +12,6 @@ from fact.api.usage_gate import ROW_ID
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.models import UsageGateAnswer
-from fact.core.project_config import DEFAULT_MAX_CONCURRENT_RUNS
 from fact.core.scheduler import ReadyTasks
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.usage_gate import GateState, GateWindow, UsageCheck
@@ -54,11 +53,10 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
         ("M2-01", 0, None),
         ("M2-02", 0, None),
     ]
-    assert {p.project: (p.active, p.max_concurrent_runs) for p in got.projects} == {
-        PROJECT: (0, 3),
-        "remote": (0, DEFAULT_MAX_CONCURRENT_RUNS),  # no checkout: the default
-        "broken": (0, 1),  # its config is read, though it is no git checkout
-    }
+    # remote's config cannot be read without GitHub: the default pool, which every project here names
+    assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == [
+        ("local", 0, 3, ["acme", "broken", "remote"])
+    ]
 
 
 async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: AsyncClient) -> None:
@@ -72,6 +70,7 @@ async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: Asy
         ("M1-03", 0, "dependency"),
     ]
     assert next(p.active for p in got.projects if p.project == PROJECT) == 1
+    assert got.pools[0].active == 1
     await add_run(client, 4, "task:M2-02", **{**FAILED, "outcome": "needs_human"})  # a person restarts it
     assert "M2-02" not in [t.task_id for t in (await _ready(app)).tasks]
 
@@ -133,7 +132,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
     """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.5"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.6"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}

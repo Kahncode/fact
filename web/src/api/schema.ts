@@ -1478,6 +1478,22 @@ export interface components {
             hold?: components["schemas"]["Hold"] | null;
             task: components["schemas"]["ReadyTask"];
         };
+        /**
+         * PoolLoad
+         * @description A runner pool of the factory settings: its cap and the active runs of every project on it.
+         */
+        PoolLoad: {
+            /** Active */
+            active: number;
+            /** Kind */
+            kind: string;
+            /** Max Concurrent Runs */
+            max_concurrent_runs: number;
+            /** Pool */
+            pool: string;
+            /** Projects */
+            projects?: string[];
+        };
         /** ProjectCreate */
         ProjectCreate: {
             /** Home */
@@ -1512,6 +1528,7 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            pool?: components["schemas"]["PoolLoad"] | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /** Settings */
@@ -1558,8 +1575,8 @@ export interface components {
         ProjectLoad: {
             /** Active */
             active: number;
-            /** Max Concurrent Runs */
-            max_concurrent_runs: number;
+            /** Pool */
+            pool: string;
             /** Project */
             project: string;
         };
@@ -2036,6 +2053,8 @@ export interface components {
         };
         /** SchedulerPreview */
         SchedulerPreview: {
+            /** Pools */
+            pools?: components["schemas"]["PoolLoad"][];
             /** Projects */
             projects?: components["schemas"]["ProjectLoad"][];
             /** Tasks */

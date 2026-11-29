@@ -80,7 +80,14 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
     assert created.status_code == HTTPStatus.CREATED, created.text
     assert [r["full_name"] for r in created.json()["repositories"]] == [HOME]
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
-    assert detail["settings"]["runner_pool"]["max_concurrent_runs"] == 1  # read from .fact/project.yaml
+    assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
+    assert detail["pool"] == {
+        "pool": "local",
+        "kind": "local",
+        "max_concurrent_runs": 2,
+        "active": 0,
+        "projects": [PROJECT],
+    }
     assert detail["settings"]["task_source"] == {"kind": "files", "path": "tasks", "repo": None}
     temporal = FailingClient()
     app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
@@ -96,12 +103,13 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     assert (
         await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
     ).status_code == HTTPStatus.CREATED
-    github.files[HOME] = PROJECT_YAML.replace("max_concurrent_runs: 1", "max_concurrent_runs: 3")
+    github.files[HOME] = PROJECT_YAML.replace("runner_pool: local", "runner_pool: gpu")
 
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
 
     assert detail["path"] is None
-    assert detail["settings"]["runner_pool"]["max_concurrent_runs"] == 3  # noqa: PLR2004 - as on GitHub now
+    assert detail["settings"]["runner_pool"] == "gpu"  # as on GitHub now
+    assert detail["pool"] is None  # the factory settings define no such pool
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 """
-The project registry over HTTP: list, read (with the project-wide settings of its `.fact/project.yaml`), create, pause.
+The project registry over HTTP: list, read (with the project-wide settings of its `.fact/project.yaml` and the load of its runner pool), create, pause.
 
 Creating a project checks its home first (`fact.api.project_home`): the GitHub App reaches it and its
 `.fact/project.yaml` exists and parses; otherwise nothing is registered and the answer (422) says what is wrong.
@@ -14,9 +14,10 @@ from pathlib import Path
 from typing import Annotated
 
 from fact.api.deps import get_session
+from fact.api.pools import project_pool_load
 from fact.api.project_home import HomeError, project_settings, read_home_config
 from fact.api.projects import ref_of, set_repositories
-from fact.api.scheduler import start_ready
+from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
 from fact.core.github import split_full_name
 from fact.core.models import Project, Repository
@@ -113,7 +114,8 @@ async def get_project(name: str, request: Request, session: Session) -> ProjectD
         config = await project_settings(request.app.state.settings, ref_of(project))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
-    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"))
+    pool = await project_pool_load(request.app.state.settings, session, config.runner_pool)
+    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), pool=pool)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
@@ -152,5 +154,5 @@ async def resume_project(name: str, request: Request, session: Session, backgrou
     project = await _project(session, name)
     project.paused = False
     await session.commit()
-    background.add_task(start_ready, request.app.state, name)
+    background.add_task(start_project_pool, request.app.state, name)
     return await _out(session, project, await _usage(request))

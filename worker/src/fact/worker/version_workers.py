@@ -1,9 +1,10 @@
 """
 The Temporal workers of one project version: its workflow worker and the activity workers of the same build.
 
-Each version (`loader.ProjectWorkflows`) gets a runner (`local` shares the process's `LocalRunner`, `docker` gets one
-with the version's images) and every factory activity (`factory_activities`), put on the queue of its spec's zone
-(`activity_workers.py`), all under the version's deployment version (`deployments.py`).
+Each version (`loader.ProjectWorkflows`) gets a runner for the runner pool it names (`local`: the process's
+`LocalRunner` on that pool, `docker`: one with the version's images) and every factory activity (`factory_activities`),
+put on the queue of its spec's zone (`activity_workers.py`; the workspace ones on the pool's `runner-<pool>`), all
+under the version's deployment version (`deployments.py`). So the worker polls the queues of the pools its projects use.
 """
 
 from collections.abc import AsyncIterator
@@ -59,12 +60,10 @@ def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
 def project_runner(
     settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: GitHubApp | None
 ) -> Runner:
-    """Return the runner of a project version: `local` shares the process's `LocalRunner`, `docker` gets its own images."""
-    if project.runner_pool.kind == "docker":
-        return DockerRunner(
-            settings, project.sandbox_images, project.runner_pool, remote_url=local.remote_url, github=github
-        )
-    return local
+    """Return the runner of a project version on its pool's queue: `local` as the process's runner, `docker` with images."""
+    if project.pool.kind == "docker":
+        return DockerRunner(settings, project.sandbox_images, project.pool, remote_url=local.remote_url, github=github)
+    return local.on_pool(project.pool.name)
 
 
 def _control_activities(
@@ -86,9 +85,9 @@ def factory_activities(
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
 
-    `project` is that version: its `runner_pool.default_sandbox` serves a workflow naming no sandbox.
+    `project` is that version: its `default_sandbox` serves a workflow naming no sandbox.
     """
-    default_sandbox = project.runner_pool.default_sandbox if project else None
+    default_sandbox = project.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
     workspace = WorkspaceActivities(runner, reporter, default_sandbox)
     token = settings.claude_code_oauth_token
