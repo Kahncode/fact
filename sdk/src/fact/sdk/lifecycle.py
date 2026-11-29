@@ -9,7 +9,7 @@ The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temp
   `succeeded`, or `nothing_to_do` when no step recorded an output;
 - a step ends the run (`RunEnded`: a required step that did not pass, a loop a person ended): its outcome;
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
-- a person stopped the run (`fact stop`): `stop` (`fact.sdk.stop`).
+- a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
 Every end records the outcome, reports it to the task (`report_run_end`), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), tears the workspace down when the run succeeded and

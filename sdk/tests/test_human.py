@@ -9,11 +9,13 @@ def test_steering_is_appended_once_then_cleared() -> None:
     flow.steer("  first  ")
     flow.steer("   ")  # blank: ignored
     flow.steer("second")
+    assert flow.status().instructions == ["first", "second"]  # shown on the run page until a session takes them
 
     assert (
         flow.fact_run.human.with_steering("fix the tests") == f"fix the tests\n\n{STEERING_HEADING}\n\nfirst\n\nsecond"
     )
     assert flow.fact_run.human.with_steering("fix the tests") == "fix the tests"
+    assert flow.status().instructions == []
 
 
 def test_steering_alone_is_the_whole_context() -> None:
@@ -40,7 +42,7 @@ def test_status_says_why_the_run_waits() -> None:
 
 def test_status_tracks_the_latest_stage_and_the_open_gate() -> None:
     flow = FactWorkflow()
-    empty = {"stage": None, "attempt": None, "gate": None, "waiting": None, "outcomes": []}
+    empty = {"stage": None, "attempt": None, "gate": None, "waiting": None, "outcomes": [], "instructions": []}
     assert flow.status().model_dump() == empty
 
     flow.fact_run.next_attempt("checks")

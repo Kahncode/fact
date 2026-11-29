@@ -28,6 +28,7 @@ export function runDetail(fields: Partial<Schemas["RunDetail"]>): Schemas["RunDe
     workflow_id: "run-1",
     project_id: 1,
     task_key: "gh:Kahncode/fact#30",
+    temporal_url: "",
     workflow_type: "standard",
     status: "waiting",
     outcome: null,

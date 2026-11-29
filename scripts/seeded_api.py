@@ -18,6 +18,7 @@ import signal
 import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,24 @@ SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
     ({"workflow_id": "seed-passed", "task_key": "task:seed-passed"}, {"status": "finished", "outcome": "succeeded"}),
     ({"workflow_id": "seed-running", "task_key": "task:seed-running"}, {"status": "running"}),
 ]
+
+
+# A finished run whose checks failed once, so implement and checks each ran twice (a loop), then waited on a review.
+LOOP_RUN = {"workflow_id": "seed-loop", "task_key": "task:seed-loop"}
+LOOP_MANIFEST = [
+    {"id": "implement", "label": "Implement", "kind": "agent"},
+    {"id": "checks", "label": "Checks", "kind": "shell", "loops_to": "implement"},
+    {"id": "wait_for_review", "label": "Wait for review", "kind": "github"},
+]
+# (stage, kind, attempt, start minute, end minute, outcome)
+LOOP_STEPS = [
+    ("implement", "agent", 1, 0, 12, "passed"),
+    ("checks", "shell", 1, 12, 15, "failed_checks"),
+    ("implement", "agent", 2, 15, 24, "passed"),
+    ("checks", "shell", 2, 24, 27, "passed"),
+    ("wait_for_review", "github", 1, 27, 27 + 2 * 24 * 60, "passed"),
+]
+LOOP_START = datetime(2026, 11, 1, 10, tzinfo=UTC)
 
 
 PROJECT_YAML = f"""name: {PROJECT}
@@ -145,6 +164,7 @@ async def seed(settings: Settings) -> None:
             runs[create["workflow_id"]] = run["id"]
             if update is not None:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
+        await _seed_loop(client)
         await _seed_notifications(client, runs)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
 
@@ -206,6 +226,22 @@ def serving_app(settings: Settings) -> FastAPI:
 
     app.router.lifespan_context = seeded_lifespan
     return app
+
+
+async def _seed_loop(client: httpx.AsyncClient) -> None:
+    run = await _send(client, "POST", "/api/v1/runs", {"project": PROJECT, "workflow_type": "task", **LOOP_RUN})
+    at = LOOP_START.isoformat()
+    await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", {"manifest": LOOP_MANIFEST, "started_at": at})
+    for stage, kind, attempt, start, end, outcome in LOOP_STEPS:
+        started = (LOOP_START + timedelta(minutes=start)).isoformat()
+        body = {"stage_id": stage, "kind": kind, "attempt": attempt, "started_at": started}
+        step = await _send(client, "POST", f"/api/v1/runs/{run['id']}/steps", body)
+        ended = (LOOP_START + timedelta(minutes=end)).isoformat()
+        done = {"status": "finished", "outcome": outcome, "ended_at": ended}
+        await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", done)
+    ended = (LOOP_START + timedelta(minutes=LOOP_STEPS[-1][4])).isoformat()
+    finished = {"status": "finished", "outcome": "succeeded", "ended_at": ended}
+    await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", finished)
 
 
 def _exit_on_sigterm(_signum: int, _frame: object) -> None:

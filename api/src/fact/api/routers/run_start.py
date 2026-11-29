@@ -191,7 +191,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
     if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
     if active := await active_run_id(session, found.ref.name, found.check.task.key):
-        detail = f"{found.check.task.key} already has an active run: {active} (stop it first with `fact stop`)"
+        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, found)

@@ -20,7 +20,7 @@ Decided 27 Nov 2026. Several runs go at once and some wait on people for days, s
 
 **`fact shutdown` stops the processes, not the runs.** It stops every worker gracefully, then the API, then Temporal, and `fact dev` exits; Ctrl-C on `fact dev` does the same. A worker's graceful stop ends a running agent step `AGENT_INTERRUPTED`, so the next start resumes its session; other activities retry once their heartbeat times out. Runs stay open in Temporal and carry on at the next `fact dev`: only the agent turn and the check in progress are redone. There is no flag to wait on and nothing to cancel.
 
-**`fact stop <run> --force`** ends a run at once, without its stop handling: it terminates the workflow in Temporal, and the API records the run `stopped` (reason `forced`) and the task's hold, which the terminated workflow cannot. No handoff note is written and the workspace is kept; the command prints its path. A plain `fact stop` stays the graceful stop with its handoff and teardown.
+**A forced stop** ("Terminate at once" when stopping on the run page; `fact stop --force` until #37) ends a run at once, without its stop handling: it terminates the workflow in Temporal, and the API records the run `stopped` (reason `forced`) and the task's hold, which the terminated workflow cannot. No handoff note is written and the workspace is kept; its path is `<data_dir>/workspaces/<run_id>`. A plain stop stays the graceful stop with its handoff and teardown.
 
 **An upgrade adds a generation; it never replaces one.** When the followed ref moves (`fact dev --follow`, checked every 60 s), or after a `fact use` by hand (a project's `.fact/` changing needs no generation: the running worker loads the new config version beside the old one, `06-workflow-authoring.md`, Versions):
 
@@ -35,7 +35,7 @@ Runs already going finish on their own generation. `fact versions` follows the p
 **A breaking upgrade stops and restarts the open runs, with no person involved:**
 
 1. Stop the scheduler and record the open runs and their tasks in `<data_dir>/run/upgrade.json`, so a crash part way resumes the upgrade.
-2. Stop each open run gracefully (`fact stop`, reason `breaking upgrade`) on its own generation and wait until each shows `stopped`: each writes its handoff note and keeps its branch and PR.
+2. Stop each open run gracefully (`POST /runs/{id}/stop`, reason `breaking upgrade`) on its own generation and wait until each shows `stopped`: each writes its handoff note and keeps its branch and PR.
 3. Upgrade as above (the API migrates), then stop the old generations.
 4. Start each recorded task again as a manual start (`fact run`, which releases the hold the stop added); each resumes from its branch with `$handoff`. Turn the scheduler back on if it was on.
 

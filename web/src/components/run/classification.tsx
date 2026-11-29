@@ -1,0 +1,104 @@
+import type { Schemas } from "@/api/client";
+
+type Run = Schemas["RunDetail"];
+
+// How classify routed the run's change set (`fact.core.classification.Classification`, in the outputs of the step
+// that labelled the PRs) and the assumptions its agent steps wrote; shown only when there is something.
+
+interface Classification {
+  route: string;
+  reasons?: string[]; // the payload is a step's free-form outputs: read every field with care
+  signals?: { name: string }[];
+  risk: string | null;
+  risk_reason: string;
+  door: string | null;
+  door_reason: string;
+}
+
+const ROUTES: Record<string, string> = { auto_merge: "Auto-merge", human_review: "Needs a review" };
+const DOORS: Record<string, string> = { one_way: "one-way door", two_way: "two-way door" };
+
+function isClassification(value: unknown): value is Classification {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { route?: unknown }).route === "string"
+  );
+}
+
+/** The latest classification a step recorded, if any. */
+function latestClassification(run: Run): Classification | null {
+  for (const step of [...run.steps].reverse()) {
+    const found = step.outputs?.classification;
+    if (isClassification(found)) return found;
+  }
+  return null;
+}
+
+/** Every agent step's `assumptions`, once each, in order. */
+function assumptions(run: Run): string[] {
+  const found: string[] = [];
+  for (const step of run.steps) {
+    const listed: unknown = step.outputs?.assumptions;
+    if (!Array.isArray(listed)) continue;
+    for (const item of listed) {
+      if (typeof item === "string" && item.trim() && !found.includes(item.trim()))
+        found.push(item.trim());
+    }
+  }
+  return found;
+}
+
+function Verdict({ classification }: { classification: Classification }) {
+  const signals = (classification.signals ?? []).map((signal) => signal.name);
+  const reasons = classification.reasons ?? [];
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dt className="text-muted-foreground">Route</dt>
+      <dd>{ROUTES[classification.route] ?? classification.route}</dd>
+      <dt className="text-muted-foreground">Risk</dt>
+      <dd>
+        {classification.risk ?? "unknown"}
+        {classification.risk_reason && ` · ${classification.risk_reason}`}
+      </dd>
+      <dt className="text-muted-foreground">Door</dt>
+      <dd>
+        {classification.door ? (DOORS[classification.door] ?? classification.door) : "unknown"}
+        {classification.door_reason && ` · ${classification.door_reason}`}
+      </dd>
+      <dt className="text-muted-foreground">Signals</dt>
+      <dd>{signals.length > 0 ? signals.join(", ") : "none"}</dd>
+      {reasons.length > 0 && (
+        <>
+          <dt className="text-muted-foreground">Why a review</dt>
+          <dd>{reasons.join("; ")}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+export function ClassificationSection({ run }: { run: Run }) {
+  const classification = latestClassification(run);
+  const assumed = assumptions(run);
+  if (!classification && assumed.length === 0) return null;
+  return (
+    <section
+      aria-label="Classification"
+      className="flex flex-col gap-2 rounded-md border bg-card p-3"
+    >
+      <h2 className="text-lg font-semibold">Classification</h2>
+      {classification && <Verdict classification={classification} />}
+      {assumed.length > 0 && (
+        <div className="text-sm">
+          <h3 className="font-semibold">Assumptions</h3>
+          <ul className="list-disc pl-5">
+            {assumed.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

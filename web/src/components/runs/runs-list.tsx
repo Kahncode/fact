@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 
 import { api } from "@/api/client";
 import { projectsQuery } from "@/api/queries";
@@ -8,8 +7,7 @@ import { RunsFilters } from "@/components/runs/runs-filters";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
-
-const TICK_MS = 1_000; // the running runs' durations count up
+import { useNow } from "@/lib/use-now";
 
 const COLUMNS = [
   "Status",
@@ -21,19 +19,6 @@ const COLUMNS = [
   "Cost",
   "PRs",
 ];
-
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, TICK_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
-}
 
 /** One page of runs, in progress first; the key starts with `runs`, so the stream's run and step hints refetch it. */
 function useRuns(search: RunsSearch, project: string | undefined) {
@@ -138,6 +123,7 @@ export function RunsList({
                   run={run}
                   now={now}
                   project={project ? undefined : names.get(run.project_id)}
+                  projectName={project ?? names.get(run.project_id)}
                 />
               ))}
             </tbody>

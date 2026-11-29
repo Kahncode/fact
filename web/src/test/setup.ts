@@ -7,6 +7,8 @@ import { server } from "@/test/server";
 
 // jsdom has no EventSource; this one reads the stream through `fetch`, so MSW's `sse` handlers answer it.
 globalThis.EventSource = EventSource;
+// jsdom has no scrolling; the router restores the scroll position on each navigation.
+window.scrollTo = () => undefined;
 
 // Listen before the test file is imported, not in `beforeAll`: the API client keeps the `fetch` it finds when
 // its module loads, so MSW must have patched it by then. A request no handler answers is a test bug.
