@@ -243,7 +243,7 @@ async def _hold(settings: Settings, session: AsyncSession, run: Run, note: str) 
     try:
         async with project_tasks(settings, ref) as tasks:
             if tasks is None:
-                return f"project {ref.name} has no local checkout: its task source cannot be reached"
+                return f"project {ref.name} has file tasks and no local checkout: its task source cannot be reached"
             await report(tasks.source, spec)
     except (ConfigError, TaskReadError) as exc:
         log.warning("run_force_stop_hold_failed", run_id=run.id, error=str(exc))

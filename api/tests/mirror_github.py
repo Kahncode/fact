@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 from fact.core.github import github_client
+from issues_env import PROJECT_YAML
 
 REPO = "acme/app"
 _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
@@ -234,3 +235,14 @@ class FakeApp:
 
     def api_client(self, token: str | None) -> httpx.AsyncClient:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self.github.handle))
+
+
+class HomeGitHub(MirrorGitHub):
+    """Also serves the home's `.fact/project.yaml`, as GitHub does for a project registered without a checkout."""
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/repos/acme/app/contents/.fact/project.yaml":
+            return httpx.Response(200, text=PROJECT_YAML)
+        if "/contents/" in request.url.path:  # no workflow files
+            return httpx.Response(404, json={"message": "Not Found"})
+        return super().handle(request)

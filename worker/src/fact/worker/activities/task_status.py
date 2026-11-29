@@ -2,8 +2,8 @@
 `report_status`: tell the task's source about a run event (labels, comments, PR links, closing).
 
 The source is the one the project's `.fact/project.yaml` names, read from the project's local checkout (its path in the
-project registry, `fact.worker.registry`). Reporting is
-bookkeeping: a project without a checkout, or whose source cannot be written yet, is skipped with a log line.
+project registry, `fact.worker.registry`), else from the checkout of the version this worker serves (`checkouts`).
+Reporting is bookkeeping: a project with neither, or whose source cannot be written yet, is skipped with a log line.
 
 Write-through: once GitHub took an issue's write-backs, the activity asks the API to hydrate the task
 (`POST /api/v1/tasks/{key}/hydrate`), so the task mirror has what fact wrote when the activity returns; the worker
@@ -11,6 +11,8 @@ never touches the database. A failed hydrate only logs: the task sync catches up
 """
 
 import asyncio
+from collections.abc import Mapping
+from pathlib import Path
 from urllib.parse import quote
 
 import httpx
@@ -43,8 +45,10 @@ class TaskStatusActivities:
         settings: Settings | None = None,
         http_client: httpx.AsyncClient | None = None,
         registry: Registry | None = None,
+        checkouts: Mapping[str, Path] | None = None,
     ) -> None:
         self._settings = settings
+        self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
         self._http = http_client  # None: no write-through (tests without an API)
         if registry is None:  # the API's, once there is one; else no project is known
             api_url = (settings or get_settings()).api_url
@@ -68,13 +72,16 @@ class TaskStatusActivities:
     async def _source(self, project: str) -> TaskSource | None:
         settings = self._settings or get_settings()
         ref = await self._registry.get(project)
-        path = project_path(ref) if ref else None
+        local = project_path(ref) if ref else None
+        path = local or self._checkouts.get(project)
         if path is None:
             return None
         try:
             config = await asyncio.to_thread(load_project_config, path)
         except ConfigError as exc:
             raise ApplicationError(str(exc), non_retryable=True) from exc
+        if local is None and config.task_source.kind == "files":  # file tasks are written in the project's own checkout
+            return None
         try:
             return source_for(config, settings, path)
         except GitHubAppConfigError as exc:  # reporting is bookkeeping: skip it rather than retry forever

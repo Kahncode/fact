@@ -117,8 +117,6 @@ def _candidates(registered: list[ProjectRef], project: str | None) -> list[Proje
     refs = [r for r in registered if r.name == project]
     if not refs:
         raise StartError(404, f"Unknown project: {project}")
-    if refs[0].path is None:
-        raise StartError(422, f"Project {project} has no local path: its tasks cannot be read")
     return refs
 
 
@@ -143,7 +141,7 @@ async def _search(
 
 
 async def find_task(settings: Settings, registered: list[ProjectRef], task_key: str, project: str | None) -> FoundTask:
-    """Find the registered project whose task source holds `task_key`: the given one, else every one with a path."""
+    """Find the registered project whose task source holds `task_key`: the given one, else every one."""
     refs = _candidates(registered, project)
     found, skipped = await _search(settings, refs, task_key, strict=project is not None)
     if not found:

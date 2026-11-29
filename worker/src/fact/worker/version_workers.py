@@ -96,6 +96,7 @@ def factory_activities(
     agent = AgentActivities({harness.name: harness}, reporter, runner)
     change_set = ChangeSetActivities(github, reporter)
     control = _control_activities(settings, http, project)
+    checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
@@ -127,8 +128,8 @@ def factory_activities(
         control.record_run_finished,
         control.record_output,
         control.record_step_outcome,
-        TaskStatusActivities(settings, http).report_status,
-        ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url)).classify_signals,
+        TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
+        ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url), checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,
