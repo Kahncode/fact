@@ -7,7 +7,7 @@ from fact.core.settings import Settings
 from sqlalchemy import MetaData, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 # Explicit constraint names keep later (Postgres) migrations predictable.
 NAMING_CONVENTION = {
@@ -50,5 +50,6 @@ def create_engine(url: str) -> AsyncEngine:
     return engine
 
 
-def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    return async_sessionmaker(engine, expire_on_commit=False)
+def session_factory(engine: AsyncEngine, sync_class: type[Session] = Session) -> async_sessionmaker[AsyncSession]:
+    """Sessions on `engine`; `sync_class` is the `Session` subclass their events are listened on (the API's broker)."""
+    return async_sessionmaker(engine, expire_on_commit=False, sync_session_class=sync_class)

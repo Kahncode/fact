@@ -27,6 +27,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",
     ],
+    ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
+    ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
+    ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
+        "test_stream.test_output_replays_from_offset_follows_appends_and_ends_with_the_step",
+        "test_stream.test_output_of_an_unknown_step_is_404",
+    ],
     ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): [
         "test_run_list.test_each_filter_narrows_the_list",

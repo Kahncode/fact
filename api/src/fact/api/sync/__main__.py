@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import sys
 
+import httpx
+from fact.api.events import Forwarder, session_class
 from fact.api.scheduler import SchedulerRuntime
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start
@@ -26,11 +28,16 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _state(settings: Settings, engine: AsyncEngine) -> State:
-    """Build what `start_next` needs, as the API's `app.state` holds it; the usage gate shares its answer with the API's through the database."""
+def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> State:
+    """
+    Build what `start_next` needs, as the API's `app.state` holds it.
+
+    The usage gate shares its answer with the API's through the database; what the pass commits reaches the API's
+    `/stream` through `forwarder`.
+    """
     state = State()
     state.settings = settings
-    state.sessions = session_factory(engine)
+    state.sessions = session_factory(engine, session_class(forwarder))
     state.artifacts = LocalArtifactStore(settings.artifacts_dir)
     state.temporal = TemporalConnection(settings)
     state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude, sessions=state.sessions))
@@ -50,7 +57,8 @@ async def run(max_seconds: float | None) -> int:
     engine = create_engine(database_url(settings))
     try:
         seconds = max_seconds or settings.task_sync.max_seconds
-        report = await sync_and_start(_state(settings, engine), app, Deadline(seconds))
+        async with httpx.AsyncClient(base_url=settings.api_url) as client, Forwarder(client) as forwarder:
+            report = await sync_and_start(_state(settings, engine, forwarder), app, Deadline(seconds))
     finally:
         await engine.dispose()
     log.info(

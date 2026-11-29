@@ -14,6 +14,7 @@ the change (a run or gate step becoming finished), not on a state recorded again
 one by hand (`POST /notifications/{id}/resolve|unresolve`); only a new event after an Undo resolves it again.
 """
 
+from fact.api.events import ChangeType, changed
 from fact.core.enums import ChangeSetState, NotificationKind, OutputKind, RunOutcome, RunStatus, StepKind, StepStatus
 from fact.core.models import Notification, Run, Step, utcnow
 from sqlalchemy import ColumnElement, select, update
@@ -25,7 +26,9 @@ TASK_RUN_KINDS = (NotificationKind.RUN_FAILED, NotificationKind.USAGE_WAIT)
 
 async def _resolve(session: AsyncSession, *where: ColumnElement[bool]) -> None:
     query = update(Notification).where(Notification.resolved_at.is_(None), *where).values(resolved_at=utcnow())
-    await session.execute(query.execution_options(synchronize_session=False))
+    query = query.returning(Notification.id, Notification.project_id)
+    for notification_id, project_id in await session.execute(query.execution_options(synchronize_session=False)):
+        changed(session, ChangeType.NOTIFICATION, [notification_id], project_id)
 
 
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:
