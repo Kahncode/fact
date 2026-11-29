@@ -15,6 +15,8 @@ mirror's ready tasks) gives the start order and why each ready task waits. A tas
   last run ended, a parent without a work type).
 - `not_ready`: not marked ready (`fact:planned`, or no `fact:ready`).
 
+A closed task, listed only when asked for (`project_tasks`), has no place.
+
 A task's state is `fact.core.tasks.views.open_state` over the mirror's row, as the task source decides it over the
 tracker. The mirror keeps every issue carrying a `fact:*` label and the ready file tasks, so a planned file task is not
 listed. A file task's complexity is not mirrored: it reads `standard`.
@@ -77,7 +79,7 @@ class MirroredView(BaseModel):
     parent: str | None
     sub_issues: list[str]
     url: str | None
-    place: QueuePlace
+    place: QueuePlace | None  # None for a closed task
 
 
 def _open_subs(row: MirroredTask, rows: Rows) -> list[str]:
@@ -131,7 +133,7 @@ def view_of(
         parent=row.parent,
         sub_issues=_open_subs(row, rows),
         url=task_url(row.key),
-        place=_place(row, running=running, planned=planned),
+        place=None if row.state == "closed" else _place(row, running=running, planned=planned),
     )
 
 
@@ -150,20 +152,24 @@ _QUEUE_ORDER = list(TaskQueue)
 
 
 def _order(view: MirroredView) -> tuple[int, int, int, str]:
-    """Order running, then the queue in start order, then held and not ready by effective priority, then key."""
+    """Order running, the queue in start order, held and not ready by effective priority, then closed; then key."""
     place = view.place
     priority = PRIORITIES.index(view.effective_priority) if view.effective_priority in PRIORITIES else len(PRIORITIES)
+    if place is None:
+        return len(_QUEUE_ORDER), 0, priority, view.key.lower()
     return _QUEUE_ORDER.index(place.queue), place.position or 0, priority, view.key.lower()
 
 
-async def project_queue(state: State, session: AsyncSession, project: str, running: set[str]) -> list[MirroredView]:
-    """Every open task of the project in the mirror, with its place in the queue, in the order the page lists them."""
+async def project_queue(
+    state: State, session: AsyncSession, project: str, running: set[str], states: frozenset[str] = frozenset({"open"})
+) -> list[MirroredView]:
+    """Every task of the project in the mirror in `states`, with its place in the queue, in the page's order."""
     rows = await load(session)
     planned = _planned((await preview(state)).tasks, project)
     active = {k.lower() for k in running}
     views = [
         view_of(row, rows, running=row.key.lower() in active, planned=planned)
         for row in rows.values()
-        if row.project == project and not row.minimal and row.state == "open"
+        if row.project == project and not row.minimal and row.state in states
     ]
     return sorted(views, key=_order)

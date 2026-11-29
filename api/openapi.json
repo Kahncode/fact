@@ -6167,7 +6167,7 @@
     },
     "/api/v1/projects/{project}/tasks": {
       "get": {
-        "description": "List the project's open tasks from the task mirror, each with its place in the queue and its latest run.",
+        "description": "List the project's tasks from the task mirror, each with its place in the queue and its latest run.",
         "operationId": "list_tasks_api_v1_projects__project__tasks_get",
         "parameters": [
           {
@@ -6176,6 +6176,23 @@
             "required": true,
             "schema": {
               "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The mirror's open tasks, its closed ones, or both",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "description": "The mirror's open tasks, its closed ones, or both",
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ],
+              "title": "Scope",
               "type": "string"
             }
           },

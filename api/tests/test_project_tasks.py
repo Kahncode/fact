@@ -107,6 +107,10 @@ async def test_filters_narrow_the_list(app: FastAPI, client: AsyncClient, github
     assert await keys(type="bug") == ["1"]
     assert await keys(priority="medium", complexity="standard", state="planned") == ["10", "4"]
     assert await keys(text="ISSUE 5") == ["5"]
+    assert await keys(scope="closed") == ["2"]
+    assert len(await keys(scope="all")) == 8  # noqa: PLR2004 - the 7 open ones and the closed one
+    closed = (await client.get(TASKS, params={"scope": "closed"})).json()[0]
+    assert (closed["state"], closed["queue"], closed["position"]) == ("closed", None, None)
     assert (await client.get(TASKS, params={"state": "nope"})).status_code == 422  # noqa: PLR2004
     assert (await client.get("/api/v1/projects/nope/tasks")).status_code == 404  # noqa: PLR2004
 

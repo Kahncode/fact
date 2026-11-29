@@ -76,11 +76,13 @@ class TaskOut(BaseModel):
     def mirrored(cls, view: MirroredView) -> TaskOut:
         place = view.place
         fields = view.model_dump(exclude={"place"})
+        if place is None:
+            return cls(**fields)
         return cls(**fields, **place.model_dump(exclude={"queue"}), queue=place.queue)
 
     def placed(self, view: MirroredView | None) -> TaskOut:
         """Return the task with its effective priority and its place in the queue, from its mirrored view."""
-        if view is None:
+        if view is None or view.place is None:
             return self
         place = view.place
         return self.model_copy(

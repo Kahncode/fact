@@ -397,7 +397,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List the project's open tasks from the task mirror, each with its place in the queue and its latest run.
+         * @description List the project's tasks from the task mirror, each with its place in the queue and its latest run.
          */
         get: operations["list_tasks_api_v1_projects__project__tasks_get"];
         put?: never;
@@ -3464,6 +3464,8 @@ export interface operations {
     list_tasks_api_v1_projects__project__tasks_get: {
         parameters: {
             query?: {
+                /** @description The mirror's open tasks, its closed ones, or both */
+                scope?: "open" | "closed" | "all";
                 state?: components["schemas"]["TaskState"] | null;
                 type?: string | null;
                 complexity?: string | null;

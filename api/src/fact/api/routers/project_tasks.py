@@ -1,18 +1,19 @@
 """
-The Tasks page over HTTP: a project's open tasks, one task's detail, and Mark ready (`11-ui-and-notifications.md`).
+The Tasks page over HTTP: a project's tasks, one task's detail, and Mark ready (`11-ui-and-notifications.md`).
 
-The list reads the task mirror (`fact.api.task_queue`), never the tracker, each task with its place in the queue (the
-scheduler's preview). A task's page reads the project's task source (`TaskSource.view`), so it shows the tracker as it
-is now, and hydrates the issue into the mirror (best effort) so the list catches up; it adds the task's place in the
-queue and what it needs from a person (`fact.api.task_needs`). A task is `running` while fact has a run of it queued,
-running or waiting. Mark ready adds `fact:ready` (dropping `fact:planned`) through the task source, then hydrates the
-issue into the mirror (best effort), as every write-back does. Keys go in the path with their `#` sent as `%23`.
+The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
+ones too, each with its place in the queue (the scheduler's preview). A task's page reads the project's task source
+(`TaskSource.view`), so it shows the tracker as it is now, and hydrates the issue into the mirror (best effort) so the
+list catches up; it adds the task's place in the queue and what it needs from a person (`fact.api.task_needs`). A task
+is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
+`fact:planned`) through the task source, then hydrates the issue into the mirror (best effort), as every write-back
+does. Keys go in the path with their `#` sent as `%23`.
 """
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fact.api.auth import USER
 from fact.api.deps import get_session
@@ -132,9 +133,15 @@ def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
     return replace(view, labels=labels, state=state)
 
 
+_SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
+
+
 class TaskFilter(BaseModel):
     """The Tasks page's filters; each one given narrows the list."""
 
+    scope: Literal["open", "closed", "all"] = Field(
+        "open", description="The mirror's open tasks, its closed ones, or both"
+    )
     state: TaskState | None = None
     type: str | None = None  # the work type: `feature`, `bug`, ...
     complexity: str | None = None  # `trivial`, `standard`, ...
@@ -154,10 +161,10 @@ class TaskFilter(BaseModel):
 async def list_tasks(
     project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
 ) -> list[TaskOut]:
-    """List the project's open tasks from the task mirror, each with its place in the queue and its latest run."""
+    """List the project's tasks from the task mirror, each with its place in the queue and its latest run."""
     await _known(session, project)
     running = await _running(session, project)
-    views = await project_queue(request.app.state, session, project, running)
+    views = await project_queue(request.app.state, session, project, running, _SCOPES[filters.scope])
     last = await _last_runs(session, project)
     tasks = (TaskOut.mirrored(v).model_copy(update={"last_run": last.get(v.key.lower())}) for v in views)
     return [t for t in tasks if filters.matches(t)]
