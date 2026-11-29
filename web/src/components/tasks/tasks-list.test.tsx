@@ -1,37 +1,10 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import type { Schemas } from "@/api/client";
-import { TasksList } from "@/components/tasks/tasks-list";
-import type { TasksSearch } from "@/lib/tasks-search";
+import { TasksQueue } from "@/components/tasks/tasks-list";
+import { task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
-
-function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
-  return {
-    key: "gh:acme/app#1",
-    id: "1",
-    title: "Ready task",
-    state: "ready",
-    blocked_by: [],
-    labels: ["fact:ready"],
-    type: "feature",
-    complexity: "standard",
-    priority: "medium",
-    effective_priority: "medium",
-    depends_on: [],
-    parent: null,
-    sub_issues: [],
-    url: "https://github.com/acme/app/issues/1",
-    last_run: null,
-    queue: "next",
-    position: 1,
-    hold: null,
-    hold_detail: "",
-    task_hold_detail: "",
-    ...fields,
-  };
-}
 
 // As the API lists them: the queue in start order, then held, then not ready.
 const SECOND = task({ key: "gh:acme/app#4", id: "4", title: "Second in line", position: 2 });
@@ -68,19 +41,11 @@ const PLANNED = task({
   position: null,
 });
 
-function serve(calls: { starts: unknown[]; ready: string[]; searches: string[] }) {
+function serve(calls: { starts: unknown[]; ready: string[] }) {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json([FIRST, SECOND, BLOCKED, CHAINED, PLANNED]),
     ),
-    http.get("/api/v1/projects/{project}/tracker", ({ query, response }) => {
-      calls.searches.push(query.get("text") ?? "");
-      return response(200).json({
-        kind: "github",
-        tasks_url: "https://github.com/acme/app/issues",
-        search_url: `https://github.com/acme/app/issues?q=${query.get("text") ?? ""}`,
-      });
-    }),
     http.post("/api/v1/runs/start", async ({ request, response }) => {
       calls.starts.push(await request.json());
       return response(201).json({
@@ -99,7 +64,7 @@ function serve(calls: { starts: unknown[]; ready: string[]; searches: string[] }
 }
 
 function newCalls() {
-  return { starts: [] as unknown[], ready: [] as string[], searches: [] as string[] };
+  return { starts: [] as unknown[], ready: [] as string[] };
 }
 
 async function row(title: string) {
@@ -108,7 +73,7 @@ async function row(title: string) {
 
 test("the queue lists what starts next in order, then what would join it, then what is held and why, then what is not ready", async () => {
   serve(newCalls());
-  renderWithRouter(<TasksList project="acme" search={{}} onSearchChange={() => undefined} />);
+  renderWithRouter(<TasksQueue project="acme" />);
 
   const next = await screen.findByRole("table", { name: "Next up" });
   const rows = within(next).getAllByRole("row").slice(1);
@@ -121,15 +86,13 @@ test("the queue lists what starts next in order, then what would join it, then w
   const held = screen.getByRole("table", { name: "Held: Waits on a dependency" });
   expect(held).toHaveTextContent("waits on gh:acme/app#3"); // #3 is not ready: nothing starts it
   expect(held).not.toHaveTextContent("Chained task");
-  expect(screen.getByRole("table", { name: "Planned, not ready" })).not.toBeVisible(); // folded
+  expect(screen.getByRole("table", { name: "Planned" })).not.toBeVisible(); // folded
 });
 
 test("a click anywhere in a row opens fact's page of the task, and Run now on a row starts it", async () => {
   const calls = newCalls();
   serve(calls);
-  const { router } = renderWithRouter(
-    <TasksList project="acme" search={{}} onSearchChange={() => undefined} />,
-  );
+  const { router } = renderWithRouter(<TasksQueue project="acme" />);
 
   fireEvent.click(within(await row("Blocked task")).getByText("blocked"));
   await expect
@@ -144,25 +107,10 @@ test("a click anywhere in a row opens fact's page of the task, and Run now on a 
   ]);
 });
 
-test("the search narrows fact's copy and offers the same search in the task tracker", async () => {
-  const calls = newCalls();
-  serve(calls);
-  const search: TasksSearch = { text: "second" };
-  renderWithRouter(<TasksList project="acme" search={search} onSearchChange={() => undefined} />);
-
-  await screen.findByText("Second in line");
-  expect(screen.queryByText("First in line")).toBeNull();
-  const notice = screen.getByRole("note");
-  expect(notice).toHaveTextContent("Searching fact's copy of ready and planned tasks.");
-  expect(
-    await within(notice).findByRole("link", { name: /open this search in the task tracker/ }),
-  ).toHaveAttribute("href", "https://github.com/acme/app/issues?q=second");
-});
-
 test("Mark ready calls the API for a task not marked ready, and only for it", async () => {
   const calls = newCalls();
   serve(calls);
-  renderWithRouter(<TasksList project="acme" search={{}} onSearchChange={() => undefined} />);
+  renderWithRouter(<TasksQueue project="acme" />);
 
   expect(
     within(await row("First in line")).queryByRole("button", { name: "Mark ready" }),

@@ -16,6 +16,7 @@ import {
   ListOrdered,
   Pause,
   Pencil,
+  Search,
   Settings,
   Sparkles,
   ShieldCheck,
@@ -55,6 +56,7 @@ export const Icons = {
   edit: Pencil,
   ai: Sparkles,
   info: Info,
+  search: Search,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;

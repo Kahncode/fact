@@ -6,16 +6,16 @@ import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { taskColumns, type Joined } from "@/components/tasks/task-columns";
-import { SearchNotice, TasksFilters } from "@/components/tasks/task-filters";
-import { HOLD_LABELS, HOLD_ORDER, specificHold } from "@/lib/holds";
+import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
+import { HOLD_LABELS, HOLD_ORDER, taskHold } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
-import { matchesSearch, type TasksSearch } from "@/lib/tasks-search";
 
-// The Tasks page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the queue, what comes next.
-// It lists fact's copy of the project's tasks (the task mirror), each placed in the queue by the API from the
-// scheduler's own preview: running now, next up in start order, held (grouped by what holds them), and the tasks not
-// marked ready, folded. The search and filters apply in the page; a whole row opens fact's page of the task.
+// The Tasks tab's Queue view (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the whole queue, what
+// comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
+// task mirror), each placed in the queue by the API from the scheduler's own preview: running now, next up in start
+// order, held (grouped by what holds the task itself), and the planned tasks not marked ready, folded. A whole row
+// opens fact's page of the task.
 
 function Group({
   title,
@@ -81,7 +81,7 @@ function Table({
 
 function Held({ project, tasks }: { project: string; tasks: readonly Task[] }) {
   const groups = [...HOLD_ORDER, null].flatMap((hold) => {
-    const held = tasks.filter((task) => specificHold(task) === hold);
+    const held = tasks.filter((task) => taskHold(task) === hold);
     return held.length > 0 ? [{ hold, held }] : [];
   });
   return (
@@ -104,12 +104,12 @@ function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] 
     <details className="group flex flex-col gap-2">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-heading text-lg font-semibold">
         <Icon name="tasks" className="text-ink-muted" />
-        Planned, not ready
+        Planned
         <span className="font-mono text-sm font-bold text-muted-foreground">{tasks.length}</span>
         <span className="text-sm font-normal text-sage-ink group-open:hidden">Show</span>
       </summary>
       <div className="mt-2">
-        <Table label="Planned, not ready" project={project} tasks={tasks} />
+        <Table label="Planned" project={project} tasks={tasks} />
       </div>
     </details>
   );
@@ -145,9 +145,11 @@ function NextUp({
   const extra = later.length > 0 && (
     <>
       <span className="font-mono text-sm text-muted-foreground">+{later.length}</span>
-      <span title={OPTIMISTIC_NOTE} aria-label={OPTIMISTIC_NOTE} role="img" className="inline-flex">
-        <Icon name="info" className="text-ink-muted" />
-      </span>
+      <Tooltip content={OPTIMISTIC_NOTE}>
+        <TooltipTarget label={OPTIMISTIC_NOTE}>
+          <Icon name="info" className="text-ink-muted" />
+        </TooltipTarget>
+      </Tooltip>
     </>
   );
   return (
@@ -168,24 +170,11 @@ function NextUp({
   );
 }
 
-/** `all` is every listed task (the optimistic queue reads them whatever the search); `tasks` the ones it shows. */
-function Queue({
-  project,
-  tasks,
-  all,
-}: {
-  project: string;
-  tasks: readonly Task[];
-  all: readonly Task[];
-}) {
-  const joined: Joined = useMemo(() => {
-    const shown = new Set(tasks.map((task) => task.key.toLowerCase()));
-    return new Map(
-      optimisticQueue(all)
-        .filter((entry) => shown.has(entry.task.key.toLowerCase()))
-        .map((entry) => [entry.task.key.toLowerCase(), entry]),
-    );
-  }, [all, tasks]);
+function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+  const joined: Joined = useMemo(
+    () => new Map(optimisticQueue(tasks).map((entry) => [entry.task.key.toLowerCase(), entry])),
+    [tasks],
+  );
   const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
   const [running, next, notReady] = [of("running"), of("next"), of("not_ready")];
   // a task that joins the queue shows there, not again among the held
@@ -197,37 +186,24 @@ function Queue({
           <Table label="Running now" project={project} tasks={running} />
         </Group>
       )}
-      <NextUp project={project} next={next} joined={joined} note={whyNothingStarts(all)} />
+      <NextUp project={project} next={next} joined={joined} note={whyNothingStarts(tasks)} />
       {held.length > 0 && <Held project={project} tasks={held} />}
       {notReady.length > 0 && <NotReady project={project} tasks={notReady} />}
     </>
   );
 }
 
-/** The caller keeps `search` (the URL). */
-export function TasksList({
-  project,
-  search,
-  onSearchChange,
-}: {
-  project: string;
-  search: TasksSearch;
-  onSearchChange: (search: TasksSearch) => void;
-}) {
+/** The Queue view: every open task of the project, where it stands in the queue. */
+export function TasksQueue({ project }: { project: string }) {
   const tasks = useQuery(tasksQuery(project));
-  const shown = (tasks.data ?? []).filter((task) => matchesSearch(task, search));
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <TasksFilters filters={search} onChange={onSearchChange} />
-        <SearchNotice project={project} search={search} />
-      </div>
       {tasks.isPending && <Loading label="Loading tasks…" />}
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}
-      {tasks.data && shown.length === 0 && <Empty title="No open tasks match" />}
-      {tasks.data && shown.length > 0 && <Queue project={project} tasks={shown} all={tasks.data} />}
+      {tasks.data?.length === 0 && <Empty title="No open tasks" />}
+      {tasks.data && tasks.data.length > 0 && <Queue project={project} tasks={tasks.data} />}
     </div>
   );
 }

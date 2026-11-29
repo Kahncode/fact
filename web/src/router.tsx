@@ -117,7 +117,7 @@ const projectRunsRoute = createRoute({
   },
 });
 
-// The Tasks tab, its filters in the URL (`?state=&type=&text=`).
+// The Tasks tab, its view and filters in the URL (`?view=all&state=&type=&text=`).
 const projectTasksRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks",
