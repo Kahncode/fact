@@ -1,3 +1,4 @@
+import { RecentRuns } from "@/components/recent-runs";
 import { Button } from "@/components/ui/button";
 
 // Placeholder until the real pages exist: shows the design tokens and the three fonts.
@@ -66,6 +67,11 @@ export function HomePage() {
           <Button variant="outline">Open the PR</Button>
           <Button variant="destructive">Stop</Button>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-2xl">Recent runs</h2>
+        <RecentRuns />
       </section>
     </main>
   );
