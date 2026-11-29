@@ -50,6 +50,15 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
     ],
+    ("/api/v1/projects/{project}/insights", "GET"): [
+        "test_insights.test_project_insights_count_each_number",
+        "test_insights.test_an_empty_window_has_no_shares_and_every_day",
+        "test_insights.test_unknown_project_and_bad_window_are_refused",
+    ],
+    ("/api/v1/projects/{project}/workflows/{workflow_type}/insights", "GET"): [
+        "test_insights.test_workflow_insights_add_builds_and_latest_manifest",
+        "test_insights.test_unknown_project_and_bad_window_are_refused",
+    ],
     ("/api/v1/scheduler/run-next", "POST"): [
         "test_start_next.test_off_starts_nothing_and_run_next_starts_exactly_one",
         "test_scheduler_switch.test_prod_has_no_switch_but_run_next",
