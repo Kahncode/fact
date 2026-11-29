@@ -76,7 +76,11 @@ class Step(Stage):
 
 
 class Agent[A: BaseModel](Step):
-    """An agent session on `.fact/prompts/<prompt>.md` (by default the stage's id)."""
+    """
+    An agent session on `.fact/prompts/<prompt>.md`.
+
+    The prompt is the workflow file's `prompt` for its stage, else `prompt`, else the stage's id.
+    """
 
     needs_workspace = True
 
@@ -133,7 +137,8 @@ class Agent[A: BaseModel](Step):
         """
         pr_text = self.pr_text if pr_text is None else pr_text
         try:
-            step = await run.agents.session(self.id, prompt or self.prompt, context, pr_text=pr_text, ask=self.ask)
+            prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
+            step = await run.agents.session(self.id, prompt, context, pr_text=pr_text, ask=self.ask)
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             run.raise_if_stopped()
             if required:

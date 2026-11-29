@@ -159,6 +159,11 @@ class ChangeSet(Step):
         self.ci_fix_slot: CIFixSlot = fix_ci_with_agent if isinstance(self.ci_fix, Agent) else self.ci_fix
         self.merge_slot: MergeSlot = merge or merge_directly
 
+    def max_ci_fixes_on(self, run: Run) -> int:
+        """Return the CI fix limit: the workflow file's `max_fixes` for stage `wait_for_ci`, else `max_ci_fixes`."""
+        limit = run.stage(CI_STAGE).max_fixes
+        return self.max_ci_fixes if limit is None else limit
+
     def entries(self) -> list[ManifestStage]:
         """Return the change set's stages, the `ci_fix` agent's among them unless the workflow declares it itself."""
         fix = self.ci_fix if isinstance(self.ci_fix, Agent) else None

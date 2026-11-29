@@ -1,7 +1,7 @@
 """Start a run: find the task's project, read the task from its default branch, and build the workflow input."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
@@ -14,6 +14,7 @@ from fact.core.project_config import ConfigError, ProjectConfig
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import branch_name
 from fact.core.types import RepoCheckout, RunInput
+from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +36,7 @@ class FoundTask:
     ref: ProjectRef
     config: ProjectConfig
     check: TaskCheck
+    workflows: dict[str, WorkflowConfig] = field(default_factory=dict)  # the project's workflow files, by name
 
 
 def safe_key(task_key: str) -> str:
@@ -106,7 +108,7 @@ async def _lookup(settings: Settings, ref: ProjectRef, task_key: str) -> FoundTa
         if tasks is None:
             return None
         check = await check_task(tasks.source, task_key)
-        return FoundTask(ref, tasks.config, check) if check else None
+        return FoundTask(ref, tasks.config, check, tasks.workflows) if check else None
 
 
 def _candidates(registered: list[ProjectRef], project: str | None) -> list[ProjectRef]:
@@ -182,7 +184,8 @@ def run_input(
         repos=repos,
         complexity=task.complexity,
         home_repo=home,
-        routing=found.config.routing,
+        defaults=found.config.defaults,
+        stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,
         require_plan_approval=found.config.require_plan_approval if approval is None else approval,
@@ -196,5 +199,6 @@ def run_input(
 
 
 def workflow_type(found: FoundTask) -> str:
-    workflows = found.config.workflows
-    return workflows.by_type.get(found.check.task.type, workflows.default)
+    """Return the workflow the task runs: the one whose file serves its type and complexity, else the project's default."""
+    task = found.check.task
+    return select_workflow(found.workflows, found.config.workflows.default, task.type, task.complexity)

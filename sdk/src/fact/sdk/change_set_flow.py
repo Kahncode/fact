@@ -89,7 +89,7 @@ class ChangeSetFlow:
                 prs = list(self.run.prs)
                 continue
             urls = ", ".join(pr.url for pr in prs)
-            msg = f"CI not green after up to {self.step.max_ci_fixes} fix sessions: {urls}"
+            msg = f"CI not green after up to {self.step.max_ci_fixes_on(self.run)} fix sessions: {urls}"
             if ci == "conflict":
                 msg = f"still conflicting with the base branch after {syncs} merges: {urls}"
             raise needs_human(msg)
@@ -102,14 +102,15 @@ class ChangeSetFlow:
         `needs_human` once the fixes are exhausted, a fix does not pass or commits nothing, or CI never finished.
         """
         current = list(prs)
-        for fixes in range(self.step.max_ci_fixes + 1):
+        limit = self.step.max_ci_fixes_on(self.run)
+        for fixes in range(limit + 1):
             results = [(pr, await self.run.pull_requests.wait_for_ci(pr)) for pr in current]
             failed = [(pr, r) for pr, r in results if r.outcome != StepOutcome.PASSED]
             if not failed:
                 return "passed"
             if any(r.outputs.get("conflict") for _, r in failed):
                 return "conflict"
-            if fixes == self.step.max_ci_fixes or any(r.outputs.get("timed_out") for _, r in failed):
+            if fixes == limit or any(r.outputs.get("timed_out") for _, r in failed):
                 break  # a fix cannot make a stuck CI finish
             pushed = await self._fix_ci(failed)
             if pushed is None:

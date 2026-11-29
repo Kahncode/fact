@@ -1,10 +1,12 @@
 """`python -m fact.sdk.check <dir>`: a project's `.fact/` against this fact version."""
 
+import re
 import shutil
 import uuid
 from pathlib import Path
 
 import pytest
+import yaml
 from fact.core.version import VERSION
 from fact.sdk import check
 
@@ -157,7 +159,36 @@ def test_invalid_step_declarations_fail(tmp_path: Path, before: str, after: str,
 def test_project_yaml_must_name_a_defined_workflow(tmp_path: Path) -> None:
     fact_dir = _project(tmp_path)
     project = fact_dir / "project.yaml"
-    text = project.read_text(encoding="utf-8").replace("workflows: {default: ", "workflows: {bug: triage, default: ")
+    text = re.sub(r"workflows: \{default: \w+\}", "workflows: {default: triage}", project.read_text(encoding="utf-8"))
     project.write_text(text, encoding="utf-8")
 
-    assert "workflows.bug names workflow 'triage', which no workflow defines" in _messages(fact_dir)
+    assert "workflows.default names workflow 'triage', which no workflow defines" in _messages(fact_dir)
+
+
+def _write_file(fact_dir: Path, text: str, name: str | None = None) -> None:
+    name = name or yaml.safe_load((fact_dir / "project.yaml").read_text(encoding="utf-8"))["workflows"]["default"]
+    (fact_dir / "workflows" / f"{name}.yaml").write_text(text, encoding="utf-8")
+
+
+def test_a_file_setting_its_workflows_stages_passes(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path)
+    _write_file(
+        fact_dir,
+        "serves: {types: [bug]}\nstages:\n  '*': {model: opus}\n  checks: {prompt: fix_checks, max_fixes: 1}\n",
+    )
+    assert check.check(fact_dir) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "name", "found"),
+    [
+        ("stages:\n  deploy: {model: opus}\n", None, "has no stage 'deploy'"),
+        ("stages:\n  implement: {prompt: missing}\n", None, "prompts/missing.md is missing"),
+        ("stages:\n  implement: {modle: opus}\n", None, "modle"),
+        ("stages: {}\n", "nowhere", "names workflow 'nowhere', which no workflow defines"),
+    ],
+)
+def test_a_wrong_file_fails(tmp_path: Path, text: str, name: str | None, found: str) -> None:
+    fact_dir = _project(tmp_path)
+    _write_file(fact_dir, text, name)
+    assert any(found in str(p) for p in check.check(fact_dir)), check.check(fact_dir)

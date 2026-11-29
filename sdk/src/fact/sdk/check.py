@@ -10,7 +10,9 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the workflows import, which derives each one's stage manifest;
 - every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
   stages such as `classify`) and every repository file a `Script` names in its command exists;
-- the step declarations are valid, and `workflows` in `.fact/project.yaml` names workflows that exist.
+- the step declarations are valid, and `workflows.default` in `.fact/project.yaml` names a workflow that exists;
+- each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
+  (or `*`) and names only prompts that exist.
 
 The same check runs in a project's CI (`.github/actions/check`), inside a run whose change touches `.fact/` (a check of
 its `Checks` step) and when the worker loads a config version (`fact.worker.loader`), which refuses one that fails.
@@ -33,6 +35,7 @@ from fact.core.project_config import (
 )
 from fact.core.version import VERSION
 from fact.sdk.check_source import WORKFLOWS, Problem, source_problems, static_problems, workflow_files
+from fact.sdk.check_workflow_files import workflow_file_problems
 from fact.sdk.check_workflows import config_names_problems, import_workflows, workflow_classes, workflow_problems
 
 __all__ = [
@@ -45,6 +48,7 @@ __all__ = [
     "source_problems",
     "static_problems",
     "workflow_classes",
+    "workflow_file_problems",
     "workflow_files",
     "workflow_problems",
 ]
@@ -83,6 +87,8 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     problems += failed + workflow_problems(workflows, fact_dir)
     if config is not None and not failed:
         problems += config_names_problems(config, workflows)
+    if not failed:
+        problems += workflow_file_problems(fact_dir, workflows)
     return problems
 
 

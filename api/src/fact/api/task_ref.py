@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
@@ -22,6 +22,7 @@ from fact.core.project_config import ProjectConfig, load_project_config
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import TaskSource, dependency_key, source_for
 from fact.core.types import Task
+from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
 
 log = get_logger(__name__)
 
@@ -91,10 +92,11 @@ def _snapshot(repo: Path, branch: str, folder: str, dest: Path) -> None:
 
 @dataclass(frozen=True)
 class ProjectTasks:
-    """A project's config and its task source, as on its default branch."""
+    """A project's config, its workflow files (`.fact/workflows/<name>.yaml`) and its task source."""
 
     config: ProjectConfig
     source: TaskSource
+    workflows: dict[str, WorkflowConfig] = field(default_factory=dict)
 
 
 @asynccontextmanager
@@ -111,12 +113,13 @@ async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[Pr
         yield None
         return
     config = await asyncio.to_thread(load_project_config, path)
+    workflows = await asyncio.to_thread(load_workflow_configs, path)
     with tempfile.TemporaryDirectory(prefix="fact-tasks-") as tmp:
         root = Path(tmp)
         if config.task_source.kind == "files":  # git is blocking
             await asyncio.to_thread(_snapshot, path, default_branch(ref, config), config.task_source.path, root)
         try:
-            yield ProjectTasks(config, source_for(config, settings, root))
+            yield ProjectTasks(config, source_for(config, settings, root), workflows)
         except (GitHubError, httpx.HTTPError) as exc:
             msg = f"cannot read the GitHub issues of project {ref.name}: {exc}"
             raise TaskReadError(msg) from exc

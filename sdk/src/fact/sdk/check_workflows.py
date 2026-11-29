@@ -169,20 +169,26 @@ def workflow_problems(workflows: Sequence[type[FactWorkflow]], fact_dir: Path) -
     return problems
 
 
+def workflow_name(cls: type[FactWorkflow]) -> str:
+    """Return the name `@workflow(name)` gave the class: its Temporal type."""
+    return getattr(cls, _DEFINITION).name
+
+
 def _names(workflows: Iterable[type[FactWorkflow]]) -> list[str]:
-    return [getattr(cls, _DEFINITION).name for cls in workflows]
+    return [workflow_name(cls) for cls in workflows]
 
 
 def config_names_problems(config: ProjectConfig, workflows: Sequence[type[FactWorkflow]]) -> list[Problem]:
-    """Each workflow name `workflows` in `.fact/project.yaml` maps to must be defined, and defined once."""
+    """Each workflow must be defined once, and `workflows.default` in `.fact/project.yaml` must name one."""
     names = _names(workflows)
     problems = [
         Problem(f"{FACT_DIR}/{WORKFLOWS}", f"workflow {n!r} is defined twice") for n in set(names) if names.count(n) > 1
     ]
-    mapped = {"default": config.workflows.default, **config.workflows.by_type}
-    problems += [
-        Problem(f"{FACT_DIR}/{PROJECT_FILE}", f"workflows.{label} names workflow {name!r}, which no workflow defines")
-        for label, name in mapped.items()
-        if name not in names
-    ]
+    default = config.workflows.default
+    if default not in names:
+        problems.append(
+            Problem(
+                f"{FACT_DIR}/{PROJECT_FILE}", f"workflows.default names workflow {default!r}, which no workflow defines"
+            )
+        )
     return problems

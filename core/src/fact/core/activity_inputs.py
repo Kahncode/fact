@@ -16,13 +16,14 @@ from fact.core.enums import (
 )
 from fact.core.gates import GateDecision
 from fact.core.types import (
-    Complexity,
+    DEFAULT_ROUTE,
     MergeMethod,
     PRRef,
     RepoCheckout,
+    Route,
     RouteOverride,
-    RoutingConfig,
     RunOutput,
+    StageSettings,
     Task,
     WorkspaceHandle,
 )
@@ -60,9 +61,9 @@ class AgentStepInput(_Input):
     task: Task
     prompt_name: str  # `.fact/prompts/<prompt_name>.md` in the home repository
     context: str = ""  # `$context` in the prompt, such as failing check output
-    complexity: Complexity = "standard"
     override: RouteOverride | None = None
-    routing: RoutingConfig = Field(default_factory=RoutingConfig)  # the run's project `routing`
+    defaults: Route = DEFAULT_ROUTE  # the run's project `defaults`
+    stages: dict[str, StageSettings] = Field(default_factory=dict)  # the run's workflow file `stages`
     max_turns: int | None = None  # None: the harness's own limit
     permission_mode: str | None = None  # None: the harness's default
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository

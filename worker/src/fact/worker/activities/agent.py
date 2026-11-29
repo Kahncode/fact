@@ -133,7 +133,7 @@ class AgentActivities:
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
-        route = choose(spec.complexity, spec.stage_id, spec.routing, spec.override)
+        route = choose(spec.stage_id, spec.stages, spec.defaults, spec.override)
         reporter = self._reporter.step(
             spec.run_id,
             spec.stage_id,

@@ -1,22 +1,28 @@
-"""Pick the harness and model of an agent step from its project's routing table (`.fact/project.yaml`)."""
+"""
+Pick the harness and model of an agent step.
 
-from fact.core.types import Route, RouteOverride, RoutingConfig
+Each field comes from the first that sets it: the step override, the stage in its workflow file
+(`.fact/workflows/<name>.yaml`), that file's `*` stage, then the project's `defaults` (`.fact/project.yaml`).
+"""
 
-WILDCARD = "*"
+from collections.abc import Mapping
+
+from fact.core.types import ANY_STAGE, Route, RouteOverride, StageSettings
 
 
 def candidates(
-    complexity: str, stage: str, routing: RoutingConfig, override: RouteOverride | None = None
+    stage: str, stages: Mapping[str, StageSettings], override: RouteOverride | None = None
 ) -> list[RouteOverride]:
-    """Return the matching entries, most specific first: override, `<complexity>.<stage>`, `<complexity>.*`, `*.<stage>`."""
-    keys = (f"{complexity}.{stage}", f"{complexity}.{WILDCARD}", f"{WILDCARD}.{stage}")
-    found = [routing.rules[k] for k in keys if k in routing.rules]
+    """Return the entries that apply to `stage`, most specific first: override, the stage's own, then `*`."""
+    found = [stages[k] for k in (stage, ANY_STAGE) if k in stages]
     return [override, *found] if override is not None else found
 
 
-def choose(complexity: str, stage: str, routing: RoutingConfig, override: RouteOverride | None = None) -> Route:
-    """Return the route for a step. Each field (harness, model) comes from the most specific entry that sets it, else the default."""
-    chain = candidates(complexity, stage, routing, override)
-    harness = next((c.harness for c in chain if c.harness), routing.default.harness)
-    model = next((c.model for c in chain if c.model), routing.default.model)
+def choose(
+    stage: str, stages: Mapping[str, StageSettings], defaults: Route, override: RouteOverride | None = None
+) -> Route:
+    """Return the route for a step: each field from the most specific entry that sets it, else `defaults`."""
+    chain = candidates(stage, stages, override)
+    harness = next((c.harness for c in chain if c.harness), defaults.harness)
+    model = next((c.model for c in chain if c.model), defaults.model)
     return Route(harness=harness, model=model)

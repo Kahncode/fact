@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
-from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id
+from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id, workflow_type
 from fact.api.task_ref import TaskCheck
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import handoff_key
@@ -15,7 +15,8 @@ from fact.core.experiments import dump
 from fact.core.models import Run
 from fact.core.project_config import ProjectConfig
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
-from fact.core.types import RunInput, Task
+from fact.core.types import RunInput, StageSettings, Task, TaskType
+from fact.core.workflow_config import Serves, WorkflowConfig
 from fastapi import FastAPI
 from httpx import AsyncClient
 from run_start_env import Connection, FailingClient, finish, start, write_config
@@ -59,7 +60,7 @@ def test_plan_approval_from_task_else_project(project: bool, task: bool | None, 
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.3",
+            "fact": "~0.4",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "require_plan_approval": project,
             "workflows": {"default": "standard"},
@@ -77,12 +78,12 @@ def test_merge_policy_routing_and_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.3",
+            "fact": "~0.4",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "auto_merge": False,
             "merge_method": "rebase",
-            "routing": {"default": {"harness": "claude-code", "model": "haiku"}},
+            "defaults": {"harness": "claude-code", "model": "haiku"},
             "step_defaults": {"agent": {"max_turns": 7}},
         }
     )
@@ -91,7 +92,27 @@ def test_merge_policy_routing_and_step_limits_come_from_the_project() -> None:
     )
     run = run_input(found, "run-1")
     assert (run.auto_merge, run.merge_method) == (False, "rebase")
-    assert (run.routing, run.step_defaults) == (config.routing, config.step_defaults)
+    assert (run.defaults, run.step_defaults) == (config.defaults, config.step_defaults)
+
+
+def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
+    config = ProjectConfig.model_validate(
+        {
+            "name": PROJECT,
+            "fact": "~0.4",
+            "repositories": [{"full_name": "acme/home", "role": "backend"}],
+            "workflows": {"default": "standard"},
+        }
+    )
+    bugfix = WorkflowConfig(serves=Serves(types=["bug"]), stages={"implement": StageSettings(model="opus")})
+    workflows = {"standard": WorkflowConfig(), "bugfix": bugfix}
+
+    def found(task_type: TaskType) -> FoundTask:
+        task = Task(key="task:M1-01", id="M1-01", title="t", type=task_type)
+        return FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(task, []), workflows)
+
+    assert (workflow_type(found("bug")), run_input(found("bug"), "r").stages) == ("bugfix", bugfix.stages)
+    assert (workflow_type(found("feature")), run_input(found("feature"), "r").stages) == ("standard", {})
 
 
 def test_workflow_id_safe_form() -> None:
@@ -206,7 +227,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.3",
+            "fact": "~0.4",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},
