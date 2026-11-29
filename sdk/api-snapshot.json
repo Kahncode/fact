@@ -405,7 +405,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
         "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True) -> AgentResult[A]"
       },
-      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True) -> None"
     },
     "AgentResult": {
       "kind": "class",
@@ -615,7 +615,7 @@
         "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
-      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True) -> None"
+      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True) -> None"
     },
     "Stage": {
       "kind": "class",
@@ -775,5 +775,5 @@
       "passed": 0
     }
   },
-  "version": "0.5.0"
+  "version": "0.5.1"
 }

@@ -107,3 +107,43 @@ def test_the_live_sdk_may_follow_the_default_branchs_snapshot() -> None:
         pytest.skip(f"no snapshot on {DEFAULT_BRANCH} to compare with")
     problems = refusal(base, live_snapshot())
     assert not problems, "\n".join(problems)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "needs"),
+    [
+        (
+            "(label: str, *, ask: bool = True) -> None",
+            "(label: str, *, ask: bool = True, writes: bool = True) -> None",
+            None,
+        ),
+        ("(label: str) -> None", "(label: str, *, writes: bool = True) -> None", None),
+        (
+            "(label: str, *, ask: bool = True) -> None",
+            "(label: str, *, ask: bool = True, writes: bool) -> None",
+            "minor",
+        ),
+        ("(label: str) -> None", "(label: str, writes: bool = True) -> None", "minor"),  # positional: a call may shift
+    ],
+)
+def test_only_keyword_parameters_with_defaults_extend_a_signature_compatibly(
+    published: dict, before: str, after: str, needs: str | None
+) -> None:
+    published = copy.deepcopy(published)
+    published["sdk"]["Agent"]["signature"] = before
+    live = copy.deepcopy(published) | {"version": "0.1.1"}
+    live["sdk"]["Agent"]["signature"] = after
+
+    problems = refusal(published, live)
+
+    assert (f"needs a {needs} bump" in problems[0]) if needs else problems == []
+
+
+def test_a_compatible_extension_without_moving_the_version_fails(published: dict) -> None:
+    published = copy.deepcopy(published)
+    published["sdk"]["Agent"]["signature"] = "(label: str) -> None"
+    live = copy.deepcopy(published)
+    live["sdk"]["Agent"]["signature"] = "(label: str, *, writes: bool = True) -> None"
+
+    assert "still 0.1.0: move the patch" in refusal(published, live)[0]
+    assert "still 0.1.0" in check(published, live)[0]

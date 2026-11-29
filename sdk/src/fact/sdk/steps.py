@@ -15,6 +15,10 @@ run with the matching outcome (`needs_human` if the agent needs a person, else `
 `required=False`: then it is logged and the run goes on, even past an activity that failed (timed out, interrupted
 twice). With `then`, a passed step runs that step next (`address = Agent(..., then=checks)`), which is also where its
 stage loops back to in the manifest.
+
+An agent step `writes` by default: each session at its stage (its fixes too) ends with a checkpoint, whatever its
+outcome, pushing what it committed (`fact.sdk.checkpoints`). A step not meant to change the workspace declares
+`writes=False` (a review): it never checkpoints, and a session that moved a branch head gets a warning on its step.
 """
 
 import functools
@@ -94,6 +98,7 @@ class Agent[A: BaseModel](Step):
         then: Step | None = None,
         pr_text: bool = True,
         ask: bool = True,
+        writes: bool = True,
     ) -> None:
         super().__init__(label, StepKind.AGENT, loops_to=then)
         self._prompt = prompt
@@ -103,6 +108,7 @@ class Agent[A: BaseModel](Step):
         self.pr_text = pr_text  # a passed session's `title` and `summary` become the PR's (off for a review)
         self.ask = ask
         self.asks = ask
+        self.writes = writes  # each session ends with a checkpoint; False: it is not meant to change the workspace
 
     @property
     def prompt(self) -> str:
@@ -133,17 +139,21 @@ class Agent[A: BaseModel](Step):
         """
         Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
 
-        Not `required`, an activity that failed gives a `failed_error` result instead of failing the run.
+        Not `required`, an activity that failed gives a `failed_error` result instead of failing the run. A step that
+        `writes` checkpoints at the end, whatever happened, a stop included.
         """
         pr_text = self.pr_text if pr_text is None else pr_text
         try:
             prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
-            step = await run.agents.session(self.id, prompt, context, pr_text=pr_text, ask=self.ask)
+            step = await run.agents.session(self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes)
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             run.raise_if_stopped()
             if required:
                 raise
             step = session_failed(exc)
+        finally:
+            if self.writes:
+                await run.checkpoints.checkpoint()
         return self.parse(step)
 
     def parse(self, step: StepResult) -> AgentResult[A]:

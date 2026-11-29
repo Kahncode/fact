@@ -11,6 +11,7 @@ WRITTEN_OUT = [
     ("approve_plan", "Approve plan", GATE, None),
     ("prepare", "Prepare workspace", SHELL, None),
     ("setup", "Set up workspace", SHELL, None),
+    ("checkpoint", "Checkpoint", SHELL, None),
     ("implement", "Implement", AGENT, None),
     ("checks", "Lint and test", SHELL, "implement"),
     ("review", "Review", AGENT, None),

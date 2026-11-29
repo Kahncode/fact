@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from fact.core.activity_contract import (
+    CHECKPOINT,
     CLASSIFY_SIGNALS,
     COLLECT_COMMENTS,
     DESCRIBE_CHANGE_SET,
@@ -18,6 +19,8 @@ from fact.core.activity_contract import (
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
+    CheckpointInput,
+    CheckpointResult,
     CIPoll,
     ClassifySignalsInput,
     CollectCommentsInput,
@@ -71,6 +74,7 @@ class FakePRSteps:
     merge_script: list[MergeResult] = field(default_factory=list)  # first `merge_change_set` results, before `merges`
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
     signals: list[ClassifySignal] = field(default_factory=list)  # what `classify_signals` raises
+    checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
     calls: list[tuple[str, object]] = field(default_factory=list)
     merge_results: list[tuple[str, MergeResult]] = field(default_factory=list)
     queues: list[tuple[str, str]] = field(default_factory=list)  # (activity, the task queue it ran on)
@@ -177,6 +181,11 @@ class FakePRSteps:
         result: MergeResult = self.merge_script.pop(0) if self.merge_script else "merged" if self.merges else "refused"
         self.merge_results.append((MERGE_CHANGE_SET, result))
         return result
+
+    @activity.defn(name=CHECKPOINT)
+    async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:
+        self._call(CHECKPOINT, spec)
+        return self.checkpoints.pop(0) if self.checkpoints else CheckpointResult()
 
     @activity.defn(name=SYNC_BASE)
     async def sync_base(self, spec: SyncBaseInput) -> StepResult:

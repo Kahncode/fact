@@ -69,6 +69,7 @@ class AgentStepInput(_Input):
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
     resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
     handoff_ref: str | None = None  # artifact key of a stopped run's handoff note, `$handoff` in the prompt
+    writes: bool = True  # False: a branch head the session moved is a warning on its step (`Agent(writes=False)`)
 
 
 class ShellStepInput(_Input):
@@ -99,6 +100,7 @@ class ScriptStepInput(_Input):
     timeout_s: float = 900.0
     wants_result: bool = True  # the step declares an output: a pass without a result in `FACT_RESULT` fails
     name: str | None = None  # the step's name in the UI: its label
+    writes: bool = True  # False: a branch head the script moved is a warning on its step (`Script(writes=False)`)
 
 
 class StepOutcomeInput(_Input):
@@ -145,6 +147,37 @@ class PushBranchInput(_Input):
     branch: str  # the branch the workspace checked out (`WorkspaceHandle.branches`); the only one this pushes
     default_branch: str  # never pushed
     attempt: int = 1  # of stage `push`: a CI fix or a review round pushes again as the next attempt
+
+
+class CheckpointInput(_Input):
+    """
+    Push each repository's task branch that has commits the run has not pushed (`fact.worker.activities.checkpoint`).
+
+    `repos` are the run's repositories (each pushed on the branch `handle.branches` names, never its default branch);
+    `pushed_heads` every commit the run pushed so far. `attempt` is the attempt of stage `checkpoint` it records,
+    when it pushes anything.
+    """
+
+    run_id: str
+    handle: WorkspaceHandle
+    repos: list[RepoCheckout]
+    pushed_heads: list[str] = Field(default_factory=list)
+    attempt: int = 1
+
+
+class CheckpointResult(_Input):
+    """
+    What a checkpoint did: `pushed` (full name -> the commit pushed), empty when no repository had new commits.
+
+    `recorded`: it recorded a `checkpoint` step. `foreign`: a repository's push was refused as not a fast-forward, the
+    remote branch holding a commit this run did not push; it says which. `warning`: another push failure, after the
+    retries, which leaves the run going.
+    """
+
+    pushed: dict[str, str] = Field(default_factory=dict)
+    recorded: bool = False
+    foreign: str | None = None
+    warning: str | None = None
 
 
 class MarkTaskDoneInput(_Input):
@@ -281,6 +314,7 @@ class HandoffInput(_Input):
     attempt: int | None = None
     steps: list[HandoffStep] = Field(default_factory=list)  # agent steps, in order
     prs: list[PRRef] = Field(default_factory=list)  # left open, for the next run to reuse
+    pushed: dict[str, str] = Field(default_factory=dict)  # full name -> the last commit the run pushed there
 
 
 class ReportStatusInput(_Input):

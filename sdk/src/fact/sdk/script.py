@@ -18,7 +18,10 @@ does a result that does not match `output`, which is recorded on the step too (`
 
 It runs in the home repository's clone, so `run` names files of the repository; `workspace=False` runs it in the
 runner without a checkout, in the step's own folder of the run's workspace (`Run.runner()`: prepared with the checkout
-when a stage of the workflow needs one, else without repositories). `max_duration` (a `timedelta`, or a string such as
+when a stage of the workflow needs one, else without repositories). A script in the clone `writes` by default: it
+ends with a checkpoint, whatever its outcome, pushing what it committed (`fact.sdk.checkpoints`); `writes=False`
+declares it read-only (a branch head it moved is a warning on its step), and `workspace=False` never writes.
+`max_duration` (a `timedelta`, or a string such as
 `"40m"`, `"2h"`, `"90s"`) is the step's limit.
 """
 
@@ -80,6 +83,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         output: type[O] | None = None,
         max_duration: timedelta | str | None = None,
         workspace: bool = True,
+        writes: bool = True,
     ) -> None:
         super().__init__(label, StepKind.SHELL)
         if not run or any(not isinstance(arg, str) for arg in run):
@@ -90,6 +94,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         self.output = output
         self.max_duration = parse_duration(max_duration or spec_for(SCRIPT_STEP).max_duration - REPORT_SLACK)
         self.workspace = workspace
+        self.writes = writes and workspace  # without a checkout there is nothing to push
         self.needs_workspace = workspace
         self.needs_runner = not workspace
 
@@ -119,8 +124,13 @@ class Script[I: BaseModel, O: BaseModel](Step):
             timeout_s=self.max_duration.total_seconds(),
             wants_result=self.output is not None,
             name=self.label,
+            writes=self.writes,
         )
-        reported = await run.activity(SCRIPT_STEP, spec, StepResult, max_duration=self.max_duration + REPORT_SLACK)
+        try:
+            reported = await run.activity(SCRIPT_STEP, spec, StepResult, max_duration=self.max_duration + REPORT_SLACK)
+        finally:
+            if self.writes:
+                await run.checkpoints.checkpoint()
         for output in reported.outputs.get("outputs", []):
             await run.lifecycle.record_output(RunOutput.model_validate(output))
         for number, notice in enumerate(reported.outputs.get("notices", []), start=1):

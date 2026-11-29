@@ -1,5 +1,6 @@
 """Project `Script` steps: the `script_step` activity on a local runner, and the step type in a faked workflow."""
 
+import subprocess
 from datetime import timedelta
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from httpx import AsyncClient
 from script_workflows import DescribedByAScript, RunnerOnly, Scripted, ScriptedWithoutACheckout
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
-from standard_inputs import run_input
+from standard_inputs import REPO, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity
 from temporalio.testing import ActivityEnvironment
@@ -159,7 +160,13 @@ async def test_a_script_without_a_checkout_runs_in_its_folder_and_the_workspace_
     assert text == "hello widget"
     (prepared,) = fakes.of(PREPARE_WORKSPACE)  # once, with the checkout the later step needs
     assert prepared.repos
-    assert [s.id for s in ScriptedWithoutACheckout.stage_manifest] == ["prepare", "where", "setup", "greet"]
+    assert [s.id for s in ScriptedWithoutACheckout.stage_manifest] == [
+        "prepare",
+        "where",
+        "setup",
+        "checkpoint",
+        "greet",
+    ]
 
 
 async def test_a_runner_only_workflow_prepares_no_checkout_and_max_duration_is_the_limit(
@@ -206,3 +213,35 @@ async def test_a_script_in_the_describe_slot_writes_the_pr_title_and_body(
     (opened,) = fakes.of(OPEN_CHANGE_SET)
     assert (opened.title, opened.body) == ("docs: Add a widget", "Done for task:M1-99: implement done")
     assert "describe" in [s.id for s in DescribedByAScript.stage_manifest]
+
+
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+
+
+def _git_repo(path: Path) -> None:
+    subprocess.run([*GIT, "init", "-q", "-b", "fact/x", str(path)], check=True)  # noqa: S603
+    subprocess.run([*GIT, "-C", str(path), "commit", "-q", "--allow-empty", "-m", "base"], check=True)  # noqa: S603
+
+
+async def test_a_read_only_script_that_commits_gets_a_warning_on_its_step(
+    scripts: ScriptActivities, clone: Path, client: AsyncClient, run_id: str
+) -> None:
+    _git_repo(clone)
+    commit = f"import subprocess; subprocess.run({[*GIT, 'commit', '-q', '--allow-empty', '-m', 'oops']!r}, check=True)"
+    handle = WorkspaceHandle(run_id=run_id, root=str(clone.parent), task_queue="sandbox", repos={REPO: str(clone)})
+    spec = ScriptStepInput(
+        run_id=run_id,
+        stage_id="audit",
+        attempt=1,
+        handle=handle,
+        argv=["python", "-c", commit],
+        repo=REPO,
+        wants_result=False,
+        writes=False,
+    )
+
+    result = await ActivityEnvironment().run(scripts.script_step, spec)
+
+    assert result.outcome == StepOutcome.PASSED
+    assert "writes=False" in result.outputs["warning"]
+    assert (await _step(client, run_id, "audit"))["outputs"]["warning"] == result.outputs["warning"]

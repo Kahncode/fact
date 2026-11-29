@@ -28,3 +28,13 @@ class TwoGates(Workflow):
     async def steps(self) -> None:
         await self.gate("approve", {"summary": "first"})
         await self.gate("approve", {"summary": "second"})
+
+
+@workflow("writes_only")
+class WritesOnly(Workflow):
+    """An agent step that commits (and checkpoints), and no change set."""
+
+    implement = Agent("Implement")
+
+    async def steps(self) -> None:
+        await self.implement()

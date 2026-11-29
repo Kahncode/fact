@@ -53,7 +53,7 @@ When a run waits for you, answer its gate in the UI's Inbox (open the item, then
 
 To restart a task on newer code, stop its run with **Stop** on its page (it asks why; the reason goes into the handoff note), then start the task again with `uv run fact run task:M1-02`.
 
-The stopped run ends `stopped`: it leaves a handoff note (the reason, the last stage reached, the PR links, each agent session's summary), removes its workspace and keeps its branch and PR on GitHub. The next run starts from that branch, reuses the PR and gets the note in its prompts. Commits the old run never pushed are lost.
+The stopped run ends `stopped`: it leaves a handoff note (the reason, the last stage reached, the last commit pushed in each repository, the PR links, each agent session's summary), removes its workspace and keeps its branch and PR on GitHub. The next run starts from that branch, reuses the PR and gets the note in its prompts. No commit is lost: each step that writes pushes the task branch when it ends (a checkpoint), a stopped one included; only what a session left uncommitted is.
 
 A run whose worker version no worker runs anymore never handles a stop. **Stop** with "Terminate at once" ticked ends it at once: it terminates the workflow in Temporal and records the run `stopped` (reason `forced`), holding the task as a stopped run does, but writes no handoff note and leaves the workspace on disk (`<data_dir>/workspaces/<run id>`; `fact cleanup` removes it).
 
@@ -86,7 +86,7 @@ Nothing ticks: the API starts the next ready task (`start_next`, from its copy o
 
 ## Workspaces
 
-Each run works in its own git clones under `<data_dir>/workspaces/<run_id>` (`data_dir` defaults to `~/.fact`). The workspace is removed once the run's PR is merged or closed, or the run is stopped; a run that fails or needs you (including red CI on an open PR) leaves it in place, with its branch and unpushed commits, until you delete the folder. See `docs/spec/09-runners-and-harnesses.md`.
+Each run works in its own git clones under `<data_dir>/workspaces/<run_id>` (`data_dir` defaults to `~/.fact`). The workspace is removed once the run's PR is merged or closed, or the run is stopped; a run that fails or needs you (including red CI on an open PR) leaves it in place, with its branch (its commits are already pushed by the checkpoints), until you delete the folder. See `docs/spec/09-runners-and-harnesses.md`.
 
 ## GitHub App
 
