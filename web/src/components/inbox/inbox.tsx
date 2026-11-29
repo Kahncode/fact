@@ -78,7 +78,7 @@ function FilterButton({
       onClick={onPick}
       className={cn(
         "flex items-center gap-1.5 rounded-md border px-3 py-1 text-sm",
-        active ? "border-sage bg-card font-medium text-ink" : "text-ink-muted hover:text-ink",
+        active ? "border-sage bg-card text-ink" : "text-ink-muted hover:text-ink",
       )}
     >
       {filter.label} <span className="font-mono text-xs font-bold">{count.data ?? "–"}</span>
@@ -108,7 +108,7 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
   return (
     // The list and the opened item side by side at every width, in columns whose widths never follow what they hold:
     // switching filters, loading or an empty list moves nothing.
-    <div className="grid w-full grid-cols-[minmax(min(15rem,40%),26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6">
+    <div className="grid w-full grid-cols-[clamp(min(15rem,40%),35%,26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6">
       <section
         aria-label="Inbox items"
         className="@container flex min-w-0 flex-col gap-4 overflow-hidden"
