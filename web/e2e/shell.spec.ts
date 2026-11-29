@@ -49,7 +49,15 @@ async function overflow(page: Page) {
 
 test("no page scrolls sideways at phone width", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/", "/projects", "/demo", "/demo/inbox", "/demo/settings"]) {
+  for (const path of [
+    "/",
+    "/projects",
+    "/runs",
+    "/demo",
+    "/demo/inbox",
+    "/demo/runs",
+    "/demo/settings",
+  ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await overflow(page), path).toBe(0);

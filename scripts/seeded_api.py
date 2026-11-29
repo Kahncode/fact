@@ -33,6 +33,10 @@ PR_URL = f"https://github.com/example/{PROJECT}/pull/7"
 # Each sample run: its create body, then the update the worker would send, if any.
 SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
     ({"workflow_id": "seed-failed", "task_key": "task:seed-failed"}, {"status": "finished", "outcome": "failed"}),
+    (
+        {"workflow_id": "seed-failed-again", "task_key": "task:seed-failed-again"},
+        {"status": "finished", "outcome": "failed"},
+    ),
     ({"workflow_id": "seed-passed", "task_key": "task:seed-passed"}, {"status": "finished", "outcome": "succeeded"}),
     ({"workflow_id": "seed-running", "task_key": "task:seed-running"}, {"status": "running"}),
 ]

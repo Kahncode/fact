@@ -1,4 +1,4 @@
-"""`fact run`, `fact runs` and `fact status` against a mocked API."""
+"""`fact run` and `fact status` against a mocked API."""
 
 import json
 from collections.abc import Callable
@@ -116,42 +116,6 @@ def test_run_api_down(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> No
     assert "Is `fact dev` running?" in result.output
 
 
-def test_runs_lists_with_filters(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[httpx.URL] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url)
-        return httpx.Response(200, json=[RUN])
-
-    _use(monkeypatch, settings, handler)
-    result = CliRunner().invoke(app, ["runs", "--project", "fact", "--status", "finished"])
-
-    assert result.exit_code == 0, result.output
-    assert seen[0].params["project"] == "fact"  # the filters reach the API
-    assert seen[0].params["status"] == "finished"
-    lines = result.output.splitlines()
-    assert lines[0].split() == ["WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "BUILD", "COST", "CREATED", "RUN"]
-    row = [
-        "run-task-M1-02-1",
-        "finished",
-        "succeeded",
-        "change_set",
-        "open",
-        FACTORY[:12],
-        "$1.23",
-        "2026-01-01T00:00:00",
-        "abc123",
-    ]
-    assert lines[1].split() == row
-
-
-def test_runs_empty(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    _use(monkeypatch, settings, lambda _: httpx.Response(200, json=[]))
-    result = CliRunner().invoke(app, ["runs"])
-    assert result.exit_code == 0
-    assert result.output.strip() == "No runs."
-
-
 def test_status_by_workflow_id(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/v1/runs":
@@ -248,18 +212,3 @@ def test_status_shows_an_unreported_cost_as_unknown(settings: Settings, monkeypa
     assert "$1.23 (+ 1 agent steps" in result.output  # the known part, and how many steps are missing
     step_line = next(line for line in result.output.splitlines() if line.startswith("implement"))
     assert "unknown (cut short)" in step_line
-
-
-def test_runs_says_when_more_runs_follow_the_page(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[httpx.URL] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url)
-        return httpx.Response(200, json=[RUN] * int(request.url.params["limit"]))
-
-    _use(monkeypatch, settings, handler)
-    result = CliRunner().invoke(app, ["runs", "--limit", "2", "--offset", "4"])
-
-    assert result.exit_code == 0, result.output
-    assert (seen[0].params["limit"], seen[0].params["offset"]) == ("2", "4")
-    assert result.output.splitlines()[-1] == "Showing runs 5-6; more follow: --offset 6."

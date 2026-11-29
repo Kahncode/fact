@@ -1,4 +1,4 @@
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 
 import { Inbox } from "@/components/inbox/inbox";
 import { Page } from "@/components/page";
@@ -25,7 +25,12 @@ export function HomePage() {
         </section>
       )}
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl">Recent runs</h2>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-xl">Recent runs</h2>
+          <Link to="/runs" className="text-sm text-sage-ink hover:underline">
+            All runs
+          </Link>
+        </div>
         <RecentRuns />
       </section>
     </Page>

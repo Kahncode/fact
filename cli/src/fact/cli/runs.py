@@ -1,4 +1,4 @@
-"""`fact run`, `fact runs`, `fact status`, `fact steer` and `fact stop`: start, follow, steer, stop runs."""
+"""`fact run`, `fact status`, `fact steer` and `fact stop`: start, follow, steer, stop runs."""
 
 from datetime import datetime
 from typing import Annotated, Any
@@ -9,15 +9,12 @@ import typer
 from fact.cli import projects
 from fact.cli.projects import format_table
 from fact.core.enums import RunStatus
-from fact.core.generations import SHORT_SHA
 from fact.core.settings import get_settings
 
 API = "/api/v1"
 WORKFLOW_ID_PREFIX = "run-"
 SECONDS_PER_MINUTE = 60
 HTTP_CONFLICT = 409
-RUNS_DEFAULT = 50
-RUNS_MAX = 200  # the most `GET /runs` lists at once
 
 
 def _fail(message: str) -> typer.Exit:
@@ -102,53 +99,10 @@ def _run_usage(r: dict[str, Any]) -> list[str]:
     return [f"Cost:     {cost}", f"Tokens:   {tokens}, out {r['tokens_out']}"]
 
 
-def list_runs(
-    *,
-    project: Annotated[str | None, typer.Option(help="Only this project's runs.")] = None,
-    status: Annotated[str | None, typer.Option(help="Only runs with this status, such as running.")] = None,
-    limit: Annotated[int, typer.Option(min=1, max=RUNS_MAX, help="Show at most this many runs.")] = RUNS_DEFAULT,
-    offset: Annotated[int, typer.Option(min=0, help="Skip this many runs first.")] = 0,
-) -> None:
-    """List runs, active ones first, then the newest; a page of `--limit` after `--offset`."""
-    filters = {k: v for k, v in {"project": project, "status": status}.items() if v is not None}
-    try:
-        runs = call_api("GET", f"{API}/runs", params={**filters, "limit": limit, "offset": offset})
-        more = len(runs) == limit and call_api(
-            "GET", f"{API}/runs", params={**filters, "limit": 1, "offset": offset + limit}
-        )
-    except httpx.HTTPStatusError as e:
-        raise api_error(e) from e
-    if not runs:
-        typer.echo("No runs.")
-        return
-    rows = [
-        (
-            r["workflow_id"],
-            r["status"],
-            r["outcome"] or "-",
-            ", ".join(_output(o) for o in r["outputs"]) or "-",
-            _build(r["worker_version"]),
-            _cost(r["cost_usd"]),
-            r["created_at"][:19],
-            r["id"],
-        )
-        for r in runs
-    ]
-    typer.echo(format_table(("WORKFLOW", "STATUS", "OUTCOME", "OUTPUTS", "BUILD", "COST", "CREATED", "RUN"), rows))
-    if more:
-        shown = f"{offset + 1}-{offset + len(runs)}"
-        typer.echo(f"Showing runs {shown}; more follow: --offset {offset + limit}.")
-
-
 def _output(output: dict[str, Any], *, url: bool = False) -> str:
     """One output, such as `change_set merged`, with its link when `url`."""
     text = " ".join(part for part in (output["kind"], output["state"]) if part)
     return f"{text} {output['url']}" if url and output["url"] else text
-
-
-def _build(worker_version: str | None) -> str:
-    """Return the factory SHA part of a version id (`<factory SHA[:12]>+<home SHA>`); `-` before the run started."""
-    return worker_version.partition("+")[0][:SHORT_SHA] if worker_version else "-"
 
 
 def _duration(start: str | None, end: str | None) -> str:

@@ -10,7 +10,6 @@ app = typer.Typer(name="fact", no_args_is_help=True, help="fact: turn tasks into
 app.command("dev")(dev.dev)
 app.command("use")(use.use)
 app.command("run")(runs.run)
-app.command("runs")(runs.list_runs)
 app.command("status")(runs.status)
 app.command("steer")(runs.steer)
 app.command("stop")(runs.stop)
