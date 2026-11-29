@@ -3,7 +3,7 @@ notification task key: the task a notification is about (`notifications.task_key
 
 Additive: a nullable column. Existing notifications keep showing their run's task.
 
-Revision ID: d4e6f8a0b2c3
+Revision ID: f7b9d1e3a5c7
 Revises: c3d5e7f9a1b2
 Create Date: 2026-11-29 12:00:00.000000
 """
@@ -13,7 +13,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "d4e6f8a0b2c3"  # pragma: allowlist secret
+revision: str = "f7b9d1e3a5c7"  # pragma: allowlist secret
 down_revision: str | None = "c3d5e7f9a1b2"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
