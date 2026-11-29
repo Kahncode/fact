@@ -235,18 +235,30 @@ class GitHubApp:
         """
         List every repository the App can reach, `owner/repo` sorted case-insensitively, across its installations.
 
-        Each installation is listed with a token of its own, minted for this listing with only metadata read.
+        Each installation is listed with a token of its own, minted for this listing with only metadata read. An
+        installation that cannot be listed (suspended, or its token refused) is logged and skipped; `GitHubError`
+        only when every installation fails.
         """
         async with self.api_client(self.app_jwt()) as client:
             installations = await _pages(client, "/app/installations", None)
         names: list[str] = []
+        failures: list[GitHubError | httpx.HTTPError] = []
         for installation in installations:
-            async with self.api_client(self.app_jwt()) as client:
-                body = {"permissions": {"metadata": "read"}}
-                answer = (await client.post(f"/app/installations/{installation['id']}/access_tokens", json=body)).json()
-            async with self.api_client(answer["token"]) as client:
-                names += [r["full_name"] for r in await _pages(client, "/installation/repositories", "repositories")]
+            try:
+                names += await self._installation_repositories(installation["id"])
+            except (GitHubError, httpx.HTTPError) as exc:
+                log.warning("github installation not listed", installation_id=installation["id"], error=str(exc))
+                failures.append(exc)
+        if failures and len(failures) == len(installations):
+            raise failures[0]
         return sorted(set(names), key=str.lower)
+
+    async def _installation_repositories(self, installation_id: int) -> list[str]:
+        async with self.api_client(self.app_jwt()) as client:
+            body = {"permissions": {"metadata": "read"}}
+            answer = (await client.post(f"/app/installations/{installation_id}/access_tokens", json=body)).json()
+        async with self.api_client(answer["token"]) as client:
+            return [r["full_name"] for r in await _pages(client, "/installation/repositories", "repositories")]
 
     async def bot_identity(self) -> BotIdentity:
         """

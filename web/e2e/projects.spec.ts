@@ -21,9 +21,17 @@ test("a new project is checked, registered and opens on its Home", async ({ page
     "example/no-config has no .fact/project.yaml",
   );
 
-  await page.getByRole("radio", { name: "example/shop" }).check();
-  await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("shop");
-  await page.getByRole("button", { name: "Register project" }).click();
+  // A seeded API still running from an earlier `pnpm e2e` (`reuseExistingServer`) has shop registered already.
+  const shop = page.getByRole("radio", { name: "example/shop" });
+  await expect(shop).toBeVisible();
+  if (await shop.isDisabled()) {
+    await expect(page.getByText("home of shop")).toBeVisible();
+    await page.goto("/shop");
+  } else {
+    await shop.check();
+    await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("shop");
+    await page.getByRole("button", { name: "Register project" }).click();
+  }
 
   await expect(page).toHaveURL(/\/shop$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
