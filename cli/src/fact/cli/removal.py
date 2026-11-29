@@ -89,7 +89,7 @@ def remove_checkout(report: Report, path: Path, label: str, why: str) -> None:
         except OSError as exc:
             return f"cannot rename it (still in use?): {exc}"
         if (error := delete(trash)) is not None:
-            return f"left as {trash.name} for the next `fact.cli.ops cleanup`: {error}"
+            return f"left as {trash.name} for the next `uv run python -m fact.cli.ops cleanup`: {error}"
         return None
 
     report.remove(label, why, action)

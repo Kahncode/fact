@@ -164,7 +164,7 @@ class Supervisor:
             self.log(f"{name} {how}; starting it again in {RESTART_DELAY_S:g} s")
             self._not_before[name] = time.monotonic() + RESTART_DELAY_S
         if asked:
-            msg = f"{', '.join(asked)} stopped by fact.cli.ops shutdown: stopping every process"
+            msg = f"{', '.join(asked)} stopped by `uv run python -m fact.cli.ops shutdown`: stopping every process"
             raise StopRequestedError(msg)
 
     def replace(self, specs: Sequence[ChildSpec]) -> None:
@@ -206,7 +206,7 @@ class Supervisor:
     def check_stop_files(self) -> None:
         """Raise `StopRequestedError` once a child's stop file appears: `stop` removes its own before returning."""
         if asked := [name for name in self.children if self.run_dir.stop_path(name).exists()]:
-            msg = f"stop requested for {', '.join(asked)} (fact.cli.ops shutdown): stopping every process"
+            msg = f"stop requested for {', '.join(asked)} (`uv run python -m fact.cli.ops shutdown`): stopping every process"
             raise StopRequestedError(msg)
 
     def loop(self, restarter: Restarter | None) -> None:

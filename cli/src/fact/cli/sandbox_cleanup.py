@@ -287,7 +287,12 @@ def reset_sandboxes(report: Report, docker: DockerCli) -> None:
     found = _list(docker, report)
     if found is None:
         return
-    left = _remove_runs(report, docker, found, lambda _run: "fact.cli.ops reset removes every sandbox")
+    left = _remove_runs(
+        report, docker, found, lambda _run: "`uv run python -m fact.cli.ops reset` removes every sandbox"
+    )
     _remove_images(
-        report, docker, ((i, "fact.cli.ops reset removes every sandbox") for i in found.images), [*left, *found.others]
+        report,
+        docker,
+        ((i, "`uv run python -m fact.cli.ops reset` removes every sandbox") for i in found.images),
+        [*left, *found.others],
     )

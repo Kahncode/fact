@@ -272,7 +272,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
     """
     Start Temporal, the API and the worker, or adopt those still running; keep them running.
 
-    Ctrl-C stops all three, and so does `fact.cli.ops shutdown`; open runs carry on at the next start. Killing `fact dev`
+    Ctrl-C stops all three, and so does `uv run python -m fact.cli.ops shutdown`; open runs carry on at the next start. Killing `fact dev`
     leaves them running.
     """
     trigger = _trigger(on, follow)
