@@ -4,9 +4,15 @@ GitHub as the seeded API's GitHub App sees it (`scripts/seeded_api.py`): a few r
 The App is a real `GitHubApp` with a throwaway key over an `httpx.MockTransport`, so onboarding runs the API's own
 code: `example/demo` is the seeded project's home, `example/shop` can be registered, `example/no-config` has no
 `.fact/project.yaml` and `example/broken` an invalid one.
+
+`example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3, #3 planned; their reads are the REST
+ones the Tasks page and a start make, and adding or removing a label changes the issue (Mark ready).
 """
 
+import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
+from urllib.parse import unquote
 
 import httpx
 from cryptography.hazmat.primitives import serialization
@@ -28,6 +34,78 @@ task_source:
 workflows:
   default: standard
 """
+
+TASKS_REPO = f"{OWNER}/demo"
+TASK_BODY = """Show the project's open tasks in the UI, with a page for each one.
+
+Rows link to the **tracker**; everything else stays there.
+
+## Acceptance criteria
+
+- [ ] The list shows each task's state
+- [ ] A task's page starts a run
+"""
+
+
+def _issues() -> dict[int, dict[str, Any]]:
+    """Return the demo project's issues: number -> its fields as GitHub's REST API returns them, plus what blocks it."""
+    issues = {
+        1: ("Show the tasks page", ["fact:ready", "type:feature", "complexity:standard"], TASK_BODY, []),
+        2: ("Wire the settings form", ["fact:ready", "type:feature", "priority:high"], "Save the form.", [3]),
+        3: ("Pick a form library", ["fact:planned", "type:chore", "complexity:trivial"], "Compare two.", []),
+    }
+    return {
+        n: {
+            "number": n,
+            "title": title,
+            "body": body,
+            "state": "open",
+            "state_reason": None,
+            "labels": [{"name": name} for name in labels],
+            "html_url": f"https://github.com/{TASKS_REPO}/issues/{n}",
+            "repository_url": f"https://api.github.com/repos/{TASKS_REPO}",
+            "sub_issues_summary": {"total": 0},
+            "blocked_by": blocked_by,
+        }
+        for n, (title, labels, body, blocked_by) in issues.items()
+    }
+
+
+def _rest(issue: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in issue.items() if k != "blocked_by"}
+
+
+def _issue_read(issue: dict[str, Any], rest: list[str], issues: dict[int, dict[str, Any]]) -> httpx.Response:
+    if rest == ["dependencies", "blocked_by"]:
+        return httpx.Response(200, json=[_rest(issues[b]) for b in issue["blocked_by"]])
+    if rest == ["sub_issues"]:
+        return httpx.Response(200, json=[])
+    return httpx.Response(200, json=_rest(issue)) if not rest else _not_found()  # no parent
+
+
+def _label_write(request: httpx.Request, issue: dict[str, Any], rest: list[str]) -> httpx.Response:
+    names = [label["name"] for label in issue["labels"]]
+    if rest == ["labels"] and request.method == "POST":
+        names += [n for n in json.loads(request.content)["labels"] if n not in names]
+    elif rest[:1] == ["labels"] and request.method == "DELETE" and unquote("/".join(rest[1:])) in names:
+        names.remove(unquote("/".join(rest[1:])))
+    else:
+        return _not_found()
+    issue["labels"] = [{"name": n} for n in names]
+    return httpx.Response(200, json=issue["labels"])
+
+
+def _issue_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response:
+    """Answer `/repos/example/demo/issues...`: the open listing, one issue, its parent, blockers, sub-issues, labels."""
+    parts = request.url.path.split("/")[5:]  # after /repos/example/demo/issues
+    if not parts:
+        return httpx.Response(200, json=[_rest(i) for _, i in sorted(issues.items(), reverse=True)])
+    issue = issues.get(int(parts[0])) if parts[0].isdigit() else None
+    if issue is None:
+        return _not_found()
+    if request.method == "GET":
+        return _issue_read(issue, parts[1:], issues)
+    return _label_write(request, issue, parts[1:])
 
 
 def _project_files(demo_yaml: str) -> dict[str, str | None]:
@@ -66,10 +144,14 @@ def _app_answer(path: str, files: dict[str, str | None]) -> httpx.Response | Non
 
 
 def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
+    issues = _issues()
+
     def handle(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if (answer := _app_answer(path, files)) is not None:
             return answer
+        if path == f"/repos/{TASKS_REPO}/issues" or path.startswith(f"/repos/{TASKS_REPO}/issues/"):
+            return _issue_answer(request, issues)
         repo = next((name for name in files if path.startswith(f"/repos/{name}/")), None)
         if repo is None:
             return _not_found()

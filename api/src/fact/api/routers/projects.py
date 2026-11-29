@@ -5,7 +5,7 @@ Creating a project checks its home first (`fact.api.project_home`): the GitHub A
 `.fact/project.yaml` exists and parses; otherwise nothing is registered and the answer (422) says what is wrong.
 
 `POST /projects/{name}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
-`fact run` still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
+Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
 held and why (`held`: paused, or the usage gate's last answer holding every start until a time), for the Home banners.
 """
 
@@ -139,7 +139,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
 
 @router.post("/projects/{name}/pause")
 async def pause_project(name: str, request: Request, session: Session) -> ProjectOut:
-    """Start none of the project's tasks by the scheduler; runs already going continue, and `fact run` still starts."""
+    """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     project = await _project(session, name)
     project.paused = True
     await session.commit()

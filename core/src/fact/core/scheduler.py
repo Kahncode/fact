@@ -31,8 +31,8 @@ _ID_RE = re.compile(r"^M(\d+)-(\d+)$")
 class Hold(StrEnum):
     """Why a ready task does not start now."""
 
-    PAUSED = "paused"  # its project is paused (`POST /projects/{p}/pause`): resume it, or start it with `fact run`
-    NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: a person removes it or runs `fact run`
+    PAUSED = "paused"  # its project is paused (`POST /projects/{p}/pause`): resume it, or start it with Run now
+    NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: a person removes it or starts it with Run now
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
@@ -100,7 +100,7 @@ def run_history_hold(
     offered either (a person restarts it). An issue (`labelled`) is held by its `fact:needs-human` label instead, which
     such run ends add, so its history holds nothing but the failure count. A task whose last runs failed is offered
     again, held by FAILURE_CAP once `max_failed` failed in a row; the count stops at the newest run that did not fail
-    and at the newest run a person started, so `fact run` resets it.
+    and at the newest run a person started, so Run now resets it.
     """
     if any(record.status != RunStatus.FINISHED for record in newest_first):
         return False, 0, None
@@ -126,12 +126,12 @@ def start_order(task: ReadyTask) -> tuple[int, int, int, int, str]:
 
 
 _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
-    Hold.PAUSED: lambda t: f"project {t.project} is paused: resume it, or start the task with `fact run`",
+    Hold.PAUSED: lambda t: f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page",
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
     Hold.NEEDS_HUMAN: lambda t: f"carries `{NEEDS_HUMAN}`: {release_hint(t.task_key)}",
     Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
     Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),
-    Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with `fact run`",
+    Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with Run now on its Tasks page",
 }
 
 

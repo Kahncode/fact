@@ -60,7 +60,7 @@ async def test_blocked_agent_notifies_the_run_failed_and_its_task_held() -> None
     ]
     held: NotifyInput = fakes.of(NOTIFY)[0]
     assert "needs a person" in held.title
-    assert "fact run" in held.body  # how to release it
+    assert "Run now" in held.body  # how to release it
 
 
 async def test_failed_run_notifies_before_failing() -> None:

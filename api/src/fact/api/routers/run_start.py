@@ -104,7 +104,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     key = found.check.task.key
     if await is_paused(session, found.ref.name):
-        return f"project {found.ref.name} is paused: resume it, or start {key} with `fact run`"
+        return f"project {found.ref.name} is paused: resume it, or start {key} with Run now on its Tasks page"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {release_hint(key)}"
     history = (await run_histories(session, found.ref.name, key)).get((found.ref.name, key), [])
@@ -112,7 +112,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     if not offered:
         return f"{key} already has a run"
     if hold and not (is_issue(key) and history[0].run_id in await held_runs(session, [history[0].run_id])):
-        return f"{key} failed {failed} runs in a row: start it with `fact run`"  # unless a person removed its label
+        return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
     cap = found.config.runner_pool.max_concurrent_runs
     if (await active_by_project(session)).get(found.ref.name, 0) >= cap:
         return f"project {found.ref.name} max_concurrent_runs {cap} reached"
@@ -120,7 +120,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
 
 
 async def _release(settings: Settings, found: FoundTask) -> None:
-    """Remove `fact:needs-human` from an issue a person starts (`fact run`), so its hold is lifted first."""
+    """Remove `fact:needs-human` from an issue a person starts (Run now), so its hold is lifted first."""
     key = found.check.task.key
     try:
         async with project_tasks(settings, found.ref) as tasks:

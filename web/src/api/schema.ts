@@ -283,7 +283,7 @@ export interface paths {
         put?: never;
         /**
          * Pause Project
-         * @description Start none of the project's tasks by the scheduler; runs already going continue, and `fact run` still starts.
+         * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
          */
         post: operations["pause_project_api_v1_projects__name__pause_post"];
         delete?: never;
@@ -360,7 +360,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List the project's open tasks with their state, as the task source has them now.
+         * @description List the project's open tasks with their state, as the task source has them now, each with its latest run.
          */
         get: operations["list_tasks_api_v1_projects__project__tasks_get"];
         put?: never;
@@ -2196,6 +2196,7 @@ export interface components {
             key: string;
             /** Labels */
             labels: string[];
+            last_run?: components["schemas"]["TaskRun"] | null;
             /** Parent */
             parent: string | null;
             /** Priority */
@@ -2217,7 +2218,8 @@ export interface components {
          * @description One row of the Tasks page, as the task source has it now (never the mirror).
          *
          *     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
-         *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task).
+         *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
+         *     newest run (None for a task fact never ran, and in Mark ready's answer).
          */
         TaskOut: {
             /** Blocked By */
@@ -2232,6 +2234,7 @@ export interface components {
             key: string;
             /** Labels */
             labels: string[];
+            last_run?: components["schemas"]["TaskRun"] | null;
             /** Parent */
             parent: string | null;
             /** Priority */
@@ -2245,6 +2248,23 @@ export interface components {
             type: string;
             /** Url */
             url: string | null;
+        };
+        /**
+         * TaskRun
+         * @description The latest run of a task, as a row of the Tasks page shows it.
+         */
+        TaskRun: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Outcome */
+            outcome: string | null;
+            /** Status */
+            status: string;
         };
         /**
          * TaskState

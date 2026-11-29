@@ -29,7 +29,7 @@ class ProjectOut(BaseModel):
     home_repo: str
     path: str | None = None  # its local checkout, absolute; None without one
     repositories: list[RepositoryOut]
-    paused: bool = False  # the scheduler starts none of its tasks (`fact run` still does)
+    paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
     held: list[RunsHeld] = Field(
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit

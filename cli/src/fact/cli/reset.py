@@ -64,7 +64,7 @@ def wipe(
     report.keep(f"{repo} and its .env", "the source tree is never touched")
     report.note(
         "GitHub keeps its labels: issues held with `fact:needs-human` stay held until the label is removed "
-        "(or `fact run` starts them)."
+        "(or Run now on their Tasks page starts them)."
     )
 
 

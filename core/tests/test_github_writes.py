@@ -161,7 +161,7 @@ async def test_a_held_end_adds_needs_human_keeps_ready_and_says_how_to_release(e
     assert f"ended {event}: no longer wanted" in body
     assert HELD_ENDS[event] in body
     assert f"remove the `{NEEDS_HUMAN}` label" in body
-    assert f"`fact run {KEY}`" in body
+    assert f"Run now on its page in the Tasks tab ({KEY})" in body
 
 
 @pytest.mark.parametrize(

@@ -46,7 +46,11 @@ PREVIEW = {
             "hold": "usage",
             "detail": "five_hour 93% (reserve 10%) resets 2026-11-26 18:00 UTC",
         },
-        {"task": _task("13"), "hold": "failure_cap", "detail": "3 failed runs in a row: start it with `fact run`"},
+        {
+            "task": _task("13"),
+            "hold": "failure_cap",
+            "detail": "3 failed runs in a row: start it with Run now on its Tasks page",
+        },
         {"task": _task("14"), "hold": "dependency", "detail": "waits on gh:Kahncode/fact#12"},
     ],
     "usage": {"state": "full", "windows": [WINDOW], "reason": "five_hour 93%", "next_call_at": "2026-11-26T18:01:30Z"},

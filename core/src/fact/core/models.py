@@ -55,7 +55,7 @@ class Project(Base):
     path: Mapped[str | None] = mapped_column(
         String(1000)
     )  # its local checkout, if any (relative: to fact.yaml's folder)
-    # paused: the scheduler starts none of its tasks (runs going continue; `fact run` still starts one)
+    # paused: the scheduler starts none of its tasks (runs going continue; Run now still starts one)
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 

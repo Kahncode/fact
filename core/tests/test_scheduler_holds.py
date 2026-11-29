@@ -42,7 +42,7 @@ def test_plan_gives_each_task_its_reason() -> None:
     ]
     planned = plan(_ready(tasks))
     assert "task:M0-09" in planned[0].detail
-    assert "fact run" in planned[1].detail
+    assert "Run now" in planned[1].detail
 
 
 def test_usage_holds_only_what_the_caps_let_start() -> None:

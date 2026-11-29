@@ -62,7 +62,7 @@ What a neighbouring task does instead.
 
 ## Running a task
 
-`fact run task:<id>` runs a task; with the scheduler on (`uv run fact scheduler on`), fact starts every `ready` task whose dependencies are done. A run:
+Run now on the task's page in the UI (`/<project>/tasks/<key>`) runs a task; with the scheduler on (`uv run fact scheduler on`), fact starts every `ready` task whose dependencies are done. A run:
 
 1. Checks that every `depends_on` task is `done` (`--force-deps` skips this) and every `human_action` is confirmed.
 2. Works on a branch `fact/task-<id in lower case>` in its own worktree.

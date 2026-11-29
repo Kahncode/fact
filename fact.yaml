@@ -15,7 +15,7 @@ api:
 # Nothing ticks: start_next starts ready tasks from the task mirror when a run ends, a task changes or a sync pass
 # ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
-  max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; `fact run` resets
+  max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; Run now resets
 # The scheduler starts no run while a Claude usage window is inside its reserve (the share left to you). The gate
 # is off with usage_gate: false, or when ANTHROPIC_API_KEY is set for the API (API billing, no windows).
 claude:

@@ -4,12 +4,11 @@ from importlib.metadata import version
 from typing import Annotated
 
 import typer
-from fact.cli import cleanup, dev, reset, runs, scheduler, shutdown, use, versions
+from fact.cli import cleanup, dev, reset, scheduler, shutdown, use, versions
 
 app = typer.Typer(name="fact", no_args_is_help=True, help="fact: turn tasks into reviewed GitHub PRs.")
 app.command("dev")(dev.dev)
 app.command("use")(use.use)
-app.command("run")(runs.run)
 app.command("shutdown")(shutdown.shutdown)
 app.command("cleanup")(cleanup.cleanup)
 app.command("reset")(reset.reset)

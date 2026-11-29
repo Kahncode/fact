@@ -18,7 +18,7 @@ from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.task_ref import TaskReadError, project_tasks
-from fact.api.task_schemas import TaskDetail, TaskOut
+from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
@@ -28,7 +28,7 @@ from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,6 +65,25 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
         .where(Project.name == project, Run.status.in_(ACTIVE_STATUSES))
     )
     return set((await session.scalars(query)).all())
+
+
+async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
+    """Return the newest run of each of the project's tasks, by lower-cased task key."""
+    newest = (
+        select(Run.task_key, func.max(Run.created_at).label("at"))
+        .join(Project, Project.id == Run.project_id)
+        .where(Project.name == project)
+        .group_by(Run.task_key)
+        .subquery()
+    )
+    query = (
+        select(Run)
+        .join(Project, Project.id == Run.project_id)
+        .join(newest, (newest.c.task_key == Run.task_key) & (newest.c.at == Run.created_at))
+        .where(Project.name == project)
+        .order_by(Run.created_at, Run.id)
+    )
+    return {r.task_key.lower(): TaskRun.model_validate(r) for r in (await session.scalars(query)).all()}
 
 
 def _check_key(key: str) -> None:
@@ -121,11 +140,13 @@ class TaskFilter(BaseModel):
 async def list_tasks(
     project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
 ) -> list[TaskOut]:
-    """List the project's open tasks with their state, as the task source has them now."""
+    """List the project's open tasks with their state, as the task source has them now, each with its latest run."""
     running = await _running(session, project)
     async with _source(request.app.state.settings, project) as source:
         views = await source.list_open(running)
-    return [t for t in (TaskOut.of(v) for v in views) if filters.matches(t)]
+    last = await _last_runs(session, project)
+    tasks = (TaskOut.of(v).model_copy(update={"last_run": last.get(v.task.key.lower())}) for v in views)
+    return [t for t in tasks if filters.matches(t)]
 
 
 @router.get("/projects/{project}/tasks/{key:path}")
@@ -141,7 +162,7 @@ async def get_task(project: str, key: str, request: Request, session: Session) -
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
     runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
-    out = TaskOut.of(view).model_dump()
+    out = TaskOut.of(view).model_dump() | {"last_run": TaskRun.model_validate(found[0]) if found else None}
     return TaskDetail(**out, body=view.task.body, acceptance_criteria=view.task.acceptance_criteria, runs=runs)
 
 

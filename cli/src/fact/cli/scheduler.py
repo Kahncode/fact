@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 import typer
-from fact.cli.runs import API, api_error, call_api
+from fact.cli.api_client import API, api_error, call_api
 
 app = typer.Typer(help="The scheduler: starts ready tasks on events while it is on.", no_args_is_help=True)
 

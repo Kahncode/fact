@@ -8,9 +8,10 @@ The GitHub App is a fake reaching a few more repositories to register (`scripts/
 removed when the server stops. Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
-running its agent step, whose output a scenario appends to (`seeded_live`). There is no Temporal: a stand-in answers a
-gate as the run's workflow and worker would (`SeededTemporal`), ending its step, which resolves its notification, and
-answers the status query with an empty status.
+running its agent step, whose output a scenario appends to (`seeded_live`). The project's tasks are the fake GitHub's
+issues of `example/demo`. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
+(`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
+and accepts a start, whose run stays queued.
 """
 
 import argparse
@@ -209,6 +210,10 @@ class _SeededClient:
 
     def get_workflow_handle(self, workflow_id: str) -> _SeededHandle:
         return _SeededHandle(self._app, workflow_id)
+
+    async def start_workflow(self, workflow: str, arg: object, *, id: str, **_: object) -> None:  # noqa: A002
+        """Accept a start (Run now), as Temporal would: its run stays `queued`, as no worker picks it up."""
+        del workflow, arg, id
 
 
 class SeededTemporal:

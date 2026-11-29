@@ -34,7 +34,7 @@ class ChangeSetState(StrEnum):
 
 
 class RunTrigger(StrEnum):
-    MANUAL = "manual"  # `fact run` or `POST /runs/start` from a person: resets the scheduler's failure count
+    MANUAL = "manual"  # Run now (`POST /runs/start`) from a person: resets the scheduler's failure count
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
 
 

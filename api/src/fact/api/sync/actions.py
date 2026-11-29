@@ -4,7 +4,7 @@ What a sync pass does on GitHub once the mirror is current; both are written thr
 - A ready parent without a work type with nothing left to wait on is commented and closed as completed: it never runs.
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
   done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
-  releases it by removing the label or with `fact run --force-deps`.
+  releases it by removing the label or with Run now on its Tasks page.
 
 Each action is committed on its own once its GitHub calls are done, so the sync never holds the database's write lock
 while it waits on GitHub.
@@ -34,7 +34,7 @@ def unreadable_text(task_key: str, ref: str) -> str:
     return (
         f"fact cannot tell whether {ref} is done: it is in {repo}, a repository no fact project syncs, so the "
         f"scheduler will not start this task on its own. To release it, remove the `{NEEDS_HUMAN}` label, or start "
-        f"it with `fact run {task_key} --force-deps`."
+        f"it with Run now on its page in the Tasks tab ({task_key})."
     )
 
 
