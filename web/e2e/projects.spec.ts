@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-// Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has four runs, two failed; its
+// Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has five runs, two failed; its
 // fake GitHub App also reaches `example/shop` (a valid `.fact/project.yaml`) and `example/no-config` (none).
 
 test("the projects list shows each project's numbers of the last 7 days", async ({ page }) => {
   await page.goto("/projects");
 
-  await expect(page.getByLabel("Runs of demo")).toHaveText("4");
+  await expect(page.getByLabel("Runs of demo")).toHaveText("5");
   await expect(page.getByLabel("Failed of demo")).toHaveText("2");
   await expect(page.getByLabel("Unresolved of demo")).toHaveText(/^\d+$/);
 });
