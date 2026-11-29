@@ -34,6 +34,7 @@ FORWARD_TIMEOUT_S = 5.0
 QUEUE_MAX = 1000  # a subscriber this far behind is dropped; its client reconnects and refetches
 PENDING = "fact.events.pending"  # `Session.info` key: (type, id) -> (project id, run id), published at commit
 HOME = "home"
+NOTIFICATIONS = "notifications"
 
 
 class ChangeType(StrEnum):
@@ -47,7 +48,7 @@ class ChangeEvent(BaseModel):
     """
     Something changed: refetch it. `project` is the project's name, None for a notification about none.
 
-    `run` is the run a run or step hint is about (the run's own id for a run), None for any other.
+    `run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.
     """
 
     type: ChangeType
@@ -58,11 +59,14 @@ class ChangeEvent(BaseModel):
 
 class Topic(BaseModel, frozen=True):
     """
-    What a `/stream` client subscribes to: `project:<name>`, `run:<id>` or `home` (`parse`).
+    What a `/stream` client subscribes to: `project:<name>`, `run:<id>`, `home` or `notifications` (`parse`).
 
     - `project:<name>`: every hint of that project (its runs, their steps, its notifications, the project itself).
-    - `run:<id>`: that run and its steps.
-    - `home`: the cross-project rows Home and the global inbox show: every run, notification and project, no step.
+    - `run:<id>`: that run and its steps (its notifications come with `notifications`).
+    - `home`: the cross-project rows Home, the Runs and Projects pages and the global inbox show: every hint (a run
+      row shows its current stage and cost, which its steps change).
+    - `notifications`: every notification hint and nothing else, for the shell's badge and desktop notifications on
+      any page (organizations will scope it, M5.2).
     """
 
     kind: str
@@ -71,8 +75,8 @@ class Topic(BaseModel, frozen=True):
     @classmethod
     def parse(cls, text: str) -> Self | None:
         """Return the topic `text` names, or None for an unknown one."""
-        if text == HOME:
-            return cls(kind=HOME)
+        if text in {HOME, NOTIFICATIONS}:
+            return cls(kind=text)
         kind, sep, value = text.partition(":")
         if sep and value and kind in {"project", "run"}:
             return cls(kind=kind, value=value)
@@ -84,8 +88,10 @@ class Topic(BaseModel, frozen=True):
                 return change.project == self.value
             case "run":
                 return change.type in {ChangeType.RUN, ChangeType.STEP} and change.run == self.value
+            case "notifications":
+                return change.type == ChangeType.NOTIFICATION
             case _:
-                return change.type != ChangeType.STEP
+                return True
 
 
 class Subscription:
@@ -203,15 +209,22 @@ class Forwarder:
 type Pending = dict[tuple[ChangeType, str], tuple[int | None, str | None]]  # (type, id) -> (project id, run id)
 
 
-def changed(session: Any, kind: ChangeType, ids: Iterable[str | int], project_id: int | None) -> None:  # noqa: ANN401
+def changed(
+    session: Any,  # noqa: ANN401
+    kind: ChangeType,
+    ids: Iterable[str | int],
+    project_id: int | None,
+    run_id: str | None = None,
+) -> None:
     """
     Record rows a bulk statement changed, to publish once the session commits (a no-op outside the API).
 
-    Runs and notifications only: a step's hint needs its run, which the ORM's tracking reads.
+    Runs and notifications only: a step's hint needs its run, which the ORM's tracking reads. `run_id` is a
+    notification's run; a run's is its own id.
     """
     pending: Pending = session.info.setdefault(PENDING, {})
     for row_id in ids:
-        pending.setdefault((kind, str(row_id)), (project_id, str(row_id) if kind == ChangeType.RUN else None))
+        pending.setdefault((kind, str(row_id)), (project_id, str(row_id) if kind == ChangeType.RUN else run_id))
 
 
 def _tracked(obj: object) -> tuple[ChangeType, str, int | None, str | None] | None:
@@ -221,7 +234,7 @@ def _tracked(obj: object) -> tuple[ChangeType, str, int | None, str | None] | No
         case Step():
             return ChangeType.STEP, obj.id, None, obj.run_id  # its run's project, looked up at flush
         case Notification():
-            return ChangeType.NOTIFICATION, str(obj.id), obj.project_id, None
+            return ChangeType.NOTIFICATION, str(obj.id), obj.project_id, obj.run_id
         case Project():
             return ChangeType.PROJECT, str(obj.id), obj.id, None
     return None

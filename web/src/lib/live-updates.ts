@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import type { Schemas } from "@/api/client";
 
 // The app's one `EventSource` (docs/spec/11-ui-and-notifications.md, Frontend tech): `/api/v1/stream` sends a hint
-// `{type, id, project}` for each changed run, step, notification or project; the client refetches what shows it.
+// `{type, id, project, run}` for each changed run, step, notification or project; the client refetches what shows it.
 // There is no replay, so after the stream was lost every query refetches once it is back. The stream sends only the
 // hints of the topics it names (docs/spec/19-cloud.md, Auth): the page's, so it moves when the page changes.
 
@@ -38,16 +38,18 @@ function refetch(client: QueryClient, type: ChangeType) {
 
 /**
  * The stream topics of the page at these route parameters: a run page's run (its steps included), a project page's
- * project, else `home` (every project's runs and notifications: Home, the global inbox, the Runs and Projects pages).
+ * project, else `home` (every project's hints: Home, the global inbox, the Runs and Projects pages). Every page but
+ * `home`, which has them already, adds `notifications`: the shell's badge and desktop notifications are about every
+ * project, whatever page shows.
  */
 export function pageTopics(params: {
   project?: string | undefined;
   runId?: string | undefined;
 }): string[] {
   if (params.runId) {
-    return [`run:${params.runId}`];
+    return [`run:${params.runId}`, "notifications"];
   }
-  return [params.project ? `project:${params.project}` : "home"];
+  return params.project ? [`project:${params.project}`, "notifications"] : ["home"];
 }
 
 /** Follows the topics of the page the router shows, reconnecting when they change. */

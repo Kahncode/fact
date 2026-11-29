@@ -71,7 +71,7 @@ async def test_each_change_is_one_event(app: FastAPI, client: AsyncClient) -> No
         body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
         notification = (await client.post("/api/v1/notifications", json=body)).json()
         seen = _of(await _until_mark(app, stream), "notification")
-        assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact", "run": None}]
+        assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact", "run": run["id"]}]
 
 
 async def test_a_project_topic_gets_no_hint_of_another_project(app: FastAPI, client: AsyncClient) -> None:
@@ -102,13 +102,44 @@ async def test_a_run_topic_gets_only_that_run_and_its_steps(app: FastAPI, client
     assert {(e["type"], e["id"]) for e in seen} == {("run", run["id"]), ("step", step["id"])}
 
 
-async def test_home_gets_every_projects_runs_and_notifications_but_no_step(app: FastAPI, client: AsyncClient) -> None:
-    async with open_stream(app, "/api/v1/stream?topic=home") as stream:
-        run, step = await _run_and_step(client, "remote")
+async def test_the_notifications_topic_gets_every_notification_and_nothing_else(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    run, step = await _run_and_step(client)
+    path = f"/api/v1/stream?topic=run:{run['id']}&topic=notifications"  # what the shell asks for on a run page
+    async with open_stream(app, path) as stream:
+        theirs, _ = await _run_and_step(client, "remote", "wf-remote")
+        ids = []
+        for about, key in ((run, "ours"), (theirs, "theirs")):
+            body = {"run_id": about["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": key}
+            ids.append(str((await client.post("/api/v1/notifications", json=body)).json()["id"]))
         await _finish(client, step["id"])
 
+        seen = await _until_mark(app, stream, ChangeEvent(type=ChangeType.NOTIFICATION, id="mark", project=None))
+    assert _of(seen, "notification") == [
+        {"type": "notification", "id": ids[0], "project": "fact", "run": run["id"]},
+        {"type": "notification", "id": ids[1], "project": "remote", "run": theirs["id"]},
+    ]
+    assert {(e["type"], e["id"]) for e in seen if e["type"] != "notification"} == {
+        ("run", run["id"]),
+        ("step", step["id"]),
+    }
+
+
+async def test_home_gets_every_projects_hints(app: FastAPI, client: AsyncClient) -> None:
+    async with open_stream(app, "/api/v1/stream?topic=home") as stream:
+        run, step = await _run_and_step(client, "remote")
+        await _finish(client, step["id"])  # a run row shows its current stage and cost
+        body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        notification = (await client.post("/api/v1/notifications", json=body)).json()
+
         seen = await _until_mark(app, stream)
-    assert {(e["type"], e["id"]) for e in seen} == {("run", run["id"])}
+    assert {(e["type"], e["id"]) for e in seen} >= {
+        ("run", run["id"]),
+        ("step", step["id"]),
+        ("notification", str(notification["id"])),
+    }
+    assert {e["project"] for e in seen} == {"remote"}
 
 
 async def test_a_stream_without_a_topic_or_with_an_unknown_one_is_refused(app: FastAPI) -> None:

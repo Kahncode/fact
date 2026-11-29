@@ -3,8 +3,8 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
 
 - `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification or project a
   write changed (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
-  `run:<id>`, `home`), never every project's (`docs/spec/19-cloud.md`, Auth). Clients refetch what they show; there
-  are no event ids or replay, so a client that reconnects refetches everything.
+  `run:<id>`, `home`, `notifications`), never every project's (`docs/spec/19-cloud.md`, Auth). Clients refetch what
+  they show; there are no event ids or replay, so a client that reconnects refetches everything.
 - `GET /steps/{id}/output/{log|transcript}/stream?offset=n`: a step's output text from byte `offset`, then each chunk
   as it is appended, and `end` once the step has ended and the file is complete.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
@@ -48,19 +48,24 @@ async def change_stream(
     request: Request,
     topic: Annotated[
         list[str] | None,
-        Query(description="What the page shows, one or more: `project:<name>`, `run:<id>` or `home`."),
+        Query(
+            description="What the page shows, one or more: `project:<name>`, `run:<id>`, `home` or `notifications`.",
+        ),
     ] = None,
 ) -> EventSourceResponse:
     """
     Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
 
-    A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps) or `home` (every
-    project's runs, notifications and projects: what Home and the global inbox show); no topic, or an unknown one,
-    is refused (400). Published after each write that commits the change; the client refetches. No ids and no
-    replay: on reconnect the client refetches what it shows.
+    A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
+    project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
+    for the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).
+    Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
+    the client refetches what it shows.
     """
     if not topic:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Name at least one topic: project:<name>, run:<id> or home")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Name at least one topic: project:<name>, run:<id>, home or notifications"
+        )
     topics = [Topic.parse(t) for t in topic]
     if unknown := [t for t, parsed in zip(topic, topics, strict=True) if parsed is None]:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown topic: {', '.join(unknown)}")

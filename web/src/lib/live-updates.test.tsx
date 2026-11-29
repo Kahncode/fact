@@ -52,12 +52,17 @@ test("the stream subscribes to the page's topics and moves with the page", async
   );
 
   const router = renderAt("/demo/runs/r1");
-  await expect.poll(() => streams.map((each) => each.topics)).toEqual([["run:r1"]]);
+  await expect
+    .poll(() => streams.map((each) => each.topics))
+    .toEqual([["run:r1", "notifications"]]);
 
   await router.navigate({ to: "/$project/tasks", params: { project: "other" } });
 
   await expect
     .poll(() => streams.map((each) => each.topics))
-    .toEqual([["run:r1"], ["project:other"]]);
+    .toEqual([
+      ["run:r1", "notifications"],
+      ["project:other", "notifications"],
+    ]);
   await expect.poll(() => streams.map((each) => each.closed)).toEqual([true, false]);
 });
