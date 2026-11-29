@@ -1,14 +1,25 @@
-"""The `fact` command: `dev` and `use` only; everything a person does is in the UI (developer operations: `fact.cli.ops`)."""
+"""
+The `fact` command: run the factory (`dev`, `use`) and operate the machine it runs on.
+
+Everything a person does with tasks and runs is in the UI over the API (`docs/spec/16-decisions.md`, The UI is the product);
+the CLI keeps only what works on the machine `fact dev` runs on: its processes, its data directory, its versions and the
+dev scheduler switch.
+"""
 
 from importlib.metadata import version
 from typing import Annotated
 
 import typer
-from fact.cli import dev, use
+from fact.cli import cleanup, dev, reset, scheduler, shutdown, use, versions
 
 app = typer.Typer(name="fact", no_args_is_help=True, help="fact: turn tasks into reviewed GitHub PRs.")
 app.command("dev")(dev.dev)
 app.command("use")(use.use)
+app.command("shutdown")(shutdown.shutdown)
+app.command("cleanup")(cleanup.cleanup)
+app.command("reset")(reset.reset)
+app.command("versions")(versions.versions)
+app.add_typer(scheduler.app, name="scheduler")
 
 
 def _print_version(value: bool) -> None:  # noqa: FBT001

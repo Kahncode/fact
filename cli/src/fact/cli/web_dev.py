@@ -2,7 +2,7 @@
 The UI's Vite dev server: the developer's workbench, run by the `fact dev` a person starts, from that repository's `web/`.
 
 It is not one of the factory's processes: it is not recorded in `<data_dir>/run/`, adopted or stopped by
-`fact.cli.ops shutdown`, and lives exactly as long as the `fact dev` that started it, whichever pin the factory runs
+`fact shutdown`, and lives exactly as long as the `fact dev` that started it, whichever pin the factory runs
 from (that one serves its own built UI on the API's port). On Windows a kill-on-close job object
 (`fact.cli.job_object`) ends it however that `fact dev` ends; on POSIX it stays in the terminal's process group (Ctrl-C
 and a closed terminal reach it) and writes to a pipe that breaks with `fact dev`. A normal exit kills its tree.

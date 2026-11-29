@@ -1,4 +1,4 @@
-"""`fact.cli.ops reset`: every piece of factory data under `data_dir` goes; it refuses while `fact dev` runs."""
+"""`fact reset`: every piece of factory data under `data_dir` goes; it refuses while `fact dev` runs."""
 
 import subprocess
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fact.cli import reset
 from fact.cli.dev_lock import LOCK_NAME, DevLock
-from fact.cli.ops import app
+from fact.cli.main import app
 from fact.core.settings import Settings
 from typer.testing import CliRunner
 

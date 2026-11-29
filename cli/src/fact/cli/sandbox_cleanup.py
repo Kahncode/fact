@@ -1,12 +1,12 @@
 """
-`fact.cli.ops cleanup` and `fact.cli.ops reset` in Docker: the sandbox images, run containers and volumes fact made, and nothing else.
+`fact cleanup` and `fact reset` in Docker: the sandbox images, run containers and volumes fact made, and nothing else.
 
 What is fact's goes by its names and labels (`fact.core.sandboxes`): an image labelled `fact.sandbox=true` and tagged
 `fact-sandbox/...` (another name for the same image is someone's and stays; an untagged one may be an image someone
 built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labelled
 `fact.run`, a volume `fact-ws-<run_id>` or labelled `fact.run`. Anything else in Docker is never touched.
 
-- `fact.cli.ops cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
+- `fact cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
   that ended before `--older-than`'s cutoff); a run that is open, or that the database does not know, keeps its
   sandbox. Then every sandbox image that no remaining project version names: a version names the tag of each
   folder under `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`) that this cleanup keeps. Images are
@@ -14,7 +14,7 @@ built `FROM` a sandbox, which inherits every label, so it stays too), a containe
   is never taken for an orphan. An image a remaining container still uses is kept. Docker's build cache is not
   pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
   fact's.
-- `fact.cli.ops reset` removes every one of them.
+- `fact reset` removes every one of them.
 
 With Docker not running (or not installed) the sandbox part is skipped, said so, and the rest of the command goes on.
 """
@@ -262,7 +262,7 @@ def _remove_runs(
 
 def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended: dict[str, str]) -> None:
     """
-    `fact.cli.ops cleanup`'s sandbox part, after the pins and runs' files are cleaned (`report` says which pins went).
+    `fact cleanup`'s sandbox part, after the pins and runs' files are cleaned (`report` says which pins went).
 
     `ended` maps each run whose files went (`fact.cli.retention.clean_ended_runs`) to why its sandbox goes.
     """
@@ -283,16 +283,14 @@ def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended
 
 
 def reset_sandboxes(report: Report, docker: DockerCli) -> None:
-    """`fact.cli.ops reset`'s sandbox part: every container, volume and image fact made."""
+    """`fact reset`'s sandbox part: every container, volume and image fact made."""
     found = _list(docker, report)
     if found is None:
         return
-    left = _remove_runs(
-        report, docker, found, lambda _run: "`uv run python -m fact.cli.ops reset` removes every sandbox"
-    )
+    left = _remove_runs(report, docker, found, lambda _run: "`uv run fact reset` removes every sandbox")
     _remove_images(
         report,
         docker,
-        ((i, "`uv run python -m fact.cli.ops reset` removes every sandbox") for i in found.images),
+        ((i, "`uv run fact reset` removes every sandbox") for i in found.images),
         [*left, *found.others],
     )

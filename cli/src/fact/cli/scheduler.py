@@ -1,5 +1,5 @@
 """
-`fact.cli.ops scheduler on|off|status|run-next`: switch `start_next` on and off (dev only), describe it, step it by hand.
+`fact scheduler on|off|status|run-next`: switch `start_next` on and off (dev only), describe it, step it by hand.
 
 Nothing ticks: the API calls `start_next` when a run ends, a task changes or a sync pass ends. Outside dev there is no
 switch (`on`/`off` answer 404).

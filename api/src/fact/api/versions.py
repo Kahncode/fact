@@ -1,5 +1,5 @@
 """
-The factory's versions, for `GET /versions` and `fact.cli.ops versions`: the worker generations, their workers and open runs.
+The factory's versions, for `GET /versions` and `fact versions`: the worker generations, their workers and open runs.
 
 A generation (`fact.core.generations`) is a factory pin with each project's home SHA; the newest is current. For each
 one this reads whether its worker process runs (its record `worker-<id>` in `<data_dir>/run/`, the pid alive with the

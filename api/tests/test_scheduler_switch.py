@@ -1,5 +1,5 @@
 """
-The scheduler switch: in dev `fact.cli.ops scheduler on|off`, kept in the database so an API restart keeps it; none elsewhere.
+The scheduler switch: in dev `fact scheduler on|off`, kept in the database so an API restart keeps it; none elsewhere.
 
 `start_next` itself checks it (`test_start_next`); here only where it lives and who has it.
 """

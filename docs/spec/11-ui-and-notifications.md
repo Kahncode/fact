@@ -54,7 +54,7 @@ A run that touches three repositories shows three PRs on its Open PRs node and t
 
 **Serving (decided 26 Nov 2026, M4, built in #32).** fact is primarily a web app. `fact dev` always starts Vite's dev server next to the API (no flag to turn it off), proxying `/api` to FastAPI. A pinned factory serves a built bundle: `fact use` runs `pnpm install --frozen-lockfile` and `pnpm build` in the pinned checkout, and FastAPI serves `web/dist`; `dist` is never committed. Node and pnpm become prerequisites. The frontend only talks to the API over HTTP, so it can later be hosted on its own, pointed at a FastAPI backend.
 
-**The UI is the product (26 Nov 2026).** fact is a web app: everything a person does (start a run, answer a gate, send an instruction, stop a run, the scheduler, projects, notifications) happens in the UI over the API. The CLI was a placeholder until the UI existed; in the long run a person runs only `fact dev` and `fact use`.
+**The UI is the product (26 Nov 2026).** fact is a web app: everything a person does (start a run, answer a gate, send an instruction, stop a run, the scheduler, projects, notifications) happens in the UI over the API. The CLI was a placeholder until the UI existed; it keeps only the commands that operate the factory's machine (`fact dev`, `use`, `shutdown`, `cleanup`, `reset`, `versions` and the dev `scheduler` switch; `16-decisions.md`).
 
 **Look and feel (26 Nov 2026).** Light, warm and personal, not enterprise: a calm, slightly hippie feel with hand-drawn cyberpunk touches, in the spirit of the logo (a pencil-sketched cyborg profile on a sage disc). Not overdone: data stays crisp and readable. Palette from the logo: warm paper background `#F0ECE1`, sage accent `#748D78`, graphite ink for text and lines.
 

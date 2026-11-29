@@ -8,7 +8,7 @@ each candidate in turn and starts the first still valid through the same code as
 names the Temporal Schedule that ran the scheduler before; the worker deletes it at start when a dev Temporal database
 still has it.
 
-`plan` is `fact.cli.ops scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
+`plan` is `fact scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
 deterministic. Each project's candidates are ordered on their own; the projects take turns (in name order), each
 offering its next task, and each fills only its own runner pool's `max_concurrent_runs`.
 """

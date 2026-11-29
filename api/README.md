@@ -12,7 +12,7 @@ Nothing ticks. `start_next(state, pool)` (`fact.api.scheduler`) starts a pool's 
 
 One call:
 
-1. In dev, starts nothing while the scheduler switch is off (`python -m fact.cli.ops scheduler off`, table `scheduler_switch`, `fact.api.scheduler_switch`), unless `ignore_switch`.
+1. In dev, starts nothing while the scheduler switch is off (`fact scheduler off`, table `scheduler_switch`, `fact.api.scheduler_switch`), unless `ignore_switch`.
 2. Takes the pool's lease (`fact.api.pool_lock.PoolLease`, a row in `pool_locks`). A call that finds it held sets `again` and returns at once; the holder runs once more before it lets go, so concurrent calls, from the API or from the sync process, never grant past the cap and no event is lost. No transaction stays open while it waits on GitHub or Temporal; the holder renews it before each re-read and start, and one that died lets go after `LEASE` (5 minutes).
 3. Starts nothing while its project is paused (`projects.paused`, `POST /projects/{name}/pause`; runs already going continue, and Run now still starts a task by hand) or while the pool is at its cap.
 4. Reads the pool's top 10 candidates from the mirror (`fact.api.candidates`): ready rows (an open file task, or an open `fact:ready` issue) of a project not paused (`Hold.PAUSED` otherwise, before every other hold), without `fact:needs-human`, every ancestor ready, nothing in `waiting_on`, no run in progress, not failure-capped, ordered by the stored effective priority, then `depth`, then id (`fact.core.scheduler.start_order`).
@@ -25,7 +25,7 @@ It starts at most one run and returns a `NextStart` (what it started, what it sk
 - a hydrate that changed what the scheduler reads of a task (`POST /tasks/{key}/hydrate`, after the response): a merged run frees its dependents at once;
 - the end of each task sync pass (`fact.api.sync.run.sync_and_start`, in the sync process, with its own usage gate);
 - resuming a project (`POST /projects/{name}/resume`, `start_ready` for it after the response);
-- `python -m fact.cli.ops scheduler on` (`POST /scheduler/on`, dev only);
-- `python -m fact.cli.ops scheduler run-next` (`POST /scheduler/run-next`): one `start_next` per pool, ignoring only the switch, in every environment.
+- `fact scheduler on` (`POST /scheduler/on`, dev only);
+- `fact scheduler run-next` (`POST /scheduler/run-next`): one `start_next` per pool, ignoring only the switch, in every environment.
 
-`python -m fact.cli.ops scheduler status` (`GET /scheduler`, `GET /scheduler/preview`) shows the switch and the same candidates in start order with why each waits (`fact.core.scheduler.plan`: `paused`, `needs_human`, `parent`, `dependency`, `failure_cap`, `cap`, `usage`, `incompatible`) and the gate's last answer, from the mirror alone: it never calls GitHub nor the usage endpoint.
+`fact scheduler status` (`GET /scheduler`, `GET /scheduler/preview`) shows the switch and the same candidates in start order with why each waits (`fact.core.scheduler.plan`: `paused`, `needs_human`, `parent`, `dependency`, `failure_cap`, `cap`, `usage`, `incompatible`) and the gate's last answer, from the mirror alone: it never calls GitHub nor the usage endpoint.

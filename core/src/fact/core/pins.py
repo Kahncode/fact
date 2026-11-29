@@ -2,7 +2,7 @@
 The pinned checkouts on disk under `pinned_dir`: `factory/<sha>`, `projects/<project>/<sha>` and the `current` file.
 
 `fact use` writes the factory pins and `current`; a worker clones the project pins it loads. A folder that is not
-named by a full SHA (a `.trash-<sha>` left by `fact.cli.ops cleanup`, a clone in progress) is not a pin.
+named by a full SHA (a `.trash-<sha>` left by `fact cleanup`, a clone in progress) is not a pin.
 """
 
 import re
