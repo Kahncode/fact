@@ -3281,6 +3281,30 @@
         "title": "SearchTask",
         "type": "object"
       },
+      "SignInCodeOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "path",
+          "expires_at"
+        ],
+        "title": "SignInCodeOut",
+        "type": "object"
+      },
       "Skipped": {
         "properties": {
           "reason": {
@@ -4905,6 +4929,24 @@
           }
         },
         "summary": "Put Artifact"
+      }
+    },
+    "/api/v1/auth/local/codes": {
+      "post": {
+        "operationId": "create_sign_in_code_api_v1_auth_local_codes_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Sign In Code"
       }
     },
     "/api/v1/github/repositories": {

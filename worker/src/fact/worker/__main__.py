@@ -143,7 +143,7 @@ async def run(generation: str | None = None) -> None:
     log = get_logger("fact.worker")
     github = _github_app(settings)
     runner = LocalRunner(settings, github=github)
-    async with api_http(HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+    async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
         served = await serve(settings, runner, generation, refs)

@@ -1,6 +1,7 @@
+from fact.api.auth import PUBLIC
 from fastapi import APIRouter
 
-router = APIRouter()
+router = APIRouter(dependencies=[PUBLIC])
 
 
 @router.get("/health")

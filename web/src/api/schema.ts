@@ -33,6 +33,23 @@ export interface paths {
         patch: operations["append_artifact_api_v1_artifacts__key__patch"];
         trace?: never;
     };
+    "/api/v1/auth/local/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Sign In Code */
+        post: operations["create_sign_in_code_api_v1_auth_local_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/repositories": {
         parameters: {
             query?: never;
@@ -2113,6 +2130,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** SignInCodeOut */
+        SignInCodeOut: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Path */
+            path: string;
+        };
         /** Skipped */
         Skipped: {
             /** Reason */
@@ -2705,6 +2734,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_sign_in_code_api_v1_auth_local_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInCodeOut"];
                 };
             };
         };

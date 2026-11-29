@@ -1,0 +1,144 @@
+"""
+Auth on every route: each declares one class, and none answers without a valid credential of a class it accepts.
+
+The local provider's token is `service`; a runner token stands in for the pool tokens to come (#108).
+"""
+
+import re
+from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+
+import pytest
+from fact.api.app import create_app
+from fact.api.auth import PUBLIC, USER, AuthClass, UnclassedRouteError, mount
+from fact.api.auth.guard import route_classes
+from fact.api.auth.session import COOKIE
+from fact.api.auth.sign_in import CODE_LIFETIME, create_code
+from fact.core.local_auth import auth_headers, ensure_local_token
+from fact.core.settings import AppEnv, Settings
+from fastapi import APIRouter, FastAPI
+from httpx import ASGITransport, AsyncClient
+
+RUNNER_TOKEN = "runner-token-for-tests"  # noqa: S105  # pragma: allowlist secret
+PUBLIC_PATHS = {"/health"}
+MANY = 50  # fewer: the enumeration missed routes
+OTHER_CLASSES = {AuthClass.USER: ["runner"], AuthClass.RUNNER: ["cookie"], AuthClass.SERVICE: ["cookie", "runner"]}
+
+
+def app_routes(app: FastAPI) -> Iterator[tuple[str, str, list[AuthClass]]]:
+    """Every route of the app as (method, path, the classes it declares); OPTIONS is implicit."""
+    for route in app.routes:
+        assert hasattr(route, "effective_route_contexts"), f"{route!r} is not an included API route"
+        for ctx in route.effective_route_contexts():
+            for method in sorted(ctx.methods or ()):
+                if method != "OPTIONS":
+                    yield method, ctx.path, route_classes(ctx.dependencies)
+
+
+def test_every_route_declares_one_class_and_only_health_is_public(settings: Settings) -> None:
+    routes = list(app_routes(create_app(settings)))
+    assert len(routes) > MANY, "the routes were not found: FastAPI may have changed how it exposes them"
+    unclassed = [(method, path, classes) for method, path, classes in routes if len(classes) != 1]
+    assert unclassed == []
+    public = {path for _, path, classes in routes if classes == [AuthClass.PUBLIC]}
+    assert public == PUBLIC_PATHS
+
+
+def test_a_router_with_a_route_without_a_class_is_not_mounted() -> None:
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    router = APIRouter(prefix="/api/v1")
+
+    @router.get("/classed", dependencies=[USER])
+    async def classed() -> None: ...
+
+    @router.get("/unclassed")
+    async def unclassed() -> None: ...
+
+    with pytest.raises(UnclassedRouteError, match="/api/v1/unclassed"):
+        mount(app, router)
+    twice = APIRouter(dependencies=[USER])
+    twice.get("/both", dependencies=[PUBLIC])(classed)
+    with pytest.raises(UnclassedRouteError, match="2 auth classes"):
+        mount(app, twice)
+    assert app.routes == []
+
+
+@pytest.fixture
+async def anonymous(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    app.state.auth.add_token(RUNNER_TOKEN, AuthClass.RUNNER)
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://localhost") as c:
+        yield c
+
+
+def _credentials(app: FastAPI, kind: str) -> dict[str, str]:
+    """Return the headers of one credential, all valid: a cookie write comes from the API's own origin."""
+    if kind == "runner":
+        return {"Authorization": f"Bearer {RUNNER_TOKEN}"}
+    if kind == "cookie":
+        return {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}", "Origin": "http://localhost"}
+    return {"Authorization": "Bearer not-the-token"} if kind == "wrong" else {}
+
+
+async def test_no_route_answers_without_a_valid_credential_of_its_class(app: FastAPI, anonymous: AsyncClient) -> None:
+    answered = []
+    for method, path, (cls,) in app_routes(app):
+        if path in PUBLIC_PATHS:
+            continue
+        url = re.sub(r"\{[^}]+\}", "x", path)
+        for kind in ["none", "wrong", *OTHER_CLASSES.get(cls, [])]:
+            response = await anonymous.request(method, url, headers=_credentials(app, kind), json={})
+            if response.status_code not in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
+                answered.append((method, path, kind, response.status_code))
+    assert answered == []
+
+
+async def test_a_cookie_write_from_another_origin_is_refused(app: FastAPI, anonymous: AsyncClient) -> None:
+    cookie = {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}"}
+    assert (await anonymous.get("/api/v1/projects", headers=cookie)).status_code == HTTPStatus.OK
+    pause = "/api/v1/projects/fact/pause"
+    foreign = await anonymous.post(pause, headers={**cookie, "Origin": "https://evil.example"})
+    assert foreign.status_code == HTTPStatus.FORBIDDEN
+    assert (await anonymous.post(pause, headers=cookie)).status_code == HTTPStatus.FORBIDDEN  # no Origin
+    same = await anonymous.post(pause, headers={**cookie, "Origin": "http://localhost"})
+    assert same.status_code == HTTPStatus.OK
+
+
+async def test_the_sign_in_code_works_once_then_the_cookie_signs_in(
+    app: FastAPI, client: AsyncClient, anonymous: AsyncClient
+) -> None:
+    issued = await client.post("/api/v1/auth/local/codes")
+    assert issued.status_code == HTTPStatus.CREATED
+    path = issued.json()["path"]
+    signed_in = await anonymous.get(path)
+    assert signed_in.status_code == HTTPStatus.SEE_OTHER
+    assert signed_in.headers["location"] == "/"
+    cookie = signed_in.headers["set-cookie"].lower()
+    assert "httponly" in cookie
+    assert "samesite=strict" in cookie
+    assert "secure" not in cookie  # on localhost only
+    assert (await anonymous.get("/api/v1/notifications/count")).status_code == HTTPStatus.OK
+    anonymous.cookies.clear()
+    assert (await anonymous.get(path)).status_code == HTTPStatus.UNAUTHORIZED  # used
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="https://fact.example") as remote:
+        code, _ = await create_code(app.state.sessions)
+        response = await remote.get(f"/auth/local?code={code}")
+    assert "secure" in response.headers["set-cookie"].lower()
+
+
+async def test_an_expired_sign_in_code_is_refused(app: FastAPI, anonymous: AsyncClient) -> None:
+    long_ago = datetime.now(UTC) - CODE_LIFETIME - timedelta(seconds=1)
+    code, _ = await create_code(app.state.sessions, now=long_ago)
+    assert (await anonymous.get(f"/auth/local?code={code}")).status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_outside_dev_the_local_token_and_sign_in_do_not_exist(settings: Settings) -> None:
+    ensure_local_token(settings)
+    prod = create_app(settings.model_copy(update={"env": AppEnv.PROD}))
+    async with prod.router.lifespan_context(prod):
+        transport = ASGITransport(app=prod, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(settings)) as c:
+            assert (await c.get("/api/v1/projects")).status_code == HTTPStatus.UNAUTHORIZED
+            assert (await c.post("/api/v1/auth/local/codes")).status_code == HTTPStatus.NOT_FOUND

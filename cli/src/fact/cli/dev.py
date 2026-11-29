@@ -33,11 +33,13 @@ from fact.cli.follow import Follower, On
 from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
 from fact.cli.relaunch import SelfRestart, launch
+from fact.cli.sign_in import SignInLink
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
 from fact.cli.task_sync import TaskSync
 from fact.cli.temporal_admin import NamespaceRetention
 from fact.cli.use import PinError, current_pin, pin, venv_python
-from fact.cli.web_dev import ui_dev_server
+from fact.cli.web_dev import ui_dev_server, ui_url
+from fact.core.local_auth import ensure_local_token
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
 
@@ -147,8 +149,10 @@ def _supervise(  # noqa: PLR0913
 
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
     sync = task_sync(settings, checkout, log)
+    built_ui = [settings.api_url] if checkout is not None else []  # its cookie is the API host's, not Vite's
+    sign_in = SignInLink(settings, log, origins=[ui_url(), *built_ui])
     if checkout is None:
-        return run_all(build_commands(settings, temporal_exe), run_dir(settings), chain(retention, sync))
+        return run_all(build_commands(settings, temporal_exe), run_dir(settings), chain(retention, sync, sign_in))
     workers = generations(settings, log)
     initial = workers.initial(checkout, run_dir(settings))
     commands = build_commands(settings, temporal_exe, checkout, workers=initial)
@@ -159,6 +163,7 @@ def _supervise(  # noqa: PLR0913
         SelfRestart(settings, running=running, repo=source, log=log, launcher=launcher),
         retention,
         sync,
+        sign_in,
     ]
     if follow is not None:
         what = "its fact version" if on == "version" else "it"
@@ -265,6 +270,7 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
     settings = get_settings()
     tree = source or REPO_ROOT
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    ensure_local_token(settings)  # the local provider's: the API, the workers, the task sync and the CLI send it
     if (pinned or follow is not None) and not in_pin:
         code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger)
     else:

@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Annotated
 
 import httpx
+from fact.api.auth import SERVICE
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.hydrate import hydrate
@@ -26,7 +27,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[SERVICE])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 HYDRATE_ATTEMPTS = 2  # a second read when the sync inserted the same new row at the same moment

@@ -10,6 +10,7 @@ import pytest
 from api_bridge import TemporalStub, serve_api
 from fact.core.activity_contract import CONTROL_QUEUE
 from fact.core.enums import RunOutcome
+from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput, RunResult, Task
 from fact.sdk import Workflow
@@ -68,10 +69,14 @@ async def _until_waiting(client: httpx.AsyncClient, run_id: str) -> None:
             await asyncio.sleep(POLL_S)
 
 
-async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered(api: FastAPI) -> None:
+async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered(
+    api: FastAPI, settings: Settings
+) -> None:
     async with (
         await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as env,
-        httpx.AsyncClient(transport=httpx.ASGITransport(app=api), base_url=BASE) as client,
+        httpx.AsyncClient(  # with the local credential, as the workers' client
+            transport=httpx.ASGITransport(app=api), base_url=BASE, headers=auth_headers(settings)
+        ) as client,
     ):
         api.state.temporal = TemporalStub(env.client)
         control = ControlActivities(BASE, client)

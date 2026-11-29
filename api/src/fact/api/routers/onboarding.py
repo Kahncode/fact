@@ -10,6 +10,7 @@ says what is missing, apart: the App's access (`access_error`) or the file itsel
 from typing import Annotated
 
 import httpx
+from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.project_home import HomeAccessError, HomeConfigError, read_home_config
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
@@ -20,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

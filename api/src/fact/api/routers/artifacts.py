@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 from typing import Annotated
 
+from fact.api.auth import RUNNER, USER
 from fact.api.deps import get_artifacts
 from fact.core.artifacts import AppendOffsetError, InvalidArtifactKeyError, LocalArtifactStore
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -29,7 +30,7 @@ def _path(store: LocalArtifactStore, key: str) -> Path:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
-@router.put("/artifacts/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/artifacts/{key:path}", dependencies=[RUNNER], status_code=status.HTTP_204_NO_CONTENT)
 async def put_artifact(key: str, request: Request, store: Store) -> Response:
     _path(store, key)  # 400 on a bad key before reading the body
     await store.put_stream(key, request.stream())
@@ -37,7 +38,7 @@ async def put_artifact(key: str, request: Request, store: Store) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/artifacts/{key:path}")
+@router.get("/artifacts/{key:path}", dependencies=[USER])
 async def get_artifact(key: str, store: Store) -> FileResponse:
     path = _path(store, key)
     if not path.is_file():
@@ -55,6 +56,7 @@ async def get_artifact(key: str, store: Store) -> FileResponse:
 
 @router.patch(
     "/artifacts/{key:path}",
+    dependencies=[RUNNER],
     response_model=ArtifactSize,
     responses={status.HTTP_409_CONFLICT: {"model": ArtifactSize, "description": "The offset is past the end"}},
 )
@@ -83,7 +85,7 @@ async def append_artifact(
     return ArtifactSize(size=size)
 
 
-@router.head("/artifacts/{key:path}")
+@router.head("/artifacts/{key:path}", dependencies=[RUNNER])
 async def artifact_size(key: str, store: Store) -> Response:
     """Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist."""
     path = _path(store, key)
