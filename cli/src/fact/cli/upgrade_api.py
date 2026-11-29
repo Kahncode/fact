@@ -6,6 +6,7 @@ Each call is one attempt: the supervisor's loop must not wait on an API that res
 """
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 from urllib.parse import quote
 
@@ -16,6 +17,7 @@ from fact.core.enums import RunStatus
 API = "/api/v1"
 HTTP_CONFLICT = 409
 OPEN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+RUNS_PAGE = 200  # the most `GET /runs` lists at once
 
 
 class UpgradeApiError(RuntimeError):
@@ -66,9 +68,26 @@ class HttpUpgradeApi:
         found: list[OpenRun] = []
         for project in project_names:
             for status in OPEN_STATUSES:
-                runs = self._json("GET", "/runs", params={"project": project, "status": status.value})
-                found += [OpenRun(r["id"], r["task_key"], project) for r in runs]
+                found += [OpenRun(r["id"], r["task_key"], project) for r in self._all_runs(project, status)]
         return found
+
+    def _all_runs(self, project: str, status: RunStatus) -> list[dict[str, Any]]:
+        """
+        Every run of the project with this status, paging on `created_at` (newest first) rather than an offset.
+
+        An offset would skip a run when another one leaves the status between two pages; `until` does not shift. It is
+        strict, so each page asks up to a microsecond past the last row's time and drops the rows already seen.
+        """
+        found: dict[str, dict[str, Any]] = {}
+        params: dict[str, Any] = {"project": project, "status": status.value, "limit": RUNS_PAGE}
+        while True:
+            page = self._json("GET", "/runs", params=params)
+            new = [r for r in page if r["id"] not in found]
+            found |= {r["id"]: r for r in new}
+            if len(page) < RUNS_PAGE or not new:
+                return list(found.values())
+            until = datetime.fromisoformat(page[-1]["created_at"]) + timedelta(microseconds=1)
+            params["until"] = until.isoformat()
 
     def stop(self, run_id: str, reason: str) -> None:
         """Ask the run to stop; one already ended (409) needs nothing more."""

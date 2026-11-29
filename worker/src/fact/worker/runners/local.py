@@ -192,12 +192,13 @@ class LocalRunner:
 
     async def _clone(self, repo: RepoCheckout, clone: Path) -> str:
         """
-        Clone the repository and check out its task branch: from `origin/<branch>` if a run pushed it, else new.
+        Clone the repository (LFS included) and check out its task branch: from `origin/<branch>` if pushed, else new.
 
         The branch is always the task's own: a task has one active run at a time, and a workspace left behind keeps
         its unpushed commits in its own clone.
         """
         await self._git("clone", "--no-checkout", self.remote_url(repo.full_name), str(clone), cwd=clone.parent)
+        await self._install_lfs(clone)  # before the checkout, which then downloads the LFS files
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         resumed = await self._git_ok("rev-parse", "--verify", "--quiet", remote_branch, cwd=clone)
         start = f"origin/{repo.branch}" if resumed else f"origin/{repo.default_branch}"
@@ -254,6 +255,14 @@ class LocalRunner:
         # the rmtree in a thread: a large tree can take minutes, and activities on this loop must heartbeat
         if root.exists():  # noqa: ASYNC240 - one stat, instant
             await asyncio.to_thread(shutil.rmtree, root, onexc=make_writable_and_retry)
+
+    async def _install_lfs(self, clone: Path) -> None:
+        """Set the clone's LFS filters, even where `git lfs install` never ran; fail saying so without git LFS."""
+        try:
+            await self._git("lfs", "install", "--local", cwd=clone)
+        except RunnerError as exc:
+            msg = f"git LFS is missing on the worker's host: install it from https://git-lfs.com ({exc})"
+            raise RunnerError(msg) from exc
 
     async def _git_ok(self, *args: str, cwd: Path) -> bool:
         try:

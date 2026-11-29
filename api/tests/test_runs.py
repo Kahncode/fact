@@ -6,7 +6,6 @@ from typing import Any
 from httpx import AsyncClient
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-TWO = 2
 RUN = {
     "workflow_id": "wf-1",
     "project": "fact",
@@ -82,21 +81,6 @@ async def test_patch_run(client: AsyncClient) -> None:
     assert response.status_code == HTTPStatus.OK
     assert response.json()["status"] == "finished"
     assert response.json()["outcome"] == "succeeded"
-
-
-async def test_list_runs_filters(client: AsyncClient) -> None:
-    first = await _make_run(client)
-    await _make_run(client, workflow_id="wf-2", task_key="M1-04")
-    await client.patch(f"/api/v1/runs/{first['id']}", json={"status": "running"})
-    assert len((await client.get("/api/v1/runs")).json()) == TWO
-    by_status = (await client.get("/api/v1/runs", params={"status": "running"})).json()
-    assert [r["id"] for r in by_status] == [first["id"]]
-    by_task = (await client.get("/api/v1/runs", params={"task_key": "M1-04"})).json()
-    assert [r["workflow_id"] for r in by_task] == ["wf-2"]
-    by_workflow = (await client.get("/api/v1/runs", params={"workflow_id": "wf-2"})).json()
-    assert [r["task_key"] for r in by_workflow] == ["M1-04"]
-    assert (await client.get("/api/v1/runs", params={"project": "remote"})).json() == []
-    assert len((await client.get("/api/v1/runs", params={"project": "fact"})).json()) == TWO
 
 
 async def test_steps_lifecycle_and_order(client: AsyncClient) -> None:

@@ -41,17 +41,20 @@ def source(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def synced(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], Path]]:
-    """Record `uv sync` instead of running it; git commands still run."""
+    """Record `uv` and `pnpm` instead of running them, `git lfs` succeeds; other git commands still run."""
     calls: list[tuple[list[str], Path]] = []
     real_run = use._run  # noqa: SLF001
 
     def fake_run(argv: list[str], cwd: Path, timeout: float | None = None) -> str:
-        if argv[0] == "uv":
+        if argv[0] in ("uv", "pnpm"):
             calls.append((argv, cwd))
+            return ""
+        if argv[:2] == ["git", "lfs"]:  # CI and developer machines need not have it for these tests
             return ""
         return real_run(argv, cwd, timeout)
 
     monkeypatch.setattr(use, "_run", fake_run)
+    monkeypatch.setattr(use, "find_pnpm", lambda: "pnpm")
     return calls
 
 
@@ -67,6 +70,46 @@ def test_pin_uses_fetched_origin(settings: Settings, source: Path, synced: list[
     assert synced == [(["uv", "sync", "--locked"], checkout)]
     assert use.current_file(settings).read_text(encoding="utf-8") == f"{origin_sha}\n"
     assert use.current_pin(settings) == checkout
+
+
+def test_pin_builds_the_ui(settings: Settings, source: Path, synced: list[tuple[list[str], Path]]) -> None:
+    (source / "web").mkdir()
+    (source / "web" / "package.json").write_text("{}", encoding="utf-8")
+    _git("add", ".", cwd=source)
+    _git("commit", "-m", "web", cwd=source)
+
+    checkout = use.pin(settings, "HEAD", "uv", repo=source)
+
+    assert synced[1:] == [
+        (["pnpm", "install", "--frozen-lockfile"], checkout / "web"),
+        (["pnpm", "build"], checkout / "web"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("missing", "message"),
+    [("pnpm", "`pnpm` is not on PATH: install Node.js"), ("lfs", "git LFS is missing: install it")],
+)
+def test_use_needs_pnpm_and_git_lfs(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, missing: str, message: str
+) -> None:
+    ran: list[list[str]] = []
+
+    def fake_run(argv: list[str], cwd: Path, timeout: float | None = None) -> str:  # noqa: ARG001
+        ran.append(argv)
+        if missing == "lfs" and argv[:2] == ["git", "lfs"]:
+            msg = "git: 'lfs' is not a git command"
+            raise use.PinError(msg)
+        return ""
+
+    monkeypatch.setattr(use, "_run", fake_run)
+    monkeypatch.setattr(use.shutil, "which", lambda name: None if name == missing else name)
+    result = CliRunner().invoke(app, ["use", "main"])
+
+    assert result.exit_code == 1
+    assert message in result.stderr
+    assert ran == [["git", "lfs", "version"]]  # nothing fetched or checked out
+    assert not use.current_file(settings).exists()
 
 
 @pytest.mark.usefixtures("synced")

@@ -11,6 +11,14 @@ from fact.core.generations import Generation
 from fact.core.settings import Settings
 from typer.testing import CliRunner
 
+WEB_OR_EXIT = dev.web_or_exit  # the real one, which `_web` replaces
+
+
+@pytest.fixture(autouse=True)
+def _web(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give `fact dev` the source tree's Vite dev server without needing pnpm or `web/node_modules` here."""
+    monkeypatch.setattr(dev, "web_or_exit", lambda s, source: dev_commands.web_command(s, "pnpm", source / "web"))
+
 
 def test_build_commands(settings: Settings, tmp_path: Path) -> None:
     temporal, api, worker = dev_commands.build_commands(settings, "/bin/temporal", environ={})
@@ -21,6 +29,35 @@ def test_build_commands(settings: Settings, tmp_path: Path) -> None:
     assert api.argv[-2:] == ["-m", "fact.api"]
     assert worker.argv[-2:] == ["-m", "fact.worker"]
     assert worker.wait_for == ("localhost", 7300)  # the worker starts once Temporal listens
+
+
+def test_build_commands_ends_with_the_vite_dev_server(settings: Settings, tmp_path: Path) -> None:
+    web = dev_commands.web_command(settings, "/bin/pnpm", tmp_path / "web", environ={})
+    *_, last = dev_commands.build_commands(settings, "temporal", environ={}, web=web)
+
+    assert last is web
+    assert web.argv == ["/bin/pnpm", "--dir", str(tmp_path / "web"), "dev", "--port", "5173", "--strictPort"]
+    assert web.env == {"FACT_API_URL": "http://127.0.0.1:8100"}  # Vite proxies /api there
+    assert not web.graceful  # it watches no stop file
+
+
+@pytest.mark.parametrize(
+    ("pnpm", "message"), [(None, "`pnpm` is not on PATH"), ("pnpm", "run `pnpm install --frozen-lockfile` in")]
+)
+def test_web_needs_pnpm_and_the_ui_packages(  # noqa: PLR0913, PLR0917 (fixtures and parameters)
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pnpm: str | None,
+    message: str,
+) -> None:
+    monkeypatch.setattr(dev.shutil, "which", lambda _: pnpm)
+    (tmp_path / "web").mkdir()  # without node_modules
+
+    with pytest.raises(typer.Exit):
+        WEB_OR_EXIT(settings, tmp_path)
+    assert message in capsys.readouterr().err
 
 
 def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
@@ -46,6 +83,7 @@ def test_dev_creates_data_dir_and_exits_with_the_supervisor_code(
 
     assert result.exit_code == exit_code
     assert settings.data_dir.is_dir()
+    assert "UI: http://localhost:5173" in result.output
 
 
 def test_a_second_dev_exits_naming_the_running_one(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:

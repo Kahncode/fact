@@ -1,0 +1,163 @@
+"""Insights per project and per workflow: each number over a small known set of runs and steps."""
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from http import HTTPStatus
+from typing import Any
+
+import pytest
+from fact.core.models import Project, Run, RunOutputRow, Step
+from fastapi import FastAPI
+from httpx import AsyncClient
+from sqlalchemy import select
+
+DAY1 = datetime(2026, 1, 1, 9, tzinfo=UTC)
+WINDOW = {"from": "2026-01-01T00:00:00Z", "to": "2026-01-04T00:00:00Z"}
+IMPLEMENT = {"id": "implement", "label": "Implement", "kind": "agent"}
+MANIFEST_NEW = [IMPLEMENT, {"id": "checks", "label": "Checks", "kind": "shell"}]
+MANIFEST_OLD = [IMPLEMENT, {"id": "open_pr", "label": "Open PR", "kind": "github"}]
+
+
+def _step(run: str, stage: str, seconds: float, cost: str | None = None, **fields: Any) -> Step:  # noqa: ANN401
+    start = DAY1 + timedelta(hours=fields.pop("hour", 0))
+    values = {"kind": "agent", "status": "finished", "outcome": "passed", "harness": "claude" if cost else None}
+    values |= {"started_at": start, "ended_at": start + timedelta(seconds=seconds)} | fields
+    return Step(run_id=run, stage_id=stage, cost_usd=Decimal(cost) if cost else None, **values)
+
+
+def _classified(run: str, route: str) -> Step:
+    return _step(run, "open_pr", 0, kind="github", outputs={"classification": {"route": route}})
+
+
+def _merged(run: str) -> RunOutputRow:
+    return RunOutputRow(run_id=run, key="change_set", kind="change_set", state="merged", data={})
+
+
+def _run(name: str, day: int, cost: str = "0", **fields: Any) -> Run:  # noqa: ANN401
+    values = {"workflow_type": "task", "status": "finished", "task_key": f"task:{name}"} | fields
+    created = DAY1 + timedelta(days=day - 1)
+    return Run(id=name, workflow_id=name, created_at=created, cost_usd=Decimal(cost), **values)
+
+
+@pytest.fixture
+async def seeded(app: FastAPI) -> None:
+    """
+    Six runs in the window and one before it.
+
+    r1 merged by fact (implement retried), r2 merged after review, r3 failed at checks after a touch, r4 stopped
+    (`plan` workflow), r5 still running with a finished agent step that reported no cost, r6 (`plan` workflow)
+    succeeded after a question answered on the task, with no touch.
+    """
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        runs = [
+            _run("r0", 0, "9", outcome="succeeded", worker_version="b0"),
+            _run("r1", 1, "1.5", outcome="succeeded", worker_version="b1", manifest=MANIFEST_OLD),
+            _run("r2", 1, "2", outcome="succeeded", worker_version="b1"),
+            _run("r3", 2, "1", outcome="failed", worker_version="b2", human_touches=1),
+            _run("r4", 2, outcome="stopped", workflow_type="plan", human_touches=1),
+            _run("r5", 3, status="running", worker_version="b2", manifest=MANIFEST_NEW, cost_unknown_steps=1),
+            _run("r6", 3, outcome="succeeded", workflow_type="plan"),
+        ]
+        for run in runs:
+            run.project_id = project
+        session.add_all(runs)
+        await session.flush()
+        session.add_all(
+            [
+                _step("r0", "implement", 999, "9"),
+                _step("r1", "implement", 100, "1"),
+                _step("r1", "implement", 60, "0.5", attempt=2, hour=1),
+                _classified("r1", "auto_merge"),
+                _merged("r1"),
+                _step("r2", "implement", 200, "2"),
+                _classified("r2", "human_review"),
+                _merged("r2"),
+                _step("r3", "implement", 50, "1"),
+                _step("r3", "checks", 30, kind="shell", outcome="failed_checks", hour=1),
+                _step("r5", "plan", 10, harness="claude"),
+                _step("r5", "implement", 0, status="running", outcome=None, ended_at=None, harness="claude", hour=1),
+                _step("r6", "needs_human", 600, kind="gate", wait_seconds=600),
+            ]
+        )
+        await session.commit()
+
+
+def _stage(found: dict[str, Any]) -> tuple[Any, ...]:
+    keys = ("stage_id", "label", "runs", "attempts", "retries", "cost_unknown_steps", "failed_runs")
+    numbers = (Decimal(found["cost_usd"]), Decimal(found["cost_per_run_usd"]), found["machine_seconds"])
+    return (*(found[k] for k in keys), *numbers, found["machine_seconds_per_run"])
+
+
+EXPECTED_STAGES = [
+    ("implement", "Implement", 4, 5, 1, 0, 0, Decimal("4.5"), Decimal("1.125"), 410.0, 102.5),
+    ("checks", "Checks", 1, 1, 0, 0, 1, Decimal(0), Decimal(0), 30.0, 30.0),
+    ("open_pr", "Open PR", 2, 2, 0, 0, 0, Decimal(0), Decimal(0), 0.0, 0.0),
+    ("plan", "plan", 1, 1, 0, 1, 0, Decimal(0), Decimal(0), 10.0, 10.0),
+]
+# r6's gate: all of its time was a wait, so no machine time
+GATE_STAGE = ("needs_human", "needs_human", 1, 1, 0, 0, 0, Decimal(0), Decimal(0), 0.0, 0.0)
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_project_insights_count_each_number(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
+    assert response.status_code == HTTPStatus.OK, response.text
+    body = response.json()
+    days = [(d["day"], d["merged_by_fact"], d["merged_after_review"], d["failed"], d["other"]) for d in body["days"]]
+    assert days == [("2026-01-01", 1, 1, 0, 0), ("2026-01-02", 0, 0, 1, 1), ("2026-01-03", 0, 0, 0, 2)]
+    assert (body["from"], body["runs"], body["tasks_done"], body["cost_unknown_steps"]) == (
+        "2026-01-01T00:00:00Z",
+        6,
+        3,
+        1,
+    )
+    assert (Decimal(body["cost_usd"]), Decimal(body["cost_per_task_usd"])) == (Decimal("4.5"), Decimal("1.5"))
+    # finished r1..r4 and r6: r2 was reviewed, r3 touched, r4 stopped, r6 had a gate answered on the task;
+    # of the two merged, fact merged r1
+    assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
+    assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_workflow_insights_add_builds_and_latest_manifest(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)
+    assert response.status_code == HTTPStatus.OK, response.text
+    body = response.json()
+    assert body["runs"] == len(["r1", "r2", "r3", "r5"])  # r4 and r6 are `plan` runs
+    assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
+    builds = [
+        (b["worker_version"], b["runs"], b["finished"], b["succeeded"], b["success_rate"]) for b in body["builds"]
+    ]
+    assert builds == [("b1", 2, 2, 2, 1.0), ("b2", 2, 1, 0, 0.0)]
+    assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
+
+
+async def test_an_empty_window_has_no_shares_and_every_day(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
+    body = response.json()
+    assert (len(body["days"]), body["cost_per_task_usd"], body["needed_person_share"], body["auto_merged_share"]) == (
+        3,
+        None,
+        None,
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("path", "params", "expected"),
+    [
+        ("/api/v1/projects/nope/insights", {}, HTTPStatus.NOT_FOUND),
+        ("/api/v1/projects/nope/workflows/task/insights", {}, HTTPStatus.NOT_FOUND),
+        (
+            "/api/v1/projects/fact/insights",
+            {"from": WINDOW["to"], "to": WINDOW["from"]},
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+        ),
+        ("/api/v1/projects/fact/insights", {"from": "2024-01-01T00:00:00Z"}, HTTPStatus.UNPROCESSABLE_ENTITY),
+    ],
+)
+async def test_unknown_project_and_bad_window_are_refused(
+    client: AsyncClient, path: str, params: dict[str, str], expected: HTTPStatus
+) -> None:
+    assert (await client.get(path, params=params)).status_code == expected

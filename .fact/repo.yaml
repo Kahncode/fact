@@ -1,6 +1,7 @@
 setup:
   - [uv, sync]
   - [uv, run, pre-commit, install, --install-hooks]
+  - [pnpm, --dir, web, install, --frozen-lockfile]
 lint:
   - [uv, run, ruff, check, .]
   - [uv, run, black, --check, .]

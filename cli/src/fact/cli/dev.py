@@ -1,10 +1,11 @@
 """
-`fact dev`: Temporal dev server, API and worker in one command.
+`fact dev`: Temporal dev server, API, worker and the UI's Vite dev server in one command.
 
 They run detached, tracked in `<data_dir>/run/` (`fact.cli.processes`), so restarting `fact dev` adopts them and
 touches no running work; `<data_dir>/fact-dev.lock` (`fact.cli.dev_lock`) refuses a second `fact dev`. Pinned, it runs
 one worker per worker generation that should run (`fact.cli.generations`), and its own CLI from the newest pin
-(`fact.cli.relaunch`); from the source tree, one worker.
+(`fact.cli.relaunch`); from the source tree, one worker. The UI's Vite dev server always runs from the source tree's
+`web/`, proxying `/api` to the API (a pinned API also serves its own built `web/dist`).
 """
 
 import os
@@ -24,12 +25,14 @@ from fact.cli.dev_commands import (
     plain_env,
     python_argv,
     temporal_endpoint,
+    ui_url,
+    web_command,
     worker_command,
 )
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
 from fact.cli.follow import Follower, On
 from fact.cli.generations import Generations
-from fact.cli.processes import RunDir
+from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.relaunch import SelfRestart, launch
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
 from fact.cli.task_sync import TaskSync
@@ -48,6 +51,21 @@ def _pinned_or_exit(settings: Settings) -> Path:
         typer.echo(f"error: {venv_python(checkout)} is missing; run `fact use` again", err=True)
         raise typer.Exit(1)
     return checkout
+
+
+def web_or_exit(settings: Settings, source: Path) -> ChildSpec:
+    """Return the Vite dev server of `source`'s `web/`; exit saying what is missing when pnpm or its packages are."""
+    pnpm = shutil.which("pnpm")
+    if pnpm is None:
+        typer.echo("error: `pnpm` is not on PATH: install Node.js 22 or later, then run `corepack enable`", err=True)
+        raise typer.Exit(1)
+    web = source / "web"
+    if not (web / "node_modules").is_dir():
+        typer.echo(
+            f"error: the UI's packages are not installed: run `pnpm install --frozen-lockfile` in {web}", err=True
+        )
+        raise typer.Exit(1)
+    return web_command(settings, pnpm, web)
 
 
 def _follow_pin(settings: Settings, ref: str) -> Path:
@@ -125,17 +143,22 @@ def _supervise(  # noqa: PLR0913
     follow: str | None,
     *,
     pinned: bool,
+    web: ChildSpec,
     on: On = "commit",
     source: Path = REPO_ROOT,
     launcher: int | None = None,
 ) -> int:
-    """Supervise here; `source` is the factory source tree (`fact use` fetches there), `launcher` the launching pid."""
+    """
+    Supervise here; `source` is the factory source tree (`fact use` fetches there), `launcher` the launching pid.
+
+    `web` is the UI's Vite dev server.
+    """
     if follow is not None:
         _follow_pin(settings, follow)
     checkout = _pinned_or_exit(settings) if pinned or follow is not None else None
     if checkout is not None:
         typer.echo(f"Running pinned {checkout.name} from {checkout}")
-    typer.echo(f"Temporal UI: http://localhost:{TEMPORAL_UI_PORT}  API: {settings.api_url}")
+    typer.echo(f"UI: {ui_url()}  Temporal UI: http://localhost:{TEMPORAL_UI_PORT}  API: {settings.api_url}")
     width = len("fact")
 
     def log(line: str) -> None:
@@ -144,9 +167,10 @@ def _supervise(  # noqa: PLR0913
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
     sync = task_sync(settings, checkout, log)
     if checkout is None:
-        return run_all(build_commands(settings, temporal_exe), run_dir(settings), chain(retention, sync))
+        return run_all(build_commands(settings, temporal_exe, web=web), run_dir(settings), chain(retention, sync))
     workers = generations(settings, log)
-    commands = build_commands(settings, temporal_exe, checkout, workers=workers.initial(checkout, run_dir(settings)))
+    initial = workers.initial(checkout, run_dir(settings))
+    commands = build_commands(settings, temporal_exe, checkout, workers=initial, web=web)
     width = max(len(c.name) for c in commands)  # the supervisor's prefix width
     running = REPO_ROOT.name if launcher is not None else None  # a launched `fact dev` runs from its pin
     breaking = BreakingUpgrade(settings, workers=workers, log=log)  # resumes one a previous `fact dev` left
@@ -178,7 +202,9 @@ def _locked(settings: Settings, body: Callable[[], int], *, pin: str | None = No
         lock.release()
 
 
-def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned: bool, on: On) -> int:
+def _launch(  # noqa: PLR0913
+    settings: Settings, temporal_exe: str, follow: str | None, *, pinned: bool, on: On, web: ChildSpec
+) -> int:
     """Run `fact dev` from the newest pin each time it asks (`fact.cli.relaunch`); supervise here for an older pin."""
     _locked(settings, lambda: 0)  # refuse at once while another one runs, before pinning anything
     if follow is not None:
@@ -193,7 +219,7 @@ def _launch(settings: Settings, temporal_exe: str, follow: str | None, *, pinned
         return [str(venv_python(checkout)), "-m", "fact.cli.main", "dev", *mode, *hidden]
 
     def supervise() -> int:
-        return _locked(settings, lambda: _supervise(settings, temporal_exe, follow, pinned=pinned, on=on))
+        return _locked(settings, lambda: _supervise(settings, temporal_exe, follow, pinned=pinned, on=on, web=web))
 
     try:
         return launch(settings, child_argv, plain_env(os.environ), supervise)
@@ -253,14 +279,17 @@ def dev(  # noqa: PLR0913 (one parameter per CLI option)
         )
         raise typer.Exit(1)
     settings = get_settings()
+    tree = source or REPO_ROOT
+    web = web_or_exit(settings, tree)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     if (pinned or follow is not None) and not in_pin:
-        code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger)
+        code = _launch(settings, temporal_exe, follow, pinned=pinned, on=trigger, web=web)
     else:
-        tree = source or REPO_ROOT
 
         def body() -> int:
-            return _supervise(settings, temporal_exe, follow, pinned=pinned, on=trigger, source=tree, launcher=launcher)
+            return _supervise(
+                settings, temporal_exe, follow, pinned=pinned, web=web, on=trigger, source=tree, launcher=launcher
+            )
 
         code = _locked(settings, body, pin=REPO_ROOT.name if in_pin else None)  # `--in-pin` runs from its pin
     raise typer.Exit(0 if code == INTERRUPTED else code)
