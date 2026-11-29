@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fact.api.deps import get_session
+from fact.api.events import ChangeType, changed
 from fact.api.failure_cap import held_key
 from fact.api.notification_resolve import run_changed
 from fact.api.projects import ref_of
@@ -101,6 +102,7 @@ def _rpc_error(run: Run, exc: RPCError) -> HTTPException:
 async def _touch(session: AsyncSession, run: Run) -> Touched:
     """Count one human touch atomically: two answers at once must both count."""
     await session.execute(update(Run).where(Run.id == run.id).values(human_touches=Run.human_touches + 1))
+    changed(session, ChangeType.RUN, [run.id], run.project_id)
     await session.commit()
     await session.refresh(run)
     return Touched(run_id=run.id, human_touches=run.human_touches)
