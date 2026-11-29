@@ -461,6 +461,19 @@
         "title": "NextStart",
         "type": "object"
       },
+      "NotificationCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "NotificationCount",
+        "type": "object"
+      },
       "NotificationCreate": {
         "properties": {
           "body": {
@@ -606,6 +619,18 @@
             ],
             "title": "Read At"
           },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -637,6 +662,7 @@
           "link",
           "created_at",
           "read_at",
+          "resolved_at",
           "dedupe_key"
         ],
         "title": "NotificationOut",
@@ -1094,6 +1120,16 @@
         ],
         "title": "RepositoryOut",
         "type": "object"
+      },
+      "ResolvedFilter": {
+        "description": "Which notifications to list by resolution: the inbox (`false`, the default), the resolved ones, or all.",
+        "enum": [
+          "false",
+          "true",
+          "all"
+        ],
+        "title": "ResolvedFilter",
+        "type": "string"
       },
       "RunCreate": {
         "properties": {
@@ -3204,9 +3240,34 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Newest first, at most `limit`; with `unread=true`, only those not yet read.",
+        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it.",
         "operationId": "list_notifications_api_v1_notifications_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
           {
             "in": "query",
             "name": "unread",
@@ -3219,6 +3280,38 @@
           },
           {
             "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -3226,6 +3319,17 @@
               "maximum": 500,
               "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
               "type": "integer"
             }
           }
@@ -3295,6 +3399,104 @@
         "summary": "Create Notification"
       }
     },
+    "/api/v1/notifications/count": {
+      "get": {
+        "description": "How many notifications `GET /notifications` would list with the same filters, over every page: the badge.",
+        "operationId": "count_notifications_api_v1_notifications_count_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Notifications"
+      }
+    },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
         "description": "Mark a notification read; reading it again keeps the first time.",
@@ -3333,6 +3535,86 @@
           }
         },
         "summary": "Mark Read"
+      }
+    },
+    "/api/v1/notifications/{notification_id}/resolve": {
+      "post": {
+        "description": "Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.",
+        "operationId": "resolve_api_v1_notifications__notification_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve"
+      }
+    },
+    "/api/v1/notifications/{notification_id}/unresolve": {
+      "post": {
+        "description": "Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.",
+        "operationId": "unresolve_api_v1_notifications__notification_id__unresolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unresolve"
       }
     },
     "/api/v1/projects": {
@@ -3761,7 +4043,7 @@
         "summary": "Get Run"
       },
       "patch": {
-        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).",
+        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).\n\nThe notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).",
         "operationId": "update_run_api_v1_runs__run_id__patch",
         "parameters": [
           {
@@ -3963,7 +4245,7 @@
     },
     "/api/v1/runs/{run_id}/outputs/{key}": {
       "put": {
-        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).",
+        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
         "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
         "parameters": [
           {

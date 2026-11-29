@@ -106,10 +106,11 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox(api: FastAPI) 
             result = await handle.result(rpc_timeout=None)
         assert result.outcome == RunOutcome.NEEDS_HUMAN
 
-        ended, held, notification = (await client.get("/api/v1/notifications")).json()  # newest first
+        ended, held = (await client.get("/api/v1/notifications")).json()  # the inbox, newest first
         assert (ended["kind"], ended["dedupe_key"]) == ("run_failed", f"{run_id}:run_failed")  # the framework's
         assert (held["kind"], held["dedupe_key"]) == ("task_held", f"{run_id}:held")  # needs_human holds the task
-        assert notification["dedupe_key"] == f"{run_id}:gate:needs_human-1"
+        (notification,) = (await client.get("/api/v1/notifications", params={"resolved": "true"})).json()
+        assert notification["dedupe_key"] == f"{run_id}:gate:needs_human-1"  # answered: resolved
         for n in (ended, held, notification):
             read = await fact("inbox", "read", str(n["id"]))
             assert read.exit_code == 0, read.output

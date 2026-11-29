@@ -1,0 +1,77 @@
+"""The task sync's pull requests phase: a finished run's open change set is read again, so its `prs_ready` resolves."""
+
+from collections.abc import Iterator
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fastapi import FastAPI
+from httpx import AsyncClient
+from issues_env import write_issues_config
+from mirror_github import FakeApp, MirrorGitHub
+
+RUN = {"workflow_id": "wf-1", "project": "issues", "task_key": "gh:acme/app#1", "workflow_type": "standard"}
+
+
+@pytest.fixture
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_issues_config(tmp_path)))
+    reset_settings()
+    yield Settings()
+    reset_settings()
+
+
+async def _ended_with_prs_open(client: AsyncClient, *numbers: int) -> str:
+    """Record a run that ended `succeeded` with its change set open, and its `prs_ready`."""
+    run_id = (await client.post("/api/v1/runs", json=RUN)).json()["id"]
+    prs = [{"repo": "acme/app", "number": n, "url": f"https://github.test/pr/{n}", "head_sha": "abc"} for n in numbers]
+    output = {"kind": "change_set", "state": "open", "data": {"prs": prs}}
+    assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
+    note = {"run_id": run_id, "kind": "prs_ready", "title": "PRs ready", "dedupe_key": f"{run_id}:prs_ready"}
+    assert (await client.post("/api/v1/notifications", json=note)).status_code == HTTPStatus.CREATED
+    await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
+    return run_id
+
+
+async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
+    await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+
+
+async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
+    """Return the change set's state and how many notifications are left in the inbox."""
+    outputs = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
+    return outputs[0]["state"], len((await client.get("/api/v1/notifications")).json())
+
+
+@pytest.mark.parametrize(("second", "ended"), [("merged", "merged"), ("closed", "closed")])
+async def test_prs_ready_resolves_once_every_pr_ended_on_github(
+    app: FastAPI, client: AsyncClient, *, second: str, ended: str
+) -> None:
+    github = MirrorGitHub(pulls={5: "merged", 6: "open"})
+    run_id = await _ended_with_prs_open(client, 5, 6)
+
+    await _sync(app, github)
+    assert await _state(client, run_id) == ("open", 1)  # one PR still open
+
+    github.pulls[6] = second
+    await _sync(app, github)
+    assert await _state(client, run_id) == (ended, 0)
+
+
+async def test_an_undone_prs_ready_stays_once_its_change_set_is_recorded_ended(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    github = MirrorGitHub(pulls={5: "merged"})
+    run_id = await _ended_with_prs_open(client, 5)
+    await _sync(app, github)
+    note = (await client.get("/api/v1/notifications", params={"resolved": "all"})).json()[0]
+    await client.post(f"/api/v1/notifications/{note['id']}/unresolve")
+    github.requests.clear()
+
+    await _sync(app, github)
+
+    assert await _state(client, run_id) == ("merged", 1)
+    assert not github.paths("GET", "/repos/acme/app/pulls/5")  # not read again

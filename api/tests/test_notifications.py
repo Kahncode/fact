@@ -73,3 +73,50 @@ async def test_severity_defaults_by_kind_and_project_comes_from_the_run(client: 
     assert (error["severity"], error["project_id"]) == ("error", run["project_id"])
     unknown = await client.post("/api/v1/notifications", json=_body(None, "u", project="nope"))
     assert unknown.status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_resolve_by_hand_and_undo(client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    created = (await client.post("/api/v1/notifications", json=_body(run_id, "g"))).json()
+    resolved = await client.post(f"/api/v1/notifications/{created['id']}/resolve")
+    assert resolved.status_code == HTTPStatus.OK
+    assert resolved.json()["resolved_at"] is not None
+    assert (await client.get("/api/v1/notifications")).json() == []
+
+    undone = (await client.post(f"/api/v1/notifications/{created['id']}/unresolve")).json()
+
+    assert (undone["resolved_at"], undone["read_at"]) == (None, None)  # read and resolved are separate
+    assert [n["id"] for n in (await client.get("/api/v1/notifications")).json()] == [created["id"]]
+    for action in ("resolve", "unresolve"):
+        assert (await client.post(f"/api/v1/notifications/999/{action}")).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: AsyncClient) -> None:
+    run_id = await _run_id(client)
+    ids = {}
+    for key, run, extra in (
+        ("gate", run_id, {}),
+        ("failed", run_id, {"kind": "run_failed"}),
+        ("remote", None, {"project": "remote"}),
+        ("done", run_id, {"kind": "run_finished"}),
+    ):
+        ids[key] = (await client.post("/api/v1/notifications", json=_body(run, key, **extra))).json()["id"]
+    await client.post(f"/api/v1/notifications/{ids['done']}/resolve")
+
+    async def listed(**params: str) -> list[int]:
+        found = [n["id"] for n in (await client.get("/api/v1/notifications", params=params)).json()]
+        count = (await client.get("/api/v1/notifications/count", params=params)).json()["count"]
+        assert count == len(found), params  # the badge counts what the list shows
+        return found
+
+    assert await listed() == [ids["remote"], ids["failed"], ids["gate"]]  # unresolved, newest first
+    assert await listed(project="fact") == [ids["failed"], ids["gate"]]
+    assert await listed(project="remote") == [ids["remote"]]
+    assert await listed(resolved="true") == [ids["done"]]
+    assert len(await listed(resolved="all")) == len(ids)
+    assert await listed(kind="run_failed") == [ids["failed"]]
+    assert await listed(severity="warning") == [ids["remote"], ids["gate"]]
+    page = (await client.get("/api/v1/notifications", params={"limit": 1, "offset": 1})).json()
+    assert [n["id"] for n in page] == [ids["failed"]]
+    total = (await client.get("/api/v1/notifications/count", params={"limit": 1})).json()["count"]
+    assert total == len(ids) - 1  # over every page

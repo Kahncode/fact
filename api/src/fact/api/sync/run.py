@@ -1,5 +1,7 @@
 """
-One sync pass: the files sources, the changes phase of every task repository, the relations phase, then the actions.
+One sync pass: the files sources, the changes and relations phases, the actions, then the pull requests phase.
+
+The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`).
 
 `sync_and_start` is what `python -m fact.api.sync` runs: the pass, then `start_next` for every pool (`start_all`),
 the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
@@ -20,6 +22,7 @@ from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.files import read_files
+from fact.api.sync.pull_requests import PullRequests, read_pull_requests
 from fact.api.sync.relations import Relations, read_relations
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
@@ -38,6 +41,7 @@ class SyncReport:
     relations: Relations | None = None
     closed_parents: list[str] = field(default_factory=list)
     held: list[str] = field(default_factory=list)
+    pull_requests: PullRequests | None = None
     finished: bool = True  # False: the time box cut it
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
 
@@ -71,6 +75,8 @@ async def _github(ctx: SyncContext, report: SyncReport, max_age: timedelta) -> N
     await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
     report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
+    report.pull_requests = await read_pull_requests(ctx)
+    report.finished &= report.pull_requests.finished
 
 
 async def sync_pass(
