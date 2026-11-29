@@ -1327,6 +1327,42 @@
         "title": "PlannedTask",
         "type": "object"
       },
+      "PoolLoad": {
+        "description": "A runner pool of the factory settings: its cap and the active runs of every project on it.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_concurrent_runs": {
+            "title": "Max Concurrent Runs",
+            "type": "integer"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pool",
+          "kind",
+          "max_concurrent_runs",
+          "active"
+        ],
+        "title": "PoolLoad",
+        "type": "object"
+      },
       "ProjectCreate": {
         "properties": {
           "home": {
@@ -1403,6 +1439,16 @@
             "default": false,
             "title": "Paused",
             "type": "boolean"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolLoad"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "repositories": {
             "items": {
@@ -1547,9 +1593,9 @@
             "title": "Active",
             "type": "integer"
           },
-          "max_concurrent_runs": {
-            "title": "Max Concurrent Runs",
-            "type": "integer"
+          "pool": {
+            "title": "Pool",
+            "type": "string"
           },
           "project": {
             "title": "Project",
@@ -1558,8 +1604,8 @@
         },
         "required": [
           "project",
-          "active",
-          "max_concurrent_runs"
+          "pool",
+          "active"
         ],
         "title": "ProjectLoad",
         "type": "object"
@@ -3045,6 +3091,13 @@
       },
       "SchedulerPreview": {
         "properties": {
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolLoad"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
           "projects": {
             "items": {
               "$ref": "#/components/schemas/ProjectLoad"

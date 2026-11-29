@@ -7,8 +7,9 @@ from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
 from fact.api.notification_resolve import run_created
+from fact.api.pools import pool_load
 from fact.api.projects import is_paused, registered
-from fact.api.run_counts import active_by_project, run_histories
+from fact.api.run_counts import run_histories
 from fact.api.run_start import (
     FoundTask,
     StartError,
@@ -32,7 +33,7 @@ from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, release_hint
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, new_id
-from fact.core.project_config import ConfigError, incompatible
+from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_issue
@@ -100,8 +101,8 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     Why the scheduler may no longer start this task; "" if it may.
 
     Its project paused, an issue carrying `fact:needs-human`, a run in progress (or, for a file task, ended), the failure cap, or the
-    project's runner pool at its `max_concurrent_runs`: the API stays the authority even when the mirror is
-    stale.
+    runner pool it names at its `max_concurrent_runs` (the active runs of every project on it), or a pool the factory
+    settings do not define: the API stays the authority even when the mirror is stale.
     """
     key = found.check.task.key
     if await is_paused(session, found.ref.name):
@@ -114,9 +115,17 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
         return f"{key} already has a run"
     if hold and not (is_issue(key) and history[0].run_id in await held_runs(session, [history[0].run_id])):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
-    cap = found.config.runner_pool.max_concurrent_runs
-    if (await active_by_project(session)).get(found.ref.name, 0) >= cap:
-        return f"project {found.ref.name} max_concurrent_runs {cap} reached"
+    return await _pool_full(session, settings, found)
+
+
+async def _pool_full(session: AsyncSession, settings: Settings, found: FoundTask) -> str:
+    """Why the project's runner pool takes no scheduled start: undefined, or at its cap across its projects."""
+    try:
+        pool = project_pool(found.config, settings)
+    except ConfigError as exc:
+        return str(exc)
+    if await pool_load(settings, session, pool.name) >= pool.max_concurrent_runs:
+        return f"runner pool {pool.name} max_concurrent_runs {pool.max_concurrent_runs} reached"
     return ""
 
 

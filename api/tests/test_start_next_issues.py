@@ -16,6 +16,7 @@ from fact.api.sync.run import sync_and_start, sync_pass
 from fact.api.usage_gate import UsageGate
 from fact.core.github import app as github_app
 from fact.core.models import Project
+from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -84,7 +85,7 @@ async def test_a_candidate_closed_since_the_mirror_read_it_is_skipped_and_the_ne
     await _sync(app, github)
     github.issues[1].state, github.issues[1].reason = "closed", "not_planned"
 
-    result = await start_next(app.state, PROJECT)
+    result = await start_next(app.state, DEFAULT_POOL)  # the project names no pool
 
     assert [s.task_key for s in result.skipped] == ["gh:acme/app#1"]
     assert temporal.started == ["run-gh-acme-app-2-1"]

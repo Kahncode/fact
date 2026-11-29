@@ -16,7 +16,7 @@ Every route is authenticated, deny by default (`fact.api.auth`, `docs/spec/19-cl
 
 ## Scheduler: `start_next`
 
-Nothing ticks. `start_next(state, pool)` (`fact.api.scheduler`) starts a pool's next task from the task mirror when something happens that may free a slot or ready a task. A pool is a project's runner pool, capped by its `runner_pool.max_concurrent_runs` (`.fact/project.yaml`, read from the project's checkout, else its home on GitHub).
+Nothing ticks. `start_next(state, pool)` (`fact.api.scheduler`) starts a pool's next task from the task mirror when something happens that may free a slot or ready a task. A pool is a runner pool of the factory settings (`pools` in `fact.yaml`), shared by every project naming it in `runner_pool` (`.fact/project.yaml`, read from the project's checkout, else its home on GitHub; `fact.api.pools`) and capped by its `max_concurrent_runs`, which counts the active runs of all of them; within a pool the next start goes to the project with the fewest active runs there, then each project's own order. Callers that know a project call `start_project_pool`.
 
 One call:
 

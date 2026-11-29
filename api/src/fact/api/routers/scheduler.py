@@ -4,7 +4,7 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 - `POST /scheduler/run-next`: one `start_next` per pool now, ignoring only the switch; what each started or why not.
 - `GET /scheduler`: whether this API has the switch (dev) and whether it is on.
 - `GET /scheduler/preview`: the candidates in start order and why each waits, from the task mirror (no GitHub), with
-  the usage gate's last answer.
+  the usage gate's last answer and each runner pool's cap and active runs.
 - `GET /scheduler/active`: runs queued, running or waiting, for the worker's keep-awake.
 - `POST /scheduler/on|off` (`dev_router`, mounted only in dev): flip the switch, kept in the database
   (`fact.api.scheduler_switch`, on when never set); `on` then fills every pool (`start_all`, after the response).
@@ -14,7 +14,6 @@ from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
 from fact.api.deps import get_session
-from fact.api.projects import registry
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
 from fact.api.scheduler_switch import is_on, set_on
@@ -48,7 +47,7 @@ async def _state(request: Request, session: AsyncSession) -> SchedulerState:
 async def scheduler_run_next(request: Request) -> list[NextStart]:
     """Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not."""
     state = request.app.state
-    return [await start_next(state, ref.name, ignore_switch=True) for ref in await registry(state.sessions)]
+    return [await start_next(state, pool.name, ignore_switch=True) for pool in state.settings.pools]
 
 
 @router.get("/scheduler/preview", dependencies=[USER])

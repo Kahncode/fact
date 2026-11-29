@@ -110,7 +110,6 @@ __all__ = [
     "REQUEST_REVIEW",
     "REVIEW_POLL",
     "REVIEW_TIMEOUT",
-    "SANDBOX_QUEUE",
     "SCRIPT_STEP",
     "SHELL_STEP",
     "SYNC_BASE",
@@ -175,12 +174,13 @@ __all__ = [
     "WaitForCIInput",
     "WaitForReviewInput",
     "Zone",
+    "runner_queue",
     "spec_for",
     "workflow_queue",
 ]
 
 CONTROL_QUEUE = "control"  # holds the GitHub App and the API; PR, tracker and bookkeeping steps
-SANDBOX_QUEUE = "sandbox"  # the local runner's queue: agents, the repository's own commands, git in the worktree
+RUNNER_QUEUE_PREFIX = "runner-"  # a pool's runners poll `runner-<pool>`: agents, the repository's commands, git
 WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`, one worker deployment per project
 
 PREPARE_WORKSPACE = "prepare_workspace"
@@ -334,3 +334,8 @@ def spec_for(name: str) -> ActivitySpec:
 def workflow_queue(project: str) -> str:
     """Task queue (and worker deployment name) of a project's workflow worker."""
     return f"{WORKFLOW_QUEUE_PREFIX}{project}"
+
+
+def runner_queue(pool: str) -> str:
+    """Task queue of a runner pool's workspace activities: every runner serving the pool polls it."""
+    return f"{RUNNER_QUEUE_PREFIX}{pool}"

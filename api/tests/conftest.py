@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
+from fact.api.pools import forget_configs
 from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
@@ -18,6 +19,14 @@ if str(Path(__file__).parent) not in sys.path:
 from task_repo import copy_checkout, make_checkout
 
 DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
+
+
+@pytest.fixture(autouse=True)
+def _forget_configs() -> Iterator[None]:
+    """Each test reads its projects' configs afresh: none cached by an earlier one."""
+    forget_configs()
+    yield
+    forget_configs()
 
 
 @pytest.fixture(scope="session")

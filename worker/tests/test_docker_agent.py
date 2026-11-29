@@ -12,7 +12,7 @@ import pytest
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core.activity_contract import AgentStepInput, ShellStepInput
 from fact.core.enums import StepOutcome
-from fact.core.project_config import RunnerPoolConfig
+from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Route, StepResult, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.agent import AgentActivities
@@ -93,7 +93,7 @@ class Sandbox:
     """The run's container, and an agent step on it with Claude Code as the harness."""
 
     def __init__(self, settings: Settings, image: str, client: httpx.AsyncClient, tmp_path: Path) -> None:
-        pool = RunnerPoolConfig(kind="docker", memory="512m", cpus=1, pids=256)
+        pool = RunnerPoolSettings(name="docker", kind="docker", memory="512m", cpus=1, pids=256)
         self.runner = DockerRunner(settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git")
         harness = ClaudeCodeHarness(self.runner, oauth_token=OAUTH)
         reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
