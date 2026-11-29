@@ -4,13 +4,20 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
-import { notification, runDetail, step } from "@/test/fixtures";
+import { notification, runDetail, step, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 type Item = Schemas["NotificationOut"];
 
 const STEP = step({ run_id: "r1", stage_id: "checks", kind: "shell" });
+const TASK = task({
+  key: "gh:Kahncode/fact#30",
+  id: "30",
+  title: "Plan the login",
+  priority: "high",
+  effective_priority: "high",
+});
 
 function OpenInbox({ item }: { item?: number }) {
   const [selected, setSelected] = useState<number | undefined>(item);
@@ -60,6 +67,16 @@ function serve(items: Item[]) {
     http.get("/api/v1/runs/{run_id}", ({ params, response }) =>
       response(200).json(runDetail({ id: params.run_id })),
     ),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([TASK])),
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({
+        ...TASK,
+        body: "The plan.",
+        acceptance_criteria: [],
+        runs: [],
+        needs: null,
+      }),
+    ),
     http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) =>
       response(200).json(set(Number(params.notification_id), { read_at: "2026-11-29T10:00:00Z" })),
     ),
@@ -82,21 +99,21 @@ function serve(items: Item[]) {
   return posted;
 }
 
-const unresolvedList = () => screen.findByRole("region", { name: "Today" });
+const unresolvedList = () => screen.findByRole("list", { name: "Items" });
 
 test("approving a gate from the side pane sends the note, and the gate leaves the inbox", async () => {
   const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);
 
-  expect(await screen.findByRole("button", { name: "Waiting on you 1" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Needs you 1" })).toBeInTheDocument();
   fireEvent.click(
-    within(await unresolvedList()).getByRole("button", { name: /waits for you at gate/ }),
+    await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Notification" });
   fireEvent.change(within(pane).getByLabelText("Reply"), { target: { value: "go ahead" } });
   fireEvent.click(within(pane).getByRole("button", { name: /Approve/ }));
 
-  expect(await screen.findByText("Nothing is waiting on you")).toBeInTheDocument();
+  expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
   expect(posted).toEqual([
     { path: "gate r1 approve_plan-1", body: { decision: "approve", note: "go ahead" } },
   ]);
@@ -139,7 +156,7 @@ test("a failed run offers its failed step and a new run, and no way to dismiss i
   renderWithRouter(<OpenInbox />);
 
   fireEvent.click(
-    within(await unresolvedList()).getByRole("button", { name: "gh:Kahncode/fact#30 failed" }),
+    await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Notification" });
   const needs = within(pane).getByRole("region", { name: "Needs you" });
@@ -150,46 +167,62 @@ test("a failed run offers its failed step and a new run, and no way to dismiss i
   expect(within(needs).getByRole("button", { name: "Run again" })).toBeInTheDocument();
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
   fireEvent.keyDown(document, { key: "e" }); // no longer a shortcut
-  expect(within(await unresolvedList()).getByRole("button", { name: failed.title })).toBeVisible();
+  expect(
+    within(await unresolvedList()).getByRole("button", { name: /Plan the login/ }),
+  ).toBeVisible();
 });
 
-test("each row links its PR and its repository, and its group its task", async () => {
+test("one row per task: its title, what its newest item needs, its priority; the pane shows the task", async () => {
   serve([
     notification({
       id: 3,
       kind: "prs_ready",
       severity: "info",
-      title: "PRs ready",
+      title: "gh:Kahncode/fact#30: 1 PR(s) ready for review",
+      link: "https://github.com/Kahncode/fact/pull/31",
+      body: "https://github.com/Kahncode/fact/pull/31",
       created_at: new Date().toISOString(),
     }),
+    notification({ id: 2, created_at: new Date(Date.now() - 60_000).toISOString() }),
+    notification({
+      id: 1,
+      kind: "error",
+      task_key: null,
+      run_id: null,
+      title: "Could not load demo's workflows",
+      created_at: new Date(Date.now() - 120_000).toISOString(),
+    }),
   ]);
-  const pr = {
-    repo: "Kahncode/fact",
-    number: 31,
-    url: "https://github.com/Kahncode/fact/pull/31",
-    state: "open",
-    label: null,
-  };
-  server.use(
-    http.get("/api/v1/runs/{run_id}", ({ response }) =>
-      response(200).json(
-        runDetail({ prs: [pr], task_url: "https://github.com/Kahncode/fact/issues/30" }),
-      ),
-    ),
-  );
   renderWithRouter(<OpenInbox />);
 
   const list = await unresolvedList();
+  const rows = await within(list).findAllByRole("button");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    expect.stringMatching(/^Plan the loginPR #31 waits for your reviewhigh/),
+    expect.stringMatching(/^Could not load demo's workflows/), // a factory item: no task, no priority
+  ]);
+  const pane = await screen.findByRole("complementary", { name: "Notification" });
+  const about = within(pane).getByRole("region", { name: "Task" });
+  expect(await within(about).findByText("The plan.")).toBeInTheDocument();
+});
+
+test("Held lists the held tasks, which Needs you leaves out", async () => {
+  serve([
+    notification({
+      id: 5,
+      kind: "task_held",
+      title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
+      created_at: new Date().toISOString(),
+    }),
+  ]);
+  renderWithRouter(<OpenInbox />);
+
+  expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Needs you 0" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Held 1" }));
   expect(
-    await within(list).findByRole("link", { name: "Pull request Kahncode/fact#31 · open" }),
-  ).toHaveAttribute("href", pr.url);
-  expect(
-    within(list).getByRole("link", { name: "Open gh:Kahncode/fact#30 in the task tracker" }),
-  ).toHaveAttribute("href", "https://github.com/Kahncode/fact/issues/30");
-  expect(within(list).getByRole("link", { name: "Repository Kahncode/fact" })).toHaveAttribute(
-    "href",
-    "https://github.com/Kahncode/fact",
-  );
+    await within(await unresolvedList()).findByText("Held: 3 failed runs in a row"),
+  ).toBeInTheDocument();
 });
 
 test("Enter on a focused button is the button's, not the inbox's", async () => {
@@ -223,7 +256,7 @@ test("an item the shown filter does not hold still opens by its id", async () =>
 
   const pane = await screen.findByRole("complementary", { name: "Notification" });
   expect(within(pane).getByText("gh:Kahncode/fact#30 failed")).toBeInTheDocument();
-  expect(screen.getByText("Nothing is waiting on you")).toBeInTheDocument();
+  expect(screen.getByText("Nothing needs you")).toBeInTheDocument();
 });
 
 test("a list cut at one page says how many it leaves out", async () => {

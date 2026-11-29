@@ -1,12 +1,21 @@
 import { Link } from "@tanstack/react-router";
 
-import { PullRequestLinks } from "@/components/links";
-import { RelativeTime } from "@/components/relative-time";
 import type { Decision } from "@/components/inbox/actions";
-import { gateOf, reviewReasons, type Notification, type RunDetail } from "@/components/inbox/model";
+import {
+  gateOf,
+  gateStage,
+  KIND_DOT,
+  KIND_LABELS,
+  messageOf,
+  reviewReasons,
+  type Notification,
+  type RunDetail,
+} from "@/components/inbox/model";
 import { NeedsYou } from "@/components/inbox/needs-you";
 import { TaskContext } from "@/components/inbox/task-context";
+import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface PaneProps {
   item: Notification;
@@ -24,13 +33,13 @@ function Gate({ note, onNote, onDecide, answering }: PaneProps) {
   return (
     <form
       aria-label="Needs you"
-      className="flex flex-col gap-2 rounded-md border border-status-waiting/50 bg-status-waiting/10 p-3"
+      className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         onDecide("approve");
       }}
     >
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1 text-sm font-medium">
         Reply
         <textarea
           value={note}
@@ -39,7 +48,7 @@ function Gate({ note, onNote, onDecide, answering }: PaneProps) {
           }}
           rows={3}
           placeholder="For the run, such as why you reject"
-          className="rounded-md border bg-card px-2 py-1.5 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="rounded-md border bg-paper px-3 py-2 text-sm font-normal focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -62,23 +71,30 @@ function Gate({ note, onNote, onDecide, answering }: PaneProps) {
   );
 }
 
-function PullRequests({ item, run }: PaneProps) {
+function Reasons({ item }: { item: Notification }) {
   const reasons = reviewReasons(item.body);
+  if (reasons.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      <PullRequestLinks prs={run?.prs} />
-      {reasons.length > 0 && (
-        <>
-          <h3 className="font-sans font-medium">Why a review</h3>
-          <ul aria-label="Why a review" className="list-disc pl-5">
-            {reasons.map((why) => (
-              <li key={why}>{why}</li>
-            ))}
-          </ul>
-        </>
-      )}
+    <div className="flex flex-col gap-1 text-sm">
+      <h3 className="font-sans font-medium">Why a review</h3>
+      <ul aria-label="Why a review" className="list-disc pl-5">
+        {reasons.map((why) => (
+          <li key={why}>{why}</li>
+        ))}
+      </ul>
     </div>
   );
+}
+
+/** The stage and attempt the item is about: its gate's, else the run's latest step's. */
+function stageOf(item: Notification, run: RunDetail | undefined) {
+  const gate = gateOf(item);
+  const fromGate = gate ? gateStage(gate) : undefined;
+  const latest = run?.steps.at(-1);
+  const at = fromGate ?? (latest && { stage: latest.stage_id, attempt: latest.attempt });
+  if (!at) return undefined;
+  const label = run?.manifest?.find((stage) => stage.id === at.stage)?.label ?? at.stage;
+  return { label, attempt: at.attempt };
 }
 
 /** The kinds whose call to action already opens the run. */
@@ -86,39 +102,32 @@ const CTA_OPENS_RUN = new Set(["prs_ready", "run_failed", "task_held", "usage_wa
 /** The kinds that only inform: read, they leave the inbox (`fact.core.enums.INFORMATIONAL_KINDS`). */
 const INFORMS = new Set(["run_finished", "step_notice"]);
 
-/**
- * The opened item: what it is about and its kind's action inline (docs/spec/11-ui-and-notifications.md, Inbox). There
- * is no Resolve: an item asking for something leaves the inbox once that is done; one that informs, once read.
- */
-export function ItemPane(props: PaneProps) {
-  const { item, run, project } = props;
-  const taskKey = item.task_key ?? run?.task_key ?? undefined;
-  return (
-    <aside
-      aria-label="Notification"
-      className="flex min-w-0 flex-col gap-4 rounded-md border bg-card p-4 wrap-anywhere"
-    >
-      <h2 className="reading min-w-0 text-lg leading-snug">{item.title}</h2>
-      {/* What it needs from you first, then the task it is about: the context to decide or answer. */}
-      <ItemBody {...props} />
-      {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
-    </aside>
-  );
-}
-
-function ItemBody(props: PaneProps) {
+/** What is asked: its kind, stage, attempt and age, the question or message, and the reply or the kind's action. */
+function Asked(props: PaneProps) {
   const { item, run, project, error } = props;
   const gate = gateOf(item);
   const open = item.resolved_at === null;
+  const at = stageOf(item, run);
+  const message = item.kind === "prs_ready" ? "" : messageOf(item);
   return (
-    <div className="flex reading min-w-0 flex-col gap-4">
-      <p className="text-xs text-muted-foreground">
-        {item.kind.replace("_", " ")} · <RelativeTime value={item.created_at} />
+    <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+          <span
+            aria-hidden="true"
+            className={cn("size-2 rounded-full", KIND_DOT[item.kind] ?? "bg-status-queued")}
+          />
+          {KIND_LABELS[item.kind] ?? item.kind}
+        </span>
+        {at && <span>· {at.label}</span>}
+        {at && <span>· attempt {at.attempt}</span>}
+        <span>
+          · <RelativeTime value={item.created_at} />
+        </span>
       </p>
-      {item.body && item.kind !== "prs_ready" && (
-        <p className="text-sm whitespace-pre-wrap">{item.body}</p>
-      )}
-      {item.kind === "prs_ready" && <PullRequests {...props} />}
+      <h2 className="reading text-lg leading-snug wrap-anywhere">{item.title}</h2>
+      {message && <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">{message}</p>}
+      {item.kind === "prs_ready" && <Reasons item={item} />}
       {open && gate && <Gate {...props} />}
       {open && !gate && <NeedsYou item={item} run={run} project={project} />}
       {!open && !INFORMS.has(item.kind) && (
@@ -133,11 +142,32 @@ function ItemBody(props: PaneProps) {
         <Link
           to="/$project/runs/$runId"
           params={{ project, runId: item.run_id }}
-          className="text-sm text-sage-ink hover:underline"
+          className="self-start text-sm text-sage-ink hover:underline"
         >
           Open the run
         </Link>
       )}
-    </div>
+    </section>
+  );
+}
+
+/**
+ * The opened item (docs/spec/11-ui-and-notifications.md, Inbox): one framed card that fills the window's height and
+ * scrolls inside itself. What it asks first, then the task it is about: the context to decide or answer. There is no
+ * Resolve: an item asking for something leaves the inbox once that is done; one that informs, once read.
+ */
+export function ItemPane(props: PaneProps) {
+  const { item, run, project } = props;
+  const taskKey = item.task_key ?? run?.task_key ?? undefined;
+  return (
+    <aside
+      aria-label="Notification"
+      className="flex h-[calc(100dvh-11rem)] min-h-80 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
+    >
+      <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
+        <Asked {...props} />
+        {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
+      </div>
+    </aside>
   );
 }
