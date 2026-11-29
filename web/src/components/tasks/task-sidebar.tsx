@@ -5,8 +5,9 @@ import type { Schemas } from "@/api/client";
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
 import { Priority, TaskStateBadge } from "@/components/tasks/task-bits";
-import { HOLD_LABELS, specificHold } from "@/lib/holds";
+import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { optimisticQueue } from "@/lib/optimistic-queue";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type Detail = Schemas["TaskDetail"];
 
@@ -91,16 +92,18 @@ function QueuePlace({
     );
   }
   if (task.queue === "held") {
-    const hold = specificHold(task);
+    const hold = taskHold(task);
     const joins = list && optimisticQueue(list).find((entry) => same(entry.task.key, task.key));
     return (
       <>
-        <span title={task.hold_detail || undefined}>
-          Held{hold && `: ${HOLD_LABELS[hold]}`}
-          {hold !== task.hold && task.hold && (
-            <span className="text-muted-foreground"> · {HOLD_LABELS[task.hold]}</span>
-          )}
-        </span>
+        <Tooltip content={taskHoldDetail(task)} side="left">
+          <span tabIndex={0}>
+            Held{hold && `: ${HOLD_LABELS[hold]}`}
+            {hold !== task.hold && task.hold && (
+              <span className="text-muted-foreground"> · {HOLD_LABELS[task.hold]}</span>
+            )}
+          </span>
+        </Tooltip>
         {joins && <Joins project={project} place={joins} />}
       </>
     );

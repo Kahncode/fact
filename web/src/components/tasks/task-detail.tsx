@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { runNowBlocker } from "@/api/task-queries";
@@ -9,7 +10,7 @@ import { TaskPageActions } from "@/components/tasks/task-actions";
 import { Priority, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
-import { specificHold } from "@/lib/holds";
+import { taskHold } from "@/lib/holds";
 import { openPullRequests } from "@/lib/pull-requests";
 import { useNow } from "@/lib/use-now";
 
@@ -36,7 +37,7 @@ function releaseText(task: Detail, blocker: string | undefined): string {
 
 /** What the task needs from a person, from what fact knows: the open question of its latest run, or why it is held. */
 function NeedsCallout({ project, task }: { project: string; task: Detail }) {
-  const held = task.state === "needs_human" || specificHold(task) === "needs_human";
+  const held = task.state === "needs_human" || taskHold(task) === "needs_human";
   if (!task.needs && !held) return null;
   const runId = task.needs?.run_id;
   const going = task.runs.some((run) => run.status !== "finished");
@@ -104,7 +105,7 @@ function Meta({ project, task }: { project: string; task: Detail }) {
   );
 }
 
-function Header({ project, task }: { project: string; task: Detail }) {
+function Header({ project, task, note }: { project: string; task: Detail; note: ReactNode }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -113,6 +114,7 @@ function Header({ project, task }: { project: string; task: Detail }) {
           <span className="font-mono text-xl font-normal text-muted-foreground">{task.key}</span>
         </h1>
         <Meta project={project} task={task} />
+        {note}
       </div>
       <TaskPageActions project={project} task={task} />
     </header>
@@ -132,14 +134,30 @@ function OpenPullRequests({ task }: { task: Detail }) {
   );
 }
 
-/** The description, whole, in a box filling the main column, as a pull request's body. */
-function Description({ task }: { task: Detail }) {
+/** Only the task tracker holds it: shown while fact's copy of the task is, before the live read arrives. */
+function FromTracker({ what }: { what: string }) {
+  return <p className="animate-pulse p-4 text-sm text-muted-foreground">Reading {what}…</p>;
+}
+
+/**
+ * The description, whole, in a box filling the main column, as a pull request's body. `placeholder`: the page shows
+ * fact's copy of the task, which has no description.
+ */
+export function Description({
+  task,
+  placeholder = false,
+}: {
+  task: Detail;
+  placeholder?: boolean;
+}) {
   return (
     <section aria-label="Description" className="overflow-hidden rounded-md border bg-card">
       <h2 className="border-b bg-paper-sunken/50 px-4 py-2 font-sans text-sm font-medium text-muted-foreground">
         Description
       </h2>
-      {task.body.trim() ? (
+      {placeholder ? (
+        <FromTracker what="the description from the task tracker" />
+      ) : task.body.trim() ? (
         <Markdown text={task.body} reading={false} className="p-4" />
       ) : (
         <p className="p-4 text-sm text-muted-foreground">No description.</p>
@@ -148,26 +166,46 @@ function Description({ task }: { task: Detail }) {
   );
 }
 
-export function TaskDetail({ project, task }: { project: string; task: Detail }) {
+/**
+ * `placeholder`: `task` is fact's copy (the mirror's row) while the live read is on its way, so what only the tracker
+ * holds says it is being read; `note` is the live read's status (`LiveQuery`).
+ */
+export function TaskDetail({
+  project,
+  task,
+  placeholder = false,
+  note = null,
+}: {
+  project: string;
+  task: Detail;
+  placeholder?: boolean;
+  note?: ReactNode;
+}) {
   const now = useNow();
   return (
     <div className="flex flex-col gap-6">
-      <Header project={project} task={task} />
+      <Header project={project} task={task} note={note} />
       {/* The main column, then the sidebar at its right from 1280 px (under it below). */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <NeedsCallout project={project} task={task} />
+          {!placeholder && <NeedsCallout project={project} task={task} />}
           <OpenPullRequests task={task} />
-          <Description task={task} />
+          <Description task={task} placeholder={placeholder} />
           <section aria-label="Runs" className="flex flex-col gap-2">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Icon name="runs" className="text-ink-muted" />
               Runs
-              <span className="font-mono text-sm font-bold text-muted-foreground">
-                {task.runs.length}
-              </span>
+              {!placeholder && (
+                <span className="font-mono text-sm font-bold text-muted-foreground">
+                  {task.runs.length}
+                </span>
+              )}
             </h2>
-            <TaskRuns project={project} runs={task.runs} now={now} />
+            {placeholder ? (
+              <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
+            ) : (
+              <TaskRuns project={project} runs={task.runs} now={now} />
+            )}
           </section>
         </div>
         <aside className="min-w-0 border-t pt-4 xl:border-t-0 xl:pt-0">

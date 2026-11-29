@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { taskHold } from "@/lib/holds";
 import { priorityRank } from "@/lib/tasks-search";
 
 // The optimistic queue (the Tasks page's Next up): after the tasks the scheduler would start now, the tasks that would
@@ -17,6 +18,7 @@ export type QueueTask = Pick<
   | "id"
   | "queue"
   | "hold"
+  | "task_hold"
   | "state"
   | "labels"
   | "blocked_by"
@@ -44,7 +46,7 @@ function needsHuman(task: QueueTask): boolean {
 function mayJoin(task: QueueTask): boolean {
   return (
     task.queue === "held" &&
-    (task.hold === "dependency" || task.hold === "paused") &&
+    (taskHold(task) === "dependency" || taskHold(task) === "paused") &&
     !needsHuman(task)
   );
 }

@@ -12,7 +12,7 @@ import {
   RunnerPoolSection,
 } from "@/components/settings/project-section";
 import { WorkflowsSection } from "@/components/settings/workflows-section";
-import { ErrorState, Loading } from "@/components/states";
+import { ErrorState, LiveQuery } from "@/components/states";
 
 /**
  * A project's Settings tab (docs/spec/11-ui-and-notifications.md, Project settings): its config is code in its
@@ -28,25 +28,29 @@ export function SettingsPage({ project }: { project: string }) {
       width="narrow"
       actions={detail.data && <SettingsActions project={detail.data} />}
     >
-      {detail.isPending && <Loading label="Loading settings…" />}
-      {detail.isError && (
-        <ErrorState message="Could not load the project." onRetry={() => void detail.refetch()} />
-      )}
-      {detail.data && (
-        <>
-          {!detail.data.settings && (
-            <ErrorState
-              message={`Could not read ${PROJECT_FILE}: ${detail.data.settings_error ?? "unknown error"}`}
-            />
-          )}
-          <GeneralSection project={detail.data} controls={<SyncLabels project={project} />} />
-          <RepositoriesSection project={detail.data} controls={<CheckAccess project={project} />} />
-          <WorkflowsSection project={detail.data} />
-          <RunnerPoolSection project={detail.data} />
-          <ExperimentsSection project={detail.data} />
-          <DangerZone project={detail.data} />
-        </>
-      )}
+      <LiveQuery
+        query={detail}
+        source="GitHub"
+        loading="Loading settings…"
+        failed="Could not load the project."
+      >
+        {(loaded, { note }) => (
+          <>
+            {note}
+            {!loaded.settings && (
+              <ErrorState
+                message={`Could not read ${PROJECT_FILE}: ${loaded.settings_error ?? "unknown error"}`}
+              />
+            )}
+            <GeneralSection project={loaded} controls={<SyncLabels project={project} />} />
+            <RepositoriesSection project={loaded} controls={<CheckAccess project={project} />} />
+            <WorkflowsSection project={loaded} />
+            <RunnerPoolSection project={loaded} />
+            <ExperimentsSection project={loaded} />
+            <DangerZone project={loaded} />
+          </>
+        )}
+      </LiveQuery>
     </Page>
   );
 }

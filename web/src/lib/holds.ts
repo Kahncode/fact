@@ -27,21 +27,18 @@ export const HOLD_ORDER: readonly Schemas["Hold"][] = [
 ];
 
 type Hold = Schemas["Hold"];
-
-/** What holds a whole project, hiding what else holds its tasks (the scheduler reads it first). */
-const PROJECT_WIDE: ReadonlySet<Hold> = new Set(["paused", "incompatible"]);
+type Held = Pick<Schemas["TaskOut"], "hold" | "hold_detail" | "task_hold" | "task_hold_detail">;
 
 /**
- * The most specific reason the task is held: the scheduler reports a paused (or incompatible) project before the
- * task's own hold, so a task carrying `fact:needs-human`, or waiting on others, says that instead.
+ * What holds the task itself, as the API names it (`task_hold`): a task carrying `fact:needs-human`, or waiting on
+ * others, says that even while its whole project is paused (`hold`, what the scheduler reads first). Else the
+ * project's hold, if any.
  */
-export function specificHold(
-  task: Pick<Schemas["TaskOut"], "hold" | "state" | "labels" | "blocked_by">,
-): Hold | null {
-  const hold = task.hold ?? null;
-  const needsHuman =
-    task.state === "needs_human" || task.labels.some((l) => l.toLowerCase() === "fact:needs-human");
-  if (needsHuman) return "needs_human";
-  if (hold && PROJECT_WIDE.has(hold) && task.blocked_by.length > 0) return "dependency";
-  return hold;
+export function taskHold(task: Pick<Held, "hold" | "task_hold">): Hold | null {
+  return task.task_hold ?? task.hold ?? null;
+}
+
+/** Why `taskHold` holds the task, in the API's words. */
+export function taskHoldDetail(task: Held): string {
+  return task.task_hold ? task.task_hold_detail : task.hold_detail;
 }
