@@ -1,7 +1,7 @@
 """
 wait_for_review against a mocked GitHub API.
 
-Merges and closes, approvals on the head only, unhandled change requests, only maintainers counting, and one reply to
+Merges and closes, approvals on any commit, unhandled change requests, only maintainers counting, and one reply to
 each outsider's review or comment.
 """
 
@@ -158,13 +158,12 @@ async def test_a_round_returns_every_pr_it_found_an_event_on(private_key: str) -
     assert _kinds(await _wait(fake, private_key, [_pr(7), _pr(8)])) == [(7, "merged")]
 
 
-async def test_an_approval_on_the_head_is_returned_but_not_one_on_an_older_commit(private_key: str) -> None:
-    stale = FakeGitHub(polls={7: [OPEN, MERGED]}, reviews={7: [_review(1, "APPROVED", commit="head1")]})
-    assert _kinds(await _wait(stale, private_key, [_pr(7)])) == [(7, "merged")]  # the stale approval was skipped
-
-    fresh = FakeGitHub(polls={7: [OPEN]}, reviews={7: [_review(1, "APPROVED", commit="head1"), _review(2, "APPROVED")]})
-    (event,) = await _wait(fresh, private_key, [_pr(7)])
-    assert (event.kind, event.review_id, event.reviewer, event.pr.head_sha) == ("approved", 2, "octo", HEAD)
+async def test_the_latest_approval_counts_on_any_commit_and_supersedes_the_earlier_ones(private_key: str) -> None:
+    reviews = [_review(1, "APPROVED"), _review(2, "APPROVED", login="carol"), _review(3, "APPROVED", commit="head1")]
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews})
+    (event,) = await _wait(fake, private_key, [_pr(7)], (2,))
+    assert (event.review_id, event.commit_id, event.pr.head_sha) == (3, "head1", HEAD)
+    assert event.older_approvals == [1]  # marked handled with it: never a second merge attempt
 
 
 async def test_a_change_request_is_returned_once_and_an_approval_must_come_after_it(private_key: str) -> None:

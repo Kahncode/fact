@@ -7,8 +7,10 @@ own replies among them, and everyone else are left out, as if they were not ther
 a 404 raises: the author is never counted by default.
 
 `review_event` decides from the PR and its maintainers' reviews (oldest first, as GitHub lists them): merged or closed
-first; then the first `CHANGES_REQUESTED` review the run has not handled; then an `APPROVED` review on the current head,
-not handled yet and newer than every `CHANGES_REQUESTED` review (a reviewer who accepts fact's push-back approves).
+first; then the first `CHANGES_REQUESTED` review the run has not handled; then an `APPROVED` review, not handled yet and
+newer than every `CHANGES_REQUESTED` review (a reviewer who accepts fact's push-back approves), on any commit: an
+approval holds through fact's own pushes, and the workflow checks that the head is one it pushed. The latest such approval
+is returned with the earlier unhandled ones it supersedes, so none of them is acted on again.
 Reviews submitted before `since` (the run's start) are ignored: on a PR an earlier run opened, that run answered them.
 """
 
@@ -119,9 +121,17 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
         last_changes = i
         if review["id"] not in handled:
             return ReviewEvent(pr=current, kind="changes_requested", review_id=review["id"], reviewer=login_of(review))
-    for review in reversed(reviews[last_changes + 1 :]):
-        if review.get("state") == APPROVED and review.get("commit_id") == head and review["id"] not in handled:
-            return ReviewEvent(pr=current, kind="approved", review_id=review["id"], reviewer=login_of(review))
+    approvals = [r for r in reviews[last_changes + 1 :] if r.get("state") == APPROVED and r["id"] not in handled]
+    if approvals:
+        *older, latest = approvals
+        return ReviewEvent(
+            pr=current,
+            kind="approved",
+            review_id=latest["id"],
+            reviewer=login_of(latest),
+            commit_id=str(latest.get("commit_id") or ""),
+            older_approvals=[r["id"] for r in older],
+        )
     return None
 
 

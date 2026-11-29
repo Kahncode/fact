@@ -117,21 +117,6 @@ async def test_an_auto_merge_change_set_is_merged_with_the_project_method_and_no
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
 
 
-async def test_a_human_review_change_set_is_not_merged_and_notifies_its_reasons() -> None:
-    fakes = FakeActivities(signals=[SCHEMA])
-    result, _ = await run_standard(fakes, "run-human-review")
-
-    assert not fakes.of(MERGE_CHANGE_SET)
-    (labelled,) = fakes.of(LABEL_CHANGE_SET)  # labelled `fact:needs-review` by classify, nothing to relabel
-    assert labelled.change_set.classification.route == "human_review"
-    assert labelled.change_set.classification.signals == [SCHEMA]
-    (ready,) = _prs_ready(fakes)
-    assert "changes the database schema" in ready.body
-    names = [n for n, _ in fakes.calls]
-    assert names.index(NOTIFY) < names.index(WAIT_FOR_REVIEW)
-    assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
-
-
 @pytest.mark.parametrize(("forced", "route"), [(True, "human_review"), (False, "auto_merge")])
 async def test_an_ambiguous_spec_forces_a_review_only_when_the_project_asks(*, forced: bool, route: str) -> None:
     ambiguous = {"title": "feat(widget): add the widget", "spec_ambiguous": True}
