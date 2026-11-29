@@ -4,6 +4,7 @@ import pytest
 from fact.api.pool_advisory import AdvisoryLease
 from fact.api.pool_lock import pool_lease
 from fastapi import FastAPI
+from sqlalchemy import func, select
 
 POOL = "acme"
 
@@ -40,3 +41,19 @@ async def test_a_call_landing_just_before_the_holder_lets_go_is_not_lost(app: Fa
     assert turned_away == [True]
     holder._let_go = let_go  # type: ignore[method-assign]  # noqa: SLF001
     assert await holder.release()
+
+
+async def test_dropping_after_the_connection_died_raises_nothing_and_frees_the_pool(app: FastAPI) -> None:
+    holder = AdvisoryLease(app.state.sessions, POOL)
+    assert await holder.acquire()
+    held = holder._held  # noqa: SLF001
+    assert held is not None
+    pid = (await held.execute(select(func.pg_backend_pid()))).scalar_one()
+    async with app.state.sessions() as admin:
+        await admin.execute(select(func.pg_terminate_backend(pid)))
+
+    await holder.drop()  # the error start_next is handling stays the one it raises
+
+    after = AdvisoryLease(app.state.sessions, POOL)
+    assert await after.acquire()
+    await after.drop()

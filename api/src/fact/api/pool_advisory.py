@@ -12,6 +12,7 @@ and the commit (it found the lock still held): it takes the lock again if it is 
 took it meanwhile started after the request and serves it. So no call is lost.
 """
 
+import contextlib
 import hashlib
 
 from fact.core.models import PoolRequest
@@ -65,8 +66,16 @@ class AdvisoryLease:
         return not await self._take_request(only_if_free=True)
 
     async def drop(self) -> None:
-        """Let the lock go whatever was requested (the holder failed)."""
-        await self._let_go()
+        """
+        Let the lock go whatever was requested (the holder failed).
+
+        It rolls back rather than commits, and never raises: the failure may be that very connection dropping, and an
+        error here would hide it. Closing the session ends its transaction, and a dropped connection has let go already.
+        """
+        if self._held is not None:
+            held, self._held = self._held, None
+            with contextlib.suppress(Exception):
+                await held.close()
 
     async def _try_lock(self) -> bool:
         session = self._sessions()

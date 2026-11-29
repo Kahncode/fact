@@ -1,8 +1,12 @@
 """
 Run totals computed from the run's steps.
 
-`recompute_totals` is one `UPDATE` whose values are subqueries over the run's finished steps, so two writers finishing
-steps of one run at once can never store a sum that misses the other's step (a read then a write could, on Postgres).
+`recompute_totals` is one `UPDATE` whose values are subqueries over the run's finished steps. That alone is not enough
+on Postgres: under READ COMMITTED, an `UPDATE` that waited on another writer's lock on the run row keeps the snapshot
+its subqueries took before that writer committed. So every writer of a run's steps first takes the run row
+(`lock_run`, `SELECT ... FOR UPDATE`), before it reads or writes a step: the second of two writers finishing steps of
+one run at once then sees the first one's step, and never stores a sum that misses it. On SQLite, which has one
+writer at a time, the lock is a no-op.
 """
 
 from datetime import UTC, datetime
@@ -61,6 +65,12 @@ def _total(value: ColumnElement[Any], *where: ColumnElement[bool]) -> Any:  # no
     return finished.where(*where).scalar_subquery()
 
 
+async def lock_run(session: AsyncSession, run_id: str) -> bool:
+    """Lock the run's row until the transaction ends (Postgres); False when there is no such run."""
+    locked = await session.scalar(select(Run.id).where(Run.id == run_id).with_for_update())
+    return locked is not None
+
+
 async def recompute_totals(session: AsyncSession, run: Run) -> None:
     """Store the run's totals over its finished steps, in one statement; `run` holds the new values after it."""
     machine = _SecondsBetween(Step.started_at, Step.ended_at) - Step.wait_seconds
@@ -86,6 +96,7 @@ async def recompute_totals(session: AsyncSession, run: Run) -> None:
 
 async def close_running_steps(session: AsyncSession, run: Run) -> None:
     """End the steps a finished run left `running` as `failed_error`: they lost their worker."""
+    await lock_run(session, run.id)
     stuck = (await session.scalars(select(Step).where(Step.run_id == run.id, Step.status == StepStatus.RUNNING))).all()
     for step in stuck:
         step.status = StepStatus.FINISHED
