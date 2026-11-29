@@ -18,11 +18,19 @@ export type Day = "Today" | "This week" | "Older";
 const DAYS: readonly Day[] = ["Today", "This week", "Older"];
 const WEEK_DAYS = 7;
 
-/** A run's notifications together; a notification without a run is a group of its own. */
+/**
+ * A task's notifications together, newest first (`runId` is the newest one's run, read for the task's link and PRs);
+ * a notification without a task is a group of its own.
+ */
 export interface RunGroup {
   key: string;
   runId: string | null;
   items: Notification[];
+}
+
+function groupKey(item: Notification): string {
+  if (item.task_key) return `task:${item.task_key.toLowerCase()}`;
+  return item.run_id ? `run:${item.run_id}` : `notification:${String(item.id)}`;
 }
 
 export interface DaySection {
@@ -46,13 +54,13 @@ export function dayOf(date: Date, now: Date): Day {
 }
 
 /**
- * Group the inbox by run, then by day: each run's notifications stay together, newest first, in the section of the
- * day of its newest one. `items` come newest first, as the API lists them, so the groups keep that order.
+ * Group the inbox by task, then by day: each task's notifications stay together, newest first, in the section of
+ * the day of its newest one. `items` come newest first, as the API lists them, so the groups keep that order.
  */
 export function groupInbox(items: readonly Notification[], now: Date): DaySection[] {
   const groups = new Map<string, RunGroup>();
   for (const item of items) {
-    const key = item.run_id ? `run:${item.run_id}` : `notification:${String(item.id)}`;
+    const key = groupKey(item);
     const group = groups.get(key) ?? { key, runId: item.run_id, items: [] };
     group.items.push(item);
     groups.set(key, group);
@@ -99,47 +107,4 @@ export function reviewReasons(body: string): string[] {
     .map((line) => line.trim())
     .filter((line) => line.startsWith("- "))
     .map((line) => line.slice(2));
-}
-
-export interface PullRequest {
-  repo: string;
-  number: number;
-  url: string;
-}
-
-function isPullRequest(value: unknown): value is PullRequest {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const pr = value as Record<string, unknown>;
-  return typeof pr.repo === "string" && typeof pr.number === "number" && typeof pr.url === "string";
-}
-
-/** The PRs of a run's change set; outputs take any data, so a malformed one shows none. */
-export function pullRequestsOf(run: RunDetail | undefined): PullRequest[] {
-  return (run?.outputs ?? [])
-    .filter((output) => output.kind === "change_set")
-    .flatMap((output) => {
-      const prs = output.data.prs;
-      return Array.isArray(prs) ? prs.filter(isPullRequest) : [];
-    });
-}
-
-export interface Issue {
-  repo: string;
-  number: number;
-  url: string;
-}
-
-const ISSUE_KEY = /^gh:([^/\s]+\/[^#\s]+)#(\d+)$/;
-
-/** The GitHub issue a task key names (`gh:owner/repo#12`); a file task (`task:...`) has none. */
-export function issueOf(taskKey: string | undefined): Issue | undefined {
-  const match = taskKey ? ISSUE_KEY.exec(taskKey) : null;
-  if (!match?.[1] || !match[2]) {
-    return undefined;
-  }
-  const repo = match[1];
-  const number = Number(match[2]);
-  return { repo, number, url: `https://github.com/${repo}/issues/${String(number)}` };
 }

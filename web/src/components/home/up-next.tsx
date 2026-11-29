@@ -3,42 +3,27 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { upNextQuery } from "@/api/home-queries";
+import { TaskLink } from "@/components/links";
 import { ErrorState, Loading } from "@/components/states";
+import { HOLD_LABELS } from "@/lib/holds";
 
 // Home's "Up next" (docs/spec/11-ui-and-notifications.md, Home): the ready tasks in the order the scheduler would
 // start them, each with why it waits, if it does.
 
 const SHOWN = 5;
 
-const HOLDS: Record<Schemas["Hold"], string> = {
-  paused: "Project paused",
-  needs_human: "Needs a person",
-  dependency: "Waits on a dependency",
-  parent: "Parent not ready",
-  failure_cap: "Failed too often",
-  cap: "Runner pool full",
-  usage: "Usage limit",
-  incompatible: "Incompatible fact version",
-};
-
 function Row({ planned, across }: { planned: Schemas["PlannedTask"]; across: boolean }) {
   const { task, hold } = planned;
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-1.5 text-sm">
-      <Link
-        to="/$project/tasks/$key"
-        params={{ project: task.project, key: task.task_key }}
-        className="font-mono hover:underline"
-      >
-        {task.task_key}
-      </Link>
+      <TaskLink project={task.project} taskKey={task.task_key} />
       {across && <span className="text-xs text-muted-foreground">{task.project}</span>}
       <span className="text-xs text-muted-foreground">{task.effective_priority}</span>
       <span
         className={hold ? "ml-auto text-status-waiting" : "ml-auto text-status-running"}
         title={planned.detail || undefined}
       >
-        {hold ? HOLDS[hold] : "Starts next"}
+        {hold ? HOLD_LABELS[hold] : "Starts next"}
       </span>
     </li>
   );

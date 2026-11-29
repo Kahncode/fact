@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { runQuery } from "@/api/queries";
+import { projectsQuery, runQuery } from "@/api/queries";
 import { RowChips } from "@/components/inbox/chips";
+import { TaskLink } from "@/components/links";
 import { SEVERITY_DOT, type Notification, type RunGroup } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
 import { cn } from "@/lib/utils";
@@ -28,10 +29,14 @@ function Row({
 }) {
   return (
     <li
+      onClick={(event) => {
+        // the row opens the item; its links (PRs, task) open their own pages
+        if (!(event.target as HTMLElement).closest("a, button")) onOpen(item);
+      }}
       className={cn(
-        "flex flex-col gap-1 rounded-md px-2 py-1.5 sm:flex-row sm:items-center sm:gap-3",
+        "flex cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 transition-colors hover:bg-paper-sunken/60 sm:flex-row sm:items-center sm:gap-3",
         active && "bg-accent",
-        opened && "ring-1 ring-sage",
+        opened && "bg-paper-sunken ring-1 ring-sage",
       )}
     >
       <button
@@ -63,13 +68,21 @@ function Row({
   );
 }
 
-/** One run's notifications under its task key; the run is read once for its PRs and issue. */
+/** One run's notifications under its task (`TaskLink`); the run is read once for its task and PRs. */
 export function RunGroupView({ group, cursor, selected, onOpen }: GroupProps) {
   const run = useQuery({ ...runQuery(group.runId ?? ""), enabled: group.runId !== null });
+  const projects = useQuery(projectsQuery);
+  const project = projects.data?.find((known) => known.id === run.data?.project_id)?.name;
   const heading = run.data?.task_key ?? (group.runId ? "Run" : "Factory");
   return (
     <li className="flex flex-col gap-0.5">
-      <h3 className="px-2 font-mono text-xs text-muted-foreground">{heading}</h3>
+      <h3 className="px-2 text-xs text-muted-foreground">
+        {run.data ? (
+          <TaskLink project={project} taskKey={run.data.task_key} url={run.data.task_url} />
+        ) : (
+          <span className="font-mono">{heading}</span>
+        )}
+      </h3>
       <ul aria-label={heading} className="flex flex-col">
         {group.items.map((item) => (
           <Row

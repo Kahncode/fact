@@ -647,6 +647,25 @@
         "title": "LabelSync",
         "type": "object"
       },
+      "LineRange": {
+        "description": "Lines of a file, from 1, both included.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "LineRange",
+        "type": "object"
+      },
       "ManifestStage": {
         "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.",
         "properties": {
@@ -1071,6 +1090,17 @@
             "title": "Severity",
             "type": "string"
           },
+          "task_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1433,6 +1463,13 @@
               }
             ],
             "title": "Settings Error"
+          },
+          "settings_lines": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LineRange"
+            },
+            "title": "Settings Lines",
+            "type": "object"
           }
         },
         "required": [
@@ -2736,6 +2773,17 @@
             ],
             "title": "Task Title"
           },
+          "task_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Url"
+          },
           "tokens_in": {
             "title": "Tokens In",
             "type": "integer"
@@ -3951,6 +3999,32 @@
             "title": "Depends On",
             "type": "array"
           },
+          "effective_priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Priority"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_detail": {
+            "default": "",
+            "title": "Hold Detail",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3976,6 +4050,16 @@
               }
             ]
           },
+          "needs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskNeeds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "parent": {
             "anyOf": [
               {
@@ -3987,9 +4071,30 @@
             ],
             "title": "Parent"
           },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
           "priority": {
             "title": "Priority",
             "type": "string"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskQueue"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "runs": {
             "items": {
@@ -4049,8 +4154,44 @@
         "title": "TaskDetail",
         "type": "object"
       },
+      "TaskNeeds": {
+        "description": "What a task held for a person needs: the newest unresolved notification of its runs that asks for someone.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "title",
+          "body"
+        ],
+        "title": "TaskNeeds",
+        "type": "object"
+      },
       "TaskOut": {
-        "description": "One row of the Tasks page, as the task source has it now (never the mirror).\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer).",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task.",
         "properties": {
           "blocked_by": {
             "items": {
@@ -4069,6 +4210,32 @@
             },
             "title": "Depends On",
             "type": "array"
+          },
+          "effective_priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Priority"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_detail": {
+            "default": "",
+            "title": "Hold Detail",
+            "type": "string"
           },
           "id": {
             "title": "Id",
@@ -4106,9 +4273,30 @@
             ],
             "title": "Parent"
           },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
           "priority": {
             "title": "Priority",
             "type": "string"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskQueue"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/TaskState"
@@ -4157,6 +4345,16 @@
         ],
         "title": "TaskOut",
         "type": "object"
+      },
+      "TaskQueue": {
+        "enum": [
+          "running",
+          "next",
+          "held",
+          "not_ready"
+        ],
+        "title": "TaskQueue",
+        "type": "string"
       },
       "TaskRun": {
         "description": "The latest run of a task, as a row of the Tasks page shows it.",
@@ -4223,6 +4421,43 @@
           "human_touches"
         ],
         "title": "Touched",
+        "type": "object"
+      },
+      "TrackerLinks": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "search_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Url"
+          },
+          "tasks_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasks Url"
+          }
+        },
+        "required": [
+          "kind",
+          "tasks_url",
+          "search_url"
+        ],
+        "title": "TrackerLinks",
         "type": "object"
       },
       "UsageCheck": {
@@ -4531,6 +4766,16 @@
             },
             "title": "Complexities",
             "type": "array"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "title": "Name",
@@ -5243,7 +5488,7 @@
     },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
-        "description": "Mark a notification read; reading it again keeps the first time.",
+        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.",
         "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
         "parameters": [
           {
@@ -5776,7 +6021,7 @@
     },
     "/api/v1/projects/{project}/tasks": {
       "get": {
-        "description": "List the project's open tasks with their state, as the task source has them now, each with its latest run.",
+        "description": "List the project's open tasks from the task mirror, each with its place in the queue and its latest run.",
         "operationId": "list_tasks_api_v1_projects__project__tasks_get",
         "parameters": [
           {
@@ -5818,6 +6063,38 @@
                 }
               ],
               "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complexity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complexity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
             }
           },
           {
@@ -5870,7 +6147,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}": {
       "get": {
-        "description": "Show one task: its body, acceptance criteria, relations, tracker URL and every run of it, newest first.",
+        "description": "Show one task as its tracker has it now (mirrored again), with its place in the queue and every run of it.",
         "operationId": "get_task_api_v1_projects__project__tasks__key__get",
         "parameters": [
           {
@@ -5964,6 +6241,126 @@
           }
         },
         "summary": "Mark Ready"
+      }
+    },
+    "/api/v1/projects/{project}/tracker": {
+      "get": {
+        "description": "Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters.",
+        "operationId": "project_tracker_api_v1_projects__project__tracker_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Text"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complexity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complexity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Tracker"
       }
     },
     "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {

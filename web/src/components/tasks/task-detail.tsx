@@ -1,183 +1,178 @@
-import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { tasksQuery } from "@/api/task-queries";
+import { canMarkReady, canRunNow, useMarkReady, useStartRun } from "@/api/task-queries";
+import { Icon } from "@/components/icons";
+import { PullRequestLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
-import { TaskActions } from "@/components/tasks/task-actions";
-import {
-  TaskKeyLink,
-  TaskRunLink,
-  TaskStateBadge,
-  TrackerLink,
-} from "@/components/tasks/task-bits";
+import { TaskRuns } from "@/components/tasks/task-runs";
+import { TaskSidebar } from "@/components/tasks/task-sidebar";
+import { Button } from "@/components/ui/button";
+import { openPullRequests } from "@/lib/pull-requests";
+import { useNow } from "@/lib/use-now";
 
 type Detail = Schemas["TaskDetail"];
 
-// A task's page (docs/spec/11-ui-and-notifications.md, Pages, refined: Task detail): what the tracker says of it,
-// read-only, its relations, every run of it, and Run now and Mark ready. Editing happens in the tracker.
+// A task's page (docs/spec/11-ui-and-notifications.md, Pages, refined: Task detail), laid out like a GitHub issue:
+// the title, what it needs from a person, its open PR and its actions on top; then its description, shown whole as
+// the tracker has it (never parsed: its structure differs per project), and every run of it; the sidebar holds what
+// fact controls or what is explicit. Everything else, editing included, happens in the task tracker.
 
-function same(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
+function runNowHint(task: Detail): string | undefined {
+  if (canRunNow(task)) return undefined;
+  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.join(", ")}`;
+  return "Mark the task ready first";
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Actions({ project, task }: { project: string; task: Detail }) {
+  const navigate = useNavigate();
+  const start = useStartRun(project);
+  const ready = useMarkReady(project);
+  const going = task.runs.find((run) => run.status !== "finished");
+  const error = start.error ?? ready.error;
+  const hint = going ? undefined : runNowHint(task);
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Term({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="text-sm">{children}</dd>
+    <div className="flex flex-col items-start gap-1 sm:items-end">
+      <div className="flex flex-wrap gap-2">
+        {going ? (
+          <Button asChild>
+            <Link to="/$project/runs/$runId" params={{ project, runId: going.id }}>
+              <Icon name="runs" />
+              Go to the run
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            disabled={!canRunNow(task) || start.isPending}
+            onClick={() => {
+              start.mutate(task.key, {
+                onSuccess: (started) =>
+                  void navigate({
+                    to: "/$project/runs/$runId",
+                    params: { project, runId: started.run_id },
+                  }),
+              });
+            }}
+          >
+            Run now
+          </Button>
+        )}
+        {canMarkReady(task) && (
+          <Button
+            variant="outline"
+            disabled={ready.isPending}
+            onClick={() => {
+              ready.mutate(task.key);
+            }}
+          >
+            Mark ready
+          </Button>
+        )}
+        {task.url && (
+          <Button variant="outline" asChild>
+            <a href={task.url} target="_blank" rel="noreferrer">
+              Open in task tracker
+              <Icon name="external" />
+            </a>
+          </Button>
+        )}
+      </div>
+      {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+      {error && (
+        <p role="alert" className="text-sm text-status-failed">
+          {error.message}
+        </p>
+      )}
     </div>
   );
 }
 
-function KeyList({
-  project,
-  keys,
-  note,
-}: {
-  project: string;
-  keys: string[];
-  note?: (key: string) => string | undefined;
-}) {
-  if (keys.length === 0) return <span className="text-muted-foreground">none</span>;
+/** What the task needs from a person, from what fact knows: the open question of its latest run, or why it is held. */
+function NeedsCallout({ project, task }: { project: string; task: Detail }) {
+  const held = task.state === "needs_human" || task.hold === "needs_human";
+  if (!task.needs && !held) return null;
+  const runId = task.needs?.run_id;
   return (
-    <ul className="flex flex-col gap-0.5">
-      {keys.map((key) => (
-        <li key={key} className="flex flex-wrap items-center gap-2">
-          <TaskKeyLink project={project} taskKey={key} />
-          {note?.(key) && <span className="text-xs text-muted-foreground">{note(key)}</span>}
-        </li>
-      ))}
-    </ul>
+    <section
+      aria-label="Needs you"
+      className="flex flex-col gap-1 rounded-md border border-status-waiting/60 bg-status-waiting/10 px-4 py-3 text-sm wrap-anywhere"
+    >
+      <h2 className="flex items-center gap-2 font-sans text-base font-semibold">
+        <Icon name="gate" />
+        {task.needs?.title ?? "This task waits for a person"}
+      </h2>
+      {task.needs?.body && <p className="reading whitespace-pre-wrap">{task.needs.body}</p>}
+      {!task.needs && (
+        <p className="reading">
+          {task.hold === "needs_human" && task.hold_detail
+            ? task.hold_detail
+            : "It carries fact:needs-human: remove the label in the task tracker, or start it with Run now."}
+        </p>
+      )}
+      {runId && (
+        <Link
+          to="/$project/runs/$runId"
+          params={{ project, runId }}
+          className="self-start text-sage-ink hover:underline"
+        >
+          Open the run
+        </Link>
+      )}
+    </section>
   );
 }
 
-/** The open tasks of the project that depend on this one: what it blocks (read from the Tasks page's list). */
-function useBlocks(project: string, key: string): string[] | undefined {
-  const tasks = useQuery(tasksQuery(project));
-  return tasks.data
-    ?.filter((other) => other.depends_on.some((dep) => same(dep, key)))
-    .map((other) => other.key);
-}
-
-function Relations({ project, task }: { project: string; task: Detail }) {
-  const blocks = useBlocks(project, task.key);
-  const waiting = (key: string) => task.blocked_by.some((b) => same(b, key));
-  // An ancestor not marked ready holds the task as a dependency not done does; it comes first in `blocked_by`.
-  const gate = task.blocked_by.find((b) => !task.depends_on.some((dep) => same(dep, b)));
+function Header({ project, task }: { project: string; task: Detail }) {
+  const prs = openPullRequests(task.runs);
   return (
-    <Section title="Relations">
-      <dl className="grid gap-4 sm:grid-cols-2">
-        <Term term="Depends on">
-          <KeyList
-            project={project}
-            keys={task.depends_on}
-            note={(key) => (waiting(key) ? "not done: blocks this task" : "done")}
-          />
-        </Term>
-        <Term term="Blocks">
-          {blocks ? (
-            <KeyList project={project} keys={blocks} />
-          ) : (
-            <span className="text-muted-foreground">…</span>
-          )}
-        </Term>
-        <Term term="Parent">
-          {task.parent ? (
-            <KeyList
-              project={project}
-              keys={[task.parent]}
-              note={(key) =>
-                gate && same(gate, key) ? "not marked ready: holds this task" : undefined
-              }
-            />
-          ) : (
-            <span className="text-muted-foreground">none</span>
-          )}
-        </Term>
-        <Term term="Open sub-issues">
-          <KeyList project={project} keys={task.sub_issues} />
-        </Term>
-      </dl>
-    </Section>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-3xl font-semibold wrap-anywhere">{task.title || task.key}</h1>
+          <code className="text-sm text-muted-foreground">{task.key}</code>
+        </div>
+        <Actions project={project} task={task} />
+      </div>
+      {prs.length > 0 && (
+        <p className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm">
+          <span className="font-medium">Open pull request</span>
+          {prs.map((pr) => (
+            <PullRequestLink key={pr.url} pr={pr} withRepo />
+          ))}
+        </p>
+      )}
+    </div>
   );
 }
 
 export function TaskDetail({ project, task }: { project: string; task: Detail }) {
+  const now = useNow();
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <code className="text-sm">{task.key}</code>
-        {task.url && <TrackerLink url={task.url} />}
+      <NeedsCallout project={project} task={task} />
+      <Header project={project} task={task} />
+      {/* Like a GitHub issue: the main column, then the sidebar at its right from 1280 px (under it below). */}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-label="Description">
+            {task.body.trim() ? (
+              <Markdown text={task.body} className="reading rounded-md border bg-card p-4" />
+            ) : (
+              <p className="text-sm text-muted-foreground">No description.</p>
+            )}
+          </section>
+          <section aria-label="Runs" className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Icon name="runs" className="text-ink-muted" />
+              Runs
+            </h2>
+            <TaskRuns project={project} runs={task.runs} now={now} />
+          </section>
+        </div>
+        <aside>
+          <TaskSidebar project={project} task={task} />
+        </aside>
       </div>
-      <dl className="flex flex-wrap gap-6">
-        <Term term="State">
-          <TaskStateBadge state={task.state} />
-        </Term>
-        <Term term="Type">{task.type}</Term>
-        <Term term="Complexity">{task.complexity}</Term>
-        <Term term="Priority">{task.priority}</Term>
-        <Term term="Labels">
-          {task.labels.length === 0 ? (
-            <span className="text-muted-foreground">none</span>
-          ) : (
-            <ul aria-label="Labels" className="flex flex-wrap gap-1">
-              {task.labels.map((label) => (
-                <li
-                  key={label}
-                  className="rounded-md border bg-card px-1.5 py-0.5 font-mono text-xs"
-                >
-                  {label}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Term>
-      </dl>
-      <TaskActions project={project} task={task} detailed />
-      <Section title="Description">
-        {task.body.trim() ? (
-          <Markdown text={task.body} className="rounded-md border bg-card p-4" />
-        ) : (
-          <p className="text-sm text-muted-foreground">No description.</p>
-        )}
-      </Section>
-      {task.acceptance_criteria.length > 0 && (
-        <Section title="Acceptance criteria">
-          <ul className="flex flex-col gap-1">
-            {task.acceptance_criteria.map((criterion) => (
-              <li key={criterion} className="flex gap-2">
-                <span aria-hidden="true">☐</span>
-                <Markdown text={criterion} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      <Relations project={project} task={task} />
-      <Section title="Runs">
-        {task.runs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">fact has not run this task yet.</p>
-        ) : (
-          <ul aria-label="Runs of the task" className="flex flex-col gap-1">
-            {task.runs.map((run) => (
-              <li key={run.id} className="flex flex-wrap items-center gap-3">
-                <TaskRunLink project={project} run={run} />
-                <code className="text-xs text-muted-foreground">{run.workflow_id}</code>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
     </div>
   );
 }

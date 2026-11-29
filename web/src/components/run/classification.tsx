@@ -3,7 +3,7 @@ import type { Schemas } from "@/api/client";
 type Run = Schemas["RunDetail"];
 
 // How classify routed the run's change set (`fact.core.classification.Classification`, in the outputs of the step
-// that labelled the PRs) and the assumptions its agent steps wrote; shown only when there is something.
+// that labelled the PRs) and the assumptions its agent steps wrote; shown only when there is something, folded.
 
 interface Classification {
   route: string;
@@ -83,22 +83,23 @@ export function ClassificationSection({ run }: { run: Run }) {
   const assumed = assumptions(run);
   if (!classification && assumed.length === 0) return null;
   return (
-    <section
-      aria-label="Classification"
-      className="flex flex-col gap-2 rounded-md border bg-card p-3"
-    >
-      <h2 className="text-lg font-semibold">Classification</h2>
-      {classification && <Verdict classification={classification} />}
-      {assumed.length > 0 && (
-        <div className="text-sm">
-          <h3 className="font-semibold">Assumptions</h3>
-          <ul className="list-disc pl-5">
-            {assumed.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+    <details aria-label="Classification" className="group rounded-md border bg-card p-3">
+      <summary className="cursor-pointer font-heading text-lg font-semibold">
+        Classification and assumptions
+      </summary>
+      <div className="mt-2 flex flex-col gap-2">
+        {classification && <Verdict classification={classification} />}
+        {assumed.length > 0 && (
+          <div className="text-sm">
+            <h3 className="font-semibold">Assumptions</h3>
+            <ul className="list-disc pl-5">
+              {assumed.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </details>
   );
 }

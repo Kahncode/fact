@@ -11,7 +11,7 @@ export interface Tile {
 
 export function StatTiles({ tiles }: { tiles: readonly Tile[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {tiles.map((tile) => (
         <div
           key={tile.label}

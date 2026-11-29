@@ -90,3 +90,17 @@ async def test_hydrate_reads_again_when_the_sync_inserted_the_same_row_meanwhile
     assert response.status_code == 200  # noqa: PLR2004
     assert response.json()["task"]["key"] == TASK
     assert len(calls) == 2  # noqa: PLR2004
+
+
+async def test_removing_the_hold_on_the_task_resolves_its_task_held(client: AsyncClient, github: MirrorGitHub) -> None:
+    github.issues[1].labels.append(NEEDS_HUMAN)
+    await client.post(HYDRATE)
+    body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": TASK, "workflow_type": "standard"}
+    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
+    await client.post("/api/v1/notifications", json=held)
+
+    github.issues[1].labels.remove(NEEDS_HUMAN)  # a person released it on GitHub
+    await client.post(HYDRATE)
+
+    assert (await client.get("/api/v1/notifications")).json() == []

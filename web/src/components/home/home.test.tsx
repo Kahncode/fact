@@ -103,8 +103,8 @@ test("a project's Home shows its banners, inbox, numbers, running runs and what 
 
   const held = await screen.findByRole("region", { name: "What holds new runs" });
   const banners = within(held).getAllByRole("status");
+  // The paused banner tops every page of the project (`ProjectLayout`), so Home leaves it out.
   expect(banners.map((banner) => banner.textContent)).toEqual([
-    expect.stringContaining("acme is paused"),
     expect.stringContaining("Waiting for the Claude usage limit until"),
   ]);
   const until = within(held).getByRole("time");

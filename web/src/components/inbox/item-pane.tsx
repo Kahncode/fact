@@ -1,14 +1,11 @@
 import { Link } from "@tanstack/react-router";
 
+import { PullRequestLinks } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
 import type { Decision } from "@/components/inbox/actions";
-import {
-  gateOf,
-  pullRequestsOf,
-  reviewReasons,
-  type Notification,
-  type RunDetail,
-} from "@/components/inbox/model";
+import { gateOf, reviewReasons, type Notification, type RunDetail } from "@/components/inbox/model";
+import { NeedsYou } from "@/components/inbox/needs-you";
+import { TaskFacts } from "@/components/inbox/task-facts";
 import { Button } from "@/components/ui/button";
 
 export interface PaneProps {
@@ -20,22 +17,22 @@ export interface PaneProps {
   onDecide: (decision: Decision) => void;
   answering: boolean;
   error: string | undefined;
-  onResolve: () => void;
-  onUndo: () => void;
   onClose: () => void;
 }
 
+/** A gate's call to action: a reply to its question (above), then Approve or Reject. */
 function Gate({ note, onNote, onDecide, answering }: PaneProps) {
   return (
     <form
-      className="flex flex-col gap-2"
+      aria-label="Needs you"
+      className="flex flex-col gap-2 rounded-md border border-status-waiting/50 bg-status-waiting/10 p-3"
       onSubmit={(event) => {
         event.preventDefault();
         onDecide("approve");
       }}
     >
       <label className="flex flex-col gap-1 text-sm">
-        Note
+        Reply
         <textarea
           value={note}
           onChange={(event) => {
@@ -67,24 +64,10 @@ function Gate({ note, onNote, onDecide, answering }: PaneProps) {
 }
 
 function PullRequests({ item, run }: PaneProps) {
-  const prs = pullRequestsOf(run);
   const reasons = reviewReasons(item.body);
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <ul aria-label="Pull requests" className="flex flex-col gap-1">
-        {prs.map((pr) => (
-          <li key={pr.url}>
-            <a
-              href={pr.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sage-ink hover:underline"
-            >
-              {`${pr.repo}#${String(pr.number)}`}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <PullRequestLinks prs={run?.prs} />
       {reasons.length > 0 && (
         <>
           <h3 className="font-sans font-medium">Why a review</h3>
@@ -99,68 +82,69 @@ function PullRequests({ item, run }: PaneProps) {
   );
 }
 
-/** The opened item: what it is about and its action inline (docs/spec/11-ui-and-notifications.md, Inbox). */
+/** The kinds whose call to action already opens the run. */
+const CTA_OPENS_RUN = new Set(["prs_ready", "run_failed", "task_held", "usage_wait"]);
+/** The kinds that only inform: read, they leave the inbox (`fact.core.enums.INFORMATIONAL_KINDS`). */
+const INFORMS = new Set(["run_finished", "step_notice"]);
+
+/**
+ * The opened item: what it is about and its kind's action inline (docs/spec/11-ui-and-notifications.md, Inbox). There
+ * is no Resolve: an item asking for something leaves the inbox once that is done; one that informs, once read.
+ */
 export function ItemPane(props: PaneProps) {
-  const { item, project, error, onResolve, onUndo, onClose } = props;
-  const gate = gateOf(item);
-  const open = item.resolved_at === null;
+  const { item, run, project, onClose } = props;
   return (
     <aside
       aria-label="Notification"
-      className="flex flex-col gap-4 rounded-md border bg-card p-4 lg:sticky lg:top-4"
+      className="flex min-w-0 flex-col gap-4 rounded-md border bg-card p-4 wrap-anywhere xl:sticky xl:top-4"
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="text-lg leading-snug">{item.title}</h2>
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <h2 className="reading min-w-0 text-lg leading-snug">{item.title}</h2>
         <Button variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
           ✕
         </Button>
       </div>
+      {/* Its text at a reading width; the task's facts beside it when the pane has room. */}
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,72ch)_16rem] 2xl:gap-10">
+        <ItemBody {...props} />
+        <TaskFacts item={item} run={run} project={project} />
+      </div>
+    </aside>
+  );
+}
+
+function ItemBody(props: PaneProps) {
+  const { item, run, project, error } = props;
+  const gate = gateOf(item);
+  const open = item.resolved_at === null;
+  return (
+    <div className="flex reading min-w-0 flex-col gap-4">
       <p className="text-xs text-muted-foreground">
         {item.kind.replace("_", " ")} · <RelativeTime value={item.created_at} />
       </p>
       {item.body && item.kind !== "prs_ready" && (
         <p className="text-sm whitespace-pre-wrap">{item.body}</p>
       )}
-      {gate && open && <Gate {...props} />}
       {item.kind === "prs_ready" && <PullRequests {...props} />}
+      {open && gate && <Gate {...props} />}
+      {open && !gate && <NeedsYou item={item} run={run} project={project} />}
+      {!open && !INFORMS.has(item.kind) && (
+        <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-status-failed">
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        {item.run_id && project && (
-          <Link
-            to="/$project/runs/$runId"
-            params={{ project, runId: item.run_id }}
-            className="text-sage-ink hover:underline"
-          >
-            Open the run
-          </Link>
-        )}
-        {item.link && !pullRequestsOf(props.run).some((pr) => pr.url === item.link) && (
-          <a
-            href={item.link}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sage-ink hover:underline"
-          >
-            Open link
-          </a>
-        )}
-        {open ? (
-          <Button variant="outline" size="sm" className="ml-auto" onClick={onResolve}>
-            Resolve <kbd className="text-xs opacity-70">e</kbd>
-          </Button>
-        ) : (
-          <span className="ml-auto flex items-center gap-2 text-muted-foreground">
-            Resolved
-            <Button variant="outline" size="sm" onClick={onUndo}>
-              Undo
-            </Button>
-          </span>
-        )}
-      </div>
-    </aside>
+      {!(open && CTA_OPENS_RUN.has(item.kind)) && item.run_id && project && (
+        <Link
+          to="/$project/runs/$runId"
+          params={{ project, runId: item.run_id }}
+          className="text-sm text-sage-ink hover:underline"
+        >
+          Open the run
+        </Link>
+      )}
+    </div>
   );
 }

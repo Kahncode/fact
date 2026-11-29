@@ -17,6 +17,7 @@ from fact.api.routers import (
     onboarding,
     project_settings,
     project_tasks,
+    project_tracker,
     projects,
     run_outputs,
     run_start,
@@ -84,6 +85,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.include_router(scheduler.dev_router)  # the on/off switch exists only in dev
     app.include_router(tasks.router)
     app.include_router(project_tasks.router)
+    app.include_router(project_tracker.router)
     app.include_router(usage.router)
     app.include_router(versions.router)
     app.include_router(insights.router)

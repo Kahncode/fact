@@ -1,17 +1,27 @@
+import type { ReactNode } from "react";
+
 import type { Schemas } from "@/api/client";
-import { EditOnGitHub } from "@/components/settings/edit-on-github";
+import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
 import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
-import { ErrorState } from "@/components/states";
+import { spanOf } from "@/lib/github";
 
-export const PROJECT_FILE = ".fact/project.yaml";
+// The project-wide settings of `.fact/project.yaml` (`fact.core.project_config.ProjectConfig`), read-only, in the
+// page's sections: General, Repositories, Runner pool and Experiments. The API sends the file's settings as JSON with
+// every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
 
-// The fields of `.fact/project.yaml` the page shows (`fact.core.project_config.ProjectConfig`); the API sends the
-// file's settings as JSON with every default filled in.
 interface ProjectSettings {
   task_source: { kind: "files" | "github"; path: string; repo: string | null };
   repositories: { full_name: string; role: string; default_branch: string }[];
   defaults: { harness: string; model: string };
-  runner_pool: { kind: string; max_concurrent_runs: number };
+  runner_pool: {
+    kind: string;
+    max_concurrent_runs: number;
+    memory?: string;
+    cpus?: number;
+    pids?: number;
+    run_args?: string[];
+    default_sandbox?: string | null;
+  };
   require_plan_approval: boolean;
   auto_merge: boolean;
   merge_method: string;
@@ -21,11 +31,51 @@ interface ProjectSettings {
     always_review_paths: string[];
     review_spec_ambiguous: boolean;
   };
+  experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
+
+type Project = Schemas["ProjectDetail"];
 
 const HARNESS_ACCOUNTS: Record<string, string> = {
   "claude-code": "Claude subscription (the Claude Code login fact runs with)",
 };
+
+/** The settings General shows, by their key in the file. */
+const GENERAL_KEYS = [
+  "task_source",
+  "defaults",
+  "require_plan_approval",
+  "auto_merge",
+  "merge_method",
+  "classify",
+];
+
+function settingsOf(project: Project): ProjectSettings | undefined {
+  return project.settings ? (project.settings as unknown as ProjectSettings) : undefined;
+}
+
+/** A section of `.fact/project.yaml` with its pencil at the lines of `keys`. */
+function FileSection({
+  title,
+  project,
+  keys,
+  children,
+}: {
+  title: string;
+  project: Project;
+  keys: readonly string[];
+  children: ReactNode;
+}) {
+  const lines = spanOf(keys.map((key) => project.settings_lines?.[key]));
+  return (
+    <Section
+      title={title}
+      action={<ViewOnGitHub project={project} path={PROJECT_FILE} lines={lines} />}
+    >
+      {children}
+    </Section>
+  );
+}
 
 function tracker(source: ProjectSettings["task_source"]) {
   return source.kind === "github" ? (
@@ -36,21 +86,6 @@ function tracker(source: ProjectSettings["task_source"]) {
     <>
       Task files in <code>{source.path}</code>
     </>
-  );
-}
-
-function Repositories({ repos }: { repos: ProjectSettings["repositories"] }) {
-  return (
-    <ul className="flex flex-col gap-1">
-      {repos.map((repo) => (
-        <li key={repo.full_name}>
-          <code>{repo.full_name}</code>{" "}
-          <span className="text-sm text-muted-foreground">
-            {repo.role} · {repo.default_branch}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -71,41 +106,100 @@ function ClassifyPaths({ classify }: { classify: ProjectSettings["classify"] }) 
   );
 }
 
-function SettingsFields({ settings }: { settings: ProjectSettings }) {
+/** The task tracker, agents, plan approval and merging; `controls` (label sync) follow its fields. */
+export function GeneralSection({ project, controls }: { project: Project; controls: ReactNode }) {
+  const settings = settingsOf(project);
+  if (!settings) return null;
   return (
-    <Fields>
-      <Field term="Task tracker">{tracker(settings.task_source)}</Field>
-      <Field term="Repositories">
-        <Repositories repos={settings.repositories} />
-      </Field>
-      <Field term="Default harness">{settings.defaults.harness}</Field>
-      <Field term="Default model">{settings.defaults.model}</Field>
-      <Field term="Agent account">
-        {HARNESS_ACCOUNTS[settings.defaults.harness] ?? settings.defaults.harness}
-      </Field>
-      <Field term="Runner pool">{settings.runner_pool.kind}</Field>
-      <Field term="Max concurrent runs">{settings.runner_pool.max_concurrent_runs}</Field>
-      <Field term="Plan approval">
-        {settings.require_plan_approval ? "Required" : "Not required"}
-      </Field>
-      <Field term="Auto-merge">{settings.auto_merge ? "On" : "Off"}</Field>
-      <Field term="Merge method">{settings.merge_method}</Field>
-      <ClassifyPaths classify={settings.classify} />
-    </Fields>
+    <FileSection title="General" project={project} keys={GENERAL_KEYS}>
+      <Fields>
+        <Field term="Task tracker">{tracker(settings.task_source)}</Field>
+        <Field term="Default harness">{settings.defaults.harness}</Field>
+        <Field term="Default model">{settings.defaults.model}</Field>
+        <Field term="Agent account">
+          {HARNESS_ACCOUNTS[settings.defaults.harness] ?? settings.defaults.harness}
+        </Field>
+        <Field term="Plan approval">
+          {settings.require_plan_approval ? "Required" : "Not required"}
+        </Field>
+        <Field term="Auto-merge">{settings.auto_merge ? "On" : "Off"}</Field>
+        <Field term="Merge method">{settings.merge_method}</Field>
+        <ClassifyPaths classify={settings.classify} />
+      </Fields>
+      {controls}
+    </FileSection>
   );
 }
 
-/** The project-wide settings of `.fact/project.yaml`, read-only; edits go through GitHub. */
-export function ProjectSection({ project }: { project: Schemas["ProjectDetail"] }) {
+/** The project's repositories; `controls` (the GitHub access check) follow them. */
+export function RepositoriesSection({
+  project,
+  controls,
+}: {
+  project: Project;
+  controls: ReactNode;
+}) {
+  const settings = settingsOf(project);
+  if (!settings) return null;
   return (
-    <Section title="Project" action={<EditOnGitHub project={project} path={PROJECT_FILE} />}>
-      {project.settings ? (
-        <SettingsFields settings={project.settings as unknown as ProjectSettings} />
-      ) : (
-        <ErrorState
-          message={`Could not read ${PROJECT_FILE}: ${project.settings_error ?? "unknown error"}`}
-        />
-      )}
-    </Section>
+    <FileSection title="Repositories" project={project} keys={["repositories"]}>
+      <ul aria-label="Repositories" className="flex flex-col gap-1">
+        {settings.repositories.map((repo) => (
+          <li key={repo.full_name}>
+            <code>{repo.full_name}</code>{" "}
+            <span className="text-sm text-muted-foreground">
+              {repo.role} · {repo.default_branch}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {controls}
+    </FileSection>
+  );
+}
+
+export function RunnerPoolSection({ project }: { project: Project }) {
+  const pool = settingsOf(project)?.runner_pool;
+  if (!pool) return null;
+  return (
+    <FileSection title="Runner pool" project={project} keys={["runner_pool"]}>
+      <Fields>
+        <Field term="Runner">{pool.kind}</Field>
+        <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
+        {pool.kind === "docker" && (
+          <>
+            <Field term="Memory">{pool.memory}</Field>
+            <Field term="CPUs">{pool.cpus}</Field>
+            <Field term="Process limit">{pool.pids}</Field>
+            <Field term="Extra docker run arguments">
+              <CodeList items={pool.run_args ?? []} />
+            </Field>
+            <Field term="Default sandbox">{pool.default_sandbox ?? "none"}</Field>
+          </>
+        )}
+      </Fields>
+    </FileSection>
+  );
+}
+
+/** The project's experiments, shown only when it declares some. */
+export function ExperimentsSection({ project }: { project: Project }) {
+  const experiments = Object.entries(settingsOf(project)?.experiments ?? {});
+  if (experiments.length === 0) return null;
+  return (
+    <FileSection title="Experiments" project={project} keys={["experiments"]}>
+      <Fields>
+        {experiments.map(([name, experiment]) => (
+          <Field key={name} term={name}>
+            <CodeList
+              items={Object.entries(experiment.variants).map(
+                ([variant, { probability }]) =>
+                  `${variant} ${String(Math.round(probability * 100))}%`,
+              )}
+            />
+          </Field>
+        ))}
+      </Fields>
+    </FileSection>
   );
 }

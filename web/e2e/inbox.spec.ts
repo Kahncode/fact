@@ -10,7 +10,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
 
   await page.getByRole("button", { name: /waits for you at gate approve_plan-1/ }).click();
   const pane = page.getByRole("complementary", { name: "Notification" });
-  await pane.getByLabel("Note").fill("plan looks right");
+  await pane.getByLabel("Reply").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
 
   await expect(pane).toBeHidden();

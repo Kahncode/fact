@@ -6,13 +6,14 @@ import { notification } from "@/test/fixtures";
 const NOW = new Date(2026, 10, 29, 15, 0); // local time: Sunday 29 Nov 2026, 15:00
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString();
 
-test("the inbox groups by run, each run in the section of its newest notification", () => {
+test("the inbox groups by task, each task in the section of its newest notification", () => {
   const items = [
-    notification({ id: 5, run_id: "a", created_at: at(29, 9) }),
-    notification({ id: 4, run_id: "b", created_at: at(27, 12) }),
-    notification({ id: 3, run_id: "a", created_at: at(20, 12) }), // older, but its run's newest is today
-    notification({ id: 2, run_id: null, created_at: at(23, 8) }), // the first day of this week
-    notification({ id: 1, run_id: "c", created_at: at(22, 23) }),
+    notification({ id: 5, run_id: "a2", task_key: "gh:o/r#1", created_at: at(29, 9) }),
+    notification({ id: 4, run_id: "b", task_key: "gh:o/r#2", created_at: at(27, 12) }),
+    // an earlier run of the same task: older, but its task's newest is today
+    notification({ id: 3, run_id: "a1", task_key: "gh:o/r#1", created_at: at(20, 12) }),
+    notification({ id: 2, run_id: null, task_key: null, created_at: at(23, 8) }), // the first day of this week
+    notification({ id: 1, run_id: "c", task_key: "gh:o/r#3", created_at: at(22, 23) }),
   ];
 
   const sections = groupInbox(items, NOW).map(({ day, groups }) => [

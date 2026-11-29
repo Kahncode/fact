@@ -8,16 +8,13 @@ import type { TasksSearch } from "@/lib/tasks-search";
 
 export type Task = Schemas["TaskOut"];
 
-/** The project's open tasks, as its tracker has them now, narrowed by the filters. */
-export function tasksQuery(project: string, filters: TasksSearch = {}) {
-  const query = Object.fromEntries(
-    Object.entries(filters).filter(([, value]) => value !== undefined),
-  );
+/** The project's open tasks from fact's copy of them (the task mirror), each with its place in the queue. */
+export function tasksQuery(project: string) {
   return queryOptions({
-    queryKey: ["tasks", project, "list", filters],
+    queryKey: ["tasks", project, "list"],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/projects/{project}/tasks", {
-        params: { path: { project }, query },
+        params: { path: { project } },
       });
       if (error) {
         throw new Error(`could not load the tasks of ${project}`, { cause: error });
@@ -27,7 +24,27 @@ export function tasksQuery(project: string, filters: TasksSearch = {}) {
   });
 }
 
-/** One task with its body, acceptance criteria, relations and runs. */
+/** The project's task tracker: its list of tasks and its own search for the page's text and filters. */
+export function trackerQuery(project: string, search: TasksSearch) {
+  const query = Object.fromEntries(
+    Object.entries(search).filter(([, value]) => value !== undefined),
+  );
+  return queryOptions({
+    queryKey: ["tracker", project, query],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/tracker", {
+        params: { path: { project }, query },
+      });
+      if (error) {
+        throw new Error(`could not read the tracker of ${project}`, { cause: error });
+      }
+      return data;
+    },
+    staleTime: Infinity, // the links only change with the search
+  });
+}
+
+/** One task as its tracker has it now, with its relations, its place in the queue, what it needs and its runs. */
 export function taskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["tasks", project, "one", key],

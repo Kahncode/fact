@@ -3,28 +3,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { canMarkReady, canRunNow, useMarkReady, useStartRun, type Task } from "@/api/task-queries";
 import { Button } from "@/components/ui/button";
 
-// The two actions that matter at fact's level, on each row and on the task's page
-// (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): Run now opens the run it started.
+// The two actions that matter at fact's level, on each row of the Tasks page (the task's page has its own, with its
+// primary action; docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): Run now opens the run it started.
 
-function runNowHint(task: Task): string | undefined {
-  if (canRunNow(task)) return undefined;
-  if (task.state === "running") return "A run of this task is going";
-  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.join(", ")}`;
-  return "Mark the task ready first";
-}
-
-export function TaskActions({
-  project,
-  task,
-  detailed = false,
-}: {
-  project: string;
-  task: Task;
-  /** On the task's page: larger buttons, and why Run now is off. */
-  detailed?: boolean;
-}) {
-  const size = detailed ? "default" : "sm";
-  const hint = detailed ? runNowHint(task) : undefined;
+export function TaskActions({ project, task }: { project: string; task: Task }) {
+  const size = "sm";
   const navigate = useNavigate();
   const start = useStartRun(project);
   const ready = useMarkReady(project);
@@ -59,7 +42,6 @@ export function TaskActions({
             Mark ready
           </Button>
         )}
-        {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
       </div>
       {error && (
         <p role="alert" className="text-sm text-status-failed">

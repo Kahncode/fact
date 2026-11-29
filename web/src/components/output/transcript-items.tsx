@@ -11,7 +11,7 @@ export function TextRow({ role, text }: { role: "agent" | "user"; text: string }
   return (
     <div
       className={cn(
-        "py-2 text-sm leading-relaxed break-words whitespace-pre-wrap",
+        "reading py-2 text-sm leading-relaxed break-words whitespace-pre-wrap",
         role === "user" && "border-l-2 pl-3 text-muted-foreground",
       )}
     >
@@ -125,7 +125,8 @@ export function SubagentLine({
 }
 
 function Value({ value }: { value: unknown }) {
-  if (typeof value === "string") return <p className="break-words whitespace-pre-wrap">{value}</p>;
+  if (typeof value === "string")
+    return <p className="reading break-words whitespace-pre-wrap">{value}</p>;
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
     if (value.length === 0) return <p className="text-muted-foreground">None</p>;
     return (
@@ -183,7 +184,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
           ))}
         </dl>
       ) : (
-        answer.text && <p className="break-words whitespace-pre-wrap">{answer.text}</p>
+        answer.text && <p className="reading break-words whitespace-pre-wrap">{answer.text}</p>
       )}
       <Usage answer={answer} />
     </section>
@@ -195,7 +196,7 @@ export function ReturnedCard({ call }: { call: ToolCall }) {
   return (
     <section aria-label="Returned" className="my-2 rounded-md border bg-card p-3 text-sm">
       <h3 className="font-semibold">{call.result.isError ? "Failed" : "Returned"}</h3>
-      <p className="break-words whitespace-pre-wrap">{call.result.text}</p>
+      <p className="reading break-words whitespace-pre-wrap">{call.result.text}</p>
     </section>
   );
 }

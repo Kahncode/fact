@@ -1,159 +1,130 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-import { projectQuery } from "@/api/queries";
-import { tasksQuery } from "@/api/task-queries";
+import { tasksQuery, type Task } from "@/api/task-queries";
+import { DataTable } from "@/components/data-table";
+import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { TaskRow } from "@/components/tasks/task-row";
-import { TrackerLink } from "@/components/tasks/task-bits";
-import { Button } from "@/components/ui/button";
-import { STATE_LABELS, TASK_STATES, TASK_TYPES, type TasksSearch } from "@/lib/tasks-search";
+import { taskColumns } from "@/components/tasks/task-columns";
+import { SearchNotice, TasksFilters } from "@/components/tasks/task-filters";
+import { HOLD_LABELS, HOLD_ORDER } from "@/lib/holds";
+import type { IconName } from "@/lib/icons";
+import { matchesSearch, type TasksSearch } from "@/lib/tasks-search";
 
-const COLUMNS = [
-  "Key",
-  "Title",
-  "State",
-  "Type",
-  "Complexity",
-  "Priority",
-  "Last run",
-  "Tracker",
-  "Actions",
-];
-const fieldClass = "h-8 rounded-md border bg-card px-2 text-sm";
+// The Tasks page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the queue, what comes next.
+// It lists fact's copy of the project's tasks (the task mirror), each placed in the queue by the API from the
+// scheduler's own preview: running now, next up in start order, held (grouped by what holds them), and the tasks not
+// marked ready, folded. The search and filters apply in the page; a whole row opens fact's page of the task.
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Group({
+  title,
+  icon,
+  count,
+  children,
+}: {
+  title: string;
+  icon: IconName;
+  count: number;
+  children: ReactNode;
+}) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {label}
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <Icon name={icon} className="text-ink-muted" />
+        {title}
+        <span className="font-mono text-sm font-bold text-muted-foreground">{count}</span>
+      </h2>
       {children}
-    </label>
+    </section>
   );
 }
 
-/** The text filter: applied on Enter or when the field loses focus, as each search reads the tracker. */
-function TextField({
-  value,
-  onChange,
+function Table({
+  label,
+  project,
+  tasks,
+  position = false,
+  why = false,
 }: {
-  value: string | undefined;
-  onChange: (value: string | undefined) => void;
+  label: string;
+  project: string;
+  tasks: readonly Task[];
+  position?: boolean;
+  why?: boolean;
 }) {
-  const [draft, setDraft] = useState(value ?? "");
-  const [shown, setShown] = useState(value);
-  if (shown !== value) {
-    setShown(value);
-    setDraft(value ?? "");
-  }
-  const apply = () => {
-    const next = draft.trim() || undefined;
-    if (next !== value) onChange(next);
-  };
   return (
-    <Field label="Text">
-      <input
-        type="search"
-        className={`${fieldClass} w-56`}
-        placeholder="Key or title"
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-        }}
-        onBlur={apply}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") apply();
-        }}
-      />
-    </Field>
+    <DataTable
+      label={label}
+      columns={taskColumns(project, { position, why })}
+      rows={tasks}
+      rowKey={(task) => task.key}
+      rowProps={(task) => ({ "data-task": task.key })}
+      linked
+      minWidth="min-w-[56rem]"
+    />
   );
 }
 
-function TasksFilters({
-  filters,
-  onChange,
-}: {
-  filters: TasksSearch;
-  onChange: (filters: TasksSearch) => void;
-}) {
-  const active = Object.values(filters).some((value) => value !== undefined);
+function Held({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+  const groups = [...HOLD_ORDER, null].flatMap((hold) => {
+    const held = tasks.filter((task) => (task.hold ?? null) === hold);
+    return held.length > 0 ? [{ hold, held }] : [];
+  });
   return (
-    <form
-      role="search"
-      aria-label="Filter tasks"
-      className="flex flex-wrap items-end gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-      }}
-    >
-      <Field label="State">
-        <select
-          className={fieldClass}
-          value={filters.state ?? ""}
-          onChange={(event) => {
-            onChange({ ...filters, state: TASK_STATES.find((s) => s === event.target.value) });
-          }}
-        >
-          <option value="">Any</option>
-          {TASK_STATES.map((state) => (
-            <option key={state} value={state}>
-              {STATE_LABELS[state]}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Type">
-        <select
-          className={fieldClass}
-          value={filters.type ?? ""}
-          onChange={(event) => {
-            onChange({ ...filters, type: TASK_TYPES.find((t) => t === event.target.value) });
-          }}
-        >
-          <option value="">Any</option>
-          {TASK_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <TextField
-        value={filters.text}
-        onChange={(text) => {
-          onChange({ ...filters, text });
-        }}
-      />
-      {active && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            onChange({});
-          }}
-        >
-          Clear filters
-        </Button>
+    <Group title="Held" icon="held" count={tasks.length}>
+      {groups.map(({ hold, held }) => {
+        const title = hold ? HOLD_LABELS[hold] : "Not offered by the scheduler";
+        return (
+          <div key={hold ?? "none"} className="flex flex-col gap-1">
+            <h3 className="font-sans text-sm font-medium text-muted-foreground">{title}</h3>
+            <Table label={`Held: ${title}`} project={project} tasks={held} why />
+          </div>
+        );
+      })}
+    </Group>
+  );
+}
+
+function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+  return (
+    <details className="group flex flex-col gap-2">
+      <summary className="flex cursor-pointer list-none items-center gap-2 font-heading text-lg font-semibold">
+        <Icon name="tasks" className="text-ink-muted" />
+        Planned, not ready
+        <span className="font-mono text-sm font-bold text-muted-foreground">{tasks.length}</span>
+        <span className="text-sm font-normal text-sage-ink group-open:hidden">Show</span>
+      </summary>
+      <div className="mt-2">
+        <Table label="Planned, not ready" project={project} tasks={tasks} />
+      </div>
+    </details>
+  );
+}
+
+function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+  const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
+  const [running, next, held, notReady] = [of("running"), of("next"), of("held"), of("not_ready")];
+  return (
+    <>
+      {running.length > 0 && (
+        <Group title="Running now" icon="runs" count={running.length}>
+          <Table label="Running now" project={project} tasks={running} />
+        </Group>
       )}
-    </form>
+      <Group title="Next up" icon="queue" count={next.length}>
+        {next.length > 0 ? (
+          <Table label="Next up" project={project} tasks={next} position />
+        ) : (
+          <p className="text-sm text-muted-foreground">Nothing is ready to start.</p>
+        )}
+      </Group>
+      {held.length > 0 && <Held project={project} tasks={held} />}
+      {notReady.length > 0 && <NotReady project={project} tasks={notReady} />}
+    </>
   );
 }
 
-/** The project's issues on GitHub, where everything but these few actions happens. */
-function useTrackerUrl(project: string): string | undefined {
-  const detail = useQuery(projectQuery(project));
-  const source = (
-    detail.data?.settings as { task_source?: { kind?: string; repo?: string | null } } | undefined
-  )?.task_source;
-  return source?.kind === "github" && source.repo
-    ? `https://github.com/${source.repo}/issues`
-    : undefined;
-}
-
-/**
- * The Tasks page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the project's open tasks as
- * its tracker has them, filtered, each with Run now and Mark ready. The caller keeps `search` (the URL).
- */
+/** The caller keeps `search` (the URL). */
 export function TasksList({
   project,
   search,
@@ -163,39 +134,20 @@ export function TasksList({
   search: TasksSearch;
   onSearchChange: (search: TasksSearch) => void;
 }) {
-  const tasks = useQuery({ ...tasksQuery(project, search), placeholderData: keepPreviousData });
-  const tracker = useTrackerUrl(project);
+  const tasks = useQuery(tasksQuery(project));
+  const shown = (tasks.data ?? []).filter((task) => matchesSearch(task, search));
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
         <TasksFilters filters={search} onChange={onSearchChange} />
-        {tracker && <TrackerLink url={tracker} label="All issues in the tracker" />}
+        <SearchNotice project={project} search={search} />
       </div>
       {tasks.isPending && <Loading label="Loading tasks…" />}
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}
-      {tasks.data?.length === 0 && <Empty title="No open tasks match" />}
-      {tasks.data && tasks.data.length > 0 && (
-        <div className="overflow-x-auto rounded-md border bg-card">
-          <table aria-label="Tasks" className="w-full min-w-[60rem] text-left">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                {COLUMNS.map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2 font-medium">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.data.map((task) => (
-                <TaskRow key={task.key} project={project} task={task} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {tasks.data && shown.length === 0 && <Empty title="No open tasks match" />}
+      {shown.length > 0 && <Queue project={project} tasks={shown} />}
     </div>
   );
 }

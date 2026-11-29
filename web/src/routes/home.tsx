@@ -21,7 +21,11 @@ export function HomePage() {
           <Inbox
             selected={item}
             onSelect={(id) => {
-              void navigate({ search: id === undefined ? {} : { item: id }, replace: true });
+              void navigate({
+                search: id === undefined ? {} : { item: id },
+                replace: true,
+                resetScroll: false,
+              });
             }}
           />
         </section>

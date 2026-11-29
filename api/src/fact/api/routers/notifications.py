@@ -15,6 +15,7 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 from fact.api.deps import get_session
+from fact.api.notification_resolve import read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
 from fact.core.models import Notification, Project, Run, utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -56,6 +57,15 @@ class NotificationOut(BaseModel):
     read_at: datetime | None
     resolved_at: datetime | None
     dedupe_key: str
+    task_key: str | None = None  # its run's task, which the inbox groups by; None without a run
+
+
+async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
+    """Show the notifications as the API does, each with its run's task key."""
+    run_ids = {n.run_id for n in items if n.run_id}
+    rows = await session.execute(select(Run.id, Run.task_key).where(Run.id.in_(run_ids)))
+    keys = dict(rows.all())
+    return [NotificationOut.model_validate(n).model_copy(update={"task_key": keys.get(n.run_id or "")}) for n in items]
 
 
 async def _by_key(session: AsyncSession, key: str) -> Notification | None:
@@ -78,7 +88,7 @@ async def _project_id(session: AsyncSession, body: NotificationCreate) -> int | 
 async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
-        return NotificationOut.model_validate(existing)
+        return (await _out(session, existing))[0]
     notification = Notification(
         **body.model_dump(exclude={"severity", "project"}),
         severity=body.severity or DEFAULT_SEVERITY[body.kind],
@@ -93,8 +103,8 @@ async def create_notification(body: NotificationCreate, response: Response, sess
         if existing is None:
             raise
         response.status_code = status.HTTP_200_OK
-        return NotificationOut.model_validate(existing)
-    return NotificationOut.model_validate(notification)
+        return (await _out(session, existing))[0]
+    return (await _out(session, notification))[0]
 
 
 class ResolvedFilter(StrEnum):
@@ -155,7 +165,7 @@ async def list_notifications(
     """
     order = (Notification.created_at.desc(), Notification.id.desc())
     query = _filtered(select(Notification), scope).order_by(*order).offset(offset).limit(limit)
-    return [NotificationOut.model_validate(n) for n in (await session.scalars(query)).all()]
+    return await _out(session, *(await session.scalars(query)).all())
 
 
 @router.get("/notifications/count")
@@ -175,17 +185,19 @@ async def _notification_or_404(session: AsyncSession, notification_id: int) -> N
 @router.get("/notifications/{notification_id}")
 async def get_notification(notification_id: int, session: Session) -> NotificationOut:
     """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
-    return NotificationOut.model_validate(await _notification_or_404(session, notification_id))
+    return (await _out(session, await _notification_or_404(session, notification_id)))[0]
 
 
 @router.post("/notifications/{notification_id}/read")
 async def mark_read(notification_id: int, session: Session) -> NotificationOut:
-    """Mark a notification read; reading it again keeps the first time."""
+    """Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it."""
     notification = await _notification_or_404(session, notification_id)
     if notification.read_at is None:
         notification.read_at = utcnow()
+        if read_resolves(notification) and notification.resolved_at is None:
+            notification.resolved_at = notification.read_at
         await session.commit()
-    return NotificationOut.model_validate(notification)
+    return (await _out(session, notification))[0]
 
 
 @router.post("/notifications/{notification_id}/resolve")
@@ -195,7 +207,7 @@ async def resolve(notification_id: int, session: Session) -> NotificationOut:
     if notification.resolved_at is None:
         notification.resolved_at = utcnow()
         await session.commit()
-    return NotificationOut.model_validate(notification)
+    return (await _out(session, notification))[0]
 
 
 @router.post("/notifications/{notification_id}/unresolve")
@@ -205,4 +217,4 @@ async def unresolve(notification_id: int, session: Session) -> NotificationOut:
     if notification.resolved_at is not None:
         notification.resolved_at = None
         await session.commit()
-    return NotificationOut.model_validate(notification)
+    return (await _out(session, notification))[0]

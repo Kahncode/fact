@@ -23,7 +23,7 @@ import { parseTasksSearch } from "@/lib/tasks-search";
 const rootRoute = createRootRoute({
   component: AppShell,
   notFoundComponent: () => (
-    <Page title="Not found">
+    <Page title="Not found" width="narrow">
       <Empty title="There is no page here" />
     </Page>
   ),
@@ -160,7 +160,7 @@ const projectRunRoute = createRoute({
         runId={runId}
         project={project}
         step={projectRunRoute.useSearch().step}
-        onStepChange={(step) => void navigate({ search: { step } })}
+        onStepChange={(step) => void navigate({ search: { step }, resetScroll: false })}
       />
     );
   },

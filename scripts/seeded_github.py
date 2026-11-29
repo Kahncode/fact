@@ -5,8 +5,9 @@ The App is a real `GitHubApp` with a throwaway key over an `httpx.MockTransport`
 code: `example/demo` is the seeded project's home, `example/shop` can be registered, `example/no-config` has no
 `.fact/project.yaml` and `example/broken` an invalid one.
 
-`example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3, #3 planned; their reads are the REST
-ones the Tasks page and a start make, and adding or removing a label changes the issue (Mark ready).
+`example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned; their reads are the REST
+ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). The fake has no
+GraphQL, so `mirror_tasks` writes them into the task mirror as the task sync would, for the Tasks page's list.
 """
 
 import json
@@ -17,8 +18,12 @@ from urllib.parse import unquote
 import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fact.api.mirror.compute import refresh
 from fact.core.github import GitHubApp
 from fact.core.github import app as github_app
+from fact.core.models import MirroredTask
+from fact.core.tasks.github_fields import priority, work_type
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 OWNER = "example"
 INSTALLATION = {"id": 1, "account": {"login": OWNER}}
@@ -51,7 +56,12 @@ def _issues() -> dict[int, dict[str, Any]]:
     """Return the demo project's issues: number -> its fields as GitHub's REST API returns them, plus what blocks it."""
     issues = {
         1: ("Show the tasks page", ["fact:ready", "type:feature", "complexity:standard"], TASK_BODY, []),
-        2: ("Wire the settings form", ["fact:ready", "type:feature", "priority:high"], "Save the form.", [3]),
+        2: (
+            "Wire the settings form",
+            ["fact:ready", "fact:needs-human", "type:feature", "priority:high"],
+            "Save the form.",
+            [3],
+        ),
         3: ("Pick a form library", ["fact:planned", "type:chore", "complexity:trivial"], "Compare two.", []),
     }
     return {
@@ -169,3 +179,31 @@ def install(demo_yaml: str) -> None:
         APP["id"], _private_key(), api_url="https://github.seeded", transport=_handler(_project_files(demo_yaml))
     )
     github_app.shared_app = lambda _settings=None: app
+
+
+async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str) -> None:
+    """Write the demo issues into the task mirror as the task sync would, with what blocks each one."""
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        for number, issue in _issues().items():
+            labels = [label["name"] for label in issue["labels"]]
+            session.add(
+                MirroredTask(
+                    key=f"gh:{TASKS_REPO}#{number}",
+                    project=project,
+                    repo=TASKS_REPO,
+                    title=issue["title"],
+                    state="open",
+                    labels=labels,
+                    priority=priority(labels),
+                    work_type=work_type(labels),
+                    sub_issues=[],
+                    blockers=[f"gh:{TASKS_REPO}#{b}" for b in issue["blocked_by"]],
+                    depends_on=[],
+                    updated_at=now,
+                    synced_at=now,
+                    relations_synced_at=now,
+                )
+            )
+        await refresh(session)
+        await session.commit()

@@ -21,6 +21,7 @@ from fact.worker.generation import (
     serve,
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
+from fact.worker.refusals import resolve_refusals
 from fact.worker.runners import LocalRunner
 
 HELLO = """
@@ -210,3 +211,22 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
     assert generations.refused_incompatible(settings.data_dir, project) == ""
     recorded = generations.read(_dir(settings), created.id)
     assert (recorded.projects, recorded.draining) == ({project: head}, {})
+
+
+async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox() -> None:
+    resolved: list[str] = []
+    listed = [
+        {"id": 1, "dedupe_key": "version_refused:acme:abc:"},
+        {"id": 2, "dedupe_key": "version_refused:acme-two:def:"},  # another project, sharing the prefix
+    ]
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json=listed)
+        resolved.append(request.url.path)
+        return httpx.Response(200, json={})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await resolve_refusals(http, "http://api.test", "acme")
+
+    assert resolved == ["/api/v1/notifications/1/resolve"]

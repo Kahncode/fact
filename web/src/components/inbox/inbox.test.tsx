@@ -4,11 +4,13 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
-import { notification, runDetail } from "@/test/fixtures";
+import { notification, runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 type Item = Schemas["NotificationOut"];
+
+const STEP = step({ run_id: "r1", stage_id: "checks", kind: "shell" });
 
 function OpenInbox({ item }: { item?: number }) {
   const [selected, setSelected] = useState<number | undefined>(item);
@@ -91,7 +93,7 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
     within(await unresolvedList()).getByRole("button", { name: /waits for you at gate/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Notification" });
-  fireEvent.change(within(pane).getByLabelText("Note"), { target: { value: "go ahead" } });
+  fireEvent.change(within(pane).getByLabelText("Reply"), { target: { value: "go ahead" } });
   fireEvent.click(within(pane).getByRole("button", { name: /Approve/ }));
 
   expect(await screen.findByText("Nothing is waiting on you")).toBeInTheDocument();
@@ -116,7 +118,7 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
     .toEqual([{ path: "gate r1 approve_plan-1", body: { decision: "reject", note: "" } }]);
 });
 
-test("an item resolved by hand leaves the inbox, and Undo brings it back", async () => {
+test("a failed run offers its failed step and a new run, and no way to dismiss it", async () => {
   const failed = notification({
     id: 2,
     kind: "run_failed",
@@ -125,30 +127,33 @@ test("an item resolved by hand leaves the inbox, and Undo brings it back", async
     dedupe_key: "r1:run_failed",
     created_at: new Date().toISOString(),
   });
-  const posted = serve([failed]);
+  serve([failed]);
+  const steps = [
+    runDetail({}).steps,
+    { ...STEP, id: "s1", outcome: "passed" },
+    { ...STEP, id: "s2", outcome: "failed_checks" },
+  ].flat();
+  server.use(
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({ steps }))),
+  );
   renderWithRouter(<OpenInbox />);
 
   fireEvent.click(
     within(await unresolvedList()).getByRole("button", { name: "gh:Kahncode/fact#30 failed" }),
   );
   const pane = await screen.findByRole("complementary", { name: "Notification" });
-  expect(within(pane).getByRole("link", { name: "Open the run" })).toHaveAttribute(
+  const needs = within(pane).getByRole("region", { name: "Needs you" });
+  expect(await within(needs).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
     "href",
-    "/demo/runs/r1",
+    "/demo/runs/r1?step=s2",
   );
-  fireEvent.click(within(pane).getByRole("button", { name: /Resolve/ }));
-  expect(await screen.findByText("Nothing is waiting on you")).toBeInTheDocument();
-
-  fireEvent.click(await within(pane).findByRole("button", { name: "Undo" }));
-  expect(
-    await within(await unresolvedList()).findByRole("button", {
-      name: "gh:Kahncode/fact#30 failed",
-    }),
-  ).toBeVisible();
-  expect(posted.map((post) => post.path)).toEqual(["resolve 2", "unresolve 2"]);
+  expect(within(needs).getByRole("button", { name: "Run again" })).toBeInTheDocument();
+  expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
+  fireEvent.keyDown(document, { key: "e" }); // no longer a shortcut
+  expect(within(await unresolvedList()).getByRole("button", { name: failed.title })).toBeVisible();
 });
 
-test("each row links its PR, its issue and its repository", async () => {
+test("each row links its PR and its repository, and its group its task", async () => {
   serve([
     notification({
       id: 3,
@@ -158,40 +163,29 @@ test("each row links its PR, its issue and its repository", async () => {
       created_at: new Date().toISOString(),
     }),
   ]);
-  const prs = [
-    { repo: "Kahncode/fact", number: 31, url: "https://github.com/Kahncode/fact/pull/31" },
-  ];
+  const pr = {
+    repo: "Kahncode/fact",
+    number: 31,
+    url: "https://github.com/Kahncode/fact/pull/31",
+    state: "open",
+    label: null,
+  };
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) =>
       response(200).json(
-        runDetail({
-          outputs: [
-            {
-              key: "change_set",
-              kind: "change_set",
-              state: "open",
-              url: null,
-              pushed: true,
-              data: { prs },
-              created_at: "2026-11-29T09:00:00Z",
-              updated_at: "2026-11-29T09:00:00Z",
-            },
-          ],
-        }),
+        runDetail({ prs: [pr], task_url: "https://github.com/Kahncode/fact/issues/30" }),
       ),
     ),
   );
   renderWithRouter(<OpenInbox />);
 
   const list = await unresolvedList();
-  expect(await within(list).findByRole("link", { name: "PR Kahncode/fact#31" })).toHaveAttribute(
-    "href",
-    prs[0]?.url,
-  );
-  expect(within(list).getByRole("link", { name: "Issue Kahncode/fact#30" })).toHaveAttribute(
-    "href",
-    "https://github.com/Kahncode/fact/issues/30",
-  );
+  expect(
+    await within(list).findByRole("link", { name: "Pull request Kahncode/fact#31 · open" }),
+  ).toHaveAttribute("href", pr.url);
+  expect(
+    within(list).getByRole("link", { name: "Open gh:Kahncode/fact#30 in the task tracker" }),
+  ).toHaveAttribute("href", "https://github.com/Kahncode/fact/issues/30");
   expect(within(list).getByRole("link", { name: "Repository Kahncode/fact" })).toHaveAttribute(
     "href",
     "https://github.com/Kahncode/fact",

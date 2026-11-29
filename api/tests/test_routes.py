@@ -87,7 +87,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
     ],
     ("/api/v1/projects/{project}/tasks", "GET"): [
-        "test_project_tasks.test_each_open_task_gets_its_state",
+        "test_project_tasks.test_each_open_task_gets_its_state_and_place_in_the_queue",
         "test_project_tasks.test_filters_narrow_the_list",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}", "GET"): [
@@ -95,6 +95,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+    ],
+    ("/api/v1/projects/{project}/tracker", "GET"): [
+        "test_project_tasks.test_tracker_links_search_the_tracker_with_the_pages_filters"
     ],
     ("/api/v1/insights", "GET"): ["test_insights.test_insights_across_projects_count_every_projects_runs"],
     ("/api/v1/projects/{project}/insights", "GET"): [

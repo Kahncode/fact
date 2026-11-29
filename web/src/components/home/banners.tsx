@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
 import { apiDate, formatExact, formatUntil } from "@/lib/format";
 
 type Project = Schemas["ProjectOut"];
@@ -18,6 +19,25 @@ function Banner({ children }: { children: ReactNode }) {
     >
       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-status-waiting" />
       {children}
+    </div>
+  );
+}
+
+/** The top of every page of a paused project. */
+export function PausedBanner({ project }: { project: string }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-status-waiting/50 bg-status-waiting/15 px-4 py-2 text-sm sm:px-6"
+    >
+      <Icon name="held" className="text-ink" />
+      <span>
+        <span className="font-semibold">Paused</span>: the scheduler starts none of {project}'s
+        tasks; runs going on continue.
+      </span>
+      <Link to="/$project/settings" params={{ project }} className="text-sage-ink hover:underline">
+        Resume in Settings
+      </Link>
     </div>
   );
 }
@@ -43,9 +63,20 @@ function UsageBanner({ held }: { held: Schemas["RunsHeld"] }) {
   );
 }
 
-/** The banners of the projects shown: each paused one's, then the usage limit's, once. */
-export function HeldBanners({ projects }: { projects: readonly Project[] }) {
-  const paused = projects.filter((project) => project.held?.some((h) => h.reason === "paused"));
+/**
+ * The banners of the projects shown: each paused one's (unless `paused` is false: a project's pages show their own,
+ * `PausedBanner`), then the usage limit's, once.
+ */
+export function HeldBanners({
+  projects,
+  paused: showPaused = true,
+}: {
+  projects: readonly Project[];
+  paused?: boolean;
+}) {
+  const paused = showPaused
+    ? projects.filter((project) => project.held?.some((h) => h.reason === "paused"))
+    : [];
   const usage = projects.flatMap((project) => project.held ?? []).find((h) => h.reason === "usage");
   if (paused.length === 0 && !usage) return null;
   return (

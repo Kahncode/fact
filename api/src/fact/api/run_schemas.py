@@ -179,6 +179,7 @@ class RunRow(RunOut):
     """A row of the runs list: the run plus what the Runs page shows of it."""
 
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
+    task_url: str | None = None  # the task's page in its tracker; None for a file task
     current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
     prs: list[RunPR] = Field(default_factory=list)
 
@@ -190,7 +191,7 @@ class RunDetail(RunOut):
     manifest: list[ManifestStage] | None = None
     steps: list[StepOut]
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
-    task_url: str | None = None  # the issue on GitHub; None for a file task
+    task_url: str | None = None  # the task's page in its tracker; None for a file task
     temporal_url: str = ""  # the workflow in Temporal's Web UI
     prs: list[RunPR] = Field(default_factory=list)
     handoff_ref: str | None = None  # the artifact key of the handoff note a stopped run left, once written

@@ -104,15 +104,15 @@ function tile(name: string) {
   return within(screen.getByRole("group", { name }));
 }
 
-test("the project view shows the seeded totals, runs per day and per-stage numbers", async () => {
+test("the project overview shows the seeded totals and runs per day", async () => {
   serve();
   renderWithQuery(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
 
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
   expect(tile("Tasks done").getByText("3")).toBeInTheDocument();
-  expect(tile("Cost").getByText("$12.40+")).toBeInTheDocument();
-  expect(tile("Cost").getByText("2 steps reported no cost")).toBeInTheDocument();
-  expect(tile("Cost per task").getByText("$4.13")).toBeInTheDocument();
+  expect(tile("Total cost").getByText("$12.40+")).toBeInTheDocument();
+  expect(tile("Total cost").getByText("2 steps reported no cost")).toBeInTheDocument();
+  expect(tile("Avg cost per task").getByText("$4.13")).toBeInTheDocument();
   expect(tile("Needed a person").getByText("50%")).toBeInTheDocument();
   expect(tile("Auto-merged").getByText("67%")).toBeInTheDocument();
 
@@ -123,28 +123,10 @@ test("the project view shows the seeded totals, runs per day and per-stage numbe
       .map((item) => item.textContent),
   ).toEqual(["Merged by fact2", "Merged after review1", "Other1", "Failed3"]);
   expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
-  const days = within(screen.getByRole("table", { name: "Runs per day" })).getAllByRole("row");
-  expect(days[2]).toHaveTextContent(/^Nov 28\s*0\s*1\s*0\s*2$/); // by fact, after review, other, failed
-
-  const checks = within(screen.getByRole("table", { name: "Stages" })).getByRole("row", {
-    name: /^Checks/,
-  });
-  expect(checks).toHaveTextContent(
-    /^Checks\s*3\s*5\s*2\s*\$0\.00\s*\$0\.00\s*5m 00s\s*1m 40s\s*2 \(67%\)$/,
-  );
-
-  const failing = within(screen.getByRole("list", { name: "Failed runs by stage" })).getAllByRole(
-    "listitem",
-  );
-  expect(failing.map((item) => item.getAttribute("aria-label"))).toEqual([
-    "Checks: 2 failed",
-    "Implement: 1 failed",
-  ]);
+  expect(screen.queryByRole("table", { name: "Stages" })).toBeNull(); // per stage is a workflow's
 });
 
-test("the workflow view puts each stage's numbers on the graph and lists its builds", async () => {
+test("a workflow's dashboard puts each stage's numbers on the graph and in a sortable table", async () => {
   serve();
   renderWithQuery(
     <InsightsPage
@@ -164,12 +146,34 @@ test("the workflow view puts each stage's numbers on the graph and lists its bui
   ).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Checks loops back to Implement" })).toBeInTheDocument();
 
+  const stages = screen.getByRole("table", { name: "Stages" });
+  const checks = within(stages).getByRole("row", { name: /^Checks/ });
+  expect(checks).toHaveTextContent(
+    /^Checks\s*3\s*5\s*2\s*\$0\.00\s*\$0\.00\s*5m 00s\s*1m 40s\s*2 \(67%\)$/,
+  );
+  const names = () =>
+    within(stages)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.firstChild?.textContent);
+  fireEvent.click(within(stages).getByRole("button", { name: "Total machine time" }));
+  expect(names()).toEqual(["Checks", "Implement"]); // ascending
+  fireEvent.click(within(stages).getByRole("button", { name: "Total machine time" }));
+  expect(names()).toEqual(["Implement", "Checks"]); // descending
+
+  const failing = within(screen.getByRole("list", { name: "Failed runs by stage" })).getAllByRole(
+    "listitem",
+  );
+  expect(failing.map((item) => item.getAttribute("aria-label"))).toEqual([
+    "Checks: 2 failed",
+    "Implement: 1 failed",
+  ]);
   const builds = within(screen.getByRole("table", { name: "Builds" })).getAllByRole("row");
   expect(builds[1]).toHaveTextContent(/^abc123\+def\s*4\s*4\s*75%$/);
   expect(builds[2]).toHaveTextContent(/^Not recorded\s*1\s*0\s*—$/);
 });
 
-test("choosing a range or a workflow changes the search", async () => {
+test("choosing a range or a dashboard changes the search", async () => {
   serve();
   const changes: unknown[] = [];
   renderWithQuery(
@@ -184,7 +188,7 @@ test("choosing a range or a workflow changes the search", async () => {
   await screen.findByRole("group", { name: "Runs" });
 
   fireEvent.click(screen.getByRole("button", { name: "7 days" }));
-  fireEvent.change(await screen.findByLabelText("View"), { target: { value: "standard" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Workflow standard" }));
 
   expect(changes).toEqual([
     { range: "7d", workflow: undefined },

@@ -18,6 +18,7 @@ export function notification(
     read_at: null,
     resolved_at: null,
     dedupe_key: "r1:gate:approve_plan-1",
+    task_key: "gh:Kahncode/fact#30",
     ...fields,
   };
 }

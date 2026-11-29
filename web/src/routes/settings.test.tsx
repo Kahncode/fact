@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -35,6 +35,7 @@ function project(paused: boolean): Schemas["ProjectDetail"] {
     held: [],
     settings: SETTINGS,
     settings_error: null,
+    settings_lines: { repositories: { start: 3, end: 5 }, task_source: { start: 6, end: 8 } },
   };
 }
 
@@ -49,6 +50,7 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       stages: [
         { stage: "checks", harness: null, model: "opus", prompt: "fix_checks", max_fixes: 3 },
       ],
+      lines: { start: 1, end: 9 },
     },
   ],
 };
@@ -72,24 +74,19 @@ function serve(state: { paused: boolean; calls: string[] }) {
   );
 }
 
-test("the pause switch pauses the project, then resumes it", async () => {
+test("the danger zone pauses the project, then resumes it", async () => {
   const state = { paused: false, calls: [] as string[] };
   serve(state);
   renderWithQuery(<SettingsPage project="acme" />);
 
-  const toggle = await screen.findByRole("switch", { name: "Pause project" });
-  expect(toggle).toHaveAttribute("aria-checked", "false");
-  fireEvent.click(toggle);
+  fireEvent.click(await screen.findByRole("button", { name: "Pause project" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Resume project" }));
 
-  expect(await screen.findByText("Paused")).toBeInTheDocument();
-  expect(toggle).toHaveAttribute("aria-checked", "true");
-  fireEvent.click(toggle);
-
-  expect(await screen.findByText("Running")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Pause project" })).toBeInTheDocument();
   expect(state.calls).toEqual(["pause", "resume"]);
 });
 
-test("Edit on GitHub opens each config file on the home's default branch", async () => {
+test("the header edits the project file on GitHub; each pencil shows its section's lines", async () => {
   serve({ paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="acme" />);
 
@@ -98,10 +95,25 @@ test("Edit on GitHub opens each config file on the home's default branch", async
     "href",
     "https://github.com/acme/home/edit/trunk/.fact/project.yaml",
   );
+  expect(screen.getByRole("button", { name: "AI edit" })).toBeDisabled();
+  const repositories = screen.getByRole("region", { name: "Repositories" });
   expect(
-    await screen.findByRole("link", { name: "Edit .fact/workflows/standard.yaml on GitHub" }),
+    within(repositories).getByRole("link", {
+      name: "View .fact/project.yaml on GitHub at this section",
+    }),
+  ).toHaveAttribute("href", "https://github.com/acme/home/blob/trunk/.fact/project.yaml#L3-L5");
+  const pool = screen.getByRole("region", { name: "Runner pool" }); // at its default: not in the file
+  expect(
+    within(pool).getByRole("link", { name: "View .fact/project.yaml on GitHub at this section" }),
+  ).toHaveAttribute("href", "https://github.com/acme/home/edit/trunk/.fact/project.yaml");
+  expect(
+    await screen.findByRole("link", {
+      name: "View .fact/workflows/standard.yaml on GitHub at this section",
+    }),
   ).toHaveAttribute(
     "href",
-    "https://github.com/acme/home/edit/trunk/.fact/workflows/standard.yaml",
+    "https://github.com/acme/home/blob/trunk/.fact/workflows/standard.yaml#L1-L9",
   );
+  const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
 });

@@ -6,6 +6,8 @@ from http import HTTPStatus
 
 import httpx
 import pytest
+from fact.api.config_lines import section_lines
+from fact.api.schemas import LineRange
 from fact.core.github import FACT_LABELS, GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.github.app import AppInfo, Installation, InstallationToken
@@ -101,6 +103,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                     {"stage": "*", "harness": None, "model": "opus", "prompt": None, "max_fixes": None},
                     {"stage": "checks", "harness": None, "model": None, "prompt": "fix_checks", "max_fixes": 3},
                 ],
+                "lines": {"start": 1, "end": 8},  # the whole file, for its link on GitHub
             }
         ],
     }
@@ -167,3 +170,22 @@ async def test_a_project_whose_tasks_are_files_has_no_labels_to_sync(client: Asy
 
     assert answer.status_code == HTTPStatus.CONFLICT
     assert "not GitHub issues" in answer.json()["detail"]
+
+
+@pytest.mark.usefixtures("github")
+async def test_each_setting_written_in_project_yaml_has_its_lines(client: AsyncClient) -> None:
+    lines = (await client.get("/api/v1/projects/remote")).json()["settings_lines"]
+
+    assert lines["repositories"] == {"start": 3, "end": 5}
+    assert lines["workflows"] == {"start": 9, "end": 10}
+    assert "runner_pool" not in lines  # left at its default: not written in the file
+
+
+def test_a_section_ends_before_trailing_blank_and_comment_lines() -> None:
+    text = "name: x\n\nrunner_pool:\n  max_concurrent_runs: 2\n\n# the merge\nauto_merge: true\n"
+
+    assert section_lines(text) == {
+        "name": LineRange(start=1, end=1),
+        "runner_pool": LineRange(start=3, end=4),
+        "auto_merge": LineRange(start=7, end=7),
+    }

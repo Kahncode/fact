@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from fact.core.enums import RunStatus, StepKind, StepOutcome, StepStatus
 from fact.core.migrate import upgrade
 from fact.core.models import Project, Run, Step
 from fact.core.settings import Settings
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, Numeric, String, Text, TypeDecorator
 from sqlalchemy import create_engine as create_sync_engine
 from sqlalchemy.exc import IntegrityError
 
@@ -52,6 +53,7 @@ async def test_insert_project_run_steps(url: str) -> None:
             assert run.status == RunStatus.QUEUED
             assert run.outcome is None
             assert run.cost_usd == Decimal(0)
+            assert run.created_at.utcoffset() == timedelta(0)  # read back aware UTC, though SQLite drops the zone
             assert len(run.id) == UUID_HEX_LENGTH
             assert first.status == StepStatus.QUEUED
             assert first.attempt == 1
@@ -113,7 +115,8 @@ def test_only_portable_column_types() -> None:
     allowed = (String, Text, Integer, Float, Numeric, DateTime, JSON, Boolean)
     for table in Base.metadata.tables.values():
         for column in table.columns:
-            assert type(column.type) in allowed, (table.name, column.name, column.type)
+            kind = column.type.impl if isinstance(column.type, TypeDecorator) else column.type
+            assert type(kind) in allowed, (table.name, column.name, column.type)
 
 
 async def test_foreign_keys_are_enforced(url: str) -> None:

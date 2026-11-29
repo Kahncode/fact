@@ -96,7 +96,6 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
   const order = useMemo(() => shownOrder(sections), [sections]);
   const [cursor, setCursor] = useState<number>();
   const item = useOpened(order, selected, onSelect);
-  const { opened } = item;
   const open = (each: Notification) => {
     setCursor(each.id);
     item.open(each);
@@ -104,29 +103,14 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
   const close = () => {
     onSelect(undefined);
   };
-  const resolve = () => {
-    item.setResolved(true);
-  };
-  useInboxKeys({ order, cursor, setCursor, open, decide: item.decide, resolve, close });
+  useInboxKeys({ order, cursor, setCursor, open, decide: item.decide, close });
   const projectName =
-    project ?? projects.data?.find((known) => known.id === opened?.project_id)?.name;
+    project ?? projects.data?.find((known) => known.id === item.opened?.project_id)?.name;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid items-start gap-6 xl:grid-cols-[30rem_minmax(0,1fr)]">
       <section className="flex min-w-0 flex-col gap-4">
-        <div role="group" aria-label="Filter" className="flex flex-wrap gap-2">
-          {FILTERS.map((each) => (
-            <FilterButton
-              key={each.id}
-              filter={each}
-              scope={scope}
-              active={each.id === filter.id}
-              onPick={() => {
-                setFilter(each);
-              }}
-            />
-          ))}
-        </div>
+        <Filters scope={scope} filter={filter} onPick={setFilter} />
         <InboxList
           list={list}
           sections={sections}
@@ -137,23 +121,65 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
         />
         <Truncated shown={list.data?.length} total={total.data} />
       </section>
-      {opened && (
-        <ItemPane
-          item={opened}
-          run={item.run}
-          project={projectName}
-          note={item.note}
-          onNote={item.setNote}
-          onDecide={item.decide}
-          answering={item.answering}
-          error={item.error}
-          onResolve={resolve}
-          onUndo={() => {
-            item.setResolved(false);
+      <OpenedPane opened={item} project={projectName} onClose={close} />
+    </div>
+  );
+}
+
+/** The opened item's pane, or a hint while none is open (on a wide screen, where the pane has its column). */
+function OpenedPane({
+  opened,
+  project,
+  onClose,
+}: {
+  opened: ReturnType<typeof useOpened>;
+  project: string | undefined;
+  onClose: () => void;
+}) {
+  if (!opened.opened) {
+    return (
+      <p className="hidden rounded-md border border-dashed p-6 text-sm text-muted-foreground xl:block">
+        Open an item to see what it needs from you.
+      </p>
+    );
+  }
+  return (
+    <ItemPane
+      item={opened.opened}
+      run={opened.run}
+      project={project}
+      note={opened.note}
+      onNote={opened.setNote}
+      onDecide={opened.decide}
+      answering={opened.answering}
+      error={opened.error}
+      onClose={onClose}
+    />
+  );
+}
+
+function Filters({
+  scope,
+  filter,
+  onPick,
+}: {
+  scope: NotificationQuery;
+  filter: Filter;
+  onPick: (filter: Filter) => void;
+}) {
+  return (
+    <div role="group" aria-label="Filter" className="flex flex-wrap gap-2">
+      {FILTERS.map((each) => (
+        <FilterButton
+          key={each.id}
+          filter={each}
+          scope={scope}
+          active={each.id === filter.id}
+          onPick={() => {
+            onPick(each);
           }}
-          onClose={close}
         />
-      )}
+      ))}
     </div>
   );
 }

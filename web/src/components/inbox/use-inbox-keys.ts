@@ -10,7 +10,6 @@ interface Keys {
   setCursor: (id: number | undefined) => void;
   open: (item: Notification) => void;
   decide: (decision: Decision) => void;
-  resolve: () => void;
   close: () => void;
 }
 
@@ -26,8 +25,11 @@ function move(order: readonly Notification[], at: number, step: number) {
   return order[Math.min(Math.max(at + step, 0), order.length - 1)]?.id;
 }
 
-/** The inbox's shortcuts: `j`/`k` move, Enter opens, `a` approves, `x` rejects, `e` resolves, Escape closes. */
-export function useInboxKeys({ order, cursor, setCursor, open, decide, resolve, close }: Keys) {
+/**
+ * The inbox's shortcuts: `j`/`k` move, Enter opens, `a` approves, `x` rejects, Escape closes. Nothing dismisses an
+ * item: it leaves the inbox once what it asks for is done.
+ */
+export function useInboxKeys({ order, cursor, setCursor, open, decide, close }: Keys) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!isShortcut(event)) {
       return;
@@ -57,10 +59,6 @@ export function useInboxKeys({ order, cursor, setCursor, open, decide, resolve, 
       },
       x: () => {
         decide("reject");
-        return true;
-      },
-      e: () => {
-        resolve();
         return true;
       },
       Escape: () => {

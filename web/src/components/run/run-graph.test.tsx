@@ -53,6 +53,19 @@ test("a loop draws a back-arrow and an attempt badge on each stage that ran agai
   expect(container.querySelectorAll("[data-badge=attempts]")).toHaveLength(2);
 });
 
+test("the edges the run took are drawn apart from the ones it did not take", () => {
+  // implement -> checks -> implement -> checks; wait_for_review never ran
+  const { container } = render(
+    <RunGraph manifest={MANIFEST} run={{ status: "running", steps: STEPS }} now={NOW} />,
+  );
+
+  const taken = [...container.querySelectorAll(".react-flow__edge.taken")].map((edge) =>
+    edge.getAttribute("aria-label"),
+  );
+  expect(taken.sort()).toEqual(["Checks loops back to Implement", "Implement to Checks"]);
+  expect(screen.getByRole("img", { name: "Checks to Wait for review" })).not.toHaveClass("taken");
+});
+
 test("each status takes its style", () => {
   const steps = [
     step({ id: "a", stage_id: "a", outcome: "passed" }),
@@ -102,7 +115,7 @@ test("without a run the stages show no status and are not clickable", () => {
   render(<RunGraph manifest={MANIFEST} now={NOW} onSelect={vi.fn()} />);
 
   const graph = screen.getByRole("region", { name: "Run graph" });
-  expect(within(graph).queryAllByRole("button")).toEqual([]);
+  expect(within(graph).queryByRole("button", { name: /^Implement/ })).toBeNull();
   expect(within(graph).getByRole("img", { name: "Implement" })).not.toHaveAttribute("data-status");
   expect(within(graph).getByRole("img", { name: "Checks loops back to Implement" })).toBeVisible();
 });

@@ -24,7 +24,7 @@ function Week({ insights }: { insights: UseQueryResult<Schemas["Insights"]> }) {
     );
   }
   return (
-    <>
+    <div className="grid items-start gap-6 xl:col-span-2 xl:grid-cols-2">
       <section aria-labelledby="home-week" className="flex flex-col gap-3">
         <h2 id="home-week" className="text-lg font-semibold">
           Last 7 days
@@ -32,7 +32,7 @@ function Week({ insights }: { insights: UseQueryResult<Schemas["Insights"]> }) {
         <InsightTiles insights={insights.data} />
       </section>
       <RunsChart days={insights.data.days} />
-    </>
+    </div>
   );
 }
 
@@ -48,12 +48,17 @@ export function HomeView({ project }: { project?: string | undefined }) {
   const projects = useQuery(projectsQuery);
   const shown = (projects.data ?? []).filter((known) => !project || known.name === project);
   return (
-    <>
-      <HeldBanners projects={shown} />
+    // Widgets side by side on a wide screen: what needs you and what comes next, then the week, then what runs.
+    <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="xl:col-span-2">
+        <HeldBanners projects={shown} paused={!project} />
+      </div>
       <InboxWidget project={project} />
-      {project ? <ProjectWeek project={project} /> : <AllWeek />}
-      <RunningNow project={project} />
       <UpNext project={project} />
-    </>
+      {project ? <ProjectWeek project={project} /> : <AllWeek />}
+      <div className="min-w-0 xl:col-span-2">
+        <RunningNow project={project} />
+      </div>
+    </div>
   );
 }

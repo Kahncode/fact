@@ -9,10 +9,8 @@ test("the seeded project's settings show its merge method, its pause state and i
   await page.goto("/demo/settings");
 
   await expect(page.getByLabel("Merge method")).toHaveText("rebase");
-  await expect(page.getByRole("switch", { name: "Pause project" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  const danger = page.getByRole("region", { name: "Danger zone" });
+  await expect(danger.getByRole("button", { name: "Resume project" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/example/demo/edit/main/.fact/project.yaml");

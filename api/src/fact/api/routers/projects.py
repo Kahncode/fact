@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+from fact.api.config_lines import config_lines
 from fact.api.deps import get_session
 from fact.api.project_home import HomeError, project_settings, read_home_config
 from fact.api.projects import ref_of, set_repositories
@@ -113,7 +114,8 @@ async def get_project(name: str, request: Request, session: Session) -> ProjectD
         config = await project_settings(request.app.state.settings, ref_of(project))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
-    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"))
+    lines, _ = await config_lines(request.app.state.settings, ref_of(project))
+    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)

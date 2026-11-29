@@ -1,25 +1,18 @@
 import { expect, test } from "@playwright/test";
 
 // The run page against the seeded API (`scripts/seeded_api.py`): `task:seed-loop` ran implement and checks twice
-// (its first checks failed), then waited two days for a review.
+// (its first checks failed), then waited two days for a review. A click on its row in the runs list opens it.
 
-test("a run with a loop shows every attempt on the timeline and opens its panel", async ({
+test("a run with a loop lists every attempt in its steps table, a row opening its panel", async ({
   page,
 }) => {
   await page.goto("/demo/runs");
-  await page.getByRole("link", { name: "task:seed-loop" }).click();
+  await page.getByRole("row").filter({ hasText: "task:seed-loop" }).getByText("Succeeded").click();
   await expect(page).toHaveURL(/\/demo\/runs\/[^/?]+$/);
 
-  const timeline = page.getByRole("region", { name: "Timeline" });
-  const implement = timeline.getByRole("group", { name: "Implement" });
-  const checks = timeline.getByRole("group", { name: "Checks" });
-  await expect(implement.getByRole("button")).toHaveCount(2);
-  await expect(checks.getByRole("button")).toHaveCount(2);
-  await expect(
-    timeline.getByRole("group", { name: "Wait for review" }).getByRole("button"),
-  ).toHaveCount(1);
-
-  await checks.getByRole("button", { name: /^Checks, attempt 1: .*Checks failed$/ }).click();
+  const steps = page.getByRole("table", { name: "Steps" });
+  await expect(steps.getByRole("row")).toHaveCount(6); // the header and five attempts
+  await steps.getByRole("row").filter({ hasText: "Checks failed" }).click();
 
   await expect(page).toHaveURL(/[?&]step=/);
   const panel = page.getByRole("complementary", { name: "Step Checks" });
@@ -40,7 +33,7 @@ test("a run with a loop shows every attempt on the timeline and opens its panel"
 
 test("clicking a node of the run graph opens its side panel", async ({ page }) => {
   await page.goto("/demo/runs");
-  await page.getByRole("link", { name: "task:seed-loop" }).click();
+  await page.getByRole("row").filter({ hasText: "task:seed-loop" }).getByText("Succeeded").click();
 
   const graph = page.getByRole("region", { name: "Run graph" });
   await expect(graph.getByRole("img", { name: "Checks loops back to Implement" })).toBeAttached();

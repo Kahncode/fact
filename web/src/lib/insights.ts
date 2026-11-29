@@ -87,7 +87,7 @@ export function formatCost(usd: string, unknownSteps: number): string {
   return unknownSteps > 0 ? `${formatUsd(usd)}+` : formatUsd(usd);
 }
 
-/** The lines a stage's node shows in the workflow's graph. */
+/** The lines a stage's node shows in the workflow's graph: its total cost and machine time, attempts, failures. */
 export function stageLines(stage: StageInsight): string[] {
   const attempts = stage.attempts === 1 ? "1 attempt" : `${String(stage.attempts)} attempts`;
   return [

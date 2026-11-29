@@ -21,6 +21,7 @@
     "gen:api:check": "openapi-typescript ../api/openapi.json -o src/api/schema.ts --check"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
@@ -31,6 +32,7 @@
     "@xyflow/react": "^13.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "lucide-react": "^1.83.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

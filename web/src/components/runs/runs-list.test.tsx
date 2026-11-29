@@ -108,7 +108,7 @@ test("a run change on the stream refreshes its row", async () => {
   expect(await within(table).findByText("Succeeded")).toBeInTheDocument();
   const row = within(table).getByRole("row", { name: /Succeeded/ });
   expect(row).toHaveTextContent("5m 00s");
-  expect(within(row).getByRole("link", { name: /fact#7/ })).toHaveTextContent(
-    "fact#7merged· auto merge",
-  );
+  expect(
+    within(row).getByRole("link", { name: "Pull request Kahncode/fact#7 · merged · auto merge" }),
+  ).toHaveTextContent("#7");
 });

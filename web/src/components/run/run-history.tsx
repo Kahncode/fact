@@ -26,7 +26,7 @@ export function HandoffNote({ noteRef }: { noteRef: string }) {
         />
       )}
       {note.data !== undefined && (
-        <pre className="max-h-96 overflow-auto rounded-md border bg-card p-3 text-sm whitespace-pre-wrap">
+        <pre className="max-h-96 reading overflow-auto rounded-md border bg-card p-3 text-sm whitespace-pre-wrap">
           {note.data}
         </pre>
       )}

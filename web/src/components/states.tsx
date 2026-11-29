@@ -29,7 +29,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       role="alert"
       className="flex flex-wrap items-center gap-3 rounded-md border border-status-failed/40 bg-card px-4 py-3"
     >
-      <span className="text-status-failed">{message}</span>
+      <span className="min-w-0 wrap-anywhere text-status-failed">{message}</span>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           Try again

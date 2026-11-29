@@ -37,7 +37,7 @@ test("the workflow view draws its stages with their numbers and the builds that 
   page,
 }) => {
   await page.goto("/demo/insights");
-  await page.getByLabel("View").selectOption("standard");
+  await page.getByRole("button", { name: "Workflow standard" }).click();
 
   await expect(page).toHaveURL(/[?&]workflow=standard/);
   await expect(page.getByRole("img", { name: /^Implement, .*3 attempts/ })).toBeVisible();

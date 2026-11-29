@@ -4,6 +4,7 @@ import { projectInsightsQuery, workflowInsightsQuery } from "@/api/insight-queri
 import { projectWorkflowsQuery } from "@/api/queries";
 import { ProjectInsightsView } from "@/components/insights/project-insights";
 import { WorkflowInsightsView } from "@/components/insights/workflow-insights";
+import { Icon } from "@/components/icons";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,12 @@ import {
 } from "@/lib/insights";
 import { useNow } from "@/lib/use-now";
 
-// A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights): the project
-// view, or one workflow's (`?workflow=<type>`), over a time range (`?range=7d|30d|90d`, 30 days by default). The
-// filters sit in one row above the charts.
+// A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights): a dashboard
+// picker, the project overview or one workflow's dashboard (`?workflow=<type>`: its per-stage numbers), over a time
+// range (`?range=7d|30d|90d`, 30 days by default), in one row above the charts.
 
-function Filters({
+/** The dashboard picker: the project overview, or one workflow's dashboard (a workflow's per-stage numbers). */
+function Dashboards({
   project,
   search,
   onSearchChange,
@@ -32,41 +34,66 @@ function Filters({
   const workflows = useQuery(projectWorkflowsQuery(project));
   const names = (workflows.data?.workflows ?? []).map((workflow) => workflow.name);
   if (search.workflow && !names.includes(search.workflow)) names.push(search.workflow);
-  const range = search.range ?? DEFAULT_RANGE;
+  const choices: { label: string; workflow: string | undefined }[] = [
+    { label: "Project overview", workflow: undefined },
+    ...names.map((name) => ({ label: name, workflow: name })),
+  ];
   return (
-    <div className="flex flex-wrap items-end gap-4">
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        View
-        <select
-          className="h-8 rounded-md border bg-card px-2 text-sm text-foreground"
-          value={search.workflow ?? ""}
-          onChange={(event) => {
-            onSearchChange({ ...search, workflow: event.target.value || undefined });
-          }}
-        >
-          <option value="">Whole project</option>
-          {names.map((name) => (
-            <option key={name} value={name}>
-              Workflow {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div role="group" aria-label="Time range" className="flex gap-1">
-        {RANGES.map((option: Range) => (
+    <div role="group" aria-label="Dashboard" className="flex flex-wrap gap-1">
+      {choices.map((choice) => {
+        const active = choice.workflow === search.workflow;
+        return (
           <Button
-            key={option}
-            variant={option === range ? "secondary" : "outline"}
+            key={choice.label}
+            variant={active ? "secondary" : "ghost"}
             size="sm"
-            aria-pressed={option === range}
+            aria-pressed={active}
+            aria-label={choice.workflow ? `Workflow ${choice.workflow}` : choice.label}
             onClick={() => {
-              onSearchChange({ ...search, range: option === DEFAULT_RANGE ? undefined : option });
+              onSearchChange({ ...search, workflow: choice.workflow });
             }}
           >
-            {RANGE_LABELS[option]}
+            {choice.workflow ? (
+              <>
+                <Icon name="workflow" />
+                Workflow <span aria-hidden="true">▸</span> {choice.label}
+              </>
+            ) : (
+              <>
+                <Icon name="insights" />
+                {choice.label}
+              </>
+            )}
           </Button>
-        ))}
-      </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Ranges({
+  search,
+  onSearchChange,
+}: {
+  search: InsightsSearch;
+  onSearchChange: (search: InsightsSearch) => void;
+}) {
+  const range = search.range ?? DEFAULT_RANGE;
+  return (
+    <div role="group" aria-label="Time range" className="flex gap-1">
+      {RANGES.map((option: Range) => (
+        <Button
+          key={option}
+          variant={option === range ? "secondary" : "outline"}
+          size="sm"
+          aria-pressed={option === range}
+          onClick={() => {
+            onSearchChange({ ...search, range: option === DEFAULT_RANGE ? undefined : option });
+          }}
+        >
+          {RANGE_LABELS[option]}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -117,7 +144,10 @@ export function InsightsPage({
   const range = search.range ?? DEFAULT_RANGE;
   return (
     <Page title="Insights">
-      <Filters project={project} search={search} onSearchChange={onSearchChange} />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <Dashboards project={project} search={search} onSearchChange={onSearchChange} />
+        <Ranges search={search} onSearchChange={onSearchChange} />
+      </div>
       {search.workflow ? (
         <WorkflowBody project={project} workflow={search.workflow} range={range} />
       ) : (

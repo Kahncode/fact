@@ -21,7 +21,13 @@ from fact.core.project_config import (
     parse_project_config,
 )
 from fact.core.settings import ProjectRef, Settings, project_path
-from fact.core.workflow_config import WORKFLOW_SUFFIX, WORKFLOWS_DIR, WorkflowConfig, load_workflow_configs
+from fact.core.workflow_config import (
+    WORKFLOW_SUFFIX,
+    WORKFLOWS_DIR,
+    WorkflowConfig,
+    load_workflow_configs,
+    workflow_config_files,
+)
 
 RAW = "application/vnd.github.raw+json"
 PROJECT_YAML = f"{FACT_DIR}/{PROJECT_FILE}"
@@ -132,3 +138,20 @@ async def project_workflows(settings: Settings, ref: ProjectRef) -> dict[str, Wo
         return load_workflow_configs(path)
     except ConfigError as exc:
         raise HomeError(str(exc)) from exc
+
+
+async def config_texts(settings: Settings, ref: ProjectRef) -> tuple[str, dict[str, str]]:
+    """
+    Return the raw text of `.fact/project.yaml` and of each workflow file (by name), as `project_settings` reads them.
+
+    From the local checkout when there is one, else the home's default branch. Raises what the reads raise.
+    """
+    path = project_path(ref)
+    if path is None:
+        app = github_app.shared_app(settings)
+        return await _read_file(app, ref.home), await _read_workflow_files(app, ref.home)
+    fact = path / FACT_DIR
+    project = await asyncio.to_thread((fact / PROJECT_FILE).read_text, "utf-8")
+    files = workflow_config_files(fact)
+    workflows = {p.name.removesuffix(WORKFLOW_SUFFIX): p.read_text("utf-8") for p in files}
+    return project, workflows
