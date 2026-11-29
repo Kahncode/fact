@@ -6,6 +6,7 @@ from fact.core.artifacts import InvalidArtifactKeyError
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.types import Usage
+from fact.worker.live_output import LiveOutput
 from fact.worker.reporting import StepReporter
 from httpx import AsyncClient
 
@@ -169,3 +170,15 @@ async def test_unsafe_stage_id_refused_before_disk(client: AsyncClient, run_id: 
     with pytest.raises(InvalidArtifactKeyError):
         await run()
     assert not (tmp_path / "logs").exists()
+
+
+async def test_a_retried_attempt_replaces_the_live_bytes_an_earlier_try_left(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """A try killed mid-step left its bytes; the retry's live output starts the artifact over instead of after them."""
+    key = "runs/r/implement/1/transcript.jsonl"
+    await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n{"type": "ass')
+    local = tmp_path / "transcript.jsonl"
+    local.write_bytes(b'{"type": "system", "try": 2}\n')
+    await LiveOutput(client, f"{BASE}/api/v1/artifacts", {key: local}, interval=1).flush()
+    assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()

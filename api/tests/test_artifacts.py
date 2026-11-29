@@ -60,3 +60,42 @@ async def test_missing_is_404(client: AsyncClient) -> None:
 async def test_escape_refused(client: AsyncClient, key: str) -> None:
     assert (await client.put(f"/api/v1/artifacts/{key}", content=b"x")).status_code == HTTPStatus.BAD_REQUEST
     assert (await client.get(f"/api/v1/artifacts/{key}")).status_code == HTTPStatus.BAD_REQUEST
+
+
+LIVE = "runs/r/implement/1/transcript.jsonl"
+
+
+async def _append(client: AsyncClient, offset: int, data: bytes, key: str = LIVE) -> int:
+    response = await client.patch(f"/api/v1/artifacts/{key}", params={"offset": offset}, content=data)
+    assert response.status_code == HTTPStatus.OK, response.text
+    return response.json()["size"]
+
+
+async def test_appended_chunks_make_the_uploaded_file(client: AsyncClient) -> None:
+    body = b'{"type": "system"}\n{"type": "assistant"}\n{"type": "result"}\n'
+    await _append(client, 0, body[:10])
+    await _append(client, 10, body[10:25])
+    await _append(client, 10, body[10:25])  # a retried chunk is accepted and ignored
+    await _append(client, 20, body[20:40])  # a chunk partly written already adds only its new bytes
+    assert await _append(client, 40, body[40:]) == len(body)
+    await client.put("/api/v1/artifacts/runs/r/implement/2/transcript.jsonl", content=body)
+
+    uploaded = await client.get("/api/v1/artifacts/runs/r/implement/2/transcript.jsonl")
+    assert (await client.get(f"/api/v1/artifacts/{LIVE}")).content == uploaded.content == body
+    assert (await client.head(f"/api/v1/artifacts/{LIVE}")).headers["content-length"] == str(len(body))
+    # once the end-of-step upload replaced the file, a late chunk changes nothing
+    assert await _append(client, 0, b"late") == len(body)
+
+
+async def test_append_past_the_end_is_refused(client: AsyncClient) -> None:
+    await _append(client, 0, b"abc")
+    response = await client.patch(f"/api/v1/artifacts/{LIVE}", params={"offset": 5}, content=b"xyz")
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert response.json()["size"] == len(b"abc")
+    assert (await client.get(f"/api/v1/artifacts/{LIVE}")).content == b"abc"
+
+
+async def test_append_is_only_for_a_steps_log_and_transcript(client: AsyncClient) -> None:
+    response = await client.patch("/api/v1/artifacts/runs/r/s/1/diff.patch", params={"offset": 0}, content=b"x")
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert (await client.head("/api/v1/artifacts/runs/r/s/1/diff.patch")).status_code == HTTPStatus.NOT_FOUND

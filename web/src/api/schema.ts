@@ -18,8 +18,19 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        head?: never;
-        patch?: never;
+        /**
+         * Artifact Size
+         * @description Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist.
+         */
+        head: operations["artifact_size_api_v1_artifacts__key__head"];
+        /**
+         * Append Artifact
+         * @description Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.
+         *
+         *     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
+         *     (409, with the current size to resend from).
+         */
+        patch: operations["append_artifact_api_v1_artifacts__key__patch"];
         trace?: never;
     };
     "/api/v1/notifications": {
@@ -691,6 +702,14 @@ export interface components {
         ActiveRuns: {
             /** Active */
             active: number;
+        };
+        /**
+         * ArtifactSize
+         * @description Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).
+         */
+        ArtifactSize: {
+            /** Size */
+            size: number;
         };
         /**
          * BuildInsight
@@ -1958,6 +1977,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artifact_size_api_v1_artifacts__key__head: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    append_artifact_api_v1_artifacts__key__patch: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactSize"];
+                };
+            };
+            /** @description The offset is past the end */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactSize"];
+                };
             };
             /** @description Validation Error */
             422: {

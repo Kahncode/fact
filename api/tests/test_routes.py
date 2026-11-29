@@ -107,6 +107,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
     ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
+    ("/api/v1/artifacts/{key:path}", "PATCH"): [
+        "test_artifacts.test_appended_chunks_make_the_uploaded_file",
+        "test_artifacts.test_append_past_the_end_is_refused",
+    ],
     ("/api/v1/notifications", "POST"): [
         "test_notifications.test_same_dedupe_key_is_one_notification",
         "test_notifications.test_notification_errors",
