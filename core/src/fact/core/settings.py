@@ -167,6 +167,9 @@ class Settings(BaseSettings):
     log_level: LogLevel | None = None  # None: DEBUG in local and dev, INFO elsewhere
     log_gcp: bool = False  # JSON logs shaped for Google Cloud Logging
     data_dir: Path = Path("~/.fact")
+    # The factory DB on Postgres (`postgresql+asyncpg://...`, hosted: Supabase's pooler in session mode); None: SQLite
+    # at `db_path`. A secret (it carries the password), so it belongs in `.env` as `FACT_DATABASE_URL`.
+    database_url: SecretStr | None = None
     commit_author_name: str = "fact"
     commit_author_email: str = "fact"
     github_app_id: str | None = None  # App ID or Client ID; both are accepted as the JWT issuer

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import sqlalchemy as sa
 from alembic import command
-from fact.core.db import database_url
+from fact.core.db import database_url, render
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 
@@ -68,7 +68,7 @@ def _seed(sync_url: str) -> None:
 
 def test_notification_rules_upgrade_and_downgrade(tmp_path: Path) -> None:
     url = database_url(Settings(data_dir=tmp_path))
-    sync_url = url.replace("sqlite+aiosqlite", "sqlite")
+    sync_url = render(url.set(drivername="sqlite"))
     upgrade(url, BEFORE)
     _seed(sync_url)
 

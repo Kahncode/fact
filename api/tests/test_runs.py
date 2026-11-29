@@ -1,9 +1,16 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
 
+import pytest
+from fact.api.run_totals import lock_run, recompute_totals
+from fact.core.enums import StepOutcome, StepStatus
+from fact.core.models import Run, Step
+from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import text
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 RUN = {
@@ -144,6 +151,40 @@ async def test_totals_after_two_finished_steps(client: AsyncClient) -> None:
     assert detail["human_wait_seconds"] == 5  # noqa: PLR2004
     assert detail["tokens_in"] == 200  # noqa: PLR2004
     assert detail["tokens_out"] == 20  # noqa: PLR2004
+
+
+async def _wait_for_a_lock_wait(app: FastAPI) -> None:
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    async with app.state.sessions() as session:
+        for _ in range(200):
+            if await session.scalar(waiting):
+                return
+            await asyncio.sleep(0.01)
+    pytest.fail("the second writer never waited on the run")
+
+
+@pytest.mark.usefixtures("postgres_only")
+async def test_totals_of_two_steps_finishing_at_once_count_both(app: FastAPI, client: AsyncClient) -> None:
+    run = await _make_run(client)
+    one = await _make_step(client, run["id"], stage="implement")
+    two = await _make_step(client, run["id"], stage="review")
+    async with app.state.sessions() as first:  # a writer finishing `one`, holding the run until it commits
+        assert await lock_run(first, run["id"])
+        step = await first.get(Step, one["id"])
+        assert step is not None
+        step.status, step.outcome, step.ended_at = StepStatus.FINISHED, StepOutcome.PASSED, T0 + timedelta(seconds=11)
+        step.tokens_in = 100
+        await first.flush()
+        await recompute_totals(first, await first.get(Run, run["id"]))  # type: ignore[arg-type]
+        second = asyncio.create_task(_finish(client, two["id"], 20, "0.25"))
+        await _wait_for_a_lock_wait(app)
+        await first.commit()
+    await second
+    detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
+    assert detail["tokens_in"] == 200  # noqa: PLR2004
+    assert detail["machine_seconds"] == 30  # noqa: PLR2004
 
 
 async def test_unknown_ids_return_404(client: AsyncClient) -> None:

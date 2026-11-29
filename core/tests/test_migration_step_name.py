@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import sqlalchemy as sa
-from fact.core.db import database_url
+from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
 
@@ -43,7 +43,7 @@ ROWS = {
 
 def test_existing_steps_get_a_null_name(tmp_path: Path) -> None:
     url = database_url(Settings(data_dir=tmp_path))
-    engine = sa.create_engine(url.replace("sqlite+aiosqlite", "sqlite"))
+    engine = sa.create_engine(render(url.set(drivername="sqlite")))
     try:
         upgrade(url, BEFORE)
         with engine.begin() as conn:
