@@ -1,38 +1,15 @@
+import { Link } from "@tanstack/react-router";
+
 import type { Schemas } from "@/api/client";
 import { RelativeTime } from "@/components/relative-time";
+import { PullRequestChips, StatusBadge } from "@/components/runs/run-bits";
 import { formatDuration, formatUsd } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { OUTCOME_LABELS } from "@/lib/run-status";
 
 type Run = Schemas["RunRow"];
 
 // One row of the Runs page: status, task, where it is (or how it ended), who started it, when, how long,
 // what it cost, and its PRs.
-
-const OUTCOME_LABELS: Record<string, string> = {
-  succeeded: "Succeeded",
-  nothing_to_do: "Nothing to do",
-  failed: "Failed",
-  needs_human: "Needs a person",
-  stopped: "Stopped",
-};
-
-function statusTone(run: Run): string {
-  if (run.status === "queued") return "bg-status-queued";
-  if (run.status === "running") return "bg-status-running";
-  if (run.status === "waiting" || run.outcome === "needs_human") return "bg-status-waiting";
-  if (run.outcome === "failed") return "bg-status-failed";
-  if (run.outcome === "stopped") return "bg-status-queued";
-  return "bg-status-passed";
-}
-
-function StatusBadge({ run }: { run: Run }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-sm">
-      <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", statusTone(run))} />
-      {run.status}
-    </span>
-  );
-}
 
 /** Where an active run is (its current stage), or how a finished one ended. */
 function stageOrOutcome(run: Run): string {
@@ -61,51 +38,32 @@ function Cost({ run }: { run: Run }) {
   );
 }
 
-const PR_TONES: Record<string, string> = {
-  open: "border-status-running/50",
-  merged: "border-status-passed/60",
-  closed: "border-status-failed/50",
-};
-
-/** `fact:needs-review` reads "needs review". */
-function labelText(label: string): string {
-  return label.replace(/^fact:/, "").replace(/-/g, " ");
-}
-
-function PullRequestChips({ prs = [] }: { prs: Run["prs"] }) {
-  if (prs.length === 0) return <span className="text-muted-foreground">—</span>;
+/** The task key, linking to the run's page once its project's name is known. */
+function TaskKey({ run, projectName }: { run: Run; projectName: string | undefined }) {
+  const key = <code className="text-sm">{run.task_key}</code>;
+  if (!projectName) return key;
   return (
-    <ul aria-label="Pull requests" className="flex flex-wrap gap-1">
-      {prs.map((pr) => (
-        <li key={pr.url}>
-          <a
-            href={pr.url}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(
-              "inline-flex items-center gap-1 rounded-md border bg-card px-1.5 py-0.5 text-xs hover:bg-accent",
-              pr.state && PR_TONES[pr.state],
-            )}
-          >
-            <span className="font-mono">
-              {pr.repo.split("/").pop()}#{pr.number}
-            </span>
-            {pr.state && <span>{pr.state}</span>}
-            {pr.label && <span className="text-muted-foreground">· {labelText(pr.label)}</span>}
-          </a>
-        </li>
-      ))}
-    </ul>
+    <Link
+      to="/$project/runs/$runId"
+      params={{ project: projectName, runId: run.id }}
+      className="hover:underline"
+    >
+      {key}
+    </Link>
   );
 }
 
 export function RunRow({
   run,
   project,
+  projectName,
   now,
 }: {
   run: Run;
+  /** Shown under the task, for the runs across projects. */
   project?: string | undefined;
+  /** The run's project, for the link to its page. */
+  projectName: string | undefined;
   now: Date;
 }) {
   return (
@@ -114,7 +72,7 @@ export function RunRow({
         <StatusBadge run={run} />
       </td>
       <td className="max-w-80 px-3 py-2">
-        <code className="text-sm">{run.task_key}</code>
+        <TaskKey run={run} projectName={projectName} />
         {run.task_title && <p className="truncate text-sm">{run.task_title}</p>}
         {project && <p className="text-xs text-muted-foreground">{project}</p>}
       </td>

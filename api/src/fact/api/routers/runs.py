@@ -1,8 +1,9 @@
 from typing import Annotated, Any
 
-from fact.api.deps import get_session
+from fact.api.deps import get_artifacts, get_session
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
+from fact.api.run_detail import run_extras
 from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, RunFilter, list_rows
 from fact.api.run_schemas import (
     RunCreate,
@@ -16,6 +17,7 @@ from fact.api.run_schemas import (
 )
 from fact.api.run_totals import close_running_steps, recompute_totals
 from fact.api.scheduler import run_ended
+from fact.core.artifacts import LocalArtifactStore
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -27,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+Store = Annotated[LocalArtifactStore, Depends(get_artifacts)]
 
 
 async def _run_or_404(session: AsyncSession, run_id: str) -> Run:
@@ -123,13 +126,20 @@ async def list_runs(
 
 
 @router.get("/runs/{run_id}")
-async def get_run(run_id: str, session: Session) -> RunDetail:
+async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
+    """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
     run = await _run_or_404(session, run_id)
     order = (Step.queued_at, Step.started_at, Step.stage_id, Step.attempt)
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
     outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
     out = RunOut.model_validate(run).model_copy(update={"outputs": outputs})
-    return RunDetail(**out.model_dump(), manifest=run.manifest, steps=[StepOut.model_validate(s) for s in steps])
+    extras = await run_extras(session, request.app.state.settings, store, run, outputs)
+    return RunDetail(
+        **out.model_dump(),
+        **extras.model_dump(),
+        manifest=run.manifest,
+        steps=[StepOut.model_validate(s) for s in steps],
+    )
 
 
 @router.post("/runs/{run_id}/steps", status_code=status.HTTP_201_CREATED)

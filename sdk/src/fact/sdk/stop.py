@@ -1,5 +1,5 @@
 """
-Stopping a run, a component of the run: a person cancels the workflow (`fact stop`) to restart its task.
+Stopping a run, a component of the run: a person cancels the workflow (Stop on the run page) to restart its task.
 
 The run ends `stopped`: it writes a handoff note to the artifact store (the last stage reached, each agent step's
 summary, the PR links) and tears its workspace down so the task branch is free; then it ends like any run

@@ -199,3 +199,27 @@ async def test_a_step_without_a_harness_has_no_cost(client: AsyncClient) -> None
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     assert detail["cost_unknown_steps"] == 0  # only agent steps owe a cost
     assert Decimal(detail["cost_usd"]) == 0
+
+
+async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(client: AsyncClient) -> None:
+    run = await _make_run(client, workflow_id="run-gh-12-1", task_key="gh:o/r#12")
+    detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
+    assert detail["task_url"] == "https://github.com/o/r/issues/12"
+    assert detail["temporal_url"].endswith("/workflows/run-gh-12-1")
+    assert detail["handoff_ref"] is None  # not stopped: no note
+    assert detail["prs"] == []
+
+    pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7"}
+    output = {"kind": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
+    await client.put(f"/api/v1/runs/{run['id']}/outputs/change_set", json=output)
+    note = f"runs/{run['id']}/handoff.md"
+    assert (await client.put(f"/api/v1/artifacts/{note}", content=b"# Handoff")).status_code == HTTPStatus.NO_CONTENT
+
+    detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
+    assert detail["handoff_ref"] == note
+    assert detail["prs"] == [{**pr, "state": "open", "label": None}]
+
+
+async def test_a_file_task_has_no_tracker_link(client: AsyncClient) -> None:
+    run = await _make_run(client, task_key="task:M1-03")
+    assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["task_url"] is None

@@ -367,7 +367,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Run */
+        /**
+         * Get Run
+         * @description Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links.
+         */
         get: operations["get_run_api_v1_runs__run_id__get"];
         put?: never;
         post?: never;
@@ -1418,7 +1421,10 @@ export interface components {
             /** Workflow Type */
             workflow_type: string;
         };
-        /** RunDetail */
+        /**
+         * RunDetail
+         * @description The run page's run: its row plus its manifest, every step attempt in order, and what links it elsewhere.
+         */
         RunDetail: {
             /** Cache Read Tokens */
             cache_read_tokens: number;
@@ -1441,6 +1447,8 @@ export interface components {
             ended_at: string | null;
             /** Fact Version */
             fact_version: string | null;
+            /** Handoff Ref */
+            handoff_ref?: string | null;
             /** Home Sha */
             home_sha: string | null;
             /** Human Touches */
@@ -1459,6 +1467,8 @@ export interface components {
             outputs?: components["schemas"]["OutputOut"][];
             /** Project Id */
             project_id: number;
+            /** Prs */
+            prs?: components["schemas"]["RunPR"][];
             /** Started At */
             started_at: string | null;
             /** Started By */
@@ -1469,6 +1479,15 @@ export interface components {
             steps: components["schemas"]["StepOut"][];
             /** Task Key */
             task_key: string;
+            /** Task Title */
+            task_title?: string | null;
+            /** Task Url */
+            task_url?: string | null;
+            /**
+             * Temporal Url
+             * @default
+             */
+            temporal_url: string;
             /** Tokens In */
             tokens_in: number;
             /** Tokens Out */
@@ -2125,6 +2144,8 @@ export interface components {
             /** Attempt */
             attempt?: number | null;
             gate?: components["schemas"]["OpenGate"] | null;
+            /** Instructions */
+            instructions?: string[];
             /** Outcomes */
             outcomes?: components["schemas"]["StageOutcome"][];
             /** Stage */

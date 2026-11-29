@@ -1,4 +1,4 @@
-"""`fact gate`, `fact steer` and `fact stop` against a mocked API; the real handlers are tested in api/tests."""
+"""`fact gate` against a mocked API; the real handler is tested in api/tests."""
 
 import json
 
@@ -69,39 +69,10 @@ def test_gate_without_an_open_gate_fails_and_answers_nothing(
     assert posts == []
 
 
-def test_steer_sends_the_text(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_gate_of_an_unknown_workflow_id_fails(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     posts = _api(monkeypatch, settings, gate=None)
 
-    result = CliRunner().invoke(app, ["steer", "abc123", "use the fixture"])
-
-    assert result.exit_code == 0, result.output
-    assert posts == [("POST", "/api/v1/runs/abc123/instructions", {"text": "use the fixture"})]
-
-
-def test_stop_sends_the_reason(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    posts = _api(monkeypatch, settings, gate=None)
-
-    result = CliRunner().invoke(app, ["stop", "abc123", "--reason", "newer workflow"])
-
-    assert result.exit_code == 0, result.output
-    assert posts == [("POST", "/api/v1/runs/abc123/stop", {"reason": "newer workflow", "force": False})]
-    assert "handoff note" in result.output
-
-
-def test_stop_force_prints_the_workspace_to_delete(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    posts = _api(monkeypatch, settings, gate=None)
-
-    result = CliRunner().invoke(app, ["stop", "abc123", "--force"])
-
-    assert result.exit_code == 0, result.output
-    assert posts == [("POST", "/api/v1/runs/abc123/stop", {"reason": "", "force": True})]
-    assert str(settings.workspaces_dir / "abc123") in result.output
-
-
-def test_stop_of_an_unknown_workflow_id_fails(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    posts = _api(monkeypatch, settings, gate=None)
-
-    result = CliRunner().invoke(app, ["stop", "run-nope-1"])
+    result = CliRunner().invoke(app, ["gate", "run-nope-1", "approve"])
 
     assert result.exit_code == 1
     assert "run-nope-1" in result.output

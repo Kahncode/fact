@@ -187,6 +187,7 @@ class HumanSteps(Component):
             gate=gate,
             waiting=self._waiting,
             outcomes=list(self._outcomes),
+            instructions=list(self._steering),
         )
 
     def steer(self, text: str) -> None:

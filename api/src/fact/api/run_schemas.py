@@ -157,12 +157,6 @@ class RunOut(BaseModel):
     outputs: list[OutputOut] = Field(default_factory=list)  # what the run produced, as its steps recorded it
 
 
-class RunDetail(RunOut):
-    # the stages the workflow expected at the run's start, in graph order; None for a run that has not started
-    manifest: list[ManifestStage] | None = None
-    steps: list[StepOut]
-
-
 class CurrentStage(BaseModel):
     """Where an active run is: the stage of its latest step not finished, else of its latest step."""
 
@@ -187,3 +181,16 @@ class RunRow(RunOut):
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
     current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
     prs: list[RunPR] = Field(default_factory=list)
+
+
+class RunDetail(RunOut):
+    """The run page's run: its row plus its manifest, every step attempt in order, and what links it elsewhere."""
+
+    # the stages the workflow expected at the run's start, in graph order; None for a run that has not started
+    manifest: list[ManifestStage] | None = None
+    steps: list[StepOut]
+    task_title: str | None = None  # from the task mirror; None before its task is mirrored
+    task_url: str | None = None  # the issue on GitHub; None for a file task
+    temporal_url: str = ""  # the workflow in Temporal's Web UI
+    prs: list[RunPR] = Field(default_factory=list)
+    handoff_ref: str | None = None  # the artifact key of the handoff note a stopped run left, once written

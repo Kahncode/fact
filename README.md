@@ -37,39 +37,32 @@ Old pins and drained versions pile up with each upgrade: `uv run fact cleanup` r
 
 ## Starting a run
 
-With `fact dev` running, start the project's workflow for a task and follow it:
+With `fact dev` running, start the project's workflow for a task, then follow it on its page in the UI (`/<project>/runs/<run id>`, linked from each row of the Runs page):
 
 ```
 uv run fact run task:M1-02
-uv run fact status run-task-M1-02-1
 ```
 
 A project whose `.fact/project.yaml` sets `task_source.kind: github` takes its tasks from GitHub issues instead: `uv run fact run gh:owner/repo#12` starts issue 12 (it needs the GitHub App, below). fact's own work is GitHub issues on `Kahncode/fact`.
 
-`fact run` reads a file task from the project's default branch on `origin` (not your working tree), refuses if its dependencies are not done (`--force-deps` starts anyway) or if the task already has a run queued, running or waiting (stop it first with `fact stop`), and prints the run id, workflow id and a link to the run in the Temporal UI. Pass `--project` when several projects hold the same task key. `fact status` accepts a run id or a workflow id and shows the run's outcome and outputs (such as `change_set merged` and its link; the UI's Runs page, at `/runs` and in each project's Runs tab, lists every run, in progress first), its cost and tokens (input, cache read, cache write, output) and each step with its duration, outcome, cost and log links (a cost Claude Code never reported reads `unknown`, never $0), plus the gate the run is waiting at, if any, or another reason it waits (`Waiting:`).
+`fact run` reads a file task from the project's default branch on `origin` (not your working tree), refuses if its dependencies are not done (`--force-deps` starts anyway) or if the task already has a run queued, running or waiting (stop it first, on its run page), and prints the run id, workflow id and a link to the run in the Temporal UI. Pass `--project` when several projects hold the same task key. The UI's Runs page, at `/runs` and in each project's Runs tab, lists every run, in progress first. A run's page shows its task (linked to the tracker), its status and why it waits (the open gate, a review, or the usage limit until a time), its PRs, who started it, its workflow and build, its times (machine time and human wait), its cost and tokens (a cost Claude Code never reported is counted apart, never $0), the classification and assumptions, and a timeline of every step attempt: one row per stage, a loop showing as repeated bars, waits hatched and long waits shortened. Clicking a bar opens its side panel, a tab per attempt, with its status, timings, harness and model, cost, outputs and log links, and for a gate its question with Approve and Reject.
 
-An agent session that hits the Claude usage limit does not fail the run: the run waits until the limit resets (`fact status` shows `Waiting:  usage limit until <time> UTC`), however long that is, then resumes the same session. See `docs/spec/10-observability.md`.
+An agent session that hits the Claude usage limit does not fail the run: the run waits until the limit resets (its page shows `Waiting: usage limit until <time> UTC`), however long that is, then resumes the same session. See `docs/spec/10-observability.md`.
 
-When a run waits for you, answer its gate, or send instructions to its next agent session (a running session is not interrupted):
+When a run waits for you, answer its gate on the run page or from the CLI; **Add instruction** on the run page sends instructions to its next agent session (a running session is not interrupted; the text shows queued until a session takes it):
 
 ```
 uv run fact gate run-task-M1-02-1 approve
 uv run fact gate run-task-M1-02-1 reject --note "wrong approach, see the task"
-uv run fact steer run-task-M1-02-1 "Keep the old function name"
 ```
 
 `fact gate` answers the open gate; pass `--gate <id>` to answer a specific one.
 
-To restart a task on newer code, stop its run, then start the task again:
-
-```
-uv run fact stop run-task-M1-02-1 --reason "restart on the review fix"
-uv run fact run task:M1-02
-```
+To restart a task on newer code, stop its run with **Stop** on its page (it asks why; the reason goes into the handoff note), then start the task again with `uv run fact run task:M1-02`.
 
 The stopped run ends `stopped`: it leaves a handoff note (the reason, the last stage reached, the PR links, each agent session's summary), removes its workspace and keeps its branch and PR on GitHub. The next run starts from that branch, reuses the PR and gets the note in its prompts. Commits the old run never pushed are lost.
 
-A run whose worker version no worker runs anymore never handles a stop. `fact stop <run> --force` ends it at once: it terminates the workflow in Temporal and records the run `stopped` (reason `forced`), holding the task as a stopped run does, but writes no handoff note and leaves the workspace on disk; delete the folder it prints by hand.
+A run whose worker version no worker runs anymore never handles a stop. **Stop** with "Terminate at once" ticked ends it at once: it terminates the workflow in Temporal and records the run `stopped` (reason `forced`), holding the task as a stopped run does, but writes no handoff note and leaves the workspace on disk (`<data_dir>/workspaces/<run id>`; `fact cleanup` removes it).
 
 A project can require you to approve each task's plan before work starts: set `require_plan_approval` in its `.fact/project.yaml` (default true), or in a task's front matter to override it. The run then waits at an `approve_plan` gate; rejecting it ends the run `stopped`. fact's own project turns this off, since labelling an issue `fact:ready` already approves it.
 
@@ -134,9 +127,9 @@ A project's workflows are Python classes in its `.fact/workflows/`, built on `Fa
 
 A project can add its own step types as `Script` steps: a command in its repository (any language), declared with typed input and output models, which runs in the run's workspace and talks to fact through files and its exit code (the step protocol, `worker/README.md`).
 
-The worker loads each registered project's workflows from the latest commit on its home repository's default branch and pins every run to that version, so a run finishes on the code it started with. Merged workflow changes take effect when the worker restarts; runs still pinned to the old version then wait, and a plain `fact stop` cannot end them because their worker is gone, so stop runs before restarting (otherwise end them with `fact stop --force` and delete their workspace folder by hand). See `.fact/workflows/README.md` and `worker/README.md`.
+The worker loads each registered project's workflows from the latest commit on its home repository's default branch and pins every run to that version, so a run finishes on the code it started with. Merged workflow changes take effect when the worker restarts; runs still pinned to the old version then wait, and a plain stop cannot end them because their worker is gone, so stop runs before restarting (otherwise stop them with "Terminate at once" ticked on their run page and delete their workspace folder by hand). See `.fact/workflows/README.md` and `worker/README.md`.
 
-fact has one version (`0.5.0`, in the root `pyproject.toml`; before 1.0 a breaking change moves the minor). Each project's `.fact/project.yaml` must say which fact versions it works with, such as `fact: "~0.5"`. The worker refuses a project whose range excludes the running version: it logs the error, sends an `error` notification (`fact inbox`) and keeps serving every other project, while the scheduler holds that project's tasks (`incompatible` in `fact scheduler status`) and `fact run` refuses them. `sdk/api-snapshot.json` records what fact promises projects (the public `fact.sdk` API and the `project.yaml` schema); a test fails when it changes without the version moving, and `uv run python scripts/sdk_snapshot.py` regenerates it once the version has moved. `fact status` shows each run's fact version and config version (the git tree hash of `.fact/`). See `docs/spec/06-workflow-authoring.md`, Versions.
+fact has one version (`0.5.0`, in the root `pyproject.toml`; before 1.0 a breaking change moves the minor). Each project's `.fact/project.yaml` must say which fact versions it works with, such as `fact: "~0.5"`. The worker refuses a project whose range excludes the running version: it logs the error, sends an `error` notification (`fact inbox`) and keeps serving every other project, while the scheduler holds that project's tasks (`incompatible` in `fact scheduler status`) and `fact run` refuses them. `sdk/api-snapshot.json` records what fact promises projects (the public `fact.sdk` API and the `project.yaml` schema); a test fails when it changes without the version moving, and `uv run python scripts/sdk_snapshot.py` regenerates it once the version has moved. A run's page shows its build and fact version (the git tree hash of `.fact/`). See `docs/spec/06-workflow-authoring.md`, Versions.
 
 `python -m fact.sdk.check .fact` (also `fact-check`) checks a project's `.fact/` against fact: the `fact` range, that the workflows import and use only `fact.sdk`'s public names (never `temporalio` or `fact.core`), that their manifest derives, that every prompt and script they name exists and that their step declarations are valid. A project runs it in CI with `uses: Kahncode/fact/.github/actions/check@main` (fact `main` through `uvx`); a run whose change touches `.fact/` runs it among its checks; and the worker refuses a version that fails it, like an incompatible one. See `docs/spec/06-workflow-authoring.md`, Checking a project's workflows.
 

@@ -7,7 +7,7 @@ supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<
 `fact dev` that starts with the file finishes it:
 
 1. `stopping`: turn the scheduler off (its state before is recorded first), record the open runs and their tasks,
-   `fact stop` each (reason `breaking upgrade`) and wait until each ended; a run that ended another way (merged,
+   stop each (`POST /runs/{id}/stop`, reason `breaking upgrade`) and wait until each ended; a run that ended another way (merged,
    closed, needs a person) is dropped, not started again. Once all ended, the open runs are listed again: a run a
    `start_next` under way started after the first listing is recorded and stopped too;
 2. `upgrading`: make the new pin current and start its generation (the API restarts from it and migrates); once its
@@ -18,7 +18,7 @@ supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<
    stopped run's handoff), restore the scheduler's state, delete the file.
 
 An API that cannot be reached (it restarts) is retried at the next check. A run that will not stop keeps the upgrade
-in `stopping`: `fact stop --force` it by hand.
+in `stopping`: stop it by hand, forced, on its run page.
 """
 
 import json

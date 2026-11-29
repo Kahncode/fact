@@ -6,6 +6,7 @@ import { Empty } from "@/components/states";
 import { HomePage } from "@/routes/home";
 import { ProjectLayout, ProjectTabPage } from "@/routes/project";
 import { ProjectsPage } from "@/routes/projects";
+import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
 import { parseRunsSearch } from "@/lib/runs-search";
 
@@ -76,6 +77,27 @@ const projectRunsRoute = createRoute({
   },
 });
 
+// One run's page; the step attempt whose side panel is open is `?step=<id>`.
+const projectRunRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "runs/$runId",
+  validateSearch: (search: Record<string, unknown>): { step?: string | undefined } => ({
+    step: typeof search.step === "string" && search.step ? search.step : undefined,
+  }),
+  component: function ProjectRun() {
+    const { project, runId } = projectRunRoute.useParams();
+    const navigate = projectRunRoute.useNavigate();
+    return (
+      <RunPage
+        runId={runId}
+        project={project}
+        step={projectRunRoute.useSearch().step}
+        onStepChange={(step) => void navigate({ search: { step } })}
+      />
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   projectsRoute,
@@ -85,6 +107,7 @@ const routeTree = rootRoute.addChildren([
     tab("inbox", "Inbox"),
     tab("tasks", "Tasks"),
     projectRunsRoute,
+    projectRunRoute,
     tab("insights", "Insights"),
     tab("settings", "Settings"),
   ]),

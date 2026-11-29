@@ -55,3 +55,4 @@ class WorkflowStatus(_Model):
     gate: OpenGate | None = None  # the gate waiting for an answer, if any
     waiting: str | None = None  # why the run waits without a gate, such as `usage limit until <time>`
     outcomes: list[StageOutcome] = Field(default_factory=list)  # every step that ended, in order
+    instructions: list[str] = Field(default_factory=list)  # steering queued for the next agent session, oldest first

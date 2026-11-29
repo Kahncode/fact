@@ -80,7 +80,7 @@ async def list_rows(session: AsyncSession, scope: RunFilter, limit: int, offset:
             outputs=outputs.get(run.id, []),
             task_title=title,
             current_stage=stages.get(run.id),
-            prs=_prs(outputs.get(run.id, []), labels.get(run.id)),
+            prs=prs_of(outputs.get(run.id, []), labels.get(run.id)),
         )
         for run, title in found
     ]
@@ -144,7 +144,8 @@ def _change_set_prs(data: object) -> list[_PR]:
         return []
 
 
-def _prs(outputs: Sequence[OutputOut], label: str | None) -> list[RunPR]:
+def prs_of(outputs: Sequence[OutputOut], label: str | None) -> list[RunPR]:
+    """Return the PRs of the run's change set, each with its state and the classification label."""
     return [
         RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=out.state, label=label)
         for out in outputs

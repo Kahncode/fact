@@ -1,0 +1,183 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { expect, test } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { RunPage } from "@/routes/run";
+import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
+
+function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
+  return {
+    id: "s1",
+    run_id: "r1",
+    stage_id: "implement",
+    name: null,
+    kind: "agent",
+    attempt: 1,
+    status: "finished",
+    outcome: "passed",
+    harness: "claude-code",
+    model: "sonnet",
+    queued_at: null,
+    started_at: "2026-11-01T10:00:00Z",
+    ended_at: "2026-11-01T10:10:00Z",
+    wait_seconds: 0,
+    tokens_in: 1000,
+    tokens_out: 100,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+    cost_usd: "0.4",
+    usage_partial: false,
+    turns: 12,
+    peak_context_tokens: null,
+    log_ref: null,
+    transcript_ref: null,
+    outputs: null,
+    ...fields,
+  };
+}
+
+const RUN: Schemas["RunDetail"] = {
+  id: "r1",
+  workflow_id: "run-gh-12-1",
+  project_id: 1,
+  task_key: "gh:o/r#12",
+  task_title: "Run detail page",
+  task_url: "https://github.com/o/r/issues/12",
+  temporal_url: "http://localhost:8233/namespaces/default/workflows/run-gh-12-1",
+  workflow_type: "standard",
+  status: "running",
+  outcome: null,
+  complexity: null,
+  trigger: "manual",
+  started_by: "person",
+  worker_version: "abc+def",
+  home_sha: null,
+  fact_version: "0.4.0",
+  config_version: null,
+  created_at: "2026-11-01T10:00:00Z",
+  started_at: "2026-11-01T10:00:00Z",
+  ended_at: null,
+  machine_seconds: 1500,
+  human_wait_seconds: 0,
+  tokens_in: 3000,
+  tokens_out: 300,
+  cache_read_tokens: 0,
+  cache_write_tokens: 0,
+  cost_usd: "1.2",
+  cost_unknown_steps: 0,
+  human_touches: 0,
+  outputs: [],
+  prs: [],
+  handoff_ref: null,
+  manifest: [
+    { id: "implement", label: "Implement", kind: "agent" },
+    { id: "checks", label: "Checks", kind: "shell", loops_to: "implement" },
+  ],
+  steps: [
+    step({ id: "s1" }),
+    step({
+      id: "s2",
+      stage_id: "checks",
+      kind: "shell",
+      harness: null,
+      outcome: "failed_checks",
+      started_at: "2026-11-01T10:10:00Z",
+      ended_at: "2026-11-01T10:12:00Z",
+    }),
+    step({
+      id: "s3",
+      attempt: 2,
+      model: "opus",
+      status: "running",
+      outcome: null,
+      started_at: "2026-11-01T10:12:00Z",
+      ended_at: null,
+    }),
+  ],
+};
+
+/** The run's API; `queued` is what the status query lists, and the POSTs received are returned. */
+function serve(queued: string[] = []) {
+  const posts: { path: string; body: unknown }[] = [];
+  server.use(
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(RUN)),
+    http.get("/api/v1/runs/{run_id}/status", ({ response }) =>
+      response(200).json({ stage: "implement", attempt: 2, instructions: [...queued] }),
+    ),
+    http.get("/api/v1/runs", ({ response }) => response(200).json([])),
+    http.post("/api/v1/runs/{run_id}/stop", async ({ request, response }) => {
+      posts.push({ path: "stop", body: await request.json() });
+      return response(202).json({ run_id: "r1", human_touches: 1, hold_error: "" });
+    }),
+    http.post("/api/v1/runs/{run_id}/instructions", async ({ request, response }) => {
+      const body = await request.json();
+      posts.push({ path: "instructions", body });
+      queued.push(body.text);
+      return response(200).json({ run_id: "r1", human_touches: 1 });
+    }),
+  );
+  return posts;
+}
+
+function Harness() {
+  const [step, setStep] = useState<string>();
+  return <RunPage runId="r1" project="demo" step={step} onStepChange={setStep} />;
+}
+
+test("Stop asks for a reason and sends it", async () => {
+  const posts = serve();
+  renderWithRouter(<Harness />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  const form = screen.getByRole("form", { name: "Stop the run" });
+  const confirm = within(form).getByRole("button", { name: "Stop run" });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(form).getByRole("textbox"), { target: { value: "newer workflow" } });
+  fireEvent.click(confirm);
+
+  expect(await screen.findByText(/Stopping: the run ends stopped/)).toBeInTheDocument();
+  expect(posts).toEqual([{ path: "stop", body: { reason: "newer workflow", force: false } }]);
+});
+
+test("an added instruction shows queued until a step takes it", async () => {
+  const posts = serve();
+  renderWithRouter(<Harness />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Add instruction" }));
+  const form = screen.getByRole("form", { name: "Add an instruction" });
+  fireEvent.change(within(form).getByRole("textbox"), { target: { value: "use the fixture" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Queue instruction" }));
+
+  const queued = await screen.findByRole("region", { name: "Queued instructions" });
+  expect(queued).toHaveTextContent("use the fixture");
+  expect(posts).toEqual([{ path: "instructions", body: { text: "use the fixture" } }]);
+});
+
+test("a bar opens the side panel with a tab per attempt of its stage", async () => {
+  serve();
+  renderWithRouter(<Harness />);
+
+  const implement = await screen.findByRole("group", { name: "Implement" });
+  const bars = within(implement).getAllByRole("button");
+  expect(bars.map((bar) => bar.dataset.attempt)).toEqual(["1", "2"]); // the loop: two bars on one row
+  // hovering shows stage, attempt, times and outcome
+  fireEvent.click(
+    within(implement).getByRole("button", { name: /^Implement, attempt 1: .*Passed$/ }),
+  );
+
+  const panel = screen.getByRole("complementary", { name: "Step Implement" });
+  const tabs = within(panel).getAllByRole("tab");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["Attempt 1", "Attempt 2"]);
+  expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+  expect(within(panel).getByRole("tabpanel")).toHaveTextContent("claude-code · sonnet");
+
+  fireEvent.click(within(panel).getByRole("tab", { name: "Attempt 2" }));
+  expect(within(panel).getByRole("tab", { name: "Attempt 2" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(within(panel).getByRole("tabpanel")).toHaveTextContent("claude-code · opus");
+  expect(within(panel).getByRole("tabpanel")).toHaveTextContent("running");
+});
