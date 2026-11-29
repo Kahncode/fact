@@ -24,7 +24,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 ```
 fact/
 ├── AGENTS.md, CLAUDE.md   instructions (CLAUDE.md is the @AGENTS.md shim)
-├── fact.yaml              factory settings and project registry (the `fact dev` config)
+├── fact.yaml              factory settings (the `fact dev` config); its `projects` list is deprecated, imported once into the DB registry
 ├── pyproject.toml         uv workspace root, ruff/black/import-linter/pytest config
 ├── core/                  fact.core: settings, logging, DB models, migrations, artifact store, shared types
 ├── api/                   fact.api: FastAPI app
@@ -167,6 +167,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 - Workflows tell the task's source what a run does only through `TaskStatusSteps.report(event, ...)` (`fact.sdk.task_status`, the run's `tasks`), which runs the `report_status` control activity best effort; `fact.core.tasks.events.report` maps each `TaskEvent` to labels, comments and closing, then the activity hydrates the task into the mirror. Never call a `TaskSource` write-back from elsewhere in a run.
 - Each package owns its tests in its own `tests/`. Write, change and review tests by the `testing` skill (`.agents/skills/testing/SKILL.md`): only tests that earn their place, deterministic and fast.
 - Logging goes through `fact.core.logging` (structlog): call `configure_logging(env, level)` once at process start, get loggers with `get_logger(name)`, and wrap run/step work in `bind_run(run_id, step_id)` so every line carries `run_id`.
+- Which projects exist is data: the `projects` table is the project registry (`fact.api.projects`; `POST /api/v1/projects` checks the GitHub App reaches the home and its `.fact/project.yaml` parses), read by every API reader from the DB and by the worker through `GET /api/v1/projects` (`fact.worker.registry`, again each config round, so a new project is loaded without a restart). The projects `fact.yaml` still lists are imported once at the API's start, with a deprecation warning; never read `Settings.projects` elsewhere.
 - Factory settings come only from `fact.core.settings.get_settings()`, which loads `fact.yaml`; how a project's tasks run (routing, `step_defaults`, its `runner_pool`) is project config in its `.fact/project.yaml` (`fact.core.project_config`), never in `fact.yaml`. Step limits default in `fact.sdk.step_defaults`; a project's `step_defaults` overrides any value. There is no factory-wide run cap: concurrency is the runner pool's `max_concurrent_runs`, per project.
   - Priority, low to high: defaults, `fact.yaml`, `fact.<env>.yaml`, `.env`, `FACT_*` env vars with `__` nesting.
   - `FACT_CONFIG` points at another `fact.yaml`; `.env` is read from the same folder. Tests ignore it: the root `conftest.py` unsets it, so they always read this checkout's `fact.yaml`.

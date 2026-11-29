@@ -2,7 +2,8 @@
 `python -m fact.worker [--generation ID]`: run the workers until interrupted.
 
 With `--generation`, it serves that worker generation (`generation.py`): each project at the generation's home SHA,
-and only the newest generation makes its versions current. Without it, every project at its head, made current.
+and only the newest generation makes its versions current. Without it, every project at its head, made current. The
+projects are the project registry, read from the API (`registry.py`) at start and again every config round.
 One workflow worker per served project on `wf-<project>` (versioned and pinned, see `deployments.py`), and for
 each the `control` and workspace activity workers of the same version (`activity_workers.py`): every activity on the
 queue of its spec's zone, the workspace ones on the runner's queue (`sandbox`). Every activity heartbeats through
@@ -45,6 +46,7 @@ from fact.worker.generation import (
 )
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, factory_sha, load_project
+from fact.worker.registry import ApiRegistry, Registry
 from fact.worker.runners import LocalRunner
 from fact.worker.sandboxes import DockerUnavailableError
 from fact.worker.scheduler import delete_leftover_schedule
@@ -90,7 +92,7 @@ def _github_app(settings: Settings) -> GitHubApp | None:
         return None
 
 
-def _version_ops(workers: VersionWorkers, served: Served, factory: str) -> VersionOps:
+def _version_ops(workers: VersionWorkers, served: Served, factory: str, registry: Registry) -> VersionOps:
     """Return what the version manager does, on this process's Temporal client, git and API."""
     settings, local = workers.settings, workers.local
 
@@ -116,7 +118,12 @@ def _version_ops(workers: VersionWorkers, served: Served, factory: str) -> Versi
         refused=refused,
         replaced=lambda old, new: record_replaced(settings, served.generation, old, new),
         forgot=lambda p: record_drained(settings, served.generation, p),
+        homes=lambda: _homes(registry),
     )
+
+
+async def _homes(registry: Registry) -> dict[str, str]:
+    return {ref.name: ref.home for ref in await registry.projects()}
 
 
 async def _stop_task(task: asyncio.Task[None]) -> None:
@@ -134,14 +141,16 @@ async def run(generation: str | None = None) -> None:
     log = get_logger("fact.worker")
     github = _github_app(settings)
     runner = LocalRunner(settings, github=github)
-    served = await serve(settings, runner, generation)
-    projects = served.projects
     async with api_http(HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+        registry = ApiRegistry(http, settings.api_url)
+        refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
+        served = await serve(settings, runner, generation, refs)
+        projects = served.projects
         await notify_refused(http, settings.api_url, served.refused)
-        ops = _version_ops(VersionWorkers(client, settings, http, runner, github), served, await factory_sha())
-        versions = ConfigVersions(ops, watch=served.current)
+        workers = VersionWorkers(client, settings, http, runner, github)
+        versions = ConfigVersions(_version_ops(workers, served, await factory_sha(), registry), watch=served.current)
         stack.push_async_callback(versions.aclose)
-        homes = {ref.name: ref.home for ref in settings.projects}  # each one watched, a refused one included
+        homes = {ref.name: ref.home for ref in refs}  # each one watched, a refused one included
         await versions.start(projects, served.draining, homes, served.refused)
         await make_current(client, served)
         if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade

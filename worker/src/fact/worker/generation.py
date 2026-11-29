@@ -1,6 +1,8 @@
 """
 The projects a worker serves: every registered project at its head, or a worker generation's recorded home SHAs.
 
+The registered projects come from the project registry (`fact.worker.registry`, the API's), never from `fact.yaml`.
+
 `python -m fact.worker --generation <id>` serves generation `<id>` (`fact.core.generations`): each project is loaded
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
 by the newest generation; an older one skips it, since it never had it. Only the newest generation makes its versions
@@ -23,7 +25,7 @@ from fact.core import generations
 from fact.core.enums import NotificationKind
 from fact.core.generations import Generation
 from fact.core.logging import get_logger
-from fact.core.settings import Settings
+from fact.core.settings import ProjectRef, Settings
 from fact.worker.deployments import set_current_version
 from fact.worker.loader import (
     IncompatibleProjectError,
@@ -75,13 +77,14 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     settings: Settings,
     runner: LocalRunner,
     factory: str,
+    refs: list[ProjectRef],
     pins: dict[str, str] | None = None,
     *,
     only_pinned: bool = False,
     refused: list[Refused] | None = None,
 ) -> list[ProjectWorkflows]:
     """
-    Load every registered project, at `pins[name]` when given, else at its head; a failing one is logged and skipped.
+    Load every registered project (`refs`), at `pins[name]` when given, else at its head; a failing one is skipped.
 
     With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`.
 
@@ -89,8 +92,7 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     """
     loaded: list[ProjectWorkflows] = []
     pins = pins or {}
-    refs = [ref for ref in settings.projects if not only_pinned or ref.name in pins]
-    for ref in refs:
+    for ref in (r for r in refs if not only_pinned or r.name in pins):
         sha = pins.get(ref.name)
         try:
             project = await load_project(ref.name, ref.home, runner.remote_url, settings.pinned_dir, factory, sha=sha)
@@ -109,12 +111,13 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     return loaded
 
 
-async def serve(settings: Settings, runner: LocalRunner, generation_id: str | None) -> Served:
-    """Load the projects to serve: at their heads without a generation, else at the generation's home SHAs."""
+async def serve(settings: Settings, runner: LocalRunner, generation_id: str | None, refs: list[ProjectRef]) -> Served:
+    """Load the registered projects to serve: at their heads without a generation, else at its home SHAs."""
     factory = await factory_sha()
     refused: list[Refused] = []
     if generation_id is None:
-        return Served(await load_projects(settings, runner, factory, refused=refused), current=True, refused=refused)
+        loaded = await load_projects(settings, runner, factory, refs, refused=refused)
+        return Served(loaded, current=True, refused=refused)
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.read(directory, generation_id)
     if generation.factory != factory:
@@ -123,23 +126,29 @@ async def serve(settings: Settings, runner: LocalRunner, generation_id: str | No
     latest = generations.newest(directory)
     current = latest is not None and latest.id == generation.id
     if not current:  # an older generation never had the projects it did not record
-        for ref in settings.projects:
+        for ref in refs:
             if ref.name not in generation.projects:
                 log.info("project_not_in_generation", project=ref.name, generation=generation.id)
     projects = await load_projects(
-        settings, runner, factory, generation.projects, only_pinned=not current, refused=refused
+        settings, runner, factory, refs, generation.projects, only_pinned=not current, refused=refused
     )
     _record(directory, generation, projects, refused if current else None)
-    draining = await _load_draining(settings, runner, factory, generation, projects)
+    homes = {ref.name: ref.home for ref in refs}
+    draining = await _load_draining(settings, runner, factory, generation, projects, homes=homes)
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
     return Served(projects, current=current, refused=refused, draining=draining, generation=generation.id)
 
 
-async def _load_draining(
-    settings: Settings, runner: LocalRunner, factory: str, generation: Generation, loaded: list[ProjectWorkflows]
+async def _load_draining(  # noqa: PLR0913
+    settings: Settings,
+    runner: LocalRunner,
+    factory: str,
+    generation: Generation,
+    loaded: list[ProjectWorkflows],
+    *,
+    homes: dict[str, str],
 ) -> list[ProjectWorkflows]:
     """Load each version the generation recorded as draining; one that fails or is served already is skipped."""
-    homes = {ref.name: ref.home for ref in settings.projects}
     found: list[ProjectWorkflows] = []
     for project, shas in sorted(generation.draining.items()):
         for sha in sorted(shas):

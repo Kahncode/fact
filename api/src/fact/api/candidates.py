@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
+from fact.api.projects import registered
 from fact.api.run_counts import active_by_project, run_histories
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN
@@ -124,7 +125,7 @@ async def still_ready(settings: Settings, session: AsyncSession, pool: Pool, key
 async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     """Every project's ready tasks with their holds, and its active runs against its pool's cap: the preview's input."""
     active = await active_by_project(session)
-    pools = await asyncio.gather(*(read_pool(settings, ref) for ref in settings.projects))
+    pools = await asyncio.gather(*(read_pool(settings, ref) for ref in await registered(session)))
     tasks = [t for pool in pools for t in await pool_tasks(settings, session, pool)]
     loads = [
         ProjectLoad(project=p.project, active=active.get(p.project, 0), max_concurrent_runs=p.max_concurrent_runs)

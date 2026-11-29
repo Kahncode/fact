@@ -30,6 +30,7 @@ from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_lock import PoolLease
+from fact.api.projects import lookup, registry
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler_switch import is_on
@@ -38,7 +39,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.scheduler import PlannedTask, ProjectLoad, ReadyTask, plan
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
 from fact.core.tasks import is_issue
 from fact.core.usage_gate import GateState, UsageCheck
 from fastapi import HTTPException
@@ -80,13 +81,9 @@ class SchedulerPreview(BaseModel):
     projects: list[ProjectLoad] = Field(default_factory=list)  # each project's active runs against its pool's cap
 
 
-def _ref(settings: Settings, pool: str) -> ProjectRef | None:
-    return next((r for r in settings.projects if r.name == pool), None)
-
-
 async def start_next(state: State, pool: str, *, ignore_switch: bool = False) -> NextStart:
     """Start the pool's next ready task, if its cap, the usage gate and a re-read allow one."""
-    ref = _ref(state.settings, pool)
+    ref = await lookup(state.sessions, pool)
     if ref is None:
         return NextStart(pool=pool, reason=f"no project {pool}")
     if not ignore_switch and state.settings.is_dev_environment():
@@ -146,7 +143,7 @@ async def _reread(state: State, pool: Pool, task: ReadyTask) -> str:
         return ""
     settings: Settings = state.settings
     try:
-        app, synced = github_app.shared_app(settings), await synced_repos(settings)
+        app, synced = github_app.shared_app(settings), await synced_repos(await registry(state.sessions))
         async with state.sessions() as session:
             await hydrate(session, app, synced, task.task_key)
             await session.commit()
@@ -190,7 +187,7 @@ async def start_ready(state: State, pool: str) -> list[NextStart]:
 
 async def start_all(state: State) -> list[NextStart]:
     """`start_ready` for every pool (the end of a sync pass, `fact scheduler on`)."""
-    return [r for ref in state.settings.projects for r in await start_ready(state, ref.name)]
+    return [r for ref in await registry(state.sessions) for r in await start_ready(state, ref.name)]
 
 
 async def run_ended(state: State, project: str, task_key: str) -> None:

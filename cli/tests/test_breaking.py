@@ -40,8 +40,7 @@ class FakeApi:
     def set_scheduler(self, *, on: bool) -> None:
         self.scheduler = on
 
-    def open_runs(self, project_names: list[str]) -> list[OpenRun]:
-        assert project_names == ["acme"]
+    def open_runs(self) -> list[OpenRun]:
         assert not self.scheduler  # off first: no run starts while they are listed
         return [r for r in self.runs if r.run_id not in self.outcomes]
 
@@ -320,6 +319,8 @@ def test_the_upgrade_file_is_not_taken_for_a_process_record(project_settings: Se
 
 def test_the_api_client_reads_open_runs_and_takes_a_refused_start_as_done(monkeypatch: pytest.MonkeyPatch) -> None:
     def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/projects":  # the registry
+            return httpx.Response(200, json=[{"name": "acme"}])
         if request.url.path == "/api/v1/runs":
             status = request.url.params["status"]
             return httpx.Response(200, json=[{"id": "r1", "task_key": "gh:o/acme#1"}] if status == "waiting" else [])
@@ -329,7 +330,7 @@ def test_the_api_client_reads_open_runs_and_takes_a_refused_start_as_done(monkey
     monkeypatch.setattr(projects, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport))
     api = HttpUpgradeApi()
 
-    assert api.open_runs(["acme"]) == [OpenRun("r1", "gh:o/acme#1", "acme")]
+    assert api.open_runs() == [OpenRun("r1", "gh:o/acme#1", "acme")]
     assert api.start("gh:o/acme#1", "acme") == '{"detail":"gh:o/acme#1 already has an active run"}'
     api.stop("r1", REASON)  # already ended: nothing more to do
 
@@ -343,6 +344,8 @@ def test_the_api_client_pages_past_a_full_page_without_skipping_a_run(monkeypatc
     pages: list[dict[str, str]] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/projects":  # the registry
+            return httpx.Response(200, json=[{"name": "acme"}])
         params = dict(request.url.params)
         if params["status"] != "waiting":
             return httpx.Response(200, json=[])
@@ -356,7 +359,7 @@ def test_the_api_client_pages_past_a_full_page_without_skipping_a_run(monkeypatc
     transport = httpx.MockTransport(answer)
     monkeypatch.setattr(projects, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport))
 
-    found = HttpUpgradeApi().open_runs(["acme"])
+    found = HttpUpgradeApi().open_runs()
 
     assert sorted(r.run_id for r in found) == sorted(f"r{n}" for n in range(RUNS_PAGE + 1))
     assert [p.get("until") is None for p in pages] == [True, False]  # a full page, then a short one after it

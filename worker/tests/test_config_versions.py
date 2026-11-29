@@ -39,6 +39,7 @@ class World:
     failing: list[Exception] = field(default_factory=list)  # what the next loads raise, one each
     loads: list[str] = field(default_factory=list)  # the SHAs loaded
     swapped: asyncio.Event = field(default_factory=asyncio.Event)  # a version was made current
+    registry: dict[str, str] = field(default_factory=dict)  # the projects registered, by the API
 
     def ops(self) -> VersionOps:
         @asynccontextmanager
@@ -84,7 +85,11 @@ class World:
             refused=refused,
             replaced=lambda old, new: self.records.append(("replaced", old and old.home_sha, new.home_sha)),
             forgot=lambda v: self.records.append(("drained", v.home_sha)),
+            homes=self.homes,
         )
+
+    async def homes(self) -> dict[str, str]:
+        return dict(self.registry)
 
 
 async def _started(world: World, *, watch: bool = True) -> ConfigVersions:
@@ -197,6 +202,21 @@ async def test_a_project_refused_at_start_is_watched_and_its_fix_made_current() 
     assert world.current == version(NEW_SHA).version
     assert world.polling == {version(NEW_SHA).version}
     assert world.records == [("replaced", None, NEW_SHA)]  # its first version: its `incompatible` record cleared
+
+
+async def test_a_project_registered_while_the_worker_runs_is_loaded_and_made_current() -> None:
+    world = World(head=NEW_SHA, current=None)
+    versions = ConfigVersions(world.ops(), watch=True)
+    await versions.start([], [], {})  # nothing registered at start
+
+    await versions.check()
+    assert world.loads == []
+
+    world.registry = {"acme": "o/acme"}  # `POST /api/v1/projects`
+    await versions.check()
+
+    assert world.current == version(NEW_SHA).version
+    assert world.records == [("replaced", None, NEW_SHA)]
 
 
 async def test_a_worker_that_only_drains_never_loads_a_new_version() -> None:

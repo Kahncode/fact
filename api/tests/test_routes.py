@@ -11,6 +11,13 @@ from fact.core.settings import Settings
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
+    ("/api/v1/projects", "POST"): [
+        "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",
+        "test_projects.test_creating_a_project_fails_clearly_and_registers_nothing",
+    ],
+    ("/api/v1/projects/{name}", "GET"): [
+        "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
+    ],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [

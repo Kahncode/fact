@@ -15,6 +15,7 @@ from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
+from fact.api.projects import registered
 from fact.api.scheduler import start_ready
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
@@ -92,7 +93,7 @@ async def refresh_mirror(
     A GitHub failure raises a 502 `HTTPException`.
     """
     settings = request.app.state.settings
-    app, synced = github_app.shared_app(settings), await synced_repos(settings)
+    app, synced = github_app.shared_app(settings), await synced_repos(await registered(session))
     before = await mirror_store.find(session, key)
     seen, project = _seen(before), before.project if before else None
     task = None

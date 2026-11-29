@@ -1,7 +1,8 @@
 """
 `report_status`: tell the task's source about a run event (labels, comments, PR links, closing).
 
-The source is the one the project's `.fact/project.yaml` names, read from the project's local checkout. Reporting is
+The source is the one the project's `.fact/project.yaml` names, read from the project's local checkout (its path in the
+project registry, `fact.worker.registry`). Reporting is
 bookkeeping: a project without a checkout, or whose source cannot be written yet, is skipped with a log line.
 
 Write-through: once GitHub took an issue's write-backs, the activity asks the API to hydrate the task
@@ -20,6 +21,7 @@ from fact.core.project_config import ConfigError, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import TaskSource, is_issue, source_for
 from fact.core.tasks.events import report
+from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -36,9 +38,18 @@ API_PREFIX = "/api/v1"
 
 
 class TaskStatusActivities:
-    def __init__(self, settings: Settings | None = None, http_client: httpx.AsyncClient | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        http_client: httpx.AsyncClient | None = None,
+        registry: Registry | None = None,
+    ) -> None:
         self._settings = settings
         self._http = http_client  # None: no write-through (tests without an API)
+        if registry is None:  # the API's, once there is one; else no project is known
+            api_url = (settings or get_settings()).api_url
+            registry = ApiRegistry(http_client, api_url) if http_client is not None else StaticRegistry()
+        self._registry = registry
 
     async def _hydrate(self, key: str) -> None:
         """Ask the API to re-read the task into the mirror; best effort."""
@@ -56,7 +67,7 @@ class TaskStatusActivities:
 
     async def _source(self, project: str) -> TaskSource | None:
         settings = self._settings or get_settings()
-        ref = next((r for r in settings.projects if r.name == project), None)
+        ref = await self._registry.get(project)
         path = project_path(ref) if ref else None
         if path is None:
             return None

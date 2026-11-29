@@ -13,6 +13,7 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 from typing import Annotated
 
 from fact.api.deps import get_session
+from fact.api.projects import registry
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
 from fact.api.scheduler_switch import is_on, set_on
@@ -46,7 +47,7 @@ async def _state(request: Request, session: AsyncSession) -> SchedulerState:
 async def scheduler_run_next(request: Request) -> list[NextStart]:
     """Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not."""
     state = request.app.state
-    return [await start_next(state, ref.name, ignore_switch=True) for ref in state.settings.projects]
+    return [await start_next(state, ref.name, ignore_switch=True) for ref in await registry(state.sessions)]
 
 
 @router.get("/scheduler/preview")
