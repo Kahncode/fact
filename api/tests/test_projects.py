@@ -10,6 +10,7 @@ import pytest
 from fact.api.app import create_app
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
+from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
@@ -148,7 +149,8 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
                 async with app.state.sessions() as session:
                     rows = (await session.scalars(select(Project))).all()
                 transport = ASGITransport(app=app)
-                async with AsyncClient(transport=transport, base_url="http://test") as client:
+                headers = auth_headers(settings)
+                async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
                     names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
         assert [(r.name, r.home_repo, r.path) for r in rows] == [(PROJECT, HOME, checkout.as_posix())]
         assert names == [PROJECT]

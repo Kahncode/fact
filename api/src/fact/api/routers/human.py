@@ -10,6 +10,7 @@ Handlers are called by name from `fact.core.gates`; the API never imports `fact.
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
+from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.failure_cap import held_key
@@ -47,7 +48,7 @@ from temporalio.exceptions import FailureError
 from temporalio.service import RPCError, RPCStatusCode
 
 log = get_logger(__name__)
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 # A query or update needs the workflow's worker; without one it would wait for Temporal's own deadline.

@@ -1,5 +1,6 @@
 from typing import Annotated, Any
 
+from fact.api.auth import RUNNER, SERVICE, USER
 from fact.api.deps import get_artifacts, get_session
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
@@ -73,7 +74,7 @@ async def _commit_unique(session: AsyncSession, detail: str) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail) from exc
 
 
-@router.post("/runs", status_code=status.HTTP_201_CREATED)
+@router.post("/runs", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
 async def create_run(body: RunCreate, session: Session) -> RunOut:
     project = await session.scalar(select(Project).where(Project.name == body.project))
     if project is None:
@@ -84,7 +85,7 @@ async def create_run(body: RunCreate, session: Session) -> RunOut:
     return RunOut.model_validate(run)
 
 
-@router.patch("/runs/{run_id}")
+@router.patch("/runs/{run_id}", dependencies=[SERVICE])
 async def update_run(
     run_id: str, body: RunUpdate, request: Request, session: Session, background: BackgroundTasks
 ) -> RunOut:
@@ -108,7 +109,7 @@ async def update_run(
     return RunOut.model_validate(run)
 
 
-@router.get("/runs")
+@router.get("/runs", dependencies=[USER])
 async def list_runs(
     session: Session,
     scope: Annotated[RunFilter, Query()],
@@ -125,7 +126,7 @@ async def list_runs(
     return await list_rows(session, scope, limit, offset)
 
 
-@router.get("/runs/{run_id}")
+@router.get("/runs/{run_id}", dependencies=[USER])
 async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
     """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
     run = await _run_or_404(session, run_id)
@@ -142,7 +143,7 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     )
 
 
-@router.post("/runs/{run_id}/steps", status_code=status.HTTP_201_CREATED)
+@router.post("/runs/{run_id}/steps", dependencies=[RUNNER], status_code=status.HTTP_201_CREATED)
 async def create_step(run_id: str, body: StepCreate, session: Session, response: Response) -> StepOut:
     """
     Create the step (201), or restart the row the same stage and attempt already has (200).
@@ -183,7 +184,7 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
     return await session.scalar(query)
 
 
-@router.patch("/steps/{step_id}")
+@router.patch("/steps/{step_id}", dependencies=[RUNNER])
 async def update_step(step_id: str, body: StepUpdate, session: Session) -> StepOut:
     step = await _step_or_404(session, step_id)
     was = step.status
