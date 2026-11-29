@@ -6,7 +6,7 @@ from pathlib import Path
 
 PROJECT = "acme"
 PROJECT_YAML = """name: acme
-fact: "~0.5"
+fact: "~0.6"
 repositories:
   - full_name: acme/home
     role: backend
@@ -15,8 +15,7 @@ task_source:
   path: tasks
 workflows:
   default: standard
-runner_pool:
-  max_concurrent_runs: 1
+runner_pool: local
 experiments:  # every run gets `always`; `rare` (one run in a trillion) leaves it the default
   always:
     variants:

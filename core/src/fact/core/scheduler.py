@@ -9,8 +9,9 @@ names the Temporal Schedule that ran the scheduler before; the worker deletes it
 still has it.
 
 `plan` is `fact scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
-deterministic. Each project's candidates are ordered on their own; the projects take turns (in name order), each
-offering its next task, and each fills only its own runner pool's `max_concurrent_runs`.
+deterministic. Each project's candidates are ordered on their own; the projects take turns, the one with the fewest
+active runs first (then by name), each offering its next task into its runner pool's free slots: projects naming the
+same pool share its `max_concurrent_runs`.
 """
 
 import re
@@ -36,7 +37,7 @@ class Hold(StrEnum):
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
-    CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`
+    CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`, across every project on it
     USAGE = "usage"  # a Claude usage window is inside its reserve
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
 
@@ -64,15 +65,26 @@ class ReadyTask(_Model):
 
 class ProjectLoad(_Model):
     project: str
+    pool: str  # the runner pool it names
     active: int  # runs queued, running or waiting
-    max_concurrent_runs: int  # its runner pool's cap
+
+
+class PoolLoad(_Model):
+    """A runner pool of the factory settings: its cap and the active runs of every project on it."""
+
+    pool: str
+    kind: str
+    max_concurrent_runs: int
+    active: int  # runs queued, running or waiting, of every project naming the pool
+    projects: list[str] = Field(default_factory=list)  # the registered projects naming it
 
 
 class ReadyTasks(_Model):
-    """The mirror's ready tasks, and each project's active runs against its pool's cap."""
+    """The mirror's ready tasks, each project's active runs, and each pool's load against its cap."""
 
     tasks: list[ReadyTask] = Field(default_factory=list)
     projects: list[ProjectLoad] = Field(default_factory=list)
+    pools: list[PoolLoad] = Field(default_factory=list)
 
 
 class PlannedTask(_Model):
@@ -141,19 +153,22 @@ def _held_detail(task: ReadyTask) -> str:
 
 
 class _Slots:
-    """The free slots of each project's runner pool, taken as `plan` gives them out."""
+    """The free slots of each runner pool, taken as `plan` gives them out, and each project's active runs."""
 
     def __init__(self, ready: ReadyTasks, usage_full: str) -> None:
-        self.caps = {p.project: p.max_concurrent_runs for p in ready.projects}
-        self.free = {p.project: p.max_concurrent_runs - p.active for p in ready.projects}
+        self.pool_of = {p.project: p.pool for p in ready.projects}
+        self.active = {p.project: p.active for p in ready.projects}
+        self.caps = {p.pool: p.max_concurrent_runs for p in ready.pools}
+        self.free = {p.pool: p.max_concurrent_runs - p.active for p in ready.pools}
         self.usage_full = usage_full
 
     def take(self, task: ReadyTask) -> PlannedTask:
-        if self.free.get(task.project, 0) <= 0:
-            cap = self.caps.get(task.project, 0)
-            detail = f"project {task.project} max_concurrent_runs {cap} reached"
+        pool = self.pool_of.get(task.project, "")
+        if self.free.get(pool, 0) <= 0:
+            detail = f"runner pool {pool} max_concurrent_runs {self.caps.get(pool, 0)} reached"
             return PlannedTask(task=task, hold=Hold.CAP, detail=detail)
-        self.free[task.project] -= 1
+        self.free[pool] -= 1
+        self.active[task.project] = self.active.get(task.project, 0) + 1
         return PlannedTask(task=task, hold=Hold.USAGE if self.usage_full else None, detail=self.usage_full)
 
 
@@ -172,8 +187,9 @@ def plan(ready: ReadyTasks, usage_full: str = "") -> list[PlannedTask]:
     Every candidate in start order with the reason it waits, if any.
 
     Each project's tasks are ordered on their own by effective priority, then dependency depth, then id. The projects
-    take turns in name order, each offering its next task; each project fills only its own runner pool's slots.
-    `usage_full` (why the usage gate holds) holds every task the caps would let start.
+    take turns, the one with the fewest active runs first (then by name), each offering its next task; a project fills
+    only its runner pool's slots, shared with the other projects on it. `usage_full` (why the usage gate holds) holds
+    every task the caps would let start.
     """
     queues: dict[str, deque[ReadyTask]] = {}
     for task in sorted(ready.tasks, key=lambda t: (t.project, start_order(t))):
@@ -181,8 +197,8 @@ def plan(ready: ReadyTasks, usage_full: str = "") -> list[PlannedTask]:
     slots = _Slots(ready, usage_full)
     planned: list[PlannedTask] = []
     while queues:
-        for project, queue in list(queues.items()):
-            _offer_next(queue, slots, planned)
-            if not queue:
-                del queues[project]
+        project = min(queues, key=lambda p: (slots.active.get(p, 0), p))
+        _offer_next(queues[project], slots, planned)
+        if not queues[project]:
+            del queues[project]
     return planned

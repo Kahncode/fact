@@ -7,9 +7,10 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 
 import httpx
-from fact.core.activity_contract import SANDBOX_QUEUE
+from fact.core.activity_contract import runner_queue
 from fact.core.github import GitHubApp, GitHubError
 from fact.core.logging import get_logger
+from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
@@ -85,8 +86,8 @@ class LocalRunner:
     `.git`, hooks and config. With a `github` App, clones commit as the App's bot user (fact[bot]); otherwise, or if
     that lookup fails, as `commit_author_name`/`commit_author_email` from settings.
 
-    Its handles name `task_queue`, the queue every step on the workspace is sent to: the sandbox queue, as the
-    workers run on this one machine.
+    Its handles name `task_queue`, the queue every step on the workspace is sent to: its runner pool's
+    (`runner-<pool>`, the default pool's unless given; `on_pool` makes the same runner for another pool).
 
     `factory_root` is the checkout of the factory that is running; `prepare` refuses a workspace inside it or inside
     `pinned_dir`, so an agent never edits the code it runs on.
@@ -101,13 +102,19 @@ class LocalRunner:
         remote_url: Callable[[str], str] = github_url,
         github: GitHubApp | None = None,
         factory_root: Path = REPO_ROOT,
-        task_queue: str = SANDBOX_QUEUE,
+        task_queue: str = runner_queue(DEFAULT_POOL),
     ) -> None:
         self._settings = settings
         self.task_queue = task_queue
         self.remote_url = remote_url
         self._github = github
         self._factory_root = factory_root
+
+    def on_pool(self, pool: str) -> LocalRunner:
+        """Return the same runner for runner pool `pool`: its handles name `runner-<pool>`."""
+        return LocalRunner(
+            self._settings, self.remote_url, self._github, self._factory_root, task_queue=runner_queue(pool)
+        )
 
     def _handle(
         self, run_id: str, root: Path, repos: dict[str, str], branches: dict[str, str] | None = None

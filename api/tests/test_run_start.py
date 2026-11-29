@@ -60,7 +60,7 @@ def test_plan_approval_from_task_else_project(project: bool, task: bool | None, 
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.5",
+            "fact": "~0.6",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "require_plan_approval": project,
             "workflows": {"default": "standard"},
@@ -78,7 +78,7 @@ def test_merge_policy_routing_and_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.5",
+            "fact": "~0.6",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "auto_merge": False,
@@ -99,7 +99,7 @@ def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.5",
+            "fact": "~0.6",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
@@ -228,7 +228,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.5",
+            "fact": "~0.6",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

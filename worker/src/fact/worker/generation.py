@@ -95,7 +95,9 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     for ref in (r for r in refs if not only_pinned or r.name in pins):
         sha = pins.get(ref.name)
         try:
-            project = await load_project(ref.name, ref.home, runner.remote_url, settings.pinned_dir, factory, sha=sha)
+            project = await load_project(
+                ref.name, ref.home, runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
+            )
         except (WorkflowLoadError, RunnerError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
@@ -156,7 +158,7 @@ async def _load_draining(  # noqa: PLR0913
                 continue
             try:
                 version = await load_project(
-                    project, homes[project], runner.remote_url, settings.pinned_dir, factory, sha=sha
+                    project, homes[project], runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
                 )
             except (WorkflowLoadError, RunnerError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400

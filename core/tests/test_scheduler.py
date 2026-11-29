@@ -1,8 +1,8 @@
-"""`plan`: priority, depth then id per project, projects in turn, within the caps; `FileTaskSource.depths`."""
+"""`plan`: priority, depth then id per project, fewest active runs first, within the pools' caps; `depths`."""
 
 from pathlib import Path
 
-from fact.core.scheduler import ProjectLoad, ReadyTask, ReadyTasks, plan
+from fact.core.scheduler import PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, plan
 from fact.core.tasks.files import FileTaskSource
 from fact.core.types import Priority
 
@@ -22,8 +22,10 @@ def _task(
 
 
 def _ready(tasks: list[ReadyTask], **projects: tuple[int, int]) -> ReadyTasks:
-    loads = [ProjectLoad(project=p, active=a, max_concurrent_runs=m) for p, (a, m) in projects.items()]
-    return ReadyTasks(tasks=tasks, projects=loads)
+    """Each project `(active, cap)` on a pool of its own, named after it."""
+    loads = [ProjectLoad(project=p, pool=p, active=a) for p, (a, _) in projects.items()]
+    pools = [PoolLoad(pool=p, kind="local", max_concurrent_runs=m, active=a) for p, (a, m) in projects.items()]
+    return ReadyTasks(tasks=tasks, projects=loads, pools=pools)
 
 
 def plan_starts(ready: ReadyTasks) -> list[ReadyTask]:
@@ -60,7 +62,21 @@ def test_pool_cap_counts_active_runs() -> None:
 def test_a_full_pool_leaves_other_projects_free() -> None:
     tasks = [_task("M1-01", project="a"), _task("M1-02", project="a"), _task("M1-03", project="b")]
     chosen = plan_starts(_ready(tasks, a=(1, 2), b=(0, 2)))
-    assert [(t.project, t.task_id) for t in chosen] == [("a", "M1-01"), ("b", "M1-03")]
+    assert [(t.project, t.task_id) for t in chosen] == [("b", "M1-03"), ("a", "M1-01")]  # fewest active runs first
+
+
+def test_projects_on_one_pool_share_its_cap_fewest_active_first() -> None:
+    tasks = [_task(f"M1-0{n}", project=p) for p in ("a", "b") for n in (1, 2, 3)]
+    loads = [ProjectLoad(project="a", pool="p", active=1), ProjectLoad(project="b", pool="p", active=0)]
+    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=4, active=1)]
+    planned = plan(ReadyTasks(tasks=tasks, projects=loads, pools=pools))
+    # b (0 active) first, then a and b tied at 1 (by name), then the pool's cap of 4 holds the rest
+    assert [(p.task.project, p.task.task_id) for p in planned if p.hold is None] == [
+        ("b", "M1-01"),
+        ("a", "M1-01"),
+        ("b", "M1-02"),
+    ]
+    assert {p.detail for p in planned if p.hold == "cap"} == {"runner pool p max_concurrent_runs 4 reached"}
 
 
 def test_unknown_project_gets_nothing() -> None:

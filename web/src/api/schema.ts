@@ -900,8 +900,11 @@ export interface paths {
         };
         /**
          * Change Stream
-         * @description Change hints, one `message` event per changed row: data `{"type": "run|step|notification|project", "id", "project"}`.
+         * @description Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
          *
+         *     A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
+         *     project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
+         *     for the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).
          *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
          *     the client refetches what it shows.
          */
@@ -1072,12 +1075,16 @@ export interface components {
         /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
+         *
+         *     `run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.
          */
         ChangeEvent: {
             /** Id */
             id: string;
             /** Project */
             project: string | null;
+            /** Run */
+            run?: string | null;
             type: components["schemas"]["ChangeType"];
         };
         /**
@@ -1535,6 +1542,22 @@ export interface components {
             hold?: components["schemas"]["Hold"] | null;
             task: components["schemas"]["ReadyTask"];
         };
+        /**
+         * PoolLoad
+         * @description A runner pool of the factory settings: its cap and the active runs of every project on it.
+         */
+        PoolLoad: {
+            /** Active */
+            active: number;
+            /** Kind */
+            kind: string;
+            /** Max Concurrent Runs */
+            max_concurrent_runs: number;
+            /** Pool */
+            pool: string;
+            /** Projects */
+            projects?: string[];
+        };
         /** ProjectCreate */
         ProjectCreate: {
             /** Home */
@@ -1569,6 +1592,7 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            pool?: components["schemas"]["PoolLoad"] | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
             /** Settings */
@@ -1615,8 +1639,8 @@ export interface components {
         ProjectLoad: {
             /** Active */
             active: number;
-            /** Max Concurrent Runs */
-            max_concurrent_runs: number;
+            /** Pool */
+            pool: string;
             /** Project */
             project: string;
         };
@@ -2093,6 +2117,8 @@ export interface components {
         };
         /** SchedulerPreview */
         SchedulerPreview: {
+            /** Pools */
+            pools?: components["schemas"]["PoolLoad"][];
             /** Projects */
             projects?: components["schemas"]["ProjectLoad"][];
             /** Tasks */
@@ -4204,7 +4230,10 @@ export interface operations {
     };
     change_stream_api_v1_stream_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description What the page shows, one or more: `project:<name>`, `run:<id>`, `home` or `notifications`. */
+                topic?: string[] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4217,6 +4246,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

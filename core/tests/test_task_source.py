@@ -44,7 +44,7 @@ def _config(kind: str = "files") -> ProjectConfig:
     return ProjectConfig.model_validate(
         {
             "name": "p",
-            "fact": "~0.5",
+            "fact": "~0.6",
             "repositories": [{"full_name": "acme/app", "role": "app"}],
             "task_source": source,
             "workflows": {"default": "standard"},

@@ -10,7 +10,7 @@ const SETTINGS = {
   task_source: { kind: "github", path: "tasks", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
   defaults: { harness: "claude-code", model: "sonnet" },
-  runner_pool: { kind: "docker", max_concurrent_runs: 3 },
+  runner_pool: "docker",
   require_plan_approval: false,
   auto_merge: true,
   merge_method: "rebase",
@@ -35,6 +35,13 @@ function project(paused: boolean): Schemas["ProjectDetail"] {
     held: [],
     settings: SETTINGS,
     settings_error: null,
+    pool: {
+      pool: "docker",
+      kind: "docker",
+      max_concurrent_runs: 3,
+      active: 2,
+      projects: ["acme", "beta"],
+    },
   };
 }
 
@@ -104,4 +111,12 @@ test("Edit on GitHub opens each config file on the home's default branch", async
     "href",
     "https://github.com/acme/home/edit/trunk/.fact/workflows/standard.yaml",
   );
+});
+
+test("the runner pool shows by name with its cap and the load of every project on it", async () => {
+  serve({ paused: false, calls: [] });
+  renderWithQuery(<SettingsPage project="acme" />);
+
+  expect(await screen.findByLabelText("Runner pool")).toHaveTextContent("docker");
+  expect(screen.getByLabelText("Active runs")).toHaveTextContent("2 of 3 · shared by acme, beta");
 });

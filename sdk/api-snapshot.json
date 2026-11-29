@@ -129,59 +129,6 @@
         ],
         "type": "object"
       },
-      "RunnerPoolConfig": {
-        "additionalProperties": false,
-        "properties": {
-          "cpus": {
-            "default": 4,
-            "exclusiveMinimum": 0,
-            "type": "number"
-          },
-          "default_sandbox": {
-            "anyOf": [
-              {
-                "pattern": "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "kind": {
-            "default": "local",
-            "enum": [
-              "local",
-              "docker"
-            ],
-            "type": "string"
-          },
-          "max_concurrent_runs": {
-            "default": 2,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "memory": {
-            "default": "8g",
-            "pattern": "^[0-9]+[bkmgBKMG]?$",
-            "type": "string"
-          },
-          "pids": {
-            "default": 4096,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "run_args": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
       "ShellStepDefaults": {
         "additionalProperties": false,
         "properties": {
@@ -300,6 +247,18 @@
           "schema_paths": []
         }
       },
+      "default_sandbox": {
+        "anyOf": [
+          {
+            "pattern": "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
       "defaults": {
         "$ref": "#/$defs/Route",
         "default": {
@@ -346,16 +305,9 @@
         "type": "boolean"
       },
       "runner_pool": {
-        "$ref": "#/$defs/RunnerPoolConfig",
-        "default": {
-          "cpus": 4.0,
-          "default_sandbox": null,
-          "kind": "local",
-          "max_concurrent_runs": 2,
-          "memory": "8g",
-          "pids": 4096,
-          "run_args": []
-        }
+        "default": "local",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+        "type": "string"
       },
       "step_defaults": {
         "$ref": "#/$defs/StepDefaultsConfig",
@@ -775,5 +727,5 @@
       "passed": 0
     }
   },
-  "version": "0.5.1"
+  "version": "0.6.0"
 }

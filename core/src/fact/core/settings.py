@@ -1,7 +1,8 @@
 """
 Factory settings, lowest to highest priority: defaults, fact.yaml, fact.<env>.yaml, .env, FACT_* variables.
 
-How a project's tasks run (default harness and model, step limits, its own cap) is project config,
+Runner pools (`pools`) are factory resources: a project names the one it runs on (`runner_pool` in its
+`.fact/project.yaml`). How a project's tasks run (default harness and model, step limits, its pool) is project config,
 `fact.core.project_config`, and each workflow's settings are its `.fact/workflows/<name>.yaml`,
 `fact.core.workflow_config`.
 
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import dotenv_values
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
@@ -196,7 +198,17 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
+
+    @field_validator("pools")
+    @classmethod
+    def _unique_pools(cls, pools: list[RunnerPoolSettings]) -> list[RunnerPoolSettings]:
+        names = [p.name for p in pools]
+        if dupes := sorted({n for n in names if names.count(n) > 1}):
+            msg = f"pool names must be unique: {', '.join(dupes)}"
+            raise ValueError(msg)
+        return pools
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -207,6 +219,10 @@ class Settings(BaseSettings):
     @classmethod
     def _expand_home(cls, v: Path) -> Path:
         return v.expanduser()
+
+    def pool(self, name: str) -> RunnerPoolSettings | None:
+        """Return the runner pool named `name`; None when the factory settings define none by that name."""
+        return next((p for p in self.pools if p.name == name), None)
 
     def is_dev_environment(self) -> bool:
         return self.env in (AppEnv.LOCAL, AppEnv.TEST, AppEnv.DEV)

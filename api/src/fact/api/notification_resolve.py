@@ -26,9 +26,10 @@ TASK_RUN_KINDS = (NotificationKind.RUN_FAILED, NotificationKind.USAGE_WAIT)
 
 async def _resolve(session: AsyncSession, *where: ColumnElement[bool]) -> None:
     query = update(Notification).where(Notification.resolved_at.is_(None), *where).values(resolved_at=utcnow())
-    query = query.returning(Notification.id, Notification.project_id)
-    for notification_id, project_id in await session.execute(query.execution_options(synchronize_session=False)):
-        changed(session, ChangeType.NOTIFICATION, [notification_id], project_id)
+    query = query.returning(Notification.id, Notification.project_id, Notification.run_id)
+    rows = await session.execute(query.execution_options(synchronize_session=False))
+    for notification_id, project_id, run_id in rows:
+        changed(session, ChangeType.NOTIFICATION, [notification_id], project_id, run_id)
 
 
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:

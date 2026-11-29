@@ -1,7 +1,8 @@
 """
 `start_next` on file tasks: one start per call within the pool's cap, on a run's end, serialized per pool, the switch.
 
-The mirror holds acme's tasks as the task sync read them; Temporal is a fake that records each start.
+The mirror holds acme's tasks (and `beta`'s, when it is registered) as the task sync read them; Temporal is a fake that
+records each start.
 """
 
 import asyncio
@@ -14,7 +15,7 @@ import pytest
 from fact.api import scheduler
 from fact.api.pool_lock import PoolLease
 from fact.api.routers.run_start import RunStart, RunStarted
-from fact.api.scheduler import BUSY, LEASE_LOST, OFF, PAUSED, start_all, start_next
+from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.api.usage_gate import UsageGate
@@ -22,24 +23,38 @@ from fact.core.models import PoolLock
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from scheduler_env import FakeTemporal, FakeUsage, five_hour, write_config
+from scheduler_env import BETA, FakeTemporal, FakeUsage, beta_tasks, five_hour, write_config
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
-from task_repo import PROJECT
+from task_repo import PROJECT, copy_checkout
 
 WAIT_S = 5.0
 IN_ORDER = ["run-task-M2-01-1", "run-task-M2-02-1", "run-task-M1-02-1"]  # depth, then id
 
 
+POOL = "local"  # every project's runner pool
+
+
 @pytest.fixture
 def cap() -> int:
-    return 1  # acme's runner pool max_concurrent_runs
+    return 1  # the pool's max_concurrent_runs
 
 
 @pytest.fixture
-def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch, cap: int) -> Iterator[Settings]:
-    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, project_cap=cap)))
+def with_beta() -> bool:
+    return False  # project `beta`, on the same pool, is registered too
+
+
+@pytest.fixture
+def config(tmp_path: Path, checkout: Path, checkout_template: Path, cap: int, with_beta: bool) -> Path:  # noqa: FBT001
+    beta = beta_tasks(copy_checkout(checkout_template, tmp_path / BETA)) if with_beta else None
+    return write_config(tmp_path, checkout, pool_cap=cap, beta=beta)
+
+
+@pytest.fixture
+def settings(config: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()
     reset_settings()
@@ -56,15 +71,23 @@ async def temporal(app: FastAPI) -> FakeTemporal:
 async def test_a_run_ending_starts_the_next_candidate_at_once(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    first = await start_next(app.state, PROJECT)
+    first = await start_next(app.state, POOL)
     assert [r.workflow_id for r in first.started] == ["run-task-M2-01-1"]
-    assert (await start_next(app.state, PROJECT)).reason == "max_concurrent_runs 1 reached"
+    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 1 reached"
 
     ended = {"status": "finished", "outcome": "succeeded", "ended_at": "2026-11-28T00:00:00Z"}
     response = await client.patch(f"/api/v1/runs/{first.started[0].run_id}", json=ended)
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert temporal.started == IN_ORDER[:2]  # the freed slot went to the next candidate, with no tick
+
+
+@pytest.mark.parametrize(("cap", "with_beta"), [(3, True)])
+async def test_projects_on_one_pool_share_its_cap_and_take_turns(app: FastAPI, temporal: FakeTemporal) -> None:
+    await start_all(app.state)
+    # tied at no active run, acme (by name) starts first; then beta has fewer active runs; then acme; the cap holds
+    assert temporal.started == ["run-task-M2-01-1", "run-task-M5-01-1", "run-task-M2-02-1"]
+    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 3 reached"
 
 
 @pytest.mark.parametrize("cap", [3])
@@ -86,7 +109,7 @@ async def test_a_start_the_api_refuses_is_skipped_for_the_next(
         return found
 
     monkeypatch.setattr(scheduler, "candidates", stale)
-    result = await start_next(app.state, PROJECT)
+    result = await start_next(app.state, POOL)
     assert [s.task_key for s in result.skipped] == ["task:M2-01"]  # 409: it has a run now
     assert temporal.started == ["run-task-M2-02-1"]
 
@@ -103,9 +126,9 @@ async def test_two_concurrent_calls_for_one_pool_never_start_past_its_cap(
         return await real(state, body, session)
 
     monkeypatch.setattr(scheduler, "start_task", held)
-    first = asyncio.create_task(start_next(app.state, PROJECT))
+    first = asyncio.create_task(start_next(app.state, POOL))
     await asyncio.wait_for(entered.wait(), WAIT_S)
-    second = await asyncio.wait_for(start_next(app.state, PROJECT), WAIT_S)
+    second = await asyncio.wait_for(start_next(app.state, POOL), WAIT_S)
     go.set()
     await asyncio.wait_for(first, WAIT_S)
 
@@ -116,8 +139,8 @@ async def test_two_concurrent_calls_for_one_pool_never_start_past_its_cap(
 async def test_a_full_usage_window_starts_nothing(app: FastAPI, temporal: FakeTemporal) -> None:
     usage = FakeUsage(five_hour(0.95, datetime.now(UTC) + timedelta(hours=1)))
     app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=usage, environ={})
-    result = await start_next(app.state, PROJECT)
-    await start_next(app.state, PROJECT)
+    result = await start_next(app.state, POOL)
+    await start_next(app.state, POOL)
     assert "five_hour 95% (reserve 10%)" in result.reason
     assert temporal.started == []
     assert usage.calls == 1  # resets_at is ahead: the gate's answer holds without a call
@@ -128,7 +151,7 @@ async def test_a_paused_project_starts_nothing_until_resumed(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     assert (await client.post(f"/api/v1/projects/{PROJECT}/pause")).json()["paused"] is True
-    assert (await start_next(app.state, PROJECT)).reason == PAUSED
+    assert (await start_next(app.state, POOL)).started == []  # the pool's other projects have nothing ready
     assert (await client.post("/api/v1/scheduler/run-next")).status_code == HTTPStatus.OK  # nor by run-next
     assert temporal.started == []
 
@@ -149,7 +172,7 @@ async def test_off_starts_nothing_and_run_next_starts_exactly_one(
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert temporal.started == IN_ORDER[:1]
-    acme = next(r for r in response.json() if r["pool"] == PROJECT)
+    acme = next(r for r in response.json() if r["pool"] == POOL)
     assert [r["workflow_id"] for r in acme["started"]] == IN_ORDER[:1]
 
 
@@ -164,13 +187,13 @@ async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
         found = await real(*args)  # type: ignore[arg-type]
         async with app.state.sessions() as session:  # the lease expires and another call takes the pool
             past = datetime.now(UTC) - timedelta(seconds=1)
-            await session.execute(update(PoolLock).where(PoolLock.pool == PROJECT).values(expires_at=past))
+            await session.execute(update(PoolLock).where(PoolLock.pool == POOL).values(expires_at=past))
             await session.commit()
-        assert await PoolLease(app.state.sessions, PROJECT).acquire()
+        assert await PoolLease(app.state.sessions, POOL).acquire()
         return found
 
     monkeypatch.setattr(scheduler, "candidates", slow)
-    result = await start_next(app.state, PROJECT)
+    result = await start_next(app.state, POOL)
 
     assert result.reason == LEASE_LOST
     assert temporal.started == []

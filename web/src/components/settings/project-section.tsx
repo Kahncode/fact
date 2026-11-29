@@ -11,7 +11,7 @@ interface ProjectSettings {
   task_source: { kind: "files" | "github"; path: string; repo: string | null };
   repositories: { full_name: string; role: string; default_branch: string }[];
   defaults: { harness: string; model: string };
-  runner_pool: { kind: string; max_concurrent_runs: number };
+  runner_pool: string; // a runner pool of the factory settings, by name
   require_plan_approval: boolean;
   auto_merge: boolean;
   merge_method: string;
@@ -71,7 +71,43 @@ function ClassifyPaths({ classify }: { classify: ProjectSettings["classify"] }) 
   );
 }
 
-function SettingsFields({ settings }: { settings: ProjectSettings }) {
+function RunnerPool({
+  name,
+  pool,
+}: {
+  name: string;
+  pool: Schemas["PoolLoad"] | null | undefined;
+}) {
+  if (!pool) {
+    return (
+      <Field term="Runner pool">
+        <code>{name}</code> (not defined in the factory settings)
+      </Field>
+    );
+  }
+  const projects = pool.projects ?? [];
+  const others = projects.length > 1 ? ` · shared by ${projects.join(", ")}` : "";
+  return (
+    <>
+      <Field term="Runner pool">
+        <code>{pool.pool}</code> <span className="text-sm text-muted-foreground">{pool.kind}</span>
+      </Field>
+      <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
+      <Field term="Active runs">
+        {pool.active} of {pool.max_concurrent_runs}
+        {others}
+      </Field>
+    </>
+  );
+}
+
+function SettingsFields({
+  settings,
+  pool,
+}: {
+  settings: ProjectSettings;
+  pool: Schemas["PoolLoad"] | null | undefined;
+}) {
   return (
     <Fields>
       <Field term="Task tracker">{tracker(settings.task_source)}</Field>
@@ -83,8 +119,7 @@ function SettingsFields({ settings }: { settings: ProjectSettings }) {
       <Field term="Agent account">
         {HARNESS_ACCOUNTS[settings.defaults.harness] ?? settings.defaults.harness}
       </Field>
-      <Field term="Runner pool">{settings.runner_pool.kind}</Field>
-      <Field term="Max concurrent runs">{settings.runner_pool.max_concurrent_runs}</Field>
+      <RunnerPool name={settings.runner_pool} pool={pool} />
       <Field term="Plan approval">
         {settings.require_plan_approval ? "Required" : "Not required"}
       </Field>
@@ -100,7 +135,10 @@ export function ProjectSection({ project }: { project: Schemas["ProjectDetail"] 
   return (
     <Section title="Project" action={<EditOnGitHub project={project} path={PROJECT_FILE} />}>
       {project.settings ? (
-        <SettingsFields settings={project.settings as unknown as ProjectSettings} />
+        <SettingsFields
+          settings={project.settings as unknown as ProjectSettings}
+          pool={project.pool}
+        />
       ) : (
         <ErrorState
           message={`Could not read ${PROJECT_FILE}: ${project.settings_error ?? "unknown error"}`}
