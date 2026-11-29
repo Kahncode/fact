@@ -1,0 +1,57 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The app shell against the seeded API (`scripts/seeded_api.py`), whose one project is `demo`.
+
+test("the project switcher and the tabs navigate between a project's pages", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "All projects" }).click();
+  await page.getByRole("menuitem", { name: "demo" }).click();
+
+  await expect(page).toHaveURL(/\/demo$/);
+  const tabs = page.getByRole("navigation", { name: "Project" });
+  await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+
+  for (const [tab, path] of [
+    ["Inbox", "/demo/inbox"],
+    ["Tasks", "/demo/tasks"],
+    ["Runs", "/demo/runs"],
+    ["Insights", "/demo/insights"],
+    ["Settings", "/demo/settings"],
+    ["Home", "/demo"],
+  ] as const) {
+    await tabs.getByRole("link", { name: tab, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(tab);
+    await expect(tabs.getByRole("link", { name: tab, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
+});
+
+test("`/` focuses the search box", async ({ page }) => {
+  await page.goto("/demo");
+  const search = page.getByRole("searchbox", { name: "Search" });
+  // `keyboard.press` does not wait, so wait for the shell (and the listener it adds) to mount first.
+  await expect(search).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+});
+
+// How far the page scrolls sideways (the e2e config has no DOM types, so the expression is a string).
+async function overflow(page: Page) {
+  return page.evaluate<number>(
+    "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+  );
+}
+
+test("no page scrolls sideways at phone width", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/", "/projects", "/demo", "/demo/settings"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await overflow(page), path).toBe(0);
+  }
+});

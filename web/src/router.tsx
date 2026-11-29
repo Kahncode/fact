@@ -1,16 +1,58 @@
-import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 
+import { Page } from "@/components/page";
+import { AppShell } from "@/components/shell/app-shell";
+import { Empty } from "@/components/states";
 import { HomePage } from "@/routes/home";
+import { ProjectLayout, ProjectTabPage } from "@/routes/project";
+import { ProjectsPage } from "@/routes/projects";
 
-const rootRoute = createRootRoute({ component: Outlet });
+// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, and a project at `/<project>` with its
+// tabs. Static paths win over `$project`, so a project cannot be reached under a name the app uses itself.
 
-const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  component: HomePage,
+const rootRoute = createRootRoute({
+  component: AppShell,
+  notFoundComponent: () => (
+    <Page title="Not found">
+      <Empty title="There is no page here" />
+    </Page>
+  ),
 });
 
-const routeTree = rootRoute.addChildren([homeRoute]);
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomePage });
+
+const projectsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/projects",
+  component: ProjectsPage,
+});
+
+const projectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "$project",
+  component: ProjectLayout,
+});
+
+function tab<const TPath extends string>(path: TPath, title: string) {
+  return createRoute({
+    getParentRoute: () => projectRoute,
+    path,
+    component: () => <ProjectTabPage title={title} />,
+  });
+}
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  projectsRoute,
+  projectRoute.addChildren([
+    tab("/", "Home"),
+    tab("inbox", "Inbox"),
+    tab("tasks", "Tasks"),
+    tab("runs", "Runs"),
+    tab("insights", "Insights"),
+    tab("settings", "Settings"),
+  ]),
+]);
 
 export const router = createRouter({ routeTree });
 
