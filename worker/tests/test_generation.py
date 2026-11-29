@@ -14,11 +14,13 @@ from fact.core.version import VERSION
 from fact.worker.generation import (
     GenerationMismatchError,
     Refused,
+    Served,
     make_current,
     notify_refused,
     record_drained,
     record_replaced,
     serve,
+    still_newest,
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.refusals import resolve_refusals
@@ -230,3 +232,13 @@ async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox
         await resolve_refusals(http, "http://api.test", "acme")
 
     assert resolved == ["/api/v1/notifications/1/resolve"]
+
+
+def test_only_the_newest_generation_keeps_watching_its_projects(settings: Settings) -> None:
+    older = generations.create(_dir(settings), "f" * 40)
+    served = Served([], current=True, generation=older.id)  # newest when its worker started
+    assert still_newest(settings, served)
+
+    generations.create(_dir(settings), "f" * 40)  # `fact use` while it runs: a newer generation
+
+    assert not still_newest(settings, served)

@@ -1,5 +1,6 @@
 """Loading a project's workflows from a temporary home repository, pinned to its default branch's SHA."""
 
+import os
 import subprocess
 import uuid
 from pathlib import Path
@@ -146,7 +147,7 @@ async def test_the_fact_tree_of_a_new_head_is_read_in_the_current_clone_without_
 async def test_a_clone_cut_short_is_never_loaded(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
     sha = home.push({".fact/workflows/hello.py": HELLO})
     project = _project()
-    partial = settings.pinned_dir / "projects" / project / f".{sha}.clone"  # a worker killed mid-clone left this
+    partial = settings.pinned_dir / "projects" / project / f".{sha}.{os.getpid()}.clone"  # a clone cut short
     partial.mkdir(parents=True)
     (partial / "junk.txt").write_text("partial\n", encoding="utf-8")
 

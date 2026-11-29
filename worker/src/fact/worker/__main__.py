@@ -43,6 +43,7 @@ from fact.worker.generation import (
     record_drained,
     record_replaced,
     serve,
+    still_newest,
 )
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, factory_sha, load_project
@@ -151,9 +152,13 @@ async def run(generation: str | None = None) -> None:
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
         served = await serve(settings, runner, generation, refs)
         projects = served.projects
-        await notify_refused(http, settings.api_url, served.refused)
+        # a transient failure is retried (and notified if it lasts) by the config rounds of the worker that watches
+        await notify_refused(
+            http, settings.api_url, [r for r in served.refused if r.incompatible or not served.current]
+        )
         workers = VersionWorkers(client, settings, http, runner, github)
-        versions = ConfigVersions(_version_ops(workers, served, await factory_sha(), registry), watch=served.current)
+        ops = _version_ops(workers, served, await factory_sha(), registry)
+        versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         homes = {ref.name: ref.home for ref in refs}  # each one watched, a refused one included
         await versions.start(projects, served.draining, homes, served.refused)

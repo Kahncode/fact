@@ -102,7 +102,7 @@ async def test_a_new_config_version_takes_new_runs_while_an_earlier_run_ends_on_
         data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
     )
     async with env_cm as env:
-        manager = ConfigVersions(_ops(env.client, builds, versions, head), watch=True)
+        manager = ConfigVersions(_ops(env.client, builds, versions, head), watch=lambda: True)
         await manager.start([old], [])
         await set_current_version(env.client, old)
 

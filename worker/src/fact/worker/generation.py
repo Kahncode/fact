@@ -166,6 +166,23 @@ async def _load_draining(  # noqa: PLR0913
     return found
 
 
+def still_newest(settings: Settings, served: Served) -> bool:
+    """
+    Return whether the worker still makes its versions current: no generation, or one no newer generation followed.
+
+    Asked each config round, so only the newest generation's worker polls the projects' `.fact/`; an unreadable
+    generations folder counts as not newest for that round, which then only drains.
+    """
+    if not served.current or served.generation is None:
+        return served.current
+    try:
+        latest = generations.newest(generations.generations_dir(settings.data_dir))
+    except (OSError, ValueError) as exc:
+        log.warning("generations_unreadable", error=str(exc))
+        return False
+    return latest is not None and latest.id == served.generation
+
+
 def record_replaced(
     settings: Settings, generation_id: str | None, old: ProjectWorkflows | None, new: ProjectWorkflows
 ) -> None:

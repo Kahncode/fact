@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fact.sdk.base import FactWorkflow
-from fact.worker.config_versions import ConfigVersions, VersionOps
+from fact.worker.config_versions import TRANSIENT_ROUNDS, ConfigVersions, VersionOps
 from fact.worker.generation import Refused
 from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows, WorkflowLoadError, version_id
 from fact.worker.sandboxes import DockerUnavailableError
@@ -93,7 +93,7 @@ class World:
 
 
 async def _started(world: World, *, watch: bool = True) -> ConfigVersions:
-    versions = ConfigVersions(world.ops(), watch=watch)
+    versions = ConfigVersions(world.ops(), watch=lambda: watch)
     old = version(OLD_SHA)
     await versions.start([old], [])
     world.current = old.version
@@ -157,8 +157,8 @@ async def test_a_commit_outside_fact_keeps_the_version_without_loading_it() -> N
     assert world.records == []
 
 
-async def test_a_load_failing_for_a_passing_reason_is_tried_again_and_notified_once() -> None:
-    world = World(failing=[WorkflowLoadError("git clone failed"), WorkflowLoadError("git clone failed")])
+async def test_a_transient_load_failure_is_tried_again_and_only_logged() -> None:
+    world = World(failing=[WorkflowLoadError("git clone failed"), OSError("WinError 32")])
     versions = await _started(world)
     world.head = NEW_SHA
 
@@ -169,11 +169,22 @@ async def test_a_load_failing_for_a_passing_reason_is_tried_again_and_notified_o
 
     assert world.loads == [NEW_SHA] * 3
     assert world.current == version(NEW_SHA).version
-    assert [r.error for r in world.refusals] == ["git clone failed"]
+    assert world.refusals == []
+
+
+async def test_the_same_sha_failing_transiently_round_after_round_is_notified_once() -> None:
+    world = World(failing=[WorkflowLoadError("git clone failed")] * (TRANSIENT_ROUNDS + 2))
+    versions = await _started(world)
+    world.head = NEW_SHA
+
+    for _ in range(TRANSIENT_ROUNDS + 2):
+        await versions.check()
+
+    assert [(r.home_sha, r.error) for r in world.refusals] == [(NEW_SHA, "git clone failed")]
 
 
 async def test_no_error_ends_the_watch() -> None:
-    world = World(failing=[DockerUnavailableError("docker info failed")])
+    world = World(failing=[DockerUnavailableError("docker info failed")] * TRANSIENT_ROUNDS)
     versions = await _started(world)
     world.head = NEW_SHA
     watch = asyncio.create_task(versions.run(0))
@@ -189,7 +200,7 @@ async def test_no_error_ends_the_watch() -> None:
 
 async def test_a_project_refused_at_start_is_watched_and_its_fix_made_current() -> None:
     world = World(head=BROKEN_SHA, current=None)
-    versions = ConfigVersions(world.ops(), watch=True)
+    versions = ConfigVersions(world.ops(), watch=lambda: True)
     refused = Refused("acme", "fails fact.sdk.check", BROKEN_SHA, incompatible=True)
     await versions.start([], [], {"acme": "o/acme"}, [refused])
 
@@ -206,7 +217,7 @@ async def test_a_project_refused_at_start_is_watched_and_its_fix_made_current() 
 
 async def test_a_project_registered_while_the_worker_runs_is_loaded_and_made_current() -> None:
     world = World(head=NEW_SHA, current=None)
-    versions = ConfigVersions(world.ops(), watch=True)
+    versions = ConfigVersions(world.ops(), watch=lambda: True)
     await versions.start([], [], {})  # nothing registered at start
 
     await versions.check()
