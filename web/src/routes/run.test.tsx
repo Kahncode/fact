@@ -181,3 +181,17 @@ test("a bar opens the side panel with a tab per attempt of its stage", async () 
   expect(within(panel).getByRole("tabpanel")).toHaveTextContent("claude-code · opus");
   expect(within(panel).getByRole("tabpanel")).toHaveTextContent("running");
 });
+
+test("a graph node opens the side panel at its stage's latest attempt", async () => {
+  serve();
+  renderWithRouter(<Harness />);
+
+  const graph = await screen.findByRole("region", { name: "Run graph" });
+  fireEvent.click(within(graph).getByRole("button", { name: /^Implement, Running, 2 attempts/ }));
+
+  const panel = screen.getByRole("complementary", { name: "Step Implement" });
+  expect(within(panel).getByRole("tab", { name: "Attempt 2" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});

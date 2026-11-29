@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
 import { ClassificationSection } from "@/components/run/classification";
 import { QueuedInstructions, RunActions } from "@/components/run/run-actions";
+import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
 import { EarlierRuns, HandoffNote } from "@/components/run/run-history";
 import { RunSummary } from "@/components/run/run-summary";
@@ -41,7 +42,7 @@ function RunBody({
       <QueuedInstructions instructions={live.data?.instructions ?? []} />
       <RunSummary run={run} now={now} />
       <ClassificationSection run={run} />
-      {/* The run graph goes here, above the timeline (its own issue). */}
+      <RunGraph manifest={run.manifest} run={run} now={now} selected={selected} onSelect={select} />
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Timeline</h2>
         <RunTimeline run={run} now={now} selected={selected?.id} onSelect={select} />

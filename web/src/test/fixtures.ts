@@ -57,3 +57,34 @@ export function runDetail(fields: Partial<Schemas["RunDetail"]>): Schemas["RunDe
     ...fields,
   };
 }
+
+export function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
+  return {
+    id: "s1",
+    run_id: "r1",
+    stage_id: "implement",
+    name: null,
+    kind: "agent",
+    attempt: 1,
+    status: "finished",
+    outcome: "passed",
+    harness: null,
+    model: null,
+    queued_at: null,
+    started_at: "2026-11-01T10:00:00Z",
+    ended_at: "2026-11-01T10:10:00Z",
+    wait_seconds: 0,
+    tokens_in: 0,
+    tokens_out: 0,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+    cost_usd: null,
+    usage_partial: false,
+    turns: null,
+    peak_context_tokens: null,
+    log_ref: null,
+    transcript_ref: null,
+    outputs: null,
+    ...fields,
+  };
+}
