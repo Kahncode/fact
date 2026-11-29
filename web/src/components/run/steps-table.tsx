@@ -7,12 +7,22 @@ import { stepKindIcon } from "@/lib/icons";
 import { stepState, stepTone } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
 // The run's step attempts in the order they ran (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail):
 // a row opens the attempt's side panel, as a click on its node in the graph does (`?step=<id>`).
+
+/** What each step kind is, for its icon's tooltip. */
+const KIND_NAMES: Record<string, string> = {
+  agent: "Agent",
+  checks: "Checks",
+  script: "Script",
+  gate: "Gate",
+  github: "GitHub",
+};
 
 function started(step: Step): number | null {
   const at = step.started_at ?? step.queued_at;
@@ -21,11 +31,20 @@ function started(step: Step): number | null {
 
 function columns(
   labels: ReadonlyMap<string, string>,
+  order: ReadonlyMap<string, number>,
   now: Date,
   onSelect: (step: Step) => void,
 ): Column<Step>[] {
   const label = (step: Step) => labels.get(step.stage_id) ?? step.name ?? step.stage_id;
   return [
+    {
+      id: "order",
+      header: "#",
+      cell: (step) => <span className="font-mono text-muted-foreground">{order.get(step.id)}</span>,
+      sort: (step) => order.get(step.id),
+      align: "right",
+      className: "w-10",
+    },
     {
       id: "step",
       header: "Step",
@@ -38,7 +57,11 @@ function columns(
           }}
           className="inline-flex items-center gap-1.5 text-left font-medium hover:underline focus-visible:outline-none"
         >
-          <Icon name={stepKindIcon(step.kind)} className="text-ink-muted" />
+          <Tooltip content={`${KIND_NAMES[step.kind] ?? step.kind} step`}>
+            <span className="inline-flex">
+              <Icon name={stepKindIcon(step.kind)} className="text-ink-muted" />
+            </span>
+          </Tooltip>
           {label(step)}
         </button>
       ),
@@ -120,10 +143,13 @@ export function StepsTable({
   const ordered = [...run.steps].sort(
     (a, b) => (started(a) ?? Infinity) - (started(b) ?? Infinity),
   );
+  // the execution order, 1..n by start time: the table's first column and its default sort
+  const order = new Map(ordered.map((step, at) => [step.id, at + 1]));
   return (
     <DataTable
       label="Steps"
-      columns={columns(labels, now, onSelect)}
+      columns={columns(labels, order, now, onSelect)}
+      defaultSort={{ id: "order", direction: "asc" }}
       rows={ordered}
       rowKey={(step) => step.id}
       rowProps={(step) => ({

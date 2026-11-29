@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils";
 
 const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=button]";
 
-/** A click on the row, outside its own links and buttons, follows the row's link. */
-function followRowLink(event: MouseEvent<HTMLTableRowElement>) {
+/** A click on the row, outside its own links and buttons, follows the row's link (a list's rows use it too). */
+// eslint-disable-next-line react-refresh/only-export-components -- a helper the list rows share with the table
+export function followRowLink(event: MouseEvent<HTMLElement>) {
   const target = event.target as HTMLElement;
   if (event.defaultPrevented || target.closest(INTERACTIVE)) return;
   if (window.getSelection()?.toString()) return; // the person is selecting text
@@ -84,6 +85,7 @@ export function DataTable<T>({
   rowProps,
   minWidth,
   className,
+  defaultSort = null,
 }: {
   /** The table's accessible name. */
   label: string;
@@ -100,8 +102,10 @@ export function DataTable<T>({
   /** The table's minimum width (a Tailwind class such as `min-w-[56rem]`); it scrolls sideways below it. */
   minWidth?: string;
   className?: string;
+  /** The sort it opens with, shown on its column's header; none keeps the order the rows came in. */
+  defaultSort?: Sort | null;
 }) {
-  const [sort, setSort] = useState<Sort | null>(null);
+  const [sort, setSort] = useState<Sort | null>(defaultSort);
   const shown = sortRows(rows, columns, sort);
   return (
     // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
