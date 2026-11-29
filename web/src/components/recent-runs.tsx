@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { Empty, ErrorState, Loading } from "@/components/states";
 
 const LIMIT = 5;
 
@@ -20,13 +21,13 @@ export function RecentRuns() {
   });
 
   if (runs.isPending) {
-    return <p className="text-muted-foreground">Loading runs…</p>;
+    return <Loading label="Loading runs…" />;
   }
   if (runs.isError) {
-    return <p role="alert">Could not load the runs.</p>;
+    return <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />;
   }
   if (runs.data.length === 0) {
-    return <p className="text-muted-foreground">No runs yet.</p>;
+    return <Empty title="No runs yet" />;
   }
   return (
     <ul aria-label="Recent runs" className="flex flex-col gap-1">
