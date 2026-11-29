@@ -20,8 +20,6 @@ const rootRoute = createRootRoute({
   ),
 });
 
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomePage });
-
 const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/projects",
@@ -42,11 +40,18 @@ function tab<const TPath extends string>(path: TPath, title: string) {
   });
 }
 
-/** The `item` search parameter: the opened notification, so a desktop notification can open it. */
+/** The `item` search parameter: the opened notification, so a desktop notification can open it (Home: one without a project). */
 function inboxSearch(search: Record<string, unknown>): { item?: number } {
   const item = Number(search.item);
   return Number.isInteger(item) && item > 0 ? { item } : {};
 }
+
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  validateSearch: inboxSearch,
+  component: HomePage,
+});
 
 const inboxRoute = createRoute({
   getParentRoute: () => projectRoute,

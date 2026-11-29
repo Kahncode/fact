@@ -145,6 +145,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/notifications/count", "GET"): [
         "test_notifications.test_the_inbox_is_one_list_filtered_by_scope_and_counted"
     ],
+    ("/api/v1/notifications/{notification_id}", "GET"): [
+        "test_notifications.test_unread_filter_newest_first_and_mark_read",
+        "test_notifications.test_notification_errors",
+    ],
     ("/api/v1/notifications/{notification_id}/resolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
     ("/api/v1/notifications/{notification_id}/unresolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
     ("/api/v1/notifications/{notification_id}/read", "POST"): [

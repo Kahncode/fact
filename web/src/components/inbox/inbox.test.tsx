@@ -10,8 +10,8 @@ import { http, server } from "@/test/server";
 
 type Item = Schemas["NotificationOut"];
 
-function OpenInbox() {
-  const [selected, setSelected] = useState<number>();
+function OpenInbox({ item }: { item?: number }) {
+  const [selected, setSelected] = useState<number | undefined>(item);
   return <Inbox project="demo" selected={selected} onSelect={setSelected} />;
 }
 
@@ -38,6 +38,10 @@ function serve(items: Item[]) {
     http.get("/api/v1/notifications/count", ({ request, response }) =>
       response(200).json({ count: shown(new URL(request.url).searchParams).length }),
     ),
+    http.get("/api/v1/notifications/{notification_id}", ({ params, response }) => {
+      const id = Number(params.notification_id);
+      return response(200).json(items.find((item) => item.id === id) ?? notification({ id }));
+    }),
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([
         {
@@ -192,4 +196,42 @@ test("each row links its PR, its issue and its repository", async () => {
     "href",
     "https://github.com/Kahncode/fact",
   );
+});
+
+test("Enter on a focused button is the button's, not the inbox's", async () => {
+  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  renderWithRouter(<OpenInbox />);
+  await unresolvedList();
+
+  fireEvent.keyDown(document, { key: "j" });
+  const history = screen.getByRole("button", { name: /History/ });
+  expect(fireEvent.keyDown(history, { key: "Enter" })).toBe(true); // not prevented: the button clicks
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+});
+
+test("an item the shown filter does not hold still opens by its id", async () => {
+  serve([
+    notification({
+      id: 4,
+      kind: "run_failed",
+      title: "gh:Kahncode/fact#30 failed",
+      resolved_at: "2026-11-29T09:00:00Z",
+      created_at: new Date().toISOString(),
+    }),
+  ]);
+  renderWithRouter(<OpenInbox item={4} />);
+
+  const pane = await screen.findByRole("complementary", { name: "Notification" });
+  expect(within(pane).getByText("gh:Kahncode/fact#30 failed")).toBeInTheDocument();
+  expect(screen.getByText("Nothing is waiting on you")).toBeInTheDocument();
+});
+
+test("a list cut at one page says how many it leaves out", async () => {
+  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  server.use(
+    http.get("/api/v1/notifications/count", ({ response }) => response(200).json({ count: 120 })),
+  );
+  renderWithRouter(<OpenInbox />);
+
+  expect(await screen.findByText("Showing the newest 1 of 120.")).toBeInTheDocument();
 });

@@ -34,6 +34,49 @@ function Desktop() {
   return null;
 }
 
+function serveStream(onOpen: (send: () => void) => void) {
+  server.use(
+    http.get("/api/v1/projects", ({ response }) => response(200).json([])),
+    sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
+      onOpen(() => {
+        client.send({ data: JSON.stringify({ type: "notification", id: "1", project: "demo" }) });
+      });
+      client.send({ retry: 10_000 });
+    }),
+  );
+}
+
+test("more new notifications than one page all show, paged back to the last one seen", async () => {
+  vi.stubGlobal("Notification", FakeNotification);
+  let items = [notification({ id: 1, title: "already there" })];
+  let lists = 0;
+  let send: (() => void) | undefined;
+  serveStream((each) => {
+    send = each;
+  });
+  server.use(
+    http.get("/api/v1/notifications", ({ request, response }) => {
+      lists += 1;
+      const query = new URL(request.url).searchParams;
+      const offset = Number(query.get("offset") ?? 0);
+      return response(200).json(items.slice(offset, offset + Number(query.get("limit"))));
+    }),
+  );
+
+  renderWithRouter(<Desktop />);
+  await expect.poll(() => lists > 0 && send !== undefined).toBe(true);
+  const created = Array.from({ length: 45 }, (_, at) =>
+    notification({ id: 46 - at, title: `new ${String(46 - at)}` }),
+  );
+  items = [...created, ...items]; // newest first, 45 new over three pages
+  send?.();
+
+  await expect.poll(() => shown.length).toBe(45);
+  expect(shown.map((each) => each.title)).toEqual(
+    Array.from({ length: 45 }, (_, at) => `new ${String(at + 2)}`),
+  );
+});
+
 test("a notification created while the app is open shows on the desktop, and clicking it opens it", async () => {
   vi.stubGlobal("Notification", FakeNotification);
   const before = notification({ id: 1, title: "already there" });

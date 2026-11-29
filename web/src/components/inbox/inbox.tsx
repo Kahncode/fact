@@ -90,6 +90,7 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
   const [filter, setFilter] = useState<Filter>(FILTERS[0]);
   const scope: NotificationQuery = useMemo(() => (project ? { project } : {}), [project]);
   const list = useQuery(notificationsQuery({ ...scope, ...filter.query }));
+  const total = useQuery(notificationCountQuery({ ...scope, ...filter.query })); // its button's count
   const projects = useQuery(projectsQuery);
   const sections = useMemo(() => groupInbox(list.data ?? [], new Date()), [list.data]);
   const order = useMemo(() => shownOrder(sections), [sections]);
@@ -134,6 +135,7 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
           selected={selected}
           onOpen={open}
         />
+        <Truncated shown={list.data?.length} total={total.data} />
       </section>
       {opened && (
         <ItemPane
@@ -153,6 +155,18 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
         />
       )}
     </div>
+  );
+}
+
+/** The list is one page, the newest: say so when the filter holds more than it shows. */
+function Truncated({ shown, total }: { shown: number | undefined; total: number | undefined }) {
+  if (shown === undefined || total === undefined || shown >= total) {
+    return null;
+  }
+  return (
+    <p className="text-sm text-muted-foreground">
+      Showing the newest {shown} of {total}.
+    </p>
   );
 }
 

@@ -47,12 +47,15 @@ async def test_unread_filter_newest_first_and_mark_read(client: AsyncClient) -> 
     assert [n["id"] for n in unread] == [ids[2], ids[0]]
     everything = (await client.get("/api/v1/notifications")).json()
     assert [n["id"] for n in everything] == [ids[2], ids[1], ids[0]]
+    one = (await client.get(f"/api/v1/notifications/{ids[1]}")).json()
+    assert (one["id"], one["title"], one["read_at"] is not None) == (ids[1], "waiting: b", True)
     newest = (await client.get("/api/v1/notifications", params={"limit": 1})).json()
     assert [n["id"] for n in newest] == [ids[2]]
 
 
 async def test_notification_errors(client: AsyncClient) -> None:
     assert (await client.post("/api/v1/notifications/999/read")).status_code == HTTPStatus.NOT_FOUND
+    assert (await client.get("/api/v1/notifications/999")).status_code == HTTPStatus.NOT_FOUND
     unknown_run = await client.post("/api/v1/notifications", json=_body("nope", "k"))
     assert unknown_run.status_code == HTTPStatus.NOT_FOUND
     no_run = await client.post("/api/v1/notifications", json=_body(None, "planning:1"))

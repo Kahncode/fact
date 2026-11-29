@@ -14,6 +14,14 @@ interface Keys {
   close: () => void;
 }
 
+/** Whether the key press lands on a control of its own (a button, a link), whose Enter is its own action. */
+function onControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest("a[href], button, summary, [role=button], [role=link], [role=menuitem]") !== null
+  );
+}
+
 function move(order: readonly Notification[], at: number, step: number) {
   return order[Math.min(Math.max(at + step, 0), order.length - 1)]?.id;
 }
@@ -25,32 +33,43 @@ export function useInboxKeys({ order, cursor, setCursor, open, decide, resolve, 
       return;
     }
     const at = order.findIndex((item) => item.id === cursor);
-    const actions: Record<string, (() => void) | undefined> = {
+    // Each action says whether it acted, so a key it leaves alone keeps its default.
+    const actions: Record<string, (() => boolean) | undefined> = {
       j: () => {
         setCursor(move(order, at, 1));
+        return true;
       },
       k: () => {
         setCursor(move(order, at, -1));
+        return true;
       },
       Enter: () => {
         const item = order[at];
-        if (item) {
-          open(item);
+        if (!item || onControl(event.target)) {
+          return false; // a focused button or link answers Enter itself
         }
+        open(item);
+        return true;
       },
       a: () => {
         decide("approve");
+        return true;
       },
       x: () => {
         decide("reject");
+        return true;
       },
-      e: resolve,
-      Escape: close,
+      e: () => {
+        resolve();
+        return true;
+      },
+      Escape: () => {
+        close();
+        return true;
+      },
     };
-    const action = actions[event.key];
-    if (action) {
+    if (actions[event.key]?.()) {
       event.preventDefault();
-      action();
     }
   });
   useEffect(() => {

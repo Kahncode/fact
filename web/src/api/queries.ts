@@ -48,6 +48,22 @@ export function notificationsQuery(query: NotificationQuery) {
   });
 }
 
+/** One notification, whatever the inbox's filter: the item a link (`?item=<id>`) opens. */
+export function notificationQuery(id: number) {
+  return queryOptions({
+    queryKey: ["notifications", "one", id],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/notifications/{notification_id}", {
+        params: { path: { notification_id: id } },
+      });
+      if (error) {
+        throw new Error("could not load the notification", { cause: error });
+      }
+      return data;
+    },
+  });
+}
+
 /** How many notifications `notificationsQuery` would list with the same filters: a filter button's count. */
 export function notificationCountQuery(query: NotificationQuery) {
   return queryOptions({

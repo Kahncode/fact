@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { runQuery } from "@/api/queries";
+import { notificationQuery, runQuery } from "@/api/queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
 import { gateOf, type Notification } from "@/components/inbox/model";
 
@@ -18,7 +18,8 @@ function useMarkRead(opened: Notification | undefined, markRead: (id: number) =>
 
 /**
  * The opened item (`selected`) and what can be done with it. It stays shown once it leaves the list (resolved by
- * hand, for its Undo) until another is opened; its note is cleared when another is opened.
+ * hand, for its Undo) until another is opened; its note is cleared when another is opened. One the list does not
+ * hold is read by its id, so `?item=<id>` opens it whatever the filter.
  */
 export function useOpened(
   items: readonly Notification[],
@@ -26,8 +27,15 @@ export function useOpened(
   onSelect: (id: number | undefined) => void,
 ) {
   const [kept, keep] = useState<Notification>();
-  const opened =
+  const listed =
     items.find((item) => item.id === selected) ?? (kept?.id === selected ? kept : undefined);
+  // An item outside the shown list (another filter's, another project's, or opened from a desktop notification)
+  // is read on its own.
+  const single = useQuery({
+    ...notificationQuery(selected ?? 0),
+    enabled: selected !== undefined && listed === undefined,
+  });
+  const opened = listed ?? (single.data?.id === selected ? single.data : undefined);
   const [note, setNote] = useState("");
   const [noteFor, setNoteFor] = useState(selected);
   if (noteFor !== selected) {
