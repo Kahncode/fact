@@ -248,3 +248,18 @@ def test_status_shows_an_unreported_cost_as_unknown(settings: Settings, monkeypa
     assert "$1.23 (+ 1 agent steps" in result.output  # the known part, and how many steps are missing
     step_line = next(line for line in result.output.splitlines() if line.startswith("implement"))
     assert "unknown (cut short)" in step_line
+
+
+def test_runs_says_when_more_runs_follow_the_page(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[httpx.URL] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        return httpx.Response(200, json=[RUN] * int(request.url.params["limit"]))
+
+    _use(monkeypatch, settings, handler)
+    result = CliRunner().invoke(app, ["runs", "--limit", "2", "--offset", "4"])
+
+    assert result.exit_code == 0, result.output
+    assert (seen[0].params["limit"], seen[0].params["offset"]) == ("2", "4")
+    assert result.output.splitlines()[-1] == "Showing runs 5-6; more follow: --offset 6."

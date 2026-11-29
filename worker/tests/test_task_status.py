@@ -12,6 +12,7 @@ from fact.core.tasks.events import NEEDS_HUMAN, RUNNING, report
 from fact.core.types import PRRef
 from fact.worker.activities import task_status
 from fact.worker.activities.task_status import TaskStatusActivities
+from fact.worker.registry import StaticRegistry
 from temporalio.exceptions import ApplicationError
 
 KEY = "task:M1-99"
@@ -95,34 +96,31 @@ async def test_event_reaches_the_source(event: TaskEvent, kw: dict[str, Any], ex
             assert "r1" in text or kw.get("detail", "") in text or kw.get("run_url", "") in text
 
 
-def _project(tmp_path: Path, kind: str = "files") -> Settings:
+def _project(tmp_path: Path, kind: str = "files") -> StaticRegistry:
+    """Register project `acme`, its checkout in `tmp_path`."""
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
     extra = "  repo: acme/widget\n" if kind == "github" else ""
     (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE.format(kind=kind, extra=extra), encoding="utf-8")
-    return Settings(projects=[ProjectRef(name="acme", home="acme/widget", path=repo)])
-
-
-def _project_settings(tmp_path: Path, kind: str = "files") -> Settings:
-    base = _project(tmp_path, kind)
-    return Settings(projects=base.projects, github_app_id=None, github_app_private_key_path=None)
+    return StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
 
 
 @pytest.mark.parametrize("case", ["file_source", "github_without_app", "no_checkout"])
 async def test_activity_is_best_effort_where_nothing_can_be_written(tmp_path: Path, case: str) -> None:
     """A task a source cannot write to, or no source at all, never fails the run's step."""
     if case == "no_checkout":
-        settings = Settings(projects=[ProjectRef(name="acme", home="acme/widget")])
+        registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
     else:
-        settings = _project_settings(tmp_path, "files" if case == "file_source" else "github")
-    await TaskStatusActivities(settings).report_status(_spec("merged"))
+        registry = _project(tmp_path, "files" if case == "file_source" else "github")
+    settings = Settings(github_app_id=None, github_app_private_key_path=None)
+    await TaskStatusActivities(settings, registry=registry).report_status(_spec("merged"))
 
 
 async def test_activity_refuses_a_broken_project_config(tmp_path: Path) -> None:
-    settings = _project(tmp_path)
+    registry = _project(tmp_path)
     (tmp_path / "widget" / ".fact" / "project.yaml").write_text("name: [", encoding="utf-8")
     with pytest.raises(ApplicationError) as err:
-        await TaskStatusActivities(settings).report_status(_spec("run_started"))
+        await TaskStatusActivities(Settings(), registry=registry).report_status(_spec("run_started"))
     assert err.value.non_retryable
 
 
@@ -139,7 +137,7 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
 
     monkeypatch.setattr(task_status, "report", refused)
     with pytest.raises((ApplicationError, GitHubError)) as err:
-        await TaskStatusActivities(_project(tmp_path)).report_status(_spec("run_started"))
+        await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
     assert isinstance(err.value, ApplicationError) == permanent
     if permanent:
         assert err.value.non_retryable  # type: ignore[union-attr]

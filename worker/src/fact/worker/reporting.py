@@ -2,7 +2,8 @@
 Step reporter: the one way an activity reports a step to the factory API.
 
 `StepReporter.step(...)` creates the step row, binds `run_id` and `step_id` to logs, keeps the step's output in a local
-log file, and on exit uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Steps
+log file, sends that file and the agent transcript next to it as they grow (`fact.worker.live_output`), and on exit
+uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Steps
 never depend on the API being up: every API call is best effort, failures are logged, and the log file stays on disk.
 The worker's client retries while the API restarts (`fact.core.http_retry`, `api_http`); on top of that each call is
 retried once, and a streamed upload the transport cannot send again is retried here on 502/503/504 for as long.
@@ -24,14 +25,13 @@ from fact.core.enums import StepKind, StepOutcome, StepStatus
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
+from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
 
 log = get_logger(__name__)
 
 API_PREFIX = "/api/v1"
 LOG_NAME = "output.log"
 TRANSCRIPT_NAME = "transcript.jsonl"
-EVENT_BATCH = 50
-MAX_BUFFERED_EVENTS = 1000
 UPLOAD_CHUNK = 64 * 1024
 SERVER_ERROR = 500
 RETRIES = 1  # one retry after the first failed call
@@ -49,7 +49,7 @@ async def _file_chunks(path: Path) -> AsyncIterator[bytes]:
 
 
 class StepContext:
-    """What a step body sees: log lines, events, artifacts and the final result."""
+    """What a step body sees: log lines, artifacts and the final result."""
 
     def __init__(self, reporter: StepReporter, run_id: str, stage_id: str, attempt: int, log_path: Path) -> None:
         self._reporter = reporter
@@ -59,34 +59,16 @@ class StepContext:
         self.step_id: str | None = None  # None when the API could not create the step
         self.log_path = log_path
         self._log_file = log_path.open("a", encoding="utf-8", newline="\n", buffering=1)
-        self._events: list[dict[str, Any]] = []
         self.result: StepResult | None = None  # set by `finish`; final (with `log_ref`) after the block ends
         self.transcript_ref: str | None = None  # set by `attach_transcript`; kept even if the body raises
         # the usage reported so far (a whole session's, or a cut-short session's messages), recorded if the body
         # raises or never calls `finish`
         self.reported_usage: Usage | None = None
+        self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
 
     def log(self, line: str) -> None:
         """Append a line to the step's local `output.log`."""
         self._log_file.write(line.rstrip("\n") + "\n")
-
-    async def event(self, type_: str, payload: dict[str, Any] | None = None) -> None:
-        """Buffer an event; a full batch is sent right away, the rest when the step ends."""
-        if self.step_id is None:
-            return  # the API never took the step: nowhere to send events
-        self._events.append({"type": type_, "at": _now().isoformat(), "step_id": self.step_id, "payload": payload})
-        if len(self._events) > MAX_BUFFERED_EVENTS:
-            del self._events[: len(self._events) - MAX_BUFFERED_EVENTS]  # API is down: drop the oldest
-        if len(self._events) % EVENT_BATCH == 0:  # after a failed flush, retry only at the next full batch
-            await self.flush_events()
-
-    async def flush_events(self) -> None:
-        if not self._events or self.step_id is None:
-            return
-        batch, self._events = self._events, []
-        sent = await self._reporter.post_events(self.run_id, batch)
-        if not sent:
-            self._events = batch + self._events  # kept for the final retry
 
     async def attach(self, name: str, path: Path) -> str:
         """Upload `path` as an artifact of this step and return its key (deterministic, even if the upload failed)."""
@@ -135,7 +117,7 @@ def _usage_fields(usage: Usage) -> dict[str, Any]:
 
 
 class StepReporter:
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         api_base_url: str,
         http_client: httpx.AsyncClient,
@@ -143,11 +125,12 @@ class StepReporter:
         *,
         policy: RetryPolicy = WORKER_POLICY,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        live_interval: float = LIVE_INTERVAL,
     ) -> None:
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
         self._log_dir = log_dir or DEFAULT_LOG_DIR
-        self._policy, self._sleep = policy, sleep
+        self._policy, self._sleep, self._live_interval = policy, sleep, live_interval
 
     @asynccontextmanager
     async def step(  # noqa: PLR0913, PLR0917
@@ -172,9 +155,12 @@ class StepReporter:
         log_path = self._log_dir / run_id / stage_id / str(attempt) / LOG_NAME
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.unlink(missing_ok=True)  # a fresh attempt never appends to an old file
+        log_path.with_name(TRANSCRIPT_NAME).unlink(missing_ok=True)
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
         ctx.step_id = await self._create_step(run_id, stage_id, kind, attempt, harness, model, started, name=name)
+        if ctx.step_id is not None:
+            ctx.live = asyncio.create_task(self._live(ctx).run())
         try:
             with bind_run(run_id, ctx.step_id):
                 try:
@@ -193,18 +179,24 @@ class StepReporter:
         """Show a step running before the activity that ends it (a wait's first poll); `step(...)` takes it over."""
         await self._create_step(run_id, stage_id, kind, attempt, None, None, started_at)
 
+    def _live(self, ctx: StepContext) -> LiveOutput:
+        names = (LOG_NAME, TRANSCRIPT_NAME)
+        files = {step_key(ctx.run_id, ctx.stage_id, ctx.attempt, n): ctx.log_path.with_name(n) for n in names}
+        return LiveOutput(self._http, f"{self._base}/artifacts", files, self._live_interval)
+
     async def _finalize(self, ctx: StepContext, started: datetime) -> None:
+        if ctx.live is not None:  # stopped before the final upload, which replaces what it sent
+            ctx.live.cancel()
+            await asyncio.wait([ctx.live])
         if ctx.result is None:
             ctx.log("step ended without reporting an outcome")
             ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome", usage=ctx.reported_usage)
         result = ctx.result
         ctx.close_log()
-        await ctx.flush_events()
         log_ref = None
         if ctx.step_id is not None:
             key = step_key(ctx.run_id, ctx.stage_id, ctx.attempt, LOG_NAME)
             log_ref = key if await self.upload(key, ctx.log_path) else None
-            await ctx.flush_events()  # the one retry for events that failed earlier
             await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started)
         ctx.result = result.model_copy(update={"log_ref": log_ref, "transcript_ref": ctx.transcript_ref})
         log.info("step_finished", outcome=result.outcome, log_ref=log_ref, stage_id=ctx.stage_id)
@@ -259,9 +251,6 @@ class StepReporter:
         if transcript_ref is not None:
             body["transcript_ref"] = transcript_ref
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
-
-    async def post_events(self, run_id: str, events: list[dict[str, Any]]) -> bool:
-        return await self._send("post events", "POST", f"/runs/{run_id}/events", json=events) is not None
 
     async def report_usage(self, account: str, usage: ClaudeUsage) -> bool:
         """Record the subscription usage windows a run saw (`PUT /usage/<account>`); False if the API refused."""

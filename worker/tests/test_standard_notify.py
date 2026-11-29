@@ -2,11 +2,11 @@
 
 import pytest
 from fact.core.activity_contract import NOTIFY, PREPARE_WORKSPACE, NotifyInput
-from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+from fact.core.enums import NotificationKind, RunOutcome, StartedBy, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, finished, run_standard
-from standard_inputs import PR, RUN_URL
+from standard_inputs import PR, RUN_URL, run_input
 from standard_question_fakes import blocked
 from temporalio.client import WorkflowFailureError
 
@@ -22,7 +22,14 @@ async def test_a_change_set_fact_cannot_merge_notifies_its_prs_are_ready_then_me
     await run_standard(fakes, "run-notify-green")
     ready, ended = fakes.of(NOTIFY)
     assert (ready.kind, ready.dedupe_key, ready.link) == (NotificationKind.PRS_READY, "run-1:prs_ready", PR.url)
-    assert (ended.kind, ended.link) == (NotificationKind.RUN_FINISHED, PR.url)
+    assert (ended.kind, ended.link, ended.severity) == (NotificationKind.RUN_FINISHED, PR.url, None)  # its default
+
+
+async def test_a_scheduler_run_whose_change_set_merged_does_not_notify_its_end() -> None:
+    fakes = FakeActivities(merges=False)
+    scheduled = run_input().model_copy(update={"started_by": StartedBy.SCHEDULER})
+    await run_standard(fakes, "run-notify-scheduled", scheduled)
+    assert _sent(fakes) == [(NotificationKind.PRS_READY, "run-1:prs_ready")]
 
 
 async def test_each_gate_notifies_once_then_the_end() -> None:

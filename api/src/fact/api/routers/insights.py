@@ -1,0 +1,52 @@
+"""Insights over HTTP: a project's numbers and one workflow's (`fact.api.insights`)."""
+
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fact.api.deps import get_session
+from fact.api.insight_schemas import ProjectInsights, WorkflowInsights
+from fact.api.insights import Window, project_insights, workflow_insights
+from fact.core.models import Project
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+From = Annotated[datetime | None, Query(alias="from", description="Runs created at or after; default `to` - 30 days")]
+To = Annotated[datetime | None, Query(alias="to", description="Runs created before; default now")]
+
+
+async def _project_id(session: AsyncSession, project: str) -> int:
+    found = await session.scalar(select(Project.id).where(Project.name == project))
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    return found
+
+
+def _window(start: datetime | None, end: datetime | None) -> Window:
+    try:
+        return Window.of(start, end, datetime.now(UTC))
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get("/projects/{project}/insights")
+async def get_project_insights(project: str, session: Session, start: From = None, end: To = None) -> ProjectInsights:
+    """
+    Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.
+
+    At most 366 days; `days` lists every UTC day of the window, empty ones included.
+    """
+    window = _window(start, end)
+    return await project_insights(session, project, await _project_id(session, project), window)
+
+
+@router.get("/projects/{project}/workflows/{workflow_type}/insights")
+async def get_workflow_insights(
+    project: str, workflow_type: str, session: Session, start: From = None, end: To = None
+) -> WorkflowInsights:
+    """One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest."""
+    window = _window(start, end)
+    return await workflow_insights(session, project, await _project_id(session, project), workflow_type, window)

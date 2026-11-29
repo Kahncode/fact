@@ -38,6 +38,13 @@ class RunTrigger(StrEnum):
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
 
 
+class StartedBy(StrEnum):
+    """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
+
+    PERSON = "person"  # `POST /runs/start` from the UI, the API or the CLI
+    SCHEDULER = "scheduler"  # `start_next`
+
+
 class StepKind(StrEnum):
     AGENT = "agent"
     SHELL = "shell"
@@ -72,3 +79,23 @@ class NotificationKind(StrEnum):
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
+    USAGE_WAIT = "usage_wait"  # a run paused on the Claude usage limit until its reset
+
+
+class NotificationSeverity(StrEnum):
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+# a notification's severity unless its sender says otherwise (`docs/spec/11-ui-and-notifications.md`)
+DEFAULT_SEVERITY: dict[NotificationKind, NotificationSeverity] = {
+    NotificationKind.GATE_WAITING: NotificationSeverity.WARNING,
+    NotificationKind.PRS_READY: NotificationSeverity.INFO,
+    NotificationKind.RUN_FAILED: NotificationSeverity.ERROR,
+    NotificationKind.RUN_FINISHED: NotificationSeverity.INFO,
+    NotificationKind.TASK_HELD: NotificationSeverity.WARNING,
+    NotificationKind.STEP_NOTICE: NotificationSeverity.INFO,
+    NotificationKind.ERROR: NotificationSeverity.ERROR,
+    NotificationKind.USAGE_WAIT: NotificationSeverity.INFO,
+}

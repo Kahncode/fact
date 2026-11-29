@@ -164,7 +164,6 @@ class AgentActivities:
         prompt, schema = await self._prompt(spec, await self._handoff(spec, step))
         root = spec.handle.root
         transcript = step.log_path.with_name(TRANSCRIPT_NAME)
-        transcript.unlink(missing_ok=True)
         request = HarnessRequest(
             prompt=prompt,
             handle=spec.handle,

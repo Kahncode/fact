@@ -11,8 +11,20 @@ from fact.core.settings import Settings
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
+    ("/api/v1/projects", "POST"): [
+        "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",
+        "test_projects.test_creating_a_project_fails_clearly_and_registers_nothing",
+    ],
+    ("/api/v1/projects/{name}", "GET"): [
+        "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
+    ],
     ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
-    ("/api/v1/runs", "GET"): ["test_runs.test_list_runs_filters"],
+    ("/api/v1/runs", "GET"): [
+        "test_run_list.test_each_filter_narrows_the_list",
+        "test_run_list.test_active_runs_come_first_then_the_newest",
+        "test_run_list.test_paging_walks_every_run_once_in_order",
+        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_labelled_prs",
+    ],
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_kind_is_refused",
@@ -34,6 +46,25 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_task_hydrate.test_hydrate_mirrors_the_task_and_drops_it_once_deleted",
         "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
         "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
+    ],
+    ("/api/v1/projects/{project}/tasks", "GET"): [
+        "test_project_tasks.test_each_open_task_gets_its_state",
+        "test_project_tasks.test_filters_narrow_the_list",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}", "GET"): [
+        "test_project_tasks.test_task_detail_has_its_runs_and_tracker_url"
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
+        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+    ],
+    ("/api/v1/projects/{project}/insights", "GET"): [
+        "test_insights.test_project_insights_count_each_number",
+        "test_insights.test_an_empty_window_has_no_shares_and_every_day",
+        "test_insights.test_unknown_project_and_bad_window_are_refused",
+    ],
+    ("/api/v1/projects/{project}/workflows/{workflow_type}/insights", "GET"): [
+        "test_insights.test_workflow_insights_add_builds_and_latest_manifest",
+        "test_insights.test_unknown_project_and_bad_window_are_refused",
     ],
     ("/api/v1/scheduler/run-next", "POST"): [
         "test_start_next.test_off_starts_nothing_and_run_next_starts_exactly_one",
@@ -63,7 +94,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/steps", "POST"): ["test_runs.test_steps_lifecycle_and_order"],
     ("/api/v1/steps/{step_id}", "PATCH"): ["test_runs.test_steps_lifecycle_and_order"],
-    ("/api/v1/runs/{run_id}/events", "POST"): ["test_runs.test_events_batch"],
     ("/api/v1/runs/{run_id}/gates/{gate_id}", "POST"): [
         "test_human.test_gate_steer_and_status",
         "test_human.test_finished_workflow_is_a_conflict",
@@ -84,6 +114,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
     ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
+    ("/api/v1/artifacts/{key:path}", "PATCH"): [
+        "test_artifacts.test_appended_chunks_make_the_uploaded_file",
+        "test_artifacts.test_append_past_the_end_is_refused",
+    ],
     ("/api/v1/notifications", "POST"): [
         "test_notifications.test_same_dedupe_key_is_one_notification",
         "test_notifications.test_notification_errors",
@@ -91,7 +125,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/notifications", "GET"): [
         "test_notifications.test_same_dedupe_key_is_one_notification",
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
+        "test_notifications.test_the_inbox_is_one_list_filtered_by_scope_and_counted",
     ],
+    ("/api/v1/notifications/count", "GET"): [
+        "test_notifications.test_the_inbox_is_one_list_filtered_by_scope_and_counted"
+    ],
+    ("/api/v1/notifications/{notification_id}/resolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
+    ("/api/v1/notifications/{notification_id}/unresolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
     ("/api/v1/notifications/{notification_id}/read", "POST"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",

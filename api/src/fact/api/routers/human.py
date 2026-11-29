@@ -12,13 +12,15 @@ from typing import Annotated
 
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_key
+from fact.api.notification_resolve import run_changed
+from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
 from fact.api.scheduler import run_ended
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import temporal_client
 from fact.core.activity_contract import ReportStatusInput
-from fact.core.enums import NotificationKind, RunOutcome, RunStatus
+from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, RunOutcome, RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
     NOTE_MAX_CHARS,
@@ -31,7 +33,7 @@ from fact.core.gates import (
 )
 from fact.core.holds import HELD_ENDS, held_text, held_title
 from fact.core.logging import get_logger
-from fact.core.models import Event, Notification, Project, Run
+from fact.core.models import Notification, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
@@ -188,11 +190,12 @@ async def _force_stop(
         if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal (ended, terminated by hand): record it
             raise _rpc_error(run, exc) from exc
         log.info("run_force_stop_not_in_temporal", run_id=run.id, error=str(exc))
+    was = run.status
     run.status = RunStatus.FINISHED
     run.outcome = RunOutcome.STOPPED
     run.ended_at = datetime.now(UTC)
     await close_running_steps(session, run)
-    session.add(Event(run_id=run.id, type="run_stopped", payload={"reason": FORCED, "note": note}))
+    await run_changed(session, run, was)
     await _notify_held(session, run, temporal_link(settings, run.workflow_id))
     await session.commit()
     log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)
@@ -209,7 +212,9 @@ async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
     session.add(
         Notification(
             run_id=run.id,
+            project_id=run.project_id,
             kind=NotificationKind.TASK_HELD,
+            severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
             title=held_title(run.task_key, reason)[:300],
             body=held_text(run.task_key, reason),
             link=link,
@@ -221,9 +226,9 @@ async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
 async def _hold(settings: Settings, session: AsyncSession, run: Run, note: str) -> str:
     """Report the `stopped` end to the task's source, as the workflow's `report_status` would; the error, or ""."""
     project = await session.get(Project, run.project_id)
-    ref = next((r for r in settings.projects if project is not None and r.name == project.name), None)
-    if ref is None:
-        return f"project of run {run.workflow_id} is not in fact.yaml"
+    if project is None:
+        return f"project of run {run.workflow_id} is not registered"
+    ref = ref_of(project)
     detail = f"{FORCED}: {note}" if note else FORCED
     spec = ReportStatusInput(
         run_id=run.id,

@@ -2,18 +2,24 @@
 Notifications: what a person should look at, such as a run waiting at a gate.
 
 Creating one is idempotent on `dedupe_key`: a repeat for the same run state (an activity retry, a replayed step)
-returns the notification that already exists, unchanged, with 200 instead of 201.
+returns the notification that already exists, unchanged, with 200 instead of 201. Its severity is its kind's default
+(`DEFAULT_SEVERITY`) unless the sender gives one; it is addressed to its run's project, else to the `project` named.
+
+The inbox is one list filtered by scope (project, resolved, kind, severity, unread), paginated, with a count for its
+badge. Read and resolved are separate: the API resolves a notification once what it asked for no longer applies
+(`fact.api.notification_resolve`), and a person can resolve it, or undo that, by hand.
 """
 
 from datetime import datetime
-from typing import Annotated
+from enum import StrEnum
+from typing import Annotated, Any
 
 from fact.api.deps import get_session
-from fact.core.enums import NotificationKind
-from fact.core.models import Notification, Run, utcnow
+from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
+from fact.core.models import Notification, Project, Run, utcnow
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +33,8 @@ LIST_MAX = 500
 class NotificationCreate(BaseModel):
     run_id: str | None = None
     kind: NotificationKind
+    severity: NotificationSeverity | None = None  # None: the kind's default
+    project: str | None = None  # the project it is about when it has no run; a run's is its run's project
     title: str = Field(min_length=1, max_length=300)
     body: str = ""
     link: str | None = None
@@ -38,12 +46,15 @@ class NotificationOut(BaseModel):
 
     id: int
     run_id: str | None
+    project_id: int | None
     kind: str
+    severity: str
     title: str
     body: str
     link: str | None
     created_at: datetime
     read_at: datetime | None
+    resolved_at: datetime | None
     dedupe_key: str
 
 
@@ -51,14 +62,28 @@ async def _by_key(session: AsyncSession, key: str) -> Notification | None:
     return await session.scalar(select(Notification).where(Notification.dedupe_key == key))
 
 
+async def _project_id(session: AsyncSession, body: NotificationCreate) -> int | None:
+    if body.run_id is not None:
+        if (run := await session.get(Run, body.run_id)) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
+        return run.project_id
+    if body.project is None:
+        return None
+    if (project_id := await session.scalar(select(Project.id).where(Project.name == body.project))) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {body.project}")
+    return project_id
+
+
 @router.post("/notifications", status_code=status.HTTP_201_CREATED)
 async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
         return NotificationOut.model_validate(existing)
-    if body.run_id is not None and await session.get(Run, body.run_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {body.run_id}")
-    notification = Notification(**body.model_dump())
+    notification = Notification(
+        **body.model_dump(exclude={"severity", "project"}),
+        severity=body.severity or DEFAULT_SEVERITY[body.kind],
+        project_id=await _project_id(session, body),
+    )
     session.add(notification)
     try:
         await session.commit()
@@ -72,24 +97,106 @@ async def create_notification(body: NotificationCreate, response: Response, sess
     return NotificationOut.model_validate(notification)
 
 
+class ResolvedFilter(StrEnum):
+    """Which notifications to list by resolution: the inbox (`false`, the default), the resolved ones, or all."""
+
+    UNRESOLVED = "false"
+    RESOLVED = "true"
+    ALL = "all"
+
+
+class NotificationFilter(BaseModel):
+    """The inbox's scope: one view, filtered (`docs/spec/11-ui-and-notifications.md`, Inbox)."""
+
+    project: str | None = None  # a project's name: only the notifications addressed to it
+    resolved: ResolvedFilter = ResolvedFilter.UNRESOLVED
+    unread: bool = False  # only those not read yet
+    kind: NotificationKind | None = None
+    severity: NotificationSeverity | None = None
+
+
+class NotificationCount(BaseModel):
+    count: int
+
+
+Filter = Annotated[NotificationFilter, Query()]
+
+
+def _filtered(query: Select[Any], scope: NotificationFilter) -> Select[Any]:
+    if scope.project is not None:
+        project_ids = select(Project.id).where(Project.name == scope.project)
+        query = query.where(Notification.project_id.in_(project_ids))
+    if scope.resolved == ResolvedFilter.UNRESOLVED:
+        query = query.where(Notification.resolved_at.is_(None))
+    elif scope.resolved == ResolvedFilter.RESOLVED:
+        query = query.where(Notification.resolved_at.is_not(None))
+    if scope.unread:
+        query = query.where(Notification.read_at.is_(None))
+    if scope.kind is not None:
+        query = query.where(Notification.kind == scope.kind)
+    if scope.severity is not None:
+        query = query.where(Notification.severity == scope.severity)
+    return query
+
+
 @router.get("/notifications")
 async def list_notifications(
-    session: Session, *, unread: bool = False, limit: Annotated[int, Query(ge=1, le=LIST_MAX)] = LIST_DEFAULT
+    session: Session,
+    scope: Filter,
+    *,
+    limit: Annotated[int, Query(ge=1, le=LIST_MAX)] = LIST_DEFAULT,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[NotificationOut]:
-    """Newest first, at most `limit`; with `unread=true`, only those not yet read."""
-    query = select(Notification).order_by(Notification.created_at.desc(), Notification.id.desc()).limit(limit)
-    if unread:
-        query = query.where(Notification.read_at.is_(None))
+    """
+    Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.
+
+    `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`
+    and `unread=true` narrow it.
+    """
+    order = (Notification.created_at.desc(), Notification.id.desc())
+    query = _filtered(select(Notification), scope).order_by(*order).offset(offset).limit(limit)
     return [NotificationOut.model_validate(n) for n in (await session.scalars(query)).all()]
+
+
+@router.get("/notifications/count")
+async def count_notifications(session: Session, scope: Filter) -> NotificationCount:
+    """How many notifications `GET /notifications` would list with the same filters, over every page: the badge."""
+    query = _filtered(select(func.count()).select_from(Notification), scope)
+    return NotificationCount(count=await session.scalar(query) or 0)
+
+
+async def _notification_or_404(session: AsyncSession, notification_id: int) -> Notification:
+    notification = await session.get(Notification, notification_id)
+    if notification is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown notification: {notification_id}")
+    return notification
 
 
 @router.post("/notifications/{notification_id}/read")
 async def mark_read(notification_id: int, session: Session) -> NotificationOut:
     """Mark a notification read; reading it again keeps the first time."""
-    notification = await session.get(Notification, notification_id)
-    if notification is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown notification: {notification_id}")
+    notification = await _notification_or_404(session, notification_id)
     if notification.read_at is None:
         notification.read_at = utcnow()
+        await session.commit()
+    return NotificationOut.model_validate(notification)
+
+
+@router.post("/notifications/{notification_id}/resolve")
+async def resolve(notification_id: int, session: Session) -> NotificationOut:
+    """Resolve a notification by hand, out of the inbox; resolving it again keeps the first time."""
+    notification = await _notification_or_404(session, notification_id)
+    if notification.resolved_at is None:
+        notification.resolved_at = utcnow()
+        await session.commit()
+    return NotificationOut.model_validate(notification)
+
+
+@router.post("/notifications/{notification_id}/unresolve")
+async def unresolve(notification_id: int, session: Session) -> NotificationOut:
+    """Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again."""
+    notification = await _notification_or_404(session, notification_id)
+    if notification.resolved_at is not None:
+        notification.resolved_at = None
         await session.commit()
     return NotificationOut.model_validate(notification)

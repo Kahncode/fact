@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
@@ -10,7 +11,9 @@ from fact.api.routers import (
     artifacts,
     health,
     human,
+    insights,
     notifications,
+    project_tasks,
     projects,
     run_outputs,
     run_start,
@@ -22,6 +25,7 @@ from fact.api.routers import (
 )
 from fact.api.scheduler import SchedulerRuntime
 from fact.api.temporal import TemporalConnection
+from fact.api.ui import UI_DIST, serve_ui
 from fact.api.usage_gate import UsageGate
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
@@ -32,7 +36,8 @@ from fact.core.settings import Settings, get_settings
 from fastapi import FastAPI
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> FastAPI:
+    """Return the API, which also serves the built UI in `ui_dist` (`web/dist`) when there is one."""
     settings = settings or get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
 
@@ -70,6 +75,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.is_dev_environment():
         app.include_router(scheduler.dev_router)  # the on/off switch exists only in dev
     app.include_router(tasks.router)
+    app.include_router(project_tasks.router)
     app.include_router(usage.router)
     app.include_router(versions.router)
+    app.include_router(insights.router)
+    serve_ui(app, ui_dist)
     return app

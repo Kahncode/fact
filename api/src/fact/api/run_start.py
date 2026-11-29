@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.enums import RunOutcome, RunStatus
+from fact.core.enums import RunOutcome, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -109,14 +109,14 @@ async def _lookup(settings: Settings, ref: ProjectRef, task_key: str) -> FoundTa
         return FoundTask(ref, tasks.config, check) if check else None
 
 
-def _candidates(settings: Settings, project: str | None) -> list[ProjectRef]:
+def _candidates(registered: list[ProjectRef], project: str | None) -> list[ProjectRef]:
     if project is None:
-        return list(settings.projects)
-    refs = [r for r in settings.projects if r.name == project]
+        return list(registered)
+    refs = [r for r in registered if r.name == project]
     if not refs:
         raise StartError(404, f"Unknown project: {project}")
     if refs[0].path is None:
-        raise StartError(422, f"Project {project} has no local path in fact.yaml: its task files cannot be read")
+        raise StartError(422, f"Project {project} has no local path: its tasks cannot be read")
     return refs
 
 
@@ -140,9 +140,10 @@ async def _search(
     return found, skipped
 
 
-async def find_task(settings: Settings, task_key: str, project: str | None) -> FoundTask:
-    """Find the project whose task source holds `task_key`: the given project, else every project with a path."""
-    found, skipped = await _search(settings, _candidates(settings, project), task_key, strict=project is not None)
+async def find_task(settings: Settings, registered: list[ProjectRef], task_key: str, project: str | None) -> FoundTask:
+    """Find the registered project whose task source holds `task_key`: the given one, else every one with a path."""
+    refs = _candidates(registered, project)
+    found, skipped = await _search(settings, refs, task_key, strict=project is not None)
     if not found:
         where = f"project {project}" if project else "any project"
         detail = f"Task {task_key} not found on the default branch of {where}"
@@ -160,7 +161,13 @@ def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
     return assign(found.config.experiments, run_id)
 
 
-def run_input(found: FoundTask, run_id: str, run_url: str = "", handoff_ref: str | None = None) -> RunInput:
+def run_input(
+    found: FoundTask,
+    run_id: str,
+    run_url: str = "",
+    handoff_ref: str | None = None,
+    started_by: StartedBy = StartedBy.PERSON,
+) -> RunInput:
     task = found.check.task
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch_name(task.key), role=r.role)
@@ -184,6 +191,7 @@ def run_input(found: FoundTask, run_id: str, run_url: str = "", handoff_ref: str
         merge_method=found.config.merge_method,
         review_spec_ambiguous=found.config.classify.review_spec_ambiguous,
         experiments=run_experiments(found, run_id),
+        started_by=started_by,
     )
 
 

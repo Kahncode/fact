@@ -1,22 +1,22 @@
 """
-`fact dev --follow <ref>`: add a worker generation whenever `<ref>` or a project's home branch moves.
+`fact dev --follow <ref>`: add a worker generation whenever `<ref>` moves.
 
-Every `CHECK_INTERVAL_S` the follower fetches `origin`, resolves `<ref>` and each registered project's home default
-branch (`git ls-remote`), and compares them with the newest generation (`fact.cli.generations`):
+Every `CHECK_INTERVAL_S` the follower fetches `origin`, resolves `<ref>` and compares it with the newest generation
+(`fact.cli.generations`):
 
 - `<ref>` moved: it pins it (`fact use`); the API restarts from the new pin and the new generation's worker starts;
 - `<ref>` moved and, with `on="version"`, the fact version at it (`fact.cli.use.fact_version`) differs from the newest
-  generation's pin's: the same; a commit that leaves the version alone changes nothing;
-- only a project's home moved: a new generation of the same pin starts, the API untouched.
+  generation's pin's: the same; a commit that leaves the version alone changes nothing.
+
+A project's home moving needs no generation: the running worker loads a new `.fact/` version by itself
+(`fact.worker.config_versions`).
 
 Either way the old generations keep serving their runs: the scheduler is never turned off and no run is waited for,
 unless a migration between the newest generation's pin and the new one says `breaking = True`
 (`fact.core.migration_rules`): the new pin is then prepared but not made current, and `fact.cli.breaking` stops the
 open runs, upgrades and starts their tasks again. No check runs while a breaking upgrade is in progress.
 While the newest generation's worker is not through its start, nothing is added; if it fails to start, `fact dev`
-deletes it (`Generations.exited`), the previous one stays current, and the next check tries again. A project the
-newest generation does not hold (it failed to load) counts as moved once its home moves after the follower's last
-check. A failed check (git, `uv sync`, the API) is printed and retried at the next one.
+deletes it (`Generations.exited`), the previous one stays current, and the next check tries again. A failed check (git, `uv sync`, the API) is printed and retried at the next one.
 """
 
 import time
@@ -30,13 +30,10 @@ from fact.cli.supervisor import Changes
 from fact.cli.upgrade_api import UpgradeApiError
 from fact.cli.use import (
     PinError,
-    current_pin,
     fact_version,
     factory_checkout,
-    github_url,
     latest,
     prepare,
-    remote_head,
     set_current,
 )
 from fact.core import generations
@@ -50,7 +47,6 @@ CHECK_INTERVAL_S = 60.0
 CHECK_ERRORS = (PinError, OSError, UpgradeApiError)
 
 type On = Literal["commit", "version"]  # what moving `<ref>` must change to upgrade: its commit or its fact version
-HomeResolver = Callable[[str], str]  # a project's home `owner/repo` to its default branch's SHA now
 
 
 def short(sha: str) -> str:
@@ -58,7 +54,7 @@ def short(sha: str) -> str:
 
 
 class Follower:
-    """Called by the supervisor on every poll; returns the new generation to start once `ref` or a home moved."""
+    """Called by the supervisor on every poll; returns the new generation to start once `ref` moved."""
 
     def __init__(  # noqa: PLR0913
         self,
@@ -71,13 +67,10 @@ class Follower:
         log: Callable[[str], None],
         repo: Path = REPO_ROOT,
         clock: Callable[[], float] = time.monotonic,
-        resolve_home: HomeResolver | None = None,
         on: On = "commit",
     ) -> None:
         self._settings, self._ref, self._uv, self._repo, self._on = settings, ref, uv, repo, on
         self._workers, self._breaking, self._log, self._clock = workers, breaking, log, clock
-        self._resolve_home = resolve_home or (lambda home: remote_head(github_url(home), repo))
-        self._seen: dict[str, str] = {}  # each project's home SHA at the last check
         self._waiting: str | None = None  # the generation whose start a check waits for, reported once
         self._next = clock() + CHECK_INTERVAL_S
 
@@ -96,8 +89,6 @@ class Follower:
         if self._breaking.active:
             return None  # it upgrades by itself; checks resume once it is done
         sha = latest(self._ref, self._repo)
-        homes = {p.name: self._resolve_home(p.home) for p in self._settings.projects}
-        seen, self._seen = self._seen, homes
         newest = generations.newest(self._workers.directory)
         if newest is None:
             return None  # `fact dev` records one at start
@@ -109,9 +100,6 @@ class Follower:
         if sha != newest.factory and (pending := self._pending(newest.factory, sha)):
             self._log(f"{self._ref} moved {pending}: pinning it")
             return self._pin(newest)
-        if moved := _moved(newest, homes, seen):
-            self._log(f"home of {', '.join(moved)} moved: starting a new generation of {short(newest.factory)}")
-            return Changes(self._workers.add(current_pin(self._settings)))
         return None
 
     def _pending(self, pinned: str, sha: str) -> str | None:
@@ -129,13 +117,3 @@ class Follower:
             return None
         set_current(self._settings, checkout.name)
         return Changes(self._workers.add(checkout))
-
-
-def _moved(newest: Generation, homes: dict[str, str], seen: dict[str, str]) -> list[str]:
-    """Return the projects whose home is not at the newest generation's SHA (or, when it has none, at the last seen)."""
-    moved = []
-    for project, sha in homes.items():
-        recorded = newest.projects.get(project)
-        if (recorded is not None and recorded != sha) or (recorded is None and seen.get(project, sha) != sha):
-            moved.append(project)
-    return moved

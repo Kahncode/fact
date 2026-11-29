@@ -7,7 +7,13 @@ Re-exported by `fact.core.activity_contract`, which names the activities and dec
 from datetime import datetime
 from typing import Any, Literal
 
-from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+from fact.core.enums import (
+    NotificationKind,
+    NotificationSeverity,
+    RunOutcome,
+    StepKind,
+    StepOutcome,
+)
 from fact.core.gates import GateDecision
 from fact.core.types import (
     Complexity,
@@ -175,11 +181,22 @@ class SyncBaseInput(_Input):
     verify_only: bool = False  # after a resolve session: conclude its merge, but never start a new one
 
 
+class ManifestEntry(_Input):
+    """One stage of a workflow's manifest (`fact.sdk.stages.ManifestStage`), as the run records it."""
+
+    id: str
+    label: str
+    kind: StepKind
+    loops_to: str | None = None  # the stage a failure here loops back to
+
+
 class RunStartedInput(_Input):
     run_id: str
     worker_version: str | None = (
         None  # `<factory SHA[:12]>+<config version>`, the build id the run is pinned to; None: unversioned
     )
+    # the workflow's stage manifest (`Workflow.manifest()`), stored on the run so it keeps the graph of its version
+    manifest: list[ManifestEntry] | None = None
 
 
 class RunFinishedInput(_Input):
@@ -237,6 +254,7 @@ class NotifyInput(_Input):
 
     run_id: str
     kind: NotificationKind
+    severity: NotificationSeverity | None = None  # None: the kind's default (`DEFAULT_SEVERITY`)
     title: str = Field(max_length=300)
     body: str = ""
     link: str | None = None

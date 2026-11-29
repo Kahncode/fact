@@ -1,7 +1,7 @@
 """
 ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, events, notifications, usage windows, the scheduler switch, and the
+Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, and the
 task mirror (tasks and task cursors, `fact.api.mirror`).
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.db import Base
-from fact.core.enums import RunStatus, RunTrigger, StepStatus
+from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -45,11 +45,16 @@ def _ts(*, nullable: bool = True, default_now: bool = False) -> Mapped[Any]:
 
 
 class Project(Base):
+    """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
+
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     home_repo: Mapped[str] = mapped_column(String(300))
+    path: Mapped[str | None] = mapped_column(
+        String(1000)
+    )  # its local checkout, if any (relative: to fact.yaml's folder)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
@@ -77,6 +82,8 @@ class Run(Base):
     outcome: Mapped[str | None] = mapped_column(String(20))
     complexity: Mapped[str | None] = mapped_column(String(50))
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
+    # `person` or `scheduler` (`StartedBy`): only a person's run notifies `run_finished`
+    started_by: Mapped[str] = mapped_column(String(20), default=StartedBy.PERSON, server_default=StartedBy.PERSON.value)
     worker_version: Mapped[str | None] = mapped_column(String(64))  # the build id: `<factory SHA[:12]>+<config>`
     home_sha: Mapped[str | None] = mapped_column(String(64))
     fact_version: Mapped[str | None] = mapped_column(String(32))  # `fact.core.version.VERSION` of its worker
@@ -95,6 +102,8 @@ class Run(Base):
     human_touches: Mapped[int] = mapped_column(Integer, default=0)
     # the variants the run got at its start (`fact.core.experiments.dump`); `{}` when it got only defaults
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that
+    manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
 
@@ -198,30 +207,30 @@ class Step(Base):
     outputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
-class Event(Base):
-    __tablename__ = "events"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
-    step_id: Mapped[str | None] = mapped_column(ForeignKey("steps.id"), index=True)
-    type: Mapped[str] = mapped_column(String(50))
-    at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-
-
 class Notification(Base):
-    """Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly."""
+    """
+    Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly.
+
+    Addressed to a project (`project_id`: its run's, else the one it is about); None only when it is about none.
+    Read once a person saw it; resolved (`resolved_at`) once what it asked for no longer applies
+    (`fact.api.notification_resolve`), or by hand.
+    """
 
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
+    severity: Mapped[str] = mapped_column(
+        String(10), default=NotificationSeverity.INFO, server_default=NotificationSeverity.INFO.value
+    )
     title: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text, default="")
     link: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
     read_at: Mapped[datetime | None] = _ts()
+    resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
 
 

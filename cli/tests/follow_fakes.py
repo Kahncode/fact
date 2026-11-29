@@ -9,8 +9,8 @@ from fact.cli.use import factory_checkout
 from fact.core import generations
 from fact.core.settings import Settings
 
-OLD, NEW = "a" * 40, "b" * 40
-HOME, HOME_2 = "c" * 40, "d" * 40
+OLD, NEW, NEWER = "a" * 40, "b" * 40, "e" * 40
+HOME = "c" * 40
 
 
 class Clock:
@@ -37,10 +37,10 @@ def pin(settings: Settings, sha: str) -> Path:
 
 
 class Remote:
-    """`origin/main` and the project's home branch as the follower sees them; `prepare` builds `main`'s pin."""
+    """`origin/main` as the follower sees it; `prepare` builds `main`'s pin."""
 
     def __init__(self, settings: Settings) -> None:
-        self.main, self.home, self.pins, self.broken = OLD, HOME, 0, False
+        self.main, self.pins, self.broken = OLD, 0, False
         self._settings = settings
 
     def latest(self, _ref: str, _repo: Path) -> str:

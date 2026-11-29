@@ -11,8 +11,16 @@ import pytest
 from fact.core import generations
 from fact.core.settings import ProjectRef, Settings
 from fact.core.version import VERSION
-from fact.worker.generation import GenerationMismatchError, Refused, make_current, notify_refused, serve
-from fact.worker.loader import factory_sha
+from fact.worker.generation import (
+    GenerationMismatchError,
+    Refused,
+    make_current,
+    notify_refused,
+    record_drained,
+    record_replaced,
+    serve,
+)
+from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 
 HELLO = """
@@ -59,8 +67,8 @@ def project() -> str:
 
 
 @pytest.fixture
-def one_project(settings: Settings, project: str) -> Settings:
-    return settings.model_copy(update={"projects": [ProjectRef(name=project, home="acme/home")]})
+def refs(project: str) -> list[ProjectRef]:
+    return [ProjectRef(name=project, home="acme/home")]  # the registry: one project
 
 
 @pytest.fixture
@@ -73,36 +81,60 @@ def runner(settings: Settings, home: Home) -> LocalRunner:
     return LocalRunner(settings, remote_url=lambda _name: home.bare.as_uri())
 
 
+async def load_project_head(settings: Settings, runner: LocalRunner, project: str) -> ProjectWorkflows:
+    return await load_project(project, "acme/home", runner.remote_url, settings.pinned_dir, await factory_sha())
+
+
 def _dir(settings: Settings) -> Path:
     return generations.generations_dir(settings.data_dir)
 
 
 async def test_the_newest_generation_records_the_heads_it_loads(
-    one_project: Settings, project: str, home: Home, runner: LocalRunner
+    settings: Settings, refs: list[ProjectRef], project: str, home: Home, runner: LocalRunner
 ) -> None:
     head = home.push("first")
-    created = generations.create(_dir(one_project), await factory_sha())
+    created = generations.create(_dir(settings), await factory_sha())
 
-    served = await serve(one_project, runner, created.id)
+    served = await serve(settings, runner, created.id, refs)
 
     assert served.current
     assert [p.home_sha for p in served.projects] == [head]
-    recorded = generations.read(_dir(one_project), created.id)
+    recorded = generations.read(_dir(settings), created.id)
     assert recorded.projects == {project: head}
     assert recorded.configs == {project: served.projects[0].config_version}  # with the home SHA, its build id
 
 
+async def test_a_restart_serves_the_version_loaded_while_running_and_the_one_still_draining(
+    settings: Settings, refs: list[ProjectRef], project: str, home: Home, runner: LocalRunner
+) -> None:
+    home.push("first")
+    created = generations.create(_dir(settings), await factory_sha())
+    old = (await serve(settings, runner, created.id, refs)).projects[0]
+    home.push("second")  # `.fact/` changed: the running worker loaded it and made it current
+    new = await load_project_head(settings, runner, project)
+    record_replaced(settings, created.id, old, new)
+
+    served = await serve(settings, runner, created.id, refs)
+
+    assert [p.version for p in served.projects] == [new.version]  # made current at start
+    assert [p.version for p in served.draining] == [old.version]  # served, not current, while runs are pinned to it
+    recorded = generations.read(_dir(settings), created.id)
+    assert {v for _, v in recorded.versions()} == {old.version, new.version}  # `fact dev` keeps its worker for both
+    record_drained(settings, created.id, old)
+    assert generations.read(_dir(settings), created.id).draining == {}
+
+
 async def test_an_older_generation_loads_its_recorded_sha_and_is_never_current(
-    one_project: Settings, home: Home, runner: LocalRunner
+    settings: Settings, refs: list[ProjectRef], home: Home, runner: LocalRunner
 ) -> None:
     factory = await factory_sha()
     first = home.push("first")
-    older = generations.create(_dir(one_project), factory)
-    await serve(one_project, runner, older.id)
+    older = generations.create(_dir(settings), factory)
+    await serve(settings, runner, older.id, refs)
     home.push("second")  # the head moves on, and a newer generation is started
-    generations.create(_dir(one_project), factory)
+    generations.create(_dir(settings), factory)
 
-    served = await serve(one_project, runner, older.id)
+    served = await serve(settings, runner, older.id, refs)
 
     assert not served.current
     assert [p.home_sha for p in served.projects] == [first]
@@ -113,24 +145,26 @@ async def test_an_older_generation_loads_its_recorded_sha_and_is_never_current(
 
 
 async def test_an_older_generation_skips_a_project_it_never_recorded(
-    one_project: Settings, home: Home, runner: LocalRunner
+    settings: Settings, refs: list[ProjectRef], home: Home, runner: LocalRunner
 ) -> None:
     home.push("first")
     factory = await factory_sha()
-    older = generations.create(_dir(one_project), factory)  # its worker never recorded anything
-    generations.create(_dir(one_project), factory)
+    older = generations.create(_dir(settings), factory)  # its worker never recorded anything
+    generations.create(_dir(settings), factory)
 
-    served = await serve(one_project, runner, older.id)
+    served = await serve(settings, runner, older.id, refs)
 
     assert served.projects == []
-    assert generations.read(_dir(one_project), older.id).projects == {}
+    assert generations.read(_dir(settings), older.id).projects == {}
 
 
-async def test_a_worker_refuses_another_pins_generation(one_project: Settings, runner: LocalRunner) -> None:
-    other = generations.create(_dir(one_project), "0" * 40)
+async def test_a_worker_refuses_another_pins_generation(
+    settings: Settings, refs: list[ProjectRef], runner: LocalRunner
+) -> None:
+    other = generations.create(_dir(settings), "0" * 40)
 
     with pytest.raises(GenerationMismatchError):
-        await serve(one_project, runner, other.id)
+        await serve(settings, runner, other.id, refs)
 
 
 async def test_a_refused_version_sends_one_error_notification_per_version() -> None:
@@ -153,24 +187,26 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
 
 
 async def test_the_newest_generation_records_the_projects_it_refuses_as_incompatible_until_they_load(
-    one_project: Settings, project: str, home: Home, runner: LocalRunner
+    settings: Settings, refs: list[ProjectRef], project: str, home: Home, runner: LocalRunner
 ) -> None:
     yaml = home.seed / ".fact" / "project.yaml"
     yaml.parent.mkdir(parents=True, exist_ok=True)
     body = f"name: {project}\nfact: '~0.0'\nrepositories: [{{full_name: acme/home, role: app}}]\nworkflows: {{default: hello}}\n"
     yaml.write_text(body, encoding="utf-8")
     home.push("first")
-    created = generations.create(_dir(one_project), await factory_sha())
+    created = generations.create(_dir(settings), await factory_sha())
 
-    served = await serve(one_project, runner, created.id)
+    served = await serve(settings, runner, created.id, refs)
 
     assert served.projects == []
     assert [r.incompatible for r in served.refused] == [True]
-    reason = generations.refused_incompatible(one_project.data_dir, project)
+    reason = generations.refused_incompatible(settings.data_dir, project)
     assert "declares fact '~0.0'" in reason  # what the API holds the project's tasks on
 
     yaml.write_text(body.replace("~0.0", f"~{VERSION}"), encoding="utf-8")
-    home.push("second")  # the same generation started again loads the head, now compatible
-    await serve(one_project, runner, created.id)
+    head = home.push("second")  # the running worker loads the fixed head and makes it the project's first version
+    record_replaced(settings, created.id, None, await load_project_head(settings, runner, project))
 
-    assert generations.refused_incompatible(one_project.data_dir, project) == ""
+    assert generations.refused_incompatible(settings.data_dir, project) == ""
+    recorded = generations.read(_dir(settings), created.id)
+    assert (recorded.projects, recorded.draining) == ({project: head}, {})

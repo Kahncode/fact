@@ -3,17 +3,23 @@ Worker Deployment Versioning for project workflow workers: one deployment per pr
 
 Each project's workflow worker polls `wf-<project>` as version `<factory SHA>+<home SHA>` of deployment
 `wf-<project>`, with `PINNED` as the default behaviour, so a run finishes on the version it started on. On start the
-worker makes its version the deployment's current one, so new runs go to it.
+worker makes its version the deployment's current one, so new runs go to it. A version replaced as current is
+`DRAINING` while runs are pinned to it, then `DRAINED` (`version_drained`): its worker may stop then.
 """
 
 import asyncio
 
 from fact.core.logging import get_logger
 from fact.worker.loader import ProjectWorkflows
-from temporalio.api.workflowservice.v1 import SetWorkerDeploymentCurrentVersionRequest
+from temporalio.api.deployment.v1 import WorkerDeploymentVersion as VersionMessage
+from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
+from temporalio.api.workflowservice.v1 import (
+    DescribeWorkerDeploymentVersionRequest,
+    SetWorkerDeploymentCurrentVersionRequest,
+)
 from temporalio.client import Client
 from temporalio.common import VersioningBehavior, WorkerDeploymentVersion
-from temporalio.service import RPCError
+from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import WorkerDeploymentConfig
 
 log = get_logger(__name__)
@@ -54,3 +60,30 @@ async def set_current_version(client: Client, loaded: ProjectWorkflows, delay_s:
         else:
             log.info("current_version_set", deployment=loaded.deployment_name, version=loaded.version)
             return
+
+
+async def version_drained(client: Client, loaded: ProjectWorkflows) -> bool:
+    """
+    Return whether no run is pinned to the version any more: Temporal reports it `DRAINED`, or does not know it.
+
+    A current, ramping or `DRAINING` version, or one whose drainage Temporal has not checked yet, is not drained.
+    Temporal checks the drainage of a version every few minutes, so this turns true a few minutes after its last run.
+    """
+    request = DescribeWorkerDeploymentVersionRequest(
+        namespace=client.namespace,
+        deployment_version=VersionMessage(deployment_name=loaded.deployment_name, build_id=loaded.version),
+    )
+    try:
+        response = await client.workflow_service.describe_worker_deployment_version(request)
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:  # never polled: nothing is pinned to it
+            return True
+        raise
+    info = response.worker_deployment_version_info
+    if info.status == WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINED:
+        return True
+    serving = info.status in (
+        WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT,
+        WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING,
+    )
+    return not serving and info.drainage_info.status == VersionDrainageStatus.VERSION_DRAINAGE_STATUS_DRAINED

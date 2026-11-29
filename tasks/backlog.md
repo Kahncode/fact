@@ -76,7 +76,6 @@ The milestones live here, and only here. v0 is done when the factory has shipped
 - `database_url` builds the SQLite URL by string interpolation; a `data_dir` containing `?` or `#` is misparsed. Use `URL.create` and add a test with such a path (found in M0-05 review).
 
 - `GET /api/v1/runs` has no pagination (limit/offset); add before run lists grow (found in M1-03 review).
-- `POST /runs/{id}/events` checks each `step_id` with its own query and has no batch size cap; use one `IN` query and a max length (M1-03 review).
 - Run totals are recomputed read-then-write; concurrent step finishes could lose an update on Postgres. Lock the run row or use one `UPDATE ... SELECT sum` when moving off SQLite (M1-03 review).
 
 - Artifact API (from M1-04 review): no upload size limit (return 413) and no auth on `PUT`/`GET /api/v1/artifacts/*`; add both before the API is exposed beyond localhost. Sweep stale files in `<artifacts>/.tmp/` at startup. `put_stream` is not on the `ArtifactStore` protocol; add it (or an equivalent) when the S3 backend arrives.

@@ -2,7 +2,7 @@
 The run lifecycle, a component of the run: the framework runs it around the project's `steps()`.
 
 The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temporal run method, which calls
-`run_lifecycle`: record the start (with the worker version the run is pinned to) and report it to the task, run
+`run_lifecycle`: record the start (with the worker version the run is pinned to and the stage manifest the UI draws) and report it to the task, run
 `steps()`, then end the run, whatever happened:
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
@@ -11,9 +11,9 @@ The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temp
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (`fact stop`): `stop` (`fact.sdk.stop`).
 
-Every end records the outcome, reports it to the task (`report_run_end`), sends the run-end notification, tears the
-workspace down when the run succeeded and every output is pushed (any other end leaves it on disk for a person) and
-posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
+Every end records the outcome, reports it to the task (`report_run_end`), sends the run-end notification
+(`notify_run_end`: a scheduler run that ended well sends none), tears the workspace down when the run succeeded and
+every output is pushed (any other end leaves it on disk for a person) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
 `LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`,
@@ -36,7 +36,7 @@ with workflow.unsafe.imports_passed_through():
         RunStartedInput,
         TaskEvent,
     )
-    from fact.core.enums import ChangeSetState, NotificationKind, RunOutcome
+    from fact.core.enums import ChangeSetState, NotificationKind, NotificationSeverity, RunOutcome, StartedBy
     from fact.core.types import CHANGE_SET_KEY, RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
@@ -68,7 +68,11 @@ class LifecycleSteps(Component):
         run = self.run
         run.start(run_input)
         version = workflow.info().get_current_deployment_version()  # from the workflow task: replay-safe
-        started = RunStartedInput(run_id=run_input.run_id, worker_version=version.build_id if version else None)
+        started = RunStartedInput(
+            run_id=run_input.run_id,
+            worker_version=version.build_id if version else None,
+            manifest=type(run.workflow).manifest(),
+        )
         try:
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
@@ -121,8 +125,9 @@ class LifecycleSteps(Component):
         """
         Notify how the run ended: `prs_ready` with its change set open, `run_failed` if it failed or needs a person.
 
-        A run that waited for its PRs to merge or close was told `prs_ready` before that wait; it ends `run_finished`.
-        A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing.
+        A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
+        `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
+        does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing.
         """
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human
@@ -131,10 +136,18 @@ class LifecycleSteps(Component):
         if state == ChangeSetState.OPEN:
             await human.notify_prs_ready(result.prs, result.summary)
             return
-        kind = NotificationKind.RUN_FAILED if result.outcome in BAD_ENDS else NotificationKind.RUN_FINISHED
+        severity = None
+        if result.outcome in BAD_ENDS:
+            kind = NotificationKind.RUN_FAILED
+        elif result.outcome == RunOutcome.NOTHING_TO_DO:
+            kind, severity = NotificationKind.RUN_FINISHED, NotificationSeverity.WARNING
+        elif self.run.input.started_by == StartedBy.PERSON:
+            kind = NotificationKind.RUN_FINISHED
+        else:
+            return  # routine progress: a scheduler run that ended well notifies no one
         ended = f"{result.outcome}, change set {state}" if state else result.outcome
         link = result.prs[0].url if result.prs else None
-        await human.notify(kind, f"{self.run.input.task.key} ended {ended}", result.summary, link)
+        await human.notify(kind, f"{self.run.input.task.key} ended {ended}", result.summary, link, severity=severity)
 
     def _result(self, ended: RunResult | None) -> RunResult:
         """Return the run's end with its outputs and PRs: `succeeded` unless the project said otherwise, if it made any."""

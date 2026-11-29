@@ -83,9 +83,13 @@ class ClaudeSettings(_Section):
 
 class WorkerSettings(_Section):
     keep_awake: bool = True  # Windows: keep the machine awake while a run is queued, running or waiting
+    # how often the worker asks each project's home for a new `.fact/` version, and stops drained versions' workers
+    config_poll_seconds: float = 30.0
 
 
 class ProjectRef(_Section):
+    """A registered project: a row of the project registry (`fact.api.projects`), or a deprecated `fact.yaml` entry."""
+
     name: str
     home: str  # GitHub "owner/repo" holding the project's .fact/ folder
     path: Path | None = None  # optional local checkout
@@ -177,7 +181,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
-    projects: list[ProjectRef] = Field(default_factory=list)
+    projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
 
     @field_validator("log_level", mode="before")
     @classmethod

@@ -271,6 +271,16 @@ def project_config_of(checkout: Path) -> ProjectConfig | None:
         raise WorkflowLoadError(str(exc)) from exc
 
 
+async def config_tree(url: str, checkout: Path, sha: str) -> str:
+    """
+    Return the `.fact/` tree hash at `sha`, fetched into an existing clone of the home: no checkout, nothing imported.
+
+    `sha` is the default branch's head (`default_branch_sha`), so fetching the remote's `HEAD` brings it.
+    """
+    await _git(["fetch", "--quiet", url, "HEAD"], checkout)
+    return await config_version_of(checkout, sha)
+
+
 async def config_version_of(checkout: Path, sha: str) -> str:
     """Return the git tree hash of `.fact/` at `sha`: the same for every commit that leaves `.fact/` as it is."""
     tree = await _git(["rev-parse", "--verify", f"{sha}:{FACT_DIR}"], checkout)

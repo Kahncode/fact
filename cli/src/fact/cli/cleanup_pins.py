@@ -118,7 +118,7 @@ class _Pins:
 
 def _why_removed(pins: _Pins, factory: str | None = None, project: tuple[str, str] | None = None) -> str:
     for generation in pins.removed:
-        if generation.factory == factory or (project is not None and project in generation.projects.items()):
+        if generation.factory == factory or (project is not None and project in generation.home_pins()):
             return f"generation {generation.id} is drained"
     return ORPHAN
 
@@ -165,7 +165,7 @@ def sweep_pins(settings: Settings, state: State, decision: Decision, report: Rep
     source_worker = any(r.build == SOURCE_BUILD and r.role.startswith("worker") for r in state.live.values())
     pins = _Pins(
         factory=factory,
-        projects={item for g in kept for item in g.projects.items()},
+        projects={item for g in kept for item in g.home_pins()},
         removed=[g for g, _ in decision.remove],
         source_worker=source_worker,
         now=now,

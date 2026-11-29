@@ -1,11 +1,20 @@
-"""Request and response models for runs, their outputs, steps and events."""
+"""Request and response models for runs, their outputs and steps."""
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StepKind, StepOutcome, StepStatus
+from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StartedBy, StepKind, StepOutcome, StepStatus
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class ManifestStage(BaseModel):
+    """One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back."""
+
+    id: str
+    label: str
+    kind: StepKind
+    loops_to: str | None = None
 
 
 class RunCreate(BaseModel):
@@ -17,6 +26,7 @@ class RunCreate(BaseModel):
     worker_version: str | None = None
     home_sha: str | None = None
     trigger: RunTrigger = RunTrigger.MANUAL
+    started_by: StartedBy = StartedBy.PERSON
 
 
 class RunUpdate(BaseModel):
@@ -29,6 +39,7 @@ class RunUpdate(BaseModel):
     home_sha: str | None = Field(default=None, max_length=64)
     fact_version: str | None = Field(default=None, max_length=32)
     config_version: str | None = Field(default=None, max_length=64)
+    manifest: list[ManifestStage] | None = None  # the workflow's stages, recorded once at its start
 
 
 class StepCreate(BaseModel):
@@ -59,13 +70,6 @@ class StepUpdate(BaseModel):
     log_ref: str | None = None
     transcript_ref: str | None = None
     outputs: dict[str, Any] | None = None
-
-
-class EventIn(BaseModel):
-    type: str
-    at: datetime | None = None
-    step_id: str | None = None
-    payload: dict[str, Any] | None = None
 
 
 class StepOut(BaseModel):
@@ -133,6 +137,7 @@ class RunOut(BaseModel):
     outcome: str | None
     complexity: str | None
     trigger: str
+    started_by: str  # `person` or `scheduler`
     worker_version: str | None
     home_sha: str | None
     fact_version: str | None  # the fact version of the worker that ran it
@@ -153,8 +158,32 @@ class RunOut(BaseModel):
 
 
 class RunDetail(RunOut):
+    # the stages the workflow expected at the run's start, in graph order; None for a run that has not started
+    manifest: list[ManifestStage] | None = None
     steps: list[StepOut]
 
 
-class EventsAccepted(BaseModel):
-    accepted: int
+class CurrentStage(BaseModel):
+    """Where an active run is: the stage of its latest step not finished, else of its latest step."""
+
+    id: str
+    label: str  # the manifest's label, else the stage id
+    status: str  # the step's `StepStatus`
+
+
+class RunPR(BaseModel):
+    """One PR of the run's change set, with the change set's state and the classification label on it."""
+
+    repo: str
+    number: int
+    url: str
+    state: str | None  # the change set's `ChangeSetState`: `open`, `merged` or `closed`
+    label: str | None  # `fact:auto-merge` or `fact:needs-review` once classified, else None
+
+
+class RunRow(RunOut):
+    """A row of the runs list: the run plus what the Runs page shows of it."""
+
+    task_title: str | None = None  # from the task mirror; None before its task is mirrored
+    current_stage: CurrentStage | None = None  # None for a finished run, or one with no step yet
+    prs: list[RunPR] = Field(default_factory=list)

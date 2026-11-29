@@ -55,6 +55,8 @@ async def test_green_path() -> None:
     assert change_set_states(fakes) == ["open", "merged"]
     order = [n for n, _ in fakes.calls]
     assert order[0] == RECORD_RUN_STARTED
+    (started,) = fakes.of(RECORD_RUN_STARTED)
+    assert [e.model_dump() for e in started.manifest or []] == STANDARD.manifest()  # the graph the UI draws
     assert order.index(PREPARE_WORKSPACE) < order.index(AGENT_STEP)
     assert (
         order.index(MARK_TASK_DONE) < order.index(PUSH_BRANCH) < order.index(OPEN_CHANGE_SET) < order.index(WAIT_FOR_CI)

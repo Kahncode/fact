@@ -5,7 +5,9 @@ A generation's record is `<data_dir>/run/generations/<id>.json`. `fact dev` crea
 starts a pin's worker for the first time; that worker (`python -m fact.worker --generation <id>`) records each
 project's home SHA and config version (the git tree hash of its `.fact/`) once it has loaded it, so the generation
 loads the same SHAs at every later start, and its build ids (`<factory SHA[:12]>+<config version>`) are known. It also
-records the projects it refused as incompatible, which the API holds (`refused_incompatible`). Ids are
+records the projects it refused as incompatible, which the API holds (`refused_incompatible`). When a project's
+`.fact/` changes on its home's default branch, the worker loads the new config version and records it in place of the
+old one, which it keeps under `draining` (and serves at every later start) until no run is pinned to it. Ids are
 `<n>-<factory SHA[:12]>`, `n` counting up, so the newest generation is the one with the greatest `n`: only it makes
 its versions current (`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs). A new record comes with
 `<id>.starting`, which its worker removes once through its start: a newest generation whose worker exits while it is
@@ -48,6 +50,9 @@ class Generation:
     configs: dict[str, str] = field(default_factory=dict)  # project name to its config version at that home SHA
     # project name to why its worker refused the version it loaded: its `fact` range excludes the worker's fact version
     incompatible: dict[str, str] = field(default_factory=dict)
+    # project name to the home SHAs (each to its config version) its worker replaced while running and still serves:
+    # runs are pinned to them until they end (`fact.worker.config_versions`)
+    draining: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def number(self) -> int:
@@ -69,8 +74,16 @@ class Generation:
         return bool(theirs) and set(theirs) <= set(self.versions())
 
     def versions(self) -> list[tuple[str, str]]:
-        """Return the (deployment, build id) of each recorded project's version."""
-        return [(workflow_queue(p), build) for p in sorted(self.projects) if (build := self.build_id(p)) is not None]
+        """Return the (deployment, build id) of each recorded project's version, its draining ones included."""
+        found = [(workflow_queue(p), build) for p in sorted(self.projects) if (build := self.build_id(p)) is not None]
+        for project in sorted(self.draining):
+            found += [(workflow_queue(project), version_id(self.factory, c)) for c in self.draining[project].values()]
+        return found
+
+    def home_pins(self) -> set[tuple[str, str]]:
+        """Return the (project, home SHA) of every version its worker serves: the current ones and the draining ones."""
+        draining = {(project, sha) for project, shas in self.draining.items() for sha in shas}
+        return set(self.projects.items()) | draining
 
 
 def worker_name(generation: Generation) -> str:
@@ -115,6 +128,7 @@ def read(directory: Path, generation_id: str) -> Generation:
             projects=dict(data.get("projects", {})),
             configs=dict(data.get("configs", {})),
             incompatible=dict(data.get("incompatible", {})),
+            draining={project: dict(shas) for project, shas in data.get("draining", {}).items()},
         )
     except (OSError, ValueError, TypeError, KeyError) as exc:
         msg = f"cannot read generation {generation_id} at {path}: {exc}"

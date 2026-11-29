@@ -11,9 +11,9 @@ from fact.core.activity_contract import (
     spec_for,
 )
 from fact.core.settings import Settings
-from fact.worker.__main__ import factory_activities
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.runners import LocalRunner
+from fact.worker.version_workers import factory_activities
 from standard_env import RUNNER_QUEUE
 from standard_harness import FakeActivities, run_standard
 from temporalio import activity

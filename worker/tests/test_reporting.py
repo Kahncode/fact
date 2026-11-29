@@ -6,6 +6,7 @@ from fact.core.artifacts import InvalidArtifactKeyError
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.types import Usage
+from fact.worker.live_output import LiveOutput
 from fact.worker.reporting import StepReporter
 from httpx import AsyncClient
 
@@ -27,7 +28,6 @@ async def test_passing_step(client: AsyncClient, run_id: str, tmp_path: Path) ->
     async with _reporter(client, tmp_path).step(run_id, "implement", StepKind.SHELL, 1, harness="h") as s:
         s.log("first")
         s.log("second")
-        await s.event("log", {"n": 1})
         s.finish(StepOutcome.PASSED, "ok", {"k": "v"}, Usage(tokens_in=TOKENS_IN, tokens_out=TOKENS_OUT, cost_usd=COST))
     assert s.result is not None
     assert s.result.outcome == StepOutcome.PASSED
@@ -83,18 +83,6 @@ async def test_attach_uploads_artifact(client: AsyncClient, run_id: str, tmp_pat
     assert (await client.get(f"/api/v1/artifacts/{key}")).text == "patch"
 
 
-async def test_events_are_flushed(client: AsyncClient, run_id: str, tmp_path: Path, app) -> None:  # noqa: ANN001
-    async with _reporter(client, tmp_path).step(run_id, "implement", StepKind.SHELL, 1) as s:
-        for i in range(60):  # one full batch of 50, the rest on exit
-            await s.event("log", {"i": i})
-        s.finish(StepOutcome.PASSED)
-    from fact.core.models import Event  # noqa: PLC0415
-    from sqlalchemy import func, select  # noqa: PLC0415
-
-    async with app.state.sessions() as session:
-        assert await session.scalar(select(func.count()).select_from(Event)) == 60  # noqa: PLR2004
-
-
 async def test_api_unreachable_does_not_fail_step(tmp_path: Path) -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         msg = "down"
@@ -104,7 +92,6 @@ async def test_api_unreachable_does_not_fail_step(tmp_path: Path) -> None:
         reporter = StepReporter(BASE, down, log_dir=tmp_path / "logs")
         async with reporter.step("r1", "implement", StepKind.SHELL, 1) as s:
             s.log("kept")
-            await s.event("log")
             s.finish(StepOutcome.PASSED, "ok")
     assert s.step_id is None
     assert s.result is not None
@@ -183,3 +170,15 @@ async def test_unsafe_stage_id_refused_before_disk(client: AsyncClient, run_id: 
     with pytest.raises(InvalidArtifactKeyError):
         await run()
     assert not (tmp_path / "logs").exists()
+
+
+async def test_a_retried_attempt_replaces_the_live_bytes_an_earlier_try_left(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """A try killed mid-step left its bytes; the retry's live output starts the artifact over instead of after them."""
+    key = "runs/r/implement/1/transcript.jsonl"
+    await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n{"type": "ass')
+    local = tmp_path / "transcript.jsonl"
+    local.write_bytes(b'{"type": "system", "try": 2}\n')
+    await LiveOutput(client, f"{BASE}/api/v1/artifacts", {key: local}, interval=1).flush()
+    assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()

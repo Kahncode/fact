@@ -12,6 +12,8 @@ from fact.worker.generation import DuplicateVersionError, Refused, load_projects
 from fact.worker.loader import (
     IncompatibleProjectError,
     WorkflowLoadError,
+    config_tree,
+    default_branch_sha,
     factory_sha,
     load_project,
     load_workflows,
@@ -124,6 +126,23 @@ async def test_reuses_the_checkout_and_follows_new_commits(
     assert first.checkout.exists()  # the old version's checkout stays for runs pinned to it
 
 
+async def test_the_fact_tree_of_a_new_head_is_read_in_the_current_clone_without_a_checkout(
+    settings: Settings, home: HomeRepo, runner: LocalRunner
+) -> None:
+    home.push({".fact/workflows/hello.py": HELLO})
+    current = await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
+    url = home.bare.as_uri()
+
+    outside = home.push({"README.md": "new\n"})
+    assert await config_tree(url, current.checkout, await default_branch_sha(url, settings.pinned_dir)) == (
+        current.config_version
+    )
+    changed = home.push({".fact/workflows/hello.py": HELLO + "\n# changed\n"})
+
+    assert await config_tree(url, current.checkout, changed) != current.config_version
+    assert not (settings.pinned_dir / "projects" / current.project / outside).exists()  # nothing checked out
+
+
 async def test_a_clone_cut_short_is_never_loaded(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
     sha = home.push({".fact/workflows/hello.py": HELLO})
     project = _project()
@@ -169,7 +188,8 @@ async def test_a_version_failing_the_check_is_refused_as_incompatible(
     home.push({".fact/workflows/hello.py": "from temporalio import workflow as _w\n" + HELLO})
     refused: list[Refused] = []
 
-    assert await load_projects(settings, runner, "f" * 40, refused=refused) == []
+    refs = [ProjectRef(name=_project(), home=HOME)]
+    assert await load_projects(settings, runner, "f" * 40, refs, refused=refused) == []
 
     assert refused
     assert all(r.incompatible for r in refused)  # what the API holds the tasks on and answers 409 for
@@ -195,7 +215,7 @@ async def test_load_projects_skips_a_project_that_fails(
 ) -> None:
     home.push({".fact/workflows/broken.py": "raise RuntimeError('boom')\n"})  # every project's home is this repo
 
-    assert await load_projects(settings, runner, "f" * 40) == []
+    assert await load_projects(settings, runner, "f" * 40, [ProjectRef(name=_project(), home=HOME)]) == []
 
 
 def test_files_that_map_to_one_module_name_are_refused(tmp_path: Path) -> None:
@@ -215,7 +235,7 @@ async def test_load_projects_refuses_two_projects_with_one_build_id(
     twins = [ProjectRef(name=_project(), home=HOME), ProjectRef(name=_project(), home=HOME)]
 
     with pytest.raises(DuplicateVersionError, match="share build id"):
-        await load_projects(settings.model_copy(update={"projects": twins}), runner, "f" * 40)
+        await load_projects(settings, runner, "f" * 40, twins)
 
 
 def _project_yaml(name: str, fact_range: str) -> str:
@@ -237,7 +257,7 @@ async def test_a_project_whose_range_excludes_this_fact_is_refused_and_the_other
     runner = LocalRunner(settings, remote_url=lambda name: homes[name.removeprefix("acme/")].bare.as_uri())
     refused: list[Refused] = []
 
-    served = await load_projects(settings.model_copy(update={"projects": refs}), runner, "f" * 40, refused=refused)
+    served = await load_projects(settings, runner, "f" * 40, refs, refused=refused)
 
     assert [p.project for p in served] == [ok]
     (refusal,) = refused

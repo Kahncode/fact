@@ -3,7 +3,8 @@ Agent sessions, a component of the run: run a session, resume it when that may h
 
 When to resume is decided in `fact.sdk.sessions`. A session the usage limit refused (`rate_limited`) sleeps on a
 durable timer until its `resume_at`, however far away (a full weekly window means days), with the run marked
-`waiting` and the `status` query saying `usage limit until <time>`; then the same session is resumed.
+`waiting`, the `status` query saying `usage limit until <time>` and one `usage_wait` notification per pause; then the
+same session is resumed.
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
 `input`, `workspace`, `next_attempt`, `human` (steering, notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
@@ -22,7 +23,7 @@ with workflow.unsafe.imports_passed_through():
         AgentStepInput,
         RunWaitingInput,
     )
-    from fact.core.enums import StepOutcome
+    from fact.core.enums import NotificationKind, StepOutcome
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
@@ -117,14 +118,16 @@ class AgentSteps(Component):
             resume, context = result.session_id, f"you reported a temporary problem: {reason}"
 
     async def wait_out_limit(self, stage_id: str, result: StepResult) -> str | None:
-        """Sleep until a `rate_limited` step's `resume_at`, the run marked waiting; return the session to resume."""
+        """Sleep until a `rate_limited` step's `resume_at`, the run marked waiting and notified; return its session."""
         resume_at = limit_resume_at(result, workflow.now()).astimezone(UTC)
         reason = f"usage limit until {resume_at:%Y-%m-%d %H:%M} UTC"
         workflow.logger.info("%s: %s", stage_id, reason)
         self.run.human.note_waiting(reason)
         run_id = self.run.input.run_id
         await self.run.record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=True, reason=reason))
+        title = f"{self.run.input.task.key}: waiting for Claude usage limit until {resume_at:%Y-%m-%d %H:%M} UTC"
         try:
+            await self.run.human.notify(NotificationKind.USAGE_WAIT, title, key=f"usage_wait:{resume_at:%Y%m%dT%H%M}")
             self.run.raise_if_stopped()  # a stop that cancelled the record above is not delivered again
             await workflow.sleep(max(resume_at - workflow.now(), timedelta(0)))
         finally:

@@ -14,12 +14,12 @@ app = typer.Typer(help="Notifications: runs waiting for you, PRs ready, runs tha
 def inbox(
     ctx: typer.Context,
     *,
-    show_all: Annotated[bool, typer.Option("--all", help="Also show notifications already read.")] = False,
+    show_all: Annotated[bool, typer.Option("--all", help="Also show notifications already read or resolved.")] = False,
 ) -> None:
-    """List unread notifications, newest first."""
+    """List unread, unresolved notifications, newest first."""
     if ctx.invoked_subcommand is not None:
         return
-    params = {} if show_all else {"unread": "true"}
+    params = {"resolved": "all"} if show_all else {"unread": "true"}
     try:
         notifications = call_api("GET", f"{API}/notifications", params=params)
     except httpx.HTTPStatusError as e:

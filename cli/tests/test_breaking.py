@@ -1,6 +1,7 @@
 """A breaking migration makes the follower stop the open runs, upgrade, and start their tasks again on the new pin."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -11,7 +12,7 @@ from fact.cli.follow import Follower
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
-from fact.cli.upgrade_api import HttpUpgradeApi, OpenRun, UpgradeApiError
+from fact.cli.upgrade_api import RUNS_PAGE, HttpUpgradeApi, OpenRun, UpgradeApiError
 from fact.cli.use import current_pin
 from fact.core import generations
 from fact.core.enums import RunOutcome
@@ -39,8 +40,7 @@ class FakeApi:
     def set_scheduler(self, *, on: bool) -> None:
         self.scheduler = on
 
-    def open_runs(self, project_names: list[str]) -> list[OpenRun]:
-        assert project_names == ["acme"]
+    def open_runs(self) -> list[OpenRun]:
         assert not self.scheduler  # off first: no run starts while they are listed
         return [r for r in self.runs if r.run_id not in self.outcomes]
 
@@ -118,7 +118,6 @@ class Factory:
             breaking=self.breaking,
             log=print,
             clock=self.clock,
-            resolve_home=lambda _home: "c" * 40,
         )
 
     def tick(self) -> Changes | None:
@@ -320,6 +319,8 @@ def test_the_upgrade_file_is_not_taken_for_a_process_record(project_settings: Se
 
 def test_the_api_client_reads_open_runs_and_takes_a_refused_start_as_done(monkeypatch: pytest.MonkeyPatch) -> None:
     def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/projects":  # the registry
+            return httpx.Response(200, json=[{"name": "acme"}])
         if request.url.path == "/api/v1/runs":
             status = request.url.params["status"]
             return httpx.Response(200, json=[{"id": "r1", "task_key": "gh:o/acme#1"}] if status == "waiting" else [])
@@ -329,6 +330,36 @@ def test_the_api_client_reads_open_runs_and_takes_a_refused_start_as_done(monkey
     monkeypatch.setattr(projects, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport))
     api = HttpUpgradeApi()
 
-    assert api.open_runs(["acme"]) == [OpenRun("r1", "gh:o/acme#1", "acme")]
+    assert api.open_runs() == [OpenRun("r1", "gh:o/acme#1", "acme")]
     assert api.start("gh:o/acme#1", "acme") == '{"detail":"gh:o/acme#1 already has an active run"}'
     api.stop("r1", REASON)  # already ended: nothing more to do
+
+
+def test_the_api_client_pages_past_a_full_page_without_skipping_a_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    waiting = [
+        {"id": f"r{n}", "task_key": f"gh:o/acme#{n}", "created_at": (t0 - timedelta(minutes=n)).isoformat()}
+        for n in range(RUNS_PAGE + 1)
+    ]  # newest first, as the API lists them
+    pages: list[dict[str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/projects":  # the registry
+            return httpx.Response(200, json=[{"name": "acme"}])
+        params = dict(request.url.params)
+        if params["status"] != "waiting":
+            return httpx.Response(200, json=[])
+        pages.append(params)
+        until = datetime.fromisoformat(params["until"]) if "until" in params else None
+        rows = [r for r in waiting if until is None or datetime.fromisoformat(r["created_at"]) < until]
+        page = rows[int(params.get("offset", 0)) :][: int(params["limit"])]
+        waiting.pop(0)  # a run finishes between two pages: an offset would now skip one
+        return httpx.Response(200, json=page)
+
+    transport = httpx.MockTransport(answer)
+    monkeypatch.setattr(projects, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport))
+
+    found = HttpUpgradeApi().open_runs()
+
+    assert sorted(r.run_id for r in found) == sorted(f"r{n}" for n in range(RUNS_PAGE + 1))
+    assert [p.get("until") is None for p in pages] == [True, False]  # a full page, then a short one after it

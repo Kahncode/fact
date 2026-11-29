@@ -1,0 +1,54 @@
+"""
+The project registry, as the worker reads it: `GET /api/v1/projects` (the worker never touches the database).
+
+Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
+activities that need a project's local checkout.
+"""
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Protocol
+
+import httpx
+from fact.core.settings import ProjectRef
+
+API_PREFIX = "/api/v1"
+
+
+class Registry(Protocol):
+    async def projects(self) -> list[ProjectRef]: ...
+    async def get(self, name: str) -> ProjectRef | None: ...
+
+
+def _ref(body: dict) -> ProjectRef:
+    path = body.get("path")
+    return ProjectRef(name=body["name"], home=body["home_repo"], path=Path(path) if path else None)
+
+
+class ApiRegistry:
+    """Read through the API; an unreachable API raises `httpx.HTTPError` (the client retries while it restarts)."""
+
+    def __init__(self, http: httpx.AsyncClient, api_url: str) -> None:
+        self._http, self._base = http, f"{api_url.rstrip('/')}{API_PREFIX}"
+
+    async def projects(self) -> list[ProjectRef]:
+        response = await self._http.get(f"{self._base}/projects")
+        response.raise_for_status()
+        return [_ref(p) for p in response.json()]
+
+    async def get(self, name: str) -> ProjectRef | None:
+        # the list, not `GET /projects/{name}`: that one also reads the project's settings, maybe from GitHub
+        return next((r for r in await self.projects() if r.name == name), None)
+
+
+class StaticRegistry:
+    """A fixed list of projects (tests, and callers that already read the registry)."""
+
+    def __init__(self, refs: Sequence[ProjectRef] = ()) -> None:
+        self._refs = list(refs)
+
+    async def projects(self) -> list[ProjectRef]:
+        return list(self._refs)
+
+    async def get(self, name: str) -> ProjectRef | None:
+        return next((r for r in self._refs if r.name == name), None)

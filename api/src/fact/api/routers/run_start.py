@@ -5,6 +5,8 @@ from typing import Annotated
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
+from fact.api.notification_resolve import run_created
+from fact.api.projects import registered
 from fact.api.run_counts import active_by_project, run_histories
 from fact.api.run_start import (
     FoundTask,
@@ -23,7 +25,7 @@ from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import LocalArtifactStore
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, release_hint
@@ -53,7 +55,9 @@ class RunStart(BaseModel):
     task_key: str
     project: str | None = None
     override_deps: bool = False
-    scheduled: bool = False  # the scheduler's start: 409 unless the scheduler may still start it (`scheduler_refusal`)
+    # the scheduler's start (`started_by` `scheduler`; any other is a person's): 409 unless the scheduler may still start
+    # it (`scheduler_refusal`)
+    scheduled: bool = False
 
 
 class RunStarted(BaseModel):
@@ -64,9 +68,9 @@ class RunStarted(BaseModel):
     temporal_url: str
 
 
-async def _find(settings: Settings, body: RunStart) -> FoundTask:
+async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> FoundTask:
     try:
-        found = await find_task(settings, body.task_key, body.project)
+        found = await find_task(settings, await registered(session), body.task_key, body.project)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:
@@ -125,7 +129,7 @@ async def _release(settings: Settings, found: FoundTask) -> None:
     log.info("task_released", task_key=key)
 
 
-async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigger: RunTrigger) -> Run:
+async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool) -> Run:
     """Insert the run as `queued` under the next free workflow id; its first activity updates this row."""
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
     if project is None:
@@ -143,7 +147,8 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, trigge
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
             complexity=task.complexity,
-            trigger=trigger,
+            trigger=RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL,
+            started_by=StartedBy.SCHEDULER if scheduled else StartedBy.PERSON,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
         )
@@ -178,7 +183,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
     """`POST /runs/start` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
     settings: Settings = state.settings
     store: LocalArtifactStore = state.artifacts
-    found = await _find(settings, body)
+    found = await _find(settings, session, body)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
     if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
@@ -188,14 +193,13 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, found)
-    trigger = RunTrigger.SCHEDULER if body.scheduled else RunTrigger.MANUAL
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(session, found, wf_type, trigger)
+        run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
         handoff = await latest_handoff(session, store, run.project_id, run.task_key)
         try:
             await client.start_workflow(
                 wf_type,
-                run_input(found, run.id, temporal_link(settings, run.workflow_id), handoff),
+                run_input(found, run.id, temporal_link(settings, run.workflow_id), handoff, StartedBy(run.started_by)),
                 id=run.workflow_id,
                 task_queue=workflow_queue(found.ref.name),
             )
@@ -210,6 +214,8 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         break
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {found.check.task.key} are taken in Temporal")
+    await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
+    await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(
         run_id=run.id,

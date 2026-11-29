@@ -14,65 +14,125 @@
         "title": "ActiveRuns",
         "type": "object"
       },
-      "EventIn": {
+      "ArtifactSize": {
+        "description": "Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).",
         "properties": {
-          "at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          },
-          "payload": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payload"
-          },
-          "step_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step Id"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type"
-        ],
-        "title": "EventIn",
-        "type": "object"
-      },
-      "EventsAccepted": {
-        "properties": {
-          "accepted": {
-            "title": "Accepted",
+          "size": {
+            "title": "Size",
             "type": "integer"
           }
         },
         "required": [
-          "accepted"
+          "size"
         ],
-        "title": "EventsAccepted",
+        "title": "ArtifactSize",
+        "type": "object"
+      },
+      "BuildInsight": {
+        "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.",
+        "properties": {
+          "finished": {
+            "title": "Finished",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          },
+          "worker_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Version"
+          }
+        },
+        "required": [
+          "worker_version",
+          "runs",
+          "finished",
+          "succeeded",
+          "success_rate"
+        ],
+        "title": "BuildInsight",
+        "type": "object"
+      },
+      "CurrentStage": {
+        "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status"
+        ],
+        "title": "CurrentStage",
+        "type": "object"
+      },
+      "DayRuns": {
+        "description": "The runs created on one UTC day, by how they ended.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "merged_after_review": {
+            "default": 0,
+            "title": "Merged After Review",
+            "type": "integer"
+          },
+          "merged_by_fact": {
+            "default": 0,
+            "title": "Merged By Fact",
+            "type": "integer"
+          },
+          "other": {
+            "default": 0,
+            "title": "Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayRuns",
         "type": "object"
       },
       "GateAnswerIn": {
@@ -267,6 +327,40 @@
           "text"
         ],
         "title": "InstructionIn",
+        "type": "object"
+      },
+      "ManifestStage": {
+        "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StepKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "loops_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loops To"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind"
+        ],
+        "title": "ManifestStage",
         "type": "object"
       },
       "MirroredTaskOut": {
@@ -474,6 +568,19 @@
         "title": "NextStart",
         "type": "object"
       },
+      "NotificationCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "NotificationCount",
+        "type": "object"
+      },
       "NotificationCreate": {
         "properties": {
           "body": {
@@ -501,6 +608,17 @@
             ],
             "title": "Link"
           },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -511,6 +629,16 @@
               }
             ],
             "title": "Run Id"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationSeverity"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "maxLength": 300,
@@ -535,7 +663,8 @@
           "run_finished",
           "task_held",
           "step_notice",
-          "error"
+          "error",
+          "usage_wait"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -574,6 +703,17 @@
             ],
             "title": "Link"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "read_at": {
             "anyOf": [
               {
@@ -586,6 +726,18 @@
             ],
             "title": "Read At"
           },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -597,6 +749,10 @@
             ],
             "title": "Run Id"
           },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -605,16 +761,28 @@
         "required": [
           "id",
           "run_id",
+          "project_id",
           "kind",
+          "severity",
           "title",
           "body",
           "link",
           "created_at",
           "read_at",
+          "resolved_at",
           "dedupe_key"
         ],
         "title": "NotificationOut",
         "type": "object"
+      },
+      "NotificationSeverity": {
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ],
+        "title": "NotificationSeverity",
+        "type": "string"
       },
       "OpenGate": {
         "properties": {
@@ -832,6 +1000,203 @@
         "title": "PlannedTask",
         "type": "object"
       },
+      "ProjectCreate": {
+        "properties": {
+          "home": {
+            "maxLength": 300,
+            "title": "Home",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "required": [
+          "name",
+          "home"
+        ],
+        "title": "ProjectCreate",
+        "type": "object"
+      },
+      "ProjectDetail": {
+        "description": "A project with its project-wide settings, as its `.fact/project.yaml` has them now.",
+        "properties": {
+          "home_repo": {
+            "title": "Home Repo",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryOut"
+            },
+            "title": "Repositories",
+            "type": "array"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings"
+          },
+          "settings_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Error"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "home_repo",
+          "repositories"
+        ],
+        "title": "ProjectDetail",
+        "type": "object"
+      },
+      "ProjectInsights": {
+        "properties": {
+          "auto_merged_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Merged Share"
+          },
+          "cost_per_task_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Task Usd"
+          },
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRuns"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "needed_person_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed Person Share"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageInsight"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "project",
+          "runs",
+          "days",
+          "tasks_done",
+          "cost_usd",
+          "cost_unknown_steps",
+          "cost_per_task_usd",
+          "needed_person_share",
+          "auto_merged_share",
+          "stages"
+        ],
+        "title": "ProjectInsights",
+        "type": "object"
+      },
       "ProjectLoad": {
         "properties": {
           "active": {
@@ -868,6 +1233,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
           },
           "repositories": {
             "items": {
@@ -1060,6 +1436,16 @@
         "title": "RepositoryOut",
         "type": "object"
       },
+      "ResolvedFilter": {
+        "description": "Which notifications to list by resolution: the inbox (`false`, the default), the resolved ones, or all.",
+        "enum": [
+          "false",
+          "true",
+          "all"
+        ],
+        "title": "ResolvedFilter",
+        "type": "string"
+      },
       "RunCreate": {
         "properties": {
           "complexity": {
@@ -1087,6 +1473,10 @@
           "project": {
             "title": "Project",
             "type": "string"
+          },
+          "started_by": {
+            "$ref": "#/components/schemas/StartedBy",
+            "default": "person"
           },
           "task_key": {
             "title": "Task Key",
@@ -1220,6 +1610,20 @@
             "title": "Machine Seconds",
             "type": "number"
           },
+          "manifest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
           "outcome": {
             "anyOf": [
               {
@@ -1253,6 +1657,10 @@
               }
             ],
             "title": "Started At"
+          },
+          "started_by": {
+            "title": "Started By",
+            "type": "string"
           },
           "status": {
             "title": "Status",
@@ -1311,6 +1719,7 @@
           "outcome",
           "complexity",
           "trigger",
+          "started_by",
           "worker_version",
           "home_sha",
           "fact_version",
@@ -1461,6 +1870,10 @@
             ],
             "title": "Started At"
           },
+          "started_by": {
+            "title": "Started By",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1511,6 +1924,7 @@
           "outcome",
           "complexity",
           "trigger",
+          "started_by",
           "worker_version",
           "home_sha",
           "fact_version",
@@ -1542,6 +1956,287 @@
         ],
         "title": "RunOutcome",
         "type": "string"
+      },
+      "RunPR": {
+        "description": "One PR of the run's change set, with the change set's state and the classification label on it.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url",
+          "state",
+          "label"
+        ],
+        "title": "RunPR",
+        "type": "object"
+      },
+      "RunRow": {
+        "description": "A row of the runs list: the run plus what the Runs page shows of it.",
+        "properties": {
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          },
+          "human_touches": {
+            "title": "Human Touches",
+            "type": "integer"
+          },
+          "human_wait_seconds": {
+            "title": "Human Wait Seconds",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/OutputOut"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "prs": {
+            "items": {
+              "$ref": "#/components/schemas/RunPR"
+            },
+            "title": "Prs",
+            "type": "array"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "started_by": {
+            "title": "Started By",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          },
+          "tokens_in": {
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "title": "Tokens Out",
+            "type": "integer"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "worker_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Version"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "workflow_type": {
+            "title": "Workflow Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "project_id",
+          "task_key",
+          "workflow_type",
+          "status",
+          "outcome",
+          "complexity",
+          "trigger",
+          "started_by",
+          "worker_version",
+          "home_sha",
+          "fact_version",
+          "config_version",
+          "created_at",
+          "started_at",
+          "ended_at",
+          "machine_seconds",
+          "human_wait_seconds",
+          "tokens_in",
+          "tokens_out",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_usd",
+          "cost_unknown_steps",
+          "human_touches"
+        ],
+        "title": "RunRow",
+        "type": "object"
       },
       "RunStart": {
         "properties": {
@@ -1690,6 +2385,20 @@
             ],
             "title": "Human Touches"
           },
+          "manifest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
           "outcome": {
             "anyOf": [
               {
@@ -1810,6 +2519,70 @@
         "title": "Skipped",
         "type": "object"
       },
+      "StageInsight": {
+        "description": "How one stage behaved over the window's runs; cost and time count finished steps only.",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "cost_per_run_usd": {
+            "title": "Cost Per Run Usd",
+            "type": "string"
+          },
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "failed_runs": {
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "machine_seconds_per_run": {
+            "title": "Machine Seconds Per Run",
+            "type": "number"
+          },
+          "retries": {
+            "title": "Retries",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage_id",
+          "label",
+          "runs",
+          "attempts",
+          "retries",
+          "cost_usd",
+          "cost_unknown_steps",
+          "cost_per_run_usd",
+          "machine_seconds",
+          "machine_seconds_per_run",
+          "failed_runs"
+        ],
+        "title": "StageInsight",
+        "type": "object"
+      },
       "StageOutcome": {
         "properties": {
           "attempt": {
@@ -1831,6 +2604,15 @@
         ],
         "title": "StageOutcome",
         "type": "object"
+      },
+      "StartedBy": {
+        "description": "Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`).",
+        "enum": [
+          "person",
+          "scheduler"
+        ],
+        "title": "StartedBy",
+        "type": "string"
       },
       "StepCreate": {
         "properties": {
@@ -2410,6 +3192,237 @@
         "title": "Stopped",
         "type": "object"
       },
+      "TaskDetail": {
+        "description": "A task's detail: its body and acceptance criteria (read-only) and every run of it, newest first.",
+        "properties": {
+          "acceptance_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Acceptance Criteria",
+            "type": "array"
+          },
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "complexity": {
+            "title": "Complexity",
+            "type": "string"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "sub_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sub Issues",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "id",
+          "title",
+          "state",
+          "blocked_by",
+          "labels",
+          "type",
+          "complexity",
+          "priority",
+          "depends_on",
+          "parent",
+          "sub_issues",
+          "url",
+          "body",
+          "acceptance_criteria",
+          "runs"
+        ],
+        "title": "TaskDetail",
+        "type": "object"
+      },
+      "TaskOut": {
+        "description": "One row of the Tasks page, as the task source has it now (never the mirror).\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task).",
+        "properties": {
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "complexity": {
+            "title": "Complexity",
+            "type": "string"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "sub_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sub Issues",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "id",
+          "title",
+          "state",
+          "blocked_by",
+          "labels",
+          "type",
+          "complexity",
+          "priority",
+          "depends_on",
+          "parent",
+          "sub_issues",
+          "url"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskState": {
+        "enum": [
+          "needs_human",
+          "running",
+          "ready",
+          "blocked",
+          "planned",
+          "closed"
+        ],
+        "title": "TaskState",
+        "type": "string"
+      },
       "Touched": {
         "properties": {
           "human_touches": {
@@ -2660,6 +3673,72 @@
         "title": "WindowOut",
         "type": "object"
       },
+      "WorkflowInsights": {
+        "properties": {
+          "builds": {
+            "items": {
+              "$ref": "#/components/schemas/BuildInsight"
+            },
+            "title": "Builds",
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageInsight"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          },
+          "workflow_type": {
+            "title": "Workflow Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "project",
+          "workflow_type",
+          "runs",
+          "stages",
+          "builds",
+          "manifest"
+        ],
+        "title": "WorkflowInsights",
+        "type": "object"
+      },
       "WorkflowStatus": {
         "properties": {
           "attempt": {
@@ -2760,6 +3839,100 @@
         },
         "summary": "Get Artifact"
       },
+      "head": {
+        "description": "Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist.",
+        "operationId": "artifact_size_api_v1_artifacts__key__head",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Artifact Size"
+      },
+      "patch": {
+        "description": "Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.\n\nBytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused\n(409, with the current size to resend from).",
+        "operationId": "append_artifact_api_v1_artifacts__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactSize"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactSize"
+                }
+              }
+            },
+            "description": "The offset is past the end"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Artifact"
+      },
       "put": {
         "operationId": "put_artifact_api_v1_artifacts__key__put",
         "parameters": [
@@ -2793,9 +3966,34 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Newest first, at most `limit`; with `unread=true`, only those not yet read.",
+        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it.",
         "operationId": "list_notifications_api_v1_notifications_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
           {
             "in": "query",
             "name": "unread",
@@ -2808,6 +4006,38 @@
           },
           {
             "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2815,6 +4045,17 @@
               "maximum": 500,
               "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
               "type": "integer"
             }
           }
@@ -2884,6 +4125,104 @@
         "summary": "Create Notification"
       }
     },
+    "/api/v1/notifications/count": {
+      "get": {
+        "description": "How many notifications `GET /notifications` would list with the same filters, over every page: the badge.",
+        "operationId": "count_notifications_api_v1_notifications_count_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Notifications"
+      }
+    },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
         "description": "Mark a notification read; reading it again keeps the first time.",
@@ -2924,6 +4263,86 @@
         "summary": "Mark Read"
       }
     },
+    "/api/v1/notifications/{notification_id}/resolve": {
+      "post": {
+        "description": "Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.",
+        "operationId": "resolve_api_v1_notifications__notification_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve"
+      }
+    },
+    "/api/v1/notifications/{notification_id}/unresolve": {
+      "post": {
+        "description": "Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.",
+        "operationId": "unresolve_api_v1_notifications__notification_id__unresolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unresolve"
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "operationId": "list_projects_api_v1_projects_get",
@@ -2944,10 +4363,443 @@
           }
         },
         "summary": "List Projects"
+      },
+      "post": {
+        "operationId": "create_project_api_v1_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project"
+      }
+    },
+    "/api/v1/projects/{name}": {
+      "get": {
+        "operationId": "get_project_api_v1_projects__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project"
+      }
+    },
+    "/api/v1/projects/{project}/insights": {
+      "get": {
+        "description": "Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.\n\nAt most 366 days; `days` lists every UTC day of the window, empty ones included.",
+        "operationId": "get_project_insights_api_v1_projects__project__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Runs created at or after; default `to` - 30 days",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after; default `to` - 30 days",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Runs created before; default now",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before; default now",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Insights"
+      }
+    },
+    "/api/v1/projects/{project}/tasks": {
+      "get": {
+        "description": "List the project's open tasks with their state, as the task source has them now.",
+        "operationId": "list_tasks_api_v1_projects__project__tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "description": "Case-insensitive, in the key or the title",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive, in the key or the title",
+              "title": "Text"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskOut"
+                  },
+                  "title": "Response List Tasks Api V1 Projects  Project  Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tasks"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}": {
+      "get": {
+        "description": "Show one task: its body, acceptance criteria, relations, tracker URL and every run of it, newest first.",
+        "operationId": "get_task_api_v1_projects__project__tasks__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/ready": {
+      "post": {
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nA file task is marked ready in its file instead (422). One task source reads the task and writes the labels.",
+        "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Ready"
+      }
+    },
+    "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {
+      "get": {
+        "description": "One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest.",
+        "operationId": "get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflow_type",
+            "required": true,
+            "schema": {
+              "title": "Workflow Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Runs created at or after; default `to` - 30 days",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created at or after; default `to` - 30 days",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Runs created before; default now",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Runs created before; default now",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Insights"
       }
     },
     "/api/v1/runs": {
       "get": {
+        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.",
         "operationId": "list_runs_api_v1_runs_get",
         "parameters": [
           {
@@ -2984,6 +4836,54 @@
           },
           {
             "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "started_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StartedBy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workflow_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workflow Type"
+            }
+          },
+          {
+            "in": "query",
             "name": "task_key",
             "required": false,
             "schema": {
@@ -3013,6 +4913,63 @@
               ],
               "title": "Workflow Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -3021,7 +4978,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/RunOut"
+                    "$ref": "#/components/schemas/RunRow"
                   },
                   "title": "Response List Runs Api V1 Runs Get",
                   "type": "array"
@@ -3158,7 +5115,7 @@
         "summary": "Get Run"
       },
       "patch": {
-        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).",
+        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).\n\nThe notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).",
         "operationId": "update_run_api_v1_runs__run_id__patch",
         "parameters": [
           {
@@ -3204,59 +5161,6 @@
           }
         },
         "summary": "Update Run"
-      }
-    },
-    "/api/v1/runs/{run_id}/events": {
-      "post": {
-        "operationId": "add_events_api_v1_runs__run_id__events_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/EventIn"
-                },
-                "title": "Body",
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EventsAccepted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Events"
       }
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
@@ -3413,7 +5317,7 @@
     },
     "/api/v1/runs/{run_id}/outputs/{key}": {
       "put": {
-        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).",
+        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
         "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
         "parameters": [
           {
