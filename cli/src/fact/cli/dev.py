@@ -37,7 +37,7 @@ from fact.cli.relaunch import SelfRestart, launch
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
 from fact.cli.task_sync import TaskSync
 from fact.cli.temporal_admin import NamespaceRetention
-from fact.cli.use import PinError, current_pin, pin, venv_python
+from fact.cli.use import PNPM_MISSING, PinError, current_pin, pin, venv_python
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
 
@@ -57,7 +57,7 @@ def web_or_exit(settings: Settings, source: Path) -> ChildSpec:
     """Return the Vite dev server of `source`'s `web/`; exit saying what is missing when pnpm or its packages are."""
     pnpm = shutil.which("pnpm")
     if pnpm is None:
-        typer.echo("error: `pnpm` is not on PATH: install Node.js 22 or later, then run `corepack enable`", err=True)
+        typer.echo(f"error: {PNPM_MISSING}", err=True)
         raise typer.Exit(1)
     web = source / "web"
     if not (web / "node_modules").is_dir():

@@ -10,7 +10,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 
 ## Running locally
 
-Install the [Temporal CLI](https://docs.temporal.io/cli#install) so `temporal` is on your PATH, [git LFS](https://git-lfs.com), and Node.js 22 or later with pnpm (`corepack enable`), then:
+Install the [Temporal CLI](https://docs.temporal.io/cli#install) so `temporal` is on your PATH, [git LFS](https://git-lfs.com), and Node.js 22 or later with pnpm (`corepack enable`; on Node.js 25 and later, `npm install -g corepack` first), then:
 
 ```
 uv sync

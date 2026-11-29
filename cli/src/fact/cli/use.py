@@ -61,6 +61,12 @@ def current_pin(settings: Settings) -> Path:
     return checkout
 
 
+PNPM_MISSING = (
+    "`pnpm` is not on PATH: install Node.js 22 or later, then run `corepack enable`"
+    " (Node.js 25 and later no longer bundle corepack: run `npm install -g corepack` first)"
+)
+
+
 def fetch_argv() -> list[str]:
     return ["git", "fetch", "--prune", "origin"]
 
@@ -81,7 +87,7 @@ def find_pnpm() -> str:
     """Return the `pnpm` on PATH; `PinError` saying how to get it when there is none."""
     pnpm = shutil.which("pnpm")
     if pnpm is None:
-        msg = "`pnpm` is not on PATH: install Node.js 22 or later, then run `corepack enable` (it builds the UI)"
+        msg = f"{PNPM_MISSING} (it builds the UI)"
         raise PinError(msg)
     return pnpm
 
