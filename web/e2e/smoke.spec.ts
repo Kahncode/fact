@@ -5,7 +5,7 @@ test("the home page lists the seeded runs", async ({ page }) => {
   await page.goto("/");
 
   const runs = page.getByRole("list", { name: "Recent runs" });
-  await expect(runs.getByRole("listitem")).toHaveCount(4);
+  await expect(runs.getByRole("listitem")).toHaveCount(5);
   await expect(runs).toContainText("task:seed-running");
   await expect(runs).toContainText("failed");
 });

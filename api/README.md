@@ -21,7 +21,7 @@ One call:
 
 It starts at most one run and returns a `NextStart` (what it started, what it skipped and why, or why nothing). `start_ready(state, pool)` calls it until it starts nothing; `start_all(state)` does so for every pool. Callers:
 
-- a run ending: `PATCH /runs/{id}` to `finished`, and `fact stop --force` (`run_ended`, after the response). It first holds an issue whose runs reached `concurrency.max_failed_runs` failures in a row (`fact.api.failure_cap.hold_failure_capped`: `fact:needs-human`, a comment, one `task_held` notification, the label written through to the mirror);
+- a run ending: `PATCH /runs/{id}` to `finished`, and a forced stop (`POST /runs/{id}/stop` with `force`; `run_ended`, after the response). It first holds an issue whose runs reached `concurrency.max_failed_runs` failures in a row (`fact.api.failure_cap.hold_failure_capped`: `fact:needs-human`, a comment, one `task_held` notification, the label written through to the mirror);
 - a hydrate that changed what the scheduler reads of a task (`POST /tasks/{key}/hydrate`, after the response): a merged run frees its dependents at once;
 - the end of each task sync pass (`fact.api.sync.run.sync_and_start`, in the sync process, with its own usage gate);
 - resuming a project (`POST /projects/{name}/resume`, `start_ready` for it after the response);

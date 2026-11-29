@@ -1777,6 +1777,7 @@
         "type": "object"
       },
       "RunDetail": {
+        "description": "The run page's run: its row plus its manifest, every step attempt in order, and what links it elsewhere.",
         "properties": {
           "cache_read_tokens": {
             "title": "Cache Read Tokens",
@@ -1844,6 +1845,17 @@
             ],
             "title": "Fact Version"
           },
+          "handoff_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoff Ref"
+          },
           "home_sha": {
             "anyOf": [
               {
@@ -1907,6 +1919,13 @@
             "title": "Project Id",
             "type": "integer"
           },
+          "prs": {
+            "items": {
+              "$ref": "#/components/schemas/RunPR"
+            },
+            "title": "Prs",
+            "type": "array"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -1936,6 +1955,33 @@
           },
           "task_key": {
             "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          },
+          "task_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Url"
+          },
+          "temporal_url": {
+            "default": "",
+            "title": "Temporal Url",
             "type": "string"
           },
           "tokens_in": {
@@ -4157,6 +4203,13 @@
               }
             ]
           },
+          "instructions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Instructions",
+            "type": "array"
+          },
           "outcomes": {
             "items": {
               "$ref": "#/components/schemas/StageOutcome"
@@ -5712,6 +5765,7 @@
     },
     "/api/v1/runs/{run_id}": {
       "get": {
+        "description": "Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links.",
         "operationId": "get_run_api_v1_runs__run_id__get",
         "parameters": [
           {

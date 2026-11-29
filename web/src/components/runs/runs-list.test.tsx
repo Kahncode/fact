@@ -7,7 +7,7 @@ import type { Schemas } from "@/api/client";
 import { RunsList } from "@/components/runs/runs-list";
 import { useLiveUpdates } from "@/lib/live-updates";
 import type { RunsSearch } from "@/lib/runs-search";
-import { renderWithQuery } from "@/test/render";
+import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 function runRow(fields: Partial<Schemas["RunRow"]>): Schemas["RunRow"] {
@@ -79,7 +79,7 @@ test("a filter goes into the search and the query, back on the first page", asyn
     }),
   );
 
-  renderWithQuery(<Harness />);
+  renderWithRouter(<Harness />);
   await screen.findByText("task:running");
   expect(queries[0]?.get("offset")).toBe("50");
 
@@ -133,7 +133,7 @@ test("a run change on the stream refreshes its row", async () => {
     );
   });
 
-  renderWithQuery(<LiveHarness />);
+  renderWithRouter(<LiveHarness />);
   const table = await screen.findByRole("table", { name: "Runs" });
   expect(within(table).getByText("Implement")).toBeInTheDocument();
 
@@ -144,5 +144,7 @@ test("a run change on the stream refreshes its row", async () => {
   expect(await within(table).findByText("Succeeded")).toBeInTheDocument();
   const row = within(table).getByRole("row", { name: /Succeeded/ });
   expect(row).toHaveTextContent("5m 00s");
-  expect(within(row).getByRole("link")).toHaveTextContent("fact#7merged· auto merge");
+  expect(within(row).getByRole("link", { name: /fact#7/ })).toHaveTextContent(
+    "fact#7merged· auto merge",
+  );
 });

@@ -1,4 +1,4 @@
-"""`fact stop --force` through the API: the workflow is terminated, and the API records the run and holds its issue."""
+"""A forced stop through the API: the workflow is terminated, and the API records the run and holds its issue."""
 
 from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
