@@ -79,8 +79,17 @@ def sync_argv(uv: str) -> list[str]:
     return [uv, "sync", "--locked"]
 
 
+def web_install_argv(pnpm: str) -> list[str]:
+    return [pnpm, "install", "--frozen-lockfile"]
+
+
 def web_build_argvs(pnpm: str) -> list[list[str]]:
-    return [[pnpm, "install", "--frozen-lockfile"], [pnpm, "build"]]
+    return [web_install_argv(pnpm), [pnpm, "build"]]
+
+
+def install_web(web: Path, pnpm: str) -> None:
+    """Install `web`'s packages from its lockfile; `PinError` saying why when pnpm fails (a no-op when current)."""
+    _run(web_install_argv(pnpm), web)
 
 
 def find_pnpm() -> str:

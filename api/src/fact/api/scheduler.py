@@ -153,7 +153,7 @@ async def _reread(state: State, pool: Pool, task: ReadyTask) -> str:
         return ""
     settings: Settings = state.settings
     try:
-        app, synced = github_app.shared_app(settings), await synced_repos(await registry(state.sessions))
+        app, synced = github_app.shared_app(settings), await synced_repos(settings, await registry(state.sessions))
         async with state.sessions() as session:
             await hydrate(session, app, synced, task.task_key)
             await session.commit()

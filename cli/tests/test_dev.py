@@ -41,23 +41,43 @@ def test_build_commands_ends_with_the_vite_dev_server(settings: Settings, tmp_pa
     assert not web.graceful  # it watches no stop file
 
 
-@pytest.mark.parametrize(
-    ("pnpm", "message"), [(None, "`pnpm` is not on PATH"), ("pnpm", "run `pnpm install --frozen-lockfile` in")]
-)
-def test_web_needs_pnpm_and_the_ui_packages(  # noqa: PLR0913, PLR0917 (fixtures and parameters)
-    settings: Settings,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    pnpm: str | None,
-    message: str,
+def test_web_needs_pnpm(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(dev.shutil, "which", lambda _: pnpm)
-    (tmp_path / "web").mkdir()  # without node_modules
+    monkeypatch.setattr(dev.shutil, "which", lambda _: None)
+
+    with pytest.raises(typer.Exit):
+        WEB_OR_EXIT(settings, Path())
+    assert "`pnpm` is not on PATH" in capsys.readouterr().err
+
+
+def test_web_installs_the_ui_packages_before_starting_vite(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(dev.shutil, "which", lambda _: "/bin/pnpm")
+    installed: list[Path] = []
+    monkeypatch.setattr(dev, "install_web", lambda web, _pnpm: installed.append(web))
+
+    web = WEB_OR_EXIT(settings, tmp_path)
+
+    assert installed == [tmp_path / "web"]
+    assert web.argv[:3] == ["/bin/pnpm", "--dir", str(tmp_path / "web")]
+
+
+def test_web_exits_when_the_install_fails(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(dev.shutil, "which", lambda _: "/bin/pnpm")
+
+    def fail(_web: Path, _pnpm: str) -> None:
+        msg = "ERR_PNPM_OUTDATED_LOCKFILE"
+        raise dev.PinError(msg)
+
+    monkeypatch.setattr(dev, "install_web", fail)
 
     with pytest.raises(typer.Exit):
         WEB_OR_EXIT(settings, tmp_path)
-    assert message in capsys.readouterr().err
+    assert "ERR_PNPM_OUTDATED_LOCKFILE" in capsys.readouterr().err
 
 
 def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001

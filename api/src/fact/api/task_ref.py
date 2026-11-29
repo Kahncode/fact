@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
+from fact.api.project_home import HomeError, project_settings, project_workflows
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
 from fact.core.project_config import ProjectConfig, load_project_config
@@ -102,21 +103,28 @@ class ProjectTasks:
 @asynccontextmanager
 async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[ProjectTasks | None]:
     """
-    Open the project's task source; None without a local checkout.
+    Open the project's task source; None for a `files` source without a local checkout.
 
+    The config and workflow files come from the local checkout, else from the home's default branch on GitHub.
     A `files` source reads a snapshot of `origin/<default branch>`, fetched first (offline: the last fetched state),
     so it sees the tasks as merged, not as the working tree has them. The snapshot lasts as long as the context.
     GitHub errors (App not configured, API refusals, network), here or inside the context, raise `TaskReadError`.
     """
     path = project_path(ref)
     if path is None:
+        try:
+            config, workflows = await project_settings(settings, ref), await project_workflows(settings, ref)
+        except HomeError as exc:
+            raise TaskReadError(str(exc)) from exc
+    else:
+        config = await asyncio.to_thread(load_project_config, path)
+        workflows = await asyncio.to_thread(load_workflow_configs, path)
+    if path is None and config.task_source.kind == "files":
         yield None
         return
-    config = await asyncio.to_thread(load_project_config, path)
-    workflows = await asyncio.to_thread(load_workflow_configs, path)
     with tempfile.TemporaryDirectory(prefix="fact-tasks-") as tmp:
         root = Path(tmp)
-        if config.task_source.kind == "files":  # git is blocking
+        if path is not None and config.task_source.kind == "files":  # git is blocking
             await asyncio.to_thread(_snapshot, path, default_branch(ref, config), config.task_source.path, root)
         try:
             yield ProjectTasks(config, source_for(config, settings, root), workflows)
