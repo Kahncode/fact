@@ -18,6 +18,7 @@
   --paper-sunken: #e6e1d3;
   --sage: #748d78;
   --sage-ink: #4f6553;
+  --sage-soft: #dfe7dc; /* a selected row's fill */
   --ink: #2f2e2b;
   --ink-muted: #6b6760;
   --line: #d5cebf;
@@ -47,9 +48,11 @@
   --pr-merged: oklch(0.5 0.15 300);
   --pr-closed: oklch(0.5 0.16 28);
 
-  /* The run graph's canvas: a dot grid on the paper, and the edges a run took. */
-  --graph-dot: oklch(0.8 0.02 85);
+  /* The run graph's canvas (G1): soft dots on raised paper, the edges a run took in sage ink, the others dashed. */
+  --graph-bg: var(--paper-raised);
+  --graph-dot: #d6cfbf;
   --graph-taken: var(--sage-ink);
+  --graph-untaken: #a49d8e;
 
   --radius: 6px;
 
@@ -84,6 +87,7 @@
   --color-paper-sunken: var(--paper-sunken);
   --color-sage: var(--sage);
   --color-sage-ink: var(--sage-ink);
+  --color-sage-soft: var(--sage-soft);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-line: var(--line);
@@ -126,6 +130,19 @@
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
+}
+
+/*
+ * Light only: say so to the browser, so form controls and scrollbars never turn dark with the system. React Flow's
+ * own stylesheet asks for `color-scheme: light dark` and paints its canvas #141414 under a dark system scheme; this is
+ * unlayered, so it wins over React Flow's `@layer xyflow`.
+ */
+:root {
+  color-scheme: light;
+}
+.react-flow {
+  color-scheme: light;
+  --xy-background-color: var(--graph-bg);
 }
 
 /* Prose at a reading width (UI rules: "Use the screen, keep text readable"): about 72 characters a line. */

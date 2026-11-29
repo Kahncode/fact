@@ -34,8 +34,8 @@ const SIZE = { width: 176, height: 64 };
 const ANNOTATED_SIZE = { width: 216, height: 84 }; // room for a line such as "10 attempts · 100% failed"
 const NODE_TYPES = { stage: StageNodeView };
 const EDGE_TYPES = { routed: RoutedEdge, loop: LoopEdge };
-const UNTAKEN = { stroke: "var(--ink-muted)", strokeWidth: 1.25, opacity: 0.45 };
-const TAKEN = { stroke: "var(--graph-taken)", strokeWidth: 2.25 };
+const UNTAKEN = { stroke: "var(--graph-untaken)", strokeWidth: 1.25, strokeDasharray: "5 4" };
+const TAKEN = { stroke: "var(--graph-taken)", strokeWidth: 2.4 };
 
 function handles(width: number, height: number): NodeHandle[] {
   return [
@@ -157,7 +157,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         setHovered(false);
       }}
       style={{ height: `${String(height)}px` }}
-      className="overflow-hidden rounded-md border bg-paper-raised"
+      className="overflow-hidden rounded-md border bg-(--graph-bg)"
     >
       <ReactFlow
         nodes={flowNodes(graph, placed, size, options)}
@@ -179,8 +179,15 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         nodesConnectable={false}
         elementsSelectable={false}
         zoomOnDoubleClick={false}
+        forceColorMode="light"
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1.4} color="var(--graph-dot)" />
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={18}
+          size={1.1}
+          color="var(--graph-dot)"
+          bgColor="var(--graph-bg)"
+        />
         <Viewport
           cursor={viewCenter(graph, placed, size, Boolean(options.run))}
           follow={follow}
