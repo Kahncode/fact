@@ -38,6 +38,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_settings.test_labels_are_synced_on_the_task_repository",
         "test_project_settings.test_a_project_whose_tasks_are_files_has_no_labels_to_sync",
     ],
+    ("/api/v1/github/repositories", "GET"): [
+        "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
+        "test_onboarding.test_reachable_repositories_say_when_the_app_is_not_configured",
+    ],
+    ("/api/v1/projects/check", "POST"): [
+        "test_onboarding.test_checking_a_home_says_whether_access_or_config_is_missing",
+        "test_onboarding.test_a_checked_home_registers_paused_under_its_configured_name",
+    ],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [

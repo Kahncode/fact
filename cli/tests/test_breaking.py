@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.cli import follow, projects
+from fact.cli import api_client, follow
 from fact.cli.breaking import CHECK_INTERVAL_S, REASON, BreakingUpgrade, read_state
 from fact.cli.follow import Follower
 from fact.cli.generations import Generations
@@ -327,7 +327,9 @@ def test_the_api_client_reads_open_runs_and_takes_a_refused_start_as_done(monkey
         return httpx.Response(409, json={"detail": "gh:o/acme#1 already has an active run"})
 
     transport = httpx.MockTransport(answer)
-    monkeypatch.setattr(projects, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport))
+    monkeypatch.setattr(
+        api_client, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport)
+    )
     api = HttpUpgradeApi()
 
     assert api.open_runs() == [OpenRun("r1", "gh:o/acme#1", "acme")]
@@ -357,7 +359,9 @@ def test_the_api_client_pages_past_a_full_page_without_skipping_a_run(monkeypatc
         return httpx.Response(200, json=page)
 
     transport = httpx.MockTransport(answer)
-    monkeypatch.setattr(projects, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport))
+    monkeypatch.setattr(
+        api_client, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport)
+    )
 
     found = HttpUpgradeApi().open_runs()
 

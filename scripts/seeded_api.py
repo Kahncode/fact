@@ -2,6 +2,7 @@
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
 The one project, `demo`, is paused and has a local home whose `.fact/` holds its settings and one workflow file.
+The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765` (`web/playwright.config.ts` starts it). The data folder is
 removed when the server stops. Runs, steps, outputs and notifications are seeded through the API's own routes, so
@@ -25,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import seeded_github
 import uvicorn
 from fact.api.app import create_app
 from fact.core.gates import ANSWER_GATE, STATUS, GateAnswer, GateDecision, WorkflowStatus
@@ -266,6 +268,7 @@ def main() -> None:
         os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port))
         reset_settings()
         settings = Settings()
+        seeded_github.install(PROJECT_YAML)
         asyncio.run(seed(settings))
         # The server answers /health only once seeding is done, which is what Playwright waits for.
         uvicorn.run(serving_app(settings), host="127.0.0.1", port=args.port, log_config=None, access_log=False)

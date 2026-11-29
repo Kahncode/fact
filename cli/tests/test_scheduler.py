@@ -2,7 +2,7 @@
 
 import httpx
 import pytest
-from fact.cli import projects
+from fact.cli import api_client
 from fact.cli.main import app
 from fact.core.settings import Settings
 from typer.testing import CliRunner
@@ -65,7 +65,7 @@ def _use(monkeypatch: pytest.MonkeyPatch, settings: Settings, status: int = 200)
         return httpx.Response(200, json={**STATE, "on": not request.url.path.endswith("/off")})
 
     transport = httpx.MockTransport(handler)
-    monkeypatch.setattr(projects, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
+    monkeypatch.setattr(api_client, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
 
 
 @pytest.mark.parametrize(

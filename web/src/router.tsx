@@ -6,6 +6,7 @@ import { Empty } from "@/components/states";
 import { HomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { ProjectLayout, ProjectTabPage } from "@/routes/project";
+import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
@@ -28,6 +29,19 @@ const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/projects",
   component: ProjectsPage,
+});
+
+const newProjectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/projects/new",
+  component: function NewProjectRoute() {
+    const navigate = newProjectRoute.useNavigate();
+    return (
+      <NewProjectPage
+        onRegistered={(project) => navigate({ to: "/$project", params: { project } })}
+      />
+    );
+  },
 });
 
 // Runs across projects; a project's Runs tab is the same page scoped to it.
@@ -130,6 +144,7 @@ const projectSettingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   projectsRoute,
+  newProjectRoute,
   runsRoute,
   projectRoute.addChildren([
     tab("/", "Home"),
