@@ -134,6 +134,7 @@ async def test_a_project_registered_without_a_path_reports_through_the_served_ch
         reported.append(spec)
 
     monkeypatch.setattr(task_status, "report", record)
+    monkeypatch.setattr(task_status, "source_for", lambda *_: object())  # no GitHub App needed
     registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
     activities = TaskStatusActivities(Settings(), registry=registry, checkouts={"acme": tmp_path / "widget"})
 
