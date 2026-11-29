@@ -1,5 +1,5 @@
 """
-Dev only: the scheduler's on/off switch (`fact scheduler on|off`), kept in the database so an API restart keeps it.
+Dev only: the scheduler's on/off switch (`fact.cli.ops scheduler on|off`), kept in the database so an API restart keeps it.
 
 One row in `scheduler_switch` (`id` 1); with no row yet the scheduler is on. `start_next` reads it at every call.
 """

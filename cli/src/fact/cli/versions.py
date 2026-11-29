@@ -1,5 +1,5 @@
 """
-`fact versions`: the factory's versions, to follow an upgrade while runs go on.
+`fact.cli.ops versions`: the factory's versions, to follow an upgrade while runs go on.
 
 From `GET /versions`: each worker generation, newest first (the current one marked), its worker process, each
 project version's state in Temporal (current, `DRAINING`, `DRAINED`) and its open runs, then the pins on disk no

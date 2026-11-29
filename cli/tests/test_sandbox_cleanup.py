@@ -1,4 +1,4 @@
-"""`fact cleanup` and `fact reset` in Docker: only fact's images, containers and volumes go, and only when nothing needs them."""
+"""`fact.cli.ops cleanup` and `fact.cli.ops reset` in Docker: only fact's images, containers and volumes go, and only when nothing needs them."""
 
 import pytest
 from fact.cli.removal import Report

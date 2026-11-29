@@ -8,7 +8,7 @@ starts what is missing (once `wait_for` accepts connections), starts again a chi
 children, replace some or stop some for good (`fact dev --pinned`'s worker generations); `on_exit` may refuse to
 start a child that exited again (a new generation's worker that failed to start). Killing `fact dev`, or a restarter
 raising `DetachError` (`fact dev` restarting itself on a new pin), leaves the children running for the next one to adopt. Ctrl-C, a stop file it did not write appearing for one of its children or a child exiting
-with its record removed by someone else (`fact shutdown`), or a restarter raising `StopRequestedError` stops them all,
+with its record removed by someone else (`fact.cli.ops shutdown`), or a restarter raising `StopRequestedError` stops them all,
 last spec first; runs stay open in Temporal.
 """
 
@@ -142,7 +142,7 @@ class Supervisor:
         """
         Forget the children that exited, to be started again after `RESTART_DELAY_S`.
 
-        A child whose record someone else removed was stopped by `fact shutdown`, which removes the stop file with
+        A child whose record someone else removed was stopped by `fact.cli.ops shutdown`, which removes the stop file with
         the record once the child exited, possibly before `check_stop_files` saw it: raise `StopRequestedError`.
         """
         asked: list[str] = []
@@ -164,7 +164,7 @@ class Supervisor:
             self.log(f"{name} {how}; starting it again in {RESTART_DELAY_S:g} s")
             self._not_before[name] = time.monotonic() + RESTART_DELAY_S
         if asked:
-            msg = f"{', '.join(asked)} stopped by fact shutdown: stopping every process"
+            msg = f"{', '.join(asked)} stopped by `uv run python -m fact.cli.ops shutdown`: stopping every process"
             raise StopRequestedError(msg)
 
     def replace(self, specs: Sequence[ChildSpec]) -> None:
@@ -206,7 +206,7 @@ class Supervisor:
     def check_stop_files(self) -> None:
         """Raise `StopRequestedError` once a child's stop file appears: `stop` removes its own before returning."""
         if asked := [name for name in self.children if self.run_dir.stop_path(name).exists()]:
-            msg = f"stop requested for {', '.join(asked)} (fact shutdown): stopping every process"
+            msg = f"stop requested for {', '.join(asked)} (`uv run python -m fact.cli.ops shutdown`): stopping every process"
             raise StopRequestedError(msg)
 
     def loop(self, restarter: Restarter | None) -> None:

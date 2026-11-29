@@ -1,9 +1,9 @@
 """
-Removing factory data on disk for `fact cleanup` and `fact reset`, and saying what was removed, what was kept and why.
+Removing factory data on disk for `fact.cli.ops cleanup` and `fact.cli.ops reset`, and saying what was removed, what was kept and why.
 
 A pinned checkout is renamed `.trash-<name>` before it is deleted, so a folder deleted half way is never taken for a
 pin (pins are found by SHA); a `.trash-` folder that cannot be deleted yet (a file still held on Windows) stays for
-the next `fact cleanup`.
+the next `fact.cli.ops cleanup`.
 """
 
 import shutil
@@ -89,7 +89,7 @@ def remove_checkout(report: Report, path: Path, label: str, why: str) -> None:
         except OSError as exc:
             return f"cannot rename it (still in use?): {exc}"
         if (error := delete(trash)) is not None:
-            return f"left as {trash.name} for the next `fact cleanup`: {error}"
+            return f"left as {trash.name} for the next `uv run python -m fact.cli.ops cleanup`: {error}"
         return None
 
     report.remove(label, why, action)

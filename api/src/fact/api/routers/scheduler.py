@@ -29,7 +29,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class SchedulerState(BaseModel):
-    switch: bool  # dev: `fact scheduler on|off` switches `start_next`; elsewhere it is always on
+    switch: bool  # dev: `fact.cli.ops scheduler on|off` switches `start_next`; elsewhere it is always on
     on: bool | None = None  # dev only: the switch; None where there is none
 
 

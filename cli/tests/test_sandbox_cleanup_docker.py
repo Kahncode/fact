@@ -1,4 +1,4 @@
-"""`fact cleanup` and `fact reset` against real Docker running Linux containers. Each test sees only what it made."""
+"""`fact.cli.ops cleanup` and `fact.cli.ops reset` against real Docker running Linux containers. Each test sees only what it made."""
 
 import shutil
 import subprocess

@@ -16,9 +16,9 @@ A pool is a project's runner pool (each project has its own, `runner_pool.max_co
 
 It starts at most one task; `start_ready` calls it until it starts nothing. Callers (`start_ready`): a run ending
 (`run_ended`, which first holds an issue that reached the failure cap), a hydrate that changed a task, the end of each
-task sync pass (`start_all`), `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per pool).
+task sync pass (`start_all`), `fact.cli.ops scheduler on`, and `fact.cli.ops scheduler run-next` (one `start_next` per pool).
 
-`preview` is `fact scheduler status`: the same candidates in start order with why each waits, judged on the usage
+`preview` is `fact.cli.ops scheduler status`: the same candidates in start order with why each waits, judged on the usage
 gate's last answer; it never calls GitHub nor the usage endpoint.
 """
 
@@ -196,7 +196,7 @@ async def start_ready(state: State, pool: str) -> list[NextStart]:
 
 
 async def start_all(state: State) -> list[NextStart]:
-    """`start_ready` for every pool (the end of a sync pass, `fact scheduler on`)."""
+    """`start_ready` for every pool (the end of a sync pass, `fact.cli.ops scheduler on`)."""
     return [r for ref in await registry(state.sessions) for r in await start_ready(state, ref.name)]
 
 

@@ -251,7 +251,7 @@ class UsageWindow(Base):
 
 
 class SchedulerSwitch(Base):
-    """Dev only: whether `start_next` starts new work (`fact scheduler on|off`); one row (`id` 1), none means on."""
+    """Dev only: whether `start_next` starts new work (`fact.cli.ops scheduler on|off`); one row (`id` 1), none means on."""
 
     __tablename__ = "scheduler_switch"
 

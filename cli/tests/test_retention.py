@@ -1,4 +1,4 @@
-"""`fact cleanup`: the files of ended runs (before `--older-than`'s cutoff) go, their rows and open runs stay."""
+"""`fact.cli.ops cleanup`: the files of ended runs (before `--older-than`'s cutoff) go, their rows and open runs stay."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta

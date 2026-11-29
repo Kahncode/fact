@@ -1,10 +1,10 @@
-"""`fact shutdown` against real processes recorded in a run directory, with no `fact dev` running."""
+"""`fact.cli.ops shutdown` against real processes recorded in a run directory, with no `fact dev` running."""
 
 import sys
 
 from fact.cli import processes
 from fact.cli.dev import run_dir
-from fact.cli.main import app
+from fact.cli.ops import app
 from fact.cli.processes import ChildSpec
 from fact.core.settings import Settings
 from typer.testing import CliRunner
