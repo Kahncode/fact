@@ -2,7 +2,7 @@
 
 The factory's own repo is its first project, so the running factory must never be the code an agent is editing.
 
-- The factory runs from a pinned checkout: `fact use <ref>` makes a detached worktree of the factory repo at `<data_dir>/pinned/factory/<sha>` and marks it current, and `fact dev --pinned` runs the API and worker from it. Agents only ever work in clones under `<data_dir>/workspaces/`; the runner refuses a workspace inside `pinned_dir` or the running factory checkout.
+- The factory runs from a pinned checkout: `fact use <ref>` makes a detached worktree of the factory repo at `<data_dir>/pinned/factory/<sha>` (LFS files included, its UI built into `web/dist`) and marks it current, and `fact dev --pinned` runs the API and worker from it. Agents only ever work in clones under `<data_dir>/workspaces/`; the runner refuses a workspace inside `pinned_dir` or the running factory checkout.
 - Changes to the factory land through a normal run and its PR, merged by fact when classified `auto_merge` or by a person after review. A new version runs once a person pins it with `fact use` and `fact dev` picks it up, or once `fact dev --follow <ref>`, which the person started, upgrades to it. Runs in flight stay pinned to the version they started on and finish on it (below).
 - Changes to the factory follow the same classification as any project (decided 26 Nov 2026): fact bootstraps itself, and a low-risk change to fact merges without a person. The rule that the factory's own changes always need a human merge is retired. CI is the gate: a version whose CI passed is trusted to start, with no health check of its own.
 

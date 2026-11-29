@@ -1,0 +1,44 @@
+"""
+The built UI (`web/dist`, which `fact use` builds in a pinned checkout), served for every path no route answers.
+
+A path the UI routes itself (`/runs/<id>`) gets `index.html`, so a reload or a shared link opens the app there; a path
+under `/api` never does, so an unknown API path still answers 404 JSON.
+"""
+
+from http import HTTPStatus
+from pathlib import Path
+
+from fact.core.settings import REPO_ROOT
+from fastapi import FastAPI
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+from starlette.staticfiles import StaticFiles
+from starlette.types import Scope
+
+UI_DIST = REPO_ROOT / "web" / "dist"
+INDEX = "index.html"
+API_PREFIX = "api"
+
+
+class SinglePageApp(StaticFiles):
+    """The files of the built UI, falling back to `index.html` for a path outside `/api` that names none."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        if Path(path).parts[:1] == (API_PREFIX,):
+            raise HTTPException(HTTPStatus.NOT_FOUND)
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            if exc.status_code != HTTPStatus.NOT_FOUND:
+                raise
+        return await super().get_response(INDEX, scope)
+
+
+def serve_ui(app: FastAPI, dist: Path = UI_DIST) -> None:
+    """
+    Serve `dist` for what no route matches, when it holds a build; routes added later still come first.
+
+    It is the router's default (its not-found handler) rather than a mount at `/`, which would shadow those routes.
+    """
+    if (dist / INDEX).is_file():
+        app.router.default = SinglePageApp(directory=dist, html=True)

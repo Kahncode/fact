@@ -2,8 +2,9 @@
 `fact use <ref>`: pin the factory version that `fact dev --pinned` runs from.
 
 Fetch the factory repository (the source tree this CLI runs from), resolve `<ref>` (`origin/<ref>` first), check that
-SHA out as a detached worktree at `pinned_dir/factory/<sha>`, copy the source tree's git-ignored `.env` into it,
-`uv sync --locked` in it, and write the SHA to `pinned_dir/current`. The pinned checkout is then self-contained: it
+SHA out as a detached worktree at `pinned_dir/factory/<sha>` with its git LFS files, copy the source tree's git-ignored
+`.env` into it, `uv sync --locked` in it, build its UI (`pnpm install --frozen-lockfile` and `pnpm build` in `web/`,
+which the API then serves from `web/dist`), and write the SHA to `pinned_dir/current`. The pinned checkout is then self-contained: it
 reads its own committed `fact.yaml`, so config always matches the code that reads it. Agents never work there: their
 worktrees live under `workspaces_dir`.
 """
@@ -72,6 +73,28 @@ def sync_argv(uv: str) -> list[str]:
     return [uv, "sync", "--locked"]
 
 
+def web_build_argvs(pnpm: str) -> list[list[str]]:
+    return [[pnpm, "install", "--frozen-lockfile"], [pnpm, "build"]]
+
+
+def find_pnpm() -> str:
+    """Return the `pnpm` on PATH; `PinError` saying how to get it when there is none."""
+    pnpm = shutil.which("pnpm")
+    if pnpm is None:
+        msg = "`pnpm` is not on PATH: install Node.js 22 or later, then run `corepack enable` (it builds the UI)"
+        raise PinError(msg)
+    return pnpm
+
+
+def require_lfs(repo: Path) -> None:
+    """Raise `PinError` saying how to get git LFS when `git lfs` does not run (the factory's assets are in LFS)."""
+    try:
+        _run(["git", "lfs", "version"], repo)
+    except PinError as exc:
+        msg = f"git LFS is missing: install it from https://git-lfs.com, then run `git lfs install` ({exc})"
+        raise PinError(msg) from exc
+
+
 def _run(argv: list[str], cwd: Path, timeout: float | None = None) -> str:
     try:
         result = subprocess.run(  # noqa: S603
@@ -130,6 +153,21 @@ def _checkout(repo: Path, checkout: Path, sha: str) -> None:
     _run(worktree_add_argv(checkout, sha), repo)
 
 
+def fetch_lfs(checkout: Path) -> None:
+    """Replace the LFS pointers left in the checkout by their files; on a kept checkout too, as a pull failed before."""
+    _run(["git", "lfs", "install", "--local"], checkout)  # the filters, even where `git lfs install` never ran
+    _run(["git", "lfs", "pull"], checkout, timeout=FETCH_TIMEOUT_S)
+
+
+def build_web(checkout: Path, pnpm: str) -> None:
+    """Build the checkout's UI into `web/dist`, which its API serves; a version without `web/` has none."""
+    web = checkout / "web"
+    if not (web / "package.json").is_file():
+        return
+    for argv in web_build_argvs(pnpm):
+        _run(argv, web)
+
+
 def latest(ref: str, repo: Path = REPO_ROOT) -> str:
     """Fetch `origin` and return the SHA `ref` names now."""
     _run(fetch_argv(), repo, timeout=FETCH_TIMEOUT_S)
@@ -181,12 +219,16 @@ def copy_secrets(repo: Path, checkout: Path) -> None:
 
 
 def prepare(settings: Settings, ref: str, uv: str, repo: Path = REPO_ROOT) -> Path:
-    """Fetch, check `ref` out under `pinned_dir/factory/<sha>` and sync it, leaving `current` alone; return it."""
+    """Fetch, check `ref` out under `pinned_dir/factory/<sha>`, sync and build it, leaving `current` alone; return it."""
+    require_lfs(repo)  # the tools first, so a missing one fails before anything is fetched
+    pnpm = find_pnpm()
     sha = latest(ref, repo)
     checkout = factory_checkout(settings, sha)
     _checkout(repo, checkout, sha)
+    fetch_lfs(checkout)
     copy_secrets(repo, checkout)
     _run(sync_argv(uv), checkout)
+    build_web(checkout, pnpm)
     return checkout
 
 
