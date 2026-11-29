@@ -20,6 +20,7 @@ from fact.api.deps import get_session
 from fact.api.projects import registered_ref
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
+from fact.api.run_rows import prs_of
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.task_needs import task_needs
@@ -80,7 +81,7 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
 
 
 async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
-    """Return the newest run of each of the project's tasks, by lower-cased task key."""
+    """Return the newest run of each of the project's tasks, with its change set's PRs, by lower-cased task key."""
     newest = (
         select(Run.task_key, func.max(Run.created_at).label("at"))
         .join(Project, Project.id == Run.project_id)
@@ -95,7 +96,12 @@ async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
         .where(Project.name == project)
         .order_by(Run.created_at, Run.id)
     )
-    return {r.task_key.lower(): TaskRun.model_validate(r) for r in (await session.scalars(query)).all()}
+    found = (await session.scalars(query)).all()
+    outputs = await outputs_by_run(session, [r.id for r in found])
+    return {
+        r.task_key.lower(): TaskRun.model_validate(r).model_copy(update={"prs": prs_of(outputs.get(r.id, []), None)})
+        for r in found
+    }
 
 
 def _check_key(key: str) -> None:

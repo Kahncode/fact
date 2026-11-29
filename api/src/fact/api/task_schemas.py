@@ -2,15 +2,15 @@
 
 from datetime import datetime
 
-from fact.api.run_schemas import RunOut
+from fact.api.run_schemas import RunOut, RunPR
 from fact.api.task_queue import MirroredView, TaskQueue
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TaskRun(BaseModel):
-    """The latest run of a task, as a row of the Tasks page shows it."""
+    """The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -18,6 +18,7 @@ class TaskRun(BaseModel):
     status: str
     outcome: str | None
     created_at: datetime
+    prs: list[RunPR] = Field(default_factory=list)
 
 
 class TaskOut(BaseModel):

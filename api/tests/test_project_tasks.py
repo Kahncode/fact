@@ -67,6 +67,9 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     await _mirror(app, github)
     await _add_run(client, 1, "gh:acme/app#6")
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
+    pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}
+    change_set = {"kind": "change_set", "state": "closed", "data": {"prs": [pr]}}
+    await client.put(f"/api/v1/runs/{failed}/outputs/change_set", json=change_set)
 
     tasks = (await client.get(TASKS)).json()
 
@@ -85,6 +88,8 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     assert next(t for t in tasks if t["key"] == "gh:acme/app#11")["parent"] == "gh:acme/app#10"
     last = {t["id"]: t["last_run"] and (t["last_run"]["id"], t["last_run"]["outcome"]) for t in tasks}
     assert (last["1"], last["3"]) == ((failed, "failed"), None)
+    prs = next(t for t in tasks if t["id"] == "1")["last_run"]["prs"]
+    assert [(p["number"], p["state"]) for p in prs] == [(9, "closed")]  # its change set's
     places = [(t["id"], t["queue"], t["position"], t["hold"]) for t in tasks]
     assert places == [  # the order the page lists them: running, the queue in start order, held, not ready
         ("6", "running", None, None),

@@ -4485,7 +4485,7 @@
         "type": "string"
       },
       "TaskRun": {
-        "description": "The latest run of a task, as a row of the Tasks page shows it.",
+        "description": "The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -4506,6 +4506,13 @@
               }
             ],
             "title": "Outcome"
+          },
+          "prs": {
+            "items": {
+              "$ref": "#/components/schemas/RunPR"
+            },
+            "title": "Prs",
+            "type": "array"
           },
           "status": {
             "title": "Status",

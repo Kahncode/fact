@@ -2520,7 +2520,7 @@ export interface components {
         TaskQueue: "running" | "next" | "held" | "not_ready";
         /**
          * TaskRun
-         * @description The latest run of a task, as a row of the Tasks page shows it.
+         * @description The latest run of a task, as a row of the Tasks page shows it, with its change set's PRs (in the list only).
          */
         TaskRun: {
             /**
@@ -2532,6 +2532,8 @@ export interface components {
             id: string;
             /** Outcome */
             outcome: string | null;
+            /** Prs */
+            prs?: components["schemas"]["RunPR"][];
             /** Status */
             status: string;
         };
