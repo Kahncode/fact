@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
+import { shortKey } from "@/lib/task-key";
 import type { TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -140,4 +141,14 @@ export function canRunNow(task: Pick<Task, "state" | "labels" | "blocked_by">): 
 /** Whether Mark ready has something to do: an open task not yet marked ready. */
 export function canMarkReady(task: Pick<Task, "state" | "labels">): boolean {
   return task.state !== "closed" && !marked(task);
+}
+
+/** Why Run now cannot start the task, in a few words; undefined when it can. */
+export function runNowBlocker(
+  task: Pick<Task, "state" | "labels" | "blocked_by">,
+): string | undefined {
+  if (canRunNow(task)) return undefined;
+  if (task.state === "closed") return "The task is closed";
+  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.map(shortKey).join(", ")}`;
+  return "Mark the task ready first";
 }

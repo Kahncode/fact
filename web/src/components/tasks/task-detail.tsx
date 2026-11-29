@@ -1,97 +1,46 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { canMarkReady, canRunNow, useMarkReady, useStartRun } from "@/api/task-queries";
+import { runNowBlocker } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { PullRequestLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
+import { TaskPageActions } from "@/components/tasks/task-actions";
+import { Priority, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
-import { Button } from "@/components/ui/button";
+import { specificHold } from "@/lib/holds";
 import { openPullRequests } from "@/lib/pull-requests";
 import { useNow } from "@/lib/use-now";
 
 type Detail = Schemas["TaskDetail"];
 
-// A task's page (docs/spec/11-ui-and-notifications.md, Pages, refined: Task detail), laid out like a GitHub issue:
-// the title, what it needs from a person, its open PR and its actions on top; then its description, shown whole as
-// the tracker has it (never parsed: its structure differs per project), and every run of it; the sidebar holds what
-// fact controls or what is explicit. Everything else, editing included, happens in the task tracker.
+// A task's page (docs/spec/11-ui-and-notifications.md, Pages, refined: Task detail), laid out like a GitHub pull
+// request: a full-width header (the title and key, one line of meta, the actions at its right), a thin rule, then the
+// main column (what it needs from a person, its open PR, its description shown whole as the tracker has it, never
+// parsed, and every run of it) beside a sidebar of what fact controls or what is explicit. Everything else, editing
+// included, happens in the task tracker.
 
-function runNowHint(task: Detail): string | undefined {
-  if (canRunNow(task)) return undefined;
-  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.join(", ")}`;
-  return "Mark the task ready first";
-}
-
-function Actions({ project, task }: { project: string; task: Detail }) {
-  const navigate = useNavigate();
-  const start = useStartRun(project);
-  const ready = useMarkReady(project);
-  const going = task.runs.find((run) => run.status !== "finished");
-  const error = start.error ?? ready.error;
-  const hint = going ? undefined : runNowHint(task);
-  return (
-    <div className="flex flex-col items-start gap-1 sm:items-end">
-      <div className="flex flex-wrap gap-2">
-        {going ? (
-          <Button asChild>
-            <Link to="/$project/runs/$runId" params={{ project, runId: going.id }}>
-              <Icon name="runs" />
-              Go to the run
-            </Link>
-          </Button>
-        ) : (
-          <Button
-            disabled={!canRunNow(task) || start.isPending}
-            onClick={() => {
-              start.mutate(task.key, {
-                onSuccess: (started) =>
-                  void navigate({
-                    to: "/$project/runs/$runId",
-                    params: { project, runId: started.run_id },
-                  }),
-              });
-            }}
-          >
-            Run now
-          </Button>
-        )}
-        {canMarkReady(task) && (
-          <Button
-            variant="outline"
-            disabled={ready.isPending}
-            onClick={() => {
-              ready.mutate(task.key);
-            }}
-          >
-            Mark ready
-          </Button>
-        )}
-        {task.url && (
-          <Button variant="outline" asChild>
-            <a href={task.url} target="_blank" rel="noreferrer">
-              Open in task tracker
-              <Icon name="external" />
-            </a>
-          </Button>
-        )}
-      </div>
-      {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
-      {error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {error.message}
-        </p>
-      )}
-    </div>
-  );
+/** How a person releases the hold, by what can start it now: Run now only when it is on. */
+function releaseText(task: Detail, blocker: string | undefined): string {
+  const label = task.labels.some((l) => l.toLowerCase() === "fact:needs-human");
+  if (blocker) {
+    return label
+      ? "It carries fact:needs-human: remove the label in the task tracker to release it."
+      : "It waits for a person.";
+  }
+  return label
+    ? "It carries fact:needs-human: remove the label in the task tracker, or start it with Run now."
+    : "Start it with Run now.";
 }
 
 /** What the task needs from a person, from what fact knows: the open question of its latest run, or why it is held. */
 function NeedsCallout({ project, task }: { project: string; task: Detail }) {
-  const held = task.state === "needs_human" || task.hold === "needs_human";
+  const held = task.state === "needs_human" || specificHold(task) === "needs_human";
   if (!task.needs && !held) return null;
   const runId = task.needs?.run_id;
+  const going = task.runs.some((run) => run.status !== "finished");
+  const blocker = going ? undefined : runNowBlocker(task);
   return (
     <section
       aria-label="Needs you"
@@ -102,12 +51,9 @@ function NeedsCallout({ project, task }: { project: string; task: Detail }) {
         {task.needs?.title ?? "This task waits for a person"}
       </h2>
       {task.needs?.body && <p className="reading whitespace-pre-wrap">{task.needs.body}</p>}
-      {!task.needs && (
-        <p className="reading">
-          {task.hold === "needs_human" && task.hold_detail
-            ? task.hold_detail
-            : "It carries fact:needs-human: remove the label in the task tracker, or start it with Run now."}
-        </p>
+      {!task.needs && <p className="reading">{releaseText(task, blocker)}</p>}
+      {blocker && (
+        <p className="reading font-medium">Run now cannot start it yet: {blocker.toLowerCase()}.</p>
       )}
       {runId && (
         <Link
@@ -122,26 +68,83 @@ function NeedsCallout({ project, task }: { project: string; task: Detail }) {
   );
 }
 
-function Header({ project, task }: { project: string; task: Detail }) {
-  const prs = openPullRequests(task.runs);
+function Dot() {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-3xl font-semibold wrap-anywhere">{task.title || task.key}</h1>
-          <code className="text-sm text-muted-foreground">{task.key}</code>
-        </div>
-        <Actions project={project} task={task} />
-      </div>
-      {prs.length > 0 && (
-        <p className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm">
-          <span className="font-medium">Open pull request</span>
-          {prs.map((pr) => (
-            <PullRequestLink key={pr.url} pr={pr} withRepo />
-          ))}
-        </p>
+    <span aria-hidden="true" className="text-muted-foreground">
+      ·
+    </span>
+  );
+}
+
+/** One line of what the task is: its state, priority, type and complexity, and its last run. */
+function Meta({ project, task }: { project: string; task: Detail }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="rounded-full border bg-card px-2.5 py-0.5">
+        <TaskStateBadge state={task.state} />
+      </span>
+      <span>
+        <span className="text-muted-foreground">Priority </span>
+        <Priority task={task} />
+      </span>
+      <Dot />
+      <span>{task.type}</span>
+      <Dot />
+      <span>{task.complexity}</span>
+      {task.last_run && (
+        <>
+          <Dot />
+          <span className="inline-flex items-center gap-1">
+            <span className="text-muted-foreground">Last run</span>
+            <TaskRunLink project={project} run={task.last_run} />
+          </span>
+        </>
       )}
     </div>
+  );
+}
+
+function Header({ project, task }: { project: string; task: Detail }) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <h1 className="text-3xl font-semibold wrap-anywhere">
+          {task.title || task.key}{" "}
+          <span className="font-mono text-xl font-normal text-muted-foreground">{task.key}</span>
+        </h1>
+        <Meta project={project} task={task} />
+      </div>
+      <TaskPageActions project={project} task={task} />
+    </header>
+  );
+}
+
+function OpenPullRequests({ task }: { task: Detail }) {
+  const prs = openPullRequests(task.runs);
+  if (prs.length === 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm">
+      <span className="font-medium">Open pull request</span>
+      {prs.map((pr) => (
+        <PullRequestLink key={pr.url} pr={pr} withRepo />
+      ))}
+    </p>
+  );
+}
+
+/** The description, whole, in a box filling the main column, as a pull request's body. */
+function Description({ task }: { task: Detail }) {
+  return (
+    <section aria-label="Description" className="overflow-hidden rounded-md border bg-card">
+      <h2 className="border-b bg-paper-sunken/50 px-4 py-2 font-sans text-sm font-medium text-muted-foreground">
+        Description
+      </h2>
+      {task.body.trim() ? (
+        <Markdown text={task.body} reading={false} className="p-4" />
+      ) : (
+        <p className="p-4 text-sm text-muted-foreground">No description.</p>
+      )}
+    </section>
   );
 }
 
@@ -149,27 +152,25 @@ export function TaskDetail({ project, task }: { project: string; task: Detail })
   const now = useNow();
   return (
     <div className="flex flex-col gap-6">
-      <NeedsCallout project={project} task={task} />
       <Header project={project} task={task} />
-      {/* Like a GitHub issue: the main column, then the sidebar at its right from 1280 px (under it below). */}
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      {/* The main column, then the sidebar at its right from 1280 px (under it below). */}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <section aria-label="Description">
-            {task.body.trim() ? (
-              <Markdown text={task.body} reading={false} className="rounded-md border bg-card p-4" />
-            ) : (
-              <p className="text-sm text-muted-foreground">No description.</p>
-            )}
-          </section>
+          <NeedsCallout project={project} task={task} />
+          <OpenPullRequests task={task} />
+          <Description task={task} />
           <section aria-label="Runs" className="flex flex-col gap-2">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Icon name="runs" className="text-ink-muted" />
               Runs
+              <span className="font-mono text-sm font-bold text-muted-foreground">
+                {task.runs.length}
+              </span>
             </h2>
             <TaskRuns project={project} runs={task.runs} now={now} />
           </section>
         </div>
-        <aside>
+        <aside className="min-w-0 border-t pt-4 xl:border-t-0 xl:pt-0">
           <TaskSidebar project={project} task={task} />
         </aside>
       </div>

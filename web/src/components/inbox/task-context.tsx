@@ -26,15 +26,19 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
   }
   const detail = task.data;
   return (
-    <section aria-label="Task" className="flex min-w-0 flex-col gap-4 border-t pt-4">
+    <section aria-label="Task" className="@container flex min-w-0 flex-col gap-4 border-t pt-4">
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="text-xl font-semibold wrap-anywhere">{detail.title || detail.key}</h3>
         <TaskLink project={project} taskKey={detail.key} url={detail.url} />
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_14rem]">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_14rem]">
         <div className="flex min-w-0 flex-col gap-4">
           {detail.body.trim() ? (
-            <Markdown text={detail.body} reading={false} className="rounded-md border bg-paper p-4" />
+            <Markdown
+              text={detail.body}
+              reading={false}
+              className="rounded-md border bg-paper p-4"
+            />
           ) : (
             <p className="text-sm text-muted-foreground">No description.</p>
           )}

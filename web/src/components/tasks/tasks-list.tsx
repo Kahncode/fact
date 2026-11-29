@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { taskColumns, type Joined } from "@/components/tasks/task-columns";
 import { SearchNotice, TasksFilters } from "@/components/tasks/task-filters";
-import { HOLD_LABELS, HOLD_ORDER } from "@/lib/holds";
+import { HOLD_LABELS, HOLD_ORDER, specificHold } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
 import { matchesSearch, type TasksSearch } from "@/lib/tasks-search";
@@ -81,7 +81,7 @@ function Table({
 
 function Held({ project, tasks }: { project: string; tasks: readonly Task[] }) {
   const groups = [...HOLD_ORDER, null].flatMap((hold) => {
-    const held = tasks.filter((task) => (task.hold ?? null) === hold);
+    const held = tasks.filter((task) => specificHold(task) === hold);
     return held.length > 0 ? [{ hold, held }] : [];
   });
   return (
