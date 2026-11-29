@@ -6,6 +6,7 @@ Each call is one attempt: the supervisor's loop must not wait on an API that res
 """
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 from urllib.parse import quote
 
@@ -71,13 +72,22 @@ class HttpUpgradeApi:
         return found
 
     def _all_runs(self, project: str, status: RunStatus) -> list[dict[str, Any]]:
-        runs: list[dict[str, Any]] = []
+        """
+        Every run of the project with this status, paging on `created_at` (newest first) rather than an offset.
+
+        An offset would skip a run when another one leaves the status between two pages; `until` does not shift. It is
+        strict, so each page asks up to a microsecond past the last row's time and drops the rows already seen.
+        """
+        found: dict[str, dict[str, Any]] = {}
+        params: dict[str, Any] = {"project": project, "status": status.value, "limit": RUNS_PAGE}
         while True:
-            params = {"project": project, "status": status.value, "limit": RUNS_PAGE, "offset": len(runs)}
             page = self._json("GET", "/runs", params=params)
-            runs += page
-            if len(page) < RUNS_PAGE:
-                return runs
+            new = [r for r in page if r["id"] not in found]
+            found |= {r["id"]: r for r in new}
+            if len(page) < RUNS_PAGE or not new:
+                return list(found.values())
+            until = datetime.fromisoformat(page[-1]["created_at"]) + timedelta(microseconds=1)
+            params["until"] = until.isoformat()
 
     def stop(self, run_id: str, reason: str) -> None:
         """Ask the run to stop; one already ended (409) needs nothing more."""

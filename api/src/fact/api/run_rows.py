@@ -15,7 +15,7 @@ from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.core.enums import OutputKind, RunOutcome, RunStatus, StartedBy, StepKind, StepStatus
 from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import MirroredTask, Project, Run, Step
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import Select, case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -119,7 +119,8 @@ async def _labels(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, st
     )
     found: dict[str, str] = {}
     for run_id, outputs in (await session.execute(query)).all():
-        route = (outputs or {}).get("classification", {}).get("route")
+        classification = outputs.get("classification") if isinstance(outputs, dict) else None
+        route = classification.get("route") if isinstance(classification, dict) else None
         if route in ROUTE_LABELS:
             found[run_id] = ROUTE_LABELS[route]
     return found
@@ -135,10 +136,18 @@ class _ChangeSetData(BaseModel):
     prs: list[_PR] = Field(default_factory=list)
 
 
+def _change_set_prs(data: object) -> list[_PR]:
+    """Return the PRs a change set's `data` lists; `PUT /outputs` takes any `data`, so a malformed one shows none."""
+    try:
+        return _ChangeSetData.model_validate(data).prs
+    except ValidationError:
+        return []
+
+
 def _prs(outputs: Sequence[OutputOut], label: str | None) -> list[RunPR]:
     return [
         RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=out.state, label=label)
         for out in outputs
         if out.kind == OutputKind.CHANGE_SET
-        for pr in _ChangeSetData.model_validate(out.data).prs
+        for pr in _change_set_prs(out.data)
     ]

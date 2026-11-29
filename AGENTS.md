@@ -83,7 +83,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | The same, but upgrade only when the fact version at `main` changes (how fact runs its own tasks) | `uv run fact dev --follow main --on version` |
 | List registered projects | `uv run fact projects list`                    |
 | Start a run for a task  | `uv run fact run task:<id>` or `gh:<owner/repo>#<n>` (`--force-deps`, `--project`) |
-| List runs, with each one's build | `uv run fact runs` (`--project`, `--status`)    |
+| List runs (active first, then the newest), with each one's build | `uv run fact runs` (`--project`, `--status`, `--limit`, `--offset`) |
 | Show a run, its build (`worker_version`, home SHA), its steps and why it waits | `uv run fact status <run id or workflow id>` |
 | List the versions: worker generations newest first (current marked), their workers, each version's drainage and open runs, pins no generation uses, `pinned/current`, and whether `origin/main` is ahead of it (an upgrade due; no fetch); with the API down, the pins on disk alone | `uv run fact versions` (`--ref`) |
 | Answer a run's open gate | `uv run fact gate <run> approve\|reject` (`--note`, `--gate`) |

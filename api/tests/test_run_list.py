@@ -121,3 +121,20 @@ async def test_a_row_shows_its_task_title_current_stage_and_labelled_prs(client:
     assert row["prs"] == [
         {**{k: pr[k] for k in ("repo", "number", "url")}, "state": "open", "label": "fact:needs-review"}
     ]
+
+
+async def test_a_malformed_change_set_or_classification_does_not_break_the_list(client: AsyncClient) -> None:
+    run_id = await _run(client, "a")
+    steps = f"/api/v1/runs/{run_id}/steps"
+    label = (
+        await client.post(steps, json={"stage_id": "label_prs", "kind": "github", "started_at": T0.isoformat()})
+    ).json()
+    body = {"status": "finished", "outcome": "passed", "outputs": {"classification": None}}
+    assert (await client.patch(f"/api/v1/steps/{label['id']}", json=body)).status_code == HTTPStatus.OK
+    output = {"kind": "change_set", "state": "open", "data": {"prs": [{"repo": "o/r"}]}}
+    assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
+
+    response = await client.get("/api/v1/runs")
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert response.json()[0]["prs"] == []
