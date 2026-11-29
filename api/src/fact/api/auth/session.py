@@ -51,3 +51,9 @@ def same_origin(request: Request) -> bool:
     origin = request.headers.get("origin")
     host = request.headers.get("host")
     return origin is not None and host is not None and origin in {f"http://{host}", f"https://{host}"}
+
+
+def clear_cookie(response: Response, request: Request) -> None:
+    """Delete the session cookie: the same name, path and attributes as `set_cookie`, already expired."""
+    secure = request.url.hostname not in LOCAL_HOSTS
+    response.delete_cookie(COOKIE, httponly=True, secure=secure, samesite="strict", path="/")

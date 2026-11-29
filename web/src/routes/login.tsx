@@ -1,0 +1,150 @@
+import { useEffect, useState, type SubmitEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import { afterLogin, signedIn, startSession } from "@/lib/session";
+import { supabase } from "@/lib/supabase";
+
+// `/login`, outside the app shell: every other page sends a signed-out browser here (`router.tsx`). Hosted, people
+// sign in with Supabase Auth (GitHub or an email link; accounts exist only on the Supabase dashboard, so the email
+// link never creates one); back from Supabase, the page exchanges its access token for the API's session cookie.
+// Locally there is no Supabase: the one-time link `fact dev` prints signs in.
+
+type Status =
+  | { kind: "idle" }
+  | { kind: "working" }
+  | { kind: "sent"; email: string }
+  | { kind: "error"; message: string };
+
+const REFUSED = "This account cannot sign in to this factory.";
+
+/** Back from Supabase (or already signed in), go on to `target`; otherwise stay on the form. */
+function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
+  const [status, setStatus] = useState<Status>({ kind: "working" });
+  useEffect(() => {
+    let cancelled = false;
+    async function arrive(): Promise<Status> {
+      if (await signedIn()) {
+        onSignedIn(target);
+        return { kind: "working" };
+      }
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+      if (!session) {
+        return { kind: "idle" };
+      }
+      if (await startSession(session.access_token)) {
+        onSignedIn(target);
+        return { kind: "working" };
+      }
+      await supabase?.auth.signOut();
+      return { kind: "error", message: REFUSED };
+    }
+    void arrive().then((next) => {
+      if (!cancelled) {
+        setStatus(next);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [target, onSignedIn]);
+  return [status, setStatus] as const;
+}
+
+export function LoginPage({
+  redirect,
+  onSignedIn,
+}: {
+  redirect?: string | undefined;
+  onSignedIn: (to: string) => void;
+}) {
+  const target = afterLogin(redirect);
+  const [status, setStatus] = useSignInOnArrival(target, onSignedIn);
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
+      <div className="flex items-center gap-3">
+        <img src="/brand/logomark.png" alt="" className="size-10 rounded-full" />
+        <h1 className="text-3xl font-semibold">Sign in</h1>
+      </div>
+      {supabase ? (
+        <SupabaseSignIn status={status} setStatus={setStatus} />
+      ) : (
+        <p className="text-ink-muted">
+          Open the one-time sign-in link <code className="font-mono">fact dev</code> prints at each
+          start.
+        </p>
+      )}
+      {status.kind === "error" && (
+        <p role="alert" className="text-status-failed">
+          {status.message}
+        </p>
+      )}
+    </main>
+  );
+}
+
+function SupabaseSignIn({
+  status,
+  setStatus,
+}: {
+  status: Status;
+  setStatus: (status: Status) => void;
+}) {
+  const [email, setEmail] = useState("");
+  if (!supabase) {
+    return null;
+  }
+  const auth = supabase.auth;
+  const back = window.location.href; // Supabase comes back here, keeping `?redirect=`
+  const working = status.kind === "working";
+
+  async function withGitHub() {
+    setStatus({ kind: "working" });
+    const { error } = await auth.signInWithOAuth({
+      provider: "github",
+      options: { redirectTo: back },
+    });
+    if (error) {
+      setStatus({ kind: "error", message: error.message });
+    }
+  }
+
+  async function withEmail(event: SubmitEvent) {
+    event.preventDefault();
+    setStatus({ kind: "working" });
+    const { error } = await auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false, emailRedirectTo: back },
+    });
+    setStatus(error ? { kind: "error", message: REFUSED } : { kind: "sent", email });
+  }
+
+  if (status.kind === "sent") {
+    return <p>We sent a sign-in link to {status.email}. Open it in this browser.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Button onClick={() => void withGitHub()} disabled={working}>
+        Continue with GitHub
+      </Button>
+      <form onSubmit={(event) => void withEmail(event)} className="flex flex-col gap-2">
+        <label htmlFor="login-email" className="text-sm font-medium">
+          Email
+        </label>
+        <input
+          id="login-email"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+          }}
+          className="h-9 rounded-md border bg-card px-3"
+        />
+        <Button type="submit" variant="outline" disabled={working}>
+          Email me a sign-in link
+        </Button>
+      </form>
+    </div>
+  );
+}

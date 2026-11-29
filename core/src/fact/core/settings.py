@@ -89,6 +89,13 @@ class WorkerSettings(_Section):
     config_poll_seconds: float = 30.0
 
 
+class SupabaseSettings(_Section):
+    """Supabase Auth, the hosted UI's sign-in (`docs/deploy.md`); None: no Supabase sessions (local dev needs none)."""
+
+    url: str | None = None  # the project URL, `https://<ref>.supabase.co`: its JWKS and the JWTs' issuer derive from it
+    audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
+
+
 class ProjectRef(_Section):
     """A registered project: a row of the project registry (`fact.api.projects`), or a deprecated `fact.yaml` entry."""
 
@@ -180,6 +187,9 @@ class Settings(BaseSettings):
     claude_code_oauth_token: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("CLAUDE_CODE_OAUTH_TOKEN", "claude_code_oauth_token")
     )
+    # Signs the UI's session cookie outside dev (locally the local token does); a secret, `FACT_SESSION_SECRET` in `.env`
+    session_secret: SecretStr | None = None
+    supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)

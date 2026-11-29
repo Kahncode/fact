@@ -2,7 +2,8 @@
 Who a request is: the class of its credential, from its Bearer token or, without one, its session cookie.
 
 `app.state.auth` holds it. Tokens map to their class (locally `fact dev`'s token is `service`, accepted only in
-`local`, `test` and `dev`); stored pool tokens (#108) and Supabase sessions (#109) are other providers to come.
+`local`, `test` and `dev`); stored pool tokens (#108) are another provider to come. A Supabase Auth JWT is no
+credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
 """
 
 import hmac
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 
 from fact.api.auth.classes import AuthClass
 from fact.api.auth.session import COOKIE, SessionSigner
+from fact.api.auth.supabase import SupabaseVerifier, supabase_verifier
 from fact.core.local_auth import ensure_local_token
 from fact.core.settings import Settings
 from fastapi import Request
@@ -33,6 +35,7 @@ class BadCredentialError(Exception):
 class Authenticator:
     tokens: dict[str, AuthClass] = field(default_factory=dict)
     sessions: SessionSigner | None = None
+    supabase: SupabaseVerifier | None = None
 
     def add_token(self, token: str, auth_class: AuthClass) -> None:
         self.tokens[token] = auth_class
@@ -58,11 +61,25 @@ class Authenticator:
         return Caller(AuthClass.USER, cookie=True)
 
 
+class AuthConfigError(Exception):
+    """Supabase sign-in is set up but nothing can sign the session cookie it would set."""
+
+
 def authenticator(settings: Settings) -> Authenticator:
-    """Return the API's providers: in `local`, `test` and `dev`, the local one, whose token also signs the session cookies."""
-    auth = Authenticator()
+    """
+    Return the API's providers.
+
+    In `local`, `test` and `dev`, the local one, whose token also signs the session cookies; elsewhere
+    `session_secret` signs them. With `supabase.url`, a Supabase JWT can be exchanged for one.
+    """
+    auth = Authenticator(supabase=supabase_verifier(settings.supabase))
     if settings.is_dev_environment():
         token = ensure_local_token(settings)
         auth.add_token(token, AuthClass.SERVICE)
         auth.sessions = SessionSigner(token)
+    elif settings.session_secret is not None:
+        auth.sessions = SessionSigner(settings.session_secret.get_secret_value())
+    if auth.supabase is not None and auth.sessions is None:
+        msg = "supabase.url is set but FACT_SESSION_SECRET is not: it signs the session cookie"
+        raise AuthConfigError(msg)
     return auth

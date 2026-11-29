@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 
 import { Page } from "@/components/page";
 import { AppShell } from "@/components/shell/app-shell";
@@ -6,6 +6,7 @@ import { Empty } from "@/components/states";
 import { HomePage, ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
+import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
@@ -16,17 +17,37 @@ import { TaskPage, TasksPage } from "@/routes/tasks";
 import { parseInsightsSearch } from "@/lib/insights";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
+import { LOGIN_PATH, signedIn } from "@/lib/session";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, `/runs`, and a project at `/<project>` with its
 // tabs. Static paths win over `$project`, so a project cannot be reached under a name the app uses itself.
+// A signed-out browser sees no page but `/login` (outside the app shell): any other goes there, and back to the page it
+// asked for once signed in.
 
 const rootRoute = createRootRoute({
+  beforeLoad: async ({ location }) => {
+    if (location.pathname !== LOGIN_PATH && !(await signedIn())) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
+      throw redirect({ to: LOGIN_PATH, search: { redirect: location.href } });
+    }
+  },
   component: AppShell,
   notFoundComponent: () => (
     <Page title="Not found">
       <Empty title="There is no page here" />
     </Page>
   ),
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: LOGIN_PATH,
+  validateSearch: (search: Record<string, unknown>): { redirect?: string | undefined } => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
+  component: function Login() {
+    return <LoginPage redirect={loginRoute.useSearch().redirect} onSignedIn={goTo} />;
+  },
 });
 
 const projectsRoute = createRoute({
@@ -194,6 +215,7 @@ const projectSettingsRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  loginRoute,
   homeRoute,
   projectsRoute,
   newProjectRoute,
@@ -211,6 +233,10 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export const router = createRouter({ routeTree });
+
+function goTo(to: string) {
+  void router.navigate({ href: to, replace: true });
+}
 
 declare module "@tanstack/react-router" {
   interface Register {
