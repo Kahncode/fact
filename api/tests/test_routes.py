@@ -11,6 +11,11 @@ from fact.core.settings import Settings
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
+    ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
+    ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
+        "test_stream.test_output_replays_from_offset_follows_appends_and_ends_with_the_step",
+        "test_stream.test_output_of_an_unknown_step_is_404",
+    ],
     ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): [
         "test_run_list.test_each_filter_narrows_the_list",

@@ -1,0 +1,159 @@
+"""
+Server push over SSE: open pages learn about changes without polling (`11-ui-and-notifications.md`, Frontend tech).
+
+- `GET /stream`: one app-wide stream of change hints, `{type, id, project}` for each run, step, notification or
+  project a write changed (`fact.api.events`). Clients refetch what they show; there are no event ids or replay, so
+  a client that reconnects refetches everything.
+- `GET /steps/{id}/output/{log|transcript}/stream?offset=n`: a step's output text from byte `offset`, then each chunk
+  as it is appended, and `end` once the step has ended and the file is complete.
+"""
+
+import asyncio
+import codecs
+import json
+from collections.abc import AsyncIterator
+from contextlib import suppress
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
+
+from fact.api.events import Broker
+from fact.core.artifacts import LocalArtifactStore, step_key
+from fact.core.enums import StepStatus
+from fact.core.models import Step
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sse_starlette import EventSourceResponse, ServerSentEvent
+
+router = APIRouter(prefix="/api/v1")
+
+PING_SECONDS = 15  # a comment line, so proxies keep an idle stream open
+RECHECK_SECONDS = 5.0  # an output stream also looks again without a wake-up, for a change no one published
+CHUNK = 64 * 1024
+
+
+class OutputName(StrEnum):
+    """A step's output files: its log, and an agent step's transcript."""
+
+    LOG = "log"
+    TRANSCRIPT = "transcript"
+
+
+FILE_NAMES = {OutputName.LOG: "output.log", OutputName.TRANSCRIPT: "transcript.jsonl"}
+
+
+@router.get("/stream", response_class=EventSourceResponse)
+async def change_stream(request: Request) -> EventSourceResponse:
+    """
+    Change hints, one `message` event per changed row: data `{"type": "run|step|notification|project", "id", "project"}`.
+
+    Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
+    the client refetches what it shows.
+    """
+    broker: Broker = request.app.state.broker
+    subscription = broker.subscribe()  # before the response starts, so no write after it is missed
+
+    async def events() -> AsyncIterator[ServerSentEvent]:
+        try:
+            while (change := await subscription.queue.get()) is not None:  # None: it fell behind, reconnect
+                yield ServerSentEvent(data=change.model_dump_json())
+        finally:
+            broker.unsubscribe(subscription)
+
+    return EventSourceResponse(events(), ping=PING_SECONDS)
+
+
+@router.get("/steps/{step_id}/output/{name}/stream", response_class=EventSourceResponse)
+async def output_stream(
+    step_id: str,
+    name: OutputName,
+    request: Request,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    last_event_id: Annotated[int | None, Header(ge=0)] = None,
+) -> EventSourceResponse:
+    """
+    Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk.
+
+    Events: `output`, data `{"offset", "text"}` with `offset` (also the event id) the byte to resume from; `reset`
+    when the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file
+    was sent, after which the stream closes (the client closes its EventSource, or it would reconnect).
+    """
+    sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
+    async with sessions() as session:
+        step = await session.get(Step, step_id)
+    if step is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown step: {step_id}")
+    ref = step.log_ref if name == OutputName.LOG else step.transcript_ref
+    key = ref or step_key(step.run_id, step.stage_id, step.attempt, FILE_NAMES[name])
+    start = last_event_id if last_event_id is not None else offset
+    reader = _OutputReader(request.app.state.broker, sessions, request.app.state.artifacts, step_id, key)
+    return EventSourceResponse(reader.events(start), ping=PING_SECONDS)
+
+
+def _read(path: Path, offset: int) -> bytes:
+    try:
+        with path.open("rb") as f:
+            f.seek(offset)
+            return f.read(CHUNK)
+    except FileNotFoundError:
+        return b""
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
+class _OutputReader:
+    """Follows one output file: sends what it holds past an offset, waits for appends, ends with the step."""
+
+    def __init__(
+        self,
+        broker: Broker,
+        sessions: async_sessionmaker[AsyncSession],
+        store: LocalArtifactStore,
+        step_id: str,
+        key: str,
+    ) -> None:
+        self.broker, self.sessions, self.step_id, self.key = broker, sessions, step_id, key
+        self.path = store.path_for(key)
+        self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        self.position = 0  # bytes read; the decoder may hold the start of a character back
+
+    async def events(self, start: int) -> AsyncIterator[ServerSentEvent]:
+        self.position = start
+        with self.broker.watch(self.key, self.step_id) as woken:
+            while True:
+                woken.clear()  # before looking, so a change while we look wakes the next wait
+                ended = await self._ended()  # read before the file: a step ends after its final upload
+                async for sent in self._new_output():
+                    yield sent
+                if ended:
+                    if tail := self.decoder.decode(b"", final=True):
+                        yield self._output(tail)
+                    yield ServerSentEvent(data="{}", event="end")
+                    return
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(woken.wait(), RECHECK_SECONDS)
+
+    async def _new_output(self) -> AsyncIterator[ServerSentEvent]:
+        if await asyncio.to_thread(_size, self.path) < self.position:  # emptied for a retried attempt
+            self.position = 0
+            self.decoder.reset()
+            yield ServerSentEvent(data='{"offset": 0}', event="reset")
+        while data := await asyncio.to_thread(_read, self.path, self.position):
+            self.position += len(data)
+            if text := self.decoder.decode(data):
+                yield self._output(text)
+
+    def _output(self, text: str) -> ServerSentEvent:
+        held, _ = self.decoder.getstate()
+        resume = self.position - len(held)
+        return ServerSentEvent(data=json.dumps({"offset": resume, "text": text}), event="output", id=str(resume))
+
+    async def _ended(self) -> bool:
+        async with self.sessions() as session:
+            step = await session.get(Step, self.step_id)
+        return step is None or step.status == StepStatus.FINISHED
