@@ -1,3 +1,4 @@
+import contextlib
 import os
 from pathlib import Path
 
@@ -11,13 +12,18 @@ from fact.core.generations import Generation
 from fact.core.settings import Settings
 from typer.testing import CliRunner
 
-WEB_OR_EXIT = dev.web_or_exit  # the real one, which `_web` replaces
-
 
 @pytest.fixture(autouse=True)
-def _web(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Give `fact dev` the source tree's Vite dev server without needing pnpm or `web/node_modules` here."""
-    monkeypatch.setattr(dev, "web_or_exit", lambda s, source: dev_commands.web_command(s, "pnpm", source / "web"))
+def ui_sources(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Stand in for the UI's Vite dev server (no pnpm here); the repositories `fact dev` would have run it from."""
+    started: list[Path] = []
+
+    def fake(_settings: Settings, source: Path) -> contextlib.AbstractContextManager[None]:
+        started.append(source)
+        return contextlib.nullcontext()
+
+    monkeypatch.setattr(dev, "ui_dev_server", fake)
+    return started
 
 
 def test_build_commands(settings: Settings, tmp_path: Path) -> None:
@@ -29,55 +35,6 @@ def test_build_commands(settings: Settings, tmp_path: Path) -> None:
     assert api.argv[-2:] == ["-m", "fact.api"]
     assert worker.argv[-2:] == ["-m", "fact.worker"]
     assert worker.wait_for == ("localhost", 7300)  # the worker starts once Temporal listens
-
-
-def test_build_commands_ends_with_the_vite_dev_server(settings: Settings, tmp_path: Path) -> None:
-    web = dev_commands.web_command(settings, "/bin/pnpm", tmp_path / "web", environ={})
-    *_, last = dev_commands.build_commands(settings, "temporal", environ={}, web=web)
-
-    assert last is web
-    assert web.argv == ["/bin/pnpm", "--dir", str(tmp_path / "web"), "dev", "--port", "5173", "--strictPort"]
-    assert web.env == {"FACT_API_URL": "http://127.0.0.1:8100"}  # Vite proxies /api there
-    assert not web.graceful  # it watches no stop file
-
-
-def test_web_needs_pnpm(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(dev.shutil, "which", lambda _: None)
-
-    with pytest.raises(typer.Exit):
-        WEB_OR_EXIT(settings, Path())
-    assert "`pnpm` is not on PATH" in capsys.readouterr().err
-
-
-def test_web_installs_the_ui_packages_before_starting_vite(
-    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(dev.shutil, "which", lambda _: "/bin/pnpm")
-    installed: list[Path] = []
-    monkeypatch.setattr(dev, "install_web", lambda web, _pnpm: installed.append(web))
-
-    web = WEB_OR_EXIT(settings, tmp_path)
-
-    assert installed == [tmp_path / "web"]
-    assert web.argv[:3] == ["/bin/pnpm", "--dir", str(tmp_path / "web")]
-
-
-def test_web_exits_when_the_install_fails(
-    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(dev.shutil, "which", lambda _: "/bin/pnpm")
-
-    def fail(_web: Path, _pnpm: str) -> None:
-        msg = "ERR_PNPM_OUTDATED_LOCKFILE"
-        raise dev.PinError(msg)
-
-    monkeypatch.setattr(dev, "install_web", fail)
-
-    with pytest.raises(typer.Exit):
-        WEB_OR_EXIT(settings, tmp_path)
-    assert "ERR_PNPM_OUTDATED_LOCKFILE" in capsys.readouterr().err
 
 
 def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
@@ -94,7 +51,11 @@ def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.Monk
 
 @pytest.mark.parametrize(("supervisor_code", "exit_code"), [(130, 0), (3, 3)])  # 130: Ctrl-C is a clean stop
 def test_dev_creates_data_dir_and_exits_with_the_supervisor_code(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, supervisor_code: int, exit_code: int
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    ui_sources: list[Path],
+    supervisor_code: int,
+    exit_code: int,
 ) -> None:
     monkeypatch.setattr(dev.shutil, "which", lambda _: "temporal")
     monkeypatch.setattr(dev, "run_all", lambda _specs, _run_dir, _restarter: supervisor_code)
@@ -103,7 +64,7 @@ def test_dev_creates_data_dir_and_exits_with_the_supervisor_code(
 
     assert result.exit_code == exit_code
     assert settings.data_dir.is_dir()
-    assert "UI: http://localhost:5173" in result.output
+    assert ui_sources == [dev.REPO_ROOT]  # from the source tree, `fact dev` itself runs the UI dev server
 
 
 def test_a_second_dev_exits_naming_the_running_one(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,14 +123,21 @@ def test_dev_pinned_without_pin_fails(settings: Settings, monkeypatch: pytest.Mo
     assert called == []
 
 
-def test_dev_pinned_runs_current_pin(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    sha = "c" * 40
+def _pinned(settings: Settings, sha: str) -> Path:
     checkout = settings.pinned_dir / "factory" / sha
     checkout.mkdir(parents=True)
     (checkout / "pyproject.toml").write_text("", encoding="utf-8")
     dev.venv_python(checkout).parent.mkdir(parents=True)
     dev.venv_python(checkout).write_text("", encoding="utf-8")
     (settings.pinned_dir / "current").write_text(f"{sha}\n", encoding="utf-8")
+    return checkout
+
+
+def test_dev_pinned_runs_current_pin(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, ui_sources: list[Path]
+) -> None:
+    sha = "c" * 40
+    checkout = _pinned(settings, sha)
     monkeypatch.setattr(dev.shutil, "which", lambda name: name)
     started: list[list[str]] = []
 
@@ -188,6 +156,21 @@ def test_dev_pinned_runs_current_pin(settings: Settings, monkeypatch: pytest.Mon
     assert generation is not None
     assert generation.factory == sha  # the pin's first start records its generation
     assert started[2][-2:] == ["--generation", generation.id]
+    assert len(started) == 3  # noqa: PLR2004 (Temporal, the API, the worker: the UI dev server is not the supervisor's)
+    assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
+
+
+def test_a_supervisor_launched_in_a_pin_never_runs_the_ui_dev_server(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, ui_sources: list[Path]
+) -> None:
+    _pinned(settings, "f" * 40)
+    monkeypatch.setattr(dev.shutil, "which", lambda name: name)
+    monkeypatch.setattr(dev, "run_all", lambda *_: 130)
+
+    result = CliRunner().invoke(app, ["dev", "--pinned", "--in-pin", "--source", "elsewhere"])
+
+    assert result.exit_code == 0, result.output
+    assert ui_sources == []
 
 
 def test_children_start_without_the_venv_activation(settings: Settings, tmp_path: Path) -> None:

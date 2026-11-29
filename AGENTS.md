@@ -76,7 +76,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Run one package's tests | `uv run pytest core/tests`                      |
 | Run a single test       | `uv run pytest path/to/test_file.py::test_name` |
 | Run the API             | `uv run python -m fact.api`                     |
-| Run Temporal, API, worker and the UI's Vite dev server (it prints the UI's URL, `http://localhost:5173`, proxying `/api` to the API; detached, tracked in `<data_dir>/run/`; a restarted `fact dev` adopts them, a second one is refused) | `uv run fact dev` |
+| Run Temporal, API, worker and the UI's Vite dev server (it prints the UI's URL, `http://localhost:5173`, proxying `/api` to the API; Temporal, the API and the workers run detached, tracked in `<data_dir>/run/`, and a restarted `fact dev` adopts them, a second one is refused; Vite runs from the repository you started `fact dev` in, pinned or not, and ends with that `fact dev`; a pinned API also serves its own build on its port) | `uv run fact dev` |
 | Pin the factory version (checks it out with its LFS files, `uv sync`, and builds its UI into `web/dist`, which its API serves) | `uv run fact use <ref>` |
 | Run the pinned factory  | `uv run fact dev --pinned`                      |
 | Run pinned and add a worker generation each time `main` moves, runs going on (a project's `.fact/` change needs none: the worker loads it) | `uv run fact dev --follow main` |
