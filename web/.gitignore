@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# The root .gitignore drops Python lib/ folders; shadcn/ui keeps its helpers in src/lib/
+!lib/

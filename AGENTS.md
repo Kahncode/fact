@@ -33,7 +33,7 @@ fact/
 ├── cli/                   fact.cli: the `fact` Typer command
 │   (each package: src/fact/<name>/ and tests/)
 ├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py); scripts/tests/ tests the .claude/hooks scripts
-├── web/                   React UI (from M4)
+├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── .fact/                 fact's own project config, workflows and prompts
 ├── docs/spec/             design, one file per section (start at README.md)
 ├── tasks/                 backlog.md, and the file tasks left from the M0–M2 bootstrap
@@ -108,8 +108,13 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Format                  | `uv run black .`                                |
 | Check package boundaries | `uv run lint-imports`                          |
 | Install git hooks       | `uv run pre-commit install --install-hooks`     |
+| Install the web UI's dependencies (in `web/`) | `pnpm install --frozen-lockfile` |
+| Run the web UI dev server (in `web/`) | `pnpm dev`                              |
+| Lint the web UI: ESLint (typescript-eslint strict) and Prettier (in `web/`) | `pnpm lint` (`pnpm format` to fix formatting) |
+| Type-check the web UI (in `web/`) | `pnpm typecheck`                            |
+| Build the web UI into `web/dist/` (in `web/`) | `pnpm build`                      |
 
-**Prerequisites:** Python 3.15 and uv; the Temporal CLI (`temporal`) on PATH for `fact dev`; Docker Desktop (Linux containers) running, since fact's own project runs on the `docker` pool (`.fact/project.yaml`) and the worker refuses to start without it; `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`, which agent sessions in the container sign in with. Copy `.env.example` to `.env` for local secrets.
+**Prerequisites:** Python 3.15 and uv; for the web UI, Node.js 22 or later and pnpm (`corepack enable` installs the version `web/package.json` pins); the Temporal CLI (`temporal`) on PATH for `fact dev`; Docker Desktop (Linux containers) running, since fact's own project runs on the `docker` pool (`.fact/project.yaml`) and the worker refuses to start without it; `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, made once with `claude setup-token`, which agent sessions in the container sign in with. Copy `.env.example` to `.env` for local secrets.
 
 ---
 
