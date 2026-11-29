@@ -184,7 +184,7 @@ export function StepPanel({
         // a side pane beside the graph from 1280 px (under it below), kept in view while the page scrolls
         "flex w-full min-w-0 flex-col gap-3 rounded-md border bg-card p-4",
         "xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto",
-        wide ? "xl:w-[64vw]" : "xl:w-[max(560px,40vw)]",
+        wide ? "xl:w-[44rem]" : "xl:w-[30rem]",
       )}
     >
       <div className="flex items-start justify-between gap-2">

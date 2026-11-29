@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   notificationCountQuery,
@@ -104,11 +104,12 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
     onSelect(undefined);
   };
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide, close });
+  useOpenFirst(order, selected, onSelect);
   const projectName =
     project ?? projects.data?.find((known) => known.id === item.opened?.project_id)?.name;
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[30rem_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 xl:grid-cols-[26rem_minmax(0,1fr)]">
       <section className="flex min-w-0 flex-col gap-4">
         <Filters scope={scope} filter={filter} onPick={setFilter} />
         <InboxList
@@ -126,7 +127,24 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
   );
 }
 
-/** The opened item's pane, or a hint while none is open (on a wide screen, where the pane has its column). */
+/** On a wide screen, where the pane has its column, open the first item while none is: the pane is never empty. */
+function useOpenFirst(
+  order: readonly Notification[],
+  selected: number | undefined,
+  onSelect: (id: number | undefined) => void,
+) {
+  const first = order[0]?.id;
+  useEffect(() => {
+    if (selected === undefined && first !== undefined && window.matchMedia(WIDE).matches) {
+      onSelect(first);
+    }
+  }, [selected, first, onSelect]);
+}
+
+/** Two panes from 1280 px (Tailwind's `xl`). */
+const WIDE = "(min-width: 1280px)";
+
+/** The opened item's pane; nothing while none is open (the list is empty, or the screen narrow). */
 function OpenedPane({
   opened,
   project,
@@ -137,11 +155,7 @@ function OpenedPane({
   onClose: () => void;
 }) {
   if (!opened.opened) {
-    return (
-      <p className="hidden rounded-md border border-dashed p-6 text-sm text-muted-foreground xl:block">
-        Open an item to see what it needs from you.
-      </p>
-    );
+    return null;
   }
   return (
     <ItemPane

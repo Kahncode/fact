@@ -5,7 +5,7 @@ import { RelativeTime } from "@/components/relative-time";
 import type { Decision } from "@/components/inbox/actions";
 import { gateOf, reviewReasons, type Notification, type RunDetail } from "@/components/inbox/model";
 import { NeedsYou } from "@/components/inbox/needs-you";
-import { TaskFacts } from "@/components/inbox/task-facts";
+import { TaskContext } from "@/components/inbox/task-context";
 import { Button } from "@/components/ui/button";
 
 export interface PaneProps {
@@ -93,22 +93,21 @@ const INFORMS = new Set(["run_finished", "step_notice"]);
  */
 export function ItemPane(props: PaneProps) {
   const { item, run, project, onClose } = props;
+  const taskKey = item.task_key ?? run?.task_key ?? undefined;
   return (
     <aside
       aria-label="Notification"
-      className="flex min-w-0 flex-col gap-4 rounded-md border bg-card p-4 wrap-anywhere xl:sticky xl:top-4"
+      className="flex min-w-0 flex-col gap-4 rounded-md border bg-card p-4 wrap-anywhere"
     >
       <div className="flex min-w-0 items-start justify-between gap-2">
         <h2 className="reading min-w-0 text-lg leading-snug">{item.title}</h2>
-        <Button variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" size="sm" aria-label="Close" className="xl:hidden" onClick={onClose}>
           ✕
         </Button>
       </div>
-      {/* Its text at a reading width; the task's facts beside it when the pane has room. */}
-      <div className="grid gap-4 2xl:grid-cols-[minmax(0,72ch)_16rem] 2xl:gap-10">
-        <ItemBody {...props} />
-        <TaskFacts item={item} run={run} project={project} />
-      </div>
+      {/* What it needs from you first, then the task it is about: the context to decide or answer. */}
+      <ItemBody {...props} />
+      {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
     </aside>
   );
 }

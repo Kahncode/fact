@@ -1,8 +1,8 @@
-// The page widths (`@/components/page`): `wide` fills the window, `narrow` stays centred.
+// The page widths (`@/components/page`), both centred: `wide` (1280 px, room for two panes) and `narrow`.
 
 export type PageWidth = "wide" | "narrow";
 
 export const PAGE_CLASSES: Record<PageWidth, string> = {
-  wide: "w-full px-4 sm:px-6 xl:px-8",
+  wide: "mx-auto w-full max-w-7xl px-4 sm:px-6",
   narrow: "mx-auto w-full max-w-4xl px-4 sm:px-6",
 };

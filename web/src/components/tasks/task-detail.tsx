@@ -156,7 +156,7 @@ export function TaskDetail({ project, task }: { project: string; task: Detail })
         <div className="flex min-w-0 flex-col gap-6">
           <section aria-label="Description">
             {task.body.trim() ? (
-              <Markdown text={task.body} className="reading rounded-md border bg-card p-4" />
+              <Markdown text={task.body} reading={false} className="rounded-md border bg-card p-4" />
             ) : (
               <p className="text-sm text-muted-foreground">No description.</p>
             )}

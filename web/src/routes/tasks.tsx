@@ -31,7 +31,7 @@ export function TaskPage({ project, taskKey }: { project: string; taskKey: strin
   const task = useQuery(taskQuery(project, taskKey));
   return (
     // One task: its main column and sidebar together, centred, never stretched apart on a wide window.
-    <main className={cn("mx-auto flex max-w-7xl flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
+    <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
       {task.isPending && <Loading label="Loading the task…" />}
       {task.isError && (
         <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
