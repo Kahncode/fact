@@ -33,7 +33,7 @@ test("switching the time range refetches the project's insights", async ({ page 
   await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 });
 
-test("the workflow view draws its stages with their numbers and the builds that ran it", async ({
+test("the workflow view draws its stages with their numbers and the versions that ran it", async ({
   page,
 }) => {
   await page.goto("/demo/insights");
@@ -41,5 +41,7 @@ test("the workflow view draws its stages with their numbers and the builds that 
 
   await expect(page).toHaveURL(/[?&]workflow=standard/);
   await expect(page.getByRole("img", { name: /^Implement, .*3 attempts/ })).toBeVisible();
-  await expect(page.getByRole("table", { name: "Builds" })).toContainText("Not recorded");
+  const versions = page.getByRole("table", { name: "Versions" });
+  await expect(versions).toContainText("0.5.2"); // the loop run's
+  await expect(versions).toContainText("Not recorded");
 });

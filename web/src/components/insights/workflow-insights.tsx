@@ -1,16 +1,18 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+
 import type { Schemas } from "@/api/client";
-import { StagesTable, WhereRunsFail } from "@/components/insights/stages";
-import { DataTable } from "@/components/data-table";
-import { RunGraph } from "@/components/run/run-graph";
-import { formatShare, stageLines } from "@/lib/insights";
-import type { Column } from "@/lib/table";
+import { StagesTable } from "@/components/insights/stages";
+import { VersionsTable } from "@/components/insights/versions";
+import { RunGraph, type StageLink } from "@/components/run/run-graph";
+import { stageLines } from "@/lib/insights";
 
 type WorkflowInsights = Schemas["WorkflowInsights"];
 type Stage = Schemas["ManifestStage"];
 
 // A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Pages, refined: Workflows): the workflow's stage graph
-// with cost, time, attempts and failure rate on each stage, the same numbers as a table, where its runs fail, and the
-// builds that ran it.
+// with cost, time, attempts and failure rate on each stage, the same numbers as a table, and the versions that ran it.
+// The graph and the table are linked: pointing at a stage (or focusing its row) lights it in both, and a click on
+// either picks it in both and brings its row into view; a second click, or Escape, lets it go.
 
 /** The latest manifest, else the stages the window's runs ran, in the API's order. */
 function manifestOf(insights: WorkflowInsights): Stage[] {
@@ -22,57 +24,35 @@ function manifestOf(insights: WorkflowInsights): Stage[] {
   }));
 }
 
-type Build = WorkflowInsights["builds"][number];
-
-const BUILD_COLUMNS: Column<Build>[] = [
-  {
-    id: "build",
-    header: "Build",
-    cell: (build) =>
-      build.worker_version ? <code>{build.worker_version}</code> : <span>Not recorded</span>,
-    sort: (build) => build.worker_version,
-  },
-  {
-    id: "runs",
-    header: "Runs",
-    cell: (build) => build.runs,
-    sort: (build) => build.runs,
-    align: "right",
-    className: "font-mono",
-  },
-  {
-    id: "finished",
-    header: "Finished",
-    cell: (build) => build.finished,
-    sort: (build) => build.finished,
-    align: "right",
-    className: "font-mono",
-  },
-  {
-    id: "success",
-    header: "Success rate",
-    cell: (build) => formatShare(build.success_rate),
-    sort: (build) => build.success_rate,
-    align: "right",
-    className: "font-mono",
-  },
-];
-
-function BuildsTable({ builds }: { builds: WorkflowInsights["builds"] }) {
-  if (builds.length === 0) {
-    return <p className="text-sm text-muted-foreground">No build ran it in this range.</p>;
-  }
-  return (
-    <DataTable
-      label="Builds"
-      columns={BUILD_COLUMNS}
-      rows={builds}
-      rowKey={(build) => build.worker_version ?? ""}
-    />
-  );
+/** The stage pointed at and the one picked, shared by the graph and the table. */
+function useStageLink(table: RefObject<HTMLElement | null>): StageLink {
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (picked === null) return;
+    const row = table.current?.querySelector(`[data-stage="${CSS.escape(picked)}"]`);
+    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPicked(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [picked, table]);
+  return {
+    highlighted,
+    picked,
+    onHover: setHighlighted,
+    onPick: (stage) => {
+      setPicked((current) => (current === stage ? null : stage));
+    },
+  };
 }
 
 export function WorkflowInsightsView({ insights, now }: { insights: WorkflowInsights; now: Date }) {
+  const table = useRef<HTMLElement>(null);
+  const link = useStageLink(table);
   const annotations = Object.fromEntries(
     insights.stages.map((stage) => [stage.stage_id, stageLines(stage)]),
   );
@@ -82,19 +62,18 @@ export function WorkflowInsightsView({ insights, now }: { insights: WorkflowInsi
         <span className="font-mono font-bold text-foreground">{insights.runs}</span>{" "}
         {insights.runs === 1 ? "run" : "runs"} of {insights.workflow_type} in this range
       </p>
-      <RunGraph manifest={manifestOf(insights)} now={now} annotations={annotations} />
-      <section aria-labelledby="workflow-stages" className="flex flex-col gap-2">
+      <RunGraph manifest={manifestOf(insights)} now={now} annotations={annotations} link={link} />
+      <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
         <h2 id="workflow-stages" className="text-lg font-semibold">
           Per stage
         </h2>
-        <StagesTable stages={insights.stages} />
+        <StagesTable stages={insights.stages} link={link} />
       </section>
-      <WhereRunsFail stages={insights.stages} />
-      <section aria-labelledby="workflow-builds" className="flex flex-col gap-2">
-        <h2 id="workflow-builds" className="text-lg font-semibold">
-          Builds
+      <section aria-labelledby="workflow-versions" className="flex flex-col gap-2">
+        <h2 id="workflow-versions" className="text-lg font-semibold">
+          Versions
         </h2>
-        <BuildsTable builds={insights.builds} />
+        <VersionsTable versions={insights.builds} />
       </section>
     </>
   );

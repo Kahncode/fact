@@ -1,4 +1,6 @@
 import {
+  Background,
+  BackgroundVariant,
   BaseEdge,
   Handle,
   Position,
@@ -17,12 +19,29 @@ import { cn } from "@/lib/utils";
 // The run graph's nodes and edges. Lines stay clean (Look and feel: no hand-drawn strokes on the graph): a forward
 // edge follows the layout's route as a smooth curve; a back edge (a loop) arcs above the stages it spans.
 
+/** Every graph canvas's background: soft dots on raised paper (`--graph-dot`, `--graph-bg`). */
+export function GraphBackground() {
+  return (
+    <Background
+      variant={BackgroundVariant.Dots}
+      gap={12}
+      size={1.25}
+      color="var(--graph-dot)"
+      bgColor="var(--graph-bg)"
+    />
+  );
+}
+
 export interface StageData extends Record<string, unknown> {
   node: GraphNode;
   lines: readonly string[];
   clickable: boolean;
   selected: boolean;
   cursor: boolean;
+  /** Linked to another view of the stage (Insights' stage table): pointed at there, or picked. */
+  linked?: "highlighted" | "selected" | undefined;
+  /** The pointer or focus entered (true) or left (false) the node. */
+  onHover?: ((hovered: boolean) => void) | undefined;
 }
 
 export type StageNode = Node<StageData, "stage">;
@@ -76,13 +95,29 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
 }
 
 export function StageNodeView({ data }: NodeProps<StageNode>) {
-  const { node, lines, clickable, selected, cursor } = data;
+  const { node, lines, clickable, selected, cursor, linked, onHover } = data;
   const box = cn(
     "flex h-full w-full flex-col justify-center gap-1 rounded-md border-2 bg-card px-2.5 text-left shadow-sm",
     node.status ? NODE_STYLES[node.status] : "border-border",
     cursor && node.status && "shadow-md",
     selected && "ring-2 ring-ink",
+    linked === "highlighted" && "ring-2 ring-sage/60",
+    linked === "selected" && "bg-sage-soft ring-2 ring-sage",
   );
+  const hover = onHover && {
+    onPointerEnter: () => {
+      onHover(true);
+    },
+    onPointerLeave: () => {
+      onHover(false);
+    },
+    onFocus: () => {
+      onHover(true);
+    },
+    onBlur: () => {
+      onHover(false);
+    },
+  };
   return (
     <>
       <Handle type="target" position={Position.Left} id="in" className="opacity-0" />
@@ -94,9 +129,10 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
         <button
           type="button"
           aria-label={describe(node, lines)}
-          aria-pressed={selected}
+          aria-pressed={selected || linked === "selected"}
           data-status={node.status}
-          className={cn(box, "nodrag cursor-pointer hover:bg-accent")}
+          {...hover}
+          className={cn(box, "nodrag cursor-pointer", linked !== "selected" && "hover:bg-accent")}
         >
           <StageBody node={node} lines={lines} />
         </button>
