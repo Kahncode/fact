@@ -1,8 +1,6 @@
 import "@xyflow/react/dist/base.css";
 
 import {
-  Background,
-  BackgroundVariant,
   MarkerType,
   Position,
   ReactFlow,
@@ -15,7 +13,13 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { ViewControls } from "@/components/run/graph-controls";
-import { LoopEdge, RoutedEdge, StageNodeView, type StageNode } from "@/components/run/graph-parts";
+import {
+  GraphBackground,
+  LoopEdge,
+  RoutedEdge,
+  StageNodeView,
+  type StageNode,
+} from "@/components/run/graph-parts";
 import { layoutGraph, type Placed, type Size } from "@/lib/graph-layout";
 import { buildGraph, type Graph } from "@/lib/run-graph";
 
@@ -28,7 +32,9 @@ type Stage = Schemas["ManifestStage"];
 // the one that ran last) and, while "Follow" is on, pans (never zooms) to keep the cursor centred as the run moves.
 // Panning or zooming by hand turns Follow off, and while the pointer is over the canvas the view stays still; Follow
 // or Recenter turns it back on. The edges the run took are drawn in the accent colour. Without a run (Insights) the
-// nodes carry no status and are not clickable; Insights gives each node lines of numbers instead (`annotations`).
+// nodes carry no status; Insights gives each node lines of numbers instead (`annotations`) and links them to its stage
+// table: the stage it points at (`highlighted`) and the one it picked (`picked`) are marked in sage, and a node
+// reports the pointer or focus over it (`onHover`) and a click on it (`onPick`).
 
 const SIZE = { width: 176, height: 64 };
 const ANNOTATED_SIZE = { width: 216, height: 84 }; // room for a line such as "10 attempts · 100% failed"
@@ -115,6 +121,20 @@ interface Options {
   selected: Step | undefined;
   onSelect: ((step: Step) => void) | undefined;
   annotations: Readonly<Record<string, readonly string[]>> | undefined;
+  link: StageLink | undefined;
+}
+
+/** How a workflow's graph is linked to another view of its stages (Insights' stage table), by stage id. */
+export interface StageLink {
+  highlighted: string | null;
+  picked: string | null;
+  onHover: (stage: string | null) => void;
+  onPick: (stage: string) => void;
+}
+
+function linked(link: StageLink | undefined, stage: string) {
+  if (link?.picked === stage) return "selected";
+  return link?.highlighted === stage ? "highlighted" : undefined;
 }
 
 function flowNodes(graph: Graph, placed: Placed, size: Size, options: Options): StageNode[] {
@@ -128,9 +148,17 @@ function flowNodes(graph: Graph, placed: Placed, size: Size, options: Options): 
     data: {
       node,
       lines: options.annotations?.[node.stage] ?? [],
-      clickable: Boolean(options.run && options.onSelect && node.attempts.length > 0),
+      clickable: options.run
+        ? Boolean(options.onSelect && node.attempts.length > 0)
+        : Boolean(options.link),
       selected: options.selected?.stage_id === node.stage,
       cursor: node.stage === graph.cursor,
+      linked: linked(options.link, node.stage),
+      onHover:
+        options.link &&
+        ((hovered: boolean) => {
+          options.link?.onHover(hovered ? node.stage : null);
+        }),
     },
   }));
 }
@@ -171,6 +199,10 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
           if (event) setFollow(false); // moved by hand: stop following
         }}
         onNodeClick={(_, clicked) => {
+          if (!options.run) {
+            options.link?.onPick(clicked.id);
+            return;
+          }
           const latest = clicked.data.node.attempts.at(-1);
           if (clicked.data.clickable && latest) options.onSelect?.(latest);
         }}
@@ -181,13 +213,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         zoomOnDoubleClick={false}
         forceColorMode="light"
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={18}
-          size={1.1}
-          color="var(--graph-dot)"
-          bgColor="var(--graph-bg)"
-        />
+        <GraphBackground />
         <Viewport
           cursor={viewCenter(graph, placed, size, Boolean(options.run))}
           follow={follow}
@@ -207,6 +233,7 @@ export function RunGraph({
   selected,
   onSelect,
   annotations,
+  link,
 }: {
   manifest: readonly Stage[] | null | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
@@ -217,6 +244,8 @@ export function RunGraph({
   onSelect?: (step: Step) => void;
   /** Lines of numbers shown on each stage's node, by stage id (Insights). */
   annotations?: Readonly<Record<string, readonly string[]>> | undefined;
+  /** Links the workflow alone's nodes to another view of its stages (Insights). */
+  link?: StageLink | undefined;
 }) {
   const graph = buildGraph(
     manifest,
@@ -227,5 +256,7 @@ export function RunGraph({
     return <p className="text-sm text-muted-foreground">No stages recorded.</p>;
   }
   const size = annotations ? ANNOTATED_SIZE : SIZE;
-  return <Canvas graph={graph} size={size} options={{ run, selected, onSelect, annotations }} />;
+  return (
+    <Canvas graph={graph} size={size} options={{ run, selected, onSelect, annotations, link }} />
+  );
 }

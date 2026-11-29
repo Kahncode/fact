@@ -59,9 +59,17 @@ class ProjectInsights(Insights):
 
 
 class BuildInsight(BaseModel):
-    """One build (`worker_version`) that ran the workflow; None for runs that recorded none."""
+    """
+    One build (`worker_version`) that ran the workflow; None for runs that recorded none.
+
+    Its versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the
+    home's `.fact/` tree hash) and the home commit, which can differ between runs of one build.
+    """
 
     worker_version: str | None
+    fact_version: str | None = None
+    config_version: str | None = None
+    home_sha: str | None = None
     runs: int
     finished: int
     succeeded: int  # outcome `succeeded` or `nothing_to_do`

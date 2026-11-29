@@ -68,7 +68,16 @@ const WORKFLOW: Schemas["WorkflowInsights"] = {
   runs: 5,
   stages: STAGES,
   builds: [
-    { worker_version: "abc123+def", runs: 4, finished: 4, succeeded: 3, success_rate: 0.75 },
+    {
+      worker_version: "3f2a9c41d0be+8e1d4b7a20c9",
+      fact_version: "0.5.2",
+      config_version: "8e1d4b7a20c9",
+      home_sha: "c41d0be93f2a",
+      runs: 4,
+      finished: 4,
+      succeeded: 3,
+      success_rate: 0.75,
+    },
     { worker_version: null, runs: 1, finished: 0, succeeded: 0, success_rate: null },
   ],
   manifest: [
@@ -137,12 +146,12 @@ test("a workflow's dashboard puts each stage's numbers on the graph and in a sor
   );
 
   expect(
-    await screen.findByRole("img", {
+    await screen.findByRole("button", {
       name: "Implement, $3.50 · 30m 00s, 6 attempts · 25% failed",
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("img", { name: "Checks, $0.00 · 5m 00s, 5 attempts · 67% failed" }),
+    screen.getByRole("button", { name: "Checks, $0.00 · 5m 00s, 5 attempts · 67% failed" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Checks loops back to Implement" })).toBeInTheDocument();
 
@@ -160,17 +169,55 @@ test("a workflow's dashboard puts each stage's numbers on the graph and in a sor
   expect(names()).toEqual(["Checks", "Implement"]); // ascending
   fireEvent.click(within(stages).getByRole("button", { name: "Total machine time" }));
   expect(names()).toEqual(["Implement", "Checks"]); // descending
+});
 
-  const failing = within(screen.getByRole("list", { name: "Failed runs by stage" })).getAllByRole(
-    "listitem",
+test("each version shows its fact version and its hashes shortened", async () => {
+  serve();
+  renderWithQuery(
+    <InsightsPage
+      project="acme"
+      search={{ workflow: "standard" }}
+      onSearchChange={() => undefined}
+    />,
   );
-  expect(failing.map((item) => item.getAttribute("aria-label"))).toEqual([
-    "Checks: 2 failed",
-    "Implement: 1 failed",
-  ]);
-  const builds = within(screen.getByRole("table", { name: "Builds" })).getAllByRole("row");
-  expect(builds[1]).toHaveTextContent(/^abc123\+def\s*4\s*4\s*75%$/);
-  expect(builds[2]).toHaveTextContent(/^Not recorded\s*1\s*0\s*—$/);
+
+  const versions = within(await screen.findByRole("table", { name: "Versions" })).getAllByRole(
+    "row",
+  );
+  expect(versions[1]).toHaveTextContent(/^0\.5\.2\s*3f2a9c4\s*8e1d4b7\s*c41d0be\s*4\s*4\s*75%$/);
+  expect(versions[2]).toHaveTextContent(/^Not recorded\s*—\s*—\s*1\s*0\s*—$/);
+});
+
+test("the graph and the stage table point at and pick the same stage", async () => {
+  serve();
+  renderWithQuery(
+    <InsightsPage
+      project="acme"
+      search={{ workflow: "standard" }}
+      onSearchChange={() => undefined}
+    />,
+  );
+  const node = await screen.findByRole("button", { name: /^Checks, / });
+  const row = within(screen.getByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Checks/,
+  });
+
+  fireEvent.focus(row); // focus counts as pointing at it
+  expect(node.className).toContain("ring-sage/60");
+  fireEvent.blur(row);
+  expect(node.className).not.toContain("ring-sage");
+
+  fireEvent.click(node);
+  expect(node).toHaveAttribute("aria-pressed", "true");
+  expect(row).toHaveAttribute("aria-selected", "true");
+  fireEvent.click(row); // a second click lets it go
+  expect(node).toHaveAttribute("aria-pressed", "false");
+  expect(row).toHaveAttribute("aria-selected", "false");
+
+  fireEvent.keyDown(row, { key: "Enter" });
+  expect(node).toHaveAttribute("aria-pressed", "true");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(row).toHaveAttribute("aria-selected", "false");
 });
 
 test("choosing a range or a dashboard changes the search", async () => {

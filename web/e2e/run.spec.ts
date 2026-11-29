@@ -46,3 +46,36 @@ test("clicking a node of the run graph opens its side panel", async ({ page }) =
     "true",
   );
 });
+
+test("an open step splits the page across the window, resizes, and closes on Escape", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/demo/runs");
+  await page.getByRole("row").filter({ hasText: "task:seed-loop" }).getByText("Succeeded").click();
+  await page
+    .getByRole("table", { name: "Steps" })
+    .getByRole("row")
+    .filter({ hasText: "Checks failed" })
+    .click();
+
+  const panel = page.getByRole("complementary", { name: "Step Checks" });
+  const box = await panel.boundingBox();
+  expect(box?.width).toBeGreaterThan(700); // about half of the window, past the page's cap
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThan(1500); // against the window's right edge
+
+  const handle = page.getByRole("separator", { name: "Resize the step panel" });
+  const before = Number(await handle.getAttribute("aria-valuenow"));
+  await handle.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(handle).toHaveAttribute("aria-valuenow", String(before + 32));
+  await page.reload(); // the width is remembered
+  await expect(page.getByRole("separator", { name: "Resize the step panel" })).toHaveAttribute(
+    "aria-valuenow",
+    String(before + 32),
+  );
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("complementary", { name: "Step Checks" })).toBeHidden();
+  await expect(page).not.toHaveURL(/[?&]step=/);
+});

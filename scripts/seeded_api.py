@@ -55,6 +55,13 @@ SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
 
 # A finished run whose checks failed once, so implement and checks each ran twice (a loop), then waited on a review.
 LOOP_RUN = {"workflow_id": "seed-loop", "task_key": "task:seed-loop"}
+# what `record_run_started` records: the build id, the fact version, the `.fact/` tree hash and the home commit
+LOOP_VERSIONS = {
+    "worker_version": "3f2a9c41d0be+8e1d4b7a20c9",
+    "fact_version": "0.5.2",
+    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",
+    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",
+}
 LOOP_MANIFEST = [
     {"id": "implement", "label": "Implement", "kind": "agent"},
     {"id": "checks", "label": "Checks", "kind": "shell", "loops_to": "implement"},
@@ -255,7 +262,9 @@ def serving_app(settings: Settings) -> FastAPI:
 async def _seed_loop(client: httpx.AsyncClient) -> None:
     run = await _send(client, "POST", "/api/v1/runs", {"project": PROJECT, "workflow_type": "standard", **LOOP_RUN})
     at = LOOP_START.isoformat()
-    await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", {"manifest": LOOP_MANIFEST, "started_at": at})
+    await _send(
+        client, "PATCH", f"/api/v1/runs/{run['id']}", {"manifest": LOOP_MANIFEST, "started_at": at, **LOOP_VERSIONS}
+    )
     for stage, kind, attempt, start, end, outcome in LOOP_STEPS:
         started = (LOOP_START + timedelta(minutes=start)).isoformat()
         body = {"stage_id": stage, "kind": kind, "attempt": attempt, "started_at": started}

@@ -20,21 +20,16 @@ function downloadUrl(key: string): string {
   return `/api/v1/artifacts/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-export function StepOutput({
-  step,
-  onPaneChange,
-}: {
-  step: Step;
-  onPaneChange?: (open: boolean) => void;
-}) {
+/** Fills its parent's height (a flex column): the log or transcript takes whatever the tabs leave. */
+export function StepOutput({ step }: { step: Step }) {
   const agent = step.kind === "agent" || step.transcript_ref !== null;
   const [tab, setTab] = useState<Tab>(agent ? "transcript" : "log");
   const live = step.status !== "finished";
   const tabs: Tab[] = agent ? ["transcript", "log"] : ["log"];
   const shown = agent ? tab : "log";
   return (
-    <section aria-label="Output" className="flex flex-col gap-2">
-      <div role="tablist" aria-label="Output" className="flex gap-1">
+    <section aria-label="Output" className="flex min-h-0 flex-1 flex-col gap-2">
+      <div role="tablist" aria-label="Output" className="flex shrink-0 gap-1">
         {tabs.map((name) => (
           <button
             key={name}
@@ -43,7 +38,6 @@ export function StepOutput({
             aria-selected={shown === name}
             onClick={() => {
               setTab(name);
-              onPaneChange?.(false);
             }}
             className={cn(
               "rounded-md px-2 py-1 text-sm capitalize hover:bg-accent",
@@ -54,14 +48,17 @@ export function StepOutput({
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={shown === "log" ? "Log" : "Transcript"}>
+      <div
+        role="tabpanel"
+        aria-label={shown === "log" ? "Log" : "Transcript"}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {shown === "transcript" ? (
           <TranscriptView
             key={step.id}
             stepId={step.id}
             live={live}
             download={downloadUrl(step.transcript_ref ?? artifactKey(step, "transcript.jsonl"))}
-            {...(onPaneChange ? { onPaneChange } : {})}
           />
         ) : (
           <LogView

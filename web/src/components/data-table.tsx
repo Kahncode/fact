@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { useState, type HTMLAttributes, type MouseEvent } from "react";
 
 import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
 import { cn } from "@/lib/utils";
@@ -94,11 +94,11 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
   /** Each row has a `data-row-link` link: the whole row follows it. */
   linked?: boolean;
-  /** Extra attributes of a row (`data-*`, a selected state). */
-  rowProps?: (row: T) => {
-    className?: string | undefined;
-    [data: `data-${string}`]: string | undefined;
-  };
+  /** Extra attributes of a row (`data-*`, a selected state, handlers of a row linked to another view). */
+  rowProps?: (
+    row: T,
+  ) => Omit<HTMLAttributes<HTMLTableRowElement>, "children"> &
+    Partial<Record<`data-${string}`, string>>;
   /** The table's minimum width (a Tailwind class such as `min-w-[56rem]`); it scrolls sideways below it. */
   minWidth?: string;
   className?: string;
@@ -127,12 +127,12 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {shown.map((row) => {
-            const { className: rowClass, ...data } = rowProps?.(row) ?? {};
+            const { className: rowClass, onClick, ...data } = rowProps?.(row) ?? {};
             return (
               <tr
                 key={rowKey(row)}
                 {...data}
-                onClick={linked ? followRowLink : undefined}
+                onClick={linked ? followRowLink : onClick}
                 className={cn(
                   "border-t align-top transition-colors hover:bg-paper-sunken/50",
                   linked && "cursor-pointer has-[[data-row-link]:focus-visible]:bg-paper-sunken/50",

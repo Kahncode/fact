@@ -1,14 +1,19 @@
+import type { KeyboardEvent } from "react";
+
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { formatDuration, formatUsd } from "@/lib/format";
-import { failingStages, failureRate, formatCost, formatShare } from "@/lib/insights";
+import type { StageLink } from "@/components/run/run-graph";
+import { failureRate, formatCost, formatShare } from "@/lib/insights";
 import type { Column } from "@/lib/table";
+import { cn } from "@/lib/utils";
 
 type StageInsight = Schemas["StageInsight"];
 
 // A workflow's per-stage numbers (docs/spec/11-ui-and-notifications.md, Insights): cost and machine time per stage,
 // attempts and retries, and where runs fail. Cost and time count finished steps only; a cost some steps did not
-// report ends in `+`. "Total" is a sum, "Avg" a sum over the runs that reached the stage.
+// report ends in `+`. "Total" is a sum, "Avg" a sum over the runs that reached the stage. Linked to the workflow's
+// graph (`link`): a row the pointer or focus is on lights its node, and a click (or Enter, Space) picks its stage.
 
 const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
 
@@ -77,7 +82,50 @@ const COLUMNS: Column<StageInsight>[] = [
   },
 ];
 
-export function StagesTable({ stages }: { stages: readonly StageInsight[] }) {
+/** A row's attributes when the table is linked to the graph: focusable, hover and focus report, a click picks. */
+function linkedRow(link: StageLink, stage: StageInsight) {
+  const id = stage.stage_id;
+  const picked = link.picked === id;
+  return {
+    "data-stage": id,
+    tabIndex: 0,
+    "aria-selected": picked,
+    className: cn(
+      "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sage",
+      picked
+        ? "bg-sage-soft hover:bg-sage-soft"
+        : link.highlighted === id && "bg-sage-soft/50 hover:bg-sage-soft/50",
+    ),
+    onMouseEnter: () => {
+      link.onHover(id);
+    },
+    onMouseLeave: () => {
+      link.onHover(null);
+    },
+    onFocus: () => {
+      link.onHover(id);
+    },
+    onBlur: () => {
+      link.onHover(null);
+    },
+    onClick: () => {
+      link.onPick(id);
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      link.onPick(id);
+    },
+  };
+}
+
+export function StagesTable({
+  stages,
+  link,
+}: {
+  stages: readonly StageInsight[];
+  link?: StageLink | undefined;
+}) {
   if (stages.length === 0) {
     return <p className="text-sm text-muted-foreground">No stage ran in this range.</p>;
   }
@@ -87,43 +135,8 @@ export function StagesTable({ stages }: { stages: readonly StageInsight[] }) {
       columns={COLUMNS}
       rows={stages}
       rowKey={(stage) => stage.stage_id}
+      {...(link && { rowProps: (stage: StageInsight) => linkedRow(link, stage) })}
       minWidth="min-w-[52rem]"
     />
-  );
-}
-
-/** Where runs fail: one bar per stage some run failed at, longest first, each labelled with its count. */
-export function WhereRunsFail({ stages }: { stages: readonly StageInsight[] }) {
-  const failing = failingStages(stages);
-  const most = failing[0]?.failed_runs ?? 0;
-  return (
-    <section aria-labelledby="where-runs-fail" className="flex flex-col gap-2">
-      <h2 id="where-runs-fail" className="text-lg font-semibold">
-        Where runs fail
-      </h2>
-      {failing.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No run failed in this range.</p>
-      ) : (
-        <ul aria-label="Failed runs by stage" className="flex flex-col gap-1.5">
-          {failing.map((stage) => (
-            <li
-              key={stage.stage_id}
-              aria-label={`${stage.label}: ${String(stage.failed_runs)} failed`}
-              className="grid grid-cols-[10rem_1fr] items-center gap-3 text-sm"
-            >
-              <span className="truncate">{stage.label}</span>
-              <span className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="h-3 rounded-r-sm bg-chart-failed"
-                  style={{ width: `${String((stage.failed_runs / most) * 80)}%` }}
-                />
-                <span className="font-mono font-bold">{stage.failed_runs}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

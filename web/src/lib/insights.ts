@@ -95,10 +95,3 @@ export function stageLines(stage: StageInsight): string[] {
     `${attempts} · ${formatShare(failureRate(stage))} failed`,
   ];
 }
-
-/** The stages where runs failed, most failures first. */
-export function failingStages(stages: readonly StageInsight[]): StageInsight[] {
-  return stages
-    .filter((stage) => stage.failed_runs > 0)
-    .sort((a, b) => b.failed_runs - a.failed_runs || a.label.localeCompare(b.label));
-}

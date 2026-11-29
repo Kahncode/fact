@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
@@ -12,9 +12,10 @@ import { cn } from "@/lib/utils";
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// The side panel of a step attempt, opened from its node in the graph or its row in the steps table
+// The panel of a step attempt, opened from its node in the graph or its row in the steps table
 // (docs/spec/11-ui-and-notifications.md, Run graph): one tab per attempt of its stage, each with its log and
-// transcript, status, timings, harness and model, cost and outputs; a gate also asks its question.
+// transcript filling the panel's height like a file in an editor, and its details (status, timings, harness and model,
+// cost and outputs) folded above them under a one-line summary; a gate also asks its question.
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -100,24 +101,37 @@ function hasOutput(step: Step): boolean {
   return step.kind !== "gate" && step.started_at !== null;
 }
 
-function Attempt({
-  run,
-  step,
-  now,
-  onPaneChange,
-}: {
-  run: Run;
-  step: Step;
-  now: Date;
-  onPaneChange: (open: boolean) => void;
-}) {
+/** The details, folded under a summary line when the output takes the panel; open when there is no output. */
+function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) {
   return (
-    <div className="flex flex-col gap-4">
+    <details open={open} className="group shrink-0 rounded-md border bg-paper-raised text-sm">
+      <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">
+        <span aria-hidden="true" className={cn("size-2.5 rounded-full", stepTone(step))} />
+        <span>{stepState(step)}</span>
+        <span className="font-mono text-muted-foreground">{duration(step, now)}</span>
+        {cost(step) !== "—" && (
+          <span className="font-mono text-muted-foreground">{`cost ${cost(step)}`}</span>
+        )}
+        <span className="ml-auto text-xs text-muted-foreground group-open:hidden">Details</span>
+      </summary>
+      <div className="grid gap-x-6 gap-y-3 border-t px-3 py-2 @2xl:grid-cols-2">
+        <Status step={step} now={now} />
+        <Cost step={step} />
+        <div className="@2xl:col-span-2">
+          <Outputs step={step} />
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function Attempt({ run, step, now }: { run: Run; step: Step; now: Date }) {
+  const output = hasOutput(step);
+  return (
+    <div className={cn("flex min-h-0 flex-1 flex-col gap-3", !output && "overflow-y-auto")}>
       {step.kind === "gate" && <GateAnswer runId={run.id} step={step} />}
-      {hasOutput(step) && <StepOutput key={step.id} step={step} onPaneChange={onPaneChange} />}
-      <Status step={step} now={now} />
-      <Cost step={step} />
-      <Outputs step={step} />
+      <Details step={step} now={now} open={!output} />
+      {output && <StepOutput key={step.id} step={step} />}
     </div>
   );
 }
@@ -132,7 +146,11 @@ function Tabs({
   onSelect: (step: Step) => void;
 }) {
   return (
-    <div role="tablist" aria-label="Attempts" className="flex flex-wrap gap-1 border-b pb-2">
+    <div
+      role="tablist"
+      aria-label="Attempts"
+      className="flex shrink-0 flex-wrap gap-1 border-b pb-2"
+    >
       {attempts.map((attempt) => (
         <button
           key={attempt.id}
@@ -172,37 +190,25 @@ export function StepPanel({
   const attempts = run.steps
     .filter((other) => other.stage_id === step.stage_id)
     .sort((a, b) => a.attempt - b.attempt);
-  // the attempt whose subagent transcript is open beside its parent's, which needs a wider panel
-  const [wideFor, setWideFor] = useState<string>();
-  const wide = wideFor === step.id;
   const label =
     run.manifest?.find((stage) => stage.id === step.stage_id)?.label ?? step.name ?? step.stage_id;
   return (
-    <aside
-      aria-label={`Step ${label}`}
-      className={cn(
-        // a side pane beside the graph from 1280 px (under it below), kept in view while the page scrolls
-        "flex w-full min-w-0 flex-col gap-3 rounded-md border bg-card p-4",
-        "xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto",
-        wide ? "xl:w-[44rem]" : "xl:w-[30rem]",
-      )}
-    >
-      <div className="flex items-start justify-between gap-2">
+    // as tall as its frame (the split view's right side, or the sheet), its output scrolling inside it
+    <aside aria-label={`Step ${label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
+      <div className="flex shrink-0 items-start justify-between gap-2">
         <h2 className="text-xl font-semibold">{label}</h2>
         <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close the step panel">
           Close
         </Button>
       </div>
       <Tabs attempts={attempts} step={step} onSelect={onSelect} />
-      <div role="tabpanel" id={`attempt-${step.id}`} aria-labelledby={`tab-${step.id}`}>
-        <Attempt
-          run={run}
-          step={step}
-          now={now}
-          onPaneChange={(open) => {
-            setWideFor(open ? step.id : undefined);
-          }}
-        />
+      <div
+        role="tabpanel"
+        id={`attempt-${step.id}`}
+        aria-labelledby={`tab-${step.id}`}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <Attempt run={run} step={step} now={now} />
       </div>
     </aside>
   );

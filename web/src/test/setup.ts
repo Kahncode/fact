@@ -32,3 +32,5 @@ afterEach(() => {
 afterAll(() => {
   server.close();
 });
+// jsdom does not lay out, so it cannot scroll an element into view either.
+Element.prototype.scrollIntoView = () => undefined;

@@ -40,11 +40,44 @@
         "type": "string"
       },
       "BuildInsight": {
-        "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.",
+        "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.\n\nIts versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the\nhome's `.fact/` tree hash) and the home commit, which can differ between runs of one build.",
         "properties": {
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
+          },
           "finished": {
             "title": "Finished",
             "type": "integer"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
           },
           "runs": {
             "title": "Runs",

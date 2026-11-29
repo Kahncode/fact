@@ -96,6 +96,12 @@ def _stage(stage_id: str, steps: Sequence[Step], label: str, failed_runs: int) -
     )
 
 
+def _newest(group: Sequence[Run], field: str) -> str | None:
+    """Return the newest recorded value of `field` among the runs, else None."""
+    recorded = [r for r in group if getattr(r, field) is not None]
+    return getattr(max(recorded, key=lambda r: (r.created_at, r.id)), field) if recorded else None
+
+
 def build_insights(runs: Sequence[Run]) -> list[BuildInsight]:
     """One row per `worker_version`, the most runs first, then by version."""
     by_build: dict[str | None, list[Run]] = defaultdict(list)
@@ -108,7 +114,14 @@ def build_insights(runs: Sequence[Run]) -> list[BuildInsight]:
         rate = succeeded / finished if finished else None
         rows.append(
             BuildInsight(
-                worker_version=version, runs=len(group), finished=finished, succeeded=succeeded, success_rate=rate
+                worker_version=version,
+                fact_version=_newest(group, "fact_version"),
+                config_version=_newest(group, "config_version"),
+                home_sha=_newest(group, "home_sha"),
+                runs=len(group),
+                finished=finished,
+                succeeded=succeeded,
+                success_rate=rate,
             )
         )
     return sorted(rows, key=lambda b: (-b.runs, b.worker_version or ""))

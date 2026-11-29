@@ -52,8 +52,8 @@ async def seeded(app: FastAPI) -> None:
         project = await session.scalar(select(Project.id).where(Project.name == "fact"))
         runs = [
             _run("r0", 0, "9", outcome="succeeded", worker_version="b0"),
-            _run("r1", 1, "1.5", outcome="succeeded", worker_version="b1", manifest=MANIFEST_OLD),
-            _run("r2", 1, "2", outcome="succeeded", worker_version="b1"),
+            _run("r1", 1, "1.5", outcome="succeeded", worker_version="b1", manifest=MANIFEST_OLD, fact_version="0.5.1"),
+            _run("r2", 1, "2", outcome="succeeded", worker_version="b1", fact_version="0.5.2", home_sha="h2"),
             _run("r3", 2, "1", outcome="failed", worker_version="b2", human_touches=1),
             _run("r4", 2, outcome="stopped", workflow_type="plan", human_touches=1),
             _run("r5", 3, status="running", worker_version="b2", manifest=MANIFEST_NEW, cost_unknown_steps=1),
@@ -130,6 +130,9 @@ async def test_workflow_insights_add_builds_and_latest_manifest(client: AsyncCli
         (b["worker_version"], b["runs"], b["finished"], b["succeeded"], b["success_rate"]) for b in body["builds"]
     ]
     assert builds == [("b1", 2, 2, 2, 1.0), ("b2", 2, 1, 0, 0.0)]
+    # each recorded version is the newest run's that recorded one
+    versions = [(b["fact_version"], b["home_sha"]) for b in body["builds"]]
+    assert versions == [("0.5.2", "h2"), (None, None)]
     assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
 
 
