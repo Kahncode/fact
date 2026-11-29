@@ -77,6 +77,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notification
+         * @description One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens.
+         */
+        get: operations["get_notification_api_v1_notifications__notification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/{notification_id}/read": {
         parameters: {
             query?: never;
@@ -172,6 +192,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{name}/github/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Github Access
+         * @description Mint a token for the home and each repository of the project; say what the App reached (never the token).
+         */
+        post: operations["check_github_access_api_v1_projects__name__github_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{name}/labels/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Project Labels
+         * @description Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).
+         */
+        post: operations["sync_project_labels_api_v1_projects__name__labels_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{name}/pause": {
         parameters: {
             query?: never;
@@ -206,6 +266,23 @@ export interface paths {
          * @description Let the scheduler start the project's tasks again, filling its pool's free slots after the response.
          */
         post: operations["resume_project_api_v1_projects__name__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{name}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Workflows */
+        get: operations["get_project_workflows_api_v1_projects__name__workflows_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -971,6 +1048,20 @@ export interface components {
             /** Worker Running */
             worker_running: boolean;
         };
+        /** GitHubAccess */
+        GitHubAccess: {
+            /** App Id */
+            app_id?: number | null;
+            /** App Slug */
+            app_slug?: string | null;
+            /** Error */
+            error?: string | null;
+            /**
+             * Repositories
+             * @default []
+             */
+            repositories: components["schemas"]["RepositoryAccess"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -992,6 +1083,26 @@ export interface components {
         InstructionIn: {
             /** Text */
             text: string;
+        };
+        /**
+         * LabelAction
+         * @enum {string}
+         */
+        LabelAction: "created" | "updated" | "unchanged";
+        /** LabelOut */
+        LabelOut: {
+            action: components["schemas"]["LabelAction"];
+            /** Name */
+            name: string;
+        };
+        /** LabelSync */
+        LabelSync: {
+            /** Changed */
+            changed: number;
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /** Repo */
+            repo: string;
         };
         /**
          * ManifestStage
@@ -1337,6 +1448,16 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /** ProjectWorkflows */
+        ProjectWorkflows: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Workflows
+             * @default []
+             */
+            workflows: components["schemas"]["WorkflowOut"][];
+        };
         /**
          * ReadyTask
          * @description A ready task of the task mirror with no run in progress and none that ended otherwise.
@@ -1382,6 +1503,21 @@ export interface components {
             task_key: string;
             /** Waiting On */
             waiting_on?: string[];
+        };
+        /** RepositoryAccess */
+        RepositoryAccess: {
+            /** Account */
+            account?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Installation Id */
+            installation_id?: number | null;
+            /** Ok */
+            ok: boolean;
         };
         /** RepositoryOut */
         RepositoryOut: {
@@ -2139,6 +2275,32 @@ export interface components {
             /** Workflow Type */
             workflow_type: string;
         };
+        /** WorkflowOut */
+        WorkflowOut: {
+            /** Complexities */
+            complexities: string[];
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Stages */
+            stages: components["schemas"]["WorkflowStageOut"][];
+            /** Types */
+            types: string[];
+        };
+        /** WorkflowStageOut */
+        WorkflowStageOut: {
+            /** Harness */
+            harness?: string | null;
+            /** Max Fixes */
+            max_fixes?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Prompt */
+            prompt?: string | null;
+            /** Stage */
+            stage: string;
+        };
         /** WorkflowStatus */
         WorkflowStatus: {
             /** Attempt */
@@ -2400,6 +2562,37 @@ export interface operations {
             };
         };
     };
+    get_notification_api_v1_notifications__notification_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_read_api_v1_notifications__notification_id__read_post: {
         parameters: {
             query?: never;
@@ -2577,6 +2770,68 @@ export interface operations {
             };
         };
     };
+    check_github_access_api_v1_projects__name__github_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubAccess"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_project_labels_api_v1_projects__name__labels_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelSync"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pause_project_api_v1_projects__name__pause_post: {
         parameters: {
             query?: never;
@@ -2626,6 +2881,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_workflows_api_v1_projects__name__workflows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectWorkflows"];
                 };
             };
             /** @description Validation Error */

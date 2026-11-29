@@ -41,6 +41,13 @@ export function formatExact(date: Date): string {
   return exact.format(date);
 }
 
+const ZONED = /(Z|[+-]\d\d:?\d\d)$/;
+
+/** A time from the API. The API's times are UTC; one stored without its zone (SQLite drops it) is UTC too. */
+export function apiDate(value: string): Date {
+  return new Date(ZONED.test(value) ? value : `${value}Z`);
+}
+
 /** "45s", "3m 05s", "2h 10m", "3d 4h": the two largest units of a duration in seconds. */
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));

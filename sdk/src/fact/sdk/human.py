@@ -80,7 +80,7 @@ class HumanSteps(Component):
         """
         Open a gate without waiting: record its step, notify, report `gate_opened`; return it and its step id.
 
-        `need` is the task comment's text (by default the summary and how to answer with `fact gate`). Wait until
+        `need` is the task comment's text (by default the summary and where to answer: fact's inbox). Wait until
         `gate_answered(gate.gate_id)`, then call `close_gate`.
         """
         kind = kind if isinstance(kind, str) else kind.id
@@ -160,11 +160,11 @@ class HumanSteps(Component):
     def _gate_need(self, gate: OpenGate) -> str:
         """Say what the gate needs, for the task's comment: its summary, and how to answer."""
         need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.kind})"
-        return f"{need} (answer with `fact gate {self.run.input.run_id} approve|reject`)"
+        return f"{need} (approve or reject it in fact's inbox)"
 
     async def _notify_gate(self, gate: OpenGate) -> None:
         summary = str(gate.details.get("summary", ""))
-        answer = f"Answer with `fact gate {self.run.input.run_id} approve|reject`."
+        answer = "Approve or reject it in the inbox."
         body = f"{summary}\n\n{answer}" if summary else answer
         title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.kind})"
         await self.notify(NotificationKind.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")

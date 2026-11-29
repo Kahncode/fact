@@ -303,6 +303,53 @@
         "title": "GenerationOut",
         "type": "object"
       },
+      "GitHubAccess": {
+        "properties": {
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "app_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Slug"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryAccess"
+            },
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "title": "GitHubAccess",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -368,6 +415,58 @@
           "text"
         ],
         "title": "InstructionIn",
+        "type": "object"
+      },
+      "LabelAction": {
+        "enum": [
+          "created",
+          "updated",
+          "unchanged"
+        ],
+        "title": "LabelAction",
+        "type": "string"
+      },
+      "LabelOut": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/LabelAction"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "LabelOut",
+        "type": "object"
+      },
+      "LabelSync": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "labels",
+          "changed"
+        ],
+        "title": "LabelSync",
         "type": "object"
       },
       "ManifestStage": {
@@ -1375,6 +1474,31 @@
         "title": "ProjectVersionOut",
         "type": "object"
       },
+      "ProjectWorkflows": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "workflows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOut"
+            },
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "title": "ProjectWorkflows",
+        "type": "object"
+      },
       "ReadyTask": {
         "description": "A ready task of the task mirror with no run in progress and none that ended otherwise.",
         "properties": {
@@ -1473,6 +1597,69 @@
           "task_id"
         ],
         "title": "ReadyTask",
+        "type": "object"
+      },
+      "RepositoryAccess": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "installation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Id"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_name",
+          "ok"
+        ],
+        "title": "RepositoryAccess",
         "type": "object"
       },
       "RepositoryOut": {
@@ -3894,6 +4081,105 @@
         "title": "WorkflowInsights",
         "type": "object"
       },
+      "WorkflowOut": {
+        "properties": {
+          "complexities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Complexities",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStageOut"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "types",
+          "complexities",
+          "stages"
+        ],
+        "title": "WorkflowOut",
+        "type": "object"
+      },
+      "WorkflowStageOut": {
+        "properties": {
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness"
+          },
+          "max_fixes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Fixes"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "title": "WorkflowStageOut",
+        "type": "object"
+      },
       "WorkflowStatus": {
         "properties": {
           "attempt": {
@@ -4385,6 +4671,46 @@
         "summary": "Count Notifications"
       }
     },
+    "/api/v1/notifications/{notification_id}": {
+      "get": {
+        "description": "One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens.",
+        "operationId": "get_notification_api_v1_notifications__notification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notification"
+      }
+    },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
         "description": "Mark a notification read; reading it again keeps the first time.",
@@ -4602,6 +4928,86 @@
         "summary": "Get Project"
       }
     },
+    "/api/v1/projects/{name}/github/check": {
+      "post": {
+        "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).",
+        "operationId": "check_github_access_api_v1_projects__name__github_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Github Access"
+      }
+    },
+    "/api/v1/projects/{name}/labels/sync": {
+      "post": {
+        "description": "Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).",
+        "operationId": "sync_project_labels_api_v1_projects__name__labels_sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelSync"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Project Labels"
+      }
+    },
     "/api/v1/projects/{name}/pause": {
       "post": {
         "description": "Start none of the project's tasks by the scheduler; runs already going continue, and `fact run` still starts.",
@@ -4680,6 +5086,45 @@
           }
         },
         "summary": "Resume Project"
+      }
+    },
+    "/api/v1/projects/{name}/workflows": {
+      "get": {
+        "operationId": "get_project_workflows_api_v1_projects__name__workflows_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectWorkflows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Workflows"
       }
     },
     "/api/v1/projects/{project}/insights": {

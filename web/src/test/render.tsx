@@ -8,24 +8,15 @@ import {
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 
-function queryClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
-}
-
 // A fresh cache per test, and no retries, so a failing request shows its error state at once.
 export function renderWithQuery(ui: ReactElement) {
-  return render(<QueryClientProvider client={queryClient()}>{ui}</QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-/** The same, inside a router at `/`, for a component that renders links; find its content with `findBy`. */
+/** The same, inside a router showing `ui` at every path, for components that link or navigate. */
 export function renderWithRouter(ui: ReactElement) {
-  const router = createRouter({
-    routeTree: createRootRoute({ component: () => ui }),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
-  });
-  return render(
-    <QueryClientProvider client={queryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const root = createRootRoute({ component: () => ui, notFoundComponent: () => ui });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+  return { router, ...renderWithQuery(<RouterProvider router={router} />) };
 }

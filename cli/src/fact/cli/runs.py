@@ -1,12 +1,10 @@
-"""`fact run` and `fact gate`: start a run, answer its gate. The run page in the UI shows, steers and stops runs."""
+"""`fact run`: start a run. The run page in the UI shows, steers and stops runs; gates are answered in the Inbox."""
 
 from typing import Annotated, Any
-from urllib.parse import quote
 
 import httpx
 import typer
 from fact.cli import projects
-from fact.core.gates import GateDecision
 
 API = "/api/v1"
 WORKFLOW_ID_PREFIX = "run-"
@@ -77,42 +75,3 @@ def run(
     typer.echo(f"Started {started['workflow_id']} ({started['workflow_type']}, project {started['project']})")
     typer.echo(f"Run:      {started['run_id']}")
     typer.echo(f"Temporal: {started['temporal_url']}")
-
-
-def _find_run(ref: str) -> dict[str, Any]:
-    if ref.startswith(WORKFLOW_ID_PREFIX):
-        matches = call_api("GET", f"{API}/runs", params={"workflow_id": ref})
-        if not matches:
-            msg = f"no run with workflow id {ref}"
-            raise _fail(msg)
-        ref = matches[0]["id"]
-    return call_api("GET", f"{API}/runs/{quote(ref, safe='')}")
-
-
-def _live(run_id: str) -> dict[str, Any]:
-    return call_api("GET", f"{API}/runs/{quote(run_id, safe='')}/status")
-
-
-def gate(
-    run_ref: Annotated[str, typer.Argument(metavar="RUN", help="Run id or workflow id (run-...).")],
-    decision: Annotated[GateDecision, typer.Argument(help="approve or reject.")],
-    *,
-    note: Annotated[str, typer.Option(help="Note for the run, such as why you reject.")] = "",
-    gate_id: Annotated[
-        str | None, typer.Option("--gate", help="Gate id to answer; the run's open gate if omitted.")
-    ] = None,
-) -> None:
-    """Answer the gate a run is waiting at."""
-    try:
-        run_id = _find_run(run_ref)["id"]
-        if gate_id is None:
-            open_gate = _live(run_id)["gate"]
-            if open_gate is None:
-                msg = f"{run_ref} has no open gate"
-                raise _fail(msg)
-            gate_id = str(open_gate["gate_id"])
-        path = f"{API}/runs/{quote(run_id, safe='')}/gates/{quote(gate_id, safe='')}"
-        call_api("POST", path, json={"decision": decision.value, "note": note})
-    except httpx.HTTPStatusError as e:
-        raise api_error(e) from e
-    typer.echo(f"Answered gate {gate_id} of {run_ref}: {decision.value}")

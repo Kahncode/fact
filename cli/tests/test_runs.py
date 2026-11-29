@@ -66,3 +66,11 @@ def test_the_run_page_replaced_the_run_commands(command: str) -> None:
     result = CliRunner().invoke(app, [command, "abc123"])
     assert result.exit_code != 0
     assert "No such command" in result.output
+
+
+@pytest.mark.parametrize("command", ["gate", "inbox"])
+def test_gates_and_notifications_are_answered_in_the_ui_only(command: str) -> None:
+    result = CliRunner().invoke(app, [command])
+
+    assert result.exit_code != 0
+    assert "No such command" in result.output
