@@ -7,8 +7,9 @@ Both views read the runs created in a window [`from`, `to`) (default: the 30 day
   review), outcome `failed` or `needs_human` (failed), anything else (other, runs still going included).
 - A task is done when one of its runs succeeded and its change set, if it has one, merged; cost per task is the window's
   whole known cost over the tasks done.
-- A finished run needed a person when someone touched it (a gate answered, an instruction, a stop: `human_touches`),
-  it ended `stopped`, or its PRs were labelled `fact:needs-review`.
+- A finished run needed a person when it has a finished `gate` step (a gate answered, on the task or through the API,
+  `approve_plan` included), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs
+  were labelled `fact:needs-review`.
 """
 
 from collections import defaultdict
@@ -22,7 +23,7 @@ from fact.api.insight_stages import FAILED, build_insights, per, stage_insights
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_rows import classification_labels
 from fact.api.run_schemas import ManifestStage
-from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, RunStatus
+from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, RunStatus, StepKind, StepStatus
 from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import Run, Step
 from sqlalchemy import select
@@ -67,6 +68,7 @@ class _Seen:
     steps: Sequence[Step]
     change_sets: dict[str, str | None]
     labels: dict[str, str]
+    gated: frozenset[str]  # runs with a finished `gate` step: a person answered it
 
 
 async def _read(session: AsyncSession, project_id: int, window: Window, workflow_type: str | None) -> _Seen:
@@ -82,7 +84,8 @@ async def _read(session: AsyncSession, project_id: int, window: Window, workflow
         for run_id, found in outputs.items()
         if any(o.kind == OutputKind.CHANGE_SET for o in found)
     }
-    return _Seen(runs, steps, change_sets, await classification_labels(session, list(change_sets)))
+    gated = frozenset(s.run_id for s in steps if s.kind == StepKind.GATE and s.status == StepStatus.FINISHED)
+    return _Seen(runs, steps, change_sets, await classification_labels(session, list(change_sets)), gated)
 
 
 def _bucket(run: Run, seen: _Seen) -> str:
@@ -98,7 +101,7 @@ def _done(run: Run, seen: _Seen) -> bool:
 
 def _needed_person(run: Run, seen: _Seen) -> bool:
     reviewed = seen.labels.get(run.id) == NEEDS_REVIEW_LABEL
-    return run.human_touches > 0 or run.outcome == RunOutcome.STOPPED or reviewed
+    return run.id in seen.gated or run.human_touches > 0 or run.outcome == RunOutcome.STOPPED or reviewed
 
 
 def _share(part: int, whole: int) -> float | None:

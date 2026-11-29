@@ -42,10 +42,11 @@ def _run(name: str, day: int, cost: str = "0", **fields: Any) -> Run:  # noqa: A
 @pytest.fixture
 async def seeded(app: FastAPI) -> None:
     """
-    Five runs in the window and one before it.
+    Six runs in the window and one before it.
 
     r1 merged by fact (implement retried), r2 merged after review, r3 failed at checks after a touch, r4 stopped
-    (`plan` workflow), r5 still running with a finished agent step that reported no cost.
+    (`plan` workflow), r5 still running with a finished agent step that reported no cost, r6 (`plan` workflow)
+    succeeded after a question answered on the task, with no touch.
     """
     async with app.state.sessions() as session:
         project = await session.scalar(select(Project.id).where(Project.name == "fact"))
@@ -56,6 +57,7 @@ async def seeded(app: FastAPI) -> None:
             _run("r3", 2, "1", outcome="failed", worker_version="b2", human_touches=1),
             _run("r4", 2, outcome="stopped", workflow_type="plan", human_touches=1),
             _run("r5", 3, status="running", worker_version="b2", manifest=MANIFEST_NEW, cost_unknown_steps=1),
+            _run("r6", 3, outcome="succeeded", workflow_type="plan"),
         ]
         for run in runs:
             run.project_id = project
@@ -75,6 +77,7 @@ async def seeded(app: FastAPI) -> None:
                 _step("r3", "checks", 30, kind="shell", outcome="failed_checks", hour=1),
                 _step("r5", "plan", 10, harness="claude"),
                 _step("r5", "implement", 0, status="running", outcome=None, ended_at=None, harness="claude", hour=1),
+                _step("r6", "needs_human", 600, kind="gate", wait_seconds=600),
             ]
         )
         await session.commit()
@@ -92,6 +95,8 @@ EXPECTED_STAGES = [
     ("open_pr", "Open PR", 2, 2, 0, 0, 0, Decimal(0), Decimal(0), 0.0, 0.0),
     ("plan", "plan", 1, 1, 0, 1, 0, Decimal(0), Decimal(0), 10.0, 10.0),
 ]
+# r6's gate: all of its time was a wait, so no machine time
+GATE_STAGE = ("needs_human", "needs_human", 1, 1, 0, 0, 0, Decimal(0), Decimal(0), 0.0, 0.0)
 
 
 @pytest.mark.usefixtures("seeded")
@@ -100,17 +105,18 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
     days = [(d["day"], d["merged_by_fact"], d["merged_after_review"], d["failed"], d["other"]) for d in body["days"]]
-    assert days == [("2026-01-01", 1, 1, 0, 0), ("2026-01-02", 0, 0, 1, 1), ("2026-01-03", 0, 0, 0, 1)]
+    assert days == [("2026-01-01", 1, 1, 0, 0), ("2026-01-02", 0, 0, 1, 1), ("2026-01-03", 0, 0, 0, 2)]
     assert (body["from"], body["runs"], body["tasks_done"], body["cost_unknown_steps"]) == (
         "2026-01-01T00:00:00Z",
-        5,
-        2,
+        6,
+        3,
         1,
     )
-    assert (Decimal(body["cost_usd"]), Decimal(body["cost_per_task_usd"])) == (Decimal("4.5"), Decimal("2.25"))
-    # finished r1..r4: r2 was reviewed, r3 touched, r4 stopped; of the two merged, fact merged r1
-    assert (body["needed_person_share"], body["auto_merged_share"]) == (0.75, 0.5)
-    assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
+    assert (Decimal(body["cost_usd"]), Decimal(body["cost_per_task_usd"])) == (Decimal("4.5"), Decimal("1.5"))
+    # finished r1..r4 and r6: r2 was reviewed, r3 touched, r4 stopped, r6 had a gate answered on the task;
+    # of the two merged, fact merged r1
+    assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
+    assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
 
 
 @pytest.mark.usefixtures("seeded")
@@ -118,7 +124,7 @@ async def test_workflow_insights_add_builds_and_latest_manifest(client: AsyncCli
     response = await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert body["runs"] == len(["r1", "r2", "r3", "r5"])  # r4 is a `plan` run
+    assert body["runs"] == len(["r1", "r2", "r3", "r5"])  # r4 and r6 are `plan` runs
     assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
     builds = [
         (b["worker_version"], b["runs"], b["finished"], b["succeeded"], b["success_rate"]) for b in body["builds"]
