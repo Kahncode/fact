@@ -5,8 +5,8 @@ The one project, `demo`, is paused and has a local home whose `.fact/` holds its
 
 `uv run python scripts/seeded_api.py --port 8765` (`web/playwright.config.ts` starts it). The data folder is
 removed when the server stops. Runs, steps, outputs and notifications are seeded through the API's own routes, so
-they are stored as the worker would store them: a failed run (`run_failed`), a passed one with a PR to review
-(`prs_ready`) and a running one waiting at a gate (`gate_waiting`). There is no Temporal: a stand-in answers a gate
+they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
+with a PR to review (`prs_ready`) and a running one waiting at a gate (`gate_waiting`). There is no Temporal: a stand-in answers a gate
 as the run's workflow and worker would (`SeededTemporal`), ending its step, which resolves its notification.
 """
 
@@ -157,7 +157,7 @@ async def seed(settings: Settings) -> None:
     ):
         runs: dict[str, str] = {}
         for create, update in SAMPLE_RUNS:
-            body = {"project": PROJECT, "workflow_type": "task", **create}
+            body = {"project": PROJECT, "workflow_type": "standard", **create}
             run = await _send(client, "POST", "/api/v1/runs", body)
             runs[create["workflow_id"]] = run["id"]
             if update is not None:
@@ -227,7 +227,7 @@ def serving_app(settings: Settings) -> FastAPI:
 
 
 async def _seed_loop(client: httpx.AsyncClient) -> None:
-    run = await _send(client, "POST", "/api/v1/runs", {"project": PROJECT, "workflow_type": "task", **LOOP_RUN})
+    run = await _send(client, "POST", "/api/v1/runs", {"project": PROJECT, "workflow_type": "standard", **LOOP_RUN})
     at = LOOP_START.isoformat()
     await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", {"manifest": LOOP_MANIFEST, "started_at": at})
     for stage, kind, attempt, start, end, outcome in LOOP_STEPS:

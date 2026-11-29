@@ -1,0 +1,104 @@
+import type { Schemas } from "@/api/client";
+import { formatDuration, formatUsd } from "@/lib/format";
+
+// The Insights tab's model (docs/spec/11-ui-and-notifications.md, Insights): the time range and the view in the URL
+// (`?range=7d&workflow=standard`), the run buckets of the runs-per-day chart, and the numbers each stage shows.
+
+type DayRuns = Schemas["DayRuns"];
+type StageInsight = Schemas["StageInsight"];
+
+export const RANGES = ["7d", "30d", "90d"] as const;
+export type Range = (typeof RANGES)[number];
+export const DEFAULT_RANGE: Range = "30d";
+
+export const RANGE_LABELS: Record<Range, string> = {
+  "7d": "7 days",
+  "30d": "30 days",
+  "90d": "90 days",
+};
+
+const RANGE_DAYS: Record<Range, number> = { "7d": 7, "30d": 30, "90d": 90 };
+
+export interface InsightsSearch {
+  /** Absent for the default range. */
+  range?: Range | undefined;
+  /** The workflow type whose view is open; absent for the project view. */
+  workflow?: string | undefined;
+}
+
+export function parseInsightsSearch(search: Record<string, unknown>): InsightsSearch {
+  const range = RANGES.find((known) => known === search.range);
+  const workflow =
+    typeof search.workflow === "string" && search.workflow ? search.workflow : undefined;
+  return {
+    ...(range && range !== DEFAULT_RANGE && { range }),
+    ...(workflow && { workflow }),
+  };
+}
+
+/** The range's start: the UTC midnight that makes the window its number of whole UTC days, today included. */
+export function rangeStart(range: Range, now: Date): Date {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  start.setUTCDate(start.getUTCDate() - (RANGE_DAYS[range] - 1));
+  return start;
+}
+
+/** The chart's buckets, bottom of the stack first; each colour is at its own lightness (`--chart-*`). */
+export const BUCKETS = [
+  {
+    key: "merged_by_fact",
+    label: "Merged by fact",
+    fill: "fill-chart-merged-by-fact",
+    swatch: "bg-chart-merged-by-fact",
+  },
+  {
+    key: "merged_after_review",
+    label: "Merged after review",
+    fill: "fill-chart-merged-after-review",
+    swatch: "bg-chart-merged-after-review",
+  },
+  { key: "other", label: "Other", fill: "fill-chart-other", swatch: "bg-chart-other" },
+  { key: "failed", label: "Failed", fill: "fill-chart-failed", swatch: "bg-chart-failed" },
+] as const satisfies readonly {
+  key: keyof Omit<DayRuns, "day">;
+  label: string;
+  fill: string;
+  swatch: string;
+}[];
+
+export function dayTotal(day: DayRuns): number {
+  return BUCKETS.reduce((sum, bucket) => sum + day[bucket.key], 0);
+}
+
+const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
+
+/** "42%", or "—" for a share with nothing to count. */
+export function formatShare(share: number | null | undefined): string {
+  return share === null || share === undefined ? "—" : percent.format(share);
+}
+
+/** A stage's failure rate: the runs that failed there over the runs that reached it. */
+export function failureRate(stage: StageInsight): number | null {
+  return stage.runs ? stage.failed_runs / stage.runs : null;
+}
+
+/** A known cost, marked when some steps reported none (their cost is unknown, never 0). */
+export function formatCost(usd: string, unknownSteps: number): string {
+  return unknownSteps > 0 ? `${formatUsd(usd)}+` : formatUsd(usd);
+}
+
+/** The lines a stage's node shows in the workflow's graph. */
+export function stageLines(stage: StageInsight): string[] {
+  const attempts = stage.attempts === 1 ? "1 attempt" : `${String(stage.attempts)} attempts`;
+  return [
+    `${formatCost(stage.cost_usd, stage.cost_unknown_steps)} · ${formatDuration(stage.machine_seconds)}`,
+    `${attempts} · ${formatShare(failureRate(stage))} failed`,
+  ];
+}
+
+/** The stages where runs failed, most failures first. */
+export function failingStages(stages: readonly StageInsight[]): StageInsight[] {
+  return stages
+    .filter((stage) => stage.failed_runs > 0)
+    .sort((a, b) => b.failed_runs - a.failed_runs || a.label.localeCompare(b.label));
+}

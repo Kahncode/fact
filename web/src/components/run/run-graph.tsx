@@ -31,29 +31,33 @@ type Stage = Schemas["ManifestStage"];
 // The run graph (docs/spec/11-ui-and-notifications.md, Run graph): the workflow's stages left to right, each node with
 // its status, total duration and an `×n` badge once it ran more than once; a `loops_to` is a curved back-arrow above
 // the nodes. Lines stay clean (Look and feel: no hand-drawn strokes on the graph). Without a run (Insights) the nodes
-// carry no status and are not clickable.
+// carry no status and are not clickable; Insights gives each node lines of numbers instead (`annotations`).
 
 const WIDTH = 168;
+const ANNOTATED_WIDTH = 208; // room for a line such as "10 attempts · 100% failed"
 const HEIGHT = 64;
+const ANNOTATED_HEIGHT = 84;
 const GAP = 56;
 
 interface StageData extends Record<string, unknown> {
   node: GraphNode;
+  lines: readonly string[];
   clickable: boolean;
   selected: boolean;
 }
 
 type StageNode = Node<StageData, "stage">;
 
-function describe(node: GraphNode): string {
+function describe(node: GraphNode, lines: readonly string[]): string {
   const parts = [node.label];
   if (node.status) parts.push(NODE_STATUS_LABELS[node.status]);
   if (node.attempts.length > 1) parts.push(`${String(node.attempts.length)} attempts`);
   if (node.seconds !== null) parts.push(formatDuration(node.seconds));
+  parts.push(...lines);
   return parts.join(", ");
 }
 
-function StageBody({ node }: { node: GraphNode }) {
+function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] }) {
   return (
     <>
       <span className="flex items-center gap-1.5">
@@ -82,12 +86,17 @@ function StageBody({ node }: { node: GraphNode }) {
           )}
         </span>
       )}
+      {lines.map((line) => (
+        <span key={line} className="truncate font-mono text-xs text-muted-foreground">
+          {line}
+        </span>
+      ))}
     </>
   );
 }
 
 function StageNodeView({ data }: NodeProps<StageNode>) {
-  const { node, clickable, selected } = data;
+  const { node, lines, clickable, selected } = data;
   const box = cn(
     "flex h-full w-full flex-col justify-center gap-1 rounded-md border-2 bg-card px-2.5 text-left",
     node.status ? NODE_STYLES[node.status] : "border-border",
@@ -103,16 +112,21 @@ function StageNodeView({ data }: NodeProps<StageNode>) {
       {clickable ? (
         <button
           type="button"
-          aria-label={describe(node)}
+          aria-label={describe(node, lines)}
           aria-pressed={selected}
           data-status={node.status}
           className={cn(box, "nodrag nopan cursor-pointer hover:bg-accent")}
         >
-          <StageBody node={node} />
+          <StageBody node={node} lines={lines} />
         </button>
       ) : (
-        <div role="img" aria-label={describe(node)} data-status={node.status} className={box}>
-          <StageBody node={node} />
+        <div
+          role="img"
+          aria-label={describe(node, lines)}
+          data-status={node.status}
+          className={box}
+        >
+          <StageBody node={node} lines={lines} />
         </div>
       )}
     </>
@@ -130,12 +144,14 @@ function LoopEdge({ sourceX, sourceY, targetX, targetY, markerEnd, style }: Edge
 const NODE_TYPES = { stage: StageNodeView };
 const EDGE_TYPES = { loop: LoopEdge };
 
-const HANDLES: NodeHandle[] = [
-  { id: "in", type: "target", position: Position.Left, x: 0, y: HEIGHT / 2 },
-  { id: "out", type: "source", position: Position.Right, x: WIDTH, y: HEIGHT / 2 },
-  { id: "loop-in", type: "target", position: Position.Top, x: WIDTH * 0.35, y: 0 },
-  { id: "loop-out", type: "source", position: Position.Top, x: WIDTH * 0.65, y: 0 },
-];
+function handles(width: number, height: number): NodeHandle[] {
+  return [
+    { id: "in", type: "target", position: Position.Left, x: 0, y: height / 2 },
+    { id: "out", type: "source", position: Position.Right, x: width, y: height / 2 },
+    { id: "loop-in", type: "target", position: Position.Top, x: width * 0.35, y: 0 },
+    { id: "loop-out", type: "source", position: Position.Top, x: width * 0.65, y: 0 },
+  ];
+}
 
 const LINE = { stroke: "var(--ink-muted)", strokeWidth: 1.5 };
 
@@ -145,6 +161,7 @@ export function RunGraph({
   now,
   selected,
   onSelect,
+  annotations,
 }: {
   manifest: readonly Stage[] | null | undefined;
   /** The run whose steps give each node its status; leave it out to draw the workflow alone (Insights). */
@@ -153,6 +170,8 @@ export function RunGraph({
   /** The selected step's stage is outlined. */
   selected?: Step | undefined;
   onSelect?: (step: Step) => void;
+  /** Lines of numbers shown on each stage's node, by stage id (Insights). */
+  annotations?: Readonly<Record<string, readonly string[]>> | undefined;
 }) {
   const graph = buildGraph(
     manifest,
@@ -162,15 +181,19 @@ export function RunGraph({
   if (graph.nodes.length === 0) {
     return <p className="text-sm text-muted-foreground">No stages recorded.</p>;
   }
+  const nodeWidth = annotations ? ANNOTATED_WIDTH : WIDTH;
+  const height = annotations ? ANNOTATED_HEIGHT : HEIGHT;
+  const nodeHandles = handles(nodeWidth, height);
   const nodes: StageNode[] = graph.nodes.map((node, index) => ({
     id: node.stage,
     type: "stage",
-    position: { x: index * (WIDTH + GAP), y: 0 },
-    width: WIDTH,
-    height: HEIGHT,
-    handles: HANDLES,
+    position: { x: index * (nodeWidth + GAP), y: 0 },
+    width: nodeWidth,
+    height,
+    handles: nodeHandles,
     data: {
       node,
+      lines: annotations?.[node.stage] ?? [],
       clickable: Boolean(run && onSelect && node.attempts.length > 0),
       selected: selected?.stage_id === node.stage,
     },
@@ -190,10 +213,13 @@ export function RunGraph({
       ? `${label(edge.source)} loops back to ${label(edge.target)}`
       : `${label(edge.source)} to ${label(edge.target)}`,
   }));
-  const width = graph.nodes.length * (WIDTH + GAP) - GAP;
+  const width = graph.nodes.length * (nodeWidth + GAP) - GAP;
   return (
-    <section aria-label="Run graph" className="overflow-x-auto">
-      <div style={{ minWidth: `${String(width + 32)}px` }} className="h-40">
+    <section aria-label={annotations ? "Workflow graph" : "Run graph"} className="overflow-x-auto">
+      <div
+        style={{ minWidth: `${String(width + 32)}px` }}
+        className={annotations ? "h-48" : "h-40"}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}

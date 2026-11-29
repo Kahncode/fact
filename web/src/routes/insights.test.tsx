@@ -1,0 +1,193 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { InsightsPage } from "@/routes/insights";
+import { renderWithQuery } from "@/test/render";
+import { http, server } from "@/test/server";
+
+// Seeded numbers for both views; each test checks the page shows them as the API gave them.
+
+function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageInsight"] {
+  return {
+    stage_id: "implement",
+    label: "Implement",
+    runs: 4,
+    attempts: 6,
+    retries: 2,
+    cost_usd: "3.50",
+    cost_unknown_steps: 0,
+    cost_per_run_usd: "0.875",
+    machine_seconds: 1800,
+    machine_seconds_per_run: 450,
+    failed_runs: 1,
+    ...fields,
+  };
+}
+
+const STAGES = [
+  stage({}),
+  stage({
+    stage_id: "checks",
+    label: "Checks",
+    runs: 3,
+    attempts: 5,
+    retries: 2,
+    cost_usd: "0",
+    cost_per_run_usd: "0",
+    machine_seconds: 300,
+    machine_seconds_per_run: 100,
+    failed_runs: 2,
+  }),
+];
+
+const PROJECT: Schemas["ProjectInsights"] = {
+  from: "2026-11-27T00:00:00Z",
+  to: "2026-11-29T12:00:00Z",
+  project: "acme",
+  runs: 7,
+  days: [
+    { day: "2026-11-27", merged_by_fact: 2, merged_after_review: 0, failed: 1, other: 0 },
+    { day: "2026-11-28", merged_by_fact: 0, merged_after_review: 1, failed: 2, other: 0 },
+    { day: "2026-11-29", merged_by_fact: 0, merged_after_review: 0, failed: 0, other: 1 },
+  ],
+  tasks_done: 3,
+  cost_usd: "12.40",
+  cost_unknown_steps: 2,
+  cost_per_task_usd: "4.1333",
+  needed_person_share: 0.5,
+  auto_merged_share: 2 / 3,
+  stages: STAGES,
+};
+
+const WORKFLOW: Schemas["WorkflowInsights"] = {
+  from: "2026-11-27T00:00:00Z",
+  to: "2026-11-29T12:00:00Z",
+  project: "acme",
+  workflow_type: "standard",
+  runs: 5,
+  stages: STAGES,
+  builds: [
+    { worker_version: "abc123+def", runs: 4, finished: 4, succeeded: 3, success_rate: 0.75 },
+    { worker_version: null, runs: 1, finished: 0, succeeded: 0, success_rate: null },
+  ],
+  manifest: [
+    { id: "implement", label: "Implement", kind: "agent" },
+    { id: "checks", label: "Checks", kind: "shell", loops_to: "implement" },
+  ],
+};
+
+const WORKFLOWS: Schemas["ProjectWorkflows"] = {
+  error: null,
+  workflows: [
+    {
+      name: "standard",
+      path: ".fact/workflows/standard.yaml",
+      types: [],
+      complexities: [],
+      stages: [],
+    },
+  ],
+};
+
+function serve() {
+  server.use(
+    http.get("/api/v1/projects/{name}/workflows", ({ response }) => response(200).json(WORKFLOWS)),
+    http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(PROJECT)),
+    http.get("/api/v1/projects/{project}/workflows/{workflow_type}/insights", ({ response }) =>
+      response(200).json(WORKFLOW),
+    ),
+  );
+}
+
+function tile(name: string) {
+  return within(screen.getByRole("group", { name }));
+}
+
+test("the project view shows the seeded totals, runs per day and per-stage numbers", async () => {
+  serve();
+  renderWithQuery(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
+
+  expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
+  expect(tile("Tasks done").getByText("3")).toBeInTheDocument();
+  expect(tile("Cost").getByText("$12.40+")).toBeInTheDocument();
+  expect(tile("Cost").getByText("2 steps reported no cost")).toBeInTheDocument();
+  expect(tile("Cost per task").getByText("$4.13")).toBeInTheDocument();
+  expect(tile("Needed a person").getByText("50%")).toBeInTheDocument();
+  expect(tile("Auto-merged").getByText("67%")).toBeInTheDocument();
+
+  const legend = screen.getByRole("list", { name: "Legend" });
+  expect(
+    within(legend)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Merged by fact2", "Merged after review1", "Other1", "Failed3"]);
+  expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
+  const days = within(screen.getByRole("table", { name: "Runs per day" })).getAllByRole("row");
+  expect(days[2]).toHaveTextContent(/^Nov 28\s*0\s*1\s*0\s*2$/); // by fact, after review, other, failed
+
+  const checks = within(screen.getByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Checks/,
+  });
+  expect(checks).toHaveTextContent(
+    /^Checks\s*3\s*5\s*2\s*\$0\.00\s*\$0\.00\s*5m 00s\s*1m 40s\s*2 \(67%\)$/,
+  );
+
+  const failing = within(screen.getByRole("list", { name: "Failed runs by stage" })).getAllByRole(
+    "listitem",
+  );
+  expect(failing.map((item) => item.getAttribute("aria-label"))).toEqual([
+    "Checks: 2 failed",
+    "Implement: 1 failed",
+  ]);
+});
+
+test("the workflow view puts each stage's numbers on the graph and lists its builds", async () => {
+  serve();
+  renderWithQuery(
+    <InsightsPage
+      project="acme"
+      search={{ workflow: "standard" }}
+      onSearchChange={() => undefined}
+    />,
+  );
+
+  expect(
+    await screen.findByRole("img", {
+      name: "Implement, $3.50 · 30m 00s, 6 attempts · 25% failed",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("img", { name: "Checks, $0.00 · 5m 00s, 5 attempts · 67% failed" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Checks loops back to Implement" })).toBeInTheDocument();
+
+  const builds = within(screen.getByRole("table", { name: "Builds" })).getAllByRole("row");
+  expect(builds[1]).toHaveTextContent(/^abc123\+def\s*4\s*4\s*75%$/);
+  expect(builds[2]).toHaveTextContent(/^Not recorded\s*1\s*0\s*—$/);
+});
+
+test("choosing a range or a workflow changes the search", async () => {
+  serve();
+  const changes: unknown[] = [];
+  renderWithQuery(
+    <InsightsPage
+      project="acme"
+      search={{}}
+      onSearchChange={(search) => {
+        changes.push(search);
+      }}
+    />,
+  );
+  await screen.findByRole("group", { name: "Runs" });
+
+  fireEvent.click(screen.getByRole("button", { name: "7 days" }));
+  fireEvent.change(await screen.findByLabelText("View"), { target: { value: "standard" } });
+
+  expect(changes).toEqual([
+    { range: "7d", workflow: undefined },
+    { range: undefined, workflow: "standard" },
+  ]);
+});

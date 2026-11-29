@@ -32,6 +32,16 @@
   --status-passed: oklch(0.5 0.08 150);
   --status-failed: oklch(0.42 0.14 28);
 
+  /*
+   * Insights: how a run ended, one hue per bucket, each at its own OKLCH lightness (checked with the dataviz
+   * skill's validator against --paper-raised: lightness band, chroma, colour-blind and normal-vision separation
+   * on every pair). Below 3:1 contrast, so the chart always has a legend and a table view.
+   */
+  --chart-merged-by-fact: oklch(0.56 0.12 150);
+  --chart-merged-after-review: oklch(0.74 0.13 120);
+  --chart-other: oklch(0.65 0.11 240);
+  --chart-failed: oklch(0.46 0.16 28);
+
   --radius: 6px;
 
   /* shadcn/ui semantic tokens, mapped onto the brand */
@@ -74,6 +84,11 @@
   --color-status-running: var(--status-running);
   --color-status-passed: var(--status-passed);
   --color-status-failed: var(--status-failed);
+
+  --color-chart-merged-by-fact: var(--chart-merged-by-fact);
+  --color-chart-merged-after-review: var(--chart-merged-after-review);
+  --color-chart-other: var(--chart-other);
+  --color-chart-failed: var(--chart-failed);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
