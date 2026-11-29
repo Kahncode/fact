@@ -6,18 +6,18 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
   a client that reconnects refetches everything.
 - `GET /steps/{id}/output/{log|transcript}/stream?offset=n`: a step's output text from byte `offset`, then each chunk
   as it is appended, and `end` once the step has ended and the file is complete.
+- `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """
 
 import asyncio
 import codecs
 import json
 from collections.abc import AsyncIterator
-from contextlib import suppress
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
-from fact.api.events import Broker
+from fact.api.events import Broker, ChangeEvent
 from fact.core.artifacts import LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
 from fact.core.models import Step
@@ -28,7 +28,6 @@ from sse_starlette import EventSourceResponse, ServerSentEvent
 router = APIRouter(prefix="/api/v1")
 
 PING_SECONDS = 15  # a comment line, so proxies keep an idle stream open
-RECHECK_SECONDS = 5.0  # an output stream also looks again without a wake-up, for a change no one published
 CHUNK = 64 * 1024
 
 
@@ -61,6 +60,14 @@ async def change_stream(request: Request) -> EventSourceResponse:
             broker.unsubscribe(subscription)
 
     return EventSourceResponse(events(), ping=PING_SECONDS)
+
+
+@router.post("/stream/events", status_code=status.HTTP_204_NO_CONTENT)
+async def publish_changes(changes: list[ChangeEvent], request: Request) -> None:
+    """Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them."""
+    broker: Broker = request.app.state.broker
+    for change in changes:
+        broker.publish(change)
 
 
 @router.get("/steps/{step_id}/output/{name}/stream", response_class=EventSourceResponse)
@@ -135,8 +142,7 @@ class _OutputReader:
                         yield self._output(tail)
                     yield ServerSentEvent(data="{}", event="end")
                     return
-                with suppress(TimeoutError):
-                    await asyncio.wait_for(woken.wait(), RECHECK_SECONDS)
+                await woken.wait()  # every write that matters wakes it: an append, an upload, the step's commit
 
     async def _new_output(self) -> AsyncIterator[ServerSentEvent]:
         if await asyncio.to_thread(_size, self.path) < self.position:  # emptied for a retried attempt

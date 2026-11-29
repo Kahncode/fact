@@ -4,7 +4,10 @@ import json
 from http import HTTPStatus
 from typing import Any
 
-from fact.api.events import ChangeEvent, ChangeType
+from fact.api.events import ChangeEvent, ChangeType, Forwarder, session_class
+from fact.core.db import session_factory
+from fact.core.enums import RunStatus
+from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sse_stream import SseStream, open_stream
@@ -61,6 +64,19 @@ async def test_each_change_is_one_event(app: FastAPI, client: AsyncClient) -> No
         notification = (await client.post("/api/v1/notifications", json=body)).json()
         seen = _of(await _until_mark(app, stream), "notification")
         assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact"}]
+
+
+async def test_a_write_from_another_process_is_forwarded_to_the_stream(app: FastAPI, client: AsyncClient) -> None:
+    run, _ = await _run_and_step(client)
+    async with open_stream(app, "/api/v1/stream") as stream:
+        async with Forwarder(client) as forwarder:  # what the task sync pass builds its sessions on
+            sessions = session_factory(app.state.engine, session_class(forwarder))
+            async with sessions() as session:
+                row = await session.get(Run, run["id"])
+                assert row is not None
+                row.status = RunStatus.RUNNING
+                await session.commit()
+        assert _of(await _until_mark(app, stream), "run") == [{"type": "run", "id": run["id"], "project": "fact"}]
 
 
 async def test_output_replays_from_offset_follows_appends_and_ends_with_the_step(

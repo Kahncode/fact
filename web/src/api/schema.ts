@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stream/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Changes
+         * @description Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them.
+         */
+        post: operations["publish_changes_api_v1_stream_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{key}/hydrate": {
         parameters: {
             query?: never;
@@ -774,6 +794,22 @@ export interface components {
             /** Worker Version */
             worker_version: string | null;
         };
+        /**
+         * ChangeEvent
+         * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
+         */
+        ChangeEvent: {
+            /** Id */
+            id: string;
+            /** Project */
+            project: string | null;
+            type: components["schemas"]["ChangeType"];
+        };
+        /**
+         * ChangeType
+         * @enum {string}
+         */
+        ChangeType: "run" | "step" | "notification" | "project";
         /**
          * CurrentStage
          * @description Where an active run is: the stage of its latest step not finished, else of its latest step.
@@ -3122,6 +3158,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    publish_changes_api_v1_stream_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEvent"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

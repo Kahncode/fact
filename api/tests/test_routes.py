@@ -12,6 +12,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
+    ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
         "test_stream.test_output_replays_from_offset_follows_appends_and_ends_with_the_step",
         "test_stream.test_output_of_an_unknown_step_is_404",

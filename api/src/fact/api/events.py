@@ -7,6 +7,9 @@ inserts, changes or deletes, and publishes one `ChangeEvent` for each once it co
 data. Bulk `UPDATE`s bypass the ORM's tracking, so their callers name the rows with `changed`. Artifact appends wake
 the output streams watching their key (`touch`).
 
+Writers in another process (the task sync pass, `python -m fact.api.sync`) build their sessions on a `Forwarder`
+instead, which posts what they commit to `POST /api/v1/stream/events` so the API's broker publishes it.
+
 Nothing here is durable: a client that reconnects refetches what it shows, so a lost hint costs nothing.
 """
 
@@ -15,8 +18,9 @@ import weakref
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from enum import StrEnum
-from typing import Any
+from typing import Any, Protocol, Self
 
+import httpx
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Project, Run, Step
 from pydantic import BaseModel
@@ -25,6 +29,8 @@ from sqlalchemy.orm import Session
 
 log = get_logger(__name__)
 
+FORWARD_PATH = "/api/v1/stream/events"
+FORWARD_TIMEOUT_S = 5.0
 QUEUE_MAX = 1000  # a subscriber this far behind is dropped; its client reconnects and refetches
 PENDING = "fact.events.pending"  # `Session.info` key: (type, id) -> project id, published at commit
 
@@ -102,6 +108,55 @@ class Broker:
                     self._watches.pop(name, None)
 
 
+class Publisher(Protocol):
+    def publish(self, change: ChangeEvent) -> None: ...
+
+
+class Forwarder:
+    """
+    Publishes from another process: posts each committed change to the API's broker (`POST /stream/events`).
+
+    Changes are sent in the background as they commit, a batch per request; a failed post is logged and dropped,
+    since a hint is only a hint (an API that is down has no open pages to tell).
+    """
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self.client = client
+        self._queue: asyncio.Queue[ChangeEvent | None] = asyncio.Queue()  # None: the writer is done
+        self._task: asyncio.Task[None] | None = None
+
+    def publish(self, change: ChangeEvent) -> None:
+        self._queue.put_nowait(change)  # called at commit, on the event loop's thread (SQLAlchemy's greenlet)
+
+    async def __aenter__(self) -> Self:
+        """Start sending in the background."""
+        self._task = asyncio.create_task(self._send())
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        """Send what is left, then stop."""
+        self._queue.put_nowait(None)
+        if self._task is not None:
+            await self._task
+
+    async def _send(self) -> None:
+        done = False
+        while not done:
+            batch = [await self._queue.get()]  # wait for one, then send it with whatever came meanwhile
+            while not self._queue.empty():
+                batch.append(self._queue.get_nowait())
+            done = None in batch
+            if changes := [c for c in batch if c is not None]:
+                await self._post(changes)
+
+    async def _post(self, changes: list[ChangeEvent]) -> None:
+        body = [c.model_dump(mode="json") for c in changes]
+        try:
+            (await self.client.post(FORWARD_PATH, json=body, timeout=FORWARD_TIMEOUT_S)).raise_for_status()
+        except httpx.HTTPError as exc:
+            log.warning("stream_forward_failed", changes=len(changes), error=str(exc))
+
+
 def changed(session: Any, kind: ChangeType, ids: Iterable[str | int], project_id: int | None) -> None:  # noqa: ANN401
     """Record rows a bulk statement changed, to publish once the session commits (a no-op outside the API)."""
     pending = session.info.setdefault(PENDING, {})
@@ -149,8 +204,8 @@ def _project_names(session: Session, pending: dict[tuple[ChangeType, str], int |
         return dict(session.execute(select(Project.id, Project.name).where(Project.id.in_(ids))).all())
 
 
-def session_class(broker: Broker) -> type[Session]:
-    """Make a `Session` subclass for one app whose commits publish to `broker`; other sessions are untouched."""
+def session_class(broker: Publisher) -> type[Session]:
+    """Make a `Session` subclass whose commits publish to `broker` (the app's, or a `Forwarder`); others are untouched."""
     cls = type("BrokerSession", (Session,), {})
     names: dict[int, str] = {}
 

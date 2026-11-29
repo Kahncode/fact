@@ -4,7 +4,7 @@ The FastAPI app (`python -m fact.api`, `fact.api.app.create_app`): it migrates t
 
 ## Server push
 
-`GET /api/v1/stream` (change hints) and `GET /api/v1/steps/{id}/output/{log|transcript}/stream` (a step's output as it is appended) are SSE streams (`sse-starlette`). Hints come from `fact.api.events`: the app's sessions publish each changed run, step, notification and project to an in-process `Broker` after commit; a bulk `UPDATE` must name its rows with `events.changed`. Tests read a stream event by event with `tests/sse_stream.py` (httpx's ASGI transport buffers whole responses).
+`GET /api/v1/stream` (change hints) and `GET /api/v1/steps/{id}/output/{log|transcript}/stream` (a step's output as it is appended) are SSE streams (`sse-starlette`). Hints come from `fact.api.events`: the app's sessions publish each changed run, step, notification and project to an in-process `Broker` after commit; a bulk `UPDATE` must name its rows with `events.changed`. The task sync process publishes through an `events.Forwarder`, which posts its commits' changes to `POST /api/v1/stream/events`. Tests read a stream event by event with `tests/sse_stream.py` (httpx's ASGI transport buffers whole responses).
 
 ## Scheduler: `start_next`
 

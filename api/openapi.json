@@ -76,6 +76,46 @@
         "title": "BuildInsight",
         "type": "object"
       },
+      "ChangeEvent": {
+        "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChangeType"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "project"
+        ],
+        "title": "ChangeEvent",
+        "type": "object"
+      },
+      "ChangeType": {
+        "enum": [
+          "run",
+          "step",
+          "notification",
+          "project"
+        ],
+        "title": "ChangeType",
+        "type": "string"
+      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -5580,6 +5620,42 @@
           }
         },
         "summary": "Change Stream"
+      }
+    },
+    "/api/v1/stream/events": {
+      "post": {
+        "description": "Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them.",
+        "operationId": "publish_changes_api_v1_stream_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ChangeEvent"
+                },
+                "title": "Changes",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Changes"
       }
     },
     "/api/v1/tasks/{key}/hydrate": {
