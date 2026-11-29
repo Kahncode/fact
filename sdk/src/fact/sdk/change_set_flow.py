@@ -11,6 +11,9 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   asking for a new approval, up to `max_approved_syncs` base merges, then the run ends `needs_human`; fact comments
   what it pushed after the approval. A head fact did not push (someone else took the branch over) ends the run
   `needs_human` before fact acts on an approval or a review.
+- **Merge all, review after**: with `on_green="merge_all"`, a change set classify routed `human_review` is merged as an
+  auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
+  the reasons, so they review it after the fact.
 - **Merge or wait**: with `on_green="merge"`, a change set classified `auto_merge` in a project whose `auto_merge` is
   on is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
@@ -68,7 +71,7 @@ class ChangeSetFlow:
         prs = await self.push()
         await run.tasks.report("prs_opened", prs=prs)
         await self.ci_loop(prs)
-        if self.step.on_green == "merge":
+        if self.step.on_green != "wait":
             await self.merge_or_review(await run.classifier.classify(run.prs, self.review))
         else:
             await self.until_closed(list(run.prs), reasons=())
@@ -153,11 +156,16 @@ class ChangeSetFlow:
         classifies again if that moved a PR's head; any other refusal goes to a person.
         """
         run, syncs, prs = self.run, 0, list(self.run.prs)
+        after: list[str] | None = None  # `merge_all`: why classify asked for a review, told once the PRs merged
+        if classification.route == "human_review" and self.step.on_green == "merge_all":
+            after, classification = classification.reasons, classification.model_copy(update={"route": "auto_merge"})
         if classification.route == "auto_merge" and not run.input.auto_merge:
             classification = await run.classifier.route_to_review(prs, classification, AUTO_MERGE_OFF)
         while classification.route == "auto_merge":
             merged = await self.step.merge_slot(self.step, run, prs)
             if merged == "merged":
+                if after is not None:
+                    await run.reviews.ask_review_after_merge(run.prs, after)
                 return
             if merged != "out_of_date" or syncs == self.step.max_base_syncs:
                 reason = MERGE_REFUSED if merged == "refused" else f"still out of date after {syncs} base merges"

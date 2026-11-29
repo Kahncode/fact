@@ -11,7 +11,8 @@ so a new run on a PR an earlier run opened does not answer that run's reviews ag
 waits between rounds (`POLL_RETRY`), so no activity is held for the wait.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied; `request_review` asks the reviewer to look again;
-`note_pushed_after_approval` says on a PR fact merged what it pushed after the approval.
+`note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
+mentions the repository owner on a PR `merge_all` merged although classify asked for a review.
 
 `ReviewWaitSteps` uses the run's `input`, `next_attempt`, `prs`, `pushed_at`, `conversations.converse`, `activity`,
 `pull_requests.record_change_set`, and `human` (its notes, notifications and gate recording helpers).
@@ -178,17 +179,26 @@ class ReviewWaitSteps(Component):
             f"after that approval without asking for a new one (a merge of the base branch, conflicts it resolved, CI "
             f"fixes): [what changed since the approval]({compare})."
         )
-        spec = PostCommentInput(
-            run_id=self.run.input.run_id,
-            repo=merged.repo,
-            number=merged.number,
-            body=body,
-            key=f"pushed_after_approval:{event.review_id}",
-        )
+        await self.post_comment(merged, body, f"pushed_after_approval:{event.review_id}")
+
+    async def ask_review_after_merge(self, prs: Sequence[PRRef], reasons: Sequence[str]) -> None:
+        """Mention each merged PR's repository owner with why classify asked for a review, to review it now."""
+        lines = "\n".join(f"- {reason}" for reason in reasons) or "- (no reason given)"
+        for pr in prs:
+            owner = pr.repo.split("/")[0]
+            body = (
+                f"@{owner} fact merged this without a review, but classify asked for one. Please review it after the "
+                f"fact:\n\n{lines}"
+            )
+            await self.post_comment(pr, body, "review_after_merge")
+
+    async def post_comment(self, pr: PRRef, body: str, key: str) -> None:
+        """Comment on the PR once per `key`, best effort: a failure is logged and the run goes on."""
+        spec = PostCommentInput(run_id=self.run.input.run_id, repo=pr.repo, number=pr.number, body=body, key=key)
         try:
             await self.run.activity(POST_COMMENT, spec, bool)
         except ActivityError as exc:
-            workflow.logger.warning("post_comment failed for %s: %s", merged.url, exc.cause or exc)
+            workflow.logger.warning("post_comment failed for %s: %s", pr.url, exc.cause or exc)
 
     async def notify_merge_refused(self, event: ReviewEvent) -> None:
         """Tell a person an approved PR did not merge (branch protection, say): the run waits for them, once per review."""

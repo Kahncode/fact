@@ -27,7 +27,9 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
 - `merge` (`merge_directly`): merge the PRs, each only at the head CI passed on (the head-SHA guard).
 
 `on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` in a project whose
-`auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. A review asking for
+`auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. `on_green="merge_all"` classifies too but merges
+any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
+owner with the reasons, to review after the merge. A review asking for
 changes that its `review_reply` session decides to `implement` runs the workflow's `rework(context)` (the chain from
 `rework`, the stage the manifest loops back to), then pushes and loops CI again. An approval holds through fact's own pushes:
 an approved PR is synced with its base (at most `max_approved_syncs` times) and fixed for CI without a new approval.
@@ -63,7 +65,9 @@ with workflow.unsafe.imports_passed_through():
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
-OnGreen = Literal["merge", "wait"]
+# what to do once CI is green: `merge` an `auto_merge` change set (else wait for review), `merge_all` (every one,
+# telling the repository owner on the PR when classify asked for a review), or `wait` for review
+OnGreen = Literal["merge", "merge_all", "wait"]
 DescribeFn = Callable[["ChangeSet", "Run"], Awaitable[PRDescription]]
 DescribeSlot = DescribeFn | Script[Any, Any]  # a `Script` runs with the change set's facts as its input
 OpenSlot = Callable[["ChangeSet", "Run", PRDescription], Awaitable[list[PRRef]]]
@@ -176,7 +180,7 @@ class ChangeSet(Step):
         ]
         if own_fix and fix is not None:
             entries.append(ManifestStage(fix.id, fix.label, agent, OPEN_PR_STAGE))
-        if self.on_green == "merge":
+        if self.on_green != "wait":
             entries += [
                 ManifestStage(CLASSIFY_STAGE, "Classify", agent),
                 ManifestStage(LABEL_STAGE, "Label PRs", github),

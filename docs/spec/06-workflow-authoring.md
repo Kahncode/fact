@@ -76,7 +76,7 @@ class Standard(Workflow):
 ```
 
 **Step types.** A step type comes from the factory's step library (`Agent`, `Checks`, `ChangeSet`, gates, notifications) or is one of the project's own (`Script`). Composite library steps (`Checks`, `ChangeSet`) carry the framework's opinions, such as merging the base only when GitHub says the PR cannot merge. They are built from named slots, and the project can replace any slot with a step type of its own:
-- `ChangeSet`: `describe` (PR title and body), `open`, `ci_fix`, `merge`.
+- `ChangeSet`: `describe` (PR title and body), `open`, `ci_fix`, `merge`. Its `on_green` says what happens once CI is green: `merge` (classify, merge an `auto_merge` change set, wait for review otherwise), `merge_all` (classify, merge every change set, and mention the repository owner on a PR classify sent to review, to review it after the merge) or `wait` (wait for review, no classify).
 - `Checks`: `run`, `fix`, `on_exhausted`.
 
 Built: `Checks`, `ChangeSet` (`fact.sdk.change_set_step`) and `Script` (`fact.sdk.script`). The slots are callables of the same shape as their defaults; `ChangeSet`'s `describe` also takes a `Script`, whose input is the run's `ChangeSetFacts` and whose result is the `PRDescription`. `ChangeSet`'s default `describe` fills the project's `.fact/templates/pr_body.md` (or the default template) from the run's data and its agents' answers; the framework adds the `## Review` section once classified and its footer, whatever the body. A review whose `review_reply` decides `implement` calls the workflow's `rework(context)`, which reruns the project's chain.
