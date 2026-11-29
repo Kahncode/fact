@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { RunPage } from "@/routes/run";
 import { renderWithRouter } from "@/test/render";
+import { serveOutput } from "@/test/output";
 import { http, server } from "@/test/server";
 
 function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
@@ -107,6 +108,8 @@ function serve(queued: string[] = []) {
       response(200).json({ stage: "implement", attempt: 2, instructions: [...queued] }),
     ),
     http.get("/api/v1/runs", ({ response }) => response(200).json([])),
+    serveOutput("transcript", []).handler,
+    serveOutput("log", []).handler,
     http.post("/api/v1/runs/{run_id}/stop", async ({ request, response }) => {
       posts.push({ path: "stop", body: await request.json() });
       return response(202).json({ run_id: "r1", human_touches: 1, hold_error: "" });
@@ -168,18 +171,22 @@ test("a bar opens the side panel with a tab per attempt of its stage", async () 
   );
 
   const panel = screen.getByRole("complementary", { name: "Step Implement" });
-  const tabs = within(panel).getAllByRole("tab");
+  const attempts = within(panel).getByRole("tablist", { name: "Attempts" });
+  const tabs = within(attempts).getAllByRole("tab");
   expect(tabs.map((tab) => tab.textContent)).toEqual(["Attempt 1", "Attempt 2"]);
   expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-  expect(within(panel).getByRole("tabpanel")).toHaveTextContent("claude-code · sonnet");
+  expect(within(panel).getByRole("tabpanel", { name: "Attempt 1" })).toHaveTextContent(
+    "claude-code · sonnet",
+  );
 
   fireEvent.click(within(panel).getByRole("tab", { name: "Attempt 2" }));
   expect(within(panel).getByRole("tab", { name: "Attempt 2" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  expect(within(panel).getByRole("tabpanel")).toHaveTextContent("claude-code · opus");
-  expect(within(panel).getByRole("tabpanel")).toHaveTextContent("running");
+  const second = within(panel).getByRole("tabpanel", { name: "Attempt 2" });
+  expect(second).toHaveTextContent("claude-code · opus");
+  expect(second).toHaveTextContent("running");
 });
 
 test("a graph node opens the side panel at its stage's latest attempt", async () => {

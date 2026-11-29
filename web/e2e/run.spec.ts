@@ -23,15 +23,16 @@ test("a run with a loop shows every attempt on the timeline and opens its panel"
 
   await expect(page).toHaveURL(/[?&]step=/);
   const panel = page.getByRole("complementary", { name: "Step Checks" });
-  await expect(panel.getByRole("tab")).toHaveText(["Attempt 1", "Attempt 2"]);
+  const attempts = panel.getByRole("tablist", { name: "Attempts" });
+  await expect(attempts.getByRole("tab")).toHaveText(["Attempt 1", "Attempt 2"]);
   await expect(panel.getByRole("tab", { name: "Attempt 1" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(panel.getByRole("tabpanel")).toContainText("Checks failed");
+  await expect(panel.getByRole("tabpanel", { name: "Attempt 1" })).toContainText("Checks failed");
 
   await panel.getByRole("tab", { name: "Attempt 2" }).click();
-  await expect(panel.getByRole("tabpanel")).toContainText("Passed");
+  await expect(panel.getByRole("tabpanel", { name: "Attempt 2" })).toContainText("Passed");
 
   await page.reload(); // the open attempt is in the URL
   await expect(page.getByRole("complementary", { name: "Step Checks" })).toBeVisible();
