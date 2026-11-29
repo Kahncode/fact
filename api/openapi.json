@@ -77,7 +77,7 @@
         "type": "object"
       },
       "ChangeEvent": {
-        "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.",
+        "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.\n\n`run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.",
         "properties": {
           "id": {
             "title": "Id",
@@ -93,6 +93,17 @@
               }
             ],
             "title": "Project"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
           },
           "type": {
             "$ref": "#/components/schemas/ChangeType"
@@ -1357,6 +1368,42 @@
         "title": "PlannedTask",
         "type": "object"
       },
+      "PoolLoad": {
+        "description": "A runner pool of the factory settings: its cap and the active runs of every project on it.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_concurrent_runs": {
+            "title": "Max Concurrent Runs",
+            "type": "integer"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pool",
+          "kind",
+          "max_concurrent_runs",
+          "active"
+        ],
+        "title": "PoolLoad",
+        "type": "object"
+      },
       "ProjectCreate": {
         "properties": {
           "home": {
@@ -1433,6 +1480,16 @@
             "default": false,
             "title": "Paused",
             "type": "boolean"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolLoad"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "repositories": {
             "items": {
@@ -1584,9 +1641,9 @@
             "title": "Active",
             "type": "integer"
           },
-          "max_concurrent_runs": {
-            "title": "Max Concurrent Runs",
-            "type": "integer"
+          "pool": {
+            "title": "Pool",
+            "type": "string"
           },
           "project": {
             "title": "Project",
@@ -1595,8 +1652,8 @@
         },
         "required": [
           "project",
-          "active",
-          "max_concurrent_runs"
+          "pool",
+          "active"
         ],
         "title": "ProjectLoad",
         "type": "object"
@@ -3103,6 +3160,13 @@
       },
       "SchedulerPreview": {
         "properties": {
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolLoad"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
           "projects": {
             "items": {
               "$ref": "#/components/schemas/ProjectLoad"
@@ -3284,6 +3348,30 @@
           "can_start"
         ],
         "title": "SearchTask",
+        "type": "object"
+      },
+      "SignInCodeOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "path",
+          "expires_at"
+        ],
+        "title": "SignInCodeOut",
         "type": "object"
       },
       "Skipped": {
@@ -5137,6 +5225,24 @@
           }
         },
         "summary": "Put Artifact"
+      }
+    },
+    "/api/v1/auth/local/codes": {
+      "post": {
+        "operationId": "create_sign_in_code_api_v1_auth_local_codes_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Sign In Code"
       }
     },
     "/api/v1/github/repositories": {
@@ -7501,11 +7607,44 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "Change hints, one `message` event per changed row: data `{\"type\": \"run|step|notification|project\", \"id\", \"project\"}`.\n\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.",
+        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.",
         "operationId": "change_stream_api_v1_stream_get",
+        "parameters": [
+          {
+            "description": "What the page shows, one or more: `project:<name>`, `run:<id>`, `home` or `notifications`.",
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the page shows, one or more: `project:<name>`, `run:<id>`, `home` or `notifications`.",
+              "title": "Topic"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Change Stream"

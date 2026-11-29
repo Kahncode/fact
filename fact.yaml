@@ -1,6 +1,6 @@
-# The `fact dev` config: factory settings (this machine, its processes, scheduler policy, agent accounts). How a
-# project's tasks run (routing, step limits, its runner pool and how many runs it takes at once) is project config, in
-# its home repository's .fact/project.yaml; fact's own is .fact/project.yaml here.
+# The `fact dev` config: factory settings (this machine, its processes, scheduler policy, runner pools, agent accounts).
+# How a project's tasks run (routing, step limits, the pool it names) is project config, in its home repository's
+# .fact/project.yaml; fact's own is .fact/project.yaml here.
 # Override chain, lowest to highest: code defaults, this file, fact.<env>.yaml, .env, FACT_* environment variables
 # (nesting with "__", e.g. FACT_CONCURRENCY__MAX_FAILED_RUNS). env comes from FACT_ENV (local, test, dev, prod); default
 # local. FACT_CONFIG points at another fact.yaml.
@@ -13,7 +13,7 @@ api:
   host: 127.0.0.1
   port: 8000
 # Nothing ticks: start_next starts ready tasks from the task mirror when a run ends, a task changes or a sync pass
-# ends. In dev (env local, test, dev) `fact.cli.ops scheduler on|off` switches it, across API restarts.
+# ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
   max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; Run now resets
 # The scheduler starts no run while a Claude usage window is inside its reserve (the share left to you). The gate
@@ -31,6 +31,19 @@ task_sync:
   dev_max_seconds: 60
   rate_floor: 500
   relations_max_age_seconds: 600
+# Runner pools: where runs execute, and how many runs of the projects naming the pool (`runner_pool: <name>` in
+# .fact/project.yaml) go at once (queued, running or waiting for CI or review): the only concurrency cap, shared by
+# those projects. A pool's runners poll the queue `runner-<name>`. A project naming no pool runs on `local`.
+pools:
+  - name: local # on this machine, in a plain clone
+    kind: local
+    max_concurrent_runs: 2
+  - name: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
+    kind: docker
+    max_concurrent_runs: 3
+    memory: 8g
+    cpus: 4
+    pids: 4096
 worker:
   keep_awake: true # Windows: no sleep while a run is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project

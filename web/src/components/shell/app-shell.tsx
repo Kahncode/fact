@@ -4,15 +4,15 @@ import { Header } from "@/components/shell/header";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
-import { useLiveUpdates } from "@/lib/live-updates";
+import { usePageLiveUpdates } from "@/lib/live-updates";
 
 /**
  * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs), then the
  * page, under the banner of a paused project. Live updates, desktop
- * notifications and the shortcuts that work on every page are wired once.
+ * notifications and the shortcuts that work on every page are wired once; the stream follows the page's topics.
  */
 export function AppShell() {
-  useLiveUpdates();
+  usePageLiveUpdates();
   useDesktopNotifications();
   const { project } = useParams({ strict: false });
   return (

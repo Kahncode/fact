@@ -58,9 +58,8 @@ The milestones live here, and only here. v0 is done when the factory has shipped
 - M4 UI: the web app covers everything a person does.
 - M5 Cloud (planned 27 Nov 2026, `docs/spec/19-cloud.md`): API, UI, control worker, database, Temporal and artifact store hosted; the runner worker stays on your PC. Every route authenticated. Local `fact dev` keeps working unchanged. Stretch, not required: CI deploys `main`, and upgrades that wait for or drain active runs.
 - M5.2: Multi tenancy, organizations, projects, teams, etc.
-- M5.3 Run queue (planned 27 Nov 2026, `docs/spec/10-observability.md`, Run queue): concurrency counts compute; a run releases its slot before every wait and queues a `resume` when it ends; one dispatcher grants slots in priority order under each runner pool's `max_concurrent_runs` (the only cap, configured with the project's pool). Built after M5.
+- M5.3 Run queue (planned 27 Nov 2026, `docs/spec/10-observability.md`, Run queue): concurrency counts compute; a run releases its slot and tears its workspace down before every long wait (not CI), and asks for a slot again when it ends; `start_next` grants those first under each runner pool's `max_concurrent_runs`. Epic #118.
   - Later: a limit on waiting runs, so open PRs and gates do not outgrow the people reviewing them.
-  - Later: the `workspace.keep_while_waiting` teardown timer (the setting exists from M5.3, default `forever`).
 - M6: Planner: the planning phase as a workflow, and the MCP server for planning from Claude. Until then, Claude Code in this repository is the planner. Also how do ideas in the backlog become planned and how does the planner work with the humans to get that done?
 - M7: Using some sort of serverless compute for runners. Docker runner, even for local development, ideally.
 - M8: Landing page, self-updatding. Brand book & voice. Taking its own screenshots and animations. Stretch: generated logos on a schedule (#72). 
@@ -168,3 +167,17 @@ A worker started from inside a Claude Code session (a person or an agent running
 ## GitHub events without webhooks for local dev (`gh event listen`)
 
 `gh` (seen 28 Nov 2026) offers `gh event listen --resource <PR url> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1`: it waits for the next event on a resource and prints it as one JSON line, with no public endpoint. Event subscriptions are in preview and may not be enabled for every account. If it fits, local `fact dev` could wake waiting runs (reviews, PR state, maybe CI and issue events) and the task mirror on events instead of polling, the same way webhooks do once hosted (#114). To find out before relying on it: which resources and event types exist (issues, labels, sub-issues, comments, check suites), whether it works with a GitHub App installation token or only a user login, whether there is an API behind it rather than the CLI, and what it costs in rate limit. Events carry no details, so fact would still read GitHub after each one.
+
+## Organizations: config repository and harness accounts (M5.2)
+
+Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, Harness accounts):
+- An organization's pools, harness accounts and defaults as files in its config repository (the project's home when there is one project in one repository), loaded and versioned like `.fact/`; pools leave the factory settings.
+- The harness account store: credentials encrypted in the factory database, set on the organization's Settings page, handed to a runner only for its own active runs; usage windows and budgets per account; a step names an account or takes the default.
+
+## Fact's own runs on the docker pool (after 0.6 is on `main`)
+
+Fact's own `.fact/project.yaml` leaves `runner_pool` unset (the `local` pool: a plain clone, cap 2) since #232, because fact `main`'s check (0.5) still reads `runner_pool` as a mapping and refuses a pool name. Before that its runs were on the hardened docker sandbox (cap 3). Once fact 0.6 is on `main`, set `runner_pool: docker` and `default_sandbox: python` there (`.fact/sandboxes/python/Dockerfile`), check that the `docker` pool in fact's `fact.yaml` has the old limits, and drop the comment that explains the wait.
+
+## `fact runner` as an OS service
+
+`fact runner` runs in the foreground (M5). Later, for machines you enroll: install it as a Windows service, launchd agent or systemd unit that starts at login and restarts on a crash. Only useful on personal machines; cloud pools spawn their own runners.

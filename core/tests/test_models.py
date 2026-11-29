@@ -1,30 +1,22 @@
 from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from fact.core.db import Base, create_engine, database_url, session_factory
+from fact.core.db import Base, create_engine, session_factory
 from fact.core.enums import RunStatus, StepKind, StepOutcome, StepStatus
 from fact.core.migrate import upgrade
 from fact.core.models import Project, Run, Step
-from fact.core.settings import Settings
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, Numeric, String, Text, TypeDecorator
-from sqlalchemy import create_engine as create_sync_engine
+from sqlalchemy import JSON, URL, Boolean, Connection, DateTime, Float, Integer, Numeric, String, Text, TypeDecorator
 from sqlalchemy.exc import IntegrityError
 
 UUID_HEX_LENGTH = 32
 
 
-def _url(tmp_path: Path) -> str:
-    return database_url(Settings(data_dir=tmp_path))
-
-
 @pytest.fixture
-def url(tmp_path: Path) -> str:
+def url(db_url: URL) -> URL:
     """URL of a freshly migrated DB (migrated synchronously: Alembic starts its own event loop)."""
-    db_url = _url(tmp_path)
     upgrade(db_url)
     return db_url
 
@@ -33,7 +25,7 @@ def _run(project_id: int, n: int = 1) -> Run:
     return Run(workflow_id=f"run-FACT-1-{n}", project_id=project_id, task_key="FACT-1", workflow_type="implement_issue")
 
 
-async def test_insert_project_run_steps(url: str) -> None:
+async def test_insert_project_run_steps(url: URL) -> None:
     engine = create_engine(url)
     try:
         async with session_factory(engine)() as session:
@@ -62,7 +54,7 @@ async def test_insert_project_run_steps(url: str) -> None:
         await engine.dispose()
 
 
-async def test_step_attempt_is_unique_per_run_and_stage(url: str) -> None:
+async def test_step_attempt_is_unique_per_run_and_stage(url: URL) -> None:
     engine = create_engine(url)
     try:
         async with session_factory(engine)() as session:
@@ -81,7 +73,7 @@ async def test_step_attempt_is_unique_per_run_and_stage(url: str) -> None:
         await engine.dispose()
 
 
-async def test_workflow_id_and_project_name_are_unique(url: str) -> None:
+async def test_workflow_id_and_project_name_are_unique(url: URL) -> None:
     engine = create_engine(url)
     try:
         async with session_factory(engine)() as session:
@@ -99,16 +91,17 @@ async def test_workflow_id_and_project_name_are_unique(url: str) -> None:
         await engine.dispose()
 
 
-def test_migrations_match_models(tmp_path: Path) -> None:
-    url = _url(tmp_path)
-    upgrade(url)
-    engine = create_sync_engine(url.replace("sqlite+aiosqlite", "sqlite"))
+async def test_migrations_from_empty_match_models(url: URL) -> None:
+    def compare(connection: Connection) -> list[object]:
+        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        return compare_metadata(context, Base.metadata)
+
+    engine = create_engine(url)
     try:
-        with engine.connect() as connection:
-            context = MigrationContext.configure(connection, opts={"compare_type": True})
-            assert compare_metadata(context, Base.metadata) == []
+        async with engine.connect() as connection:
+            assert await connection.run_sync(compare) == []
     finally:
-        engine.dispose()
+        await engine.dispose()
 
 
 def test_only_portable_column_types() -> None:
@@ -119,7 +112,7 @@ def test_only_portable_column_types() -> None:
             assert type(kind) in allowed, (table.name, column.name, column.type)
 
 
-async def test_foreign_keys_are_enforced(url: str) -> None:
+async def test_foreign_keys_are_enforced(url: URL) -> None:
     engine = create_engine(url)
     try:
         async with session_factory(engine)() as session:

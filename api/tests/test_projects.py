@@ -10,6 +10,7 @@ import pytest
 from fact.api.app import create_app
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
+from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
@@ -80,7 +81,14 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
     assert created.status_code == HTTPStatus.CREATED, created.text
     assert [r["full_name"] for r in created.json()["repositories"]] == [HOME]
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
-    assert detail["settings"]["runner_pool"]["max_concurrent_runs"] == 1  # read from .fact/project.yaml
+    assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
+    assert detail["pool"] == {
+        "pool": "local",
+        "kind": "local",
+        "max_concurrent_runs": 2,
+        "active": 0,
+        "projects": [PROJECT],
+    }
     assert detail["settings"]["task_source"] == {"kind": "files", "path": "tasks", "repo": None}
     temporal = FailingClient()
     app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
@@ -96,12 +104,13 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     assert (
         await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
     ).status_code == HTTPStatus.CREATED
-    github.files[HOME] = PROJECT_YAML.replace("max_concurrent_runs: 1", "max_concurrent_runs: 3")
+    github.files[HOME] = PROJECT_YAML.replace("runner_pool: local", "runner_pool: gpu")
 
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
 
     assert detail["path"] is None
-    assert detail["settings"]["runner_pool"]["max_concurrent_runs"] == 3  # noqa: PLR2004 - as on GitHub now
+    assert detail["settings"]["runner_pool"] == "gpu"  # as on GitHub now
+    assert detail["pool"] is None  # the factory settings define no such pool
 
 
 @pytest.mark.parametrize(
@@ -148,7 +157,8 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
                 async with app.state.sessions() as session:
                     rows = (await session.scalars(select(Project))).all()
                 transport = ASGITransport(app=app)
-                async with AsyncClient(transport=transport, base_url="http://test") as client:
+                headers = auth_headers(settings)
+                async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
                     names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
         assert [(r.name, r.home_repo, r.path) for r in rows] == [(PROJECT, HOME, checkout.as_posix())]
         assert names == [PROJECT]

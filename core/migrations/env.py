@@ -5,7 +5,7 @@ from logging.config import fileConfig
 
 from alembic import context
 from fact.core import models  # noqa: F401  (registers tables on Base.metadata)
-from fact.core.db import Base, database_url, ensure_db_dir
+from fact.core.db import Base, database_url, ensure_db_dir, render
 from fact.core.settings import get_settings
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -16,7 +16,7 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", database_url(get_settings()).replace("%", "%%"))
+    config.set_main_option("sqlalchemy.url", render(database_url(get_settings())).replace("%", "%%"))
 
 target_metadata = Base.metadata
 

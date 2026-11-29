@@ -10,7 +10,7 @@ const SETTINGS = {
   task_source: { kind: "github", path: "tasks", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
   defaults: { harness: "claude-code", model: "sonnet" },
-  runner_pool: { kind: "docker", max_concurrent_runs: 3 },
+  runner_pool: "docker",
   require_plan_approval: false,
   auto_merge: true,
   merge_method: "rebase",
@@ -36,6 +36,13 @@ function project(paused: boolean): Schemas["ProjectDetail"] {
     settings: SETTINGS,
     settings_error: null,
     settings_lines: { repositories: { start: 3, end: 5 }, task_source: { start: 6, end: 8 } },
+    pool: {
+      pool: "docker",
+      kind: "docker",
+      max_concurrent_runs: 3,
+      active: 2,
+      projects: ["acme", "beta"],
+    },
   };
 }
 
@@ -116,4 +123,15 @@ test("the header edits the project file on GitHub; each pencil shows its section
   );
   const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
+});
+
+test("the runner pool shows by name with its cap and the load of every project on it", async () => {
+  serve({ paused: false, calls: [] });
+  renderWithQuery(<SettingsPage project="acme" />);
+
+  const pool = await screen.findByRole("region", { name: "Runner pool" });
+  expect(within(pool).getByLabelText("Pool")).toHaveTextContent("docker");
+  expect(within(pool).getByLabelText("Active runs")).toHaveTextContent(
+    "2 of 3 · shared by acme, beta",
+  );
 });

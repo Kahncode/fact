@@ -63,11 +63,13 @@ Dockerfiles and `railway.toml` live in the repository. The first deploy is by ha
 
 **The control worker does no compute.** It runs workflow tasks and light I/O: the GitHub API (PRs, labels, comments, merges), the factory API and database, notifications. Everything that touches a workspace runs on a runner: preparing and tearing down workspaces, git (commit, push, the diff for classify signals), checks, agent sessions (classify included), transcripts. Activities are routed by the queue in their spec: control activities on the control queue, runner activities on `runner-<pool>`.
 
+**Pools and runners (decided 29 Nov 2026).** A runner pool is configuration, not a process: a named entry (kind, `max_concurrent_runs`, sandbox limits) in the factory settings, and in the organization config from M5.2 (`05-domain-model.md`). Pools belong to the factory (later the organization), not to a project: a project names the pool it runs on (`runner_pool: <name>` in `.fact/project.yaml`), and later workflows choose among several. A pool's name is unique in its organization, and each organization has its own Temporal namespace, so `runner-<pool>` is unique wherever it is polled. A runner is one process serving a pool: it runs up to its slots' worth of runs at once, each in its own sandbox (the `docker` pool's container per run), so one machine runs one runner. On a machine you enroll, `fact runner` starts a persistent runner in the foreground (its slots: the pool's cap, or `--slots`); `fact dev` starts one itself, so in development you never type it. Pools that can spawn runners (GitHub runners, Daytona) start an ephemeral one per run. Running `fact runner` as an OS service is backlog work.
+
 **A run sticks to one runner machine.** A `local-worktree` workspace is on one disk, so once `prepare_workspace` lands on a machine, every later runner activity of the run goes to that machine's own queue (`runner-<pool>-<machine id>`) until teardown. A machine that disappears times its activities out and the run ends `needs_human` until workspace recovery exists (`tasks/backlog.md`, Distributed runs).
 
 **How a runner connects.** A runner opens outbound connections only, like a GitHub self-hosted runner, so it works behind NAT on any infrastructure:
 
-- It authenticates to the API with a **runner token** and exchanges it for a short-lived **Temporal JWT** that fact's API issues (fact publishes its JWKS; Temporal's built-in JWT claim mapper and authorizer verify it). The JWT carries `<namespace>:worker`: poll and complete tasks, never start, signal or terminate workflows. The runner refreshes it before it expires.
+- It authenticates to the API with its pool's **pool token** (created on the factory's Settings page, later the organization's; long-lived, shared by the pool's runners, which tell themselves apart by machine id) and exchanges it for a short-lived **Temporal JWT** that fact's API issues (fact publishes its JWKS; Temporal's built-in JWT claim mapper and authorizer verify it). The JWT carries `<namespace>:worker`: poll and complete tasks, never start, signal or terminate workflows. The runner refreshes it before it expires.
 - It long-polls its pool's queues on `temporal.sofact.dev` over TLS. Temporal keeps retries, heartbeats, timeouts and cancellation.
 - Later, with organizations (M5.2), each organization gets its own namespace, so a customer's runner can only ever see its organization's work.
 - A Daytona pool needs none of this: it is a worker the factory hosts (its own service, not the control worker) that drives sandboxes through Daytona's API. Self-hosted connectivity is for machines the factory cannot host.
@@ -78,10 +80,10 @@ The first M5 task is a spike: the Temporal server image with the default JWT cla
 
 - The GitHub App private key lives only in the cloud. A runner asks the API for an installation token narrowed to the run's repositories and `contents: write`, granted only for an active run assigned to its pool. Tokens never travel in a Temporal payload.
 - Artifacts (logs, transcripts) go straight from the runner to storage through presigned upload URLs the API issues for the runner's own runs: no storage credentials on the runner, no bytes through the API. Locally the same calls hit the local artifact store.
-- A pool brings its own harness credentials. In M5 that is the Claude Code login (or `setup-token`) on your PC; other providers' keys come with other harnesses.
+- Harness credentials are harness accounts, organization resources (`05-domain-model.md`): steps choose harness, model and arguments in project config and name an account. The account store (credentials kept encrypted in the factory database and handed to a runner for its own active runs, like the GitHub token) comes with organizations (`tasks/backlog.md`); in M5 the one account is the Claude token (`setup-token`) in the runner's `.env`.
 - Cloud secrets (App key, database URLs, session and token signing keys, Temporal certificates) are Railway service variables until the secret-store design; the runner's are in its `.env`.
 
-**Usage limits belong to the runner.** The runner reads its account's usage windows and reports them to the API on an interval and after every agent step. When a window is inside the reserve, the runner stops polling (it advertises no slots) until the reset and reports "paused until" so the UI can say why. The factory has no usage gate: it only sees a pool's live capacity, and with none, work for that pool waits. A session that hits the limit mid-run keeps the `rate_limited` pause and resume (`10-observability.md`).
+**Usage limits belong to the harness account.** A runner reads the usage windows of the accounts it holds and reports them to the API, keyed by account, on an interval and after every agent step. While an account's window is inside the reserve, the runner takes no new run needing that account (in M5, with one account, it advertises no slots) until the reset and reports "paused until" so the UI can say why. The factory has no usage gate of its own: it only sees a pool's live capacity, and with none, work for that pool waits. A session that hits the limit mid-run keeps the `rate_limited` pause and resume (`10-observability.md`).
 
 **Local dev runs the same split.** `fact dev` starts a control worker and a runner worker as two processes, with SQLite, the local artifact folder and the Temporal dev server, and the local auth provider below. Nothing in the split is exercised only in the cloud.
 
@@ -92,15 +94,17 @@ The deployment is on the public internet and runs code on your machine, so every
 | Class | Who | Credential |
 | --- | --- | --- |
 | `user` | A person signed in to the UI or CLI | Supabase Auth JWT, verified against Supabase's JWKS |
-| `runner` | A runner worker | Runner token: only runner routes, only its own pool's runs. A GitHub runners job has no runner token: it exchanges its GitHub OIDC token for credentials limited to the one run it was dispatched for (`09-runners-and-harnesses.md`) |
+| `runner` | A runner worker | Pool token: only runner routes, only its own pool's runs. A GitHub runners job has no runner token: it exchanges its GitHub OIDC token for credentials limited to the one run it was dispatched for (`09-runners-and-harnesses.md`) |
 | `service` | Internal callers (the control worker, other factory services) | Service token |
 | `webhook` | GitHub | The App's webhook HMAC signature |
 | `public` | Anyone | `/health` only |
 
 - **Accounts are created only on the Supabase dashboard.** Sign-ups are off in Supabase Auth, so the accounts that exist are the allowlist; people sign in with GitHub or an email link. The UI never creates accounts, even after organizations (M5.2), until a sign-up flow is released. In M5 every account is an admin.
-- **Tokens** (runner, service, CLI) are random, stored hashed, scoped and revocable, sent as Bearer tokens. The first is created with a CLI command against the deployed database; later ones from the UI or CLI.
+- **Tokens** (pool and service) are random, stored hashed, scoped and revocable, sent as Bearer tokens. Pool tokens are created and revoked on the Settings page, which you reach by signing in; the service token the control worker uses is a Railway variable. The CLI has no token of its own: its commands operate the local machine (`16-decisions.md`, The UI is the product).
+- **The browser uses a session cookie** (httpOnly, `Secure`, `SameSite=Strict`, with an `Origin` check on writes), so `EventSource` streams authenticate like every other call. Hosted, the UI exchanges its Supabase JWT for it; locally, `fact dev` opens a one-time sign-in URL that sets it.
+- **The change stream is per subscription.** A client of `/stream` names the topics its page shows (a project, a run) and receives only their hints, never every project's; with organizations (M5.2) the API also refuses topics outside the caller's organization.
 - **Tests guard it:** a test enumerates every route of the app and fails on a route with no class, and on any route that answers anything but 401/403 with missing, wrong or wrong-class credentials.
-- **Local dev** runs the same checks against a local provider: `fact dev` generates a token in `data_dir` and gives it to the UI, CLI and workers. Auth is never switched off, and local dev needs no Supabase.
+- **Local dev** runs the same checks against a local provider: `fact dev` generates a token in `data_dir` and gives it to the workers and the UI's sign-in URL. Auth is never switched off, and local dev needs no Supabase.
 - **Admins reach Temporal** through the Temporal UI behind Cloudflare Access, or the `temporal` CLI with an admin JWT. Neither is public.
 
 ## Webhooks
@@ -108,6 +112,6 @@ The deployment is on the public internet and runs code on your machine, so every
 Once hosted, the GitHub App's webhook is on, pointed at the API. Webhooks wake things up; GitHub stays the state:
 
 - A delivery is verified (HMAC) and stored by its `X-GitHub-Delivery` id, so a duplicate does nothing.
-- Issue events (opened, labelled, closed, deleted, transferred, sub-issues, dependencies) hydrate the task mirror and call `start_next`. PR reviews, comments and check-suite completions signal the waiting run to read GitHub now.
+- Issue events (opened, labelled, closed, deleted, transferred, sub-issues, dependencies) hydrate the task mirror and call `start_next`. PR reviews, comments and check-suite completions signal the waiting run to read GitHub now: the waits (`wait_for_ci`, `wait_for_review`, `wait_for_answer`) are control activities on the hosted control worker, so a runner on your PC is never involved until there is work to resume. Each wait races its poll against the signal and polls at once when woken, rather than sitting out its retry backoff.
 - A run's polling stays as a slow fallback, so a lost delivery only delays: `wait_for_ci` every 60 seconds, reviews and answers every 10 minutes, all with `ETag`s. GitHub does not redeliver a failed delivery by itself; for tasks, the hourly sync job recovers it.
 - Local dev keeps today's short polling (a smee.io channel can forward deliveries if wanted).

@@ -1,5 +1,5 @@
 """
-The names and labels fact gives what it makes in Docker, shared by the worker (which makes them) and `fact.cli.ops cleanup`.
+The names and labels fact gives what it makes in Docker, shared by the worker (which makes them) and `fact cleanup`.
 
 A sandbox image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the sandbox folder's file paths and
 contents, and labelled `fact.sandbox=true`. A run's container is `fact-run-<run_id>` and its volume `fact-ws-<run_id>`,

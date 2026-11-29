@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
+from fact.api.pools import forget_configs
+from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -15,6 +17,16 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 from task_repo import copy_checkout, make_checkout
+
+DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
+
+
+@pytest.fixture(autouse=True)
+def _forget_configs() -> Iterator[None]:
+    """Each test reads its projects' configs afresh: none cached by an earlier one."""
+    forget_configs()
+    yield
+    forget_configs()
 
 
 @pytest.fixture(scope="session")
@@ -27,6 +39,13 @@ def checkout_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def checkout(tmp_path: Path, checkout_template: Path) -> Path:
     """Copy the template privately: origin/main holds M1-01 (done), M1-02 (needs M1-01) and M1-03 (needs M1-02)."""
     return copy_checkout(checkout_template, tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _database(migrated_postgres: str | None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With `FACT_TEST_DATABASE_URL` set, every test's factory DB is a fresh Postgres database (root conftest)."""
+    if migrated_postgres is not None:
+        monkeypatch.setenv(DATABASE_VAR, migrated_postgres)
 
 
 @pytest.fixture
@@ -66,7 +85,8 @@ async def app(settings: Settings) -> AsyncIterator[FastAPI]:
 
 
 @pytest.fixture
-async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+async def client(app: FastAPI, settings: Settings) -> AsyncIterator[AsyncClient]:
+    """Call as the workers and the CLI do, with the local provider's token, as the workers and the CLI call (`fact.core.local_auth`)."""
     transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url="http://test") as c:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(settings)) as c:
         yield c

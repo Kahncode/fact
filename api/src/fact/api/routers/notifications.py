@@ -14,6 +14,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
+from fact.api.auth import SERVICE, USER
 from fact.api.deps import get_session
 from fact.api.notification_resolve import notification_created, read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
@@ -88,7 +89,7 @@ async def _addressed(session: AsyncSession, body: NotificationCreate) -> tuple[i
     return project_id, None
 
 
-@router.post("/notifications", status_code=status.HTTP_201_CREATED)
+@router.post("/notifications", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
 async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
@@ -156,7 +157,7 @@ def _filtered(query: Select[Any], scope: NotificationFilter) -> Select[Any]:
     return query
 
 
-@router.get("/notifications")
+@router.get("/notifications", dependencies=[USER])
 async def list_notifications(
     session: Session,
     scope: Filter,
@@ -175,7 +176,7 @@ async def list_notifications(
     return await _out(session, *(await session.scalars(query)).all())
 
 
-@router.get("/notifications/count")
+@router.get("/notifications/count", dependencies=[USER])
 async def count_notifications(session: Session, scope: Filter) -> NotificationCount:
     """How many notifications `GET /notifications` would list with the same filters, over every page: the badge."""
     query = _filtered(select(func.count()).select_from(Notification), scope)
@@ -189,13 +190,13 @@ async def _notification_or_404(session: AsyncSession, notification_id: int) -> N
     return notification
 
 
-@router.get("/notifications/{notification_id}")
+@router.get("/notifications/{notification_id}", dependencies=[USER])
 async def get_notification(notification_id: int, session: Session) -> NotificationOut:
     """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
     return (await _out(session, await _notification_or_404(session, notification_id)))[0]
 
 
-@router.post("/notifications/{notification_id}/read")
+@router.post("/notifications/{notification_id}/read", dependencies=[USER])
 async def mark_read(notification_id: int, session: Session) -> NotificationOut:
     """Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it."""
     notification = await _notification_or_404(session, notification_id)
@@ -207,7 +208,7 @@ async def mark_read(notification_id: int, session: Session) -> NotificationOut:
     return (await _out(session, notification))[0]
 
 
-@router.post("/notifications/{notification_id}/resolve")
+@router.post("/notifications/{notification_id}/resolve", dependencies=[USER])
 async def resolve(notification_id: int, session: Session) -> NotificationOut:
     """Resolve a notification by hand, out of the inbox; resolving it again keeps the first time."""
     notification = await _notification_or_404(session, notification_id)
@@ -217,7 +218,7 @@ async def resolve(notification_id: int, session: Session) -> NotificationOut:
     return (await _out(session, notification))[0]
 
 
-@router.post("/notifications/{notification_id}/unresolve")
+@router.post("/notifications/{notification_id}/unresolve", dependencies=[USER])
 async def unresolve(notification_id: int, session: Session) -> NotificationOut:
     """Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again."""
     notification = await _notification_or_404(session, notification_id)

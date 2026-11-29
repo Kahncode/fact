@@ -1,5 +1,6 @@
 from typing import Annotated, Any
 
+from fact.api.auth import RUNNER, SERVICE, USER
 from fact.api.deps import get_artifacts, get_session
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
@@ -15,7 +16,7 @@ from fact.api.run_schemas import (
     StepOut,
     StepUpdate,
 )
-from fact.api.run_totals import close_running_steps, recompute_totals
+from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.core.artifacts import LocalArtifactStore
 from fact.core.enums import RunStatus, StepStatus
@@ -37,6 +38,13 @@ async def _run_or_404(session: AsyncSession, run_id: str) -> Run:
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
     return run
+
+
+async def _locked_run_or_404(session: AsyncSession, run_id: str) -> Run:
+    """Return the run, its row locked until the transaction ends (`fact.api.run_totals.lock_run`)."""
+    if not await lock_run(session, run_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    return await _run_or_404(session, run_id)
 
 
 async def _step_or_404(session: AsyncSession, step_id: str) -> Step:
@@ -73,7 +81,7 @@ async def _commit_unique(session: AsyncSession, detail: str) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail) from exc
 
 
-@router.post("/runs", status_code=status.HTTP_201_CREATED)
+@router.post("/runs", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
 async def create_run(body: RunCreate, session: Session) -> RunOut:
     project = await session.scalar(select(Project).where(Project.name == body.project))
     if project is None:
@@ -84,7 +92,7 @@ async def create_run(body: RunCreate, session: Session) -> RunOut:
     return RunOut.model_validate(run)
 
 
-@router.patch("/runs/{run_id}")
+@router.patch("/runs/{run_id}", dependencies=[SERVICE])
 async def update_run(
     run_id: str, body: RunUpdate, request: Request, session: Session, background: BackgroundTasks
 ) -> RunOut:
@@ -108,7 +116,7 @@ async def update_run(
     return RunOut.model_validate(run)
 
 
-@router.get("/runs")
+@router.get("/runs", dependencies=[USER])
 async def list_runs(
     session: Session,
     scope: Annotated[RunFilter, Query()],
@@ -125,7 +133,7 @@ async def list_runs(
     return await list_rows(session, scope, limit, offset)
 
 
-@router.get("/runs/{run_id}")
+@router.get("/runs/{run_id}", dependencies=[USER])
 async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
     """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
     run = await _run_or_404(session, run_id)
@@ -142,14 +150,14 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     )
 
 
-@router.post("/runs/{run_id}/steps", status_code=status.HTTP_201_CREATED)
+@router.post("/runs/{run_id}/steps", dependencies=[RUNNER], status_code=status.HTTP_201_CREATED)
 async def create_step(run_id: str, body: StepCreate, session: Session, response: Response) -> StepOut:
     """
     Create the step (201), or restart the row the same stage and attempt already has (200).
 
     An activity retried after its worker died posts the same step again: it takes the row over and finishes it.
     """
-    run = await _run_or_404(session, run_id)
+    run = await _locked_run_or_404(session, run_id)
     existing = await _existing_step(session, run_id, body)
     if existing is None:
         step = Step(run_id=run_id, status=_initial_status(body), **body.model_dump())
@@ -158,7 +166,7 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
             await session.commit()
         except IntegrityError:  # the same step posted at the same moment: take over the row that won
             await session.rollback()
-            run = await _run_or_404(session, run_id)  # the rollback expired it
+            run = await _locked_run_or_404(session, run_id)  # the rollback expired it and let the lock go
             existing = await _existing_step(session, run_id, body)
             if existing is None:
                 raise
@@ -183,15 +191,17 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
     return await session.scalar(query)
 
 
-@router.patch("/steps/{step_id}")
+@router.patch("/steps/{step_id}", dependencies=[RUNNER])
 async def update_step(step_id: str, body: StepUpdate, session: Session) -> StepOut:
     step = await _step_or_404(session, step_id)
+    run = await _locked_run_or_404(session, step.run_id)
+    await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status
     for field, value in _changes(body, STEP_NULLABLE).items():
         setattr(step, field, value)
     await session.flush()
     # Always recompute: a step moving out of finished must also leave the totals.
-    await recompute_totals(session, await _run_or_404(session, step.run_id))
+    await recompute_totals(session, run)
     await gate_step_changed(session, step, was)  # an answered gate's `gate_waiting` is resolved
     await session.commit()
     return StepOut.model_validate(step)

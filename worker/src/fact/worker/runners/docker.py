@@ -15,10 +15,10 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from fact.core.activity_contract import SANDBOX_QUEUE
+from fact.core.activity_contract import runner_queue
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.project_config import RunnerPoolConfig
+from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.runners import docker_cli
@@ -40,7 +40,7 @@ _WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 class DockerRunner:
     """
-    Implements `Runner` for a project version whose `runner_pool.kind` is `docker`.
+    Implements `Runner` for a project version whose runner pool's `kind` is `docker`; its handles name the pool's queue.
 
     `images` maps each sandbox name of that version to its image tag (`sandboxes.py`); `WorkspaceSpec.sandbox` picks
     one. `remote_url` maps `owner/repo` to the URL cloned inside the container; tests point it at a bare repository
@@ -50,22 +50,21 @@ class DockerRunner:
     the local runner's, beside where its folder would be (nothing of the run is written there).
     """
 
-    def __init__(  # noqa: PLR0913 - options are keyword-only
+    def __init__(
         self,
         settings: Settings,
         images: Mapping[str, str],
-        pool: RunnerPoolConfig,
+        pool: RunnerPoolSettings,
         *,
         remote_url: Callable[[str], str] = github_url,
         github: GitHubApp | None = None,
-        task_queue: str = SANDBOX_QUEUE,
     ) -> None:
         self._settings = settings
         self._images = dict(images)
         self._pool = pool
         self.remote_url = remote_url
         self._github = github
-        self.task_queue = task_queue
+        self.task_queue = runner_queue(pool.name)
 
     def capabilities(self) -> RunnerCapabilities:
         return RunnerCapabilities(name=PROFILE, isolation="container", runs_as_user=False, supports_resume=True)

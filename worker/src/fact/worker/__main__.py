@@ -6,11 +6,11 @@ and only the newest generation makes its versions current. Without it, every pro
 projects are the project registry, read from the API (`registry.py`) at start and again every config round.
 One workflow worker per served project on `wf-<project>` (versioned and pinned, see `deployments.py`), and for
 each the `control` and workspace activity workers of the same version (`activity_workers.py`): every activity on the
-queue of its spec's zone, the workspace ones on the runner's queue (`sandbox`). Every activity heartbeats through
+queue of its spec's zone, the workspace ones on the queue of the project's runner pool (`runner-<pool>`). Every activity heartbeats through
 `heartbeats.HeartbeatInterceptor`, and reads the run's experiments, which every workflow worker adds to each
 activity call, through `experiments.run_experiments()`.
 Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler runs in the API now. While runs
-are active the worker keeps Windows awake (`keep_awake.py`). Loading a version whose `runner_pool` is `docker` builds
+are active the worker keeps Windows awake (`keep_awake.py`). Loading a version whose runner pool is `docker` builds
 its sandbox images (`sandboxes.py`), and its workspace activities run on a `DockerRunner` with those images (one
 container per run); when `docker info` fails the worker exits with a message naming Docker.
 While it runs it loads each project's new `.fact/` versions beside the old ones and drains the old ones
@@ -27,7 +27,7 @@ import sys
 from contextlib import AsyncExitStack
 
 from fact.core import generations
-from fact.core.activity_contract import CONTROL_QUEUE
+from fact.core.activity_contract import CONTROL_QUEUE, runner_queue
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import configure_logging, get_logger
 from fact.core.settings import Settings, get_settings
@@ -105,7 +105,9 @@ def _version_ops(workers: VersionWorkers, served: Served, factory: str, registry
         return await config_tree(local.remote_url(current.home), current.checkout, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
-        return await load_project(project, home, local.remote_url, settings.pinned_dir, factory, sha=sha)
+        return await load_project(
+            project, home, local.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
+        )
 
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
@@ -147,7 +149,7 @@ async def run(generation: str | None = None) -> None:
     log = get_logger("fact.worker")
     github = _github_app(settings)
     runner = LocalRunner(settings, github=github)
-    async with api_http(HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+    async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
         served = await serve(settings, runner, generation, refs)
@@ -169,7 +171,8 @@ async def run(generation: str | None = None) -> None:
         if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
         await delete_leftover_schedule(client)
-        queues = [CONTROL_QUEUE, runner.task_queue, *(p.task_queue for p in projects)]
+        pools = sorted({runner_queue(p.pool.name) for p in projects})  # the queues of the pools its projects use
+        queues = [CONTROL_QUEUE, *pools, *(p.task_queue for p in projects)]
         log.info(
             "worker_started",
             generation=generation,

@@ -194,7 +194,7 @@ def test_run_all_prefixes_output_and_stops_every_child_on_a_stop_request(
 def test_a_stop_file_written_by_fact_shutdown_stops_every_child_and_returns_0(
     run_dir: RunDir, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def restarter() -> None:  # `fact.cli.ops shutdown`, from another process, once the worker is up
+    def restarter() -> None:  # `fact shutdown`, from another process, once the worker is up
         log = run_dir.log_path("worker")
         if log.exists() and "ready" in log.read_text(encoding="utf-8"):
             run_dir.request_stop("worker")
@@ -210,7 +210,7 @@ def test_a_stop_file_written_by_fact_shutdown_stops_every_child_and_returns_0(
 def test_fact_shutdown_during_a_slow_restarter_is_not_undone(
     run_dir: RunDir, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # Regression: `fact.cli.ops shutdown` removed the stop file with the record while `fact dev` was busy (`--follow`'s git
+    # Regression: `fact shutdown` removed the stop file with the record while `fact dev` was busy (`--follow`'s git
     # fetch), so `fact dev` never saw it and started the stopped children again.
     monkeypatch.setattr(supervisor, "RESTART_DELAY_S", 0.0)
     done = threading.Event()
@@ -223,7 +223,7 @@ def test_fact_shutdown_during_a_slow_restarter_is_not_undone(
         elif log.exists() and "ready" in log.read_text(encoding="utf-8"):
             shutdown = threading.Thread(target=stop_recorded, args=(run_dir, lambda _: None))
             shutdown.start()
-            shutdown.join(timeout=30)  # the slow restarter: busy until `fact.cli.ops shutdown` is done
+            shutdown.join(timeout=30)  # the slow restarter: busy until `fact shutdown` is done
             done.set()
 
     assert run_all([_sleeper("temporal"), ChildSpec("worker", GRACEFUL)], run_dir, restarter) == 0

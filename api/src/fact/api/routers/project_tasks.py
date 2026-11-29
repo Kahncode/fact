@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Annotated
 
+from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.projects import registered_ref
 from fact.api.routers.run_outputs import outputs_by_run
@@ -39,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

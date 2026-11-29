@@ -48,10 +48,10 @@ REFUSAL_PREFIX = "version_refused:"
 async def resolve(session: AsyncSession, *where: ColumnElement[bool]) -> int:
     """Stamp `resolved_at` on the unresolved notifications matching `where`; return how many."""
     query = update(Notification).where(Notification.resolved_at.is_(None), *where).values(resolved_at=utcnow())
-    query = query.returning(Notification.id, Notification.project_id)
+    query = query.returning(Notification.id, Notification.project_id, Notification.run_id)
     found = (await session.execute(query.execution_options(synchronize_session=False))).all()
-    for notification_id, project_id in found:
-        changed(session, ChangeType.NOTIFICATION, [notification_id], project_id)
+    for notification_id, project_id, run_id in found:
+        changed(session, ChangeType.NOTIFICATION, [notification_id], project_id, run_id)
     return len(found)
 
 

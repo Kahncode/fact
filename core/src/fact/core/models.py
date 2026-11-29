@@ -1,8 +1,8 @@
 """
 ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, and the
-task mirror (tasks and task cursors, `fact.api.mirror`).
+Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
+and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes are in `fact.core.auth_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from fact.core.auth_models import SignInCode  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from sqlalchemy import (
@@ -277,7 +278,7 @@ class UsageWindow(Base):
 
 
 class SchedulerSwitch(Base):
-    """Dev only: whether `start_next` starts new work (`fact.cli.ops scheduler on|off`); one row (`id` 1), none means on."""
+    """Dev only: whether `start_next` starts new work (`fact scheduler on|off`); one row (`id` 1), none means on."""
 
     __tablename__ = "scheduler_switch"
 
@@ -315,3 +316,12 @@ class PoolLock(Base):
     holder: Mapped[str] = mapped_column(String(32))
     expires_at: Mapped[datetime] = _ts(nullable=False)  # a holder that died lets go here
     again: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PoolRequest(Base):
+    """On Postgres, `PoolLock.again`: a call found the pool's advisory lock held (`fact.api.pool_advisory`)."""
+
+    __tablename__ = "pool_requests"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    requested_at: Mapped[datetime] = _ts(nullable=False, default_now=True)

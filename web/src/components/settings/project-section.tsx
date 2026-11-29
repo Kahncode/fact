@@ -13,15 +13,7 @@ interface ProjectSettings {
   task_source: { kind: "files" | "github"; path: string; repo: string | null };
   repositories: { full_name: string; role: string; default_branch: string }[];
   defaults: { harness: string; model: string };
-  runner_pool: {
-    kind: string;
-    max_concurrent_runs: number;
-    memory?: string;
-    cpus?: number;
-    pids?: number;
-    run_args?: string[];
-    default_sandbox?: string | null;
-  };
+  runner_pool: string; // a runner pool of the factory settings, by name
   require_plan_approval: boolean;
   auto_merge: boolean;
   merge_method: string;
@@ -158,24 +150,32 @@ export function RepositoriesSection({
   );
 }
 
+/** The runner pool the project names (a pool of the factory settings) with its cap and load, from `project.pool`. */
 export function RunnerPoolSection({ project }: { project: Project }) {
-  const pool = settingsOf(project)?.runner_pool;
-  if (!pool) return null;
+  const name = settingsOf(project)?.runner_pool;
+  if (name === undefined) return null;
+  const pool = project.pool;
+  const projects = pool?.projects ?? [];
+  const others = projects.length > 1 ? ` · shared by ${projects.join(", ")}` : "";
   return (
     <FileSection title="Runner pool" project={project} keys={["runner_pool"]}>
       <Fields>
-        <Field term="Runner">{pool.kind}</Field>
-        <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
-        {pool.kind === "docker" && (
+        {pool ? (
           <>
-            <Field term="Memory">{pool.memory}</Field>
-            <Field term="CPUs">{pool.cpus}</Field>
-            <Field term="Process limit">{pool.pids}</Field>
-            <Field term="Extra docker run arguments">
-              <CodeList items={pool.run_args ?? []} />
+            <Field term="Pool">
+              <code>{pool.pool}</code>{" "}
+              <span className="text-sm text-muted-foreground">{pool.kind}</span>
             </Field>
-            <Field term="Default sandbox">{pool.default_sandbox ?? "none"}</Field>
+            <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
+            <Field term="Active runs">
+              {pool.active} of {pool.max_concurrent_runs}
+              {others}
+            </Field>
           </>
+        ) : (
+          <Field term="Pool">
+            <code>{name}</code> (not defined in the factory settings)
+          </Field>
         )}
       </Fields>
     </FileSection>

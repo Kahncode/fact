@@ -1,9 +1,10 @@
 """
 Server push over SSE: open pages learn about changes without polling (`11-ui-and-notifications.md`, Frontend tech).
 
-- `GET /stream`: one app-wide stream of change hints, `{type, id, project}` for each run, step, notification or
-  project a write changed (`fact.api.events`). Clients refetch what they show; there are no event ids or replay, so
-  a client that reconnects refetches everything.
+- `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification or project a
+  write changed (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
+  `run:<id>`, `home`, `notifications`), never every project's (`docs/spec/19-cloud.md`, Auth). Clients refetch what
+  they show; there are no event ids or replay, so a client that reconnects refetches everything.
 - `GET /steps/{id}/output/{log|transcript}/stream?offset=n`: a step's output text from byte `offset`, then each chunk
   as it is appended, and `end` once the step has ended and the file is complete.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
@@ -17,7 +18,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
-from fact.api.events import Broker, ChangeEvent
+from fact.api.auth import SERVICE, USER
+from fact.api.events import Broker, ChangeEvent, Topic
 from fact.core.artifacts import LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
 from fact.core.models import Step
@@ -41,16 +43,35 @@ class OutputName(StrEnum):
 FILE_NAMES = {OutputName.LOG: "output.log", OutputName.TRANSCRIPT: "transcript.jsonl"}
 
 
-@router.get("/stream", response_class=EventSourceResponse)
-async def change_stream(request: Request) -> EventSourceResponse:
+@router.get("/stream", dependencies=[USER], response_class=EventSourceResponse)
+async def change_stream(
+    request: Request,
+    topic: Annotated[
+        list[str] | None,
+        Query(
+            description="What the page shows, one or more: `project:<name>`, `run:<id>`, `home` or `notifications`.",
+        ),
+    ] = None,
+) -> EventSourceResponse:
     """
-    Change hints, one `message` event per changed row: data `{"type": "run|step|notification|project", "id", "project"}`.
+    Change hints of the topics named, one `message` event per changed row: data `{"type", "id", "project", "run"}`.
 
+    A topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every
+    project's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,
+    for the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).
     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
     the client refetches what it shows.
     """
+    if not topic:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Name at least one topic: project:<name>, run:<id>, home or notifications"
+        )
+    topics = [Topic.parse(t) for t in topic]
+    if unknown := [t for t, parsed in zip(topic, topics, strict=True) if parsed is None]:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown topic: {', '.join(unknown)}")
     broker: Broker = request.app.state.broker
-    subscription = broker.subscribe()  # before the response starts, so no write after it is missed
+    # Subscribed before the response starts, so no write after it is missed.
+    subscription = broker.subscribe(t for t in topics if t is not None)
 
     async def events() -> AsyncIterator[ServerSentEvent]:
         try:
@@ -62,7 +83,7 @@ async def change_stream(request: Request) -> EventSourceResponse:
     return EventSourceResponse(events(), ping=PING_SECONDS)
 
 
-@router.post("/stream/events", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/stream/events", dependencies=[SERVICE], status_code=status.HTTP_204_NO_CONTENT)
 async def publish_changes(changes: list[ChangeEvent], request: Request) -> None:
     """Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them."""
     broker: Broker = request.app.state.broker
@@ -70,7 +91,7 @@ async def publish_changes(changes: list[ChangeEvent], request: Request) -> None:
         broker.publish(change)
 
 
-@router.get("/steps/{step_id}/output/{name}/stream", response_class=EventSourceResponse)
+@router.get("/steps/{step_id}/output/{name}/stream", dependencies=[USER], response_class=EventSourceResponse)
 async def output_stream(
     step_id: str,
     name: OutputName,

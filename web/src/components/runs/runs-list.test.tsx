@@ -22,7 +22,7 @@ function Harness() {
 }
 
 function LiveHarness() {
-  useLiveUpdates();
+  useLiveUpdates(["home"]);
   return <Harness />;
 }
 

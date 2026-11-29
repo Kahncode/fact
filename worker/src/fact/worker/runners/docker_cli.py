@@ -18,7 +18,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from fact.core.logging import get_logger
-from fact.core.project_config import RunnerPoolConfig
+from fact.core.pools import RunnerPoolSettings
 from fact.core.sandboxes import LABEL_RUN, container_name, volume_name
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput, RunnerError
 from fact.worker.runners.process import spawn, stream
@@ -39,7 +39,7 @@ _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); do
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
 
-def run_args(run_id: str, image: str, pool: RunnerPoolConfig, sandbox_args: Sequence[str]) -> list[str]:
+def run_args(run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str]) -> list[str]:
     """
     `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
 

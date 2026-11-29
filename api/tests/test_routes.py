@@ -10,6 +10,11 @@ from fact.core.settings import Settings
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
+    ("/api/v1/auth/local/codes", "POST"): ["test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in"],
+    ("/auth/local", "GET"): [
+        "test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in",
+        "test_auth.test_an_expired_sign_in_code_is_refused",
+    ],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/projects", "POST"): [
         "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",

@@ -5,7 +5,7 @@ An OS file lock, so the OS releases it when its process dies however it dies; th
 message a second `fact dev` prints. On Windows the lock covers one byte far past the pid, so the pid stays readable.
 
 `<data_dir>/fact-dev.pin` names the pin a `fact dev --in-pin` holding the lock runs from (its code and `.venv`), so
-`fact.cli.ops cleanup` keeps that pin: it has no process record, and it stays on an older pin while newer ones leave `cli/`
+`fact cleanup` keeps that pin: it has no process record, and it stays on an older pin while newer ones leave `cli/`
 and `core/` alone. The holder writes it (or deletes it, from the source tree) after taking the lock; it counts only
 while the lock is held.
 """

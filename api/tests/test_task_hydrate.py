@@ -10,6 +10,7 @@ from fact.api.mirror.compute import load
 from fact.api.routers import tasks
 from fact.core.activity_contract import ReportStatusInput
 from fact.core.github import app as github_app
+from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.worker.activities.task_status import TaskStatusActivities
 from fastapi import FastAPI
@@ -43,7 +44,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 @pytest.fixture
 async def api(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     """Reach the API as the worker does: a plain HTTP client, at `settings.api_url`."""
-    async with AsyncClient(transport=ASGITransport(app=app)) as http:
+    async with AsyncClient(transport=ASGITransport(app=app), headers=auth_headers(app.state.settings)) as http:
         yield http
 
 

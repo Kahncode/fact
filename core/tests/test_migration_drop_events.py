@@ -4,7 +4,7 @@ from pathlib import Path
 
 import sqlalchemy as sa
 from alembic import command
-from fact.core.db import database_url
+from fact.core.db import database_url, render
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 
@@ -14,7 +14,7 @@ DROP_EVENTS = "a4781e504925"  # pragma: allowlist secret
 
 def test_drop_events_upgrade_and_downgrade(tmp_path: Path) -> None:
     url = database_url(Settings(data_dir=tmp_path))
-    engine = sa.create_engine(url.replace("sqlite+aiosqlite", "sqlite"))
+    engine = sa.create_engine(render(url.set(drivername="sqlite")))
     try:
         upgrade(url, DROP_EVENTS)
         assert "events" not in sa.inspect(engine).get_table_names()

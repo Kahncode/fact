@@ -4,8 +4,9 @@ Run the API on a temporary database seeded with sample runs, for the web UI's Pl
 The one project, `demo`, is paused and has a local home whose `.fact/` holds its settings and one workflow file.
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
-`uv run python scripts/seeded_api.py --port 8765` (`web/playwright.config.ts` starts it). The data folder is
-removed when the server stops. Runs, steps, outputs and notifications are seeded through the API's own routes, so
+`uv run python scripts/seeded_api.py --port 8765 --token-file <path>` (`web/playwright.config.ts` starts it). The data
+folder is removed when the server stops. Auth is on as in `fact dev`: the seeding calls send the local provider's
+token, which `--token-file` copies out for the Playwright scenarios to sign in with (`web/e2e/sign-in.setup.ts`). Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`). The project's tasks are the fake GitHub's
@@ -31,6 +32,7 @@ import seeded_github
 import uvicorn
 from fact.api.app import create_app
 from fact.core.gates import ANSWER_GATE, STATUS, GateAnswer, GateDecision, WorkflowStatus
+from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI, HTTPException
 from seeded_live import seed_live
@@ -110,6 +112,12 @@ def write_config(data_dir: Path, port: int) -> Path:
     return config
 
 
+def _client(app: FastAPI) -> httpx.AsyncClient:
+    """Return a client of `app` in process, with the local provider's token, as the worker calls."""
+    headers = auth_headers(app.state.settings)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://seed", headers=headers)
+
+
 async def _send(client: httpx.AsyncClient, method: str, url: str, body: dict[str, Any]) -> Any:  # noqa: ANN401
     response = await client.request(method, url, json=body)
     if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
@@ -159,7 +167,7 @@ async def seed(settings: Settings) -> None:
     app = create_app(settings)
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://seed") as client,
+        _client(app) as client,
     ):
         runs: dict[str, str] = {}
         for create, update in SAMPLE_RUNS:
@@ -185,7 +193,7 @@ class _SeededHandle:
     async def execute_update(self, name: str, answer: GateAnswer, **_: object) -> None:
         if name != ANSWER_GATE:
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=self._app), base_url="http://seed") as client:
+        async with _client(self._app) as client:
             runs = await _send(client, "GET", f"/api/v1/runs?workflow_id={self._workflow_id}", {})
             run_id = runs[0]["id"]
             steps = (await _send(client, "GET", f"/api/v1/runs/{run_id}", {}))["steps"]
@@ -268,12 +276,17 @@ def _exit_on_sigterm(_signum: int, _frame: object) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--token-file", type=Path, help="write the local provider's token here, to sign in with")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, _exit_on_sigterm)
     with tempfile.TemporaryDirectory(prefix="fact-seeded-api-", ignore_cleanup_errors=True) as tmp:
         os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port))
         reset_settings()
         settings = Settings()
+        token = ensure_local_token(settings)
+        if args.token_file is not None:
+            args.token_file.parent.mkdir(parents=True, exist_ok=True)
+            args.token_file.write_text(token, encoding="utf-8")
         seeded_github.install(PROJECT_YAML)
         asyncio.run(seed(settings))
         # The server answers /health only once seeding is done, which is what Playwright waits for.

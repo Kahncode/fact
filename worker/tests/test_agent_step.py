@@ -225,7 +225,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nfact: '~0.5'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        f"name: widget\nfact: '~0.6'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
         "defaults:\n  harness: fake\n  model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
@@ -389,7 +389,7 @@ async def test_the_transcript_is_readable_while_the_step_runs(env: Env) -> None:
             return response
 
     harness = FakeHarness(delay=30)
-    async with AsyncClient(transport=Watch(), base_url="http://test") as watched:
+    async with AsyncClient(transport=Watch(), base_url="http://test", headers=env.client.headers) as watched:
         reporter = StepReporter("http://test", watched, log_dir=env.tmp_path / "logs", live_interval=0.01)
         activities = AgentActivities({harness.name: harness}, reporter, LocalRunner(Settings()))
         activity_env = ActivityEnvironment()

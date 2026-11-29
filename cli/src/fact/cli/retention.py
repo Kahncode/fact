@@ -1,5 +1,5 @@
 """
-`fact.cli.ops cleanup`: delete the files of every ended run (or those ended before `--older-than`), keep their rows.
+`fact cleanup`: delete the files of every ended run (or those ended before `--older-than`), keep their rows.
 
 A run's files are its artifacts (`runs/<run_id>/` in the artifact store) and its step logs (`step-logs/<run_id>/`
 under `data_dir`). Its rows in the factory database stay (runs, steps, costs, notifications), so cost history

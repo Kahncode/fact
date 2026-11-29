@@ -1,9 +1,11 @@
 from pathlib import Path
 
 import pytest
-from fact.core.project_config import ConfigError, load_project_config, load_repo_config
-from fact.core.settings import REPO_ROOT
+from fact.core.pools import RunnerPoolSettings
+from fact.core.project_config import ConfigError, load_project_config, load_repo_config, project_pool
+from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import Route
+from pydantic import ValidationError
 
 
 def _write(root: Path, name: str, text: str) -> Path:
@@ -13,7 +15,7 @@ def _write(root: Path, name: str, text: str) -> Path:
 
 
 def test_committed_config_files_validate() -> None:
-    assert load_project_config(REPO_ROOT).name
+    project_pool(load_project_config(REPO_ROOT), Settings())  # its pool is one the committed fact.yaml defines
     load_repo_config(REPO_ROOT)
 
 
@@ -37,7 +39,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.5'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.6'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -53,7 +55,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.5'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.6'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
 def test_merge_method_is_checked(tmp_path: Path) -> None:
@@ -62,23 +64,19 @@ def test_merge_method_is_checked(tmp_path: Path) -> None:
         load_project_config(tmp_path)
 
 
-def test_docker_pool_parses(tmp_path: Path) -> None:
-    pool = "runner_pool: {kind: docker, memory: 4g, run_args: [--network, none], default_sandbox: python}\n"
-    _write(tmp_path, "project.yaml", BASE + pool)
-    loaded = load_project_config(tmp_path).runner_pool
-    assert (loaded.kind, loaded.memory, loaded.cpus, loaded.pids) == ("docker", "4g", 4, 4096)
-    assert loaded.run_args == ["--network", "none"]
-    assert loaded.default_sandbox == "python"
+def test_an_old_runner_pool_mapping_says_where_its_fields_moved(tmp_path: Path) -> None:
+    _write(tmp_path, "project.yaml", BASE + "runner_pool: {kind: docker, max_concurrent_runs: 3}\n")
+    with pytest.raises(ConfigError, match=r"runner_pool: .*under `pools` in fact\.yaml"):
+        load_project_config(tmp_path)
 
 
 @pytest.mark.parametrize("name", ["python-", "py.", "a..b", "-py", "Py"])
 def test_a_sandbox_name_docker_refuses_in_a_tag_is_refused(tmp_path: Path, name: str) -> None:
-    _write(tmp_path, "project.yaml", BASE + f"runner_pool: {{kind: docker, default_sandbox: '{name}'}}\n")
+    _write(tmp_path, "project.yaml", BASE + f"default_sandbox: '{name}'\n")
     with pytest.raises(ConfigError, match="default_sandbox"):
         load_project_config(tmp_path)
 
 
-def test_docker_only_field_refused_on_local(tmp_path: Path) -> None:
-    _write(tmp_path, "project.yaml", BASE + "runner_pool: {kind: local, memory: 4g}\n")
-    with pytest.raises(ConfigError, match="memory: only for kind docker"):
-        load_project_config(tmp_path)
+def test_docker_only_field_refused_on_a_local_pool() -> None:
+    with pytest.raises(ValidationError, match="memory: only for kind docker"):
+        RunnerPoolSettings(name="p", kind="local", memory="4g")

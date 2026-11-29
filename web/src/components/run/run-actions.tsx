@@ -13,7 +13,7 @@ type Run = Schemas["RunDetail"];
 const STOPPING =
   "Stopping: the run ends stopped once its worker has written the handoff note and removed its workspace.";
 const TERMINATED =
-  "Stopped at once. Its workspace is kept on disk; remove it with `uv run python -m fact.cli.ops cleanup` when done.";
+  "Stopped at once. Its workspace is kept on disk; remove it with `uv run fact cleanup` when done.";
 
 /** A text the action needs, its error, and its submit and cancel buttons. */
 function ActionForm({

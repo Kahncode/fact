@@ -1,13 +1,14 @@
-"""`GET /versions`: the worker generations, their workers, versions and open runs, and the pins on disk (`fact.cli.ops versions`)."""
+"""`GET /versions`: the worker generations, their workers, versions and open runs, and the pins on disk (`fact versions`)."""
 
 from typing import Annotated
 
+from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.versions import VersionsOut, list_versions
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

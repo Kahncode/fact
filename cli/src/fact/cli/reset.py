@@ -1,11 +1,11 @@
 """
-`fact.cli.ops reset`: wipe the factory's data under `data_dir` to start from scratch.
+`fact reset`: wipe the factory's data under `data_dir` to start from scratch.
 
 It deletes the factory database, `temporal.db`, the artifact store, `step-logs/`, `workspaces/`, `repos/`, `pinned/`
 and `run/`, then runs `git worktree prune` in the source tree (the factory pins were its worktrees), and removes every sandbox
 container, volume and image fact made in Docker (`fact.cli.sandbox_cleanup`; skipped, and said so, without Docker). `.env`, the
 source tree and anything else in `data_dir` stay. It refuses while `fact dev` holds its lock (and holds it itself
-meanwhile, so none starts; `--dry-run` only checks it), and while a recorded factory process still runs (`fact.cli.ops shutdown` stops them). GitHub keeps
+meanwhile, so none starts; `--dry-run` only checks it), and while a recorded factory process still runs (`fact shutdown` stops them). GitHub keeps
 its labels: issues held with `fact:needs-human` stay held.
 """
 
@@ -30,7 +30,7 @@ def _with_sidecars(db: Path) -> list[Path]:
 
 
 def factory_data(settings: Settings) -> list[tuple[Path, str]]:
-    """Every path `fact.cli.ops reset` deletes, with what it is."""
+    """Every path `fact reset` deletes, with what it is."""
     data = settings.data_dir
     paths = [(p, "the factory database") for p in _with_sidecars(settings.db_path)]
     paths += [(p, "Temporal's database (every workflow history)") for p in _with_sidecars(settings.temporal_db_path)]
@@ -81,7 +81,7 @@ def reset(
     """Delete the factory's data (database, Temporal, artifacts, logs, workspaces, pins) to start from scratch."""
     settings = get_settings()
     lock = DevLock(settings.data_dir / LOCK_NAME)
-    stop_first = "stop it (`uv run python -m fact.cli.ops shutdown`) before a reset"
+    stop_first = "stop it (`uv run fact shutdown`) before a reset"
     if dry_run:  # only look: taking the lock would create and write the lock file
         if lock.held():
             _refuse(f"fact dev is already running (holding {lock.path}); {stop_first}")
@@ -92,9 +92,7 @@ def reset(
             _refuse(f"{exc}; {stop_first}")
     try:
         if live := live_records(run_dir(settings).path):
-            _refuse(
-                f"factory processes still run ({', '.join(live)}); stop them with `uv run python -m fact.cli.ops shutdown` first"
-            )
+            _refuse(f"factory processes still run ({', '.join(live)}); stop them with `uv run fact shutdown` first")
         if not (yes or dry_run):
             typer.confirm(
                 f"Delete every run, log, workspace and pin under {settings.data_dir}, and fact's sandboxes in Docker?",

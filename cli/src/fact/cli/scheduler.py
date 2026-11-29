@@ -1,11 +1,12 @@
 """
-`fact.cli.ops scheduler on|off|status|run-next`: switch `start_next` on and off (dev only), describe it, step it by hand.
+`fact scheduler on|off|status|run-next`: switch `start_next` on and off (dev only), describe it, step it by hand.
 
 Nothing ticks: the API calls `start_next` when a run ends, a task changes or a sync pass ends. Outside dev there is no
 switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
-the ready tasks in start order, why each one waits, and the usage gate's last answer, which it never reads itself.
+each runner pool's cap and active runs, the ready tasks in start order, why each one waits, and the usage gate's last
+answer, which it never reads itself.
 `run-next` calls `start_next` once per pool, even while the switch is off (`POST /scheduler/run-next`).
 """
 
@@ -52,8 +53,12 @@ def _show_usage(usage: dict[str, Any] | None) -> None:
 
 
 def _show_preview(preview: dict[str, Any]) -> None:
-    for load in preview.get("projects", []):
-        typer.echo(f"Runs:      {load['project']}: {load['active']} active of max {load['max_concurrent_runs']}")
+    for pool in preview.get("pools", []):
+        projects = ", ".join(pool.get("projects", [])) or "no project"
+        typer.echo(
+            f"Pool:      {pool['pool']} ({pool['kind']}): {pool['active']} active of max "
+            f"{pool['max_concurrent_runs']} ({projects})"
+        )
     _show_usage(preview.get("usage"))
     tasks = preview.get("tasks", [])
     if not tasks:

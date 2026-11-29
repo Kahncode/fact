@@ -11,7 +11,7 @@ import { http, server } from "@/test/server";
 type Send = (change: Schemas["ChangeEvent"]) => void;
 
 function LiveBadge() {
-  useLiveUpdates();
+  useLiveUpdates(["home"]);
   return <UnresolvedBadge />;
 }
 

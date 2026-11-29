@@ -267,3 +267,20 @@ async def test_a_project_whose_range_excludes_this_fact_is_refused_and_the_other
     assert f"this is fact {VERSION}" in refusal.error  # refused before its workflows were imported
     with pytest.raises(IncompatibleProjectError):
         await load_project(old, "acme/old", runner.remote_url, settings.pinned_dir, "f" * 40)
+
+
+async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
+    settings: Settings, home: HomeRepo, runner: LocalRunner
+) -> None:
+    project = _project()
+    config = f"name: {project}\nfact: '~0.6'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config + "workflows: {default: hello}\n"})
+    home.push({".fact/project.yaml": config + "workflows: {default: hello}\nrunner_pool: gpu\n"})
+    refused: list[Refused] = []
+
+    assert await load_projects(settings, runner, "f" * 40, [ProjectRef(name=project, home=HOME)], refused=refused) == []
+
+    (item,) = refused  # its `error` notification's body is this error (`notify_refused`)
+    assert item.incompatible
+    assert "runner pool 'gpu'" in item.error
+    assert "pools: local" in item.error

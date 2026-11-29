@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
+from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.insight_schemas import Insights, ProjectInsights, WorkflowInsights
 from fact.api.insights import Window, insights, project_insights, workflow_insights
@@ -11,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 From = Annotated[datetime | None, Query(alias="from", description="Runs created at or after; default `to` - 30 days")]

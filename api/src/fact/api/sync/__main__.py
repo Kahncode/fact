@@ -16,6 +16,7 @@ from fact.core.db import create_engine, database_url, session_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
+from fact.core.local_auth import auth_headers
 from fact.core.logging import configure_logging, get_logger
 from fact.core.settings import Settings, get_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -57,7 +58,10 @@ async def run(max_seconds: float | None) -> int:
     engine = create_engine(database_url(settings))
     try:
         seconds = max_seconds or settings.task_sync.max_seconds
-        async with httpx.AsyncClient(base_url=settings.api_url) as client, Forwarder(client) as forwarder:
+        async with (
+            httpx.AsyncClient(base_url=settings.api_url, headers=auth_headers(settings)) as client,
+            Forwarder(client) as forwarder,
+        ):
             report = await sync_and_start(_state(settings, engine, forwarder), app, Deadline(seconds))
     finally:
         await engine.dispose()

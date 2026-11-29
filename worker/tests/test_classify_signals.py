@@ -21,7 +21,7 @@ from temporalio.exceptions import ApplicationError
 REPO = "acme/widget"
 KEY = "task:M1-99"
 PROJECT_FILE = """name: acme
-fact: "~0.5"
+fact: "~0.6"
 repositories:
   - full_name: acme/widget
     role: app
