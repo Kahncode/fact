@@ -27,6 +27,8 @@ const HELD: Schemas["TaskDetail"] = {
   position: null,
   hold: "paused",
   hold_detail: "project acme is paused",
+  task_hold: "needs_human",
+  task_hold_detail: "",
   body: "",
   acceptance_criteria: [],
   needs: null,

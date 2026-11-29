@@ -28,6 +28,7 @@ function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
     position: 1,
     hold: null,
     hold_detail: "",
+    task_hold_detail: "",
     ...fields,
   };
 }
