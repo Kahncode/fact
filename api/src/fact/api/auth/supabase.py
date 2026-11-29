@@ -18,6 +18,7 @@ from fact.core.settings import SupabaseSettings
 ALGORITHMS = ["ES256", "RS256"]  # Supabase's asymmetric signing keys; a shared HS256 secret is never accepted
 REFRESH_INTERVAL = 60.0
 FETCH_TIMEOUT = 10.0
+LEEWAY = 30.0  # seconds of clock skew between Supabase and this host, on `iat`, `nbf` and `exp`
 
 log = get_logger(__name__)
 
@@ -75,6 +76,7 @@ class SupabaseVerifier:
                 algorithms=ALGORITHMS,
                 audience=self.audience,
                 issuer=self.issuer,
+                leeway=LEEWAY,
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
         except jwt.PyJWTError as exc:

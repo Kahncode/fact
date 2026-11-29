@@ -88,7 +88,22 @@ async def test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in(
 @pytest.mark.parametrize(
     "token",
     [
-        pytest.param(lambda: _token(exp=int(time.time()) - 60), id="expired"),
+        pytest.param(lambda: _token(iat=int(time.time()) + 10, nbf=int(time.time()) + 10), id="issued just ahead"),
+        pytest.param(lambda: _token(exp=int(time.time()) - 10), id="expired just now"),
+    ],
+)
+async def test_a_jwt_from_a_clock_a_few_seconds_off_still_signs_in(
+    hosted: tuple[AsyncClient, list[str]], token: Callable[[], str]
+) -> None:
+    client, _ = hosted
+    response = await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {token()}"})
+    assert response.status_code == HTTPStatus.NO_CONTENT
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        pytest.param(lambda: _token(exp=int(time.time()) - 120), id="expired"),
         pytest.param(lambda: _token(iss="https://other.supabase.co/auth/v1"), id="another issuer"),
         pytest.param(lambda: _token(aud="anon"), id="another audience"),
         pytest.param(lambda: _token(key=ec.generate_private_key(ec.SECP256R1())), id="another key"),

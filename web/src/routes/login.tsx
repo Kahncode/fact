@@ -1,7 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { afterLogin, signedIn, startSession } from "@/lib/session";
+import { afterLogin, returnedError, signedIn, startSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
 // `/login`, outside the app shell: every other page sends a signed-out browser here (`router.tsx`). Hosted, people
@@ -17,6 +17,9 @@ type Status =
 
 const REFUSED = "This account cannot sign in to this factory.";
 
+// What Supabase answers an email link for an address with no account (sign-ups are off, `shouldCreateUser: false`).
+const NO_ACCOUNT = new Set(["user_not_found", "otp_disabled", "signup_disabled"]);
+
 /** Back from Supabase (or already signed in), go on to `target`; otherwise stay on the form. */
 function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
   const [status, setStatus] = useState<Status>({ kind: "working" });
@@ -29,7 +32,8 @@ function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
       }
       const session = supabase ? (await supabase.auth.getSession()).data.session : null;
       if (!session) {
-        return { kind: "idle" };
+        const error = returnedError(window.location);
+        return error ? { kind: "error", message: error } : { kind: "idle" };
       }
       if (await startSession(session.access_token)) {
         onSignedIn(target);
@@ -70,7 +74,8 @@ export function LoginPage({
       ) : (
         <p className="text-ink-muted">
           Open the one-time sign-in link <code className="font-mono">fact dev</code> prints at each
-          start.
+          start. Each link signs in once: after signing out, restart{" "}
+          <code className="font-mono">fact dev</code> for a new one.
         </p>
       )}
       {status.kind === "error" && (
@@ -115,7 +120,12 @@ function SupabaseSignIn({
       email,
       options: { shouldCreateUser: false, emailRedirectTo: back },
     });
-    setStatus(error ? { kind: "error", message: REFUSED } : { kind: "sent", email });
+    if (!error) {
+      setStatus({ kind: "sent", email });
+    } else {
+      const refused = error.code !== undefined && NO_ACCOUNT.has(error.code);
+      setStatus({ kind: "error", message: refused ? REFUSED : error.message });
+    }
   }
 
   if (status.kind === "sent") {
