@@ -1,6 +1,8 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
+The one project, `demo`, is paused and has a local home whose `.fact/` holds its settings and one workflow file.
+
 `uv run python scripts/seeded_api.py --port 8765` (`web/playwright.config.ts` starts it). The data folder is
 removed when the server stops. Runs are seeded through the API's own routes, so they are stored as the worker
 would store them.
@@ -34,12 +36,42 @@ SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
 ]
 
 
+PROJECT_YAML = f"""name: {PROJECT}
+fact: ">=0.0.0"
+repositories:
+  - full_name: example/{PROJECT}
+    role: app
+task_source:
+  kind: github
+  repo: example/{PROJECT}
+workflows:
+  default: standard
+merge_method: rebase
+"""
+WORKFLOW_YAML = """serves:
+  types: [feature, bug]
+stages:
+  implement:
+    model: opus
+    prompt: implement
+"""
+
+
+def write_home(home: Path) -> None:
+    """Write the project's home checkout: only the `.fact/` files the Settings page reads."""
+    (home / ".fact" / "workflows").mkdir(parents=True)
+    (home / ".fact" / "project.yaml").write_text(PROJECT_YAML, encoding="utf-8")
+    (home / ".fact" / "workflows" / "standard.yaml").write_text(WORKFLOW_YAML, encoding="utf-8")
+
+
 def write_config(data_dir: Path, port: int) -> Path:
+    home = data_dir / "home"
+    write_home(home)
     config = data_dir / "fact.yaml"
     config.write_text(
         f"data_dir: {(data_dir / 'data').as_posix()}\n"
         f"api:\n  host: 127.0.0.1\n  port: {port}\n"
-        f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n",
+        f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n    path: {home.as_posix()}\n",
         encoding="utf-8",
     )
     return config
@@ -54,7 +86,7 @@ async def _send(client: httpx.AsyncClient, method: str, url: str, body: dict[str
 
 
 async def seed(settings: Settings) -> None:
-    """Create the sample runs through the API in process; the database outlives this app."""
+    """Create the sample runs and pause the project through the API in process; the database outlives this app."""
     app = create_app(settings)
     async with (
         app.router.lifespan_context(app),
@@ -65,6 +97,7 @@ async def seed(settings: Settings) -> None:
             run = await _send(client, "POST", "/api/v1/runs", body)
             if update is not None:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
+        await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
 
 
 def _exit_on_sigterm(_signum: int, _frame: object) -> None:

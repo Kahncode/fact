@@ -98,8 +98,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Run every ready task    | `uv run fact dev` (the scheduler is on unless `fact scheduler off` turned it off; an API restart keeps it) |
 | List unread notifications | `uv run fact inbox` (`--all` includes read and resolved) |
 | Mark a notification read | `uv run fact inbox read <id>`                  |
-| Check GitHub App access | `uv run fact github check <owner/repo>`         |
-| Create fact's labels on a repo | `uv run fact github labels sync <owner/repo>` |
+| Check GitHub App access to a project's repositories, or create fact's labels on its task repository | the project's Settings tab in the UI (`POST /api/v1/projects/{name}/github/check`, `.../labels/sync`) |
 | Run one task sync pass (`fact dev` runs it every 2 minutes with a 60 s time box) | `uv run python -m fact.api.sync --max-seconds 60` |
 | Regenerate the OpenAPI snapshot `api/openapi.json` (after an intended API change; `api/tests/test_openapi_compat.py` fails until you do) | `uv run python scripts/openapi_snapshot.py`, then `pnpm gen:api` in `web/` |
 | Regenerate the SDK API snapshot `sdk/api-snapshot.json` (after an intended change to `fact.sdk` or the `.fact/project.yaml` schema, once the version in the root `pyproject.toml` moved; `sdk/tests/test_api_snapshot.py` fails until you do, and the script refuses while the version has not moved far enough) | `uv run python scripts/sdk_snapshot.py` |

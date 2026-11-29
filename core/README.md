@@ -82,7 +82,7 @@ Its write-backs (`GitHubIssueWrites`, a mixin) go to the repository the key name
 - `GitHubApp.api_client(token)` returns a `github_client` on the App's API URL (and its test transport); the worker's `open_change_set` uses it.
 - `sync_labels(client, owner/repo)` (`labels.py`) creates every label in `FACT_LABELS` (`fact:*`, `type:*`, `complexity:*`) on a repository and fixes colour, description and case of existing ones (names match case-insensitively). It never deletes a label and returns one `LabelChange` (`created`, `updated`, `unchanged`) per label. `split_full_name(owner/repo)` validates and splits a repository name.
 
-Tokens never appear in logs or `repr()`; minting logs `github installation token minted` with the repository, installation id and expiry. Check a setup with `uv run fact github check <owner/repo>`; create fact's labels on a repository with `uv run fact github labels sync <owner/repo>`.
+Tokens never appear in logs or `repr()`; minting logs `github installation token minted` with the repository, installation id and expiry. Check a setup with **Check GitHub access** on a project's Settings tab; create fact's labels on its task repository with **Sync labels** there (`fact.api.routers.project_settings`).
 
 ## Artifacts
 

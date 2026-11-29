@@ -188,6 +188,11 @@ def load_repo_config(repo_path: Path) -> RepoConfig:
     return load_config_file(Path(repo_path) / FACT_DIR / REPO_FILE, RepoConfig)
 
 
+def parse_config[T: BaseModel](text: str, path: str, model: type[T]) -> T:
+    """Parse and validate the text of one YAML config file read elsewhere (GitHub); `path` names it in errors."""
+    return _parse(text, path, model)
+
+
 def parse_project_config(text: str, path: str) -> ProjectConfig:
     """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `path` names it in errors."""
     return _parse(text, path, ProjectConfig)

@@ -94,6 +94,7 @@ def workflow_stages(configs: dict[str, WorkflowConfig], name: str) -> dict[str, 
 
 __all__ = [
     "WORKFLOWS_DIR",
+    "WORKFLOW_SUFFIX",
     "ConfigError",
     "Serves",
     "WorkflowConfig",

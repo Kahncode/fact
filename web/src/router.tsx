@@ -7,6 +7,7 @@ import { HomePage } from "@/routes/home";
 import { ProjectLayout, ProjectTabPage } from "@/routes/project";
 import { ProjectsPage } from "@/routes/projects";
 import { RunsPage } from "@/routes/runs";
+import { SettingsPage } from "@/routes/settings";
 import { parseRunsSearch } from "@/lib/runs-search";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, `/runs`, and a project at `/<project>` with its
@@ -76,6 +77,15 @@ const projectRunsRoute = createRoute({
   },
 });
 
+const projectSettingsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "settings",
+  component: function ProjectSettings() {
+    const { project } = projectSettingsRoute.useParams();
+    return <SettingsPage project={project} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   projectsRoute,
@@ -86,7 +96,7 @@ const routeTree = rootRoute.addChildren([
     tab("tasks", "Tasks"),
     projectRunsRoute,
     tab("insights", "Insights"),
-    tab("settings", "Settings"),
+    projectSettingsRoute,
   ]),
 ]);
 
