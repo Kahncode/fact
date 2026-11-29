@@ -61,17 +61,30 @@ function useRefetchTasks() {
     ]);
 }
 
-/** Run now: start the project's workflow for the task, as a person (`POST /runs/start`). */
+/** Start the project's workflow for the task, as a person (`POST /runs/start`). */
+async function startRun(project: string, taskKey: string) {
+  const { data, error, response } = await api.POST("/api/v1/runs/start", {
+    body: { task_key: taskKey, project, override_deps: false, scheduled: false },
+  });
+  if (!response.ok || !data) throw refusal(error, response);
+  return data;
+}
+
+/** Run now on one project's task. */
 export function useStartRun(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (taskKey: string) => {
-      const { data, error, response } = await api.POST("/api/v1/runs/start", {
-        body: { task_key: taskKey, project, override_deps: false, scheduled: false },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
+    mutationFn: (taskKey: string) => startRun(project, taskKey),
+    onSuccess: refetch,
+  });
+}
+
+/** Run now on any project's task: the search box's "Start a run" action. */
+export function useStartAnyRun() {
+  const refetch = useRefetchTasks();
+  return useMutation({
+    mutationFn: ({ project, taskKey }: { project: string; taskKey: string }) =>
+      startRun(project, taskKey),
     onSuccess: refetch,
   });
 }

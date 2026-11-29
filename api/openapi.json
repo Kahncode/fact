@@ -3004,6 +3004,137 @@
         "title": "SchedulerState",
         "type": "object"
       },
+      "SearchProject": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SearchProject",
+        "type": "object"
+      },
+      "SearchResults": {
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/SearchProject"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/SearchRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/SearchTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "projects",
+          "tasks",
+          "runs"
+        ],
+        "title": "SearchResults",
+        "type": "object"
+      },
+      "SearchRun": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
+          }
+        },
+        "required": [
+          "id",
+          "project",
+          "task_key",
+          "task_title",
+          "status",
+          "outcome",
+          "created_at"
+        ],
+        "title": "SearchRun",
+        "type": "object"
+      },
+      "SearchTask": {
+        "properties": {
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "project",
+          "can_start"
+        ],
+        "title": "SearchTask",
+        "type": "object"
+      },
       "Skipped": {
         "properties": {
           "reason": {
@@ -6591,6 +6722,64 @@
           }
         },
         "summary": "Scheduler Run Next"
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "description": "Find projects by name, open tasks by key or title, and runs by id, task key or task title; nothing for no text.",
+        "operationId": "search_api_v1_search_get",
+        "parameters": [
+          {
+            "description": "Case-insensitive, anywhere in the field",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Case-insensitive, anywhere in the field",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most this many of each kind",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "description": "At most this many of each kind",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search"
       }
     },
     "/api/v1/steps/{step_id}": {

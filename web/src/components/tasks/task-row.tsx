@@ -13,7 +13,7 @@ export function TaskRow({ project, task }: { project: string; task: Task }) {
   return (
     <tr data-task={task.key} className="border-t align-top">
       <td className="px-3 py-2 whitespace-nowrap">
-        <TaskKeyLink project={project} taskKey={task.key} />
+        <TaskKeyLink project={project} taskKey={task.key} row />
       </td>
       <td className="max-w-96 px-3 py-2 text-sm">{task.title}</td>
       <td className="px-3 py-2">

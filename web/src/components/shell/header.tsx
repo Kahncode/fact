@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 
 import { NotificationsLink } from "@/components/shell/notifications";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
-import { SearchBox } from "@/components/shell/search-box";
+import { CommandBox } from "@/components/shell/command-box";
 
 export function Header() {
   const { project } = useParams({ strict: false });
@@ -18,7 +18,7 @@ export function Header() {
         <ProjectSwitcher current={project} />
       </nav>
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
-        <SearchBox />
+        <CommandBox />
         <NotificationsLink />
       </div>
     </div>

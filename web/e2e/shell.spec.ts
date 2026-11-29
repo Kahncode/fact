@@ -31,13 +31,55 @@ test("the project switcher and the tabs navigate between a project's pages", asy
 
 test("`/` focuses the search box", async ({ page }) => {
   await page.goto("/demo");
-  const search = page.getByRole("searchbox", { name: "Search" });
+  const search = page.getByRole("combobox", { name: "Search" });
   // `keyboard.press` does not wait, so wait for the shell (and the listener it adds) to mount first.
   await expect(search).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await expect(search).not.toBeFocused();
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
+});
+
+test("Ctrl+K, a run id and Enter open the run", async ({ page, request }) => {
+  const runs = await request.get("/api/v1/runs", { params: { task_key: "task:seed-loop" } });
+  const [run] = (await runs.json()) as { id: string }[];
+  if (!run) throw new Error("the seeded API has no run of task:seed-loop");
+  await page.goto("/");
+  const search = page.getByRole("combobox", { name: "Search" });
+  await expect(search).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  await page.keyboard.press("Control+K");
+  await expect(search).toBeFocused();
+  await search.fill(run.id);
+  await expect(page.getByRole("option", { name: new RegExp(`Runs\\s*${run.id}`) })).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(new RegExp(`/demo/runs/${run.id}$`));
+});
+
+test("`g r` goes to the Runs tab, `j` picks its first row and Enter opens it", async ({ page }) => {
+  await page.goto("/demo");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await page.keyboard.press("g");
+  await page.keyboard.press("r");
+  await expect(page).toHaveURL(/\/demo\/runs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Runs");
+  await expect(page.locator("[data-row-link]").first()).toBeVisible();
+
+  await page.keyboard.press("j");
+  await expect(page.locator("[data-row-link]").first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/demo\/runs\/[^/?]+$/);
+});
+
+test("`?` opens the shortcuts help", async ({ page }) => {
+  await page.goto("/demo");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 });
 
 // How far the page scrolls sideways (the e2e config has no DOM types, so the expression is a string).

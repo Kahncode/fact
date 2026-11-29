@@ -57,9 +57,19 @@ export function TaskRunLink({
 }
 
 /** A task key, linking to its page in fact. */
-export function TaskKeyLink({ project, taskKey }: { project: string; taskKey: string }) {
+export function TaskKeyLink({
+  project,
+  taskKey,
+  row = false,
+}: {
+  project: string;
+  taskKey: string;
+  /** The link of a list's row, which `j`/`k` move between. */
+  row?: boolean;
+}) {
   return (
     <Link
+      data-row-link={row || undefined}
       to="/$project/tasks/$key"
       params={{ project, key: taskKey }}
       className="font-mono text-sm text-sage-ink hover:underline"

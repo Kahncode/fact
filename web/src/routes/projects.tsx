@@ -49,6 +49,7 @@ function ProjectRow({ project }: { project: Schemas["ProjectOut"] }) {
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <Link
+            data-row-link
             to="/$project"
             params={{ project: project.name }}
             className="font-medium hover:underline"

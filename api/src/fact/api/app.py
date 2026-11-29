@@ -22,6 +22,7 @@ from fact.api.routers import (
     run_start,
     runs,
     scheduler,
+    search,
     stream,
     tasks,
     usage,
@@ -86,6 +87,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     app.include_router(usage.router)
     app.include_router(versions.router)
     app.include_router(insights.router)
+    app.include_router(search.router)
     app.include_router(stream.router)
     serve_ui(app, ui_dist)
     return app
