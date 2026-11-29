@@ -10,7 +10,7 @@ type ProjectInsights = Schemas["ProjectInsights"];
 // The project view (docs/spec/11-ui-and-notifications.md, Insights): runs per day by outcome, the headline numbers,
 // then cost, time and retries per stage and where runs fail.
 
-function tiles(insights: ProjectInsights): Tile[] {
+function tiles(insights: Schemas["Insights"]): Tile[] {
   const unknown = insights.cost_unknown_steps;
   return [
     { label: "Runs", value: String(insights.runs) },
@@ -40,10 +40,15 @@ function tiles(insights: ProjectInsights): Tile[] {
   ];
 }
 
+/** The headline numbers, of one project or of every one together (Home). */
+export function InsightTiles({ insights }: { insights: Schemas["Insights"] }) {
+  return <StatTiles tiles={tiles(insights)} />;
+}
+
 export function ProjectInsightsView({ insights }: { insights: ProjectInsights }) {
   return (
     <>
-      <StatTiles tiles={tiles(insights)} />
+      <InsightTiles insights={insights} />
       <RunsChart days={insights.days} />
       <section aria-labelledby="per-stage" className="flex flex-col gap-2">
         <h2 id="per-stage" className="text-lg font-semibold">

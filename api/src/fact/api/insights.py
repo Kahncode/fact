@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from fact.api.insight_schemas import DayRuns, ProjectInsights, WorkflowInsights
+from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights, WorkflowInsights
 from fact.api.insight_stages import FAILED, build_insights, per, stage_insights
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_rows import classification_labels
@@ -71,8 +71,10 @@ class _Seen:
     gated: frozenset[str]  # runs with a finished `gate` step: a person answered it
 
 
-async def _read(session: AsyncSession, project_id: int, window: Window, workflow_type: str | None) -> _Seen:
-    query = select(Run).where(Run.project_id == project_id, Run.created_at >= window.start, Run.created_at < window.end)
+async def _read(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> _Seen:
+    query = select(Run).where(Run.created_at >= window.start, Run.created_at < window.end)
+    if project_id is not None:
+        query = query.where(Run.project_id == project_id)
     if workflow_type is not None:
         query = query.where(Run.workflow_type == workflow_type)
     runs = (await session.scalars(query.order_by(Run.created_at, Run.id))).all()
@@ -115,17 +117,17 @@ def _days(window: Window, seen: _Seen) -> list[DayRuns]:
     return [DayRuns(day=day, **counts.get(day, {})) for day in window.days()]
 
 
-async def project_insights(session: AsyncSession, project: str, project_id: int, window: Window) -> ProjectInsights:
+async def insights(session: AsyncSession, project_id: int | None, window: Window) -> Insights:
+    """Count one project's runs in the window, or every project's (`project_id` None)."""
     seen = await _read(session, project_id, window, None)
     buckets = [_bucket(r, seen) for r in seen.runs]
     finished = [r for r in seen.runs if r.status == RunStatus.FINISHED]
     tasks_done = len({r.task_key for r in seen.runs if _done(r, seen)})
     cost = sum((Decimal(r.cost_usd) for r in seen.runs), Decimal(0))
     merged_by_fact = buckets.count("merged_by_fact")
-    return ProjectInsights(
+    return Insights(
         from_=window.start,
         to=window.end,
-        project=project,
         runs=len(seen.runs),
         days=_days(window, seen),
         tasks_done=tasks_done,
@@ -136,6 +138,11 @@ async def project_insights(session: AsyncSession, project: str, project_id: int,
         auto_merged_share=_share(merged_by_fact, merged_by_fact + buckets.count("merged_after_review")),
         stages=stage_insights(seen.runs, seen.steps),
     )
+
+
+async def project_insights(session: AsyncSession, project: str, project_id: int, window: Window) -> ProjectInsights:
+    found = await insights(session, project_id, window)
+    return ProjectInsights(**dict(found), project=project)
 
 
 async def workflow_insights(

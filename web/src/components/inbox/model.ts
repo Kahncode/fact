@@ -7,6 +7,13 @@ import { apiDate } from "@/lib/format";
 export type Notification = Schemas["NotificationOut"];
 export type RunDetail = Schemas["RunDetail"];
 
+/** The background class of a notification's severity dot. */
+export const SEVERITY_DOT: Record<string, string> = {
+  error: "bg-status-failed",
+  warning: "bg-status-waiting",
+  info: "bg-status-running",
+};
+
 export type Day = "Today" | "This week" | "Older";
 const DAYS: readonly Day[] = ["Today", "This week", "Older"];
 const WEEK_DAYS = 7;

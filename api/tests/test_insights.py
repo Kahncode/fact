@@ -133,6 +133,24 @@ async def test_workflow_insights_add_builds_and_latest_manifest(client: AsyncCli
     assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
 
 
+@pytest.mark.usefixtures("seeded")
+async def test_insights_across_projects_count_every_projects_runs(app: FastAPI, client: AsyncClient) -> None:
+    async with app.state.sessions() as session:
+        other = Project(name="other", home_repo="example/other")
+        session.add(other)
+        await session.flush()
+        session.add(_run("o1", 2, "0.5", outcome="failed", project_id=other.id))
+        await session.commit()
+
+    everyone = (await client.get("/api/v1/insights", params=WINDOW)).json()
+    fact = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+
+    assert (everyone["runs"], fact["runs"]) == (7, 6)
+    assert Decimal(everyone["cost_usd"]) == Decimal(5)
+    assert [d["failed"] for d in everyone["days"]] == [0, 2, 0]
+    assert "project" not in everyone
+
+
 async def test_an_empty_window_has_no_shares_and_every_day(client: AsyncClient) -> None:
     response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
     body = response.json()

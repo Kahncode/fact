@@ -2,23 +2,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { projectsQuery } from "@/api/queries";
+import { RUN_COLUMNS } from "@/components/runs/columns";
 import { RunRow } from "@/components/runs/run-row";
 import { RunsFilters } from "@/components/runs/runs-filters";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
 import { useNow } from "@/lib/use-now";
-
-const COLUMNS = [
-  "Status",
-  "Task",
-  "Stage or outcome",
-  "Started by",
-  "Started",
-  "Duration",
-  "Cost",
-  "PRs",
-];
 
 /** One page of runs, in progress first; the key starts with `runs`, so the stream's run and step hints refetch it. */
 function useRuns(search: RunsSearch, project: string | undefined) {
@@ -109,7 +99,7 @@ export function RunsList({
           <table aria-label="Runs" className="w-full min-w-[56rem] text-left">
             <thead className="text-xs text-muted-foreground">
               <tr>
-                {COLUMNS.map((column) => (
+                {RUN_COLUMNS.map((column) => (
                   <th key={column} scope="col" className="px-3 py-2 font-medium">
                     {column}
                   </th>
