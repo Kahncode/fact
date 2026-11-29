@@ -4,7 +4,7 @@ from typing import Annotated
 
 import httpx
 import typer
-from fact.cli.projects import format_table
+from fact.cli.api_client import format_table
 from fact.cli.runs import API, api_error, call_api
 
 app = typer.Typer(help="Notifications: runs waiting for you, PRs ready, runs that failed.")

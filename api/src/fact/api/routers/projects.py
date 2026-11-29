@@ -39,6 +39,7 @@ class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200, pattern=PROJECT_NAME)
     home: str = Field(max_length=300)  # GitHub "owner/repo" holding the project's `.fact/`
     path: str | None = Field(default=None, max_length=1000)  # an absolute path to a local checkout of the home
+    paused: bool = False  # registered paused: the scheduler starts none of its tasks until it is resumed
 
     @field_validator("home")
     @classmethod
@@ -124,7 +125,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
         config = await read_home_config(settings, body.home)
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    project = Project(name=body.name, home_repo=body.home, path=body.path)
+    project = Project(name=body.name, home_repo=body.home, path=body.path, paused=body.paused)
     session.add(project)
     await session.flush()
     await set_repositories(session, project, config.repositories)

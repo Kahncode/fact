@@ -17,6 +17,7 @@ from fact.core.github import (
     GitHubAppConfigError,
     GitHubNotFoundError,
 )
+from fact.core.github import app as github_app
 from fact.core.logging import configure_logging
 from fact.core.settings import Settings
 
@@ -43,6 +44,7 @@ class FakeGitHub:
     installed: set[str] = field(default_factory=lambda: {"kahncode/fact"})
     requests: list[httpx.Request] = field(default_factory=list)
     minted: list[str] = field(default_factory=list)
+    page_size: int = 100  # of `/installation/repositories`
 
     @property
     def transport(self) -> httpx.MockTransport:
@@ -66,6 +68,16 @@ class FakeGitHub:
             return httpx.Response(201, json={"token": token, "expires_at": expires})
         if path == "/users/fact-factory[bot]":
             return httpx.Response(200, json={"id": BOT_USER_ID, "login": "fact-factory[bot]"})
+        return self._listing(request)
+
+    def _listing(self, request: httpx.Request) -> httpx.Response:
+        """Answer the listing of the App's installations, and of its one installation's repositories by page."""
+        if request.url.path == "/app/installations":
+            return httpx.Response(200, json=[{"id": INSTALLATION_ID, "account": {"login": "Kahncode"}}])
+        if request.url.path == "/installation/repositories":
+            start = (int(request.url.params["page"]) - 1) * self.page_size
+            names = sorted(self.installed)[start : start + self.page_size]
+            return httpx.Response(200, json={"repositories": [{"full_name": n} for n in names]})
         return httpx.Response(404, json={"message": "Not Found"})
 
     def paths(self) -> list[str]:
@@ -169,6 +181,18 @@ async def test_installation_token_rejects_bad_names(gh: GitHubApp, fake: FakeGit
     with pytest.raises(ValueError, match="owner/repo"):
         await gh.installation_token(name)
     assert fake.requests == []
+
+
+async def test_reachable_repositories_lists_every_page(
+    gh: GitHubApp, fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(github_app, "PAGE_SIZE", 2)
+    fake.page_size = 2
+    fake.installed = {"kahncode/fact", "kahncode/web", "Kahncode/api", "kahncode/zed"}
+
+    assert await gh.reachable_repositories() == ["Kahncode/api", "kahncode/fact", "kahncode/web", "kahncode/zed"]
+    minted = [json.loads(r.content) for r in fake.requests if r.url.path.endswith("/access_tokens")]
+    assert minted == [{"permissions": {"metadata": "read"}}]
 
 
 async def test_bot_identity(gh: GitHubApp, fake: FakeGitHub) -> None:

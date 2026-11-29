@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
-from fact.cli import projects
+from fact.cli import api_client
 from fact.cli.main import app
 from fact.core.settings import Settings
 from typer.testing import CliRunner
@@ -70,7 +70,7 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 def _use(monkeypatch: pytest.MonkeyPatch, settings: Settings, handler: Handler) -> None:
     transport = httpx.MockTransport(handler)
-    monkeypatch.setattr(projects, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
+    monkeypatch.setattr(api_client, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
 
 
 def test_run_starts(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:

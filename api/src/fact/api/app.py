@@ -14,6 +14,7 @@ from fact.api.routers import (
     human,
     insights,
     notifications,
+    onboarding,
     project_settings,
     project_tasks,
     projects,
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     app.include_router(health.router)
     app.include_router(projects.router)
     app.include_router(project_settings.router)
+    app.include_router(onboarding.router)
     app.include_router(run_start.router)
     app.include_router(runs.router)
     app.include_router(run_outputs.router)

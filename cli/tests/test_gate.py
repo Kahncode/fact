@@ -4,7 +4,7 @@ import json
 
 import httpx
 import pytest
-from fact.cli import projects
+from fact.cli import api_client
 from fact.cli.main import app
 from fact.core.settings import Settings
 from typer.testing import CliRunner
@@ -35,7 +35,7 @@ def _api(monkeypatch: pytest.MonkeyPatch, settings: Settings, *, gate: dict | No
         return httpx.Response(200, json={"id": "abc123"})
 
     transport = httpx.MockTransport(handler)
-    monkeypatch.setattr(projects, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
+    monkeypatch.setattr(api_client, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
     return posts
 
 

@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 import jwt
@@ -21,6 +22,7 @@ from fact.core.settings import Settings, config_file, get_settings
 JWT_BACKDATE = timedelta(seconds=60)  # tolerate clock drift with GitHub
 JWT_LIFETIME = timedelta(minutes=9)  # GitHub caps App JWTs at 10 minutes
 TOKEN_REFRESH_MARGIN = timedelta(minutes=5)
+PAGE_SIZE = 100  # GitHub's largest page
 
 _FULL_NAME = re.compile(r"^[A-Za-z0-9-]+/(?!\.\.?$)[A-Za-z0-9._-]+$")
 
@@ -229,6 +231,23 @@ class GitHubApp:
             raise GitHubError(msg)
         return installations[0]
 
+    async def reachable_repositories(self) -> list[str]:
+        """
+        List every repository the App can reach, `owner/repo` sorted case-insensitively, across its installations.
+
+        Each installation is listed with a token of its own, minted for this listing with only metadata read.
+        """
+        async with self.api_client(self.app_jwt()) as client:
+            installations = await _pages(client, "/app/installations", None)
+        names: list[str] = []
+        for installation in installations:
+            async with self.api_client(self.app_jwt()) as client:
+                body = {"permissions": {"metadata": "read"}}
+                answer = (await client.post(f"/app/installations/{installation['id']}/access_tokens", json=body)).json()
+            async with self.api_client(answer["token"]) as client:
+                names += [r["full_name"] for r in await _pages(client, "/installation/repositories", "repositories")]
+        return sorted(set(names), key=str.lower)
+
     async def bot_identity(self) -> BotIdentity:
         """
         Look up the App's bot user, for commit authorship. The user lookup is public, so it runs unauthenticated.
@@ -242,6 +261,19 @@ class GitHubApp:
                 user = (await client.get(f"/users/{name}")).json()
             self._bot = BotIdentity(slug=info.slug, name=name, email=f"{user['id']}+{name}@users.noreply.github.com")
         return self._bot
+
+
+async def _pages(client: httpx.AsyncClient, path: str, key: str | None) -> list[dict[str, Any]]:
+    """GET every page of a GitHub list, its items at the top level or under `key`."""
+    items: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        body = (await client.get(path, params={"per_page": PAGE_SIZE, "page": page})).json()
+        found = body if key is None else body[key]
+        items += found
+        if len(found) < PAGE_SIZE:
+            return items
+        page += 1
 
 
 _SHARED: dict[tuple[str | None, str | None, str], GitHubApp] = {}
