@@ -32,3 +32,40 @@ jobs:
       # which otherwise runs until GitHub's 6 h job limit. The full suite takes about 5 min.
       - run: uv run pytest
         timeout-minutes: 20
+
+  web:
+    # The UI's checks: lint, types, unit tests, the generated API types against api/openapi.json, the build, and
+    # the Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - run: uv sync --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # corepack installs the pnpm version web/package.json pins
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # Fails when api/openapi.json changed without `pnpm gen:api`
+      - run: pnpm gen:api:check
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
