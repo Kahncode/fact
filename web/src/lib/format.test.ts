@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { formatRelative, formatUsd } from "@/lib/format";
+import { formatDuration, formatRelative, formatUsd } from "@/lib/format";
 
 test.each([
   ["0", "$0.00"],
@@ -23,4 +23,14 @@ test.each([
   [-2 * 3_600, "in 2 hours"],
 ])("%i seconds ago reads %s", (seconds, expected) => {
   expect(formatRelative(ago(seconds), now)).toBe(expected);
+});
+
+test.each([
+  [0, "0s"],
+  [45.7, "45s"],
+  [185, "3m 05s"],
+  [2 * 3_600 + 10 * 60 + 5, "2h 10m"],
+  [3 * 86_400 + 4 * 3_600 + 59, "3d 4h"],
+])("a duration of %f seconds reads %s", (seconds, expected) => {
+  expect(formatDuration(seconds)).toBe(expected);
 });
