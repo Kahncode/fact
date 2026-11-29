@@ -38,7 +38,7 @@ from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_al
 from fact.cli.task_sync import TaskSync
 from fact.cli.temporal_admin import NamespaceRetention
 from fact.cli.use import PinError, current_pin, pin, venv_python
-from fact.cli.web_dev import ui_dev_server
+from fact.cli.web_dev import ui_dev_server, ui_url
 from fact.core.local_auth import ensure_local_token
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
@@ -149,7 +149,8 @@ def _supervise(  # noqa: PLR0913
 
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
     sync = task_sync(settings, checkout, log)
-    sign_in = SignInLink(settings, log)
+    built_ui = [settings.api_url] if checkout is not None else []  # its cookie is the API host's, not Vite's
+    sign_in = SignInLink(settings, log, origins=[ui_url(), *built_ui])
     if checkout is None:
         return run_all(build_commands(settings, temporal_exe), run_dir(settings), chain(retention, sync, sign_in))
     workers = generations(settings, log)
