@@ -50,7 +50,7 @@
 
   /* The run graph's canvas (G1): soft dots on raised paper, the edges a run took in sage ink, the others dashed. */
   --graph-bg: var(--paper-raised);
-  --graph-dot: #d6cfbf;
+  --graph-dot: #c8bea9;
   --graph-taken: var(--sage-ink);
   --graph-untaken: #a49d8e;
 

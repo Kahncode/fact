@@ -183,8 +183,8 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
       >
         <Background
           variant={BackgroundVariant.Dots}
-          gap={18}
-          size={1.1}
+          gap={12}
+          size={1.25}
           color="var(--graph-dot)"
           bgColor="var(--graph-bg)"
         />
