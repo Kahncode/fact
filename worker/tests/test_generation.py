@@ -218,20 +218,26 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
 async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox() -> None:
     resolved: list[str] = []
     listed = [
-        {"id": 1, "dedupe_key": "version_refused:acme:abc:"},
-        {"id": 2, "dedupe_key": "version_refused:acme-two:def:"},  # another project, sharing the prefix
+        {"id": 1, "project_id": 7, "dedupe_key": "version_refused:acme:abc:"},
+        {
+            "id": 2,
+            "project_id": 8,
+            "dedupe_key": "version_refused:acme-two:def:",
+        },  # another project, sharing the prefix
+        {"id": 3, "project_id": None, "dedupe_key": "version_refused:acme:0123:"},  # an older worker sent no project
     ]
 
     def handle(request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
-            return httpx.Response(200, json=listed)
+            by_project = "project" in request.url.params
+            return httpx.Response(200, json=[n for n in listed if not by_project or n["project_id"] is not None])
         resolved.append(request.url.path)
         return httpx.Response(200, json={})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await resolve_refusals(http, "http://api.test", "acme")
 
-    assert resolved == ["/api/v1/notifications/1/resolve"]
+    assert resolved == ["/api/v1/notifications/1/resolve", "/api/v1/notifications/3/resolve"]
 
 
 def test_only_the_newest_generation_keeps_watching_its_projects(settings: Settings) -> None:
