@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function Desktop() {
-  useLiveUpdates();
+  useLiveUpdates(["home"]);
   useDesktopNotifications();
   return null;
 }

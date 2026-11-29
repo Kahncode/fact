@@ -32,7 +32,9 @@ log = get_logger(__name__)
 FORWARD_PATH = "/api/v1/stream/events"
 FORWARD_TIMEOUT_S = 5.0
 QUEUE_MAX = 1000  # a subscriber this far behind is dropped; its client reconnects and refetches
-PENDING = "fact.events.pending"  # `Session.info` key: (type, id) -> project id, published at commit
+PENDING = "fact.events.pending"  # `Session.info` key: (type, id) -> (project id, run id), published at commit
+HOME = "home"
+NOTIFICATIONS = "notifications"
 
 
 class ChangeType(StrEnum):
@@ -43,18 +45,64 @@ class ChangeType(StrEnum):
 
 
 class ChangeEvent(BaseModel):
-    """Something changed: refetch it. `project` is the project's name, None for a notification about none."""
+    """
+    Something changed: refetch it. `project` is the project's name, None for a notification about none.
+
+    `run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.
+    """
 
     type: ChangeType
     id: str
     project: str | None
+    run: str | None = None
+
+
+class Topic(BaseModel, frozen=True):
+    """
+    What a `/stream` client subscribes to: `project:<name>`, `run:<id>`, `home` or `notifications` (`parse`).
+
+    - `project:<name>`: every hint of that project (its runs, their steps, its notifications, the project itself).
+    - `run:<id>`: that run and its steps (its notifications come with `notifications`).
+    - `home`: the cross-project rows Home, the Runs and Projects pages and the global inbox show: every hint (a run
+      row shows its current stage and cost, which its steps change).
+    - `notifications`: every notification hint and nothing else, for the shell's badge and desktop notifications on
+      any page (organizations will scope it, M5.2).
+    """
+
+    kind: str
+    value: str = ""
+
+    @classmethod
+    def parse(cls, text: str) -> Self | None:
+        """Return the topic `text` names, or None for an unknown one."""
+        if text in {HOME, NOTIFICATIONS}:
+            return cls(kind=text)
+        kind, sep, value = text.partition(":")
+        if sep and value and kind in {"project", "run"}:
+            return cls(kind=kind, value=value)
+        return None
+
+    def matches(self, change: ChangeEvent) -> bool:
+        match self.kind:
+            case "project":
+                return change.project == self.value
+            case "run":
+                return change.type in {ChangeType.RUN, ChangeType.STEP} and change.run == self.value
+            case "notifications":
+                return change.type == ChangeType.NOTIFICATION
+            case _:
+                return True
 
 
 class Subscription:
-    """One `/stream` client's queue; None in it means it fell behind and should end."""
+    """One `/stream` client's topics and queue; None in the queue means it fell behind and should end."""
 
-    def __init__(self) -> None:
+    def __init__(self, topics: Iterable[Topic]) -> None:
+        self.topics = frozenset(topics)
         self.queue: asyncio.Queue[ChangeEvent | None] = asyncio.Queue(QUEUE_MAX + 1)
+
+    def wants(self, change: ChangeEvent) -> bool:
+        return any(topic.matches(change) for topic in self.topics)
 
     def put(self, item: ChangeEvent) -> None:
         if self.queue.qsize() >= QUEUE_MAX:
@@ -74,8 +122,8 @@ class Broker:
         self._subscriptions: weakref.WeakSet[Subscription] = weakref.WeakSet()
         self._watches: dict[str, set[asyncio.Event]] = {}
 
-    def subscribe(self) -> Subscription:
-        subscription = Subscription()
+    def subscribe(self, topics: Iterable[Topic]) -> Subscription:
+        subscription = Subscription(topics)
         self._subscriptions.add(subscription)
         return subscription
 
@@ -84,7 +132,8 @@ class Broker:
 
     def publish(self, change: ChangeEvent) -> None:
         for subscription in list(self._subscriptions):
-            subscription.put(change)
+            if subscription.wants(change):
+                subscription.put(change)
         self.touch(change.id)
 
     def touch(self, name: str) -> None:
@@ -157,35 +206,49 @@ class Forwarder:
             log.warning("stream_forward_failed", changes=len(changes), error=str(exc))
 
 
-def changed(session: Any, kind: ChangeType, ids: Iterable[str | int], project_id: int | None) -> None:  # noqa: ANN401
-    """Record rows a bulk statement changed, to publish once the session commits (a no-op outside the API)."""
-    pending = session.info.setdefault(PENDING, {})
+type Pending = dict[tuple[ChangeType, str], tuple[int | None, str | None]]  # (type, id) -> (project id, run id)
+
+
+def changed(
+    session: Any,  # noqa: ANN401
+    kind: ChangeType,
+    ids: Iterable[str | int],
+    project_id: int | None,
+    run_id: str | None = None,
+) -> None:
+    """
+    Record rows a bulk statement changed, to publish once the session commits (a no-op outside the API).
+
+    Runs and notifications only: a step's hint needs its run, which the ORM's tracking reads. `run_id` is a
+    notification's run; a run's is its own id.
+    """
+    pending: Pending = session.info.setdefault(PENDING, {})
     for row_id in ids:
-        pending.setdefault((kind, str(row_id)), project_id)
+        pending.setdefault((kind, str(row_id)), (project_id, str(row_id) if kind == ChangeType.RUN else run_id))
 
 
-def _tracked(obj: object) -> tuple[ChangeType, str, int | None] | None:
+def _tracked(obj: object) -> tuple[ChangeType, str, int | None, str | None] | None:
     match obj:
         case Run():
-            return ChangeType.RUN, obj.id, obj.project_id
+            return ChangeType.RUN, obj.id, obj.project_id, obj.id
         case Step():
-            return ChangeType.STEP, obj.id, None  # its run's project, looked up at flush
+            return ChangeType.STEP, obj.id, None, obj.run_id  # its run's project, looked up at flush
         case Notification():
-            return ChangeType.NOTIFICATION, str(obj.id), obj.project_id
+            return ChangeType.NOTIFICATION, str(obj.id), obj.project_id, obj.run_id
         case Project():
-            return ChangeType.PROJECT, str(obj.id), obj.id
+            return ChangeType.PROJECT, str(obj.id), obj.id, None
     return None
 
 
 def _after_flush(session: Session, _context: object) -> None:
-    pending: dict[tuple[ChangeType, str], int | None] = session.info.setdefault(PENDING, {})
+    pending: Pending = session.info.setdefault(PENDING, {})
     dirty = [o for o in session.dirty if session.is_modified(o, include_collections=False)]
     steps: dict[str, str] = {}
     for obj in (*session.new, *dirty, *session.deleted):
         if (tracked := _tracked(obj)) is None:
             continue
-        kind, row_id, project_id = tracked
-        pending.setdefault((kind, row_id), project_id)
+        kind, row_id, project_id, run_id = tracked
+        pending.setdefault((kind, row_id), (project_id, run_id))
         if isinstance(obj, Step):
             steps[row_id] = obj.run_id
     if steps:
@@ -193,11 +256,11 @@ def _after_flush(session: Session, _context: object) -> None:
             rows = session.execute(select(Run.id, Run.project_id).where(Run.id.in_(set(steps.values()))))
             projects = dict(rows.all())
         for step_id, run_id in steps.items():
-            pending[ChangeType.STEP, step_id] = projects.get(run_id)
+            pending[ChangeType.STEP, step_id] = (projects.get(run_id), run_id)
 
 
-def _project_names(session: Session, pending: dict[tuple[ChangeType, str], int | None]) -> dict[int, str]:
-    ids = {p for p in pending.values() if p is not None}
+def _project_names(session: Session, pending: Pending) -> dict[int, str]:
+    ids = {p for p, _ in pending.values() if p is not None}
     if not ids:
         return {}
     with session.no_autoflush:
@@ -211,15 +274,16 @@ def session_class(broker: Publisher) -> type[Session]:
 
     def before_commit(session: Session) -> None:
         session.flush()  # what is still pending must be collected before the commit
-        pending = session.info.get(PENDING, {})
-        missing = {p for p in pending.values() if p is not None and p not in names}
+        pending: Pending = session.info.get(PENDING, {})
+        missing = {p for p, _ in pending.values() if p is not None and p not in names}
         if missing:
-            names.update(_project_names(session, {k: v for k, v in pending.items() if v in missing}))
+            names.update(_project_names(session, {k: v for k, v in pending.items() if v[0] in missing}))
 
     def after_commit(session: Session) -> None:
-        pending = session.info.pop(PENDING, {})
-        for (kind, row_id), project_id in pending.items():
-            broker.publish(ChangeEvent(type=kind, id=row_id, project=names.get(project_id) if project_id else None))
+        pending: Pending = session.info.pop(PENDING, {})
+        for (kind, row_id), (project_id, run_id) in pending.items():
+            project = names.get(project_id) if project_id else None
+            broker.publish(ChangeEvent(type=kind, id=row_id, project=project, run=run_id))
 
     def after_rollback(session: Session) -> None:
         session.info.pop(PENDING, None)
