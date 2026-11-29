@@ -40,3 +40,22 @@ const exact = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyl
 export function formatExact(date: Date): string {
   return exact.format(date);
 }
+
+/** "45s", "3m 05s", "2h 10m", "3d 4h": the two largest units of a duration in seconds. */
+export function formatDuration(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  const secs = seconds % 60;
+  if (days > 0) {
+    return `${String(days)}d ${String(hours)}h`;
+  }
+  if (hours > 0) {
+    return `${String(hours)}h ${String(minutes).padStart(2, "0")}m`;
+  }
+  if (minutes > 0) {
+    return `${String(minutes)}m ${String(secs).padStart(2, "0")}s`;
+  }
+  return `${String(secs)}s`;
+}

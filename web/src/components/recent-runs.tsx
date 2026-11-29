@@ -5,7 +5,7 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 
 const LIMIT = 5;
 
-// Placeholder until the Runs page exists: the newest runs, read through the typed client.
+// Placeholder until the Home widgets exist: the newest runs, read through the typed client.
 export function RecentRuns() {
   const runs = useQuery({
     queryKey: ["runs", { limit: LIMIT }],

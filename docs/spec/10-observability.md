@@ -23,7 +23,7 @@ The `events` table and `POST /runs/{id}/events` from M0 were never used; #17 rem
 | Attempts and loops | step, run | e.g. implement ran 3 times before tests passed |
 | Human touches | run | Gate answers, extra instructions, manual commits; the metric Warp tracks |
 | Outcome | run | Generic, whatever the workflow: succeeded, nothing_to_do (succeeded with nothing to do: no output), failed, needs_human (gave up, such as an exhausted checks loop), stopped (a person stopped the run, or rejected its plan at the `approve_plan` gate). The change set's open, merged and closed are states of its output, not outcomes |
-| Outputs | run | What the run produced, recorded by its steps: a change set and its state, tasks created, a deployment and its URL, and so on. Built: table `run_outputs`, `PUT /api/v1/runs/{id}/outputs/{key}` and `GET /api/v1/runs/{id}/outputs`, shown by `fact runs` and `fact status`; the change set is the only kind so far |
+| Outputs | run | What the run produced, recorded by its steps: a change set and its state, tasks created, a deployment and its URL, and so on. Built: table `run_outputs`, `PUT /api/v1/runs/{id}/outputs/{key}` and `GET /api/v1/runs/{id}/outputs`, shown by the UI's Runs page and `fact status`; the change set is the only kind so far |
 
 Logs and transcripts are kept forever for now, like rows; a retention setting can come later if storage grows.
 

@@ -101,7 +101,7 @@ def clean_ended_runs(
                 report.remove(label, why, lambda p=path: delete(p))
     report.note(
         f"{len(runs.ended)} ended run(s); their database rows (runs, steps, costs, notifications) "
-        "are kept, so `fact runs` still lists them with their costs"
+        "are kept, so the Runs page still lists them with their costs"
     )
     if runs.open:
         report.keep(f"the files of {runs.open} open run(s)", "a run still open is never touched")
