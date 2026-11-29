@@ -4798,6 +4798,46 @@
         "summary": "Count Notifications"
       }
     },
+    "/api/v1/notifications/{notification_id}": {
+      "get": {
+        "description": "One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens.",
+        "operationId": "get_notification_api_v1_notifications__notification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notification"
+      }
+    },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
         "description": "Mark a notification read; reading it again keeps the first time.",
