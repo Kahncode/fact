@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fact.api.pool_lock import PoolLease
 from fact.core.models import PoolLock
 from fastapi import FastAPI
@@ -10,6 +11,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 POOL = "acme"
+
+pytestmark = pytest.mark.usefixtures("sqlite_only")  # the lease row; Postgres's advisory lock: test_pool_advisory.py
 
 
 class _ReleaseOnRollback:

@@ -1,8 +1,8 @@
 """
 ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, and the
-task mirror (tasks and task cursors, `fact.api.mirror`).
+Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
+and the task mirror (tasks and task cursors, `fact.api.mirror`).
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -289,3 +289,12 @@ class PoolLock(Base):
     holder: Mapped[str] = mapped_column(String(32))
     expires_at: Mapped[datetime] = _ts(nullable=False)  # a holder that died lets go here
     again: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PoolRequest(Base):
+    """On Postgres, `PoolLock.again`: a call found the pool's advisory lock held (`fact.api.pool_advisory`)."""
+
+    __tablename__ = "pool_requests"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    requested_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
