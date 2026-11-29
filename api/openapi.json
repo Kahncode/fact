@@ -378,6 +378,91 @@
         "title": "Hold",
         "type": "string"
       },
+      "HomeCheck": {
+        "description": "Whether the home can be registered: `ok` when the App reaches it and its `.fact/project.yaml` parses.",
+        "properties": {
+          "access_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Error"
+          },
+          "config_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Error"
+          },
+          "home": {
+            "title": "Home",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "home",
+          "ok"
+        ],
+        "title": "HomeCheck",
+        "type": "object"
+      },
+      "HomeCheckIn": {
+        "properties": {
+          "home": {
+            "maxLength": 300,
+            "title": "Home",
+            "type": "string"
+          }
+        },
+        "required": [
+          "home"
+        ],
+        "title": "HomeCheckIn",
+        "type": "object"
+      },
       "Hydrated": {
         "properties": {
           "key": {
@@ -1174,6 +1259,11 @@
               }
             ],
             "title": "Path"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1497,6 +1587,77 @@
           }
         },
         "title": "ProjectWorkflows",
+        "type": "object"
+      },
+      "ReachableRepositories": {
+        "properties": {
+          "app_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Slug"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "install_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Install Url"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReachableRepository"
+            },
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "title": "ReachableRepositories",
+        "type": "object"
+      },
+      "ReachableRepository": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "ReachableRepository",
         "type": "object"
       },
       "ReadyTask": {
@@ -4412,6 +4573,25 @@
         "summary": "Put Artifact"
       }
     },
+    "/api/v1/github/repositories": {
+      "get": {
+        "description": "Every repository the GitHub App can reach, to pick a new project's home from.",
+        "operationId": "reachable_repositories_api_v1_github_repositories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReachableRepositories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reachable Repositories"
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it.",
@@ -4887,6 +5067,45 @@
           }
         },
         "summary": "Create Project"
+      }
+    },
+    "/api/v1/projects/check": {
+      "post": {
+        "description": "Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.",
+        "operationId": "check_home_api_v1_projects_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Home"
       }
     },
     "/api/v1/projects/{name}": {

@@ -9,7 +9,7 @@ import httpx
 import psutil
 import pytest
 from api_bridge import fact, serve_api
-from fact.cli import projects
+from fact.cli import api_client
 from fact.cli import versions as versions_cli
 from fact.cli.main import app
 from fact.core import generations
@@ -111,7 +111,7 @@ def test_versions_with_the_api_down_prints_the_pins_on_disk(
         raise httpx.ConnectError(msg, request=request)
 
     transport = httpx.MockTransport(refuse)
-    monkeypatch.setattr(projects, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
+    monkeypatch.setattr(api_client, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport))
     result = CliRunner().invoke(app, ["versions"])
 
     assert result.exit_code == 0, result.output
