@@ -42,7 +42,7 @@ MAX_CI_FIX_ATTEMPTS = 2
 
 @workflow("standard")
 class Standard(Workflow):
-    sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node and Claude Code
+    sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node, Claude Code and Chromium for Playwright
 
     approve_plan = Stage("Approve plan", StepKind.GATE)
     implement = Agent("Implement")
