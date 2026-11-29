@@ -14,6 +14,20 @@
         "title": "ActiveRuns",
         "type": "object"
       },
+      "ArtifactSize": {
+        "description": "Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).",
+        "properties": {
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size"
+        ],
+        "title": "ArtifactSize",
+        "type": "object"
+      },
       "BuildInsight": {
         "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.",
         "properties": {
@@ -3824,6 +3838,100 @@
           }
         },
         "summary": "Get Artifact"
+      },
+      "head": {
+        "description": "Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist.",
+        "operationId": "artifact_size_api_v1_artifacts__key__head",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Artifact Size"
+      },
+      "patch": {
+        "description": "Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.\n\nBytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused\n(409, with the current size to resend from).",
+        "operationId": "append_artifact_api_v1_artifacts__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactSize"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactSize"
+                }
+              }
+            },
+            "description": "The offset is past the end"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Artifact"
       },
       "put": {
         "operationId": "put_artifact_api_v1_artifacts__key__put",
