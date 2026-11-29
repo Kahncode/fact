@@ -5,7 +5,8 @@ They run detached, tracked in `<data_dir>/run/` (`fact.cli.processes`), so resta
 touches no running work; `<data_dir>/fact-dev.lock` (`fact.cli.dev_lock`) refuses a second `fact dev`. Pinned, it runs
 one worker per worker generation that should run (`fact.cli.generations`), and its own CLI from the newest pin
 (`fact.cli.relaunch`); from the source tree, one worker. The UI's Vite dev server always runs from the source tree's
-`web/`, proxying `/api` to the API (a pinned API also serves its own built `web/dist`).
+`web/`, whose packages it installs from the lockfile at each start, proxying `/api` to the API (a pinned API also
+serves its own built `web/dist`).
 """
 
 import os
@@ -37,7 +38,7 @@ from fact.cli.relaunch import SelfRestart, launch
 from fact.cli.supervisor import INTERRUPTED, Restarter, chain, port_open, run_all
 from fact.cli.task_sync import TaskSync
 from fact.cli.temporal_admin import NamespaceRetention
-from fact.cli.use import PNPM_MISSING, PinError, current_pin, pin, venv_python
+from fact.cli.use import PNPM_MISSING, PinError, current_pin, install_web, pin, venv_python
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 
 
@@ -54,17 +55,21 @@ def _pinned_or_exit(settings: Settings) -> Path:
 
 
 def web_or_exit(settings: Settings, source: Path) -> ChildSpec:
-    """Return the Vite dev server of `source`'s `web/`; exit saying what is missing when pnpm or its packages are."""
+    """
+    Return the Vite dev server of `source`'s `web/`, its packages installed from the lockfile first.
+
+    Exit saying why when pnpm is missing or the install fails.
+    """
     pnpm = shutil.which("pnpm")
     if pnpm is None:
         typer.echo(f"error: {PNPM_MISSING}", err=True)
         raise typer.Exit(1)
     web = source / "web"
-    if not (web / "node_modules").is_dir():
-        typer.echo(
-            f"error: the UI's packages are not installed: run `pnpm install --frozen-lockfile` in {web}", err=True
-        )
-        raise typer.Exit(1)
+    try:
+        install_web(web, pnpm)
+    except PinError as exc:
+        typer.echo(f"error: the UI's packages could not be installed: {exc}", err=True)
+        raise typer.Exit(1) from exc
     return web_command(settings, pnpm, web)
 
 
