@@ -1,6 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-fact: "~0.4"
+# `~0.4` too: a run's fact_check runs fact `main`, still 0.4, on this file until this config lands there.
+fact: "~0.4 || ~0.5"
 repositories:
   - full_name: Kahncode/fact
     role: factory

@@ -28,7 +28,7 @@ human_actions: []
 A widget.
 """
 PROJECT_FILE = """name: acme
-fact: "~0.4"
+fact: "~0.5"
 repositories:
   - full_name: acme/widget
     role: app
