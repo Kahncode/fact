@@ -1,6 +1,7 @@
 # fact's sandbox: one container per run of fact's own tasks (docs/spec/09-runners-and-harnesses.md, `docker` pool).
-# git and git-lfs for the clone, Python 3.15 and uv for `.fact/repo.yaml`'s setup, lint and test commands, Node and the
-# Claude Code CLI for agent sessions. The worker runs everything as `fact` (uid 1000) in /workspace, a Docker volume.
+# git and git-lfs for the clone, Python 3.15 and uv for `.fact/repo.yaml`'s setup, lint and test commands, pnpm
+# (corepack) for the UI's packages in that setup, Node and the Claude Code CLI for agent sessions. The worker runs
+# everything as `fact` (uid 1000) in /workspace, a Docker volume.
 # The root filesystem stays writable, but the user is not root: an agent installs tools into its home (uv, npm), not
 # with apt.
 ARG UV_VERSION=0.13.9
@@ -21,6 +22,10 @@ RUN apt-get update \
 # Claude Code from npm, global; its auto-updater is off (below), as `fact` cannot write there: a new CLI comes with a
 # rebuilt image
 RUN npm install --global @anthropic-ai/claude-code && npm cache clean --force
+
+# pnpm through corepack, which fetches the version web/package.json pins on first use, without asking
+RUN corepack enable
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 

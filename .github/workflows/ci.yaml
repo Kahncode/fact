@@ -18,7 +18,10 @@ jobs:
         os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
@@ -41,7 +44,10 @@ jobs:
       run:
         working-directory: web
     steps:
+      # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
