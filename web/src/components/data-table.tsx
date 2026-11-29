@@ -104,9 +104,9 @@ export function DataTable<T>({
   const [sort, setSort] = useState<Sort | null>(null);
   const shown = sortRows(rows, columns, sort);
   return (
-    // As wide as its columns need (a table with few columns stays compact), never wider than its area: it scrolls.
-    <div className={cn("w-fit max-w-full overflow-x-auto rounded-md border bg-card", className)}>
-      <table aria-label={label} className={cn("text-left text-sm", minWidth)}>
+    // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
+    <div className={cn("w-full overflow-x-auto rounded-md border bg-card", className)}>
+      <table aria-label={label} className={cn("w-full text-left text-sm", minWidth)}>
         <thead className="text-xs text-muted-foreground">
           <tr>
             {columns.map((column) => (

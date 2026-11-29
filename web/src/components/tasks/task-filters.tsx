@@ -138,7 +138,7 @@ export function SearchNotice({ project, search }: { project: string; search: Tas
   return (
     <p
       role="note"
-      className="flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-dashed bg-paper-raised px-3 py-1.5 text-xs text-muted-foreground"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-dashed bg-paper-raised px-3 py-1.5 text-xs text-muted-foreground"
     >
       <span>Searching fact&apos;s copy of ready and planned tasks.</span>
       {url && (
