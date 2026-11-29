@@ -19,6 +19,8 @@ uv run fact dev
 
 `fact dev` starts the Temporal dev server (UI at http://localhost:8233), the API and the worker, prefixing each output line with the process name. They run detached, tracked in `<data_dir>/run/`, so restarting `fact dev` (or it crashing) leaves them running and the next `fact dev` adopts them; a second `fact dev` is refused. A child that exits is started again. Ctrl-C stops all three, and so does `uv run fact shutdown` from another terminal (or with no `fact dev` running): it stops the workers, then the API, then Temporal, without waiting for runs to end; open runs stay in Temporal and carry on at the next `fact dev`. Once the API is up, `fact dev` also runs the task sync every 2 minutes, which keeps fact's copy of its tasks in the database current with GitHub (output in `<data_dir>/run/task-sync.log`). In another terminal, `uv run fact projects list` shows the projects the API knows about.
 
+The web UI (`web/`, M4) is a scaffold so far: a placeholder page with fact's design tokens and fonts. With Node.js 22 or later and pnpm (`corepack enable`), run `pnpm install --frozen-lockfile` and `pnpm dev` in `web/`; `fact dev` does not start it yet. The other web commands are in `AGENTS.md`.
+
 ## Letting fact work on itself
 
 fact's own repository is its first project, so the running factory must not be the checkout an agent edits. Pin a version and run from it:

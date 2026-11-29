@@ -1,0 +1,121 @@
+/*
+ * fact's design tokens: defined once here, as CSS variables, and exposed to Tailwind
+ * through @theme. Light only for now (dark mode comes with user accounts).
+ * Palette from the logo (docs/spec/11-ui-and-notifications.md, Look and feel).
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Self-hosted variable fonts, bundled by Vite from @fontsource-variable. */
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+:root {
+  /* Brand */
+  --paper: #f0ece1;
+  --paper-raised: #f8f6ef;
+  --paper-sunken: #e6e1d3;
+  --sage: #748d78;
+  --sage-ink: #4f6553;
+  --ink: #2f2e2b;
+  --ink-muted: #6b6760;
+  --line: #d5cebf;
+
+  /*
+   * Run and step status. Each differs in lightness as well as hue, so they stay
+   * distinguishable without colour: queued (lightest) to failed (darkest).
+   */
+  --status-queued: oklch(0.8 0.02 85);
+  --status-waiting: oklch(0.72 0.14 70);
+  --status-running: oklch(0.6 0.09 235);
+  --status-passed: oklch(0.5 0.08 150);
+  --status-failed: oklch(0.42 0.14 28);
+
+  --radius: 6px;
+
+  /* shadcn/ui semantic tokens, mapped onto the brand */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--sage);
+  --primary-foreground: var(--paper-raised);
+  --secondary: var(--paper-sunken);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-sunken);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--paper-sunken);
+  --accent-foreground: var(--ink);
+  --destructive: var(--status-failed);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--sage);
+}
+
+@theme inline {
+  --font-heading: "Fraunces Variable", Georgia, serif;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-paper-sunken: var(--paper-sunken);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+
+  --color-status-queued: var(--status-queued);
+  --color-status-waiting: var(--status-waiting);
+  --color-status-running: var(--status-running);
+  --color-status-passed: var(--status-passed);
+  --color-status-failed: var(--status-failed);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+  }
+  code,
+  kbd,
+  samp {
+    @apply font-mono;
+  }
+}
