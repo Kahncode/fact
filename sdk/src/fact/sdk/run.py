@@ -46,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.agents import AgentSteps
     from fact.sdk.asking import AskSteps
     from fact.sdk.base_sync import BaseSyncSteps
+    from fact.sdk.checkpoints import CheckpointSteps
     from fact.sdk.checks import shell_step
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
@@ -85,7 +86,10 @@ class Run:
         self.assumptions: list[str] = []  # every passed agent session's `assumptions`, for the PR description
         self.spec_ambiguous = False  # an agent session found the spec ambiguous
         self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed
-        self.pushed_heads: set[str] = set()  # every commit `push_branch` pushed; a PR head not in it is foreign
+        self.pushed_heads: set[str] = (
+            set()
+        )  # every commit fact pushed (PR pushes, checkpoints); a PR head not in it is foreign
+        self.pushed: dict[str, str] = {}  # full name -> the last commit pushed there, for the handoff note
         self.merged_by_fact = False  # `merge_change_set` merged the change set: its end notifies no one
         self.pushed_at: datetime | None = None  # workflow time of the last push
         self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again
@@ -101,6 +105,7 @@ class Run:
         self.reviews = ReviewWaitSteps(self)
         self.classifier = ClassifySteps(self)
         self.base_sync = BaseSyncSteps(self)
+        self.checkpoints = CheckpointSteps(self)
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input
@@ -130,6 +135,10 @@ class Run:
         self._attempts[stage_id] = self._attempts.get(stage_id, 0) + 1
         self.human.note_stage(stage_id, self._attempts[stage_id])
         return self._attempts[stage_id]
+
+    def claim_attempt(self, stage_id: str, attempt: int) -> None:
+        """Count `attempt` of `stage_id` as started, without making it the stage reached (a checkpoint's step)."""
+        self._attempts[stage_id] = max(self._attempts.get(stage_id, 0), attempt)
 
     @staticmethod
     def stop_requested() -> bool:

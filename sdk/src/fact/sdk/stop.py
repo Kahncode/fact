@@ -1,13 +1,14 @@
 """
 Stopping a run, a component of the run: a person cancels the workflow (Stop on the run page) to restart its task.
 
-The run ends `stopped`: it writes a handoff note to the artifact store (the last stage reached, each agent step's
-summary, the PR links) and tears its workspace down so the task branch is free; then it ends like any run
+The run ends `stopped`: the step it interrupted checkpoints first (`fact.sdk.checkpoints`), so every commit is on the
+remote branch; then it writes a handoff note to the artifact store (the last stage reached, each agent step's summary,
+the PR links, the last commit pushed in each repository) and tears its workspace down so the task branch is free; then it ends like any run
 (`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source,
 notifies, and comments the run's cost on its PRs last. The remote branch and the PRs stay: the next run of the task
 starts from that branch, reuses the open PRs and gets the note as `$handoff` in its prompts.
 
-`StopSteps` uses the run's `input`, `prs`, `outputs`, `human.position`, `activity`, `teardown` and `lifecycle.end_run`.
+`StopSteps` uses the run's `input`, `prs`, `pushed`, `outputs`, `human.position`, `activity`, `teardown` and `lifecycle.end_run`.
 """
 
 from typing import TYPE_CHECKING
@@ -55,6 +56,7 @@ class StopSteps(Component):
             attempt=attempt,
             steps=list(self._agent_steps),
             prs=list(run.prs),
+            pushed=dict(run.pushed),  # with the interrupted step's checkpoint, which ran before the stop got here
         )
         try:
             await run.activity(WRITE_HANDOFF, note, str)

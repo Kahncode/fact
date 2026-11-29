@@ -8,7 +8,15 @@ from pathlib import Path
 import pytest
 from fact.core.settings import Settings
 from fact.core.types import WorkspaceHandle
-from fact.worker.git_push import PushError, PushRefusedError, auth_header, push_branch, push_config, redactor
+from fact.worker.git_push import (
+    PushError,
+    PushRefusedError,
+    PushRejectedError,
+    auth_header,
+    push_branch,
+    push_config,
+    redactor,
+)
 from fact.worker.runners import ExecOutput, LocalRunner
 from fact.worker.workspace_git import WorkspaceGit
 
@@ -158,6 +166,28 @@ async def test_failed_push_raises(runner: RecordingRunner, worktree: Path, remot
 
     with pytest.raises(PushError, match="failed"):
         await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+
+
+async def test_a_push_that_is_not_a_fast_forward_names_the_remote_head(
+    runner: RecordingRunner, worktree: Path, remote: Path, tmp_path: Path
+) -> None:
+    await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+    other = tmp_path / "other"
+    _git("clone", "-b", BRANCH, remote.as_uri(), str(other), cwd=tmp_path)
+    (other / "b.txt").write_text("b\n", encoding="utf-8")
+    _git("add", ".", cwd=other)
+    _git("-c", "user.name=o", "-c", "user.email=o@example.com", "commit", "-m", "theirs", cwd=other)
+    _git("push", "origin", BRANCH, cwd=other)
+    theirs = _git("rev-parse", "HEAD", cwd=other)
+    (worktree / "c.txt").write_text("c\n", encoding="utf-8")
+    _git("add", ".", cwd=worktree)
+    _git("commit", "-m", "ours", cwd=worktree)
+
+    with pytest.raises(PushRejectedError) as rejected:
+        await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+
+    assert rejected.value.remote_head == theirs
+    assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == theirs
 
 
 def test_redactor_hides_token_and_header() -> None:

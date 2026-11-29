@@ -24,6 +24,7 @@ $acceptance_criteria
 ## Rules
 
 - Never push, and never create, switch or touch any other branch, above all the default branch.
+- The branch may already hold an earlier run's unfinished, possibly broken commits (fact pushes the branch after each step that writes, and a restarted task resumes from it): build on them, never rewrite them.
 - Never rewrite existing commits: add new ones.
 - Fix only what the review raised.
 

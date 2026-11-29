@@ -100,11 +100,13 @@ def factory_activities(
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
+    push = PushActivities(runner, github, reporter)
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
         workspace.sync_base,
-        PushActivities(runner, github, reporter).push_branch,
+        push.push_branch,
+        push.checkpoint,
         TaskDoneActivities(runner).mark_task_done,
         shell.shell_step,
         shell.fact_dir_changed,

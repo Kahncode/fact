@@ -59,3 +59,22 @@ class WorkspaceGit:
             msg = f"git {' '.join(args)} failed ({code}) in {self.worktree}: {' '.join(lines)[-500:]}"
             raise RunnerError(msg)
         return lines[0].strip() if lines else ""
+
+
+async def branch_heads(runner: Runner, handle: WorkspaceHandle) -> dict[str, str]:
+    """Return the commit each clone of the workspace has checked out (full name -> SHA); a clone without one is left out."""
+    heads: dict[str, str] = {}
+    for full_name, worktree in handle.repos.items():
+        code, lines = await WorkspaceGit(runner, handle, worktree)("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+        if code == 0 and lines:
+            heads[full_name] = lines[0].strip()
+    return heads
+
+
+def moved_warning(before: dict[str, str], after: dict[str, str]) -> str | None:
+    """Say which branch heads moved between `before` and `after`, for a step declared `writes=False`; None if none."""
+    moved = sorted(name for name, sha in after.items() if before.get(name) != sha)
+    if not moved:
+        return None
+    names = ", ".join(f"{name} ({before.get(name, 'none')[:12]} -> {after[name][:12]})" for name in moved)
+    return f"warning: this step is declared writes=False but moved the branch head of {names}; no checkpoint pushed it"

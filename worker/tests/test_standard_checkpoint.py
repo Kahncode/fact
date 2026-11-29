@@ -1,0 +1,94 @@
+"""Checkpoints: each writing step pushes what it committed at its end, whatever its outcome; a read-only one never."""
+
+import pytest
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    CHECKPOINT,
+    MERGE_CHANGE_SET,
+    OPEN_CHANGE_SET,
+    RECORD_OUTPUT,
+    RECORD_RUN_FINISHED,
+    CheckpointResult,
+)
+from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.types import RunResult
+from lifecycle_workflows import WritesOnly
+from standard_env import WORKFLOW_QUEUE
+from standard_harness import FakeActivities, run_standard, workers
+from standard_inputs import REPO, run_input
+from temporal_env import time_skipping_env
+
+PUSHED = CheckpointResult(pushed={REPO: "ck1"}, recorded=True)
+
+
+def _checkpointed_after(fakes: FakeActivities) -> list[str]:
+    """Return the prompt of the session each checkpoint followed."""
+    last, after = "", []
+    for name, spec in fakes.calls:
+        if name == AGENT_STEP:
+            last = spec.prompt_name
+        elif name == CHECKPOINT:
+            after.append(last)
+    return after
+
+
+async def test_writing_steps_checkpoint_and_the_review_does_not() -> None:
+    fakes = FakeActivities()
+    result, _ = await run_standard(fakes, "run-checkpoints")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert _checkpointed_after(fakes) == ["implement", "learn"]  # classify is the framework's, read-only
+    review = next(s for s in fakes.of(AGENT_STEP) if s.prompt_name == "review")
+    assert review.writes is False  # a head it moves is a warning on its step
+
+
+async def test_a_checkpointed_head_is_the_run_s_own_for_the_foreign_head_guard() -> None:
+    # the PR's head as GitHub reads it is the checkpoint's, which `push_branch` did not report
+    fakes = FakeActivities(review_script=["approved"], read_head="ck1", checkpoints=[PUSHED])
+    reviewed = run_input().model_copy(update={"auto_merge": False})
+
+    result, _ = await run_standard(fakes, "run-checkpoint-guard", reviewed)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert fakes.of(MERGE_CHANGE_SET)
+
+
+async def test_a_failed_step_checkpoints_before_the_run_ends() -> None:
+    fakes = FakeActivities(implement_outcome=StepOutcome.FAILED_ERROR, checkpoints=[PUSHED])
+    result, _ = await run_standard(fakes, "run-checkpoint-failed")
+
+    assert result.outcome == RunOutcome.FAILED
+    names = [n for n, _ in fakes.calls]
+    assert names.index(CHECKPOINT) < names.index(RECORD_RUN_FINISHED)
+
+
+@pytest.mark.parametrize(
+    ("checkpoint", "outcome"),
+    [
+        (CheckpointResult(recorded=True, foreign="acme/widget: it is at `theirs`"), RunOutcome.NEEDS_HUMAN),
+        (CheckpointResult(recorded=True, warning="warning: the push failed"), RunOutcome.SUCCEEDED),
+    ],
+)
+async def test_a_foreign_push_ends_the_run_and_any_other_failure_does_not(
+    checkpoint: CheckpointResult, outcome: RunOutcome
+) -> None:
+    fakes = FakeActivities(checkpoints=[checkpoint])
+    result, _ = await run_standard(fakes, f"run-checkpoint-{outcome}")
+
+    assert result.outcome == outcome
+    if outcome == RunOutcome.NEEDS_HUMAN:
+        assert "theirs" in result.summary
+        assert fakes.of(OPEN_CHANGE_SET) == []
+
+
+async def test_a_checkpoint_records_no_output() -> None:
+    fakes = FakeActivities(checkpoints=[PUSHED])
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, WritesOnly):
+        result = await env.client.execute_workflow(
+            WritesOnly.run, run_input(), id="run-writes-only", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+
+    assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
+    assert len(fakes.of(CHECKPOINT)) == 1
+    assert fakes.of(RECORD_OUTPUT) == []

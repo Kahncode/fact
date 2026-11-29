@@ -17,6 +17,7 @@ from fact.worker.prompts import PromptError, merge_schema, prompt_file, render_r
 from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
 from fact.worker.routing import choose
 from fact.worker.runners import Runner, RunnerError
+from fact.worker.workspace_git import branch_heads, moved_warning
 from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -147,7 +148,12 @@ class AgentActivities:
         progress.report()
         try:
             async with reporter as step:
+                before = None if spec.writes else await branch_heads(self._runner, spec.handle)
                 await self._run(spec, route, step, progress)
+                if before is not None and (
+                    moved := moved_warning(before, await branch_heads(self._runner, spec.handle))
+                ):
+                    step.warn(moved)
         except asyncio.CancelledError:
             details = activity.cancellation_details() if activity.in_activity() else None
             if details is None or not details.worker_shutdown:

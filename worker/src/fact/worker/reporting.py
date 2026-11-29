@@ -98,6 +98,13 @@ class StepContext:
             usage=usage or Usage(),
         )
 
+    def warn(self, warning: str) -> None:
+        """Log `warning` and add it to the outputs of the result the step finished with (`outputs.warning`)."""
+        self.log(warning)
+        if self.result is not None:
+            outputs = {**self.result.outputs, "warning": warning}
+            self.result = self.result.model_copy(update={"outputs": outputs})
+
     def close_log(self) -> None:
         self._log_file.close()
 

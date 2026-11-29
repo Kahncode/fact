@@ -34,6 +34,7 @@ def _note(run_id: str = "run-0", **extra: object) -> HandoffInput:
             HandoffStep(stage_id="review", attempt=1, outcome=StepOutcome.PASSED, summary="Two findings."),
         ],
         "prs": [PR],
+        "pushed": {REPO: "pushed-sha"},
     }
     return HandoffInput.model_validate(values | extra)
 
@@ -44,6 +45,7 @@ def test_note_holds_stage_summaries_and_prs() -> None:
     assert "- Reason: newer prompts" in text
     assert "- Last stage reached: `wait_for_review` (attempt 1)" in text
     assert PR.url in text
+    assert "- Last pushed in acme/widget: `pushed-sha`" in text
     assert "### implement (attempt 1): passed\n\nBuilt the widget." in text
     assert "### review (attempt 1): passed\n\nTwo findings." in text
 

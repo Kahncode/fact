@@ -8,6 +8,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push to a PR cancels that PR's CI still running, so only its newest head costs anything (fact pushes the task
+# branch after each step that writes). Every other run (`main`, by hand) is its own group and is never cancelled.
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     strategy:

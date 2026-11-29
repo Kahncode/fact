@@ -50,8 +50,15 @@ def _limit_exhausted(result: StepResult) -> StepResult:
 
 
 class AgentSteps(Component):
-    async def session(
-        self, stage_id: str, prompt: str, context: str = "", *, pr_text: bool = True, ask: bool = True
+    async def session(  # noqa: PLR0913 - the session's options, each a keyword
+        self,
+        stage_id: str,
+        prompt: str,
+        context: str = "",
+        *,
+        pr_text: bool = True,
+        ask: bool = True,
+        writes: bool = True,
     ) -> StepResult:
         """
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
@@ -64,9 +71,10 @@ class AgentSteps(Component):
         answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
         changes nothing); its `assumptions` and `spec_ambiguous` are always kept. Instructions queued by the `steer`
-        signal go at the end of the next session's context, then are cleared.
+        signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
+        branch head gets a warning on its step.
         """
-        result = await self._resumed(stage_id, prompt, context, None)
+        result = await self._resumed(stage_id, prompt, context, None, writes=writes)
         while ask and (question := question_of(result)) is not None:
             answered = await self.run.asking.ask_person(stage_id, question)
             if answered.answer.decision != GateDecision.APPROVE:
@@ -75,18 +83,20 @@ class AgentSteps(Component):
             reply = resume_context(question, answered)
             session = result.session_id
             again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
-            result = await self._resumed(stage_id, prompt, again, session)
+            result = await self._resumed(stage_id, prompt, again, session, writes=writes)
         if result.outcome == StepOutcome.PASSED:
             self.run.pull_requests.remember(result, pr_text=pr_text)
         return result
 
-    async def _resumed(self, stage_id: str, prompt: str, context: str, resume: str | None) -> StepResult:
+    async def _resumed(
+        self, stage_id: str, prompt: str, context: str, resume: str | None, *, writes: bool = True
+    ) -> StepResult:
         """Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result."""
         first_context = context
         resumes = pauses = errors = 0
         while True:
             try:
-                result = await self._agent_session(stage_id, prompt, context, resume)
+                result = await self._agent_session(stage_id, prompt, context, resume, writes=writes)
             except ActivityError as exc:
                 resume = interrupted_session(exc)
                 if resume is None or resumes == MAX_RESUMES:
@@ -135,7 +145,9 @@ class AgentSteps(Component):
         await self.run.record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=False, reason=reason))
         return limit_session(result)
 
-    async def _agent_session(self, stage_id: str, prompt: str, context: str, resume: str | None) -> StepResult:
+    async def _agent_session(
+        self, stage_id: str, prompt: str, context: str, resume: str | None, *, writes: bool = True
+    ) -> StepResult:
         run = self.run.input
         handle = await self.run.workspace()
         limits = resolve(run.step_defaults).agent
@@ -154,6 +166,7 @@ class AgentSteps(Component):
             home_repo=run.home_repo,
             resume_session_id=resume,
             handoff_ref=run.handoff_ref,
+            writes=writes,
         )
         duration = timedelta(seconds=timeout_s(limits))
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

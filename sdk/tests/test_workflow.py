@@ -18,6 +18,7 @@ def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
         ("approve", "gate", None),
         ("prepare", "shell", None),  # the workspace's stages come before the first stage that needs one
         ("setup", "shell", None),
+        ("checkpoint", "shell", None),
         ("build", "agent", None),
         ("check", "shell", "build"),  # a check loops back to its fix stage
         ("tidy", "agent", "check"),  # an agent to its `then`
