@@ -478,7 +478,7 @@
         "needs_workspace": "attribute: bool",
         "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput"
       },
-      "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
+      "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
     },
     "ChangeSetFacts": {
       "kind": "class",
@@ -822,5 +822,5 @@
       "passed": 0
     }
   },
-  "version": "0.3.2"
+  "version": "0.4.0"
 }

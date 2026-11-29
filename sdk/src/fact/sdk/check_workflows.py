@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 PROMPTS = "prompts"
 CHECKS: frozenset[str] = frozenset(get_args(Check)) - {"setup", FACT_CHECK}  # those two are the framework's
-ON_GREEN = ("merge", "wait")
+ON_GREEN = ("merge", "merge_all", "wait")
 _PROMPT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 _DEFINITION = "__temporal_workflow_definition"
 

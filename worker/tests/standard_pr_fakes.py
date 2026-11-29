@@ -10,6 +10,7 @@ from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     NOTHING_YET,
     OPEN_CHANGE_SET,
+    POST_COMMENT,
     POST_COST_COMMENT,
     POST_REPLIES,
     PUSH_BRANCH,
@@ -26,6 +27,7 @@ from fact.core.activity_contract import (
     MergeChangeSetInput,
     MergeResult,
     OpenChangeSetInput,
+    PostCommentInput,
     PostCostCommentInput,
     PostRepliesInput,
     PRDescription,
@@ -62,6 +64,9 @@ class FakePRSteps:
     review_script: list[ReviewEventKind] = field(default_factory=list)  # first `wait_for_review` events, on the PR
     comments: list[Comment] = field(default_factory=list)  # what `collect_comments` reads
     ci_failures_after_approval: int = 0  # `wait_for_ci` failures once `wait_for_review` returned an approval
+    ci_conflicts_after_approval: int = 0  # likewise, `wait_for_ci` steps that find the PR conflicting
+    read_head: str | None = None  # the head `open_change_set` reads instead of the pushed one (a push in between)
+    foreign_head: bool = False  # `wait_for_review` sees a head fact did not push (someone took the branch over)
     merges: bool = True  # whether `merge_change_set` merges; False: GitHub refuses, so the run waits for a person
     merge_script: list[MergeResult] = field(default_factory=list)  # first `merge_change_set` results, before `merges`
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
@@ -83,14 +88,16 @@ class FakePRSteps:
     @activity.defn(name=PUSH_BRANCH)
     async def push_branch(self, spec: PushBranchInput) -> str:
         self._call(PUSH_BRANCH, spec)
-        return "pushed"
+        fixed = len(self.of(PUSH_BRANCH)) - 1 if self.fix_ci_commits else 0
+        return PR.head_sha if fixed == 0 else f"fix{fixed}"  # the head `open_change_set` then reads
 
     @activity.defn(name=OPEN_CHANGE_SET)
     async def open_change_set(self, spec: OpenChangeSetInput) -> list[PRRef]:
         self._call(OPEN_CHANGE_SET, spec)
         pushes = len(self.of(OPEN_CHANGE_SET))
         fixed = pushes - 1 if self.fix_ci_commits else 0
-        return [PR if fixed == 0 else PR.model_copy(update={"head_sha": f"fix{fixed}"})]
+        head = self.read_head or (PR.head_sha if fixed == 0 else f"fix{fixed}")
+        return [PR.model_copy(update={"head_sha": head})]
 
     @activity.defn(name=POST_COST_COMMENT)
     async def post_cost_comment(self, spec: PostCostCommentInput) -> None:
@@ -139,7 +146,11 @@ class FakePRSteps:
         review_id = 100 + len(self.of(WAIT_FOR_REVIEW)) if kind in {"approved", "changes_requested"} else None
         if kind == "approved":
             self.ci_failures += self.ci_failures_after_approval
-        return [ReviewEvent(pr=pr, kind=kind, review_id=review_id, reviewer="octo") for pr in spec.prs]
+            self.ci_conflicts += self.ci_conflicts_after_approval
+        prs = [pr.model_copy(update={"head_sha": "theirs"}) if self.foreign_head else pr for pr in spec.prs]
+        return [
+            ReviewEvent(pr=pr, kind=kind, review_id=review_id, reviewer="octo", commit_id=pr.head_sha) for pr in prs
+        ]
 
     @activity.defn(name=COLLECT_COMMENTS)
     async def collect_comments(self, spec: CollectCommentsInput) -> list[Comment]:
@@ -150,6 +161,11 @@ class FakePRSteps:
     async def post_replies(self, spec: PostRepliesInput) -> int:
         self._call(POST_REPLIES, spec)
         return len(spec.replies)
+
+    @activity.defn(name=POST_COMMENT)
+    async def post_comment(self, spec: PostCommentInput) -> bool:
+        self._call(POST_COMMENT, spec)
+        return True
 
     @activity.defn(name=REQUEST_REVIEW)
     async def request_review(self, spec: RequestReviewInput) -> None:

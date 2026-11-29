@@ -117,6 +117,7 @@ def factory_activities(
         ReviewWaitActivities(github).wait_for_review,
         conversation.collect_comments,
         conversation.post_replies,
+        conversation.post_comment,
         conversation.request_review,
         conversation.app_slug,
         AnswerWaitActivities(github).wait_for_answer,
