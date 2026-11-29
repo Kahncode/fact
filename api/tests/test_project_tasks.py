@@ -159,3 +159,21 @@ async def test_tracker_links_search_the_tracker_with_the_pages_filters(client: A
         "https://github.com/acme/app/issues?q=is%3Aissue+is%3Aopen+label%3A%22type%3Abug%22+login"
     )
     assert (await client.get("/api/v1/projects/nope/tracker")).status_code == 404  # noqa: PLR2004
+
+
+async def test_a_paused_project_still_shows_each_tasks_own_hold(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)
+    await client.post(f"/api/v1/projects/{PROJECT}/pause")
+
+    tasks = {t["id"]: t for t in (await client.get(TASKS)).json() if t["queue"] == "held"}
+
+    assert {i: (t["hold"], t["task_hold"]) for i, t in tasks.items()} == {
+        "1": ("paused", None),
+        "3": ("paused", "dependency"),
+        "5": ("paused", "needs_human"),
+        "6": ("paused", None),
+        "11": ("paused", "parent"),
+    }
+    assert tasks["3"]["task_hold_detail"] == "waits on gh:acme/app#4"

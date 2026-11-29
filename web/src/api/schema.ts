@@ -1701,6 +1701,7 @@ export interface components {
             priority: "urgent" | "high" | "medium" | "low";
             /** Project */
             project: string;
+            task_hold?: components["schemas"]["Hold"] | null;
             /** Task Id */
             task_id: string;
             /** Task Key */
@@ -2375,6 +2376,12 @@ export interface components {
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
             sub_issues: string[];
+            task_hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Task Hold Detail
+             * @default
+             */
+            task_hold_detail: string;
             /** Title */
             title: string;
             /** Type */
@@ -2403,7 +2410,7 @@ export interface components {
          *     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
          *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
          *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
-         *     queue (`queue`, `position`, `hold`, `hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
+         *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
          *     preview; None (and "") where the mirror does not have the task.
          */
         TaskOut: {
@@ -2438,6 +2445,12 @@ export interface components {
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
             sub_issues: string[];
+            task_hold?: components["schemas"]["Hold"] | null;
+            /**
+             * Task Hold Detail
+             * @default
+             */
+            task_hold_detail: string;
             /** Title */
             title: string;
             /** Type */

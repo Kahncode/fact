@@ -59,6 +59,9 @@ class ReadyTask(_Model):
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
     last_run_id: str | None = None  # its newest counted run, if any
     hold: Hold | None = None  # PAUSED, INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
+    # the task's own hold (NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP), whatever holds its whole project: `hold`
+    # names the project's first (PAUSED, INCOMPATIBLE), which is what the scheduler reads; this is for display
+    task_hold: Hold | None = None
     incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
 
@@ -135,9 +138,14 @@ _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
 }
 
 
-def _held_detail(task: ReadyTask) -> str:
-    detail = _HELD_DETAIL.get(task.hold) if task.hold else None
+def hold_detail(task: ReadyTask, hold: Hold | None) -> str:
+    """Say why `hold` holds the task, and how to release it; "" for none."""
+    detail = _HELD_DETAIL.get(hold) if hold else None
     return detail(task) if detail else ""
+
+
+def _held_detail(task: ReadyTask) -> str:
+    return hold_detail(task, task.hold)
 
 
 class _Slots:

@@ -56,17 +56,19 @@ async def read_pool(settings: Settings, ref: ProjectRef, *, paused: bool = False
     return Pool(ref.name, config.runner_pool.max_concurrent_runs, refused, paused)
 
 
-def _hold(row: MirroredTask, rows: Rows, pool: Pool) -> tuple[Hold | None, str | None]:
-    gated_by = not_ready_ancestor(row, rows) if is_issue(row.key) else None
-    if pool.paused:
-        return Hold.PAUSED, gated_by
-    if pool.incompatible:
-        return Hold.INCOMPATIBLE, gated_by
+def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
+    """Return what holds the task itself, whatever holds its project."""
     if has_label(row, NEEDS_HUMAN):
-        return Hold.NEEDS_HUMAN, gated_by
+        return Hold.NEEDS_HUMAN
     if gated_by is not None:
-        return Hold.PARENT, gated_by
-    return (Hold.DEPENDENCY if row.waiting_on else None), gated_by
+        return Hold.PARENT
+    return Hold.DEPENDENCY if row.waiting_on else None
+
+
+def _project_hold(pool: Pool) -> Hold | None:
+    if pool.paused:
+        return Hold.PAUSED
+    return Hold.INCOMPATIBLE if pool.incompatible else None
 
 
 def _offered(row: MirroredTask, pool: Pool) -> bool:
@@ -75,7 +77,8 @@ def _offered(row: MirroredTask, pool: Pool) -> bool:
 
 
 def _task(row: MirroredTask, rows: Rows, pool: Pool) -> ReadyTask:
-    hold, gated_by = _hold(row, rows, pool)
+    gated_by = not_ready_ancestor(row, rows) if is_issue(row.key) else None
+    own = _own_hold(row, gated_by)
     return ReadyTask(
         project=pool.project,
         task_key=row.key,
@@ -85,7 +88,8 @@ def _task(row: MirroredTask, rows: Rows, pool: Pool) -> ReadyTask:
         depth=row.depth,
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
-        hold=hold,
+        hold=_project_hold(pool) or own,
+        task_hold=own,
         incompatible=pool.incompatible,
     )
 
@@ -96,7 +100,13 @@ def apply_history(task: ReadyTask, history: list[RunRecord], max_failed: int) ->
     if not offered:
         return None
     last = history[0].run_id if history else None
-    return task.model_copy(update={"failed_runs": failed, "last_run_id": last, "hold": task.hold or hold})
+    update = {
+        "failed_runs": failed,
+        "last_run_id": last,
+        "hold": task.hold or hold,
+        "task_hold": task.task_hold or hold,
+    }
+    return task.model_copy(update=update)
 
 
 async def pool_tasks(settings: Settings, session: AsyncSession, pool: Pool) -> list[ReadyTask]:

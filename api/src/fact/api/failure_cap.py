@@ -52,9 +52,14 @@ async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[Re
 
     A labelled issue shows NEEDS_HUMAN instead, so FAILURE_CAP on an issue means the label is not there.
     """
-    capped = [t for t in tasks if t.hold == Hold.FAILURE_CAP and is_issue(t.task_key)]
+    capped = [t for t in tasks if t.task_hold == Hold.FAILURE_CAP and is_issue(t.task_key)]
     done = await held_runs(session, (t.last_run_id for t in capped))
-    return [t.model_copy(update={"hold": None}) if t in capped and t.last_run_id in done else t for t in tasks]
+    return [_release(t) if t in capped and t.last_run_id in done else t for t in tasks]
+
+
+def _release(task: ReadyTask) -> ReadyTask:
+    hold = None if task.hold == Hold.FAILURE_CAP else task.hold  # a paused project still holds it
+    return task.model_copy(update={"hold": hold, "task_hold": None})
 
 
 async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller

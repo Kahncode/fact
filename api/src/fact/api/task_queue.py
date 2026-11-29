@@ -10,7 +10,8 @@ mirror's ready tasks) gives the start order and why each ready task waits. A tas
 - `next`: the scheduler would start it in this order (`position`, from 1), as soon as a slot of its runner pool is free
   (`hold` CAP) or the Claude usage limit allows (`hold` USAGE), or now (`hold` None).
 - `held`: ready, but something holds it (`hold`: paused, needs a person, a dependency, its parent, the failure cap,
-  incompatible), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a file task whose
+  incompatible; a paused or incompatible project first, as the scheduler reads it, while `task_hold` and
+  `task_hold_detail` name the task's own hold whatever holds its project), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a file task whose
   last run ended, a parent without a work type).
 - `not_ready`: not marked ready (`fact:planned`, or no `fact:ready`).
 
@@ -26,7 +27,7 @@ from fact.api.scheduler import preview
 from fact.api.tracker_links import task_url
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask
-from fact.core.scheduler import Hold, PlannedTask
+from fact.core.scheduler import Hold, PlannedTask, hold_detail
 from fact.core.tasks import is_issue, parse_key
 from fact.core.tasks.github_fields import complexity, task_type
 from fact.core.tasks.views import open_state
@@ -53,8 +54,10 @@ class QueuePlace(BaseModel):
 
     queue: TaskQueue
     position: int | None = None  # in `next`: its place in the start order, from 1
-    hold: Hold | None = None
+    hold: Hold | None = None  # what the scheduler reads first: a paused or incompatible project before the task's own
     hold_detail: str = ""
+    task_hold: Hold | None = None  # the task's own hold, whatever holds its project: what to show for the task
+    task_hold_detail: str = ""
 
 
 class MirroredView(BaseModel):
@@ -87,9 +90,12 @@ def _place(row: MirroredTask, *, running: bool, planned: dict[str, tuple[int | N
     found = planned.get(row.key.lower())
     if found is not None:
         position, entry = found
+        own = entry.task.task_hold
+        holds = {"hold": entry.hold, "hold_detail": entry.detail, "task_hold": own}
+        holds["task_hold_detail"] = hold_detail(entry.task, own)
         if entry.hold in _WAITING_TURN:
-            return QueuePlace(queue=TaskQueue.next, position=position, hold=entry.hold, hold_detail=entry.detail)
-        return QueuePlace(queue=TaskQueue.held, hold=entry.hold, hold_detail=entry.detail)
+            return QueuePlace(queue=TaskQueue.next, position=position, **holds)
+        return QueuePlace(queue=TaskQueue.held, **holds)
     if not is_ready(row):
         return QueuePlace(queue=TaskQueue.not_ready)
     parent = is_issue(row.key) and bool(row.sub_issues) and row.work_type is None
