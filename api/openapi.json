@@ -76,6 +76,46 @@
         "title": "BuildInsight",
         "type": "object"
       },
+      "ChangeEvent": {
+        "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChangeType"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "project"
+        ],
+        "title": "ChangeEvent",
+        "type": "object"
+      },
+      "ChangeType": {
+        "enum": [
+          "run",
+          "step",
+          "notification",
+          "project"
+        ],
+        "title": "ChangeType",
+        "type": "string"
+      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -876,6 +916,15 @@
           "deployment"
         ],
         "title": "OutputKind",
+        "type": "string"
+      },
+      "OutputName": {
+        "description": "A step's output files: its log, and an agent step's transcript.",
+        "enum": [
+          "log",
+          "transcript"
+        ],
+        "title": "OutputName",
         "type": "string"
       },
       "OutputOut": {
@@ -5676,6 +5725,123 @@
           }
         },
         "summary": "Update Step"
+      }
+    },
+    "/api/v1/steps/{step_id}/output/{name}/stream": {
+      "get": {
+        "description": "Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk.\n\nEvents: `output`, data `{\"offset\", \"text\"}` with `offset` (also the event id) the byte to resume from; `reset`\nwhen the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file\nwas sent, after which the stream closes (the client closes its EventSource, or it would reconnect).",
+        "operationId": "output_stream_api_v1_steps__step_id__output__name__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OutputName"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Output Stream"
+      }
+    },
+    "/api/v1/stream": {
+      "get": {
+        "description": "Change hints, one `message` event per changed row: data `{\"type\": \"run|step|notification|project\", \"id\", \"project\"}`.\n\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.",
+        "operationId": "change_stream_api_v1_stream_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Change Stream"
+      }
+    },
+    "/api/v1/stream/events": {
+      "post": {
+        "description": "Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them.",
+        "operationId": "publish_changes_api_v1_stream_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ChangeEvent"
+                },
+                "title": "Changes",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Changes"
       }
     },
     "/api/v1/tasks/{key}/hydrate": {

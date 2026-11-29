@@ -33,6 +33,7 @@ def _path(store: LocalArtifactStore, key: str) -> Path:
 async def put_artifact(key: str, request: Request, store: Store) -> Response:
     _path(store, key)  # 400 on a bad key before reading the body
     await store.put_stream(key, request.stream())
+    request.app.state.broker.touch(key)  # wakes the output streams reading it
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -78,6 +79,7 @@ async def append_artifact(
         size = await asyncio.to_thread(store.append, key, offset, bytes(data))
     except AppendOffsetError as exc:
         return JSONResponse({"detail": str(exc), "size": exc.size}, status_code=status.HTTP_409_CONFLICT)
+    request.app.state.broker.touch(key)
     return ArtifactSize(size=size)
 
 

@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from fact.api.events import Broker, session_class
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
@@ -19,6 +20,7 @@ from fact.api.routers import (
     run_start,
     runs,
     scheduler,
+    stream,
     tasks,
     usage,
     versions,
@@ -49,7 +51,8 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         engine = create_engine(url)
         app.state.settings = settings
         app.state.engine = engine
-        app.state.sessions = session_factory(engine)
+        app.state.broker = Broker()
+        app.state.sessions = session_factory(engine, session_class(app.state.broker))
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
@@ -79,5 +82,6 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     app.include_router(usage.router)
     app.include_router(versions.router)
     app.include_router(insights.router)
+    app.include_router(stream.router)
     serve_ui(app, ui_dist)
     return app

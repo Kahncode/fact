@@ -2,14 +2,17 @@
 
 from datetime import UTC, datetime
 
+import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
     CLASSIFY_SIGNALS,
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
+    POST_COMMENT,
     POST_REPLIES,
     REQUEST_REVIEW,
+    SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
     Comment,
@@ -53,13 +56,49 @@ async def test_an_approval_waits_for_ci_on_its_head_and_merges_with_the_project_
     assert WAIT_FOR_CI in names[first_wait : names.index(MERGE_CHANGE_SET)]  # CI read again on the approved head
 
 
-async def test_an_approval_whose_ci_fix_moves_the_head_needs_a_new_one() -> None:
-    fakes = FakeActivities(review_script=["approved", "closed"], ci_failures_after_approval=1)
+async def test_an_approval_holds_through_a_ci_fix_and_base_merges_and_the_merge_says_what_fact_pushed() -> None:
+    fakes = FakeActivities(
+        review_script=["approved"], ci_failures_after_approval=1, merge_script=["out_of_date", "out_of_date"]
+    )
     result, _ = await run_standard(fakes, "run-approved-fixed", REVIEWED)
 
-    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "closed")  # nobody approved the fix
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    names = _names(fakes)
+    assert names.index(MERGE_CHANGE_SET) < names.index(
+        WAIT_FOR_REVIEW, names.index(WAIT_FOR_REVIEW) + 1
+    )  # one approval
+    assert len(fakes.of(SYNC_BASE)) == 2  # noqa: PLR2004
+    merged = fakes.of(MERGE_CHANGE_SET)[-1].prs[0]
+    (comment,) = fakes.of(POST_COMMENT)
+    assert f"compare/{PR.head_sha}...{merged.head_sha}" in comment.body
+
+
+async def test_an_approved_pr_still_out_of_date_after_its_base_merges_ends_the_run_needs_human() -> None:
+    fakes = FakeActivities(  # 3 conflicts CI saw and 2 merges refused out of date share one budget of 5
+        review_script=["approved"], ci_conflicts_after_approval=3, merge_script=["out_of_date"] * 3
+    )
+    result, _ = await run_standard(fakes, "run-approved-stale", REVIEWED)
+
+    assert (result.outcome, [pr.number for pr in result.prs]) == (RunOutcome.NEEDS_HUMAN, [PR.number])
+    assert len(fakes.of(SYNC_BASE)) == 5  # `max_approved_syncs`  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("kind", ["approved", "changes_requested"])
+async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(kind: str) -> None:
+    fakes = FakeActivities(review_script=[kind], foreign_head=True)
+    result, _ = await run_standard(fakes, f"run-foreign-{kind}", REVIEWED)
+
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert not fakes.of(MERGE_CHANGE_SET)
-    assert fakes.of(WAIT_FOR_REVIEW)[-1].prs[0].head_sha == "fix1"  # waited again on the fixed head
+    assert not [s for s in agent_sessions(fakes) if s[2] == "review_reply"]
+
+
+async def test_a_push_landing_between_fact_s_push_and_its_read_of_the_pr_is_foreign() -> None:
+    fakes = FakeActivities(review_script=["approved"], read_head="theirs")
+    result, _ = await run_standard(fakes, "run-foreign-read", REVIEWED)
+
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert not fakes.of(MERGE_CHANGE_SET)
 
 
 async def test_an_approved_pr_github_refuses_to_merge_tells_a_person_and_waits() -> None:

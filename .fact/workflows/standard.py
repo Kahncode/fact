@@ -51,7 +51,10 @@ class Standard(Workflow):
     address = Agent("Address review", prompt="address_review", then=checks, pr_text=False)
     learn = Agent("Learn", required=False)  # one that does not pass leaves the earlier PR text in place
     ship = ChangeSet(
-        ci_fix=Agent("Fix CI", prompt="fix_ci"), max_ci_fixes=MAX_CI_FIX_ATTEMPTS, on_green="merge", rework=implement
+        ci_fix=Agent("Fix CI", prompt="fix_ci"),
+        max_ci_fixes=MAX_CI_FIX_ATTEMPTS,
+        on_green="merge_all",
+        rework=implement,
     )
 
     async def steps(self) -> RunResult | None:

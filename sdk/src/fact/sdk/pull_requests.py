@@ -4,7 +4,7 @@ The mechanics that act on the run's PRs: push and open them, comment the cost, w
 The `ChangeSet` step (`fact.sdk.change_set_step`) runs them through its slots. `PullRequestSteps` is a component of the
 run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome`, `activity`, `record`,
 `lifecycle.record_output`, and the `pr_title`, `pr_summary`, `pr_fallback`, `assumptions`, `spec_ambiguous`, `prs`,
-`pushed_at` and `change_set` it holds. Every push records the change set as the run's output (`record_output`),
+`pushed_heads`, `pushed_at` and `change_set` it holds. Every push records the change set as the run's output (`record_output`),
 `open`; a merge of all its PRs records it `merged`. Waiting for review is in `fact.sdk.review_wait`.
 """
 
@@ -80,8 +80,8 @@ class PullRequestSteps(Component):
         Push the branch and open or update its PR with `description`, as the next attempts of `push` and `open_pr`.
 
         `push_branch` pushes from the workspace; `open_change_set` then reads the branch from GitHub and opens the PR,
-        or updates it with the new title and body (`## Review`, once classified, is kept). Sets `prs`, `pushed_at` and
-        `change_set`, and records the change set as the run's output, `open`.
+        or updates it with the new title and body (`## Review`, once classified, is kept). Sets `prs`, `pushed_heads`,
+        `pushed_at` and `change_set`, and records the change set as the run's output, `open`.
         """
         run = self.run
         previous = run.change_set
@@ -93,7 +93,7 @@ class PullRequestSteps(Component):
             attempt=run.next_attempt(OPEN_PR_STAGE),
         )
         pushed = push_input(run.input, run.change_set, run.next_attempt(PUSH_STAGE))
-        await run.activity(PUSH_BRANCH, pushed, str)
+        run.pushed_heads.add(await run.activity(PUSH_BRANCH, pushed, str))  # what fact pushed, not GitHub's read
         run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.PASSED)
         run.prs = await run.activity(OPEN_CHANGE_SET, run.change_set, list[PRRef])
         run.pushed_at = workflow.now()

@@ -615,6 +615,73 @@ export interface paths {
         patch: operations["update_step_api_v1_steps__step_id__patch"];
         trace?: never;
     };
+    "/api/v1/steps/{step_id}/output/{name}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Output Stream
+         * @description Stream a step's output text from byte `offset` (an EventSource's `Last-Event-ID` wins), then each appended chunk.
+         *
+         *     Events: `output`, data `{"offset", "text"}` with `offset` (also the event id) the byte to resume from; `reset`
+         *     when the file was emptied for a retried attempt (start again at 0); `end` once the step ended and the whole file
+         *     was sent, after which the stream closes (the client closes its EventSource, or it would reconnect).
+         */
+        get: operations["output_stream_api_v1_steps__step_id__output__name__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Change Stream
+         * @description Change hints, one `message` event per changed row: data `{"type": "run|step|notification|project", "id", "project"}`.
+         *
+         *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
+         *     the client refetches what it shows.
+         */
+        get: operations["change_stream_api_v1_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stream/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Changes
+         * @description Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them.
+         */
+        post: operations["publish_changes_api_v1_stream_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{key}/hydrate": {
         parameters: {
             query?: never;
@@ -745,6 +812,22 @@ export interface components {
             /** Worker Version */
             worker_version: string | null;
         };
+        /**
+         * ChangeEvent
+         * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
+         */
+        ChangeEvent: {
+            /** Id */
+            id: string;
+            /** Project */
+            project: string | null;
+            type: components["schemas"]["ChangeType"];
+        };
+        /**
+         * ChangeType
+         * @enum {string}
+         */
+        ChangeType: "run" | "step" | "notification" | "project";
         /**
          * CurrentStage
          * @description Where an active run is: the stage of its latest step not finished, else of its latest step.
@@ -1047,6 +1130,12 @@ export interface components {
          * @enum {string}
          */
         OutputKind: "change_set" | "deployment";
+        /**
+         * OutputName
+         * @description A step's output files: its log, and an agent step's transcript.
+         * @enum {string}
+         */
+        OutputName: "log" | "transcript";
         /** OutputOut */
         OutputOut: {
             /**
@@ -3123,6 +3212,89 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    output_stream_api_v1_steps__step_id__output__name__stream_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: {
+                "last-event-id"?: number | null;
+            };
+            path: {
+                step_id: string;
+                name: components["schemas"]["OutputName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_stream_api_v1_stream_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    publish_changes_api_v1_stream_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEvent"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
