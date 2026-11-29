@@ -1,0 +1,108 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { RunGraph } from "@/components/run/run-graph";
+import { NODE_STYLES } from "@/lib/run-graph";
+import { step } from "@/test/fixtures";
+
+const MANIFEST: Schemas["ManifestStage"][] = [
+  { id: "implement", label: "Implement", kind: "agent" },
+  { id: "checks", label: "Checks", kind: "shell", loops_to: "implement" },
+  { id: "wait_for_review", label: "Wait for review", kind: "github" },
+];
+
+// implement and checks ran twice (the first checks failed); the second checks is running
+const STEPS = [
+  step({ id: "i1", stage_id: "implement", attempt: 1, outcome: "passed" }),
+  step({ id: "c1", stage_id: "checks", attempt: 1, outcome: "failed_checks" }),
+  step({ id: "i2", stage_id: "implement", attempt: 2, outcome: "passed" }),
+  step({
+    id: "c2",
+    stage_id: "checks",
+    attempt: 2,
+    status: "running",
+    outcome: null,
+    ended_at: null,
+  }),
+];
+
+const NOW = new Date("2026-11-01T11:00:00Z");
+
+test("a loop draws a back-arrow and an attempt badge on each stage that ran again", () => {
+  const { container } = render(
+    <RunGraph
+      manifest={MANIFEST}
+      run={{ status: "running", steps: STEPS }}
+      now={NOW}
+      onSelect={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByRole("img", { name: "Checks loops back to Implement" })).toHaveClass(
+    "react-flow__edge-loop",
+  );
+  expect(screen.getByRole("img", { name: "Implement to Checks" })).toBeInTheDocument();
+  const implement = screen.getByRole("button", { name: /^Implement, Passed, 2 attempts/ });
+  expect(implement).toHaveTextContent("×2");
+  expect(screen.getByRole("button", { name: /^Checks, Running, 2 attempts/ })).toHaveTextContent(
+    "×2",
+  );
+  const waiting = screen.getByRole("img", { name: "Wait for review, Not started" });
+  expect(waiting).not.toHaveTextContent("×");
+  expect(container.querySelectorAll("[data-badge=attempts]")).toHaveLength(2);
+});
+
+test("each status takes its style", () => {
+  const steps = [
+    step({ id: "a", stage_id: "a", outcome: "passed" }),
+    step({ id: "b", stage_id: "b", outcome: "failed_error" }),
+    step({ id: "c", stage_id: "c", status: "waiting", outcome: null, ended_at: null }),
+    step({ id: "d", stage_id: "d", status: "running", outcome: null, ended_at: null }),
+  ];
+  const stages = ["a", "b", "skipped", "c", "d", "e"].map((id) => ({
+    id,
+    label: id,
+    kind: "agent" as const,
+  }));
+  render(<RunGraph manifest={stages} run={{ status: "running", steps }} now={NOW} />);
+
+  const expected = {
+    a: "passed",
+    b: "failed",
+    skipped: "skipped", // a later stage ran
+    c: "waiting",
+    d: "running",
+    e: "not_started",
+  } as const;
+  for (const [stage, status] of Object.entries(expected)) {
+    const node = screen.getByRole("img", { name: new RegExp(`^${stage}, `) });
+    expect(node).toHaveAttribute("data-status", status);
+    expect(node).toHaveClass(...NODE_STYLES[status].split(" "));
+  }
+});
+
+test("clicking a stage selects its latest attempt", () => {
+  const onSelect = vi.fn();
+  render(
+    <RunGraph
+      manifest={MANIFEST}
+      run={{ status: "running", steps: STEPS }}
+      now={NOW}
+      onSelect={onSelect}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /^Implement/ }));
+
+  expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "i2" }));
+});
+
+test("without a run the stages show no status and are not clickable", () => {
+  render(<RunGraph manifest={MANIFEST} now={NOW} onSelect={vi.fn()} />);
+
+  const graph = screen.getByRole("region", { name: "Run graph" });
+  expect(within(graph).queryAllByRole("button")).toEqual([]);
+  expect(within(graph).getByRole("img", { name: "Implement" })).not.toHaveAttribute("data-status");
+  expect(within(graph).getByRole("img", { name: "Checks loops back to Implement" })).toBeVisible();
+});
