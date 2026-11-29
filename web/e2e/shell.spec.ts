@@ -31,8 +31,13 @@ test("the project switcher and the tabs navigate between a project's pages", asy
 
 test("`/` focuses the search box", async ({ page }) => {
   await page.goto("/demo");
+  const search = page.getByRole("searchbox", { name: "Search" });
+  // `keyboard.press` does not wait, so wait for the shell (and the listener it adds) to mount first.
+  await expect(search).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await expect(search).not.toBeFocused();
   await page.keyboard.press("/");
-  await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();
+  await expect(search).toBeFocused();
 });
 
 // How far the page scrolls sideways (the e2e config has no DOM types, so the expression is a string).
