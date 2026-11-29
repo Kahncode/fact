@@ -212,6 +212,8 @@ class Notification(Base):
     Something a person should look at: a run waiting at a gate, PRs ready, a run that ended badly.
 
     Addressed to a project (`project_id`: its run's, else the one it is about); None only when it is about none.
+    Read once a person saw it; resolved (`resolved_at`) once what it asked for no longer applies
+    (`fact.api.notification_resolve`), or by hand.
     """
 
     __tablename__ = "notifications"
@@ -228,6 +230,7 @@ class Notification(Base):
     link: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
     read_at: Mapped[datetime | None] = _ts()
+    resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
 
 

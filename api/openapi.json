@@ -447,6 +447,19 @@
         "title": "NextStart",
         "type": "object"
       },
+      "NotificationCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "NotificationCount",
+        "type": "object"
+      },
       "NotificationCreate": {
         "properties": {
           "body": {
@@ -592,6 +605,18 @@
             ],
             "title": "Read At"
           },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -623,6 +648,7 @@
           "link",
           "created_at",
           "read_at",
+          "resolved_at",
           "dedupe_key"
         ],
         "title": "NotificationOut",
@@ -1191,6 +1217,16 @@
         ],
         "title": "RepositoryOut",
         "type": "object"
+      },
+      "ResolvedFilter": {
+        "description": "Which notifications to list by resolution: the inbox (`false`, the default), the resolved ones, or all.",
+        "enum": [
+          "false",
+          "true",
+          "all"
+        ],
+        "title": "ResolvedFilter",
+        "type": "string"
       },
       "RunCreate": {
         "properties": {
@@ -2593,6 +2629,237 @@
         "title": "Stopped",
         "type": "object"
       },
+      "TaskDetail": {
+        "description": "A task's detail: its body and acceptance criteria (read-only) and every run of it, newest first.",
+        "properties": {
+          "acceptance_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Acceptance Criteria",
+            "type": "array"
+          },
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "complexity": {
+            "title": "Complexity",
+            "type": "string"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "sub_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sub Issues",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "id",
+          "title",
+          "state",
+          "blocked_by",
+          "labels",
+          "type",
+          "complexity",
+          "priority",
+          "depends_on",
+          "parent",
+          "sub_issues",
+          "url",
+          "body",
+          "acceptance_criteria",
+          "runs"
+        ],
+        "title": "TaskDetail",
+        "type": "object"
+      },
+      "TaskOut": {
+        "description": "One row of the Tasks page, as the task source has it now (never the mirror).\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task).",
+        "properties": {
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "complexity": {
+            "title": "Complexity",
+            "type": "string"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "sub_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sub Issues",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "id",
+          "title",
+          "state",
+          "blocked_by",
+          "labels",
+          "type",
+          "complexity",
+          "priority",
+          "depends_on",
+          "parent",
+          "sub_issues",
+          "url"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
+      "TaskState": {
+        "enum": [
+          "needs_human",
+          "running",
+          "ready",
+          "blocked",
+          "planned",
+          "closed"
+        ],
+        "title": "TaskState",
+        "type": "string"
+      },
       "Touched": {
         "properties": {
           "human_touches": {
@@ -2976,9 +3243,34 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Newest first, at most `limit`; with `unread=true`, only those not yet read.",
+        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it.",
         "operationId": "list_notifications_api_v1_notifications_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
           {
             "in": "query",
             "name": "unread",
@@ -2991,6 +3283,38 @@
           },
           {
             "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2998,6 +3322,17 @@
               "maximum": 500,
               "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
               "type": "integer"
             }
           }
@@ -3067,6 +3402,104 @@
         "summary": "Create Notification"
       }
     },
+    "/api/v1/notifications/count": {
+      "get": {
+        "description": "How many notifications `GET /notifications` would list with the same filters, over every page: the badge.",
+        "operationId": "count_notifications_api_v1_notifications_count_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Notifications"
+      }
+    },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
         "description": "Mark a notification read; reading it again keeps the first time.",
@@ -3105,6 +3538,86 @@
           }
         },
         "summary": "Mark Read"
+      }
+    },
+    "/api/v1/notifications/{notification_id}/resolve": {
+      "post": {
+        "description": "Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.",
+        "operationId": "resolve_api_v1_notifications__notification_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve"
+      }
+    },
+    "/api/v1/notifications/{notification_id}/unresolve": {
+      "post": {
+        "description": "Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.",
+        "operationId": "unresolve_api_v1_notifications__notification_id__unresolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unresolve"
       }
     },
     "/api/v1/projects": {
@@ -3202,6 +3715,198 @@
           }
         },
         "summary": "Get Project"
+      }
+    },
+    "/api/v1/projects/{project}/tasks": {
+      "get": {
+        "description": "List the project's open tasks with their state, as the task source has them now.",
+        "operationId": "list_tasks_api_v1_projects__project__tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "description": "Case-insensitive, in the key or the title",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive, in the key or the title",
+              "title": "Text"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskOut"
+                  },
+                  "title": "Response List Tasks Api V1 Projects  Project  Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tasks"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}": {
+      "get": {
+        "description": "Show one task: its body, acceptance criteria, relations, tracker URL and every run of it, newest first.",
+        "operationId": "get_task_api_v1_projects__project__tasks__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/ready": {
+      "post": {
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nA file task is marked ready in its file instead (422). One task source reads the task and writes the labels.",
+        "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Ready"
       }
     },
     "/api/v1/runs": {
@@ -3416,7 +4121,7 @@
         "summary": "Get Run"
       },
       "patch": {
-        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).",
+        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).\n\nThe notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).",
         "operationId": "update_run_api_v1_runs__run_id__patch",
         "parameters": [
           {
@@ -3618,7 +4323,7 @@
     },
     "/api/v1/runs/{run_id}/outputs/{key}": {
       "put": {
-        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).",
+        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
         "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
         "parameters": [
           {

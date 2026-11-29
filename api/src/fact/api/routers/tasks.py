@@ -80,10 +80,23 @@ async def hydrate_task(key: str, request: Request, session: Session, background:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     if not is_issue(key):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is not an issue: only issues are hydrated")
+    task = await refresh_mirror(request, session, background, key)
+    return Hydrated(key=task.key if task else key, task=task)
+
+
+async def refresh_mirror(
+    request: Request, session: AsyncSession, background: BackgroundTasks, key: str
+) -> MirroredTaskOut | None:
+    """
+    Hydrate issue `key` into the mirror and return its row; fill its project's pool after the response if it changed.
+
+    A GitHub failure raises a 502 `HTTPException`.
+    """
     settings = request.app.state.settings
     app, synced = github_app.shared_app(settings), await synced_repos(await registered(session))
     before = await mirror_store.find(session, key)
     seen, project = _seen(before), before.project if before else None
+    task = None
     for attempt in range(HYDRATE_ATTEMPTS):
         try:
             task = _out(await hydrate(session, app, synced, key))
@@ -99,4 +112,4 @@ async def hydrate_task(key: str, request: Request, session: Session, background:
     project = project or (after.project if after else None)
     if project is not None and _seen(after) != seen:
         background.add_task(start_ready, request.app.state, project)
-    return Hydrated(key=task.key if task else key, task=task)
+    return task

@@ -1,6 +1,7 @@
 from typing import Annotated, Any
 
 from fact.api.deps import get_session
+from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_schemas import (
     RunCreate,
@@ -82,13 +83,18 @@ async def create_run(body: RunCreate, session: Session) -> RunOut:
 async def update_run(
     run_id: str, body: RunUpdate, request: Request, session: Session, background: BackgroundTasks
 ) -> RunOut:
-    """Update the run; once it ends, its pool's next task starts (`run_ended`, after the response)."""
+    """
+    Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).
+
+    The notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).
+    """
     run = await _run_or_404(session, run_id)
     was = run.status
     for field, value in _changes(body, RUN_NULLABLE).items():
         setattr(run, field, value)
     if run.status == RunStatus.FINISHED:
         await close_running_steps(session, run)
+    await run_changed(session, run, was)
     await session.commit()
     if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
@@ -173,10 +179,12 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
 @router.patch("/steps/{step_id}")
 async def update_step(step_id: str, body: StepUpdate, session: Session) -> StepOut:
     step = await _step_or_404(session, step_id)
+    was = step.status
     for field, value in _changes(body, STEP_NULLABLE).items():
         setattr(step, field, value)
     await session.flush()
     # Always recompute: a step moving out of finished must also leave the totals.
     await recompute_totals(session, await _run_or_404(session, step.run_id))
+    await gate_step_changed(session, step, was)  # an answered gate's `gate_waiting` is resolved
     await session.commit()
     return StepOut.model_validate(step)

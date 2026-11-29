@@ -12,6 +12,7 @@ from typing import Annotated
 
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_key
+from fact.api.notification_resolve import run_changed
 from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
@@ -189,10 +190,12 @@ async def _force_stop(
         if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal (ended, terminated by hand): record it
             raise _rpc_error(run, exc) from exc
         log.info("run_force_stop_not_in_temporal", run_id=run.id, error=str(exc))
+    was = run.status
     run.status = RunStatus.FINISHED
     run.outcome = RunOutcome.STOPPED
     run.ended_at = datetime.now(UTC)
     await close_running_steps(session, run)
+    await run_changed(session, run, was)
     await _notify_held(session, run, temporal_link(settings, run.workflow_id))
     await session.commit()
     log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)

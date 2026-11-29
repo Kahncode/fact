@@ -4,7 +4,7 @@ project path: the projects table is the project registry, with the path of a pro
 Additive: a nullable column; a project without one has no local checkout.
 
 Revision ID: b1c2d3e4f5a6
-Revises: e8b3c5d27f19
+Revises: b1c4d6e8f02a
 Create Date: 2026-11-29 10:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b1c2d3e4f5a6"  # pragma: allowlist secret
-down_revision: str | None = "e8b3c5d27f19"  # pragma: allowlist secret
+down_revision: str | None = "b1c4d6e8f02a"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

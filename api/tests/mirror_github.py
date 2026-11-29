@@ -1,7 +1,9 @@
 """
 A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL reads and the write-backs.
 
-The listing takes `since`, pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
+PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`).
+
+The listing takes `since` (or `state=open`, the Tasks page's), pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
 sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
 labels, comments and closing.
 
@@ -44,6 +46,7 @@ class MirrorGitHub:
     requests: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
+    pulls: dict[int, str] = field(default_factory=dict)  # PR number -> `open`, `merged` or `closed`
 
     def add(self, n: int, *labels: str, **kw: Any) -> Fake:  # noqa: ANN401
         self.issues[n] = Fake(title=f"Issue {n}", labels=list(labels), **kw)
@@ -66,17 +69,21 @@ class MirrorGitHub:
             "labels": [{"name": name} for name in f.labels],
             "updated_at": (_START + timedelta(minutes=f.updated)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "repository_url": f"https://gh.test/repos/{REPO}",
+            "html_url": f"https://github.test/{REPO}/issues/{n}",
         }
 
     def _listing(self, request: httpx.Request) -> httpx.Response:
         params = request.url.params
-        assert params["state"] == "all"
-        assert (params["sort"], params["direction"]) == ("updated", "asc")
+        if params["state"] == "open":  # the Tasks page's listing: open issues in GitHub's default order
+            found = [self._rest(n, f) for n, f in sorted(self.issues.items(), reverse=True) if f.state == "open"]
+        else:
+            assert params["state"] == "all"
+            assert (params["sort"], params["direction"]) == ("updated", "asc")
+            found = sorted(
+                (self._rest(n, f) for n, f in self.issues.items()),
+                key=lambda i: (i["updated_at"], i["number"]),
+            )
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
-        found = sorted(
-            (self._rest(n, f) for n, f in self.issues.items()),
-            key=lambda i: (i["updated_at"], i["number"]),
-        )
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
         page = int(params.get("page", "1"))
         items = found[(page - 1) * self.page_size : page * self.page_size]
@@ -106,6 +113,13 @@ class MirrorGitHub:
         return httpx.Response(
             200, json={**self._rest(n, self.issues[n]), "sub_issues_summary": {"total": len(children)}}
         )
+
+    def _pull(self, n: int) -> httpx.Response:
+        if n not in self.pulls:
+            return httpx.Response(404, json={"message": "Not Found"})
+        merged = self.pulls[n] == "merged"
+        state = "open" if self.pulls[n] == "open" else "closed"
+        return httpx.Response(200, json={"number": n, "state": state, "merged": merged})
 
     def _found(self, n: int | None) -> httpx.Response:
         if n is None or n not in self.issues:
@@ -190,6 +204,8 @@ class MirrorGitHub:
             parts = request.url.path.strip("/").split("/")
             if parts[3:] == ["issues"] and request.method == "GET":
                 response = self._listing(request)
+            elif parts[3] == "pulls":
+                response = self._pull(int(parts[4]))
             elif request.method == "GET":
                 response = self._read(parts)
             else:

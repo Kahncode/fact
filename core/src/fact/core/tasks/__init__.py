@@ -14,6 +14,7 @@ from fact.core.tasks.base import (
 from fact.core.tasks.files import FileTaskSource
 from fact.core.tasks.front_matter import task_file_id
 from fact.core.tasks.github_issues import GitHubIssuesSource
+from fact.core.tasks.views import TaskState, TaskView
 
 __all__ = [
     "FileTaskSource",
@@ -21,7 +22,9 @@ __all__ = [
     "ReadyItem",
     "TaskKey",
     "TaskSource",
+    "TaskState",
     "TaskStatus",
+    "TaskView",
     "branch_name",
     "dependency_key",
     "is_issue",
