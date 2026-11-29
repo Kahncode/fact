@@ -1,5 +1,5 @@
 """
-`fact.cli.ops shutdown`: stop the factory's processes, not its runs, such as before a reboot.
+`fact shutdown`: stop the factory's processes, not its runs, such as before a reboot.
 
 It acts on the records in `<data_dir>/run/` (`fact.cli.processes`), so it works whether or not `fact dev` runs: it
 writes the stop file of every worker and waits for them to exit, then the API's (and any other recorded process's),

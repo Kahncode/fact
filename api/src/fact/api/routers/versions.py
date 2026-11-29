@@ -1,4 +1,4 @@
-"""`GET /versions`: the worker generations, their workers, versions and open runs, and the pins on disk (`fact.cli.ops versions`)."""
+"""`GET /versions`: the worker generations, their workers, versions and open runs, and the pins on disk (`fact versions`)."""
 
 from typing import Annotated
 

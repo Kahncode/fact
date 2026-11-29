@@ -1,9 +1,9 @@
-"""`fact.cli.ops scheduler on|off|status|run-next` against a mocked API."""
+"""`fact scheduler on|off|status|run-next` against a mocked API."""
 
 import httpx
 import pytest
 from fact.cli import api_client
-from fact.cli.ops import app
+from fact.cli.main import app
 from fact.core.settings import Settings
 from typer.testing import CliRunner
 

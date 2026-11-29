@@ -1,4 +1,4 @@
-"""`fact.cli.ops versions` against the real API, and with the API down."""
+"""`fact versions` against the real API, and with the API down."""
 
 import json
 import subprocess
@@ -8,10 +8,10 @@ from pathlib import Path
 import httpx
 import psutil
 import pytest
-from api_bridge import ops, serve_api
+from api_bridge import run_fact, serve_api
 from fact.cli import api_client
 from fact.cli import versions as versions_cli
-from fact.cli.ops import app
+from fact.cli.main import app
 from fact.core import generations
 from fact.core.enums import RunStatus
 from fact.core.generations import Generation
@@ -87,7 +87,7 @@ async def test_versions_shows_the_current_and_the_draining_generation_and_an_upg
                 )
             )
             await session.commit()
-        result = await ops("versions")
+        result = await run_fact("versions")
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()

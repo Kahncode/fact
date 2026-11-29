@@ -2,7 +2,7 @@
 What the CLI changes in Temporal itself: deleting drained worker deployment versions, and the namespace retention.
 
 `fact dev` sets the namespace's retention (`temporal.retention_days`) once Temporal accepts connections, so Temporal
-deletes closed workflow histories itself; `fact.cli.ops cleanup` deletes the versions of the generations it removes.
+deletes closed workflow histories itself; `fact cleanup` deletes the versions of the generations it removes.
 """
 
 import asyncio

@@ -3,7 +3,7 @@ The scheduler's Claude usage gate: what `fact.api.usage_gate.UsageGate` answers,
 
 A window is full when its utilization is at or above `1 - reserve` (`claude.reserve.five_hour` for `five_hour`,
 `claude.reserve.weekly` for the three weekly windows), or when it is rejecting. The API keeps the last answer
-(`fact.api.usage_gate`), which `fact.cli.ops scheduler status` reads.
+(`fact.api.usage_gate`), which `fact scheduler status` reads.
 """
 
 from datetime import UTC, datetime

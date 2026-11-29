@@ -84,6 +84,6 @@ async def test_the_api_and_a_sync_pass_share_one_answer(app: FastAPI) -> None:
     sync.last = None
     usage.answer = five_hour(0.02, NOW + 6 * HOUR)
     assert (await sync.check(NOW + HOUR + RESET_MARGIN)).state == GateState.OK
-    latest = await api.latest()  # what `fact.cli.ops scheduler status` shows in the API
+    latest = await api.latest()  # what `fact scheduler status` shows in the API
     assert latest is not None
     assert latest.state == GateState.OK

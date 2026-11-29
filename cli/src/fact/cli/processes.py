@@ -33,7 +33,7 @@ class ChildSpec:
     name: str
     argv: list[str]
     build: str = SOURCE_BUILD
-    port: int | None = None  # the port it serves, recorded for people and `fact.cli.ops cleanup`
+    port: int | None = None  # the port it serves, recorded for people and `fact cleanup`
     graceful: bool = True  # watches its stop file; otherwise stopped by killing its process tree
     wait_for: tuple[str, int] | None = None  # (host, port) that must accept connections before starting
     env: dict[str, str] = field(default_factory=dict)  # added to this process's environment
