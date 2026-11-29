@@ -9,6 +9,18 @@ import { server } from "@/test/server";
 globalThis.EventSource = EventSource;
 // jsdom has no scrolling; the router restores the scroll position on each navigation.
 window.scrollTo = () => undefined;
+// jsdom has no ResizeObserver, which React Flow (the run graph) watches its pane with; nothing resizes in a test.
+globalThis.ResizeObserver = class {
+  observe() {
+    return undefined;
+  }
+  unobserve() {
+    return undefined;
+  }
+  disconnect() {
+    return undefined;
+  }
+};
 
 // Listen before the test file is imported, not in `beforeAll`: the API client keeps the `fetch` it finds when
 // its module loads, so MSW must have patched it by then. A request no handler answers is a test bug.
