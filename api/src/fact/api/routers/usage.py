@@ -8,6 +8,7 @@ Subscription usage windows that agent runs report, such as Claude Code's `five_h
 from datetime import UTC, datetime
 from typing import Annotated
 
+from fact.api.auth import RUNNER, USER
 from fact.api.deps import get_session
 from fact.core.models import UsageWindow, utcnow
 from fastapi import APIRouter, Depends, Path
@@ -69,7 +70,7 @@ async def _upsert(session: AsyncSession, account: str, windows: list[WindowIn]) 
     await session.commit()
 
 
-@router.put("/usage/{account}")
+@router.put("/usage/{account}", dependencies=[RUNNER])
 async def report_usage(account: Account, body: UsageReport, session: Session) -> list[WindowOut]:
     """Record the windows a run saw for `account`; windows it did not mention keep their last state."""
     try:
@@ -80,7 +81,7 @@ async def report_usage(account: Account, body: UsageReport, session: Session) ->
     return await _rows(session, account)
 
 
-@router.get("/usage")
+@router.get("/usage", dependencies=[USER])
 async def list_usage(session: Session) -> list[WindowOut]:
     """Every account's windows, by account and window name."""
     return await _rows(session)

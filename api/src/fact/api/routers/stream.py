@@ -17,6 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
+from fact.api.auth import SERVICE, USER
 from fact.api.events import Broker, ChangeEvent
 from fact.core.artifacts import LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
@@ -41,7 +42,7 @@ class OutputName(StrEnum):
 FILE_NAMES = {OutputName.LOG: "output.log", OutputName.TRANSCRIPT: "transcript.jsonl"}
 
 
-@router.get("/stream", response_class=EventSourceResponse)
+@router.get("/stream", dependencies=[USER], response_class=EventSourceResponse)
 async def change_stream(request: Request) -> EventSourceResponse:
     """
     Change hints, one `message` event per changed row: data `{"type": "run|step|notification|project", "id", "project"}`.
@@ -62,7 +63,7 @@ async def change_stream(request: Request) -> EventSourceResponse:
     return EventSourceResponse(events(), ping=PING_SECONDS)
 
 
-@router.post("/stream/events", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/stream/events", dependencies=[SERVICE], status_code=status.HTTP_204_NO_CONTENT)
 async def publish_changes(changes: list[ChangeEvent], request: Request) -> None:
     """Publish changes another process committed (the task sync pass) on `/stream`, as if the API had made them."""
     broker: Broker = request.app.state.broker
@@ -70,7 +71,7 @@ async def publish_changes(changes: list[ChangeEvent], request: Request) -> None:
         broker.publish(change)
 
 
-@router.get("/steps/{step_id}/output/{name}/stream", response_class=EventSourceResponse)
+@router.get("/steps/{step_id}/output/{name}/stream", dependencies=[USER], response_class=EventSourceResponse)
 async def output_stream(
     step_id: str,
     name: OutputName,

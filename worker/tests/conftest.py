@@ -9,6 +9,7 @@ import pytest
 from fact.api.app import create_app
 from fact.core import migrate
 from fact.core.db import database_url
+from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
@@ -72,8 +73,10 @@ async def app(settings: Settings, migrated_db: Path) -> AsyncIterator[FastAPI]:
 
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """Call with the worker's credential (`fact.worker.client.api_http` sends the same)."""
     transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url="http://test") as c:
+    headers = auth_headers(app.state.settings)
+    async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as c:
         yield c
 
 

@@ -1,5 +1,5 @@
 """
-pool requests: on Postgres, `start_next` calls that found their pool's advisory lock held, for the holder to serve.
+sign-in codes: the one-time codes of `fact dev`'s local sign-in URL (`sign_in_codes`).
 
 Additive: a new table.
 
@@ -21,12 +21,13 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.create_table(
-        "pool_requests",
-        sa.Column("pool", sa.String(length=200), nullable=False),
-        sa.Column("requested_at", sa.DateTime(timezone=True), nullable=False),
-        sa.PrimaryKeyConstraint("pool", name=op.f("pk_pool_requests")),
+        "sign_in_codes",
+        sa.Column("code_hash", sa.String(length=64), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint("code_hash"),
     )
 
 
 def downgrade() -> None:
-    op.drop_table("pool_requests")
+    op.drop_table("sign_in_codes")

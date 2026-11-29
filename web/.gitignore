@@ -6,3 +6,5 @@ dist/
 # Playwright output
 playwright-report/
 test-results/
+# The seeded API token and the session the e2e sign-in saves
+e2e/.auth/

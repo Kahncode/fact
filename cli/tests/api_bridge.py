@@ -10,6 +10,7 @@ from click.testing import Result
 from fact.api.app import create_app
 from fact.cli import api_client
 from fact.cli.main import app as cli
+from fact.core.local_auth import auth_headers
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from temporalio.client import Client
@@ -46,9 +47,11 @@ async def serve_api(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Asyn
             return httpx.Response(got.status_code, content=got.content, headers={"content-type": "application/json"})
 
         transport = httpx.MockTransport(bridge)
-        monkeypatch.setattr(
-            api_client, "make_client", lambda: httpx.Client(base_url=settings.api_url, transport=transport)
-        )
+
+        def make_client(_policy: object = None) -> httpx.Client:  # with the CLI's credential, as the real one
+            return httpx.Client(base_url=settings.api_url, headers=auth_headers(settings), transport=transport)
+
+        monkeypatch.setattr(api_client, "make_client", make_client)
         yield application
 
 
