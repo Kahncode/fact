@@ -15,12 +15,14 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start, sync_pass
 from fact.api.usage_gate import UsageGate
 from fact.core.github import app as github_app
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
-from mirror_github import FakeApp, MirrorGitHub
+from mirror_github import FakeApp, HomeGitHub, MirrorGitHub
 from scheduler_env import FakeTemporal, FakeUsage
+from sqlalchemy import update
 
 READY, NEEDS_HUMAN = "fact:ready", "fact:needs-human"
 FAILED = {"status": "finished", "outcome": "failed", "ended_at": "2026-11-28T00:00:00Z"}
@@ -56,6 +58,21 @@ async def test_a_task_labelled_ready_starts_at_the_next_sync_pass(
 ) -> None:
     github.add(1, READY, "type:bug")
     report = await sync_and_start(app.state, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    assert report.started == temporal.started == ["run-gh-acme-app-1-1"]
+
+
+async def test_a_project_registered_without_a_checkout_starts_its_ready_task(
+    app: FastAPI, temporal: FakeTemporal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = HomeGitHub()
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(home))
+    home.add(1, READY, "type:bug")
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
+        await session.commit()
+
+    report = await sync_and_start(app.state, FakeApp(home), Deadline(60))  # type: ignore[arg-type]
+
     assert report.started == temporal.started == ["run-gh-acme-app-1-1"]
 
 

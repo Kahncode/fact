@@ -13,6 +13,7 @@ read with git through `Runner.exec` (the `workspace` zone: in the run's containe
 
 import asyncio
 import json
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -113,16 +114,23 @@ async def _repo_signals(config: ProjectConfig, repo: str, git: WorkspaceGit) -> 
 
 
 class ClassifyActivities:
-    def __init__(self, runner: Runner, settings: Settings | None = None, registry: Registry | None = None) -> None:
+    def __init__(
+        self,
+        runner: Runner,
+        settings: Settings | None = None,
+        registry: Registry | None = None,
+        checkouts: Mapping[str, Path] | None = None,
+    ) -> None:
         self._runner = runner
         self._settings = settings
         self._registry = registry or StaticRegistry()
+        self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
 
     async def _project(self, name: str) -> tuple[ProjectConfig, Path]:
         ref = await self._registry.get(name)
-        path = project_path(ref) if ref else None
+        path = (project_path(ref) if ref else None) or self._checkouts.get(name)
         if path is None:
-            msg = f"project {name!r} has no registered checkout to read its classify settings from"
+            msg = f"project {name!r} has no checkout to read its classify settings from"
             raise _non_retryable(msg)
         try:
             return await asyncio.to_thread(load_project_config, path), path

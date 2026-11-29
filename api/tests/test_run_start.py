@@ -142,8 +142,9 @@ async def test_unknown_task_and_project(client: AsyncClient) -> None:
     assert response.status_code == HTTPStatus.NOT_FOUND, response.text
     response = await start(client, task_key="task:M1-02", project="nope")
     assert response.status_code == HTTPStatus.NOT_FOUND
-    response = await start(client, task_key="task:M1-02", project="remote")
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    response = await start(client, task_key="task:M1-02", project="remote")  # no checkout: its home, on GitHub
+    assert response.status_code == HTTPStatus.BAD_GATEWAY
+    assert "GitHub App is not configured" in response.json()["detail"]
     response = await start(client, task_key="task:M1-02", project="broken")
     assert response.status_code == HTTPStatus.BAD_GATEWAY
     response = await client.post("/api/v1/runs/start", json={"task_key": "task:M9-01"})

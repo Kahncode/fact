@@ -124,6 +124,24 @@ async def test_activity_refuses_a_broken_project_config(tmp_path: Path) -> None:
     assert err.value.non_retryable
 
 
+async def test_a_project_registered_without_a_path_reports_through_the_served_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path, "github")  # writes the checkout's config; the registry below has no path
+    reported = []
+
+    async def record(_source: object, spec: object) -> None:
+        reported.append(spec)
+
+    monkeypatch.setattr(task_status, "report", record)
+    registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
+    activities = TaskStatusActivities(Settings(), registry=registry, checkouts={"acme": tmp_path / "widget"})
+
+    await activities.report_status(_spec("run_started"))
+
+    assert len(reported) == 1
+
+
 PERMANENT = {404}
 
 

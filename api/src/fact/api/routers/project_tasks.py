@@ -48,7 +48,7 @@ async def _source(settings: Settings, project: str) -> AsyncIterator[TaskSource]
     try:
         async with project_tasks(settings, ref) as tasks:
             if tasks is None:
-                detail = f"Project {project} has no local path in fact.yaml: its tasks cannot be read"
+                detail = f"Project {project} has file tasks and no local checkout: its tasks cannot be read"
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
             yield tasks.source
     except ConfigError as exc:
