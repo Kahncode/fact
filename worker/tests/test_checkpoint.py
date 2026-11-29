@@ -200,3 +200,21 @@ async def test_another_push_failure_retries_then_warns_on_the_last_attempt(  # n
     assert REPOS[1] in result.warning
     (step,) = await _checkpoint_steps(client, handle.run_id)  # the retry took the first attempt's row over
     assert step["outputs"]["warning"] == result.warning
+
+
+async def test_a_refused_push_warns_at_once_without_a_retry(
+    runner: LocalRunner, reporter: StepReporter, client: httpx.AsyncClient, handle: WorkspaceHandle, repos: list
+) -> None:
+    clone = Path(handle.repos[REPOS[0]])
+    _commit(clone, "one.txt")
+    _git("checkout", "-b", "elsewhere", cwd=clone)  # the clone left the run's branch: no retry will push it
+
+    env = ActivityEnvironment()
+    env.info = dataclasses.replace(env.info, attempt=1, retry_policy=RetryPolicy(maximum_attempts=5))
+    result = await _checkpoint(PushActivities(runner, None, reporter), handle, repos, env=env)
+
+    assert (result.recorded, result.foreign, result.pushed) == (True, None, {})
+    assert result.warning is not None
+    assert "not the run's branch" in result.warning
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert step["outputs"]["warning"] == result.warning

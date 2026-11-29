@@ -137,3 +137,13 @@ def test_only_keyword_parameters_with_defaults_extend_a_signature_compatibly(
     problems = refusal(published, live)
 
     assert (f"needs a {needs} bump" in problems[0]) if needs else problems == []
+
+
+def test_a_compatible_extension_without_moving_the_version_fails(published: dict) -> None:
+    published = copy.deepcopy(published)
+    published["sdk"]["Agent"]["signature"] = "(label: str) -> None"
+    live = copy.deepcopy(published)
+    live["sdk"]["Agent"]["signature"] = "(label: str, *, writes: bool = True) -> None"
+
+    assert "still 0.1.0: move the patch" in refusal(published, live)[0]
+    assert "still 0.1.0" in check(published, live)[0]

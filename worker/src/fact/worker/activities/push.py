@@ -96,7 +96,7 @@ class PushActivities:
                 step.finish(StepOutcome.NEEDS_HUMAN, foreign, outputs={"pushed": pushed, "foreign": foreign})
                 return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
             except PushError as exc:
-                if not _last_attempt():
+                if not isinstance(exc, PushRefusedError) and not _last_attempt():  # a refusal never passes on a retry
                     raise
                 warning = f"warning: the checkpoint of {branch.repo.full_name} failed, the run goes on: {exc}"
                 step.log(warning)

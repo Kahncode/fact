@@ -206,6 +206,8 @@ def refusal(published: dict[str, Json], live: dict[str, Json]) -> list[str]:
         return [f"fact's version went back from {old} to {new}"]
     differences = schema_diff.compare(_extended(_content(published), _content(live)), _content(live))
     if not differences:
+        if moved is None and _content(published) != _content(live):  # only compatible extensions: still a change
+            return [f"the SDK API changed but fact's version is still {old}: move the patch in the root pyproject.toml"]
         return []
     needed: Bump = breaking_bump(old) if differences.breaking else "patch"
     changes = [f"  - {item}" for item in differences.breaking + differences.added]
