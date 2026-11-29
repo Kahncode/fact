@@ -1,6 +1,6 @@
 # Tasks
 
-fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`): an issue labelled `fact:ready` is a task the scheduler may start. Run every ready task with `uv run fact dev` plus `uv run fact scheduler on`, or one with `uv run fact run gh:Kahncode/fact#<n>`. Until M2, fact's work was planned as markdown files here; `backlog.md` still holds ideas and problems not yet planned.
+fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`): an issue labelled `fact:ready` is a task the scheduler may start. Run every ready task with `uv run fact dev` plus `uv run fact scheduler on`, or one with Run now on its page in the UI (`/fact/tasks/<key>`). Until M2, fact's work was planned as markdown files here; `backlog.md` still holds ideas and problems not yet planned.
 
 This file describes the task file format for any project whose task source is `files` (`task_source: {kind: files}`): fact reads the tasks from that project's `tasks/` folder.
 
@@ -64,7 +64,7 @@ What a neighbouring task does instead.
 
 Run now on the task's page in the UI (`/<project>/tasks/<key>`) runs a task; with the scheduler on (`uv run fact scheduler on`), fact starts every `ready` task whose dependencies are done. A run:
 
-1. Checks that every `depends_on` task is `done` (`--force-deps` skips this) and every `human_action` is confirmed.
+1. Checks that every `depends_on` task is `done` (`override_deps` on `POST /api/v1/runs/start` skips this) and every `human_action` is confirmed.
 2. Works on a branch `fact/task-<id in lower case>` in its own worktree.
 3. Gives the agent `CLAUDE.md`, the task, and what its "Read first" lists.
 4. Implements until every acceptance criterion holds and lint, format and tests pass.
