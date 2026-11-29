@@ -55,6 +55,7 @@ The milestones live here, and only here. v0 is done when the factory has shipped
 - M5 Cloud (planned 27 Nov 2026, `docs/spec/19-cloud.md`): API, UI, control worker, database, Temporal and artifact store hosted; the runner worker stays on your PC. Every route authenticated. Local `fact dev` keeps working unchanged. Stretch, not required: CI deploys `main`, and upgrades that wait for or drain active runs.
 - M5.2: Multi tenancy, organizations, projects, teams, etc.
 - M5.3 Run queue (planned 27 Nov 2026, `docs/spec/10-observability.md`, Run queue): concurrency counts compute; a run releases its slot and tears its workspace down before every long wait (not CI), and asks for a slot again when it ends; `start_next` grants those first under each runner pool's `max_concurrent_runs`. Epic #118.
+- M5.4 Hands-off upgrades (planned 29 Nov 2026, `docs/spec/19-cloud.md`, Upgrades): workers and runners follow the API's version; on upgrade, active runs finish on their version and waiting runs restart on the new one; an old version goes once drained. The same rule for local `fact dev --follow`.
   - Later: a limit on waiting runs, so open PRs and gates do not outgrow the people reviewing them.
 - M6: Planner: the planning phase as a workflow, and the MCP server for planning from Claude. Until then, Claude Code in this repository is the planner. Also how do ideas in the backlog become planned and how does the planner work with the humans to get that done?
 - M7: Using some sort of serverless compute for runners. Docker runner, even for local development, ideally.

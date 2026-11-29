@@ -55,7 +55,19 @@ flowchart LR
 | Email | Resend | Supabase Auth's emails in M5; notification email waits for user accounts |
 | Runner worker | Your PC (`fact runner`) | Workspaces, agents, checks; your Claude Code login |
 
-Dockerfiles and `railway.toml` live in the repository. The first deploy is by hand; deploying `main` from CI, and upgrades that wait for or drain active runs, are stretch work.
+Dockerfiles and `railway.toml` live in the repository. The first deploy is by hand; after it CI deploys every version bump (below).
+
+**Upgrades (decided 29 Nov 2026).** The cloud upgrades itself, with nobody at the runner's machine, and never stops all execution:
+
+1. **A version bump deploys.** A push to `main` that changes the version in the root `pyproject.toml` (a patch included) deploys once CI is green: CI deploys the API, which runs its migrations first. A commit that keeps the version deploys nothing; a red CI deploys nothing. A `.fact/` change needs no deploy (config versions, `06-workflow-authoring.md`).
+2. **Workers follow the API.** The control worker and every runner read the API's version (`GET /api/v1/version`) every minute. When it moves, each starts the new version next to the one it runs, as `fact dev --follow` adds a generation, so no worker runs ahead of the database. The runner on your PC upgrades itself the same way: it only has to be on.
+3. **Only workers run two versions.** The API, the UI, the database, Temporal and the task sync always run the newest version, and the API stays backward-compatible for the old workers (the OpenAPI snapshot). The old version lives on only in the control worker (its workflow code and control activities) and on the runners (its workspace activities), and new runs start on the new version.
+4. **Active runs finish on their version; waiting runs restart.** A run is pinned to the version that started it and never moves to another: Temporal replays a run against its own workflow code, and no version number says whether newer code replays it the same way. A run holding a slot (computing, or waiting for CI) finishes on the old version. A run in a long wait (a person, a review, a usage reset; it holds no slot and no workspace, `10-observability.md`) is stopped at once (reason `upgrade`) with its handoff note, keeping its branch and PR, and its task starts again on the new version as a manual start, which re-requests the review or asks its question again if it needs to. Every version bump does this, a patch included.
+5. **An old version goes once drained.** When its last active run ends, its workers stop and it is deleted, so at most two versions live at once, usually for under an hour. There is no age limit to keep waiting runs on old versions; revisit at 1.0.
+6. **The control worker's image holds the current version only.** If it restarts while an older version still drains, that version's runs are stopped and restarted on the current one, as in 4.
+7. **A breaking migration** (before 1.0) stops every open run, migrates and restarts their tasks with their handoff notes (`14-dogfooding-and-safety.md`, A breaking upgrade), automatically in the cloud too. From 1.0, migrations go expand and contract instead, and nothing stops every run.
+
+Local `fact dev --follow main --on version` follows the same rule (`14-dogfooding-and-safety.md`).
 
 **Temporal's database is operational state, not the record.** It holds every open workflow (histories, timers, signals, gates), so losing it loses every run in flight: it is backed up. A closed workflow is kept for the namespace retention (14 days) and then deleted. fact's own database holds what is kept about runs (runs, steps, costs, outputs); nothing reads Temporal for history or reporting. A waiting workflow holds no worker: its state is in that database, and any worker on its queue resumes it by replaying its history.
 
