@@ -9,6 +9,7 @@ case-insensitive and anywhere in the field. Transcripts are not searched.
 from datetime import datetime
 from typing import Annotated
 
+from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.run_rows import ORDER
 from fact.api.run_start import ACTIVE_STATUSES
@@ -19,7 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

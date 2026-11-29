@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
+from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -66,7 +67,8 @@ async def app(settings: Settings) -> AsyncIterator[FastAPI]:
 
 
 @pytest.fixture
-async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+async def client(app: FastAPI, settings: Settings) -> AsyncIterator[AsyncClient]:
+    """Call as the workers and the CLI do, with the local provider's token, as the workers and the CLI call (`fact.core.local_auth`)."""
     transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url="http://test") as c:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(settings)) as c:
         yield c

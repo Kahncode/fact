@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any
 
+from fact.api.auth.session import COOKIE
 from fastapi import FastAPI
 
 EVENT_TIMEOUT = 5.0
@@ -61,7 +62,13 @@ def _parse(block: str) -> Event | None:
 
 @asynccontextmanager
 async def open_stream(app: FastAPI, path: str, headers: dict[str, str] | None = None) -> AsyncIterator[SseStream]:
-    """GET `path` from `app` and yield once the response started; disconnects on exit."""
+    """
+    GET `path` from `app` and yield once the response started; disconnects on exit.
+
+    Signed in with the session cookie, as the UI's `EventSource` is, unless `headers` say otherwise.
+    """
+    if headers is None:
+        headers = {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}"}
     stream, started, gone = SseStream(), asyncio.Event(), asyncio.Event()
     target, _, query = path.partition("?")
     scope = {

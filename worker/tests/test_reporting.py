@@ -113,7 +113,7 @@ async def test_upload_retried_once(client: AsyncClient, run_id: str, tmp_path: P
             return await real.handle_async_request(request)
 
     async with (
-        AsyncClient(transport=Flaky(), base_url=BASE) as flaky,
+        AsyncClient(transport=Flaky(), base_url=BASE, headers=client.headers) as flaky,
         _reporter(flaky, tmp_path).step(run_id, "implement", StepKind.SHELL, 1) as s,
     ):
         s.log("x")
@@ -147,7 +147,7 @@ async def test_a_step_reporting_while_the_api_restarts_is_recorded_once_it_is_ba
             return await real.handle_async_request(request)
 
     transport = AsyncRetryTransport(WORKER_POLICY, Restarting(), sleep=sleep, clock=lambda: clock["now"])
-    async with AsyncClient(transport=transport, base_url=BASE) as http:
+    async with AsyncClient(transport=transport, base_url=BASE, headers=client.headers) as http:
         reporter = StepReporter(BASE, http, log_dir=tmp_path / "logs", sleep=sleep)
         async with reporter.step(run_id, "implement", StepKind.SHELL, 1) as s:
             s.log("x")

@@ -42,7 +42,7 @@ async def test_supplied_request_id_is_echoed_and_bad_one_replaced(client: AsyncC
 
 async def test_request_log_has_request_id_and_no_credentials(client: AsyncClient) -> None:
     with capture_logs(processors=[merge_contextvars]) as logs:
-        await client.get("/api/v1/projects?x=1", headers={"Authorization": "Bearer secret", "X-Request-ID": "rid-1"})
+        await client.get("/api/v1/projects?x=1", headers={"X-Request-ID": "rid-1"})  # the client sends its token
     (entry,) = [e for e in logs if e["event"] == "request_completed"]
     assert entry["request_id"] == "rid-1"
     assert entry["http_request"]["url"] == "/api/v1/projects"

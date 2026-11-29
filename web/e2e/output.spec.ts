@@ -1,8 +1,10 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+import { asService } from "./auth";
+
 // A live step's output against the seeded API (`scripts/seeded_live.py`): `task:seed-live` is running its agent
 // step. The scenario appends to its transcript and log as the worker does, and the open panel shows the new output
-// without a reload.
+// without a reload, with the workers' credential (appending is a runner route, never the session cookie's).
 
 async function append(request: APIRequestContext, key: string, text: string) {
   const url = `/api/v1/artifacts/${key}`;
@@ -13,8 +15,9 @@ async function append(request: APIRequestContext, key: string, text: string) {
 
 test("a running step's transcript and log show appended output without a reload", async ({
   page,
-  request,
+  playwright,
 }) => {
+  const request = await playwright.request.newContext({ extraHTTPHeaders: asService() });
   await page.goto("/demo/runs");
   await page.getByRole("link", { name: "task:seed-live" }).click();
   await page
@@ -50,4 +53,5 @@ test("a running step's transcript and log show appended output without a reload"
   await expect(output).toContainText("session started");
   await append(request, `${folder}/output.log`, "\u001b[32mall tests passed\u001b[0m\n");
   await expect(output.getByText("all tests passed")).toBeVisible();
+  await request.dispose();
 });

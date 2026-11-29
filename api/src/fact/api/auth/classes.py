@@ -1,0 +1,22 @@
+"""The classes a route declares (`19-cloud.md`, Auth), and which credentials each accepts."""
+
+from enum import StrEnum
+
+
+class AuthClass(StrEnum):
+    USER = "user"  # a person: the UI's session cookie
+    RUNNER = "runner"  # a runner worker: its pool token (#108)
+    SERVICE = "service"  # internal callers: a service token; locally `fact dev`'s token (`fact.core.local_auth`)
+    WEBHOOK = "webhook"  # GitHub: the App's webhook signature
+    PUBLIC = "public"  # anyone: `/health` only
+
+
+# The credential classes each route class accepts. A service is the factory itself: the control worker reads runs as
+# the UI does, and locally one worker is both the control worker and the runner, so it also passes user and runner
+# routes. A person never passes a runner or service route, nor a runner a user or service one.
+ACCEPTS: dict[AuthClass, frozenset[AuthClass]] = {
+    AuthClass.USER: frozenset({AuthClass.USER, AuthClass.SERVICE}),
+    AuthClass.RUNNER: frozenset({AuthClass.RUNNER, AuthClass.SERVICE}),
+    AuthClass.SERVICE: frozenset({AuthClass.SERVICE}),
+    AuthClass.WEBHOOK: frozenset({AuthClass.WEBHOOK}),
+}

@@ -4,8 +4,15 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// The dev and preview servers forward API calls to the factory API (`FACT_API_URL`, the local API by default).
-const proxy = { "/api": process.env.FACT_API_URL ?? "http://127.0.0.1:8000" };
+// The dev and preview servers forward API calls, and the local sign-in link (`/auth/local`), to the factory API
+// (`FACT_API_URL`, the local API by default). They keep the request's host, so the session cookie the sign-in sets is
+// the UI's own, sent with every call and stream, and a write's `Origin` is the host the API sees.
+// (Vite's string shorthand would rewrite the host, so each entry says `changeOrigin: false`.)
+const forward = {
+  target: process.env.FACT_API_URL ?? "http://127.0.0.1:8000",
+  changeOrigin: false,
+};
+const proxy = { "/api": forward, "/auth": forward };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
