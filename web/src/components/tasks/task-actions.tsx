@@ -11,6 +11,7 @@ import {
 } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 
 type TaskDetail = Schemas["TaskDetail"];
 
@@ -82,21 +83,25 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
             </Link>
           </Button>
         ) : (
-          <Button
-            disabled={hint !== undefined || start.isPending}
-            title={hint}
-            onClick={() => {
-              start.mutate(task.key, {
-                onSuccess: (started) =>
-                  void navigate({
-                    to: "/$project/runs/$runId",
-                    params: { project, runId: started.run_id },
-                  }),
-              });
-            }}
-          >
-            Run now
-          </Button>
+          <Tooltip content={hint}>
+            {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
+            <TooltipTarget>
+              <Button
+                disabled={hint !== undefined || start.isPending}
+                onClick={() => {
+                  start.mutate(task.key, {
+                    onSuccess: (started) =>
+                      void navigate({
+                        to: "/$project/runs/$runId",
+                        params: { project, runId: started.run_id },
+                      }),
+                  });
+                }}
+              >
+                Run now
+              </Button>
+            </TooltipTarget>
+          </Tooltip>
         )}
         {canMarkReady(task) && (
           <Button

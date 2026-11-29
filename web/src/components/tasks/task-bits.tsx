@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/runs/run-bits";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import { STATE_LABELS } from "@/lib/tasks-search";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
 // Pieces the Tasks page and a task's page share: the state badge, a run of the task, the priority.
 
@@ -66,12 +67,11 @@ export function Priority({ task }: { task: Pick<Task, "priority" | "effective_pr
     <span className="whitespace-nowrap">
       {task.priority}
       {higher && (
-        <span
-          className="ml-1 text-xs text-muted-foreground"
-          title="A task waiting on this one has a higher priority"
-        >
-          → {effective}
-        </span>
+        <Tooltip content="A task waiting on this one has a higher priority">
+          <span tabIndex={0} className="ml-1 text-xs text-muted-foreground">
+            → {effective}
+          </span>
+        </Tooltip>
       )}
     </span>
   );

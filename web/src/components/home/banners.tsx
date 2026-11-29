@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { apiDate, formatExact, formatUntil } from "@/lib/format";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type Project = Schemas["ProjectOut"];
 
@@ -51,9 +52,11 @@ function UsageBanner({ held }: { held: Schemas["RunsHeld"] }) {
         {date && (
           <>
             {" until "}
-            <time dateTime={date.toISOString()} title={formatExact(date)} className="font-medium">
-              {formatUntil(date)}
-            </time>
+            <Tooltip content={formatExact(date)}>
+              <time dateTime={date.toISOString()} className="font-medium">
+                {formatUntil(date)}
+              </time>
+            </Tooltip>
           </>
         )}
         : no new run starts before then.

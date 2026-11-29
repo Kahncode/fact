@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { formatUsd } from "@/lib/format";
 import { runTone, stageOrOutcome } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type Run = Schemas["RunRow"];
 
@@ -21,13 +22,14 @@ export function StatusBadge({ run }: { run: { status: string; outcome: string | 
 export function RunCost({ run }: { run: Run }) {
   const unknown = run.cost_unknown_steps;
   return (
-    <span
-      className="font-mono"
-      title={unknown > 0 ? `${String(unknown)} agent step(s) reported no cost` : undefined}
+    <Tooltip
+      content={unknown > 0 ? `${String(unknown)} agent step(s) reported no cost` : undefined}
     >
-      {formatUsd(run.cost_usd)}
-      {unknown > 0 && <span className="text-muted-foreground">+?</span>}
-    </span>
+      <span className="font-mono">
+        {formatUsd(run.cost_usd)}
+        {unknown > 0 && <span className="text-muted-foreground">+?</span>}
+      </span>
+    </Tooltip>
   );
 }
 

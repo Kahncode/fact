@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
 // How the UI refers to a task and to a pull request, the same everywhere. A task's main link is fact's own page of it;
 // beside it a small icon opens it in the task tracker (whatever the tracker, it is "the task tracker"). A PR reads as
@@ -12,16 +13,17 @@ import { cn } from "@/lib/utils";
 /** The external link to the task in its tracker, beside the task's key. */
 export function TrackerIcon({ url, taskKey }: { url: string; taskKey: string }) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      aria-label={`Open ${taskKey} in the task tracker`}
-      title="Open in the task tracker"
-      className="inline-grid size-5 shrink-0 place-items-center rounded-sm text-ink-muted hover:bg-accent hover:text-ink"
-    >
-      <Icon name="external" className="size-3.5" />
-    </a>
+    <Tooltip content="Open in the task tracker">
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${taskKey} in the task tracker`}
+        className="inline-grid size-5 shrink-0 place-items-center rounded-sm text-ink-muted hover:bg-accent hover:text-ink"
+      >
+        <Icon name="external" className="size-3.5" />
+      </a>
+    </Tooltip>
   );
 }
 

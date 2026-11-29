@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { RelativeTime } from "@/components/relative-time";
 import { formatDuration } from "@/lib/format";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type Run = Schemas["RunDetail"];
 
@@ -46,15 +47,16 @@ function RunId({ id }: { id: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <code className="text-xs">{id}</code>
-      <button
-        type="button"
-        onClick={copy}
-        aria-label="Copy run id"
-        title={copied ? "Copied" : "Copy run id"}
-        className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-      >
-        <CopyIcon />
-      </button>
+      <Tooltip content={copied ? "Copied" : "Copy run id"}>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label="Copy run id"
+          className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <CopyIcon />
+        </button>
+      </Tooltip>
       {copied && <span className="text-xs text-muted-foreground">Copied</span>}
     </span>
   );

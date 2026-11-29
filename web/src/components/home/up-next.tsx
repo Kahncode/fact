@@ -6,6 +6,7 @@ import { upNextQuery } from "@/api/home-queries";
 import { TaskLink } from "@/components/links";
 import { ErrorState, Loading } from "@/components/states";
 import { HOLD_LABELS } from "@/lib/holds";
+import { Tooltip } from "@/components/ui/tooltip";
 
 // Home's "Up next" (docs/spec/11-ui-and-notifications.md, Home): the ready tasks in the order the scheduler would
 // start them, each with why it waits, if it does.
@@ -19,12 +20,14 @@ function Row({ planned, across }: { planned: Schemas["PlannedTask"]; across: boo
       <TaskLink project={task.project} taskKey={task.task_key} />
       {across && <span className="text-xs text-muted-foreground">{task.project}</span>}
       <span className="text-xs text-muted-foreground">{task.effective_priority}</span>
-      <span
-        className={hold ? "ml-auto text-status-waiting" : "ml-auto text-status-running"}
-        title={planned.detail || undefined}
-      >
-        {hold ? HOLD_LABELS[hold] : "Starts next"}
-      </span>
+      <Tooltip content={planned.detail}>
+        <span
+          tabIndex={0}
+          className={hold ? "ml-auto text-status-waiting" : "ml-auto text-status-running"}
+        >
+          {hold ? HOLD_LABELS[hold] : "Starts next"}
+        </span>
+      </Tooltip>
     </li>
   );
 }
