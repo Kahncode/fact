@@ -137,6 +137,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* the page scrollbar's room is kept whether the page scrolls or not: a page never shifts sideways when it does */
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }

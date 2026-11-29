@@ -200,7 +200,13 @@ test("Enter on a focused button is the button's, not the inbox's", async () => {
   fireEvent.keyDown(document, { key: "j" });
   const history = screen.getByRole("button", { name: /History/ });
   expect(fireEvent.keyDown(history, { key: "Enter" })).toBe(true); // not prevented: the button clicks
-  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+});
+
+test("the first item opens by itself, so the pane beside the list is never empty", async () => {
+  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  renderWithRouter(<OpenInbox />);
+
+  expect(await screen.findByRole("complementary", { name: "Notification" })).toBeInTheDocument();
 });
 
 test("an item the shown filter does not hold still opens by its id", async () => {

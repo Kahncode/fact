@@ -31,7 +31,6 @@ export const SHORTCUTS: readonly { title: string; shortcuts: readonly Shortcut[]
     shortcuts: [
       { keys: ["a"], does: "Approve" },
       { keys: ["x"], does: "Reject" },
-      { keys: ["Esc"], does: "Close the item" },
     ],
   },
 ];

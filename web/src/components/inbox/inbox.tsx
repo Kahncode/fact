@@ -100,17 +100,19 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
     setCursor(each.id);
     item.open(each);
   };
-  const close = () => {
-    onSelect(undefined);
-  };
-  useInboxKeys({ order, cursor, setCursor, open, decide: item.decide, close });
+  useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
   useOpenFirst(order, selected, onSelect);
   const projectName =
     project ?? projects.data?.find((known) => known.id === item.opened?.project_id)?.name;
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[26rem_minmax(0,1fr)]">
-      <section className="flex min-w-0 flex-col gap-4">
+    // The list and the opened item side by side at every width, in columns whose widths never follow what they hold:
+    // switching filters, loading or an empty list moves nothing.
+    <div className="grid w-full grid-cols-[minmax(min(15rem,40%),26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6">
+      <section
+        aria-label="Inbox items"
+        className="@container flex min-w-0 flex-col gap-4 overflow-hidden"
+      >
         <Filters scope={scope} filter={filter} onPick={setFilter} />
         <InboxList
           list={list}
@@ -122,12 +124,14 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
         />
         <Truncated shown={list.data?.length} total={total.data} />
       </section>
-      <OpenedPane opened={item} project={projectName} onClose={close} />
+      <div className="min-w-0">
+        <OpenedPane opened={item} project={projectName} />
+      </div>
     </div>
   );
 }
 
-/** On a wide screen, where the pane has its column, open the first item while none is: the pane is never empty. */
+/** Open the first item while none is: the pane, always beside the list, is never empty while the list is not. */
 function useOpenFirst(
   order: readonly Notification[],
   selected: number | undefined,
@@ -135,24 +139,19 @@ function useOpenFirst(
 ) {
   const first = order[0]?.id;
   useEffect(() => {
-    if (selected === undefined && first !== undefined && window.matchMedia(WIDE).matches) {
+    if (selected === undefined && first !== undefined) {
       onSelect(first);
     }
   }, [selected, first, onSelect]);
 }
 
-/** Two panes from 1280 px (Tailwind's `xl`). */
-const WIDE = "(min-width: 1280px)";
-
-/** The opened item's pane; nothing while none is open (the list is empty, or the screen narrow). */
+/** The opened item's pane; nothing while none is open (the list is empty). */
 function OpenedPane({
   opened,
   project,
-  onClose,
 }: {
   opened: ReturnType<typeof useOpened>;
   project: string | undefined;
-  onClose: () => void;
 }) {
   if (!opened.opened) {
     return null;
@@ -167,7 +166,6 @@ function OpenedPane({
       onDecide={opened.decide}
       answering={opened.answering}
       error={opened.error}
-      onClose={onClose}
     />
   );
 }

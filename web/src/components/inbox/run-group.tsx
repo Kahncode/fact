@@ -34,7 +34,7 @@ function Row({
         if (!(event.target as HTMLElement).closest("a, button")) onOpen(item);
       }}
       className={cn(
-        "flex cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 transition-colors hover:bg-paper-sunken/60 sm:flex-row sm:items-center sm:gap-3",
+        "flex cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 transition-colors hover:bg-paper-sunken/60 @sm:flex-row @sm:items-center @sm:gap-3",
         active && "bg-accent",
         opened && "bg-paper-sunken ring-1 ring-sage",
       )}
@@ -58,7 +58,7 @@ function Row({
           {item.title}
         </span>
       </button>
-      <span className="flex shrink-0 items-center gap-2 pl-4 sm:pl-0">
+      <span className="flex shrink-0 items-center gap-2 pl-4 @sm:pl-0">
         <RowChips item={item} run={run} />
         <span className="text-xs text-muted-foreground">
           <RelativeTime value={item.created_at} />

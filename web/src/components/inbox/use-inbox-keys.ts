@@ -10,7 +10,6 @@ interface Keys {
   setCursor: (id: number | undefined) => void;
   open: (item: Notification) => void;
   decide: (decision: Decision) => void;
-  close: () => void;
 }
 
 /** Whether the key press lands on a control of its own (a button, a link), whose Enter is its own action. */
@@ -26,10 +25,10 @@ function move(order: readonly Notification[], at: number, step: number) {
 }
 
 /**
- * The inbox's shortcuts: `j`/`k` move, Enter opens, `a` approves, `x` rejects, Escape closes. Nothing dismisses an
+ * The inbox's shortcuts: `j`/`k` move, Enter opens, `a` approves, `x` rejects. Nothing dismisses an
  * item: it leaves the inbox once what it asks for is done.
  */
-export function useInboxKeys({ order, cursor, setCursor, open, decide, close }: Keys) {
+export function useInboxKeys({ order, cursor, setCursor, open, decide }: Keys) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!isShortcut(event)) {
       return;
@@ -59,10 +58,6 @@ export function useInboxKeys({ order, cursor, setCursor, open, decide, close }: 
       },
       x: () => {
         decide("reject");
-        return true;
-      },
-      Escape: () => {
-        close();
         return true;
       },
     };

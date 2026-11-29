@@ -17,7 +17,6 @@ export interface PaneProps {
   onDecide: (decision: Decision) => void;
   answering: boolean;
   error: string | undefined;
-  onClose: () => void;
 }
 
 /** A gate's call to action: a reply to its question (above), then Approve or Reject. */
@@ -92,19 +91,14 @@ const INFORMS = new Set(["run_finished", "step_notice"]);
  * is no Resolve: an item asking for something leaves the inbox once that is done; one that informs, once read.
  */
 export function ItemPane(props: PaneProps) {
-  const { item, run, project, onClose } = props;
+  const { item, run, project } = props;
   const taskKey = item.task_key ?? run?.task_key ?? undefined;
   return (
     <aside
       aria-label="Notification"
       className="flex min-w-0 flex-col gap-4 rounded-md border bg-card p-4 wrap-anywhere"
     >
-      <div className="flex min-w-0 items-start justify-between gap-2">
-        <h2 className="reading min-w-0 text-lg leading-snug">{item.title}</h2>
-        <Button variant="ghost" size="sm" aria-label="Close" className="xl:hidden" onClick={onClose}>
-          ✕
-        </Button>
-      </div>
+      <h2 className="reading min-w-0 text-lg leading-snug">{item.title}</h2>
       {/* What it needs from you first, then the task it is about: the context to decide or answer. */}
       <ItemBody {...props} />
       {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
