@@ -14,7 +14,7 @@ import pytest
 from fact.api import scheduler
 from fact.api.pool_lock import PoolLease
 from fact.api.routers.run_start import RunStart, RunStarted
-from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
+from fact.api.scheduler import BUSY, LEASE_LOST, OFF, PAUSED, start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.api.usage_gate import UsageGate
@@ -121,6 +121,21 @@ async def test_a_full_usage_window_starts_nothing(app: FastAPI, temporal: FakeTe
     assert "five_hour 95% (reserve 10%)" in result.reason
     assert temporal.started == []
     assert usage.calls == 1  # resets_at is ahead: the gate's answer holds without a call
+
+
+@pytest.mark.parametrize("cap", [3])
+async def test_a_paused_project_starts_nothing_until_resumed(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    assert (await client.post(f"/api/v1/projects/{PROJECT}/pause")).json()["paused"] is True
+    assert (await start_next(app.state, PROJECT)).reason == PAUSED
+    assert (await client.post("/api/v1/scheduler/run-next")).status_code == HTTPStatus.OK  # nor by run-next
+    assert temporal.started == []
+
+    response = await client.post(f"/api/v1/projects/{PROJECT}/resume")
+
+    assert response.json()["paused"] is False
+    assert temporal.started == IN_ORDER  # resuming fills the pool at once
 
 
 @pytest.mark.parametrize("cap", [3])

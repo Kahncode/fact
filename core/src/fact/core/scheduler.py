@@ -15,7 +15,7 @@ offering its next task, and each fills only its own runner pool's `max_concurren
 
 import re
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from enum import StrEnum
 
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
@@ -31,6 +31,7 @@ _ID_RE = re.compile(r"^M(\d+)-(\d+)$")
 class Hold(StrEnum):
     """Why a ready task does not start now."""
 
+    PAUSED = "paused"  # its project is paused (`POST /projects/{p}/pause`): resume it, or start it with `fact run`
     NEEDS_HUMAN = "needs_human"  # an issue carrying `fact:needs-human`: a person removes it or runs `fact run`
     DEPENDENCY = "dependency"  # a dependency is not done
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
@@ -57,7 +58,7 @@ class ReadyTask(_Model):
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
     last_run_id: str | None = None  # its newest counted run, if any
-    hold: Hold | None = None  # INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
+    hold: Hold | None = None  # PAUSED, INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
     incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
 
@@ -124,18 +125,19 @@ def start_order(task: ReadyTask) -> tuple[int, int, int, int, str]:
     return PRIORITIES.index(task.effective_priority), task.depth, milestone, number, task.task_id
 
 
+_HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
+    Hold.PAUSED: lambda t: f"project {t.project} is paused: resume it, or start the task with `fact run`",
+    Hold.INCOMPATIBLE: lambda t: t.incompatible,
+    Hold.NEEDS_HUMAN: lambda t: f"carries `{NEEDS_HUMAN}`: {release_hint(t.task_key)}",
+    Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
+    Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),
+    Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with `fact run`",
+}
+
+
 def _held_detail(task: ReadyTask) -> str:
-    if task.hold == Hold.INCOMPATIBLE:
-        return task.incompatible
-    if task.hold == Hold.NEEDS_HUMAN:
-        return f"carries `{NEEDS_HUMAN}`: {release_hint(task.task_key)}"
-    if task.hold == Hold.PARENT:
-        return f"waits for its ancestor {task.gated_by} to be marked ready"
-    if task.hold == Hold.DEPENDENCY:
-        return "waits on " + ", ".join(task.waiting_on)
-    if task.hold == Hold.FAILURE_CAP:
-        return f"{task.failed_runs} failed runs in a row: start it with `fact run`"
-    return ""
+    detail = _HELD_DETAIL.get(task.hold) if task.hold else None
+    return detail(task) if detail else ""
 
 
 class _Slots:

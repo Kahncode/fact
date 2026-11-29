@@ -6,7 +6,7 @@ from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
 from fact.api.notification_resolve import run_created
-from fact.api.projects import registered
+from fact.api.projects import is_paused, registered
 from fact.api.run_counts import active_by_project, run_histories
 from fact.api.run_start import (
     FoundTask,
@@ -98,11 +98,13 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     Why the scheduler may no longer start this task; "" if it may.
 
-    An issue carrying `fact:needs-human`, a run in progress (or, for a file task, ended), the failure cap, or the
+    Its project paused, an issue carrying `fact:needs-human`, a run in progress (or, for a file task, ended), the failure cap, or the
     project's runner pool at its `max_concurrent_runs`: the API stays the authority even when the mirror is
     stale.
     """
     key = found.check.task.key
+    if await is_paused(session, found.ref.name):
+        return f"project {found.ref.name} is paused: resume it, or start {key} with `fact run`"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {release_hint(key)}"
     history = (await run_histories(session, found.ref.name, key)).get((found.ref.name, key), [])
