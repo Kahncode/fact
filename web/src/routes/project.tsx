@@ -5,7 +5,7 @@ import { projectsQuery } from "@/api/queries";
 import { Page } from "@/components/page";
 import { Empty } from "@/components/states";
 
-// A project's pages; their tabs are in the header (`AppShell`). Placeholders until the pages exist (M4c).
+// A project's pages; their tabs are in the header (`AppShell`).
 
 export function ProjectLayout() {
   const { project } = useParams({ from: "/$project" });
@@ -18,12 +18,4 @@ export function ProjectLayout() {
     );
   }
   return <Outlet />;
-}
-
-export function ProjectTabPage({ title }: { title: string }) {
-  return (
-    <Page title={title}>
-      <Empty title="Nothing here yet">This page is still being built.</Empty>
-    </Page>
-  );
 }

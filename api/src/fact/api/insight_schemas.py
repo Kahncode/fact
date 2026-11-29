@@ -40,8 +40,9 @@ class InsightsWindow(BaseModel):
     to: datetime
 
 
-class ProjectInsights(InsightsWindow):
-    project: str
+class Insights(InsightsWindow):
+    """The numbers of every project's runs together (Home at `/`)."""
+
     runs: int
     days: list[DayRuns]
     tasks_done: int  # tasks with a run that succeeded and whose change set, if any, merged
@@ -51,6 +52,10 @@ class ProjectInsights(InsightsWindow):
     needed_person_share: float | None  # finished runs a person touched or reviewed; None without finished runs
     auto_merged_share: float | None  # merged change sets merged by fact; None without a merged change set
     stages: list[StageInsight]
+
+
+class ProjectInsights(Insights):
+    project: str
 
 
 class BuildInsight(BaseModel):

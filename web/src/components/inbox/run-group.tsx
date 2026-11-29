@@ -2,15 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { runQuery } from "@/api/queries";
 import { RowChips } from "@/components/inbox/chips";
-import type { Notification, RunGroup } from "@/components/inbox/model";
+import { SEVERITY_DOT, type Notification, type RunGroup } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
 import { cn } from "@/lib/utils";
-
-const SEVERITY_DOT: Record<string, string> = {
-  error: "bg-status-failed",
-  warning: "bg-status-waiting",
-  info: "bg-status-running",
-};
 
 interface GroupProps {
   group: RunGroup;

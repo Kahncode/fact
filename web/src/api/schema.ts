@@ -53,6 +53,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Insights
+         * @description Count every project's runs created in [`from`, `to`) together, as a project's insights count its own (Home).
+         */
+        get: operations["get_insights_api_v1_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -1146,6 +1166,40 @@ export interface components {
             /** Key */
             key: string;
             task: components["schemas"]["MirroredTaskOut"] | null;
+        };
+        /**
+         * Insights
+         * @description The numbers of every project's runs together (Home at `/`).
+         */
+        Insights: {
+            /** Auto Merged Share */
+            auto_merged_share: number | null;
+            /** Cost Per Task Usd */
+            cost_per_task_usd: string | null;
+            /** Cost Unknown Steps */
+            cost_unknown_steps: number;
+            /** Cost Usd */
+            cost_usd: string;
+            /** Days */
+            days: components["schemas"]["DayRuns"][];
+            /**
+             * From
+             * Format: date-time
+             */
+            from: string;
+            /** Needed Person Share */
+            needed_person_share: number | null;
+            /** Runs */
+            runs: number;
+            /** Stages */
+            stages: components["schemas"]["StageInsight"][];
+            /** Tasks Done */
+            tasks_done: number;
+            /**
+             * To
+             * Format: date-time
+             */
+            to: string;
         };
         /** InstructionIn */
         InstructionIn: {
@@ -2587,6 +2641,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReachableRepositories"];
+                };
+            };
+        };
+    };
+    get_insights_api_v1_insights_get: {
+        parameters: {
+            query?: {
+                /** @description Runs created at or after; default `to` - 30 days */
+                from?: string | null;
+                /** @description Runs created before; default now */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

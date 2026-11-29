@@ -88,3 +88,39 @@ export function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
     ...fields,
   };
 }
+
+export function runRow(fields: Partial<Schemas["RunRow"]>): Schemas["RunRow"] {
+  return {
+    id: "r1",
+    workflow_id: "run-task-1-1",
+    project_id: 1,
+    task_key: "gh:Kahncode/fact#1",
+    task_title: "Runs list page",
+    workflow_type: "standard",
+    status: "running",
+    outcome: null,
+    complexity: null,
+    trigger: "manual",
+    started_by: "person",
+    worker_version: null,
+    home_sha: null,
+    fact_version: null,
+    config_version: null,
+    created_at: "2026-11-01T10:00:00Z",
+    started_at: "2026-11-01T10:00:00Z",
+    ended_at: null,
+    machine_seconds: 0,
+    human_wait_seconds: 0,
+    tokens_in: 0,
+    tokens_out: 0,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+    cost_usd: "0.5",
+    cost_unknown_steps: 0,
+    human_touches: 0,
+    outputs: [],
+    prs: [],
+    current_stage: { id: "implement", label: "Implement", status: "running" },
+    ...fields,
+  };
+}
