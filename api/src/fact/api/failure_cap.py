@@ -13,6 +13,7 @@ from collections.abc import Iterable, Sequence
 
 import httpx
 from fact.api.mirror import store as mirror_store
+from fact.api.projects import registered_ref
 from fact.api.run_counts import run_histories
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind
@@ -84,7 +85,7 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
 
 async def hold_failure_capped(settings: Settings, session: AsyncSession, project: str, task_key: str) -> bool:
     """Hold the issue if its last runs reached the failure cap and this streak is not held yet; best effort."""
-    ref = next((r for r in settings.projects if r.name == project), None)
+    ref = await registered_ref(session, project)
     if ref is None or not is_issue(task_key):
         return False
     history = (await run_histories(session, project, task_key)).get((project, task_key), [])

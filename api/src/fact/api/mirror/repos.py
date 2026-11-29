@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from fact.core.logging import get_logger
 from fact.core.project_config import ConfigError, load_project_config
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import ProjectRef, project_path
 
 log = get_logger(__name__)
 
@@ -21,9 +21,9 @@ class SyncedRepos:
         return found[1] if found else None
 
 
-def _read(settings: Settings) -> SyncedRepos:
+def _read(refs: list[ProjectRef]) -> SyncedRepos:
     synced = SyncedRepos()
-    for ref in settings.projects:
+    for ref in refs:
         path = project_path(ref)
         if path is None:
             continue
@@ -39,6 +39,6 @@ def _read(settings: Settings) -> SyncedRepos:
     return synced
 
 
-async def synced_repos(settings: Settings) -> SyncedRepos:
-    """Read every registered project's `.fact/project.yaml`; a project without a checkout or a valid config syncs nothing."""
-    return await asyncio.to_thread(_read, settings)
+async def synced_repos(refs: list[ProjectRef]) -> SyncedRepos:
+    """Read each registered project's `.fact/project.yaml`; a project without a checkout or a valid config syncs nothing."""
+    return await asyncio.to_thread(_read, refs)

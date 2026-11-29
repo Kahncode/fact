@@ -13,6 +13,7 @@ from typing import Annotated
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_key
 from fact.api.notification_resolve import run_changed
+from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
 from fact.api.scheduler import run_ended
@@ -225,9 +226,9 @@ async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
 async def _hold(settings: Settings, session: AsyncSession, run: Run, note: str) -> str:
     """Report the `stopped` end to the task's source, as the workflow's `report_status` would; the error, or ""."""
     project = await session.get(Project, run.project_id)
-    ref = next((r for r in settings.projects if project is not None and r.name == project.name), None)
-    if ref is None:
-        return f"project of run {run.workflow_id} is not in fact.yaml"
+    if project is None:
+        return f"project of run {run.workflow_id} is not registered"
+    ref = ref_of(project)
     detail = f"{FORCED}: {note}" if note else FORCED
     spec = ReportStatusInput(
         run_id=run.id,

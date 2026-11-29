@@ -88,6 +88,8 @@ class WorkerSettings(_Section):
 
 
 class ProjectRef(_Section):
+    """A registered project: a row of the project registry (`fact.api.projects`), or a deprecated `fact.yaml` entry."""
+
     name: str
     home: str  # GitHub "owner/repo" holding the project's .fact/ folder
     path: Path | None = None  # optional local checkout
@@ -179,7 +181,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
-    projects: list[ProjectRef] = Field(default_factory=list)
+    projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
 
     @field_validator("log_level", mode="before")
     @classmethod

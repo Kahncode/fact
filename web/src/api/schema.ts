@@ -147,6 +147,24 @@ export interface paths {
         /** List Projects */
         get: operations["list_projects_api_v1_projects_get"];
         put?: never;
+        /** Create Project */
+        post: operations["create_project_api_v1_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["get_project_api_v1_projects__name__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1075,6 +1093,37 @@ export interface components {
             hold?: components["schemas"]["Hold"] | null;
             task: components["schemas"]["ReadyTask"];
         };
+        /** ProjectCreate */
+        ProjectCreate: {
+            /** Home */
+            home: string;
+            /** Name */
+            name: string;
+            /** Path */
+            path?: string | null;
+        };
+        /**
+         * ProjectDetail
+         * @description A project with its project-wide settings, as its `.fact/project.yaml` has them now.
+         */
+        ProjectDetail: {
+            /** Home Repo */
+            home_repo: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Path */
+            path?: string | null;
+            /** Repositories */
+            repositories: components["schemas"]["RepositoryOut"][];
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            } | null;
+            /** Settings Error */
+            settings_error?: string | null;
+        };
         /** ProjectInsights */
         ProjectInsights: {
             /** Auto Merged Share */
@@ -1125,6 +1174,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Path */
+            path?: string | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
         };
@@ -2276,6 +2327,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"][];
+                };
+            };
+        };
+    };
+    create_project_api_v1_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_api_v1_projects__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

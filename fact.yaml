@@ -1,6 +1,6 @@
-# The `fact dev` config: factory settings (this machine, its processes, scheduler policy, agent accounts) and the
-# registry of projects. How a project's tasks run (routing, step limits, its runner pool and how many runs it takes at
-# once) is project config, in its home repository's .fact/project.yaml; fact's own is .fact/project.yaml here.
+# The `fact dev` config: factory settings (this machine, its processes, scheduler policy, agent accounts). How a
+# project's tasks run (routing, step limits, its runner pool and how many runs it takes at once) is project config, in
+# its home repository's .fact/project.yaml; fact's own is .fact/project.yaml here.
 # Override chain, lowest to highest: code defaults, this file, fact.<env>.yaml, .env, FACT_* environment variables
 # (nesting with "__", e.g. FACT_CONCURRENCY__MAX_FAILED_RUNS). env comes from FACT_ENV (local, test, dev, prod); default
 # local. FACT_CONFIG points at another fact.yaml.
@@ -34,6 +34,8 @@ task_sync:
 worker:
   keep_awake: true # Windows: no sleep while a run is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project
+# Deprecated: the project registry is in the database (POST /api/v1/projects). The API imports the projects still
+# listed here once, at start, with a warning; a project already registered under the name is left as it is.
 projects:
   - name: fact
     home: Kahncode/fact

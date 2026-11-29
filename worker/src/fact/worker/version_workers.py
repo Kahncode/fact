@@ -38,6 +38,7 @@ from fact.worker.activity_workers import Activity, activity_workers
 from fact.worker.deployments import deployment_config
 from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
+from fact.worker.registry import ApiRegistry
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
 from temporalio.client import Client
@@ -126,7 +127,7 @@ def factory_activities(
         control.record_output,
         control.record_step_outcome,
         TaskStatusActivities(settings, http).report_status,
-        ClassifyActivities(runner, settings).classify_signals,
+        ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url)).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,

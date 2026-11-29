@@ -1,17 +1,13 @@
 from http import HTTPStatus
 
 from fact.api.body_capture import BodyCapture, mask_secrets
-from fact.api.projects import sync_projects
-from fact.core.models import Repository
 from fact.core.settings import AppEnv, Settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import func, select
 from starlette.datastructures import Headers
 from structlog.contextvars import merge_contextvars
 from structlog.testing import capture_logs
 
-PROJECT_COUNT = 2
 UUID_LENGTH = 36
 
 
@@ -21,14 +17,6 @@ async def test_projects_lists_fact_with_repository(client: AsyncClient) -> None:
     by_name = {p["name"]: p for p in response.json()}
     assert [r["full_name"] for r in by_name["fact"]["repositories"]] == ["Kahncode/fact"]
     assert by_name["remote"]["repositories"] == []
-
-
-async def test_sync_is_idempotent(app: FastAPI, client: AsyncClient, settings: Settings) -> None:
-    await sync_projects(settings, app.state.sessions)
-    await sync_projects(settings, app.state.sessions)
-    async with app.state.sessions() as session:
-        assert await session.scalar(select(func.count()).select_from(Repository)) == 1
-    assert len((await client.get("/api/v1/projects")).json()) == PROJECT_COUNT
 
 
 async def test_unhandled_error_returns_json(app: FastAPI, client: AsyncClient) -> None:

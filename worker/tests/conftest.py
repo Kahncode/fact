@@ -9,6 +9,7 @@ import pytest
 from fact.api.app import create_app
 from fact.core import migrate
 from fact.core.db import database_url
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -35,11 +36,7 @@ async def _shared_temporal_server() -> AsyncIterator[None]:
 @pytest.fixture
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
-    config.write_text(
-        f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        f"projects:\n  - name: fact\n    home: Kahncode/fact\n    path: {REPO_ROOT.as_posix()}\n",
-        encoding="utf-8",
-    )
+    config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
     yield Settings()
@@ -68,6 +65,8 @@ async def app(settings: Settings, migrated_db: Path) -> AsyncIterator[FastAPI]:
     shutil.copyfile(migrated_db, settings.db_path)
     application = create_app(settings)
     async with application.router.lifespan_context(application):
+        async with application.state.sessions() as session, session.begin():  # the registry: project `fact`
+            session.add(Project(name="fact", home_repo="Kahncode/fact", path=REPO_ROOT.as_posix()))
         yield application
 
 

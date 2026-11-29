@@ -8,7 +8,8 @@ Otherwise it loads that version (`loader.load_project`: checkout, `fact.sdk.chec
 its Temporal workers in this process under its own build id and is made current, so new runs go to it; the old one
 becomes draining: its workers keep polling until Temporal reports no run pinned to it
 (`deployments.version_drained`), then stop. A project with no current version (refused at start) is watched too: its
-first version that loads is made current, and its `incompatible` record cleared.
+first version that loads is made current, and its `incompatible` record cleared. Each round reads the project
+registry again (`VersionOps.homes`), so a project created since the start is watched, and loaded, from then on.
 A version that fails to load (or cannot be made current) is refused: the current one stays, and one `error`
 notification says why. One that fails its check (`IncompatibleProjectError`) is not tried again, the next commit is;
 any other failure (a clone that failed, Docker stopped) is tried again every round, notified once. No error ends the
@@ -45,6 +46,7 @@ class VersionOps:
     refused: Callable[[Refused], Awaitable[None]]  # send the `error` notification
     replaced: Callable[[ProjectWorkflows | None, ProjectWorkflows], None]  # record (old, or None for a first, new)
     forgot: Callable[[ProjectWorkflows], None]  # record a drained version gone
+    homes: Callable[[], Awaitable[dict[str, str]]] | None = None  # every registered project's home, read now
 
 
 class ConfigVersions:
@@ -117,6 +119,7 @@ class ConfigVersions:
     async def check(self) -> None:
         """One round: look for a new version of each project (when watching), then stop the drained versions."""
         if self._watch:
+            await self._add_registered()
             for project, home in list(self._homes.items()):
                 try:
                     await self._check_project(project, home)
@@ -124,6 +127,20 @@ class ConfigVersions:
                     log.exception("config_check_failed", project=project)
                     await self._refuse(Refused(project, f"cannot load its new version: {exc}"))
         await self._drain()
+
+    async def _add_registered(self) -> None:
+        """Watch the projects registered since the last round; an unreadable registry waits for the next one."""
+        if self._ops.homes is None:
+            return
+        try:
+            homes = await self._ops.homes()
+        except Exception as exc:  # noqa: BLE001 - the API restarting: asked again next round
+            log.warning("project_registry_unreadable", error=str(exc))
+            return
+        for project, home in homes.items():
+            if project not in self._homes:
+                log.info("project_registered", project=project, home=home)
+                self._homes[project] = home
 
     async def _refuse(self, item: Refused) -> None:
         """Send the `error` notification, once per project and refusal however often a retry fails the same way."""

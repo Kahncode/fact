@@ -124,14 +124,14 @@ class BreakingUpgrade:
         """Stop the recorded runs; return whether every one ended (moving on to `upgrading`)."""
         if state.runs is None:
             self._api.set_scheduler(on=False)
-            state.runs = self._api.open_runs(self._projects())
+            state.runs = self._api.open_runs()
             write_state(self.path, state)
             self._log(f"scheduler off; stopping {len(state.runs)} open runs: {_keys(state.runs)}")
         if not self._ended(state):
             return False
         # a `start_next` under way as the switch went off may have started a run after the listing
         recorded = {r.run_id for r in state.runs}
-        if late := [r for r in self._api.open_runs(self._projects()) if r.run_id not in recorded]:
+        if late := [r for r in self._api.open_runs() if r.run_id not in recorded]:
             state.runs += late
             write_state(self.path, state)
             self._log(f"stopping {len(late)} runs started as the scheduler went off: {_keys(late)}")
@@ -158,9 +158,6 @@ class BreakingUpgrade:
             state.runs = [r for r in state.runs or [] if r not in ended_otherwise]
             write_state(self.path, state)
         return not waiting
-
-    def _projects(self) -> list[str]:
-        return [p.name for p in self._settings.projects]
 
     def _upgrade(self, state: UpgradeState) -> Changes | None:
         """Make the pin current and start its generation; once its worker started, stop the older ones."""
