@@ -111,7 +111,7 @@ The deployment is on the public internet and runs code on your machine, so every
 | `webhook` | GitHub | The App's webhook HMAC signature |
 | `public` | Anyone | `/health` only |
 
-- **Accounts are created only on the Supabase dashboard.** Sign-ups are off in Supabase Auth, so the accounts that exist are the allowlist; people sign in with GitHub or an email link. The UI never creates accounts, even after organizations (M5.2), until a sign-up flow is released. In M5 every account is an admin.
+- **Accounts are created only on the Supabase dashboard.** Sign-ups are off in Supabase Auth, so the accounts that exist are the allowlist; people sign in with GitHub or an email link. The UI never creates accounts, even after organizations (M5.2), until a sign-up flow is released. In M5 every account is an admin. Setting this up: `docs/deploy.md`.
 - **Tokens** (pool and service) are random, stored hashed, scoped and revocable, sent as Bearer tokens. Pool tokens are created and revoked on the Settings page, which you reach by signing in; the service token the control worker uses is a Railway variable. The CLI has no token of its own: its commands operate the local machine (`16-decisions.md`, The UI is the product).
 - **The browser uses a session cookie** (httpOnly, `Secure`, `SameSite=Strict`, with an `Origin` check on writes), so `EventSource` streams authenticate like every other call. Hosted, the UI exchanges its Supabase JWT for it; locally, `fact dev` opens a one-time sign-in URL that sets it.
 - **The change stream is per subscription.** A client of `/stream` names the topics its page shows (a project, a run) and receives only their hints, never every project's; with organizations (M5.2) the API also refuses topics outside the caller's organization.

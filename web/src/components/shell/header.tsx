@@ -3,6 +3,8 @@ import { Link, useParams } from "@tanstack/react-router";
 import { NotificationsLink } from "@/components/shell/notifications";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
 import { CommandBox } from "@/components/shell/command-box";
+import { Button } from "@/components/ui/button";
+import { signOut } from "@/lib/session";
 
 export function Header() {
   const { project } = useParams({ strict: false });
@@ -20,6 +22,9 @@ export function Header() {
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
         <CommandBox />
         <NotificationsLink />
+        <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+          Sign out
+        </Button>
       </div>
     </div>
   );
