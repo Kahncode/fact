@@ -18,6 +18,7 @@ from fact.api.routers import (
     insights,
     notifications,
     onboarding,
+    pool_tokens,
     project_settings,
     project_tasks,
     project_tracker,
@@ -45,33 +46,6 @@ from fact.core.logging import configure_logging
 from fact.core.settings import Settings, get_settings
 from fastapi import FastAPI
 
-# Mounted in this order, the dev-only scheduler switch between the two
-ROUTERS = (
-    health.router,
-    projects.router,
-    project_settings.router,
-    onboarding.router,
-    run_start.router,
-    runs.router,
-    run_outputs.router,
-    human.router,
-    artifacts.router,
-    notifications.router,
-    scheduler.router,
-)
-LATER_ROUTERS = (
-    tasks.router,
-    project_tasks.router,
-    project_tracker.router,
-    usage.router,
-    versions.router,
-    insights.router,
-    search.router,
-    stream.router,
-    github_webhook.router,
-    session.router,
-)
-
 
 def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> FastAPI:
     """Return the API, which also serves the built UI in `ui_dist` (`web/dist`) when there is one."""
@@ -85,10 +59,10 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         await asyncio.to_thread(migrate.upgrade, url)
         engine = create_engine(url)
         app.state.settings = settings
-        app.state.auth = authenticator(settings)
         app.state.engine = engine
         app.state.broker = Broker()
         app.state.sessions = session_factory(engine, session_class(app.state.broker))
+        app.state.auth = authenticator(settings, app.state.sessions)
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
@@ -103,13 +77,35 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(Exception, unhandled_exception_handler)
-    for router in ROUTERS:
-        mount(app, router)
-    if settings.is_dev_environment():
-        mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
-    for router in LATER_ROUTERS:
-        mount(app, router)
-    if settings.is_dev_environment():
-        mount(app, auth.router)  # the local provider's sign-in
+    _mount_routers(app, settings)
     serve_ui(app, ui_dist)
     return app
+
+
+def _mount_routers(app: FastAPI, settings: Settings) -> None:
+    mount(app, health.router)
+    mount(app, projects.router)
+    mount(app, project_settings.router)
+    mount(app, onboarding.router)
+    mount(app, run_start.router)
+    mount(app, runs.router)
+    mount(app, run_outputs.router)
+    mount(app, human.router)
+    mount(app, artifacts.router)
+    mount(app, notifications.router)
+    mount(app, scheduler.router)
+    if settings.is_dev_environment():
+        mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
+    mount(app, tasks.router)
+    mount(app, project_tasks.router)
+    mount(app, project_tracker.router)
+    mount(app, usage.router)
+    mount(app, pool_tokens.router)
+    mount(app, versions.router)
+    mount(app, insights.router)
+    mount(app, search.router)
+    mount(app, stream.router)
+    mount(app, github_webhook.router)
+    mount(app, session.router)
+    if settings.is_dev_environment():
+        mount(app, auth.router)  # the local provider's sign-in

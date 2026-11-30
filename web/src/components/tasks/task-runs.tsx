@@ -6,7 +6,7 @@ import { PullRequestLinks } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
 import { StatusBadge } from "@/components/runs/run-bits";
 import { apiDate, elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { OUTCOME_LABELS } from "@/lib/run-status";
+import { runState } from "@/lib/run-status";
 import { runPullRequests } from "@/lib/pull-requests";
 import type { Column } from "@/lib/table";
 
@@ -14,16 +14,11 @@ type Run = Schemas["RunOut"];
 
 // Every run of a task, whatever its workflow, newest first (a task's page), each with the PRs it opened.
 
-function ended(run: Run): string {
-  if (!run.outcome) return "";
-  return OUTCOME_LABELS[run.outcome] ?? run.outcome;
-}
-
 function columns(project: string, now: Date): Column<Run>[] {
   return [
     {
       id: "outcome",
-      header: "Outcome",
+      header: "Status",
       cell: (run) => (
         <Link
           data-row-link
@@ -32,10 +27,9 @@ function columns(project: string, now: Date): Column<Run>[] {
           className="inline-flex items-center gap-2 hover:underline"
         >
           <StatusBadge run={run} />
-          {ended(run) && <span className="font-medium">{ended(run)}</span>}
         </Link>
       ),
-      sort: (run) => ended(run) || run.status,
+      sort: runState,
     },
     {
       id: "workflow",

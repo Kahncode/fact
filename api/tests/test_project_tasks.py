@@ -1,5 +1,5 @@
 """
-The Tasks page's API against the fake GitHub: the list from the mirror with the queue, a task's detail, Mark ready.
+The Tasks page's API against the fake GitHub: the list from the mirror with the queue, a task's detail, Mark ready, Release.
 """
 
 from collections.abc import Iterator
@@ -158,6 +158,22 @@ async def test_mark_ready_adds_the_label_and_mirrors_it(
     async with app.state.sessions() as session:
         assert READY in (await load(session))["gh:acme/app#4"].labels
     assert (await client.post(f"{TASKS}/gh:acme/app%232/ready")).status_code == 409  # noqa: PLR2004 - closed
+
+
+async def test_release_removes_the_hold_and_resolves_its_notification(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)  # #5 is first seen held: it gets its run-less `task_held`
+    held = {"kind": "task_held", "resolved": "false"}
+    assert [n["task_key"] for n in (await client.get("/api/v1/notifications", params=held)).json()] == ["gh:acme/app#5"]
+
+    response = await client.post(f"{TASKS}/gh:acme/app%235/release")
+
+    assert response.status_code == 200  # noqa: PLR2004
+    assert NEEDS_HUMAN not in github.issues[5].labels
+    assert response.json()["state"] == "ready"
+    assert (await client.get("/api/v1/notifications", params=held)).json() == []
+    assert (await client.post(f"{TASKS}/gh:acme/app%232/release")).status_code == 409  # noqa: PLR2004 - closed
 
 
 async def test_tracker_links_search_the_tracker_with_the_pages_filters(client: AsyncClient) -> None:

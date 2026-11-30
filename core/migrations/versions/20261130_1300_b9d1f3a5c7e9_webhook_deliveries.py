@@ -3,9 +3,9 @@ webhook deliveries: the GitHub webhook deliveries received, by id, so a duplicat
 
 Additive: a new table.
 
-Revision ID: a8c0e2f4b6d8
-Revises: f7b9d1e3a5c7
-Create Date: 2026-11-30 10:00:00.000000
+Revision ID: b9d1f3a5c7e9
+Revises: a8c0e2f4b6d8
+Create Date: 2026-11-30 13:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "a8c0e2f4b6d8"  # pragma: allowlist secret
-down_revision: str | None = "f7b9d1e3a5c7"  # pragma: allowlist secret
+revision: str = "b9d1f3a5c7e9"  # pragma: allowlist secret
+down_revision: str | None = "a8c0e2f4b6d8"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

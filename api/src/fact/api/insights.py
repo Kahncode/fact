@@ -3,6 +3,8 @@ The Insights numbers (`docs/spec/11-ui-and-notifications.md`, Insights): cost, t
 
 Both views read the runs created in a window [`from`, `to`) (default: the 30 days to now) and their steps:
 
+- PRs merged per day count the change sets merged in the window instead, by their merge day
+  (`fact.api.insight_merges`).
 - A run's bucket: its change set merged with `fact:auto-merge` (merged by fact), merged otherwise (merged after
   review), outcome `failed` or `needs_human` (failed), anything else (other, runs still going included).
 - A task is done when one of its runs succeeded and its change set, if it has one, merged; cost per task is the window's
@@ -18,6 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+from fact.api.insight_merges import merged_days
 from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights, WorkflowInsights
 from fact.api.insight_stages import FAILED, build_insights, per, stage_insights
 from fact.api.routers.run_outputs import outputs_by_run
@@ -130,6 +133,7 @@ async def insights(session: AsyncSession, project_id: int | None, window: Window
         to=window.end,
         runs=len(seen.runs),
         days=_days(window, seen),
+        merged_days=await merged_days(session, window, project_id=project_id, workflow_type=None),
         tasks_done=tasks_done,
         cost_usd=cost,
         cost_unknown_steps=sum(r.cost_unknown_steps for r in seen.runs),
@@ -155,6 +159,8 @@ async def workflow_insights(
         project=project,
         workflow_type=workflow_type,
         runs=len(seen.runs),
+        days=_days(window, seen),
+        merged_days=await merged_days(session, window, project_id=project_id, workflow_type=workflow_type),
         stages=stage_insights(seen.runs, seen.steps),
         builds=build_insights(seen.runs),
         manifest=await _latest_manifest(session, project_id, workflow_type),

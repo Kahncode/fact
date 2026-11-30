@@ -1,6 +1,8 @@
+import { useRef, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { CornerCopy } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 
 // Markdown from a tracker (an issue's body), read-only. react-markdown renders no raw HTML, so a body cannot inject
@@ -15,6 +17,19 @@ const STYLES = cn(
   "[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
   "[&_table]:text-left [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2",
 );
+
+/** A code block with its copy button; it copies the text it shows. */
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const ref = useRef<HTMLPreElement>(null);
+  return (
+    <div className="relative">
+      <pre ref={ref} className="pr-8">
+        {children}
+      </pre>
+      <CornerCopy text={() => ref.current?.textContent ?? ""} label="Copy code" />
+    </div>
+  );
+}
 
 export function Markdown({
   text,
@@ -36,6 +51,7 @@ export function Markdown({
               {children}
             </a>
           ),
+          pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
         }}
       >
         {text}

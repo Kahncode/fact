@@ -3,6 +3,7 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { Page } from "@/components/page";
 import { AppShell } from "@/components/shell/app-shell";
 import { Empty } from "@/components/states";
+import { FactorySettingsPage } from "@/routes/factory-settings";
 import { HomePage, ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
@@ -19,7 +20,7 @@ import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { LOGIN_PATH, signedIn } from "@/lib/session";
 
-// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, `/runs`, and a project at `/<project>` with its
+// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/projects`, `/runs`, `/settings`, and a project at `/<project>` with its
 // tabs. Static paths win over `$project`, so a project cannot be reached under a name the app uses itself.
 // A signed-out browser sees no page but `/login` (outside the app shell): any other goes there, and back to the page it
 // asked for once signed in.
@@ -83,6 +84,13 @@ const runsRoute = createRoute({
       />
     );
   },
+});
+
+// The factory's settings (runner pools and their tokens); a project's own are its Settings tab.
+const factorySettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: FactorySettingsPage,
 });
 
 const projectRoute = createRoute({
@@ -220,6 +228,7 @@ const routeTree = rootRoute.addChildren([
   projectsRoute,
   newProjectRoute,
   runsRoute,
+  factorySettingsRoute,
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

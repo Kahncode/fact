@@ -55,7 +55,7 @@ async def create_session(request: Request, response: Response) -> None:
 
 @router.get("/session", dependencies=[USER])
 async def read_session(request: Request) -> SessionOut:
-    return SessionOut(auth_class=request.app.state.auth.identify(request).auth_class)
+    return SessionOut(auth_class=request.state.caller.auth_class)
 
 
 @router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER])

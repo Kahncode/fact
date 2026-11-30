@@ -1,3 +1,6 @@
+# Text files are LF in the repository and check out with the platform's line endings (CRLF on Windows with
+# `core.autocrlf`); Prettier keeps each file's (`endOfLine: auto` in web/.prettierrc.json)
+* text=auto
 # Data files
 *.npz filter=lfs diff=lfs merge=lfs -text
 *.pkl filter=lfs diff=lfs merge=lfs -text

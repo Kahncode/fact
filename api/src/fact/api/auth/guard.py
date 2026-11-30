@@ -4,7 +4,7 @@ Deny by default: every route declares exactly one class, as a dependency.
 `mount` refuses a router with a route that declares none, or two.
 
 A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`), on the route or
-on its whole router. No credential, or one that is not valid, answers 401; a valid one of a class the route does not
+on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not
 accept (`ACCEPTS`) answers 403, and so does a write the session cookie authenticates without the API's own `Origin`.
 A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.webhook`): without a valid one, 401.
 """
@@ -12,7 +12,7 @@ A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.
 from collections.abc import Iterable
 from http import HTTPStatus
 
-from fact.api.auth.authenticator import BadCredentialError, Caller
+from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
 from fact.api.auth.classes import ACCEPTS, AuthClass
 from fact.api.auth.session import SAFE_METHODS, same_origin
 from fact.api.auth.webhook import signed
@@ -42,12 +42,15 @@ class Requires:
                 raise unauthorized(INVALID)
             return
         try:
-            caller = request.app.state.auth.identify(request)
+            caller = await request.app.state.auth.identify(request)
         except BadCredentialError:
             raise unauthorized(INVALID) from None
+        except NoMachineIdError:
+            raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
         if caller is None:
             raise unauthorized(SIGNED_OUT)
         check(self.auth_class, caller, request)
+        request.state.caller = caller  # routes scoped to a pool read it (`scope`)
 
 
 def check(auth_class: AuthClass, caller: Caller, request: Request) -> None:

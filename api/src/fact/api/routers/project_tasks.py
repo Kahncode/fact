@@ -1,13 +1,13 @@
 """
-The Tasks page over HTTP: a project's tasks, one task's detail, and Mark ready (`11-ui-and-notifications.md`).
+The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and Release (`11-ui-and-notifications.md`).
 
 The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
 ones too, each with its place in the queue (the scheduler's preview). A task's page reads the project's task source
 (`TaskSource.view`), so it shows the tracker as it is now, and hydrates the issue into the mirror (best effort) so the
 list catches up; it adds the task's place in the queue and what it needs from a person (`fact.api.task_needs`). A task
 is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
-`fact:planned`) through the task source, then hydrates the issue into the mirror (best effort), as every write-back
-does. Keys go in the path with their `#` sent as `%23`.
+`fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
+into the mirror (best effort), as every write-back does. Keys go in the path with their `#` sent as `%23`.
 """
 
 from collections.abc import AsyncIterator
@@ -27,6 +27,7 @@ from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
+from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
@@ -139,6 +140,19 @@ def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
     return replace(view, labels=labels, state=state)
 
 
+def _released(view: TaskView, running: set[str]) -> TaskView:
+    """Return the view once `fact:needs-human` is gone, without reading the task again."""
+    labels = tuple(n for n in view.labels if n.lower() != NEEDS_HUMAN)
+    state = open_state(
+        closed=False,
+        needs_human=False,
+        running=is_running(view.task.key, running),
+        ready=any(n.lower() == READY_LABEL for n in labels),
+        blocked_by=view.blocked_by,
+    )
+    return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
+
+
 _SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
 
 
@@ -225,16 +239,46 @@ async def mark_ready(
     _check_key(key)
     running = await _running(session, project)
     async with _source(request.app.state.settings, session, project) as source:
-        view = await _read(source, project, key, running)
-        if not is_issue(view.task.key):
-            detail = f"{view.task.key} is a file task: set its status to ready in its file"
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-        if view.state == TaskState.closed:
-            detail = f"{view.task.key} is closed: reopen it in the tracker first"
-            raise HTTPException(status.HTTP_409_CONFLICT, detail)
+        view = await _open_issue(source, project, key, running, "set its status to ready in its file")
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
-    try:
-        await refresh_mirror(request, session, background, view.task.key)
-    except (HTTPException, IntegrityError) as exc:  # the next sync pass mirrors it
-        log.warning("task_ready_mirror_failed", task_key=view.task.key, error=str(exc))
+    await _write_through(request, session, background, view.task.key)
     return TaskOut.of(_marked_ready(view, running))
+
+
+@router.post("/projects/{project}/tasks/{key:path}/release")
+async def release_task(
+    project: str, key: str, request: Request, session: Session, background: BackgroundTasks
+) -> TaskOut:
+    """
+    Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
+
+    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no
+    label to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.
+    """
+    _check_key(key)
+    running = await _running(session, project)
+    async with _source(request.app.state.settings, session, project) as source:
+        view = await _open_issue(source, project, key, running, "start it with Run now")
+        await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
+    await _write_through(request, session, background, view.task.key)
+    log.info("task_released", task_key=view.task.key)
+    return TaskOut.of(_released(view, running))
+
+
+async def _open_issue(source: TaskSource, project: str, key: str, running: set[str], file_task: str) -> TaskView:
+    """Read the task a label write goes to: an open issue (a file task is 422, with what to do instead; closed, 409)."""
+    view = await _read(source, project, key, running)
+    if not is_issue(view.task.key):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{view.task.key} is a file task: {file_task}")
+    if view.state == TaskState.closed:
+        detail = f"{view.task.key} is closed: reopen it in the tracker first"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    return view
+
+
+async def _write_through(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> None:
+    """Hydrate the issue just written into the mirror (best effort: the next sync pass mirrors it)."""
+    try:
+        await refresh_mirror(request, session, background, key)
+    except (HTTPException, IntegrityError) as exc:
+        log.warning("task_write_mirror_failed", task_key=key, error=str(exc))

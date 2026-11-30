@@ -11,13 +11,13 @@ import {
 
 import { Icon } from "@/components/icons";
 import { formatDuration } from "@/lib/format";
-import { smoothPath } from "@/lib/graph-layout";
 import { stepKindIcon } from "@/lib/icons";
 import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
-// The run graph's nodes and edges. Lines stay clean (Look and feel: no hand-drawn strokes on the graph): a forward
-// edge follows the layout's route as a smooth curve; a back edge (a loop) arcs above the stages it spans.
+// The run graph's nodes and edges. Lines stay clean (Look and feel: no hand-drawn strokes on the graph): every edge
+// follows the path the layout drew for it (a forward edge a smooth curve, or through the gutter to the next row; a
+// loop an arc above the stages it spans).
 
 /** Every graph canvas's background: soft dots on raised paper (`--graph-dot`, `--graph-bg`). */
 export function GraphBackground() {
@@ -150,38 +150,8 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
   );
 }
 
-/** A forward edge along the layout's route, its ends on the handles. */
-export function RoutedEdge({
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  data,
-  markerEnd,
-  style,
-}: EdgeProps) {
-  const route = (data as { points?: { x: number; y: number }[] } | undefined)?.points ?? [];
-  const points = [{ x: sourceX, y: sourceY }, ...route.slice(1, -1), { x: targetX, y: targetY }];
-  return (
-    <BaseEdge
-      path={smoothPath(points)}
-      {...(markerEnd && { markerEnd })}
-      {...(style && { style })}
-    />
-  );
-}
-
-/** A back edge: from the top of its source up to the arc's top and down onto the top of its target. */
-export function LoopEdge({
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  data,
-  markerEnd,
-  style,
-}: EdgeProps) {
-  const top = (data as { top?: number } | undefined)?.top ?? Math.min(sourceY, targetY) - 32;
-  const path = `M ${String(sourceX)} ${String(sourceY)} C ${String(sourceX)} ${String(top)}, ${String(targetX)} ${String(top)}, ${String(targetX)} ${String(targetY)}`;
+/** An edge along the path the layout drew for it (`@/lib/graph-layout`), between its nodes' handles. */
+export function PathEdge({ data, markerEnd, style }: EdgeProps) {
+  const path = (data as { path?: string } | undefined)?.path ?? "";
   return <BaseEdge path={path} {...(markerEnd && { markerEnd })} {...(style && { style })} />;
 }

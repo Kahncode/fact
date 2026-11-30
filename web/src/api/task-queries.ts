@@ -116,6 +116,7 @@ function useRefetchTasks() {
     Promise.all([
       client.invalidateQueries({ queryKey: ["tasks"] }),
       client.invalidateQueries({ queryKey: ["runs"] }),
+      client.invalidateQueries({ queryKey: ["notifications"] }),
     ]);
 }
 
@@ -163,6 +164,22 @@ export function useMarkReady(project: string) {
   });
 }
 
+/** Release the task's hold: remove `fact:needs-human`, so the scheduler may start it again (Done, Reschedule). */
+export function useReleaseTask(project: string) {
+  const refetch = useRefetchTasks();
+  return useMutation({
+    mutationFn: async (key: string) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/tasks/{key}/release",
+        { params: { path: { project, key } } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
 const READY_LABEL = "fact:ready";
 
 function marked(task: Pick<Task, "labels">): boolean {
@@ -171,11 +188,10 @@ function marked(task: Pick<Task, "labels">): boolean {
 
 /**
  * Whether Run now may start the task: marked ready with nothing blocking it (no ancestor not ready, every
- * dependency done) and no run going. A task held for a person qualifies too: starting it by hand releases the hold.
+ * dependency done) and no run going. A task held for a person does not: its Needs you card releases it first.
  */
 export function canRunNow(task: Pick<Task, "state" | "labels" | "blocked_by">): boolean {
-  const open = task.state === "ready" || task.state === "needs_human";
-  return open && marked(task) && task.blocked_by.length === 0;
+  return task.state === "ready" && marked(task) && task.blocked_by.length === 0;
 }
 
 /** Whether Mark ready has something to do: an open task not yet marked ready. */
@@ -189,6 +205,7 @@ export function runNowBlocker(
 ): string | undefined {
   if (canRunNow(task)) return undefined;
   if (task.state === "closed") return "The task is closed";
+  if (task.state === "needs_human") return "Needs you first: Done or Reschedule above";
   if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.map(shortKey).join(", ")}`;
   return "Mark the task ready first";
 }

@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { projectsQuery } from "@/api/queries";
-import { useStartAnyRun } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import type { Notification, RunDetail } from "@/components/inbox/model";
+import { NeedsYouCard } from "@/components/needs-you/card";
+import { HeldCard } from "@/components/needs-you/held";
 import { Button } from "@/components/ui/button";
+import { heldReason } from "@/lib/holds";
 import { homeBranch } from "@/lib/github";
 
-// The "needs you" box of an opened inbox item: its kind's primary action. Nothing here dismisses the item: it leaves
-// the inbox by itself once what it asks for is done (docs/spec/11-ui-and-notifications.md, Inbox).
+// The Needs you card of an opened inbox item: its kind's actions. Nothing here dismisses the item: it leaves the inbox
+// by itself once what it asks for is done (docs/spec/11-ui-and-notifications.md, Inbox).
 
 const DANGER = "bg-status-failed text-white hover:bg-status-failed/90";
 
@@ -20,88 +22,25 @@ interface Props {
   project: string | undefined;
 }
 
-function Box({ children, note }: { children: ReactNode; note?: string }) {
-  return (
-    <section
-      aria-label="Needs you"
-      className="flex flex-col gap-2 rounded-md border border-status-waiting/50 bg-status-waiting/10 p-3"
-    >
-      <div className="flex flex-wrap gap-2">{children}</div>
-      {note && <p className="text-xs text-muted-foreground">{note}</p>}
-    </section>
-  );
-}
-
 function RunLink({
   project,
   runId,
   step,
   children,
   primary = false,
-  danger = false,
 }: {
-  project: string | undefined;
-  runId: string | null | undefined;
+  project: string;
+  runId: string;
   step?: string | undefined;
   children: ReactNode;
   primary?: boolean;
-  danger?: boolean;
 }) {
-  if (!project || !runId) return null;
   return (
-    <Button
-      size="sm"
-      variant={primary ? "default" : "outline"}
-      asChild
-      className={danger ? DANGER : undefined}
-    >
+    <Button size="sm" variant={primary ? "default" : "outline"} asChild>
       <Link to="/$project/runs/$runId" params={{ project, runId }} search={step ? { step } : {}}>
         {children}
       </Link>
     </Button>
-  );
-}
-
-/** Run now on the run's task: it releases a hold, and its run's page opens. */
-function RunNow({
-  project,
-  run,
-  children,
-}: {
-  project: string | undefined;
-  run: RunDetail | undefined;
-  children: ReactNode;
-}) {
-  const start = useStartAnyRun();
-  const navigate = useNavigate();
-  if (!project || !run) return null;
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={start.isPending}
-        onClick={() => {
-          start.mutate(
-            { project, taskKey: run.task_key },
-            {
-              onSuccess: (started) =>
-                void navigate({
-                  to: "/$project/runs/$runId",
-                  params: { project, runId: started.run_id },
-                }),
-            },
-          );
-        }}
-      >
-        {children}
-      </Button>
-      {start.error && (
-        <p role="alert" className="basis-full text-sm text-status-failed">
-          {start.error.message}
-        </p>
-      )}
-    </>
   );
 }
 
@@ -121,7 +60,7 @@ function useFixLink(item: Notification): string | undefined {
 function ErrorFix({ item }: { item: Notification }) {
   const link = useFixLink(item);
   return (
-    <Box note="Leaves the inbox by itself once fixed.">
+    <NeedsYouCard reason="fix what it says above; it leaves the inbox by itself once fixed.">
       {link && (
         <Button size="sm" asChild className={DANGER}>
           <a href={link} target="_blank" rel="noreferrer">
@@ -130,16 +69,26 @@ function ErrorFix({ item }: { item: Notification }) {
           </a>
         </Button>
       )}
-    </Box>
+    </NeedsYouCard>
   );
 }
 
-/** The kind's call to action; a gate's is its reply box (`Gate`, in the pane), so it has none here. */
-export function NeedsYou({ item, run, project }: Props) {
+/** The card of an item about a run: its PRs to review, its failed step, its usage wait. */
+function RunCard({
+  item,
+  run,
+  project,
+  runId,
+}: {
+  item: Notification;
+  run: RunDetail | undefined;
+  project: string;
+  runId: string;
+}) {
   switch (item.kind) {
     case "prs_ready":
       return (
-        <Box>
+        <NeedsYouCard reason="its pull request waits for your review.">
           {(run?.prs ?? []).map((pr) => (
             <Button key={pr.url} size="sm" asChild>
               <a href={pr.url} target="_blank" rel="noreferrer">
@@ -148,45 +97,49 @@ export function NeedsYou({ item, run, project }: Props) {
               </a>
             </Button>
           ))}
-          <RunLink project={project} runId={item.run_id}>
+          <RunLink project={project} runId={runId}>
             Open the run
           </RunLink>
-        </Box>
+        </NeedsYouCard>
       );
     case "run_failed":
       return (
-        <Box>
-          <RunLink project={project} runId={item.run_id} step={failedStep(run)} primary danger>
+        <NeedsYouCard reason="its run failed.">
+          <RunLink project={project} runId={runId} step={failedStep(run)} primary>
             <Icon name="failed" />
             Open the failed step
           </RunLink>
-          <RunNow project={project} run={run}>
-            Run again
-          </RunNow>
-        </Box>
+        </NeedsYouCard>
       );
-    case "task_held":
-      return (
-        <Box note="Run now releases the hold.">
-          <RunNow project={project} run={run}>
-            Release and run now
-          </RunNow>
-          <RunLink project={project} runId={item.run_id}>
-            Open the last run
-          </RunLink>
-        </Box>
-      );
-    case "error":
-      return <ErrorFix item={item} />;
     case "usage_wait":
       return (
-        <Box note="It resumes by itself at the time above.">
-          <RunLink project={project} runId={item.run_id} primary>
+        <NeedsYouCard reason="it resumes by itself once the usage limit resets.">
+          <RunLink project={project} runId={runId} primary>
             Open the run
           </RunLink>
-        </Box>
+        </NeedsYouCard>
       );
     default:
       return null;
   }
+}
+
+/** The kind's card; a gate's is its reply box (`Gate`, in the pane), so it has none here. */
+export function NeedsYou({ item, run, project }: Props) {
+  if (item.kind === "error") return <ErrorFix item={item} />;
+  if (!project) return null;
+  if (item.kind === "task_held") {
+    const taskKey = item.task_key ?? run?.task_key;
+    return taskKey ? (
+      <HeldCard
+        project={project}
+        taskKey={taskKey}
+        runId={item.run_id}
+        reason={heldReason(item.title)}
+      />
+    ) : null;
+  }
+  return item.run_id ? (
+    <RunCard item={item} run={run} project={project} runId={item.run_id} />
+  ) : null;
 }

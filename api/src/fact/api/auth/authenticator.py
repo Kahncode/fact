@@ -2,21 +2,25 @@
 Who a request is: the class of its credential, from its Bearer token or, without one, its session cookie.
 
 `app.state.auth` holds it. Tokens map to their class (locally `fact dev`'s token is `service`, accepted only in
-`local`, `test` and `dev`); stored pool tokens (#108) are another provider to come. A Supabase Auth JWT is no
-credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
+`local`, `test` and `dev`); a pool token (`pool_tokens`, stored hashed) is a `runner` credential limited to its pool,
+and its runner names its machine in `X-Fact-Machine-Id` on every call. A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
 """
 
 import hmac
 from dataclasses import dataclass, field
 
+from fact.api.auth import pool_tokens
 from fact.api.auth.classes import AuthClass
 from fact.api.auth.session import COOKIE, SessionSigner
 from fact.api.auth.supabase import SupabaseVerifier, supabase_verifier
 from fact.core.local_auth import ensure_local_token
 from fact.core.settings import Settings
 from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 BEARER = "bearer"
+MACHINE_HEADER = "x-fact-machine-id"  # a pool token's runner names its machine with it on every call
+MACHINE_ID_MAX = 200
 
 
 @dataclass(frozen=True)
@@ -25,10 +29,16 @@ class Caller:
 
     auth_class: AuthClass
     cookie: bool = False
+    pool: str | None = None  # a pool token's pool: the only pool whose runs it reaches (None: any)
+    machine_id: str | None = None  # the runner's machine, with a pool token
 
 
 class BadCredentialError(Exception):
     """A credential was sent but is not valid: the request is refused, never tried as anonymous."""
+
+
+class NoMachineIdError(Exception):
+    """A pool token came without its runner's machine id."""
 
 
 @dataclass
@@ -36,6 +46,7 @@ class Authenticator:
     tokens: dict[str, AuthClass] = field(default_factory=dict)
     sessions: SessionSigner | None = None
     supabase: SupabaseVerifier | None = None
+    pool_sessions: async_sessionmaker[AsyncSession] | None = None  # where pool tokens are looked up
 
     def add_token(self, token: str, auth_class: AuthClass) -> None:
         self.tokens[token] = auth_class
@@ -44,15 +55,33 @@ class Authenticator:
         found = [cls for known, cls in self.tokens.items() if hmac.compare_digest(known.encode(), token.encode())]
         return found[0] if found else None
 
-    def identify(self, request: Request) -> Caller | None:
-        """Return the caller, None without a credential; raise `BadCredentialError` for one that is not valid."""
+    async def _bearer(self, request: Request, token: str) -> Caller:
+        cls = self._token_class(token)
+        if cls is not None:
+            return Caller(cls)
+        if not token.startswith(pool_tokens.PREFIX) or self.pool_sessions is None:
+            raise BadCredentialError
+        pool = await pool_tokens.pool_of(self.pool_sessions, token)
+        if pool is None:
+            raise BadCredentialError
+        machine_id = request.headers.get(MACHINE_HEADER, "").strip()
+        if not machine_id or len(machine_id) > MACHINE_ID_MAX:
+            raise NoMachineIdError
+        return Caller(AuthClass.RUNNER, pool=pool, machine_id=machine_id)
+
+    async def identify(self, request: Request) -> Caller | None:
+        """
+        Return the caller, None without a credential.
+
+        Raise `BadCredentialError` for a credential that is not valid, `NoMachineIdError` for a pool token without
+        its machine id.
+        """
         header = request.headers.get("authorization")
         if header is not None:
             scheme, _, token = header.partition(" ")
-            cls = self._token_class(token.strip()) if scheme.lower() == BEARER and token.strip() else None
-            if cls is None:
+            if scheme.lower() != BEARER or not token.strip():
                 raise BadCredentialError
-            return Caller(cls)
+            return await self._bearer(request, token.strip())
         cookie = request.cookies.get(COOKIE)
         if cookie is None:
             return None
@@ -65,14 +94,15 @@ class AuthConfigError(Exception):
     """Supabase sign-in is set up but nothing can sign the session cookie it would set."""
 
 
-def authenticator(settings: Settings) -> Authenticator:
+def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession] | None = None) -> Authenticator:
     """
     Return the API's providers.
 
     In `local`, `test` and `dev`, the local one, whose token also signs the session cookies; elsewhere
-    `session_secret` signs them. With `supabase.url`, a Supabase JWT can be exchanged for one.
+    `session_secret` signs them. With `supabase.url`, a Supabase JWT can be exchanged for one. Pool tokens are
+    looked up in `sessions`' database.
     """
-    auth = Authenticator(supabase=supabase_verifier(settings.supabase))
+    auth = Authenticator(supabase=supabase_verifier(settings.supabase), pool_sessions=sessions)
     if settings.is_dev_environment():
         token = ensure_local_token(settings)
         auth.add_token(token, AuthClass.SERVICE)

@@ -1,0 +1,54 @@
+"""
+A pool token reaches only its own pool's runs (`docs/spec/19-cloud.md`, Auth).
+
+A `runner` route about a run calls `require_run_pool` once it has the run: a caller with a pool token
+(`Caller.pool`) whose pool is not the one the run's project names in `runner_pool` (`fact.api.pools`) gets 403.
+Every other caller that passed the route's class (the factory's own `service` credential) reaches any run.
+"""
+
+from http import HTTPStatus
+
+from fact.api.auth.authenticator import Caller
+from fact.api.pools import read_member
+from fact.api.projects import ref_of
+from fact.core.models import Project, Run
+from fastapi import HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+RUNS_PREFIX = "runs/"
+
+
+def caller_pool(request: Request) -> str | None:
+    """Return the pool a pool token limits the caller to; None for any other credential."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    return caller.pool if caller is not None else None
+
+
+def _refused(pool: str) -> HTTPException:
+    return HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} reaches only that pool's runs")
+
+
+async def require_run_pool(request: Request, session: AsyncSession, run: Run) -> None:
+    """Refuse (403) a pool token on a run of another pool."""
+    pool = caller_pool(request)
+    if pool is None:
+        return
+    project = await session.get(Project, run.project_id)
+    if project is None:
+        raise _refused(pool)
+    member = await read_member(request.app.state.settings, ref_of(project))
+    if member.pool != pool:
+        raise _refused(pool)
+
+
+async def require_artifact_pool(request: Request, session: AsyncSession, key: str) -> None:
+    """Refuse (403) a pool token on an artifact outside `runs/<run id>/` of its pool's runs."""
+    pool = caller_pool(request)
+    if pool is None:
+        return
+    run_id = key.removeprefix(RUNS_PREFIX).partition("/")[0] if key.startswith(RUNS_PREFIX) else ""
+    run = await session.scalar(select(Run).where(Run.id == run_id)) if run_id else None
+    if run is None:
+        raise _refused(pool)
+    await require_run_pool(request, session, run)

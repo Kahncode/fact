@@ -160,8 +160,8 @@ async def test_a_held_end_adds_needs_human_keeps_ready_and_says_how_to_release(e
     body = writes[-1][2]["body"]  # type: ignore[index]
     assert f"ended {event}: no longer wanted" in body
     assert HELD_ENDS[event] in body
-    assert f"remove the `{NEEDS_HUMAN}` label" in body
-    assert f"Run now on its page in the Tasks tab ({KEY})" in body
+    assert "**Reschedule** on its Needs you card" in body
+    assert "Run now" not in body  # a person answers a hold from fact's card, never by starting a run
 
 
 @pytest.mark.parametrize(
