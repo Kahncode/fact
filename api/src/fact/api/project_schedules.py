@@ -1,0 +1,82 @@
+"""
+Read a project's schedule files, `.fact/schedules/<name>.yaml` (`fact.core.schedule_config`).
+
+They are read as `project_settings` reads its `.fact/project.yaml`: from its registered checkout, else its home's
+default branch on GitHub through the App.
+
+The folder is read whole: one listing, then every file. A file that does not parse is returned with its error, so the
+caller can leave that task as it was rather than drop it; a folder that cannot be read raises `HomeError`.
+"""
+
+import asyncio
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+from fact.api.project_home import RAW, HomeError
+from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
+from fact.core.github import app as github_app
+from fact.core.project_config import FACT_DIR, ConfigError, parse_config
+from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, ScheduleConfig
+from fact.core.settings import ProjectRef, Settings, project_path
+
+SCHEDULES_FOLDER = f"{FACT_DIR}/{SCHEDULES_DIR}"
+
+
+@dataclass(frozen=True)
+class ScheduleFile:
+    """One schedule file: its task name (the file's stem), its path in the home and its config, or why it is invalid."""
+
+    name: str
+    path: str  # `.fact/schedules/<name>.yaml`
+    config: ScheduleConfig | None
+    error: str = ""
+
+
+def _parse(where: str, texts: dict[str, str]) -> list[ScheduleFile]:
+    files = []
+    for file_name, text in sorted(texts.items()):
+        path = f"{SCHEDULES_FOLDER}/{file_name}"
+        name = file_name.removesuffix(SCHEDULE_SUFFIX)
+        try:
+            files.append(ScheduleFile(name, path, parse_config(text, f"{where}:{path}", ScheduleConfig)))
+        except ConfigError as exc:
+            files.append(ScheduleFile(name, path, None, str(exc)))
+    return files
+
+
+def _local_texts(home_path: Path) -> dict[str, str]:
+    folder = home_path / SCHEDULES_FOLDER
+    if not folder.is_dir():
+        return {}
+    return {p.name: p.read_text("utf-8") for p in folder.glob(f"*{SCHEDULE_SUFFIX}") if p.is_file()}
+
+
+async def _home_texts(app: GitHubApp, home: str) -> dict[str, str]:
+    """List `.fact/schedules/` on the home's default branch once, then read its files in parallel."""
+    token = await app.installation_token(home)
+    async with app.api_client(token.token) as client:
+        try:
+            listing = (await client.get(f"/repos/{home}/contents/{SCHEDULES_FOLDER}")).json()
+        except GitHubNotFoundError:
+            return {}
+        names = [item["name"] for item in listing if item["type"] == "file" and item["name"].endswith(SCHEDULE_SUFFIX)]
+        responses = await asyncio.gather(
+            *(client.get(f"/repos/{home}/contents/{SCHEDULES_FOLDER}/{n}", headers={"Accept": RAW}) for n in names)
+        )
+    return {name: r.text for name, r in zip(names, responses, strict=True)}
+
+
+async def read_schedules(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> list[ScheduleFile]:
+    """Read every schedule file of the project, by name: from its local checkout, else its home's default branch."""
+    path = project_path(ref)
+    try:
+        if path is not None:
+            return _parse(str(path), await asyncio.to_thread(_local_texts, path))
+        return _parse(ref.home, await _home_texts(app or github_app.shared_app(settings), ref.home))
+    except GitHubAppConfigError as exc:
+        msg = f"the GitHub App is not configured: {exc}"
+        raise HomeError(msg) from exc
+    except (GitHubError, httpx.HTTPError, OSError) as exc:
+        msg = f"cannot read the schedule files of {path or ref.home}: {exc}"
+        raise HomeError(msg) from exc

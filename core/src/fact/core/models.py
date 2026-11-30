@@ -149,6 +149,9 @@ class MirroredTask(Base):
     """
     One task of the task mirror, as last read from its tracker (`fact.api.mirror`); a cache, never the truth.
 
+    An internal task's row (`fact:<project>/<name>`, a scheduled task) is the exception: its source is the factory, so
+    the row is its truth, its labels written by fact alone (`fact.core.tasks.internal`).
+
     A full row is an issue carrying a `fact:*` label in a project's task repository (or a ready file task); a
     `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
     Keys are compared case-insensitively. `effective_priority` and `waiting_on` are stored, recomputed whenever a task
@@ -181,6 +184,14 @@ class MirroredTask(Base):
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
     relations_synced_at: Mapped[datetime | None] = _ts()  # relations last read; None: read it first
     held_for: Mapped[str | None] = mapped_column(String(300))  # the unreadable reference it was held for, once
+    # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
+    body: Mapped[str | None] = mapped_column(Text)  # the task body inline
+    prompt: Mapped[str | None] = mapped_column(String(200))  # else its body's prompt, `.fact/prompts/<prompt>.md`
+    complexity: Mapped[str | None] = mapped_column(String(20))
+    cron: Mapped[str | None] = mapped_column(String(100))  # 5 fields, UTC
+    workflow: Mapped[str | None] = mapped_column(String(100))  # the workflow its runs take
+    source_path: Mapped[str | None] = mapped_column(String(300))  # `.fact/schedules/<name>.yaml`
+    due_since: Mapped[datetime | None] = _ts()  # the fire not consumed yet; None: not due
 
 
 class TaskCursor(Base):

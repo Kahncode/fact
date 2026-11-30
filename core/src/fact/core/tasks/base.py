@@ -2,8 +2,9 @@
 The task source interface: how fact reads work from a tracker and reports back to it.
 
 Every caller (the scheduler, a person's Run now, the worker's activities) goes through `TaskSource` and `source_for`, so it
-does not care whether a task is a file or an issue. Keys carry their source: `task:M1-02` is a file task, and
-`gh:owner/repo#12` a GitHub issue (`GitHubIssuesSource`).
+does not care whether a task is a file or an issue. Keys carry their source: `task:M1-02` is a file task,
+`gh:owner/repo#12` a GitHub issue (`GitHubIssuesSource`), and `fact:<project>/<name>` an internal task, whose source is
+the factory itself (`fact.core.tasks.internal`), such as a scheduled task.
 """
 
 import re
@@ -23,10 +24,13 @@ if TYPE_CHECKING:
 
 FILE_PREFIX = "task:"
 GITHUB_PREFIX = "gh:"
+INTERNAL_PREFIX = "fact:"
 _FILE_KEY_RE = re.compile(r"^task:([A-Za-z0-9][A-Za-z0-9._-]*)$")
 _GITHUB_KEY_RE = re.compile(r"^gh:([A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([1-9]\d*)$")
+_INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
+_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
-SourceKind = Literal["task", "gh"]
+SourceKind = Literal["task", "gh", "fact"]
 
 
 class TaskStatus(StrEnum):
@@ -53,11 +57,12 @@ class TaskStatus(StrEnum):
 
 @dataclass(frozen=True)
 class TaskKey:
-    """A parsed task key: `kind` is its prefix, `id` the task id (`M1-02`) or issue number (`12`)."""
+    """A parsed task key: `kind` is its prefix, `id` the task id (`M1-02`), issue number (`12`) or internal name."""
 
     kind: SourceKind
     id: str
     repo: str | None = None  # for `gh`: the repository holding the issue, "owner/repo"
+    project: str | None = None  # for `fact`: the project the internal task belongs to
 
     @property
     def number(self) -> int | None:
@@ -80,23 +85,55 @@ class ReadyItem:
 
 
 def parse_key(key: str) -> TaskKey:
-    """Parse `task:M1-02` or `gh:owner/repo#12`; anything else raises ValueError."""
+    """Parse `task:M1-02`, `gh:owner/repo#12` or `fact:<project>/<name>`; anything else raises ValueError."""
     if m := _FILE_KEY_RE.fullmatch(key):
         return TaskKey(kind="task", id=m.group(1))
     if m := _GITHUB_KEY_RE.fullmatch(key):
         return TaskKey(kind="gh", id=m.group(2), repo=m.group(1))
-    msg = f"invalid task key {key!r}: use task:<id> or gh:<owner>/<repo>#<number>"
+    if m := _INTERNAL_KEY_RE.fullmatch(key):
+        return TaskKey(kind="fact", id=m.group(2), project=m.group(1))
+    msg = f"invalid task key {key!r}: use task:<id>, gh:<owner>/<repo>#<number> or fact:<project>/<name>"
     raise ValueError(msg)
 
 
+def internal_key(project: str, name: str) -> str:
+    """Return the key of the project's internal task `name`, such as a scheduled task's (`fact:<project>/<name>`)."""
+    return f"{INTERNAL_PREFIX}{project}/{name}"
+
+
 def is_issue(key: str) -> bool:
-    """Whether `key` names a GitHub issue, which carries labels (a file task has none)."""
+    """Whether `key` names a GitHub issue, which carries labels in its tracker (a file task has none)."""
     return key.startswith(GITHUB_PREFIX)
 
 
-def branch_name(key: str) -> str:
-    """`task:M1-02` becomes `fact/task-m1-02`; `gh:owner/repo#12` becomes `fact/gh-12`."""
+def is_internal(key: str) -> bool:
+    """Whether `key` names an internal task: its source is the factory, its labels are on its mirror row."""
+    return key.startswith(INTERNAL_PREFIX)
+
+
+def is_labelled(key: str) -> bool:
+    """Whether the task carries labels, so a run end can hold it with `fact:needs-human`: an issue or internal task."""
+    return is_issue(key) or is_internal(key)
+
+
+def safe_key(key: str) -> str:
+    """`task:M1-02` becomes `task-M1-02`: only characters safe in a workflow id, a branch and a URL."""
+    return _UNSAFE.sub("-", key).strip("-")
+
+
+def branch_name(key: str, run_number: int | None = None) -> str:
+    """
+    Return the run's task branch: `task:M1-02` is `fact/task-m1-02`, `gh:owner/repo#12` is `fact/gh-12`.
+
+    An internal task's run cuts a fresh branch per run, `fact/<safe key>-<run number>` (`fact:app/nightly` run 3 is
+    `fact/fact-app-nightly-3`): each run is new work, so `run_number` is required for it.
+    """
     parsed = parse_key(key)
+    if parsed.kind == "fact":
+        if run_number is None:
+            msg = f"{key} is an internal task: its branch needs the run number"
+            raise ValueError(msg)
+        return f"fact/{safe_key(key).lower()}-{run_number}"
     return f"fact/{parsed.kind}-{parsed.id.lower()}"
 
 

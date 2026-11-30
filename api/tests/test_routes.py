@@ -106,6 +106,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
         "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
     ],
+    ("/api/v1/tasks/{key:path}/labels", "POST"): [
+        "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
+        "test_internal_tasks.test_labels_go_only_to_an_internal_task_with_a_row",
+    ],
     ("/api/v1/projects/{project}/tasks", "GET"): [
         "test_project_tasks.test_each_open_task_gets_its_state_and_place_in_the_queue",
         "test_project_tasks.test_filters_narrow_the_list",
@@ -117,7 +121,8 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
-        "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification"
+        "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
+        "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
     ],
     ("/api/v1/projects/{project}/tracker", "GET"): [
         "test_project_tasks.test_tracker_links_search_the_tracker_with_the_pages_filters"

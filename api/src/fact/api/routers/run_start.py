@@ -19,6 +19,7 @@ from fact.api.run_start import (
     next_run_number,
     run_experiments,
     run_input,
+    run_number,
     temporal_link,
     workflow_id,
     workflow_type,
@@ -37,7 +38,7 @@ from fact.core.models import Project, Run, new_id
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_issue
+from fact.core.tasks import is_labelled
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -114,10 +115,10 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {release_hint(key)}"
     history = (await run_histories(session, found.ref.name, key)).get((found.ref.name, key), [])
-    offered, failed, hold = run_history_hold(history, settings.concurrency.max_failed_runs, labelled=is_issue(key))
+    offered, failed, hold = run_history_hold(history, settings.concurrency.max_failed_runs, labelled=is_labelled(key))
     if not offered:
         return f"{key} already has a run"
-    if hold and not (is_issue(key) and history[0].run_id in await held_runs(session, [history[0].run_id])):
+    if hold and not (is_labelled(key) and history[0].run_id in await held_runs(session, [history[0].run_id])):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
     return await _pool_full(session, settings, found)
 
@@ -214,7 +215,8 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if body.handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
-        spec = run_input(found, run.id, link, handoff, started_by, webhooks=settings.github_webhooks)
+        number = run_number(run.workflow_id)
+        spec = run_input(found, run.id, link, handoff, started_by, webhooks=settings.github_webhooks, number=number)
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
         except WorkflowAlreadyStartedError:

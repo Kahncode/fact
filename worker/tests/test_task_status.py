@@ -1,8 +1,10 @@
 """`report_status`: each run event reaches the task's source as labels, comments, PR links or closing."""
 
+import json
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fact.core.activity_contract import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError
@@ -160,3 +162,22 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
     assert isinstance(err.value, ApplicationError) == permanent
     if permanent:
         assert err.value.non_retryable  # type: ignore[union-attr]
+
+
+async def test_an_internal_task_is_held_through_the_api(tmp_path: Path) -> None:
+    """A scheduled task has no tracker: its run end writes `fact:needs-human` on its row through the API."""
+    sent: list[tuple[str, bytes]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append((request.url.path, request.content))
+        return httpx.Response(200, json={})
+
+    settings = Settings(api_url="http://api")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        activities = TaskStatusActivities(settings, http_client=http, registry=_project(tmp_path))
+        spec = ReportStatusInput(run_id="r1", project="acme", task_key="fact:acme/nightly", event="needs_human")
+        await activities.report_status(spec)
+
+    assert [(path, json.loads(body)) for path, body in sent] == [
+        ("/api/v1/tasks/fact:acme/nightly/labels", {"add": [NEEDS_HUMAN], "remove": []})
+    ]

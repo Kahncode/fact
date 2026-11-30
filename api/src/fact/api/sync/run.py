@@ -1,5 +1,7 @@
 """
-One sync pass: the files sources, the changes and relations phases, the actions, then the pull requests phase.
+One sync pass: the files sources and schedules, the changes and relations phases, the actions, the pull requests.
+
+Each project's `.fact/schedules/` is read whole, as a `files` source is (`fact.api.sync.schedules`).
 
 The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
@@ -34,6 +36,7 @@ from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.files import read_files
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
 from fact.api.sync.relations import Relations, read_relations
+from fact.api.sync.schedules import read_schedules_into_mirror
 from fact.api.webhooks.deliveries import prune_deliveries
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
@@ -101,13 +104,16 @@ async def sync_pass(
     app: GitHubApp | None,
     deadline: Deadline,
 ) -> SyncReport:
-    """Run one pass within `deadline`; without `app`, only the `files` sources."""
+    """Run one pass within `deadline`; without `app`, only the `files` sources and local schedule files."""
     report = SyncReport()
-    synced = await synced_repos(settings, await registry(sessions), app)
+    refs = await registry(sessions)
+    synced = await synced_repos(settings, refs, app)
     max_age = timedelta(seconds=settings.task_sync.relations_max_age_seconds)
     async with sessions() as session:
         for ref in synced.files:
             await read_files(session, settings, ref)
+        for ref in refs:
+            await read_schedules_into_mirror(session, settings, ref, app)
         await session.commit()
         if app is not None:  # None: the GitHub App is not configured, only file tasks are read
             ctx = SyncContext(session, app, synced, Budgets(settings.task_sync.rate_floor), deadline)

@@ -24,7 +24,7 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask
 from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, RunRecord, run_history_hold, start_order
 from fact.core.settings import Settings
-from fact.core.tasks import is_issue, parse_key
+from fact.core.tasks import is_issue, is_labelled, parse_key
 from sqlalchemy.ext.asyncio import AsyncSession
 
 CANDIDATES = 10  # read from the mirror per project and `start_next`; each is re-read in turn until one starts
@@ -70,7 +70,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
 
 def apply_history(task: ReadyTask, history: list[RunRecord], max_failed: int) -> ReadyTask | None:
     """Return the task as the scheduler sees it after its runs; None when it is not offered."""
-    offered, failed, hold = run_history_hold(history, max_failed, labelled=is_issue(task.task_key))
+    offered, failed, hold = run_history_hold(history, max_failed, labelled=is_labelled(task.task_key))
     if not offered:
         return None
     last = history[0].run_id if history else None
