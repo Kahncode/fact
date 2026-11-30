@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     POST_COST_COMMENT,
     RECORD_RUN_FINISHED,
     REPORT_STATUS,
+    SAVE_SESSION,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_REVIEW,
     WRITE_HANDOFF,
@@ -67,8 +68,11 @@ def _before(fakes: FakeActivities, *names: str) -> bool:
     return all(n in seen for n in names) and [seen.index(n) for n in names] == sorted(seen.index(n) for n in names)
 
 
-async def test_stop_at_a_gate_leaves_a_handoff_and_no_workspace() -> None:
+async def test_stop_at_a_gate_leaves_a_handoff_naming_the_commits_pushed_before_the_wait_tore_the_workspace_down() -> (
+    None
+):
     fakes = FakeActivities(implement_script=[blocked("v1 or v2?")], gate_decisions=None)
+    fakes.checkpoints = [CheckpointResult(pushed={REPO: "c1"}, recorded=True)]  # the wait's: the session's commit
     async with started_standard(fakes, "run-stop-gate") as (_, handle):
         await open_gate(handle)
         await handle.cancel(reason="restart on the new prompts")
@@ -80,8 +84,10 @@ async def test_stop_at_a_gate_leaves_a_handoff_and_no_workspace() -> None:
         [],
     )
     assert finished(fakes) == RunOutcome.STOPPED
-    assert _before(fakes, WRITE_HANDOFF, TEARDOWN_WORKSPACE)  # the note is written before the workspace goes
+    assert _before(fakes, CHECKPOINT, SAVE_SESSION, TEARDOWN_WORKSPACE, WRITE_HANDOFF)  # the wait held no workspace
+    assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # the stop has none to tear down
     (note,) = fakes.of(WRITE_HANDOFF)
+    assert note.pushed == {REPO: "c1"}
     assert (note.run_id, note.reason, note.stage_id, note.attempt) == (
         "run-1",
         "restart on the new prompts",
@@ -110,8 +116,9 @@ async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:
     (note,) = fakes.of(WRITE_HANDOFF)
     assert (note.stage_id, note.prs, note.reason) == (REVIEW_STAGE, [PR], "")
     assert [s.stage_id for s in note.steps] == ["implement", "review", "learn", "classify"]
-    # the cost comment goes on the kept PR last, once the stop is recorded
-    assert _before(fakes, WRITE_HANDOFF, TEARDOWN_WORKSPACE)
+    # the review wait tore the workspace down; the cost comment goes on the kept PR last, once the stop is recorded
+    assert _before(fakes, TEARDOWN_WORKSPACE, WRITE_HANDOFF)
+    assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
     assert _before(fakes, RECORD_RUN_FINISHED, POST_COST_COMMENT)
     (comment,) = fakes.of(POST_COST_COMMENT)
     assert comment.prs == [PR]

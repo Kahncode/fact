@@ -2,7 +2,16 @@
 
 from datetime import datetime, timedelta
 
-from fact.core.activity_contract import AGENT_STEP, NOTIFY, OPEN_CHANGE_SET, RECORD_RUN_WAITING
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    NOTIFY,
+    OPEN_CHANGE_SET,
+    PREPARE_WORKSPACE,
+    RECORD_RUN_WAITING,
+    RESTORE_SESSION,
+    SAVE_SESSION,
+    TEARDOWN_WORKSPACE,
+)
 from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
 from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.types import RunResult, StepResult
@@ -76,6 +85,30 @@ async def test_limited_session_sleeps_until_the_reset_and_resumes_it() -> None:
 
     replayer = Replayer(workflows=[STANDARD], data_converter=pydantic_data_converter, workflow_runner=sandbox_runner())
     await replayer.replay_workflow(history)
+
+
+async def test_a_pause_holds_no_workspace_and_the_reset_resumes_the_session_restored_in_a_fresh_one() -> None:
+    resume_at = (await _now() + WAIT).replace(microsecond=0)
+    fakes = FakeActivities(implement_script=[_limited(resume_at)])
+    async with started_standard(fakes, "run-limited-teardown") as (env, handle):
+        # the clock skips only while the test awaits the result
+        await until_status(handle, lambda _: TEARDOWN_WORKSPACE in dict(fakes.calls))
+        during = [n for n, _ in fakes.calls]
+        result: RunResult = await handle.result()
+        now = await env.get_current_time()
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert now >= resume_at
+    workspace = [n for n in during if n in {PREPARE_WORKSPACE, SAVE_SESSION, TEARDOWN_WORKSPACE}]
+    assert workspace == [PREPARE_WORKSPACE, SAVE_SESSION, TEARDOWN_WORKSPACE]  # the pause holds no workspace
+    (saved,) = fakes.of(SAVE_SESSION)
+    assert (saved.stage_id, saved.session_id, saved.key) == ("implement", "s-1", "runs/run-1/sessions/s-1.jsonl")
+    after = [
+        (n, spec) for n, spec in fakes.calls[len(during) :] if n in {PREPARE_WORKSPACE, RESTORE_SESSION, AGENT_STEP}
+    ]
+    (prepared, _), (restored, restore), (resumed, session) = after[:3]
+    assert (prepared, restored, restore.key) == (PREPARE_WORKSPACE, RESTORE_SESSION, saved.key)
+    assert (resumed, session.prompt_name, session.resume_session_id) == (AGENT_STEP, "implement", "s-1")
 
 
 async def test_stop_during_the_sleep_ends_the_run_stopped() -> None:

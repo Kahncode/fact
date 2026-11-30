@@ -261,10 +261,15 @@ class StepReporter:
 
     async def download_text(self, key: str) -> str | None:
         """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""
+        data = await self.download(key)
+        return data.decode("utf-8", errors="replace") if data is not None else None
+
+    async def download(self, key: str) -> bytes | None:
+        """Read an artifact through a presigned URL; None (after one retry) if refused or unreachable."""
         if (url := await self._presign("download artifact", key, "GET")) is None:
             return None
         response = await self._send("download artifact", "GET", url, storage=lambda: ())
-        return response.content.decode("utf-8", errors="replace") if response is not None else None
+        return response.content if response is not None else None
 
     async def upload(self, key: str, path: Path) -> bool:
         """Upload a file through a presigned URL; False (after one retry) if refused or unreachable. It stays on disk."""

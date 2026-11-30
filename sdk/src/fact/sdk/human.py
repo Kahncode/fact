@@ -71,7 +71,7 @@ class HumanSteps(Component):
         its id is unique within the run (`gate_id`).
         """
         gate, step_id = await self.open_gate(kind, details)
-        await self.run.slots.release()  # a long wait: the next step that needs compute asks for a slot again
+        await self.run.long_waits.enter()  # a long wait: no slot, no workspace; the next step that needs them asks
         await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
 

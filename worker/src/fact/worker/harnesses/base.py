@@ -82,3 +82,11 @@ class Harness(Protocol):
         process tree.
         """
         ...
+
+    async def read_session(self, handle: WorkspaceHandle, session_id: str) -> bytes | None:
+        """Return the file `--resume` reads session `session_id` from in `handle`, or None when there is none."""
+        ...
+
+    async def write_session(self, handle: WorkspaceHandle, session_id: str, data: bytes) -> None:
+        """Put a session's file back in a fresh workspace at the same root, so the session resumes there."""
+        ...

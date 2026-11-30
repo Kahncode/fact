@@ -93,7 +93,7 @@ async def test_a_failed_wait_ends_its_step_and_fails_the_run() -> None:
     )
     assert "wait_for_review is broken" in answered.note
     assert finished(fakes) == RunOutcome.FAILED
-    assert fakes.of(TEARDOWN_WORKSPACE) == []  # the workspace stays for a person
+    assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # at the wait, whose branch holds every commit; none after it
     (comment,) = fakes.of(POST_COST_COMMENT)  # a failed run with a PR still gets its cost, after the end is recorded
     assert comment.prs == [PR]
     names = [n for n, _ in fakes.calls]

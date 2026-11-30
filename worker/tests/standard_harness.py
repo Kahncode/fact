@@ -21,6 +21,8 @@ from fact.core.activity_contract import (
     RECORD_RUN_WAITING,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
+    RESTORE_SESSION,
+    SAVE_SESSION,
     SHELL_STEP,
     TEARDOWN_WORKSPACE,
     WRITE_HANDOFF,
@@ -37,6 +39,7 @@ from fact.core.activity_contract import (
     RunSlotInput,
     RunStartedInput,
     RunWaitingInput,
+    SessionFileInput,
     ShellStepInput,
     StepOutcomeInput,
 )
@@ -91,6 +94,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     workspaces: str = "/ws"  # where `prepare_workspace` puts the run's folder: a real one for activities that use it
     fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
     slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
+    sessions: dict[str, str] = field(default_factory=dict)  # the artifact store's saved sessions: key -> session id
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
@@ -157,6 +161,17 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=TEARDOWN_WORKSPACE)
     async def teardown_workspace(self, handle: WorkspaceHandle) -> None:
         self._call(TEARDOWN_WORKSPACE, handle)
+
+    @activity.defn(name=SAVE_SESSION)
+    async def save_session(self, spec: SessionFileInput) -> bool:
+        self._call(SAVE_SESSION, spec)
+        self.sessions[spec.key] = spec.session_id
+        return True
+
+    @activity.defn(name=RESTORE_SESSION)
+    async def restore_session(self, spec: SessionFileInput) -> None:
+        self._call(RESTORE_SESSION, spec)
+        assert self.sessions[spec.key] == spec.session_id
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -247,6 +262,8 @@ async def workers(
         fakes.record_run_slot,
         fakes.prepare_workspace,
         fakes.teardown_workspace,
+        fakes.save_session,
+        fakes.restore_session,
         fakes.mark_task_done,
         fakes.push_branch,
         fakes.checkpoint,

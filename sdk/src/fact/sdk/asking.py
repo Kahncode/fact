@@ -93,8 +93,13 @@ def _issue(key: str) -> tuple[str, int] | None:
 
 
 class AskSteps(Component):
-    async def ask_person(self, stage_id: str, question: str) -> Answered:
-        """Ask `question` on the task (stage `stage_id` asked it) and wait for the answer."""
+    async def ask_person(self, stage_id: str, question: str, session: str | None = None) -> Answered:
+        """
+        Ask `question` on the task (stage `stage_id` asked it, in `session`) and wait for the answer.
+
+        The wait is long: the run gives its slot back and tears its workspace down, `session`'s file saved to put back
+        in the next one (`fact.sdk.long_waits`); each `answer` session prepares a workspace again, as any work does.
+        """
         issue = _issue(self.run.input.task.key)
         slug = await self._app_slug() if issue else None
         how = f"Answer by mentioning @{slug} in a comment here, or approve or reject" if slug else "Approve or reject"
@@ -103,19 +108,22 @@ class AskSteps(Component):
         gate, step_id = await self.run.human.open_gate(QUESTION_KIND, details, need)
         thread: list[Comment] = []
         if issue and slug:
-            thread = await self._watch_issue(gate, issue, question)
-        await self.run.slots.release()  # a long wait: the resumed session asks for a slot again
+            thread = await self._watch_issue(gate, (stage_id, session), issue, question)
+        if not self.run.human.gate_answered(gate.gate_id):  # an `answer` session's workspace serves the resume
+            await self.run.long_waits.enter(stage_id, session)  # the resumed session asks for a slot and a workspace
         await workflow.wait_condition(lambda: self.run.human.gate_answered(gate.gate_id))
         return Answered(answer=await self.run.human.close_gate(gate, step_id), thread=thread)
 
-    async def _watch_issue(self, gate: OpenGate, issue: tuple[str, int], question: str) -> list[Comment]:
+    async def _watch_issue(
+        self, gate: OpenGate, asker: tuple[str, str | None], issue: tuple[str, int], question: str
+    ) -> list[Comment]:
         """Run an `answer` session on each new mentioning comment until the gate is answered; return the thread."""
         repo, number = issue
         handled: list[int] = []
         thread: list[Comment] = []
         context = f"## The question\n\nA session of this run was blocked and asked on the issue:\n\n{_quote(question)}"
         while not self.run.human.gate_answered(gate.gate_id):
-            await self.run.slots.release()  # the `answer` session below asks for one again
+            await self.run.long_waits.enter(*asker)  # the `answer` session below asks for a slot and a workspace again
             spec = WaitForAnswerInput(
                 run_id=self.run.input.run_id,
                 repo=repo,
