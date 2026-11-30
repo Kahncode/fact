@@ -166,6 +166,7 @@ class MirroredTask(Base):
     title: Mapped[str] = mapped_column(Text, default="")
     state: Mapped[str | None] = mapped_column(String(20))  # `open`, `closed`; None: not read yet
     close_reason: Mapped[str | None] = mapped_column(String(30))  # `completed`, `not_planned`, `duplicate`
+    closed_at: Mapped[datetime | None] = _ts()  # the tracker's, on a full issue row; None while open or for a file task
     labels: Mapped[list[str]] = mapped_column(JSON, default=list)
     priority: Mapped[str] = mapped_column(String(10), default="medium")
     work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
@@ -241,6 +242,7 @@ class Step(Base):
     peak_context_tokens: Mapped[int | None] = mapped_column(Integer)  # agent steps: the input of the largest turn
     log_ref: Mapped[str | None] = mapped_column(Text)
     transcript_ref: Mapped[str | None] = mapped_column(Text)
+    inputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # what the attempt received (`fact.worker.step_inputs`)
     outputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 

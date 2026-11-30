@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Page } from "@/components/page";
 import { PAGE_CLASSES } from "@/lib/page";
 import { useRowKeys } from "@/lib/row-keys";
+import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
 import { TaskDetail } from "@/components/tasks/task-detail";
+import { FinishedTasks } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
 import { Segmented } from "@/components/ui/segmented";
@@ -18,6 +20,7 @@ import type { TasksSearch } from "@/lib/tasks-search";
 const VIEWS = [
   { id: "queue", label: "Queue" },
   { id: "all", label: "All tasks" },
+  { id: "finished", label: "Finished" },
 ] as const;
 
 /** The project's task list in its tracker, at the right of the page's title (as a task page has its own). */
@@ -36,8 +39,8 @@ function OpenInTracker({ project }: { project: string }) {
 }
 
 /**
- * A project's Tasks tab at `/<project>/tasks`: the Queue (the default) or All tasks (`?view=all`), whose search and
- * filters live in the URL too.
+ * A project's Tasks tab at `/<project>/tasks`: the Queue (the default), All tasks (`?view=all`), whose search and
+ * filters live in the URL too, or Finished (`?view=finished`, its window in the URL).
  */
 export function TasksPage({
   project,
@@ -49,7 +52,7 @@ export function TasksPage({
   onSearchChange: (search: TasksSearch) => void;
 }) {
   const view = search.view ?? "queue";
-  // The queue is several tables and All tasks a list: one set of `j`/`k` keys moves through every row of the view.
+  // A view can hold several tables (the queue's held groups, say): one set of `j`/`k` keys moves through every row of the view.
   const rows = useRef<HTMLDivElement>(null);
   useRowKeys("Tasks", rows);
   return (
@@ -60,16 +63,24 @@ export function TasksPage({
           segments={VIEWS}
           value={view}
           onChange={(picked) => {
-            // the queue has no filters: switching to it drops them
-            onSearchChange(picked === "all" ? { view: "all" } : {});
+            // the queue has no filters: switching to it drops them; each view keeps only its own
+            onSearchChange(picked === "queue" ? {} : { view: picked });
           }}
           className="self-start"
         />
-        {view === "all" ? (
+        {view === "all" && (
           <AllTasks project={project} search={search} onSearchChange={onSearchChange} />
-        ) : (
-          <TasksQueue project={project} />
         )}
+        {view === "finished" && (
+          <FinishedTasks
+            project={project}
+            window={search.window ?? "1d"}
+            onWindowChange={(window) => {
+              onSearchChange({ view: "finished", ...(window !== "1d" && { window }) });
+            }}
+          />
+        )}
+        {view === "queue" && <TasksQueue project={project} />}
       </div>
     </Page>
   );
@@ -88,7 +99,9 @@ export function TaskPage({ project, taskKey }: { project: string; taskKey: strin
         failed={`Could not load ${taskKey}.`}
       >
         {(data, { placeholder, note }) => (
-          <TaskDetail project={project} task={data} placeholder={placeholder} note={note} />
+          <TaskTextScopeContext value={scopeOf(project, data.key)}>
+            <TaskDetail project={project} task={data} placeholder={placeholder} note={note} />
+          </TaskTextScopeContext>
         )}
       </LiveQuery>
     </main>

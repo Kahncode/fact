@@ -59,7 +59,6 @@ test.each([
   ["demo", "s", "/demo/settings"],
   [undefined, "r", "/runs"],
   [undefined, "t", "/projects"],
-  [undefined, "s", "/settings"],
 ])("in project %s, `g` then `%s` goes to %s", async (project, key, path) => {
   const { router } = await renderShortcuts(project);
   fireEvent.keyDown(document.body, { key: "g" });

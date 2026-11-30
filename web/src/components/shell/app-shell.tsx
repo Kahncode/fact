@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Header } from "@/components/shell/header";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
+import { VersionLine } from "@/components/shell/version-line";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
 import { usePageLiveUpdates } from "@/lib/live-updates";
 import { LOGIN_PATH } from "@/lib/session";
@@ -65,6 +66,7 @@ function SignedInShell() {
       </header>
       <Outlet />
       <Shortcuts project={project} open={help} onOpenChange={setHelp} />
+      <VersionLine />
     </div>
   );
 }

@@ -1,22 +1,18 @@
 import { useMemo, useState } from "react";
 
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
-import {
-  AnswerCard,
-  ReturnedCard,
-  SubagentLine,
-  TextRow,
-  WorkRow,
-} from "@/components/output/transcript-items";
+import { ReturnedCard, SubagentLine, TextRow, WorkRow } from "@/components/output/transcript-items";
 import { VirtualList } from "@/components/output/virtual-list";
-import { useOutputStream } from "@/lib/output-stream";
-import { buildTranscript, parseMessage, type Agent, type Item } from "@/lib/transcript";
+import type { CallPlace } from "@/lib/files-edited";
+import type { StreamState } from "@/lib/output-stream";
+import type { Agent, Item } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
 // An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output). A subagent is one line in its
 // parent's transcript; opening it shows its own transcript in a pane beside its parent's when the step panel is wide
 // enough (56rem, a container query), else in its parent's place, with a breadcrumb back up, so which agent started
-// which stays visible at any depth.
+// which stays visible at any depth. The step's output (`StepOutput`) reads the stream, as its other tabs derive from it
+// too; `focus` opens the transcript at a tool call (a file of the Files edited tab).
 
 const ROW_PX = 40;
 
@@ -38,6 +34,7 @@ function Pane({
   onFollowChange,
   expanded,
   onToggle,
+  scrollTo,
 }: {
   agent: Agent;
   opened: string | undefined;
@@ -46,6 +43,7 @@ function Pane({
   onFollowChange: (follow: boolean) => void;
   expanded: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  scrollTo?: number | undefined;
 }) {
   const returned = agent.call?.result ? agent.call : undefined;
   const items: Item[] = agent.items;
@@ -75,8 +73,6 @@ function Pane({
             }}
           />
         );
-      case "answer":
-        return <AnswerCard answer={item.answer} />;
     }
   };
   return (
@@ -86,6 +82,7 @@ function Pane({
       estimate={ROW_PX}
       follow={follow}
       onFollowChange={onFollowChange}
+      scrollTo={scrollTo}
       className="min-h-64 flex-1 rounded-md border bg-paper-raised px-3"
       row={row}
     />
@@ -131,10 +128,13 @@ function Panes({
   chain,
   onPath,
   shared,
+  scrollTo,
 }: {
   chain: Agent[];
   onPath: (path: string[]) => void;
   shared: Shared;
+  /** A row of the innermost agent's transcript to bring into view. */
+  scrollTo: number | undefined;
 }) {
   const path = chain.slice(1).map((agent) => agent.id);
   const child = chain.length > 1 ? chain[chain.length - 1] : undefined;
@@ -154,6 +154,7 @@ function Panes({
           onOpen={(id) => {
             onPath([...path.slice(0, child ? -1 : undefined), id]);
           }}
+          scrollTo={child ? undefined : scrollTo}
           {...shared}
         />
       </div>
@@ -172,6 +173,7 @@ function Panes({
             onOpen={(id) => {
               onPath([...path, id]);
             }}
+            scrollTo={scrollTo}
             {...shared}
           />
         </section>
@@ -181,8 +183,10 @@ function Panes({
 }
 
 /** Which folded work rows are open, by item key. */
-function useExpanded(): [ReadonlySet<string>, (key: string) => void] {
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+function useExpanded(initial: string | undefined): [ReadonlySet<string>, (key: string) => void] {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(initial === undefined ? [] : [initial]),
+  );
   const toggle = (key: string) => {
     setExpanded((keys) => {
       const next = new Set(keys);
@@ -194,26 +198,30 @@ function useExpanded(): [ReadonlySet<string>, (key: string) => void] {
 }
 
 export function TranscriptView({
-  stepId,
+  root,
+  state,
+  count,
   live,
   download,
+  focus,
 }: {
-  stepId: string;
+  root: Agent;
+  state: StreamState;
+  /** Messages read so far. */
+  count: number;
   live: boolean;
   download: string;
+  focus?: CallPlace | undefined;
 }) {
-  const output = useOutputStream(stepId, "transcript", parseMessage);
-  const root = useMemo(
-    () => buildTranscript(output.items, output.count),
-    [output.items, output.count],
-  );
   const agents = useMemo(() => agentsById(root), [root]);
-  const [path, setPath] = useState<string[]>([]); // the open subagents, outermost first
-  const [follow, setFollow] = useState(live);
-  const [expanded, toggle] = useExpanded();
+  // the open subagents, outermost first
+  const [path, setPath] = useState<string[]>(() => focus?.path ?? []);
+  const [follow, setFollow] = useState(live && !focus);
+  const [expanded, toggle] = useExpanded(focus?.key);
   const chain = [root, ...path.map((id) => agents.get(id)).filter((agent) => agent !== undefined)];
+  const focused = path.join("/") === focus?.path.join("/") ? focus.index : undefined;
   const shared = {
-    follow: follow && output.state !== "ended",
+    follow: follow && state !== "ended",
     onFollowChange: setFollow,
     expanded,
     onToggle: toggle,
@@ -221,17 +229,13 @@ export function TranscriptView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <OutputToolbar
-        state={output.state}
-        follow={follow}
-        onFollowChange={setFollow}
-        download={download}
-      />
-      <StreamNote state={output.state} empty={output.count === 0} what="transcript" />
-      {output.count > 0 && (
+      <OutputToolbar state={state} follow={follow} onFollowChange={setFollow} download={download} />
+      <StreamNote state={state} empty={count === 0} what="transcript" />
+      {count > 0 && (
         <Panes
           chain={chain}
           shared={shared}
+          scrollTo={focused}
           onPath={(next) => {
             setPath(next);
           }}

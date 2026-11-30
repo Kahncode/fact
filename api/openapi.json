@@ -336,6 +336,61 @@
         "title": "CurrentStage",
         "type": "object"
       },
+      "DayActions": {
+        "description": "The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "opened": {
+            "default": 0,
+            "title": "Opened",
+            "type": "integer"
+          },
+          "outstanding": {
+            "default": 0,
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "resolved": {
+            "default": 0,
+            "title": "Resolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayActions",
+        "type": "object"
+      },
+      "DayCost": {
+        "description": "The cost reported by the steps that ended on one UTC day, whenever their run was created.",
+        "properties": {
+          "cost_unknown_steps": {
+            "default": 0,
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayCost",
+        "type": "object"
+      },
       "DayMerges": {
         "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
         "properties": {
@@ -675,6 +730,13 @@
       "Insights": {
         "description": "The numbers of every project's runs together (Home at `/`).",
         "properties": {
+          "action_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayActions"
+            },
+            "title": "Action Days",
+            "type": "array"
+          },
           "auto_merged_share": {
             "anyOf": [
               {
@@ -685,6 +747,13 @@
               }
             ],
             "title": "Auto Merged Share"
+          },
+          "cost_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCost"
+            },
+            "title": "Cost Days",
+            "type": "array"
           },
           "cost_per_task_usd": {
             "anyOf": [
@@ -762,6 +831,8 @@
           "runs",
           "days",
           "merged_days",
+          "cost_days",
+          "action_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -1972,6 +2043,13 @@
       },
       "ProjectInsights": {
         "properties": {
+          "action_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayActions"
+            },
+            "title": "Action Days",
+            "type": "array"
+          },
           "auto_merged_share": {
             "anyOf": [
               {
@@ -1982,6 +2060,13 @@
               }
             ],
             "title": "Auto Merged Share"
+          },
+          "cost_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCost"
+            },
+            "title": "Cost Days",
+            "type": "array"
           },
           "cost_per_task_usd": {
             "anyOf": [
@@ -2063,6 +2148,8 @@
           "runs",
           "days",
           "merged_days",
+          "cost_days",
+          "action_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -3706,6 +3793,17 @@
         "title": "RunUpdate",
         "type": "object"
       },
+      "RunWait": {
+        "description": "What a run going on waits for.",
+        "enum": [
+          "gate",
+          "review",
+          "ci",
+          "usage_limit"
+        ],
+        "title": "RunWait",
+        "type": "string"
+      },
       "RunnerHeartbeatIn": {
         "properties": {
           "machine_id": {
@@ -4055,6 +4153,50 @@
         "properties": {
           "auth_class": {
             "$ref": "#/components/schemas/AuthClass"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
           }
         },
         "required": [
@@ -4387,6 +4529,18 @@
             "title": "Id",
             "type": "string"
           },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -4558,6 +4712,7 @@
           "peak_context_tokens",
           "log_ref",
           "transcript_ref",
+          "inputs",
           "outputs"
         ],
         "title": "StepOut",
@@ -4639,6 +4794,18 @@
               }
             ],
             "title": "Ended At"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
           },
           "log_ref": {
             "anyOf": [
@@ -4842,6 +5009,29 @@
             "title": "Body",
             "type": "string"
           },
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
           "complexity": {
             "title": "Complexity",
             "type": "string"
@@ -4863,6 +5053,22 @@
               }
             ],
             "title": "Effective Priority"
+          },
+          "failed_runs": {
+            "default": 0,
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "gated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gated By"
           },
           "hold": {
             "anyOf": [
@@ -4903,6 +5109,17 @@
                 "type": "null"
               }
             ]
+          },
+          "max_failed_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Failed Runs"
           },
           "needs": {
             "anyOf": [
@@ -4986,6 +5203,16 @@
             "title": "Title",
             "type": "string"
           },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -5000,6 +5227,13 @@
               }
             ],
             "title": "Url"
+          },
+          "waiting_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting On",
+            "type": "array"
           }
         },
         "required": [
@@ -5098,7 +5332,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task.",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
         "properties": {
           "blocked_by": {
             "items": {
@@ -5106,6 +5340,29 @@
             },
             "title": "Blocked By",
             "type": "array"
+          },
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
           },
           "complexity": {
             "title": "Complexity",
@@ -5128,6 +5385,22 @@
               }
             ],
             "title": "Effective Priority"
+          },
+          "failed_runs": {
+            "default": 0,
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "gated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gated By"
           },
           "hold": {
             "anyOf": [
@@ -5168,6 +5441,17 @@
                 "type": "null"
               }
             ]
+          },
+          "max_failed_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Failed Runs"
           },
           "parent": {
             "anyOf": [
@@ -5234,6 +5518,16 @@
             "title": "Title",
             "type": "string"
           },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -5248,6 +5542,13 @@
               }
             ],
             "title": "Url"
+          },
+          "waiting_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting On",
+            "type": "array"
           }
         },
         "required": [
@@ -5308,9 +5609,41 @@
             "title": "Prs",
             "type": "array"
           },
+          "resume_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume At"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunWait"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5333,6 +5666,38 @@
         ],
         "title": "TaskState",
         "type": "string"
+      },
+      "TaskTotals": {
+        "description": "Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.",
+        "properties": {
+          "cost_unknown_steps": {
+            "default": 0,
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "human_wait_seconds": {
+            "default": 0.0,
+            "title": "Human Wait Seconds",
+            "type": "number"
+          },
+          "machine_seconds": {
+            "default": 0.0,
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "title": "TaskTotals",
+        "type": "object"
       },
       "Touched": {
         "properties": {
@@ -7544,6 +7909,25 @@
               "description": "Case-insensitive, in the key or the title",
               "title": "Text"
             }
+          },
+          {
+            "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
+            "in": "query",
+            "name": "closed_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
+              "title": "Closed Since"
+            }
           }
         ],
         "responses": {
@@ -8045,6 +8429,12 @@
               "anyOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"

@@ -99,6 +99,7 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, now: datetime) -
     row.minimal, row.project, row.repo = not full, project if full else None, issue.repo
     row.node_id = issue.node_id or row.node_id
     row.title, row.state, row.close_reason = issue.title, issue.state, issue.close_reason
+    row.closed_at = issue.closed_at
     row.labels, row.priority, row.work_type = issue.labels, priority(issue.labels), work_type(issue.labels)
     row.depends_on, row.updated_at, row.synced_at = issue.depends_on, issue.updated_at, now
     if issue.relations:

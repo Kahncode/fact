@@ -11,7 +11,7 @@ from fact.api.mirror.compute import load
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
-from fact.core.models import Notification, Run
+from fact.core.models import Notification, Run, Step
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -85,6 +85,8 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
         "#10": ("planned", ["gh:acme/app#11"]),  # its open sub-issue
         "#11": ("blocked", ["gh:acme/app#10"]),  # its parent is not marked ready
     }
+    split = {t["id"]: (t["waiting_on"], t["gated_by"]) for t in tasks if t["blocked_by"]}
+    assert split == {"3": (["gh:acme/app#4"], None), "10": (["gh:acme/app#11"], None), "11": ([], "gh:acme/app#10")}
     parent = next(t for t in tasks if t["key"] == "gh:acme/app#10")
     assert (parent["sub_issues"], parent["labels"]) == (["gh:acme/app#11"], [PLANNED])
     assert next(t for t in tasks if t["key"] == "gh:acme/app#11")["parent"] == "gh:acme/app#10"
@@ -122,6 +124,22 @@ async def test_filters_narrow_the_list(app: FastAPI, client: AsyncClient, github
     assert (await client.get("/api/v1/projects/nope/tasks")).status_code == 404  # noqa: PLR2004
 
 
+async def test_closed_since_lists_the_tasks_closed_in_the_window(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    github.issues[2].closed = 60  # closed 2026-11-01T01:00Z, as completed
+    github.add(8, READY, state="closed", reason="not_planned", closed=600)
+    await _mirror(app, github)
+
+    async def closed(since: str) -> list[tuple[str, str, str]]:
+        found = (await client.get(TASKS, params={"scope": "closed", "closed_since": since})).json()
+        return sorted((t["id"], t["close_reason"], t["closed_at"]) for t in found)
+
+    assert await closed("2026-11-01T05:00:00Z") == [("8", "not_planned", "2026-11-01T10:00:00Z")]
+    assert [t[0] for t in await closed("2026-11-01T01:00:00")] == ["2", "8"]  # naive reads as UTC
+    assert await closed("2026-11-02T00:00:00Z") == []
+
+
 async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: AsyncClient) -> None:
     first = await _add_run(client, 1, "gh:acme/app#1", status="finished", outcome="failed")
     second = await _add_run(client, 2, "gh:acme/app#1")
@@ -145,6 +163,37 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
     assert detail["queue"] == "running"  # read into the mirror on open: the list knows it now
     assert (detail["needs"]["run_id"], detail["needs"]["title"]) == (second, "Approve the plan?")
     assert (await client.get(f"{TASKS}/gh:acme/app%2399")).status_code == 404  # noqa: PLR2004
+
+
+async def test_task_totals_sum_known_costs_and_count_unknown_ones(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)
+    runs = [await _add_run(client, n, "gh:acme/app#1", status="finished", outcome="failed") for n in (1, 2)]
+    async with app.state.sessions() as session:
+        for run_id, (machine, cost, unknown) in zip(runs, ((60.0, "1.25", 0), (30.5, "0.50", 2)), strict=True):
+            run = await session.get_one(Run, run_id)
+            run.machine_seconds, run.human_wait_seconds, run.cost_usd, run.cost_unknown_steps = (
+                machine,
+                5,
+                cost,
+                unknown,
+            )
+        await session.commit()
+
+    totals = {t["id"]: t["totals"] for t in (await client.get(TASKS)).json()}
+    detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
+
+    expected = {
+        "runs": 2,
+        "machine_seconds": 90.5,
+        "human_wait_seconds": 10.0,
+        "cost_usd": "1.750000",
+        "cost_unknown_steps": 2,
+    }
+    assert totals["1"] == detail["totals"] == expected
+    never_ran = {"runs": 0, "machine_seconds": 0, "human_wait_seconds": 0, "cost_usd": "0", "cost_unknown_steps": 0}
+    assert totals["3"] == never_ran
 
 
 async def test_mark_ready_adds_the_label_and_mirrors_it(
@@ -204,3 +253,37 @@ async def test_a_paused_project_still_shows_each_tasks_own_hold(
         "11": ("paused", "parent"),
     }
     assert tasks["3"]["task_hold_detail"] == "waits on gh:acme/app#4"
+
+
+async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
+    await _mirror(app, github)
+    resume = "2026-01-01T14:00:00+00:00"
+    steps = {  # the task's latest run's status, and its steps oldest first: (stage, kind, status, outcome, outputs)
+        1: ("running", [("implement", "agent", "running", None, None)]),
+        3: (
+            "waiting",
+            [("implement", "agent", "finished", "passed", None), ("wait_for_review", "github", "waiting", None, None)],
+        ),
+        5: ("waiting", [("approve_plan", "gate", "waiting", None, None)]),
+        6: ("waiting", [("implement", "agent", "finished", "rate_limited", {"resume_at": resume})]),
+    }
+    ids = {n: await _add_run(client, n, f"gh:acme/app#{n}", status=status) for n, (status, _) in steps.items()}
+    async with app.state.sessions() as session:
+        for n, (_, rows) in steps.items():
+            run = await session.get_one(Run, ids[n])
+            run.manifest = [{"id": "implement", "label": "Implementing", "kind": "agent"}]
+            for minute, (stage, kind, status, outcome, outputs) in enumerate(rows):
+                at = T0 + timedelta(minutes=minute)
+                step = {"stage_id": stage, "kind": kind, "status": status, "outcome": outcome, "outputs": outputs}
+                session.add(Step(run_id=ids[n], started_at=at, **step))
+        await session.commit()
+
+    runs = {t["id"]: t["last_run"] for t in (await client.get(TASKS)).json() if t["last_run"]}
+
+    where = {i: (r["stage"]["label"], r["waiting_for"], r["resume_at"]) for i, r in runs.items()}
+    assert where == {
+        "1": ("Implementing", None, None),
+        "3": ("wait_for_review", "review", None),
+        "5": ("approve_plan", "gate", None),
+        "6": ("Implementing", "usage_limit", "2026-01-01T14:00:00Z"),
+    }

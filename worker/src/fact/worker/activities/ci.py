@@ -92,8 +92,9 @@ class CIActivities:
     async def _end(self, spec: WaitForCIInput, notes: list[str], ending: Ending) -> CIPoll:
         """Report the wait's step, from its start, and return its result."""
         pr = spec.pr
+        inputs = {"pr": pr.url, "head_sha": pr.head_sha}
         reporting = self._reporter.step(
-            spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, started_at=spec.started_at
+            spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, started_at=spec.started_at, inputs=inputs
         )
         async with reporting as step:
             step.log(f"waited {spec.waited_s:.0f}s for CI on {pr.repo}@{pr.head_sha} ({pr.url}), {spec.poll} polls")

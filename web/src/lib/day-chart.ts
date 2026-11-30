@@ -1,0 +1,28 @@
+// The geometry the per-day charts share (`components/insights/day-charts.tsx`, `trend-charts.tsx`).
+
+export const WIDTH = 720;
+export const HEIGHT = 176; // the SVG is `h-44`: stretched only sideways
+const RADIUS = 4;
+
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+export function dayLabel(day: string): string {
+  return dayFormat.format(new Date(`${day}T00:00:00Z`));
+}
+
+export function topRounded(x: number, y: number, width: number, height: number): string {
+  const r = Math.min(RADIUS, width / 2, height);
+  return [
+    `M ${String(x)} ${String(y + height)}`,
+    `V ${String(y + r)}`,
+    `Q ${String(x)} ${String(y)} ${String(x + r)} ${String(y)}`,
+    `H ${String(x + width - r)}`,
+    `Q ${String(x + width)} ${String(y)} ${String(x + width)} ${String(y + r)}`,
+    `V ${String(y + height)}`,
+    "Z",
+  ].join(" ");
+}

@@ -117,6 +117,9 @@ async def test_a_script_gets_its_input_returns_its_output_and_records_outputs(
     log = await _log(client, run_id, "greet")
     assert "greeting widget" in log
     assert "a warning" in log
+    inputs = (await _step(client, run_id, "greet"))["inputs"]  # the step's Inputs, on its row
+    assert inputs["input"] == {"name": "widget"}
+    assert inputs["argv"] == ["python", ".fact/steps/greet.py"]
 
 
 async def test_a_result_that_does_not_match_the_output_fails_the_run_and_its_step(

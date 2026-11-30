@@ -14,10 +14,11 @@ from fact.core.usage_reserve import CLAUDE_ACCOUNT
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
 from fact.worker.harnesses.claude_code_usage import StreamUsage
 from fact.worker.heartbeats import report
-from fact.worker.prompts import PromptError, merge_schema, prompt_file, render_resume, render_template, schema_file
+from fact.worker.prompts import PromptError, merge_schema, prompt_file, render, render_resume, schema_file, variables
 from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
 from fact.worker.routing import choose
 from fact.worker.runners import Runner, RunnerError
+from fact.worker.step_inputs import record_agent
 from fact.worker.workspace_git import branch_heads, moved_warning
 from fact.worker.workspace_read import read_text
 from temporalio import activity
@@ -174,7 +175,8 @@ class AgentActivities:
 
     async def _run(self, spec: AgentStepInput, route: Route, step: StepContext, progress: _Progress) -> None:
         harness = self._harness(route.harness)
-        prompt, schema = await self._prompt(spec, await self._handoff(spec, step))
+        prompt, schema, values = await self._prompt(spec, await self._handoff(spec, step))
+        await record_agent(step, spec, route, values, prompt)  # the step's Inputs
         root = spec.handle.root
         transcript = step.log_path.with_name(TRANSCRIPT_NAME)
         request = HarnessRequest(
@@ -245,8 +247,8 @@ class AgentActivities:
         step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in $handoff'}")
         return note or ""
 
-    async def _prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any]]:
-        """Return the rendered prompt and the output schema, both from the home repository's `.fact/prompts/`."""
+    async def _prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any], dict[str, str]]:
+        """Return the rendered prompt, the output schema (the home's `.fact/prompts/`) and the values it was made from."""
         repos = spec.handle.repos
         name = spec.home_repo or next(iter(repos), None)
         if name is None or name not in repos:
@@ -257,12 +259,13 @@ class AgentActivities:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
             schema = merge_schema(await self._read(spec.handle, repo, schema_path), schema_path)
             if spec.resume_session_id:
-                return render_resume(spec.context), schema
+                return render_resume(spec.context), schema, {"context": spec.context}
             template = await self._template(spec.handle, repo, spec.prompt_name)
-            prompt = render_template(template, spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
+            values = variables(spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
+            prompt = render(template, values)
         except PromptError as exc:
             raise _non_retryable(exc) from exc
-        return prompt, schema
+        return prompt, schema, values
 
     async def _template(self, handle: WorkspaceHandle, repo: str, name: str) -> str:
         template = await self._read(handle, repo, prompt_file(name))

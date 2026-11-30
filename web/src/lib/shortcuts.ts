@@ -181,7 +181,8 @@ export type GoKey = "h" | "i" | "t" | "r" | "n" | "s";
 
 /**
  * Where `g <key>` goes: the project's page inside a project; outside one, the page across projects (Home holds the
- * inbox and the week's numbers; there are no tasks across projects, so `g t` lists the projects).
+ * inbox and the week's numbers; there are no tasks across projects, so `g t` lists the projects; there is no factory
+ * Settings page, so `g s` is a project's only and leads Home outside one).
  */
 export function goTarget(key: GoKey, project: string | undefined) {
   if (project) {
@@ -195,6 +196,14 @@ export function goTarget(key: GoKey, project: string | undefined) {
     } as const;
     return { to: tabs[key], params: { project } };
   }
-  const pages = { h: "/", i: "/", t: "/projects", r: "/runs", n: "/", s: "/settings" } as const;
+  const pages = { h: "/", i: "/", t: "/projects", r: "/runs", n: "/", s: "/" } as const;
   return { to: pages[key] };
+}
+
+/** The window event that opens the shortcuts help, as `?` does (`Shortcuts` listens for it). */
+export const OPEN_HELP = "fact:shortcuts-help";
+
+/** Open the shortcuts help from anywhere: the user menu's Keyboard shortcuts. */
+export function openShortcutsHelp() {
+  window.dispatchEvent(new Event(OPEN_HELP));
 }

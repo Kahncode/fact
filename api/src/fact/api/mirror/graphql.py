@@ -23,14 +23,14 @@ fragment Ref on Issue {{ {_REF} }}
 fragment Item on Node {{
   __typename
   ... on Issue {{
-    id number title state stateReason updatedAt body
+    id number title state stateReason updatedAt closedAt body
     repository {{ nameWithOwner }}
     labels(first: 100) {{ nodes {{ name }} }}
     parent {{ ...Ref }}
     subIssues(first: 100) {{ nodes {{ ...Ref }} }}
     blockedBy(first: 100) {{ nodes {{ ...Ref }} }}
   }}
-  ... on PullRequest {{ id number title state merged updatedAt repository {{ nameWithOwner }} }}
+  ... on PullRequest {{ id number title state merged updatedAt closedAt repository {{ nameWithOwner }} }}
 }}"""
 ONE_QUERY = (
     "query($owner: String!, $name: String!, $number: Int!) {\n"

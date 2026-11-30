@@ -6,6 +6,7 @@ import {
   EVERYWHERE,
   goTarget,
   keyCaps,
+  OPEN_HELP,
   sheetSections,
   useRegisteredShortcuts,
   useShortcuts,
@@ -38,13 +39,16 @@ export function Shortcuts({
 }) {
   const navigate = useNavigate();
   const shortcuts: Shortcut[] = [
-    ...GO.map(({ key, page, across }) => ({
-      keys: ["g", key],
-      label: `Go to ${project ? page : (across ?? page)}`,
-      run: () => {
-        void navigate(goTarget(key, project));
-      },
-    })),
+    // `g s` only in a project: there is no factory Settings page
+    ...GO.filter(({ key }) => project !== undefined || key !== "s").map(
+      ({ key, page, across }) => ({
+        keys: ["g", key],
+        label: `Go to ${project ? page : (across ?? page)}`,
+        run: () => {
+          void navigate(goTarget(key, project));
+        },
+      }),
+    ),
     {
       keys: ["?"],
       label: "Show the keyboard shortcuts",
@@ -54,6 +58,16 @@ export function Shortcuts({
     },
   ];
   useShortcuts(EVERYWHERE, shortcuts);
+  // the user menu's Keyboard shortcuts opens the sheet too (`openShortcutsHelp`)
+  useEffect(() => {
+    const show = () => {
+      onOpenChange(true);
+    };
+    window.addEventListener(OPEN_HELP, show);
+    return () => {
+      window.removeEventListener(OPEN_HELP, show);
+    };
+  }, [onOpenChange]);
   return open ? (
     <ShortcutsSheet
       onClose={() => {

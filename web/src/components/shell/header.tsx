@@ -1,14 +1,15 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 
 import { NotificationsLink } from "@/components/shell/notifications";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
 import { CommandBox } from "@/components/shell/command-box";
+import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
-import { signOut } from "@/lib/session";
 
 /**
  * The header's top row: the breadcrumb (the project switcher), the search and command box, the notifications and the
- * factory's Settings. The `?` beside the box opens the keyboard shortcuts, as the `?` key does.
+ * user menu behind the avatar (who is signed in, the keyboard shortcuts, Sign out). The `?` beside the box opens
+ * the keyboard shortcuts, as the `?` key does.
  */
 export function Header({ onHelp }: { onHelp: () => void }) {
   const { project } = useParams({ strict: false });
@@ -30,14 +31,7 @@ export function Header({ onHelp }: { onHelp: () => void }) {
           ?
         </Button>
         <NotificationsLink />
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/settings" aria-label="Factory settings">
-            Settings
-          </Link>
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-          Sign out
-        </Button>
+        <UserMenu />
       </div>
     </div>
   );

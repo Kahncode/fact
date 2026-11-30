@@ -39,6 +39,7 @@ class Issue:
     updated_at: datetime | None
     depends_on: list[str]
     is_pr: bool = False
+    closed_at: datetime | None = None  # when it was closed; None while open
     parent: Ref | None = None
     sub_issues: list[Ref] | None = None
     blockers: list[Ref] | None = None
@@ -79,6 +80,7 @@ def from_rest(issue: dict[str, Any], repo: str) -> Issue:
         updated_at=_time(issue.get("updated_at")),
         depends_on=depends_on_lines(body.replace("\r\n", "\n"), repo),
         is_pr=pr is not None,
+        closed_at=_time(issue.get("closed_at")) if state == "closed" else None,
     )
 
 
@@ -126,6 +128,7 @@ def from_graphql(node: dict[str, Any]) -> Issue:
         updated_at=_time(node.get("updatedAt")),
         depends_on=depends_on_lines(str(node.get("body") or "").replace("\r\n", "\n"), repo),
         is_pr=is_pr,
+        closed_at=_time(node.get("closedAt")) if state == "closed" else None,
         parent=ref_from_graphql(parent) if parent else None,
         sub_issues=[] if is_pr else _refs(node.get("subIssues")),
         blockers=[] if is_pr else _refs(node.get("blockedBy")),

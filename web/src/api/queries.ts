@@ -188,3 +188,27 @@ export function searchQuery(text: string) {
     enabled: text.trim() !== "",
   });
 }
+
+/** Who is signed in (the header's user menu): the provider's name, email and avatar; all null for a local session. */
+export const sessionQuery = queryOptions({
+  queryKey: ["session"],
+  queryFn: async () => {
+    const { data, response } = await api.GET("/api/v1/auth/session");
+    if (!response.ok || !data)
+      throw new Error(`could not load the session: ${String(response.status)}`);
+    return data;
+  },
+  staleTime: Infinity,
+});
+
+/** The fact version and commit the API runs (the version line); polled, as an API restart sends no change hint. */
+export const versionQuery = queryOptions({
+  queryKey: ["version"],
+  queryFn: async () => {
+    const { data, response } = await api.GET("/api/v1/version");
+    if (!response.ok || !data)
+      throw new Error(`could not load the version: ${String(response.status)}`);
+    return data;
+  },
+  refetchInterval: 60_000,
+});

@@ -69,6 +69,7 @@ class StepUpdate(BaseModel):
     peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn
     log_ref: str | None = None
     transcript_ref: str | None = None
+    inputs: dict[str, Any] | None = None  # what the attempt received, recorded at its start
     outputs: dict[str, Any] | None = None
 
 
@@ -99,6 +100,7 @@ class StepOut(BaseModel):
     peak_context_tokens: int | None
     log_ref: str | None
     transcript_ref: str | None
+    inputs: dict[str, Any] | None  # what the attempt received; None for steps recorded before inputs were
     outputs: dict[str, Any] | None
 
 

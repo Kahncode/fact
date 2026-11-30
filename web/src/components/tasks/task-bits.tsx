@@ -84,15 +84,23 @@ export function TaskCell({ project, task }: { project: string; task: Task }) {
   );
 }
 
-/** What an optimistically queued task waits on, each a task link. */
-export function After({ project, keys }: { project: string; keys: readonly string[] }) {
-  if (keys.length === 0) return null;
+/** Labels that repeat what the columns say (fact's own, and the type, priority and complexity labels). */
+const FIELD_LABEL = /^(fact|type|priority|complexity):/i;
+
+/** The task's other labels, as plain muted pills; none when it has only fact's. */
+export function OtherLabels({ labels }: { labels: readonly string[] }) {
+  const shown = labels.filter((label) => !FIELD_LABEL.test(label));
+  if (shown.length === 0) return null;
   return (
-    <span className="flex flex-wrap items-center gap-x-1 text-xs">
-      after
-      {keys.map((key) => (
-        <TaskLink key={key} project={project} taskKey={key} short />
+    <ul aria-label="Labels" className="flex flex-wrap gap-1">
+      {shown.map((label) => (
+        <li
+          key={label}
+          className="rounded-full border px-2 text-xs leading-5 text-muted-foreground"
+        >
+          {label}
+        </li>
       ))}
-    </span>
+    </ul>
   );
 }

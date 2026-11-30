@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 
 import { useAnswerGate } from "@/api/run-actions";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 
 // A gate's card: its question, a reply, then Approve or Reject. The inbox drives it (its `a`/`x` shortcuts and its own
@@ -31,7 +32,11 @@ export function GateCard({ question, controls }: { question: string; controls: G
         onDecide("approve");
       }}
     >
-      {question && <p className="reading wrap-anywhere whitespace-pre-wrap">{question}</p>}
+      {question && (
+        <p className="reading wrap-anywhere whitespace-pre-wrap">
+          <LinkifiedText text={question} />
+        </p>
+      )}
       <label className="flex flex-col gap-1 font-medium">
         Reply
         <textarea
