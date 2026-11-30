@@ -19,7 +19,7 @@ log = get_logger(__name__)
 def _fill(row: MirroredTask, item: ReadyItem, project: str, now: datetime) -> None:
     task = item.task
     row.project, row.minimal, row.title, row.state, row.close_reason = project, False, task.title, "open", None
-    row.priority, row.work_type = task.priority, task.type
+    row.priority, row.work_type, row.body = task.priority, task.type, task.body
     row.depends_on = [dependency_key(task, d) for d in task.depends_on]
     row.waiting_on = list(item.waiting_on)  # the source's own reading of its dependencies
     row.depth = item.depth

@@ -257,3 +257,18 @@ async def test_a_task_waiting_on_an_unsynced_repository_is_held_once(app: FastAP
     github.issues[1].updated += 1
     assert (await _sync(app, github)).held == []
     assert len(github.comments) == 1
+
+
+async def test_a_task_row_keeps_its_issues_body_and_a_minimal_row_none(app: FastAPI, github: MirrorGitHub) -> None:
+    github.add(1, READY, body="Fix it.\r\n\r\nDepends on #2\r\n")
+    github.add(2, body="Not a task.")  # referenced, unlabelled: a minimal row
+    await _sync(app, github)
+    rows = await _rows(app)
+    assert (rows[key(1)].body, rows[key(2)].body) == ("Fix it.\n\nDepends on #2\n", None)
+
+    github.issues[1].body = "Fix it better."
+    github.issues[1].updated = 50
+
+    await _sync(app, github)
+
+    assert (await _rows(app))[key(1)].body == "Fix it better."
