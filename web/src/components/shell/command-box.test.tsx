@@ -133,7 +133,7 @@ test("the empty box lists the tasks and runs opened last, newest first", async (
 test("on a task's page the box offers Run now, which starts the run as the page's button does", async () => {
   const started: string[] = [];
   server.use(
-    http.post("/api/v1/runs/start", async ({ request, response }) => {
+    http.post("/api/v1/runs", async ({ request, response }) => {
       started.push((await request.json()).task_key);
       return response(201).json({
         project: "acme",

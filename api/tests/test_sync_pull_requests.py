@@ -26,7 +26,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 async def _ended_with_prs_open(client: AsyncClient, *numbers: int) -> str:
     """Record a run that ended `succeeded` with its change set open, and its `prs_ready`."""
-    run_id = (await client.post("/api/v1/runs", json=RUN)).json()["id"]
+    run_id = (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
     prs = [{"repo": "acme/app", "number": n, "url": f"https://github.test/pr/{n}", "head_sha": "abc"} for n in numbers]
     output = {"kind": "change_set", "state": "open", "data": {"prs": prs}}
     assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
@@ -43,7 +43,7 @@ async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
 async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
     """Return the change set's state and how many notifications are left in the inbox."""
     outputs = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
-    return outputs[0]["state"], len((await client.get("/api/v1/notifications")).json())
+    return outputs[0]["state"], len((await client.get("/api/v1/notifications")).json()["items"])
 
 
 @pytest.mark.parametrize(("second", "ended"), [("merged", "merged"), ("closed", "closed")])
@@ -67,7 +67,7 @@ async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_s
     github = MirrorGitHub(pulls={5: "merged"})
     run_id = await _ended_with_prs_open(client, 5)
     await _sync(app, github)
-    note = (await client.get("/api/v1/notifications", params={"resolved": "all"})).json()[0]
+    note = (await client.get("/api/v1/notifications", params={"resolved": "all"})).json()["items"][0]
     await client.post(f"/api/v1/notifications/{note['id']}/unresolve")
     github.requests.clear()
 

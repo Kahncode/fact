@@ -18,7 +18,7 @@ A pool is a runner pool of the factory settings (`Settings.pools`), shared by ev
 5. starts nothing while the pool's connected runners advertise no free slot (`fact.api.capacity`: none connected,
    every one paused on its harness account's usage reserve, or every free slot taken since their last heartbeat);
 6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; a file task is read
-   again by the start itself) and starts the first still valid through `start_task` (`POST /runs/start` with
+   again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which refuses (409) one closed, held or taken since: it goes on with the next. A start takes
    one of the free slots a runner advertised (`capacity.take`) until that runner's next heartbeat.
 

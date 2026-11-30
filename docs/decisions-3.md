@@ -458,3 +458,9 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** no timers in the API (`docs/spec/16-decisions.md`): Temporal owns the clock, and the API still decides what starts, so Temporal never starts a project workflow itself and fires coalesce on the row. The workflow is unversioned so no upgrade drains it, and only the current control worker polls it so two builds never share its tasks. A Schedule counts as in step when its note (key, cron and `SCHEDULE_FORMAT`) matches, so raising `SCHEDULE_FORMAT` with any change to the action or spec rewrites existing Schedules.
 
 **Limits:** the id format can collide when names contain `-` (project `a` + task `b-c`, project `a-b` + task `c`): the second row is logged `schedule_id_collision` and skipped, so that task does not fire. Temporal out of reach skips reconciliation for the pass.
+
+### [2026-12-01 22:00] API paths follow the namespacing rule
+
+**Decision:** `POST /api/v1/runs` starts a run (was `/runs/start`), `POST /api/v1/project-checks` checks a home (was `/projects/check`), the notifications list answers `{items, count}` with `limit=0` for the count alone (`/notifications/count` is gone), and every project path parameter is `{project}`. The service-only route that inserted a run row by hand, which held `POST /runs` before, moves to `POST /api/v1/run-records`: only tests and `scripts/seeded_api.py` call it. `api/tests/test_route_paths.py` fails on any path level holding a parameter beside another name. `API_COMPAT` is 2: an older generation's CLI starts runs at `/runs/start`, and its worker reads the notifications list as an array (`fact.worker.refusals`).
+
+**Why:** `docs/spec/16-decisions.md`, URLs are namespaced, never reserved: `/projects/check` sat beside `/projects/{name}`, so a project named `check` could not be read, and `/notifications/count` beside `/notifications/{notification_id}`.

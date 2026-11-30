@@ -25,7 +25,7 @@ RUN = {
 
 
 async def _make_run(client: AsyncClient, **overrides: str) -> dict[str, Any]:
-    response = await client.post("/api/v1/runs", json={**RUN, **overrides})
+    response = await client.post("/api/v1/run-records", json={**RUN, **overrides})
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()
 
@@ -73,9 +73,9 @@ async def test_create_and_get_run(client: AsyncClient) -> None:
 
 async def test_create_run_errors(client: AsyncClient) -> None:
     await _make_run(client)
-    duplicate = await client.post("/api/v1/runs", json=RUN)
+    duplicate = await client.post("/api/v1/run-records", json=RUN)
     assert duplicate.status_code == HTTPStatus.CONFLICT
-    unknown = await client.post("/api/v1/runs", json={**RUN, "workflow_id": "wf-2", "project": "nope"})
+    unknown = await client.post("/api/v1/run-records", json={**RUN, "workflow_id": "wf-2", "project": "nope"})
     assert unknown.status_code == HTTPStatus.NOT_FOUND
 
 

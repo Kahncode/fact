@@ -9,7 +9,7 @@ RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "task:M2-03", "work
 
 
 async def _run(client: AsyncClient) -> str:
-    return (await client.post("/api/v1/runs", json=RUN)).json()["id"]
+    return (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
 
 
 async def _notify(client: AsyncClient, run_id: str, kind: str, key: str) -> int:
@@ -21,7 +21,7 @@ async def _notify(client: AsyncClient, run_id: str, kind: str, key: str) -> int:
 
 async def _inbox(client: AsyncClient) -> set[str]:
     """Return the dedupe keys left in the inbox, without the run id."""
-    return {n["dedupe_key"].split(":", 1)[1] for n in (await client.get("/api/v1/notifications")).json()}
+    return {n["dedupe_key"].split(":", 1)[1] for n in (await client.get("/api/v1/notifications")).json()["items"]}
 
 
 async def _patch(client: AsyncClient, path: str, body: dict[str, Any]) -> None:
@@ -119,5 +119,5 @@ async def test_a_newer_refusal_resolves_the_older_ones_of_its_project_alone(clie
         body = {"kind": "error", "title": key, "dedupe_key": key}
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
-    left = {n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()}
+    left = {n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()["items"]}
     assert left == {"version_refused:acme-two:1:", "version_refused:acme:2:"}

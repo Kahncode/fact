@@ -336,7 +336,7 @@ def test_the_api_client_reads_open_runs_and_takes_a_refused_start_as_done(monkey
     def answer(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/v1/projects":  # the registry
             return httpx.Response(200, json=[{"name": "acme"}])
-        if request.url.path == "/api/v1/runs":
+        if request.method == "GET" and request.url.path == "/api/v1/runs":
             status = request.url.params["status"]
             return httpx.Response(200, json=[{"id": "r1", "task_key": "gh:o/acme#1"}] if status == "waiting" else [])
         return httpx.Response(409, json={"detail": "gh:o/acme#1 already has an active run"})

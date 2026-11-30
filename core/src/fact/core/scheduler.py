@@ -3,7 +3,7 @@ The scheduler's contract: the candidates `start_next` reads from the task mirror
 
 `start_next(pool)` (`fact.api.scheduler`, in the API process) reads the pool's ready tasks from the task mirror,
 orders them with `start_order` (effective priority, stored in the mirror, then dependency depth, then id), re-reads
-each candidate in turn and starts the first still valid through the same code as `POST /runs/start` with
+each candidate in turn and starts the first still valid through the same code as `POST /runs` with
 `scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows. `SCHEDULE_ID`
 names the Temporal Schedule that ran the scheduler before; the worker deletes it at start when a dev Temporal database
 still has it.

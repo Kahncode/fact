@@ -31,4 +31,4 @@ async def test_each_origin_gets_its_own_link_and_the_first_is_opened_once(
             async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as browser:
                 signed_in = await browser.get(url.removeprefix(origin))
                 assert signed_in.status_code == HTTPStatus.SEE_OTHER
-                assert (await browser.get("/api/v1/notifications/count")).status_code == HTTPStatus.OK
+                assert (await browser.get("/api/v1/notifications", params={"limit": 0})).status_code == HTTPStatus.OK

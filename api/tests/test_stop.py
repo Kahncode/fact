@@ -55,7 +55,7 @@ async def env() -> AsyncIterator[WorkflowEnvironment]:
 
 async def _run(client: AsyncClient, workflow_id: str) -> str:
     body = {"workflow_id": workflow_id, "project": "fact", "task_key": TASK, "workflow_type": "waits"}
-    response = await client.post("/api/v1/runs", json=body)
+    response = await client.post("/api/v1/run-records", json=body)
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()["id"]
 

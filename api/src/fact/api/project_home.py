@@ -2,9 +2,9 @@
 Read a project's `.fact/project.yaml` and workflow files from its home repository on GitHub, through the GitHub App.
 
 `POST /api/v1/projects` registers a project only once this works: the App can reach the home, and the file exists and
-parses. `GET /api/v1/projects/{name}` reads the project-wide settings the same way when the project has no local
+parses. `GET /api/v1/projects/{project}` reads the project-wide settings the same way when the project has no local
 checkout (once, with the text its line ranges come from: `project_settings_text`), and
-`GET /api/v1/projects/{name}/workflows` its `.fact/workflows/*.yaml` and `*.py` (`workflow_files`: one listing, then
+`GET /api/v1/projects/{project}/workflows` its `.fact/workflows/*.yaml` and `*.py` (`workflow_files`: one listing, then
 every file in parallel), whose code says the `ChangeSet` steps they declare (`fact.api.workflow_steps`).
 """
 

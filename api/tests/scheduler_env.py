@@ -56,7 +56,7 @@ def beta_tasks(checkout: Path) -> Path:
 async def add_run(client: AsyncClient, n: int, task_key: str, trigger: str = "manual", **update: str) -> None:
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": task_key, "workflow_type": "standard"}
     body["trigger"] = trigger
-    run = (await client.post("/api/v1/runs", json=body)).json()
+    run = (await client.post("/api/v1/run-records", json=body)).json()
     if update:
         await client.patch(f"/api/v1/runs/{run['id']}", json=update)
 

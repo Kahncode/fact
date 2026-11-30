@@ -172,7 +172,7 @@ export function NewProject({
   const [home, setHome] = useState<string>();
   const check = useMutation({
     mutationFn: async (fullName: string) => {
-      const { data, error } = await api.POST("/api/v1/projects/check", {
+      const { data, error } = await api.POST("/api/v1/project-checks", {
         body: { home: fullName },
       });
       if (error) {

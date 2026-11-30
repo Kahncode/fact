@@ -29,26 +29,26 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",
         "test_projects.test_creating_a_project_fails_clearly_and_registers_nothing",
     ],
-    ("/api/v1/projects/{name}", "GET"): [
+    ("/api/v1/projects/{project}", "GET"): [
         "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
     ],
-    ("/api/v1/projects/{name}/pause", "POST"): [
+    ("/api/v1/projects/{project}/pause", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",
         "test_run_start_scheduled.test_scheduled_start_refused_while_its_project_is_paused",
     ],
-    ("/api/v1/projects/{name}/resume", "POST"): [
+    ("/api/v1/projects/{project}/resume", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",
     ],
-    ("/api/v1/projects/{name}/workflows", "GET"): [
+    ("/api/v1/projects/{project}/workflows", "GET"): [
         "test_project_settings.test_workflow_files_are_read_from_the_home_on_github",
         "test_project_settings.test_an_invalid_workflow_file_is_said_not_raised",
     ],
-    ("/api/v1/projects/{name}/github/check", "POST"): [
+    ("/api/v1/projects/{project}/github/check", "POST"): [
         "test_project_settings.test_the_access_check_reports_each_repository_never_the_token",
     ],
-    ("/api/v1/projects/{name}/labels/sync", "POST"): [
+    ("/api/v1/projects/{project}/labels/sync", "POST"): [
         "test_project_settings.test_labels_are_synced_on_the_task_repository",
         "test_project_settings.test_a_project_whose_tasks_are_files_has_no_labels_to_sync",
     ],
@@ -56,7 +56,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
         "test_onboarding.test_reachable_repositories_say_when_the_app_is_not_configured",
     ],
-    ("/api/v1/projects/check", "POST"): [
+    ("/api/v1/project-checks", "POST"): [
         "test_onboarding.test_checking_a_home_says_whether_access_or_config_is_missing",
         "test_onboarding.test_a_checked_home_registers_paused_under_its_configured_name",
     ],
@@ -78,7 +78,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_search.test_finds_runs_by_id_task_key_or_task_title",
         "test_search.test_finds_projects_by_name_and_nothing_without_text",
     ],
-    ("/api/v1/runs", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
+    ("/api/v1/run-records", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
     ("/api/v1/runs", "GET"): [
         "test_run_list.test_each_filter_narrows_the_list",
         "test_run_list.test_active_runs_come_first_then_the_newest",
@@ -92,7 +92,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
-    ("/api/v1/runs/start", "POST"): [
+    ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",
         "test_run_start.test_unknown_task_and_project",
         "test_run_start.test_temporal_down_is_503",
@@ -218,9 +218,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_same_dedupe_key_is_one_notification",
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_the_inbox_is_one_list_filtered_by_scope_and_counted",
-    ],
-    ("/api/v1/notifications/count", "GET"): [
-        "test_notifications.test_the_inbox_is_one_list_filtered_by_scope_and_counted"
     ],
     ("/api/v1/notifications/{notification_id}", "GET"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",

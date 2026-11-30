@@ -2,7 +2,7 @@
 New project onboarding: the repositories the GitHub App reaches, and the check of a home before registering it.
 
 `GET /github/repositories` lists every repository the App's installations reach, each with the project whose home it
-is, if one is registered. `POST /projects/check` reads a home's `.fact/project.yaml` as `POST /projects` would and
+is, if one is registered. `POST /project-checks` reads a home's `.fact/project.yaml` as `POST /projects` would and
 says what is missing, apart: the App's access (`access_error`) or the file itself (`config_error`). Registering is
 `POST /projects` (`fact.api.routers.projects`).
 """
@@ -84,7 +84,7 @@ async def reachable_repositories(request: Request, session: Session) -> Reachabl
     )
 
 
-@router.post("/projects/check")
+@router.post("/project-checks")
 async def check_home(body: HomeCheckIn, request: Request, session: Session) -> HomeCheck:
     """Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error."""
     project = (await _projects_by_home(session)).get(body.home.lower())

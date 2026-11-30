@@ -11,7 +11,7 @@ from httpx import AsyncClient
 
 async def _run(client: AsyncClient, task_key: str, project: str = "fact") -> str:
     fields = {"workflow_id": f"wf-{task_key}", "project": project, "task_key": task_key, "workflow_type": "task"}
-    response = await client.post("/api/v1/runs", json=fields)
+    response = await client.post("/api/v1/run-records", json=fields)
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()["id"]
 

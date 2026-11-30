@@ -12,10 +12,10 @@ function usePause(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (pause: boolean) => {
-      const params = { path: { name: project } };
+      const params = { path: { project } };
       const { data, error } = pause
-        ? await api.POST("/api/v1/projects/{name}/pause", { params })
-        : await api.POST("/api/v1/projects/{name}/resume", { params });
+        ? await api.POST("/api/v1/projects/{project}/pause", { params })
+        : await api.POST("/api/v1/projects/{project}/resume", { params });
       if (error) {
         throw new Error(detailOf(error, "the API refused"));
       }

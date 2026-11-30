@@ -1303,19 +1303,6 @@
         "title": "NextStart",
         "type": "object"
       },
-      "NotificationCount": {
-        "properties": {
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "count"
-        ],
-        "title": "NotificationCount",
-        "type": "object"
-      },
       "NotificationCreate": {
         "properties": {
           "body": {
@@ -1403,6 +1390,28 @@
         ],
         "title": "NotificationKind",
         "type": "string"
+      },
+      "NotificationList": {
+        "description": "A page of the list, and how many match its filters over every page (the badge's number).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "NotificationList",
+        "type": "object"
       },
       "NotificationOut": {
         "properties": {
@@ -7109,7 +7118,7 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it.",
+        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone\n(the badge).",
         "operationId": "list_notifications_api_v1_notifications_get",
         "parameters": [
           {
@@ -7186,7 +7195,7 @@
             "schema": {
               "default": 100,
               "maximum": 500,
-              "minimum": 1,
+              "minimum": 0,
               "title": "Limit",
               "type": "integer"
             }
@@ -7208,11 +7217,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationOut"
-                  },
-                  "title": "Response List Notifications Api V1 Notifications Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/NotificationList"
                 }
               }
             },
@@ -7266,104 +7271,6 @@
           }
         },
         "summary": "Create Notification"
-      }
-    },
-    "/api/v1/notifications/count": {
-      "get": {
-        "description": "How many notifications `GET /notifications` would list with the same filters, over every page: the badge.",
-        "operationId": "count_notifications_api_v1_notifications_count_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "project",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Project"
-            }
-          },
-          {
-            "in": "query",
-            "name": "resolved",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/ResolvedFilter",
-              "default": "false"
-            }
-          },
-          {
-            "in": "query",
-            "name": "unread",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Unread",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "kind",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/NotificationKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Kind"
-            }
-          },
-          {
-            "in": "query",
-            "name": "severity",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/NotificationSeverity"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Severity"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationCount"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Count Notifications"
       }
     },
     "/api/v1/notifications/{notification_id}": {
@@ -7730,6 +7637,45 @@
         "summary": "List Project Activity"
       }
     },
+    "/api/v1/project-checks": {
+      "post": {
+        "description": "Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.",
+        "operationId": "check_home_api_v1_project_checks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Home"
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "operationId": "list_projects_api_v1_projects_get",
@@ -7788,55 +7734,16 @@
         "summary": "Create Project"
       }
     },
-    "/api/v1/projects/check": {
-      "post": {
-        "description": "Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.",
-        "operationId": "check_home_api_v1_projects_check_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HomeCheckIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeCheck"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Check Home"
-      }
-    },
-    "/api/v1/projects/{name}": {
+    "/api/v1/projects/{project}": {
       "get": {
-        "operationId": "get_project_api_v1_projects__name__get",
+        "operationId": "get_project_api_v1_projects__project__get",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "project",
             "required": true,
             "schema": {
-              "title": "Name",
+              "title": "Project",
               "type": "string"
             }
           }
@@ -7866,17 +7773,17 @@
         "summary": "Get Project"
       }
     },
-    "/api/v1/projects/{name}/github/check": {
+    "/api/v1/projects/{project}/github/check": {
       "post": {
         "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).",
-        "operationId": "check_github_access_api_v1_projects__name__github_check_post",
+        "operationId": "check_github_access_api_v1_projects__project__github_check_post",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "project",
             "required": true,
             "schema": {
-              "title": "Name",
+              "title": "Project",
               "type": "string"
             }
           }
@@ -7904,165 +7811,6 @@
           }
         },
         "summary": "Check Github Access"
-      }
-    },
-    "/api/v1/projects/{name}/labels/sync": {
-      "post": {
-        "description": "Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).",
-        "operationId": "sync_project_labels_api_v1_projects__name__labels_sync_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LabelSync"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sync Project Labels"
-      }
-    },
-    "/api/v1/projects/{name}/pause": {
-      "post": {
-        "description": "Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.",
-        "operationId": "pause_project_api_v1_projects__name__pause_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Pause Project"
-      }
-    },
-    "/api/v1/projects/{name}/resume": {
-      "post": {
-        "description": "Let the scheduler start the project's tasks again, filling its pool's free slots after the response.",
-        "operationId": "resume_project_api_v1_projects__name__resume_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resume Project"
-      }
-    },
-    "/api/v1/projects/{name}/workflows": {
-      "get": {
-        "operationId": "get_project_workflows_api_v1_projects__name__workflows_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectWorkflows"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Project Workflows"
       }
     },
     "/api/v1/projects/{project}/insights": {
@@ -8141,6 +7889,126 @@
           }
         },
         "summary": "Get Project Insights"
+      }
+    },
+    "/api/v1/projects/{project}/labels/sync": {
+      "post": {
+        "description": "Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).",
+        "operationId": "sync_project_labels_api_v1_projects__project__labels_sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelSync"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Project Labels"
+      }
+    },
+    "/api/v1/projects/{project}/pause": {
+      "post": {
+        "description": "Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.",
+        "operationId": "pause_project_api_v1_projects__project__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Project"
+      }
+    },
+    "/api/v1/projects/{project}/resume": {
+      "post": {
+        "description": "Let the scheduler start the project's tasks again, filling its pool's free slots after the response.",
+        "operationId": "resume_project_api_v1_projects__project__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Project"
       }
     },
     "/api/v1/projects/{project}/tasks": {
@@ -8623,6 +8491,45 @@
         "summary": "Project Tracker"
       }
     },
+    "/api/v1/projects/{project}/workflows": {
+      "get": {
+        "operationId": "get_project_workflows_api_v1_projects__project__workflows_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectWorkflows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Workflows"
+      }
+    },
     "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {
       "get": {
         "description": "One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest.",
@@ -8708,6 +8615,44 @@
           }
         },
         "summary": "Get Workflow Insights"
+      }
+    },
+    "/api/v1/run-records": {
+      "post": {
+        "operationId": "create_run_api_v1_run_records_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Run"
       }
     },
     "/api/v1/runner/heartbeat": {
@@ -8959,46 +8904,8 @@
         "summary": "List Runs"
       },
       "post": {
-        "operationId": "create_run_api_v1_runs_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RunCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create Run"
-      }
-    },
-    "/api/v1/runs/start": {
-      "post": {
         "description": "Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`).",
-        "operationId": "start_run_api_v1_runs_start_post",
+        "operationId": "start_run_api_v1_runs_post",
         "requestBody": {
           "content": {
             "application/json": {

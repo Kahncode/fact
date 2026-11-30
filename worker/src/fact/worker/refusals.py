@@ -29,7 +29,7 @@ async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str) 
             f"{base}/api/v1/notifications", params={"kind": NotificationKind.ERROR.value, "limit": PAGE}
         )
         response.raise_for_status()
-        for item in response.json():
+        for item in response.json()["items"]:
             if str(item.get("dedupe_key", "")).startswith(prefix):
                 (await http.post(f"{base}/api/v1/notifications/{item['id']}/resolve")).raise_for_status()
     except httpx.HTTPError as exc:

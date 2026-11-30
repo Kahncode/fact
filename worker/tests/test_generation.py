@@ -229,7 +229,8 @@ async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox
     def handle(request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
             by_project = "project" in request.url.params
-            return httpx.Response(200, json=[n for n in listed if not by_project or n["project_id"] is not None])
+            items = [n for n in listed if not by_project or n["project_id"] is not None]
+            return httpx.Response(200, json={"items": items, "count": len(items)})
         resolved.append(request.url.path)
         return httpx.Response(200, json={})
 

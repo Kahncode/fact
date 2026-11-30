@@ -5,7 +5,7 @@ Used by `fact.cli.breaking` and `fact.cli.cloud_upgrade`.
 
 A run is asked to stop gracefully on its own version (`POST /runs/{id}/stop`), once per process: it writes its
 handoff note and keeps its branch and PR. Once it shows `stopped`, its task starts again as a manual start
-(`POST /runs/start` with `override_deps`, which releases the hold the stop added; the new run resumes the branch,
+(`POST /runs` with `override_deps`, which releases the hold the stop added; the new run resumes the branch,
 reuses the PR and gets the note as `$handoff`). A refused start is logged and skipped. A run that ended another way
 (merged, closed, needs a person) is not started again.
 """
