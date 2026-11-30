@@ -11,6 +11,7 @@ import { TaskPageActions } from "@/components/tasks/task-actions";
 import { Priority, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
+import { CopyButton } from "@/components/ui/copy-button";
 import { openPullRequests } from "@/lib/pull-requests";
 import { useNow } from "@/lib/use-now";
 
@@ -123,9 +124,12 @@ export function Description({
 }) {
   return (
     <section aria-label="Description" className="overflow-hidden rounded-md border bg-card">
-      <h2 className="border-b bg-paper-sunken/50 px-4 py-2 font-sans text-sm font-medium text-muted-foreground">
-        Description
-      </h2>
+      <div className="flex items-center justify-between gap-2 border-b bg-paper-sunken/50 px-4 py-1.5">
+        <h2 className="font-sans text-sm font-medium text-muted-foreground">Description</h2>
+        {!placeholder && task.body.trim() && (
+          <CopyButton text={task.body} label="Copy the description" />
+        )}
+      </div>
       {placeholder ? (
         <FromTracker what="the description from the task tracker" />
       ) : task.body.trim() ? (

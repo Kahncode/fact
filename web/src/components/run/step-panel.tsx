@@ -5,6 +5,7 @@ import { StepOutput } from "@/components/output/step-output";
 import { GateAnswer } from "@/components/run/gate-answer";
 import { RelativeTime } from "@/components/relative-time";
 import { CloseButton } from "@/components/ui/close-button";
+import { CornerCopy } from "@/components/ui/copy-button";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepState, stepTone } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
@@ -89,9 +90,12 @@ function Outputs({ step }: { step: Step }) {
   return (
     <section aria-label="Outputs" className="flex flex-col gap-1">
       <h3 className="text-base font-semibold">Outputs</h3>
-      <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 text-xs">
-        {JSON.stringify(step.outputs, null, 2)}
-      </pre>
+      <div className="relative">
+        <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 pr-8 text-xs">
+          {JSON.stringify(step.outputs, null, 2)}
+        </pre>
+        <CornerCopy text={JSON.stringify(step.outputs, null, 2)} label="Copy outputs" />
+      </div>
     </section>
   );
 }
