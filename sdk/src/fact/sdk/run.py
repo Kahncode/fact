@@ -56,6 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.outcomes import RunEnded
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
+    from fact.sdk.slots import SlotSteps, needs_slot
     from fact.sdk.stop import StopSteps
     from fact.sdk.task_status import TaskStatusSteps
     from fact.sdk.wakes import Wakes
@@ -96,6 +97,7 @@ class Run:
         self.pushed_at: datetime | None = None  # workflow time of the last push
         self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again
         self.outputs: dict[str, RunOutput] = {}  # what the run produced, by key, as its steps last recorded it
+        self.slots = SlotSteps(self)
         self.lifecycle = LifecycleSteps(self)
         self.human = HumanSteps(self)
         self.stops = StopSteps(self)
@@ -216,8 +218,10 @@ class Run:
         max_duration: timedelta | None = None,
         retry: Retry | None = None,
     ) -> T:
-        """Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped."""
+        """Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped; compute needs a slot."""
         self.raise_if_stopped()
+        if needs_slot(name):
+            await self.slots.acquire()
         return await call_activity(
             name,
             arg,

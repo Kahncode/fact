@@ -40,6 +40,7 @@ function project(paused: boolean): Schemas["ProjectDetail"] {
       pool: "docker",
       kind: "docker",
       max_concurrent_runs: 3,
+      slots: 1,
       active: 2,
       projects: ["acme", "beta"],
     },

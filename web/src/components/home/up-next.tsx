@@ -8,24 +8,57 @@ import { ErrorState, Loading } from "@/components/states";
 import { HOLD_LABELS } from "@/lib/holds";
 import { Tooltip } from "@/components/ui/tooltip";
 
-// Home's "Up next" (docs/spec/11-ui-and-notifications.md, Home): the ready tasks in the order the scheduler would
-// start them, each with why it waits, if it does.
+// Home's "Up next" (docs/spec/11-ui-and-notifications.md, Home): the runs asking for a slot again, which the scheduler
+// serves first, then the ready tasks in the order it would start them, each with why it waits, if it does.
 
 const SHOWN = 5;
 
-function Row({ planned, across }: { planned: Schemas["PlannedTask"]; across: boolean }) {
-  const { task, hold } = planned;
+interface Entry {
+  project: string;
+  taskKey: string;
+  note: string; // the task's priority, or that its run asks for a slot again
+  hold: Schemas["Hold"] | null | undefined;
+  detail: string;
+  next: string; // what it does once nothing holds it
+}
+
+function entries(
+  requests: readonly Schemas["PlannedRequest"][],
+  tasks: readonly Schemas["PlannedTask"][],
+): Entry[] {
+  return [
+    ...requests.map(({ request, hold, detail }) => ({
+      project: request.project,
+      taskKey: request.task_key,
+      note: "run asks for a slot",
+      hold,
+      detail,
+      next: "Gets the next slot",
+    })),
+    ...tasks.map(({ task, hold, detail }) => ({
+      project: task.project,
+      taskKey: task.task_key,
+      note: task.effective_priority,
+      hold,
+      detail,
+      next: "Starts next",
+    })),
+  ];
+}
+
+function Row({ entry, across }: { entry: Entry; across: boolean }) {
+  const { hold } = entry;
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-1.5 text-sm">
-      <TaskLink project={task.project} taskKey={task.task_key} />
-      {across && <span className="text-xs text-muted-foreground">{task.project}</span>}
-      <span className="text-xs text-muted-foreground">{task.effective_priority}</span>
-      <Tooltip content={planned.detail}>
+      <TaskLink project={entry.project} taskKey={entry.taskKey} />
+      {across && <span className="text-xs text-muted-foreground">{entry.project}</span>}
+      <span className="text-xs text-muted-foreground">{entry.note}</span>
+      <Tooltip content={entry.detail}>
         <span
           tabIndex={0}
           className={hold ? "ml-auto text-status-waiting" : "ml-auto text-status-running"}
         >
-          {hold ? HOLD_LABELS[hold] : "Starts next"}
+          {hold ? HOLD_LABELS[hold] : entry.next}
         </span>
       </Tooltip>
     </li>
@@ -34,8 +67,8 @@ function Row({ planned, across }: { planned: Schemas["PlannedTask"]; across: boo
 
 export function UpNext({ project }: { project?: string | undefined }) {
   const tasks = useQuery(upNextQuery);
-  const shown = (tasks.data ?? [])
-    .filter((planned) => !project || planned.task.project === project)
+  const shown = entries(tasks.data?.requests ?? [], tasks.data?.tasks ?? [])
+    .filter((entry) => !project || entry.project === project)
     .slice(0, SHOWN);
   return (
     <section aria-labelledby="home-up-next" className="flex flex-col gap-3">
@@ -65,12 +98,8 @@ export function UpNext({ project }: { project?: string | undefined }) {
       )}
       {shown.length > 0 && (
         <ol aria-label="Up next" className="flex flex-col rounded-md border bg-card py-1">
-          {shown.map((planned) => (
-            <Row
-              key={`${planned.task.project}:${planned.task.task_key}`}
-              planned={planned}
-              across={!project}
-            />
+          {shown.map((entry) => (
+            <Row key={`${entry.project}:${entry.taskKey}`} entry={entry} across={!project} />
           ))}
         </ol>
       )}

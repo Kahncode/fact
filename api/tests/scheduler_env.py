@@ -56,13 +56,14 @@ async def add_run(client: AsyncClient, n: int, task_key: str, trigger: str = "ma
 
 
 class FakeTemporal:
-    """`app.state.temporal` whose client records each started workflow id; `forbid` fails any use of Temporal."""
+    """`app.state.temporal` whose client records each started workflow id and each signal; `forbid` fails any use."""
 
     address = "test"
 
     def __init__(self, *, forbid: bool = False) -> None:
         self.forbid = forbid
         self.started: list[str] = []
+        self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
 
     async def client(self) -> FakeTemporal:
         assert not self.forbid, "the tick touched Temporal"
@@ -70,6 +71,17 @@ class FakeTemporal:
 
     async def start_workflow(self, _type: str, _arg: object, *, id: str, task_queue: str) -> None:  # noqa: A002, ARG002
         self.started.append(id)
+
+    def get_workflow_handle(self, workflow_id: str) -> FakeHandle:
+        return FakeHandle(self, workflow_id)
+
+
+class FakeHandle:
+    def __init__(self, temporal: FakeTemporal, workflow_id: str) -> None:
+        self.temporal, self.workflow_id = temporal, workflow_id
+
+    async def signal(self, name: str) -> None:
+        self.temporal.signals.append((self.workflow_id, name))
 
 
 class FakeUsage:

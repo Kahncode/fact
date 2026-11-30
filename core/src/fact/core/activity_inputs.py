@@ -253,6 +253,17 @@ class RunWaitingInput(_Input):
     reason: str = ""  # such as `usage limit until <time>`, for the log
 
 
+class RunSlotInput(_Input):
+    """
+    The run gives its pool slot back before a long wait (`ask` False), or asks for one once it has work again (True).
+
+    The activity returns whether the run holds a slot now: asking, it may still hold the one it never gave back.
+    """
+
+    run_id: str
+    ask: bool
+
+
 class GateOpenedInput(_Input):
     """A gate opened: its step (kind `gate`) starts waiting, and so does the run."""
 

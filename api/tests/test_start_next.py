@@ -1,5 +1,7 @@
 """
-`start_next` on file tasks: one start per call within the pool's cap, on a run's end, serialized per pool, the switch.
+`start_next` on file tasks: one start per call within the cap, on a run's end, serialized per pool, slots, the switch.
+
+A run gives its slot back for a long wait and, asking for one again, is served before any new task.
 
 The mirror holds acme's tasks (and `beta`'s, when it is registered) as the task sync read them; Temporal is a fake that
 records each start.
@@ -19,7 +21,7 @@ from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.api.usage_gate import UsageGate
-from fact.core.models import PoolLock
+from fact.core.models import PoolLock, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -197,3 +199,67 @@ async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
 
     assert result.reason == LEASE_LOST
     assert temporal.started == []
+
+
+async def _slot(client: AsyncClient, run_id: str, *, ask: bool) -> dict:
+    response = await client.post(f"/api/v1/runs/{run_id}/slot", json={"ask": ask})
+    assert response.status_code == HTTPStatus.OK, response.text
+    return response.json()
+
+
+async def test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one_before_any_new_task(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    waiting = (await start_next(app.state, POOL)).started[0]  # cap 1: M2-01 holds the slot
+
+    await _slot(client, waiting.run_id, ask=False)  # it waits for review: M2-02 takes the slot
+    assert temporal.started == IN_ORDER[:2]
+    asked = await _slot(client, waiting.run_id, ask=True)  # changes requested: it asks for a slot again
+    assert (asked["holds_slot"], asked["wants_slot"]) == (False, True)
+    preview = (await client.get("/api/v1/scheduler/preview")).json()
+    assert [(r["request"]["run_id"], r["hold"]) for r in preview["requests"]] == [(waiting.run_id, "cap")]
+
+    runs = (await client.get("/api/v1/runs")).json()
+    second_id = next(r["id"] for r in runs if r["workflow_id"] == IN_ORDER[1])
+    ended = {"status": "finished", "outcome": "succeeded", "ended_at": "2026-11-28T00:00:00Z"}
+    await client.patch(f"/api/v1/runs/{second_id}", json=ended)
+
+    assert temporal.signals == [(waiting.workflow_id, "slot_granted")]  # the freed slot went to the waiting run
+    assert temporal.started == IN_ORDER[:2]  # and not to M1-02
+    assert (await _slot(client, waiting.run_id, ask=True))["holds_slot"] is True  # a retried ask changes nothing
+    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 1 reached"
+
+
+@pytest.mark.parametrize("cap", [2])
+async def test_off_still_grants_a_slot_to_a_run_asking_for_one_but_starts_no_new_task(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    waiting = (await start_next(app.state, POOL)).started[0]
+    assert (await client.post("/api/v1/scheduler/off")).json()["on"] is False
+    await _slot(client, waiting.run_id, ask=False)  # it waits for review: off, nothing takes its slot
+    assert temporal.started == IN_ORDER[:1]
+
+    await _slot(client, waiting.run_id, ask=True)  # changes requested: it asks for a slot again
+
+    async with app.state.sessions() as session:
+        run = await session.get(Run, waiting.run_id)
+        assert run is not None
+        assert (run.holds_slot, run.wants_slot_at) == (True, None)  # granted though the scheduler is off
+    assert temporal.signals == [(waiting.workflow_id, "slot_granted")]
+    result = await start_next(app.state, POOL)
+    assert (result.reason, result.started) == (OFF, [])  # a free slot left, but no new task while off
+    assert temporal.started == IN_ORDER[:1]
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_the_sync_pass_frees_the_slot_of_a_run_that_ended_holding_it(app: FastAPI) -> None:
+    run = (await start_next(app.state, POOL)).started[0]
+    async with app.state.sessions() as session:  # ended without its PATCH: a forced stop, a lost update
+        await session.execute(update(Run).where(Run.id == run.run_id).values(status="finished", outcome="failed"))
+        await session.commit()
+    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 1 reached"
+
+    report = await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+
+    assert report.freed == [run.run_id]
+    assert (await start_next(app.state, POOL)).started  # the freed slot takes the next start

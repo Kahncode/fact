@@ -18,8 +18,8 @@ A project is a set of repos, and a run works on all of them at once in one works
 | Pool token | The long-lived secret a runner presents to join its pool: an API key for the pool, shared by every runner of it, each runner telling itself apart by machine id. Several per pool for rotation; revoking one cuts off every runner using it | pool, hash, created, last used, revoked |
 | Harness account | A credential a harness runs with (a Claude Code subscription token, an API key), an organization resource with its usage windows and budget; steps choose harness, model and arguments in project config and name an account or take the default. Usage limits belong to the account, not the runner. In M5 the one account is the Claude token in the runner's `.env` | name, harness, credential (secret), usage windows, budget |
 | Control plane | The factory itself: API, control worker, Temporal and the databases; it does no compute, runners do | |
-| Slot | Permission for a run to use compute, granted by `start_next` under its runner pool's `max_concurrent_runs` and live capacity (the slots its connected runners advertise); released before every wait | run, granted at |
-| Queue entry | A request for a slot: `start` (a ready task) or `resume` (a run whose wait ended) | kind, task or run, queue priority, enqueued at |
+| Slot | Permission for a run to use compute, granted by `start_next` under its runner pool's `max_concurrent_runs` and live capacity (the slots its connected runners advertise); released before every long wait (a gate, a question, a review, a usage reset; waiting for CI keeps it) | run (`runs.holds_slot`) |
+| Queue entry | A request for a slot, read by a query, never stored as its own row (`10-observability.md`, Run queue): a run whose long wait ended with work to do (`wants_slot`, served first) or a ready task | run and asked at (`runs.wants_slot_at`), or task |
 | Harness | Which coding agent runs an agent step | Claude Code, Codex, OpenCode, Pi; model; allowed tools; chosen per task or per step (see Choosing a harness and model) |
 
 **How multi-repo works**

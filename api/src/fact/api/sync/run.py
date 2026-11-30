@@ -3,8 +3,9 @@ One sync pass: the files sources, the changes and relations phases, the actions,
 
 The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
-adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), and prunes
-the old webhook deliveries (`fact.api.webhooks.deliveries`).
+adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), frees the
+slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes the
+old webhook deliveries (`fact.api.webhooks.deliveries`).
 
 `sync_and_start` is what `python -m fact.api.sync` runs: the pass, then `start_next` for every pool (`start_all`),
 the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
@@ -24,6 +25,7 @@ from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.projects import registry
 from fact.api.scheduler import start_all
+from fact.api.slots import free_ended
 from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
@@ -51,6 +53,7 @@ class SyncReport:
     pull_requests: PullRequests | None = None
     resolved: int = 0  # notifications the sweep resolved
     held_notified: list[str] = field(default_factory=list)  # tasks held without a notification that got one
+    freed: list[str] = field(default_factory=list)  # ended runs whose slot the pass freed
     pruned_deliveries: int = 0  # webhook deliveries older than their retention, deleted
     finished: bool = True  # False: the time box cut it
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
@@ -109,6 +112,8 @@ async def sync_pass(
         await refresh(session)
         await session.commit()
         await _sweep(session, report)
+        report.freed = await free_ended(session)
+        await session.commit()
     return report
 
 

@@ -139,6 +139,7 @@ class AgentSteps(Component):
         try:
             await self.run.human.notify(NotificationKind.USAGE_WAIT, title, key=f"usage_wait:{resume_at:%Y%m%dT%H%M}")
             self.run.raise_if_stopped()  # a stop that cancelled the record above is not delivered again
+            await self.run.slots.release()  # a long wait: the resumed session asks for a slot again
             await workflow.sleep(max(resume_at - workflow.now(), timedelta(0)))
         finally:
             self.run.human.note_waiting(None)
