@@ -2,7 +2,7 @@
 Read a project's schedule files, `.fact/schedules/<name>.yaml` (`fact.core.schedule_config`).
 
 They are read as `project_settings` reads its `.fact/project.yaml`: from its registered checkout, else its home's
-default branch on GitHub through the App.
+default branch on GitHub through the App the caller passes; without one, a project without a checkout has none.
 
 The folder is read whole: one listing, then every file. A file that does not parse is returned with its error, so the
 caller can leave that task as it was rather than drop it; a folder that cannot be read raises `HomeError`.
@@ -15,10 +15,9 @@ from pathlib import Path
 import httpx
 from fact.api.project_home import RAW, HomeError
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
-from fact.core.github import app as github_app
 from fact.core.project_config import FACT_DIR, ConfigError, parse_config
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, ScheduleConfig
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import ProjectRef, project_path
 
 SCHEDULES_FOLDER = f"{FACT_DIR}/{SCHEDULES_DIR}"
 
@@ -67,13 +66,16 @@ async def _home_texts(app: GitHubApp, home: str) -> dict[str, str]:
     return {name: r.text for name, r in zip(names, responses, strict=True)}
 
 
-async def read_schedules(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> list[ScheduleFile]:
-    """Read every schedule file of the project, by name: from its local checkout, else its home's default branch."""
+async def read_schedules(ref: ProjectRef, app: GitHubApp | None) -> list[ScheduleFile]:
+    """Read every schedule file of the project: from its local checkout, else through `app` its home's default branch."""
     path = project_path(ref)
     try:
         if path is not None:
             return _parse(str(path), await asyncio.to_thread(_local_texts, path))
-        return _parse(ref.home, await _home_texts(app or github_app.shared_app(settings), ref.home))
+        if app is None:
+            msg = "no local checkout and no GitHub App to read its home with"
+            raise HomeError(msg)
+        return _parse(ref.home, await _home_texts(app, ref.home))
     except GitHubAppConfigError as exc:
         msg = f"the GitHub App is not configured: {exc}"
         raise HomeError(msg) from exc

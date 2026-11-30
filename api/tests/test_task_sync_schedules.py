@@ -3,13 +3,17 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from fact.api.mirror import store
+from fact.api.project_schedules import read_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.models import MirroredTask, Project, Run
-from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.enums import NotificationKind
+from fact.core.models import MirroredTask, Notification, Project, Run
+from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fastapi import FastAPI
+from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import write_config
 from sqlalchemy import select
 from task_repo import PROJECT, write
@@ -75,7 +79,7 @@ async def test_labels_survive_a_pass(app: FastAPI, checkout: Path) -> None:
 
 
 @pytest.mark.parametrize("change", ["delete", "disable"])
-async def test_a_file_gone_or_disabled_leaves_the_mirror_and_unlinks_its_runs(
+async def test_a_file_gone_or_disabled_leaves_the_mirror_unlinks_its_runs_and_releases_it(
     app: FastAPI, checkout: Path, change: str
 ) -> None:
     path = checkout / ".fact/schedules/a.yaml"
@@ -94,6 +98,7 @@ async def test_a_file_gone_or_disabled_leaves_the_mirror_and_unlinks_its_runs(
                 workflow_type="standard",
             )
         )
+        session.add(Notification(task_key=KEY, kind=NotificationKind.TASK_HELD, title="held", dedupe_key="held"))
         await session.commit()
 
     if change == "delete":
@@ -106,6 +111,9 @@ async def test_a_file_gone_or_disabled_leaves_the_mirror_and_unlinks_its_runs(
         run = await session.get(Run, "r1")
         assert run is not None
         assert (run.task_key, run.task_id) == (KEY, None)
+        held = await session.scalar(select(Notification).where(Notification.dedupe_key == "held"))
+        assert held is not None
+        assert held.resolved_at is not None
 
 
 async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> None:
@@ -117,3 +125,47 @@ async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> No
     row = await _row(app)
     assert row is not None
     assert row.cron == "0 3 * * *"
+
+
+async def test_a_file_whose_name_makes_no_key_is_skipped(app: FastAPI, checkout: Path) -> None:
+    write(checkout, {".fact/schedules/a.yaml": SCHEDULE, ".fact/schedules/my nightly.yaml": SCHEDULE})
+
+    await _row(app)
+
+    async with app.state.sessions() as session:
+        keys = await session.scalars(select(MirroredTask.key).where(MirroredTask.cron.is_not(None)))
+        assert list(keys) == [KEY]
+
+
+class HomeSchedules(MirrorGitHub):
+    """Serves the home's `.fact/schedules/` folder, or 404 for it when `files` is None."""
+
+    files: dict[str, str] | None = None
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        folder = "/repos/acme/remote/contents/.fact/schedules"
+        path = request.url.path
+        self.requests.append((request.method, path, 200))
+        if self.files is None:
+            return httpx.Response(404, json={"message": "Not Found"})
+        if path == folder:
+            return httpx.Response(
+                200, json=[{"name": n, "type": "file"} for n in self.files] + [{"name": "x", "type": "dir"}]
+            )
+        return httpx.Response(200, text=self.files[path.removeprefix(folder + "/")])
+
+
+REMOTE = ProjectRef(name="remote", home="acme/remote")
+
+
+async def test_a_project_without_a_checkout_reads_its_home() -> None:
+    github = HomeSchedules()
+    github.files = {"a.yaml": SCHEDULE, "notes.md": "not a schedule"}
+
+    files = await read_schedules(REMOTE, FakeApp(github))  # type: ignore[arg-type]
+
+    assert [(f.name, f.path, f.config is not None) for f in files] == [("a", ".fact/schedules/a.yaml", True)]
+
+
+async def test_a_home_without_a_schedules_folder_has_none() -> None:
+    assert await read_schedules(REMOTE, FakeApp(HomeSchedules())) == []  # type: ignore[arg-type]
