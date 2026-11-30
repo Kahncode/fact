@@ -79,8 +79,9 @@ function runFirst(shortcuts: readonly Registered[], event: KeyboardEvent): boole
 
 function onKeyDown(event: KeyboardEvent) {
   if (event.defaultPrevented) return;
-  // While a modal dialog (the `?` sheet) is open, its own keys are the only ones.
-  if (event.target instanceof Element && event.target.closest("[aria-modal=true]")) return;
+  // While a modal dialog (the `?` sheet) is open, its own keys are the only ones, even when a click on its text has
+  // left the focus on the page's body.
+  if (document.querySelector("[aria-modal=true]")) return;
   const modifier = event.ctrlKey || event.metaKey || event.altKey;
   // Plain keys are typing in a field; a Ctrl/⌘ combination is never text, so it works there too.
   if (!modifier && isTyping(event.target)) return;

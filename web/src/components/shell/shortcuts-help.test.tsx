@@ -80,3 +80,14 @@ test("the second key alone does nothing, and no key acts while typing in a field
   expect(router.state.location.pathname).toBe("/");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+test("while the sheet is open, the page's keys wait, even with the focus left on the page's body", async () => {
+  const { router } = await renderShortcuts("demo");
+  fireEvent.keyDown(document.body, { key: "?" });
+  await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+
+  fireEvent.keyDown(document.body, { key: "g" });
+  fireEvent.keyDown(document.body, { key: "r" });
+
+  expect(router.state.location.pathname).toBe("/");
+});

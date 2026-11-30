@@ -51,6 +51,7 @@ export function RunningNow({ project }: { project?: string | undefined }) {
           rows={runs.data}
           rowKey={(run) => run.id}
           linked
+          rowKeys="Home"
           minWidth="min-w-[56rem]"
         />
       )}

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -124,6 +124,9 @@ test("a project's Home shows its banners, inbox, numbers, running runs and what 
   const running = await screen.findByRole("table", { name: "Running now" });
   expect(within(running).getAllByRole("row")).toHaveLength(2); // the header and the running run
   expect(running).toHaveTextContent("task:acme-2");
+  // Its rows move with `j`/`k`, as every list does.
+  fireEvent.keyDown(document.body, { key: "j" });
+  expect(running.querySelector("[data-row-link]")).toHaveFocus();
 
   const next = await screen.findByRole("list", { name: "Up next" });
   expect(
