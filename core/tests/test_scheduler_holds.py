@@ -4,12 +4,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fact.core.capacity import RunnerSeen
 from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, run_history_hold
 from fact.core.settings import ClaudeSettings
 from fact.core.tasks.files import FileTaskSource
-from fact.core.usage_gate import GateState, UsageCheck, full_reason, gate_windows
+from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
 
 RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
 FAILED = RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.FAILED, trigger=RunTrigger.SCHEDULER)
@@ -21,7 +22,8 @@ def _task(task_id: str, **extra: object) -> ReadyTask:
 
 
 def _ready(tasks: list[ReadyTask]) -> ReadyTasks:
-    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=2, active=0)]
+    runner = RunnerSeen(machine_id="m", slots=5, free=5, last_seen=RESET)
+    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=2, active=0, runners=[runner])]
     return ReadyTasks(tasks=tasks, projects=[ProjectLoad(project="a", pool="p", active=0)], pools=pools)
 
 
@@ -44,15 +46,6 @@ def test_plan_gives_each_task_its_reason() -> None:
     planned = plan(_ready(tasks))
     assert "task:M0-09" in planned[0].detail
     assert "Run now" in planned[1].detail
-
-
-def test_usage_holds_only_what_the_caps_let_start() -> None:
-    planned = plan(_ready([_task("M1-01"), _task("M1-02"), _task("M1-03")]), usage_full="five_hour 95%")
-    assert [(p.hold, p.detail) for p in planned] == [
-        (Hold.USAGE, "five_hour 95%"),
-        (Hold.USAGE, "five_hour 95%"),
-        (Hold.CAP, "runner pool p max_concurrent_runs 2 reached"),
-    ]
 
 
 @pytest.mark.parametrize(
@@ -109,22 +102,22 @@ def _usage(**utilization: float) -> ClaudeUsage:
     ],
 )
 def test_per_window_reserves(utilization: dict[str, float], full: list[str]) -> None:
-    windows = gate_windows(_usage(**utilization), ClaudeSettings())
+    windows = reserve_windows(_usage(**utilization), ClaudeSettings())
     assert [w.name for w in windows if w.full] == full
 
 
 def test_rejecting_window_is_full_and_reasons_name_it() -> None:
     usage = ClaudeUsage(windows=(UsageWindow(name="five_hour", utilization=0.1, resets_at=RESET, rejected=True),))
-    windows = gate_windows(usage, ClaudeSettings())
+    windows = reserve_windows(usage, ClaudeSettings())
     assert windows[0].full
     assert full_reason(windows) == "five_hour 10% (reserve 10%) resets 2026-11-26 18:00 UTC"
 
 
-def test_usage_check_held_until_next_call() -> None:
-    check = UsageCheck(state=GateState.FULL, next_call_at=RESET)
-    assert check.held(RESET - timedelta(seconds=1))
-    assert not check.held(RESET)
-    assert not UsageCheck(state=GateState.UNAVAILABLE, error="x").held(RESET)
+def test_an_account_inside_its_reserve_is_paused_until_its_reset() -> None:
+    usage = _usage(five_hour=0.95, seven_day=0.2)
+    assert paused_until(usage, ClaudeSettings(), RESET - timedelta(hours=1)) == RESET + RESET_MARGIN
+    assert paused_until(usage, ClaudeSettings(), RESET + RESET_MARGIN) is None  # reset: no longer full
+    assert paused_until(_usage(five_hour=0.5), ClaudeSettings(), RESET - timedelta(hours=1)) is None
 
 
 def _write(root: Path, rel: str, task_id: str, deps: list[str], status: str = "ready") -> None:

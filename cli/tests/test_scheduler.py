@@ -32,21 +32,14 @@ def _task(task_id: str, priority: str = "medium", effective: str = "medium") -> 
     }
 
 
-WINDOW = {
-    "name": "five_hour",
-    "utilization": 0.93,
-    "reserve": 0.1,
-    "resets_at": "2026-11-26T18:00:00Z",
-    "full": True,
-}
 REQUEST = {"run_id": "r1", "project": "fact", "task_key": "gh:Kahncode/fact#7", "asked_at": "2026-11-26T17:00:00Z"}
 PREVIEW = {
     "requests": [{"request": REQUEST, "hold": None, "detail": ""}],
     "tasks": [
         {
             "task": _task("12", "low", "high"),
-            "hold": "usage",
-            "detail": "five_hour 93% (reserve 10%) resets 2026-11-26 18:00 UTC",
+            "hold": "runners",
+            "detail": "every runner of pool docker is paused for its usage limit until 2026-11-26 18:01 UTC",
         },
         {
             "task": _task("13"),
@@ -55,7 +48,6 @@ PREVIEW = {
         },
         {"task": _task("14"), "hold": "dependency", "detail": "waits on gh:Kahncode/fact#12"},
     ],
-    "usage": {"state": "full", "windows": [WINDOW], "reason": "five_hour 93%", "next_call_at": "2026-11-26T18:01:30Z"},
     "pools": [
         {
             "pool": "docker",
@@ -64,7 +56,27 @@ PREVIEW = {
             "active": 4,
             "slots": 2,
             "projects": ["fact", "other"],
-        }
+            "runners": [
+                {
+                    "machine_id": "desk",
+                    "slots": 2,
+                    "free": 0,
+                    "last_seen": "2026-11-26T17:30:00Z",
+                    "paused_until": "2026-11-26T18:01:30Z",
+                }
+            ],
+            "hold": "every runner of pool docker is paused for its usage limit until 2026-11-26 18:01 UTC",
+        },
+        {
+            "pool": "local",
+            "kind": "local",
+            "max_concurrent_runs": 2,
+            "active": 0,
+            "slots": 0,
+            "projects": [],
+            "runners": [],
+            "hold": "no runner of pool local is connected",
+        },
     ],
     "projects": [
         {"project": "fact", "pool": "docker", "active": 1},
@@ -113,11 +125,11 @@ def test_status_previews_what_start_next_would_do(settings: Settings, monkeypatc
     assert result.exit_code == 0, result.output
     out = result.output
     pool_line = next(line for line in out.splitlines() if line.startswith("Pool:"))
+    runner_line = next(line for line in out.splitlines() if "runner desk" in line)
+    assert all(shown in runner_line for shown in ("0 of 2 slots free", "17:30", "paused until 2026-11-26 18:01 UTC"))
+    assert "no new run: no runner of pool local is connected" in out  # why a pool with none takes nothing
     assert all(shown in pool_line for shown in ("docker", "2 slots held of max 3", "4 active", "fact, other"))
     assert out.index("gh:Kahncode/fact#7") < out.index("gh:Kahncode/fact#12")  # a run asking for a slot goes first
-    usage_line = next(line for line in out.splitlines() if "five_hour" in line)
-    assert all(shown in usage_line for shown in ("93%", "10%", "18:00", "FULL"))
-    assert "18:01" in out  # next usage check
     lines = [line for line in out.splitlines() if "gh:Kahncode/fact#" in line and "waits" in line]
     assert ["#12" in lines[0], "#13" in lines[1], "#14" in lines[2]] == [True, True, True]  # start order
     assert "failure_cap" in lines[1]

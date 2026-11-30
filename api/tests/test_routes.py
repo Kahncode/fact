@@ -137,7 +137,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_scheduler_switch.test_prod_has_no_switch_but_run_next",
     ],
     ("/api/v1/scheduler/preview", "GET"): [
-        "test_scheduler.test_preview_order_reasons_and_usage",
+        "test_scheduler.test_preview_order_reasons_and_runners",
         "test_scheduler.test_failure_cap_and_its_reset_by_a_manual_run",
         "test_start_next_issues.test_status_answers_from_the_mirror_without_calling_github",
     ],
@@ -224,6 +224,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_usage.test_newer_report_wins_and_unmentioned_windows_stay",
     ],
     ("/api/v1/usage", "GET"): ["test_usage.test_report_then_list"],
+    ("/api/v1/runner/heartbeat", "PUT"): [
+        "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
+        "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",
+    ],
     ("/api/v1/pools", "GET"): ["test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored"],
     ("/api/v1/pools/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",

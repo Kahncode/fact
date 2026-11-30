@@ -7,11 +7,9 @@ import sys
 import httpx
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
-from fact.api.scheduler import SchedulerRuntime
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start
 from fact.api.temporal import TemporalConnection
-from fact.api.usage_gate import UsageGate
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
@@ -34,15 +32,13 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
     """
     Build what `start_next` needs, as the API's `app.state` holds it.
 
-    The usage gate shares its answer with the API's through the database; what the pass commits reaches the API's
-    `/stream` through `forwarder`.
+    What the pass commits reaches the API's `/stream` through `forwarder`.
     """
     state = State()
     state.settings = settings
     state.sessions = session_factory(engine, session_class(forwarder))
     state.artifacts = open_store(settings, url_signer(settings))
     state.temporal = TemporalConnection(settings)
-    state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude, sessions=state.sessions))
     return state
 
 

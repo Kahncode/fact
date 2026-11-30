@@ -1,0 +1,50 @@
+"""
+A runner pool's live capacity: the free slots its connected runners advertise (`docs/spec/19-cloud.md`).
+
+Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
+each pool it serves its slots and how many are free, with `paused_until` while its harness account is inside its
+usage reserve (it advertises no free slot then). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
+a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
+`capacity_hold` says why a pool takes none.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+from pydantic import BaseModel, ConfigDict
+
+HEARTBEAT_S = 30.0  # how often a runner advertises its slots
+GONE_AFTER = timedelta(minutes=2)  # a runner unseen this long counts as gone
+
+
+class RunnerSeen(BaseModel):
+    """A connected runner of a pool, as its last heartbeat advertised it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    machine_id: str
+    slots: int  # the workspaces of the pool it holds at most
+    free: int  # how many it can take now (0 while paused), less the starts given it since its heartbeat
+    last_seen: datetime
+    paused_until: datetime | None = None  # its harness account is inside its usage reserve until then
+
+
+def free_slots(runners: list[RunnerSeen]) -> int:
+    return sum(max(r.free, 0) for r in runners)
+
+
+def capacity_hold(pool: str, runners: list[RunnerSeen], taken: int = 0) -> str:
+    """Why the pool's connected runners take no new run once `taken` more starts are given; "" when they take one."""
+    if not runners:
+        return f"no runner of pool {pool} is connected"
+    if (free := free_slots(runners)) > taken:
+        return ""
+    if free > 0:
+        return f"the free slots the runners of pool {pool} advertise ({free}) are taken"
+    paused = [r.paused_until for r in runners if r.paused_until is not None]
+    if len(paused) == len(runners):
+        return f"every runner of pool {pool} is paused for its usage limit until {_utc(min(paused))}"
+    return f"the runners of pool {pool} have no free slot"
+
+
+def _utc(at: datetime) -> str:
+    return f"{at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"

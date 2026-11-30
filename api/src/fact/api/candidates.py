@@ -13,6 +13,9 @@ nothing holds, in start order (`fact.core.scheduler.start_order`: effective prio
 stale: `start_next` re-reads each before starting it.
 """
 
+from datetime import UTC, datetime
+
+from fact.api.capacity import connected
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
 from fact.api.pools import Member, loads, members
@@ -111,6 +114,7 @@ async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     """Every project's ready tasks with their holds, each pool's slots held against its cap, the runs asking for one."""
     active, found = await active_by_project(session), await members(settings, session)
     tasks = [t for member in found for t in await pool_tasks(settings, session, member)]
-    pools, projects = loads(settings, found, active, await held_by_project(session))
+    runners = await connected(session, datetime.now(UTC))
+    pools, projects = loads(settings, found, active, await held_by_project(session), runners)
     requests = await slot_requests(session, [m.project for m in found])
     return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)
