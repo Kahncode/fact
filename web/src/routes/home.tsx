@@ -1,36 +1,23 @@
 import { getRouteApi } from "@tanstack/react-router";
 
-import { ProjectHomeView, UserHomeView } from "@/components/home/home";
-import { Inbox } from "@/components/inbox/inbox";
+import { ProjectHomeView } from "@/components/home/home";
+import { UserHome } from "@/components/home/user-home";
 import { Page } from "@/components/page";
 
 const route = getRouteApi("/");
 
-// Home at `/`, across projects (docs/spec/11-ui-and-notifications.md, Home). An item opened from its Needs you list
-// or from a desktop notification that belongs to no project (`?item=<id>`) opens here, in the inbox of every project.
+// The user home at `/` (docs/spec/11-ui-and-notifications.md, Home): its search holds the opened item (`?item=`) and
+// the project the inbox is filtered to (`?project=`).
 export function HomePage() {
-  const { item } = route.useSearch();
+  const search = route.useSearch();
   const navigate = route.useNavigate();
   return (
-    <Page title="Home">
-      {item === undefined ? (
-        <UserHomeView />
-      ) : (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl">Inbox</h2>
-          <Inbox
-            selected={item}
-            onSelect={(id) => {
-              void navigate({
-                search: id === undefined ? {} : { item: id },
-                replace: true,
-                resetScroll: false,
-              });
-            }}
-          />
-        </section>
-      )}
-    </Page>
+    <UserHome
+      search={search}
+      onSearch={(next) => {
+        void navigate({ search: next, replace: true, resetScroll: false });
+      }}
+    />
   );
 }
 

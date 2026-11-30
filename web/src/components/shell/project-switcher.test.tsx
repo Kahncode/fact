@@ -1,0 +1,67 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { act, render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { ProjectSwitcher } from "@/components/shell/project-switcher";
+import { openProjectSwitcher } from "@/lib/shortcuts";
+import { tabRoute } from "@/lib/switch-tab";
+import { http, server } from "@/test/server";
+
+function project(id: number, name: string): Schemas["ProjectOut"] {
+  return { id, name, home_repo: `example/${name}`, repositories: [], paused: false };
+}
+
+test.each([
+  ["/acme/tasks/gh%3Aacme%2Fapp%2312", "acme", "/$project/tasks"],
+  ["/acme/runs", "acme", "/$project/runs"],
+  ["/acme", "acme", "/$project"],
+  ["/acme/onboarding", "acme", "/$project"], // not a tab: the project's home
+  ["/projects", undefined, "/$project"],
+])("switching from %s keeps its tab", (pathname, current, expected) => {
+  expect(tabRoute(pathname, current)).toBe(expected);
+});
+
+test("the switcher opens on g p and lists Home, each project on the same tab, and All projects", async () => {
+  server.use(
+    http.get("/api/v1/projects", ({ response }) =>
+      response(200).json([project(1, "acme"), project(2, "shop")]),
+    ),
+    http.get("/api/v1/notifications", ({ response }) => response(200).json([])),
+    http.get("/api/v1/project-activity", ({ response }) => response(200).json([])),
+  );
+  const root = createRootRoute({ component: () => <ProjectSwitcher current="acme" /> });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ["/acme/runs/r1"] }),
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("button", { name: /acme/ });
+
+  act(() => {
+    openProjectSwitcher();
+  });
+
+  const menu = await screen.findByRole("menu", { name: "Switch project" });
+  expect(within(menu).getByRole("menuitem", { name: /^Home/ })).toHaveAttribute("href", "/");
+  expect(await within(menu).findByRole("menuitem", { name: /^shop/ })).toHaveAttribute(
+    "href",
+    "/shop/runs",
+  );
+  expect(within(menu).getByRole("menuitem", { name: "All projects →" })).toHaveAttribute(
+    "href",
+    "/projects",
+  );
+  expect(within(menu).queryByText(/New project/)).toBeNull();
+});
