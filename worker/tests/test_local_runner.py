@@ -10,6 +10,7 @@ import pytest
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import ExecExit, ExecLine, LocalRunner, RunnerError
+from fact.worker.runners.process import resolve
 
 FULL_NAME = "acme/widget"
 TIMEOUT_SLACK = 30
@@ -258,3 +259,29 @@ async def test_a_workspace_left_behind_keeps_its_unpushed_commits(runner: LocalR
     assert _git("rev-parse", "HEAD", cwd=clone) == head
     for handle in (left, other):
         await runner.teardown(handle)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="CreateProcess adds only .exe to a bare name on Windows")
+async def test_runs_a_cmd_shim_found_on_the_commands_path(runner: LocalRunner, tmp_path: Path) -> None:
+    bin_dir = tmp_path / "shims"
+    bin_dir.mkdir()
+    (bin_dir / "fact-shim.cmd").write_text("@echo shim %1\r\n", encoding="utf-8")
+    handle = await runner.prepare(_spec())
+
+    lines, done = await _collect(runner.exec(handle, ["fact-shim", "ran"], env={"PATH": str(bin_dir)}))
+
+    assert lines == ["shim ran"]  # bin_dir is on the step's PATH only, not the worker's
+    assert done.exit_code == 0
+    await runner.teardown(handle)
+
+
+def test_a_bare_name_is_looked_up_on_the_commands_path_only(tmp_path: Path) -> None:
+    tool = tmp_path / ("fact-tool.cmd" if sys.platform == "win32" else "fact-tool")
+    tool.write_text("", encoding="utf-8")
+    tool.chmod(0o755)
+
+    assert Path(resolve("fact-tool", {"PATH": str(tmp_path)})) == tool
+    assert (
+        resolve("fact-tool", {"PATH": str(tmp_path / "empty")}) == "fact-tool"
+    )  # found nowhere: the OS error names it
+    assert resolve("./fact-tool", {"PATH": str(tmp_path)}) == "./fact-tool"

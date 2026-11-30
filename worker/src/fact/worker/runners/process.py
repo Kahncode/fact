@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -58,6 +59,24 @@ async def kill_tree(proc: asyncio.subprocess.Process) -> None:
         proc.kill()
 
 
+def resolve(argv0: str, env: Mapping[str, str]) -> str:
+    """
+    Return `argv0` found on the `PATH` of `env`, or unchanged when it holds a directory part or nothing matches.
+
+    Windows `CreateProcess` adds only `.exe` to a bare name, so a `.cmd` or `.bat` shim (`pnpm`, `npm`) is found
+    only by this lookup, which tries every `PATHEXT` extension. A name found nowhere is passed on as it is, so the
+    OS error says what is missing.
+    """
+    if Path(argv0).name != argv0:
+        return argv0
+    path = next((v for k, v in env.items() if k.upper() == "PATH"), None) if _IS_WINDOWS else env.get("PATH")
+    if path is None:
+        return argv0
+    found = shutil.which(argv0, path=path)
+    # on Windows `which` also looks in the worker's own folder first, which is not the command's
+    return found if found is not None and Path(found).is_absolute() else argv0
+
+
 async def spawn(
     argv: Sequence[str],
     cwd: Path,
@@ -69,6 +88,8 @@ async def spawn(
     """
     Start `argv` in its own process group so the tree can be killed.
 
+    A bare `argv[0]` is looked up on the `PATH` of `env` (see `resolve`).
+
     By default stdin is closed and stderr is merged into stdout; `pipe_stdin` and `merge_stderr=False` give separate
     pipes instead.
     """
@@ -76,7 +97,8 @@ async def spawn(
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if _IS_WINDOWS else {"start_new_session": True}
     )
     return await asyncio.create_subprocess_exec(
-        *argv,
+        resolve(argv[0], env),
+        *argv[1:],
         cwd=cwd,
         env=dict(env),
         stdin=asyncio.subprocess.PIPE if pipe_stdin else subprocess.DEVNULL,
