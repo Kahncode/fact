@@ -14,4 +14,4 @@ class WebhookDelivery(Base):
 
     id: Mapped[str] = mapped_column(String(100), primary_key=True)  # `X-GitHub-Delivery`
     event: Mapped[str] = mapped_column(String(100))  # `X-GitHub-Event`
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # pruned by age

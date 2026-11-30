@@ -65,6 +65,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_github_webhook.test_labelling_an_issue_ready_mirrors_it_and_starts_it_without_a_sync_pass",
         "test_github_webhook.test_a_sub_issues_delivery_updates_both_issues_relations",
         "test_github_webhook.test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr",
+        "test_github_webhook.test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled",
     ],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [

@@ -74,6 +74,7 @@ async def run(max_seconds: float | None) -> int:
         held=report.held,
         resolved=report.resolved,
         held_notified=report.held_notified,
+        pruned_deliveries=report.pruned_deliveries,
         started=report.started,
     )
     return 0

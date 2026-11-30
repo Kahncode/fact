@@ -139,12 +139,14 @@ class PullRequestSteps(Component):
                 done_before=done,
                 timeout_s=CI_TIMEOUT.total_seconds(),
             )
+            targets = [wake_target(pr.repo, pr.number)]
+            mark = run.wakes.mark(targets)  # before the poll, so a wake during it cuts the sleep short
             polled = await run.activity(WAIT_FOR_CI, spec, CIPoll)
             if polled.result is not None:
                 run.human.note_outcome(stage_id, attempt, polled.result.outcome)
                 return polled.result
             done = polled.done
-            await run.wakes.sleep([wake_target(pr.repo, pr.number)], interval)
+            await run.wakes.sleep(targets, interval, since=mark)
         raise AssertionError  # unreachable: `itertools.count` never ends
 
     async def merge_change_set(self, prs: Sequence[PRRef], method: MergeMethod = "squash") -> MergeResult:

@@ -1,4 +1,4 @@
-"""A small workflow on `Workflow` that waits for review on one PR, to test webhook wakes (`fact.sdk.wakes`)."""
+"""Small workflows on `Workflow` that wait for review or CI on one PR, to test webhook wakes (`fact.sdk.wakes`)."""
 
 from fact.sdk import Workflow, workflow
 from temporalio import workflow as temporal_workflow
@@ -15,3 +15,11 @@ class WaitsForReview(Workflow):
 
     async def steps(self) -> None:
         await self.fact_run.reviews.wait_for_review([PR])
+
+
+@workflow("waits_for_ci")
+class WaitsForCI(Workflow):
+    """Waits for CI on `PR`, once."""
+
+    async def steps(self) -> None:
+        await self.fact_run.pull_requests.wait_for_ci(PR)

@@ -1,5 +1,6 @@
 """Hand a stored delivery to what it is about: the task mirror for an issue event, the waiting runs for the others."""
 
+from fact.api.webhooks.deliveries import forget_delivery
 from fact.api.webhooks.issues import on_issue_event
 from fact.api.webhooks.payloads import ISSUE_EVENTS, WAKE_EVENTS, Payload
 from fact.api.webhooks.wake import wake_runs
@@ -9,12 +10,20 @@ from starlette.datastructures import State
 log = get_logger(__name__)
 
 
-async def handle(state: State, event: str, payload: Payload) -> None:
-    """Act on one delivery after the response; a failure is logged, and the sync or the runs' polls recover it."""
+async def handle(state: State, delivery: str, event: str, payload: Payload) -> None:
+    """
+    Act on one delivery after the response; a failure is logged, and the sync or the runs' polls recover it.
+
+    A failed delivery's id is forgotten, so a redelivery from GitHub's settings is handled again.
+    """
     try:
         if event in ISSUE_EVENTS:
             await on_issue_event(state, event, payload)
         if event in WAKE_EVENTS:
             await wake_runs(state, event, payload)
     except Exception:
-        log.exception("webhook_failed", github_event=event)
+        log.exception("webhook_failed", delivery=delivery, github_event=event)
+        try:
+            await forget_delivery(state, delivery)
+        except Exception:
+            log.exception("webhook_forget_failed", delivery=delivery)

@@ -89,5 +89,7 @@ Webhooks); GitHub stays the state, and the task sync and the runs' polls stay as
 | `FACT_GITHUB_WEBHOOK_SECRET` | the App's webhook secret (the API only); a delivery whose signature does not match is refused (401) |
 
 While `FACT_GITHUB_WEBHOOKS` is off (local dev), the route refuses every delivery and runs poll as before. GitHub does
-not redeliver a failed delivery by itself: **Advanced > Recent Deliveries** in the App's settings redelivers one, and a
-repeated delivery id does nothing.
+not redeliver a failed delivery by itself: **Advanced > Recent Deliveries** in the App's settings redelivers one with
+the same delivery id. A delivery the API never received, or one whose handling failed (GitHub or Temporal was down:
+the API forgets its id, `webhook_failed` in its log), is handled again; one already handled does nothing. The task sync
+prunes the delivery ids older than 30 days.

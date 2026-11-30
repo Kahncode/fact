@@ -41,9 +41,14 @@ class Wakes(Component):
         """Return how many wakes `targets` got so far: a wait compares against it."""
         return sum(self._counts.get(t, 0) for t in targets)
 
-    async def sleep(self, targets: list[str], duration: timedelta) -> bool:
-        """Sleep `duration` on a workflow timer, cut short by a wake on one of `targets`; return whether woken."""
-        mark = self.mark(targets)
+    async def sleep(self, targets: list[str], duration: timedelta, since: int | None = None) -> bool:
+        """
+        Sleep `duration` on a workflow timer, cut short by a wake on one of `targets`; return whether woken.
+
+        `since` is a `mark` taken before the poll this sleep follows, so a wake that came during the poll counts and
+        the sleep returns at once; without it, only wakes from now on count.
+        """
+        mark = self.mark(targets) if since is None else since
         try:
             await workflow.wait_condition(lambda: self.mark(targets) != mark, timeout=duration)
         except TimeoutError:

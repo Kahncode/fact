@@ -47,14 +47,22 @@ class GitHubReviews:
         return [ReviewEvent(pr=spec.prs[0], kind="approved", review_id=9, reviewer="octo", commit_id=PR.head_sha)]
 
 
+BACKOFF_SEEN_WITHIN_S = 5  # real seconds for the first poll to fail and its retry to be pending
+
+
 async def _in_backoff(handle: WorkflowHandle, github: GitHubReviews) -> None:
-    """Wait (in real time: the server skips none outside `result()`) until the first poll failed and waits to retry."""
-    while True:
-        pending = (await handle.describe()).raw_description.pending_activities
-        if any(p.attempt > 1 for p in pending):
-            assert len(github.polls) == 1  # its second attempt waits for the retry timer
-            return
-        await asyncio.sleep(0.05)
+    """
+    Wait (in real time: the server skips none outside `result()`) until the first poll failed and waits to retry.
+
+    Only the describe shows the retry backoff, so it polls; a few seconds bound it so a hang fails here, not at 60 s.
+    """
+    async with asyncio.timeout(BACKOFF_SEEN_WITHIN_S):
+        while True:
+            pending = (await handle.describe()).raw_description.pending_activities
+            if any(p.attempt > 1 for p in pending):
+                assert len(github.polls) == 1  # its second attempt waits for the retry timer
+                return
+            await asyncio.sleep(0.05)
 
 
 async def _review(*, signal: bool) -> tuple[GitHubReviews, FakeActivities]:

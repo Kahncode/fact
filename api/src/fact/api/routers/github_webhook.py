@@ -3,7 +3,8 @@
 
 The `webhook` class: a delivery whose HMAC signature does not match its body is refused (401, `fact.api.auth.webhook`).
 A signed one is stored by its `X-GitHub-Delivery` id first, so a repeated delivery does nothing; then it is answered at
-once (202, GitHub waits 10 s at most) and handled after the response (`fact.api.webhooks.handle`).
+once (202, GitHub waits 10 s at most) and handled after the response (`fact.api.webhooks.handle`). A delivery whose
+handling failed is forgotten, so its redelivery is handled (`fact.api.webhooks.deliveries`).
 """
 
 import json
@@ -55,5 +56,5 @@ async def github_webhook(
         log.info("webhook_duplicate", delivery=x_github_delivery, github_event=x_github_event)
         return WebhookAck(delivery=x_github_delivery, event=x_github_event, duplicate=True)
     log.info("webhook_received", delivery=x_github_delivery, github_event=x_github_event, action=payload.get("action"))
-    background.add_task(handle, request.app.state, x_github_event, payload)
+    background.add_task(handle, request.app.state, x_github_delivery, x_github_event, payload)
     return WebhookAck(delivery=x_github_delivery, event=x_github_event, duplicate=False)
