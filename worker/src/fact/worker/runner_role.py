@@ -7,7 +7,8 @@ joins its build id: for each, every workspace activity on its machine's queue `r
 `prepare_workspace` on the pool's `runner-<pool>` (`version_workers.py`). A run's later workspace activities name the
 machine's queue in their handle, so they stick to the machine that prepared its workspace until teardown. It holds at
 most `--slots` workspaces of a pool at once (default: the pool's `max_concurrent_runs`), polls the pool's queue only
-while one is free, and frees it at teardown (`slots.py`). Like the control worker it loads each project's new `.fact/`
+while one is free, and frees it at teardown (`slots.py`). It advertises its free slots to the API every 30 s, none
+while its harness account is inside its usage reserve, and reports the account's usage windows (`capacity.py`). Like the control worker it loads each project's new `.fact/`
 versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
 it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
 runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit naming it.
@@ -17,12 +18,13 @@ import asyncio
 import re
 import socket
 from contextlib import AsyncExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
 from fact.core.settings import Settings, get_settings
+from fact.worker.capacity import Account, Advertiser, usage_reader
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.generation import serve, still_newest
@@ -93,6 +95,11 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     local = LocalRunner(settings, github=github)
     machine_ = machine(settings, client, options, generation)
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+        account = Account(settings.claude, usage_reader(settings))
+        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, account)
+        machine_ = replace(machine_, on_usage=advertiser.after_step)
+        advertising = asyncio.get_running_loop().create_task(advertiser.run())
+        stack.push_async_callback(stop_task, advertising)
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)

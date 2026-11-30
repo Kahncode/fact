@@ -3,7 +3,8 @@ ORM models: runs and their records, notifications, usage, the scheduler switch a
 
 Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes and pool tokens are in
-`fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`.
+`fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats in
+`fact.core.runner_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -16,6 +17,7 @@ from typing import Any
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
+from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
     JSON,
@@ -296,10 +298,10 @@ class SchedulerSwitch(Base):
 
 class UsageGateAnswer(Base):
     """
-    The usage gate's last answer (`fact.api.usage_gate`), shared by the API and the task sync process; one row (`id` 1).
+    Retired: the API's usage gate kept its last answer here (table `usage_gate`).
 
-    `answer` is the `UsageCheck` as JSON (its `next_call_at` holds every start until then); `stalls` counts the calls
-    that found a window still full past its reset, for the backoff.
+    Nothing reads or writes it since runners advertise their capacity (`fact.core.capacity`); the table stays until a
+    breaking migration drops it.
     """
 
     __tablename__ = "usage_gate"

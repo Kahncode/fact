@@ -619,6 +619,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Runner Heartbeat
+         * @description Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.
+         */
+        put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -1313,30 +1333,6 @@ export interface components {
          * @enum {string}
          */
         GateDecision: "approve" | "reject";
-        /**
-         * GateState
-         * @enum {string}
-         */
-        GateState: "ok" | "full" | "unavailable" | "off";
-        /** GateWindow */
-        GateWindow: {
-            /**
-             * Full
-             * @default false
-             */
-            full: boolean;
-            /** Name */
-            name: string;
-            /** Reserve */
-            reserve: number;
-            /**
-             * Resets At
-             * Format: date-time
-             */
-            resets_at: string;
-            /** Utilization */
-            utilization: number;
-        };
         /** GenerationOut */
         GenerationOut: {
             /** Current */
@@ -1385,7 +1381,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "usage" | "incompatible";
+        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "incompatible";
         /**
          * HomeCheck
          * @description Whether the home can be registered: `ok` when the App reaches it and its `.fact/project.yaml` parses.
@@ -1744,6 +1740,11 @@ export interface components {
         PoolLoad: {
             /** Active */
             active: number;
+            /**
+             * Hold
+             * @default
+             */
+            hold: string;
             /** Kind */
             kind: string;
             /** Max Concurrent Runs */
@@ -1752,10 +1753,21 @@ export interface components {
             pool: string;
             /** Projects */
             projects?: string[];
+            /** Runners */
+            runners?: components["schemas"]["RunnerSeen"][];
             /**
              * Slots
              * @default 0
              */
+            slots: number;
+        };
+        /** PoolSlots */
+        PoolSlots: {
+            /** Free */
+            free: number;
+            /** Pool */
+            pool: string;
+            /** Slots */
             slots: number;
         };
         /** PoolTokenCreate */
@@ -2345,14 +2357,54 @@ export interface components {
             /** Worker Version */
             worker_version?: string | null;
         };
+        /** RunnerHeartbeatIn */
+        RunnerHeartbeatIn: {
+            /** Machine Id */
+            machine_id: string;
+            /** Paused Until */
+            paused_until?: string | null;
+            /** Pools */
+            pools: components["schemas"]["PoolSlots"][];
+        };
+        /** RunnerHeartbeatOut */
+        RunnerHeartbeatOut: {
+            /** Woke */
+            woke?: string[];
+        };
         /** RunnerPoolOut */
         RunnerPoolOut: {
+            /**
+             * Hold
+             * @default
+             */
+            hold: string;
             /** Kind */
             kind: string | null;
             /** Name */
             name: string;
+            /** Runners */
+            runners?: components["schemas"]["RunnerSeen"][];
             /** Tokens */
             tokens: components["schemas"]["PoolTokenOut"][];
+        };
+        /**
+         * RunnerSeen
+         * @description A connected runner of a pool, as its last heartbeat advertised it.
+         */
+        RunnerSeen: {
+            /** Free */
+            free: number;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /** Machine Id */
+            machine_id: string;
+            /** Paused Until */
+            paused_until?: string | null;
+            /** Slots */
+            slots: number;
         };
         /**
          * RunsHeld
@@ -2366,11 +2418,9 @@ export interface components {
             detail: string;
             /**
              * Reason
-             * @enum {string}
+             * @constant
              */
-            reason: "paused" | "usage";
-            /** Until */
-            until?: string | null;
+            reason: "paused";
         };
         /** SchedulerPreview */
         SchedulerPreview: {
@@ -2382,7 +2432,6 @@ export interface components {
             requests?: components["schemas"]["PlannedRequest"][];
             /** Tasks */
             tasks?: components["schemas"]["PlannedTask"][];
-            usage?: components["schemas"]["UsageCheck"] | null;
         };
         /** SchedulerState */
         SchedulerState: {
@@ -2845,26 +2894,6 @@ export interface components {
             search_url: string | null;
             /** Tasks Url */
             tasks_url: string | null;
-        };
-        /** UsageCheck */
-        UsageCheck: {
-            /** Checked At */
-            checked_at?: string | null;
-            /**
-             * Error
-             * @default
-             */
-            error: string;
-            /** Next Call At */
-            next_call_at?: string | null;
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
-            state: components["schemas"]["GateState"];
-            /** Windows */
-            windows?: components["schemas"]["GateWindow"][];
         };
         /** UsageReport */
         UsageReport: {
@@ -4148,6 +4177,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowInsights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_heartbeat_api_v1_runner_heartbeat_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerHeartbeatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerHeartbeatOut"];
                 };
             };
             /** @description Validation Error */

@@ -118,14 +118,14 @@ function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] 
 const OPTIMISTIC_NOTE =
   "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
-/** Why nothing in Next up starts now, when something project-wide holds it: its project paused, or the usage limit. */
+/** Why nothing in Next up starts now, when something project-wide holds it: its project paused, or no runner free. */
 function whyNothingStarts(all: readonly Task[]): string | undefined {
   if (all.some((task) => task.hold === "paused")) {
     return "The project is paused: nothing starts until it resumes.";
   }
-  const usage = all.find((task) => task.queue === "next" && task.hold === "usage");
-  if (usage) {
-    return `Nothing starts until the Claude usage limit allows${usage.hold_detail ? `: ${usage.hold_detail}` : "."}`;
+  const runners = all.find((task) => task.queue === "next" && task.hold === "runners");
+  if (runners) {
+    return `Nothing starts until a runner has a free slot${runners.hold_detail ? `: ${runners.hold_detail}` : "."}`;
   }
   return undefined;
 }

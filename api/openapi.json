@@ -281,50 +281,6 @@
         "title": "GateDecision",
         "type": "string"
       },
-      "GateState": {
-        "enum": [
-          "ok",
-          "full",
-          "unavailable",
-          "off"
-        ],
-        "title": "GateState",
-        "type": "string"
-      },
-      "GateWindow": {
-        "properties": {
-          "full": {
-            "default": false,
-            "title": "Full",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "reserve": {
-            "title": "Reserve",
-            "type": "number"
-          },
-          "resets_at": {
-            "format": "date-time",
-            "title": "Resets At",
-            "type": "string"
-          },
-          "utilization": {
-            "title": "Utilization",
-            "type": "number"
-          }
-        },
-        "required": [
-          "name",
-          "utilization",
-          "reserve",
-          "resets_at"
-        ],
-        "title": "GateWindow",
-        "type": "object"
-      },
       "GenerationOut": {
         "properties": {
           "current": {
@@ -460,7 +416,7 @@
           "parent",
           "failure_cap",
           "cap",
-          "usage",
+          "runners",
           "incompatible"
         ],
         "title": "Hold",
@@ -1494,6 +1450,11 @@
             "title": "Active",
             "type": "integer"
           },
+          "hold": {
+            "default": "",
+            "title": "Hold",
+            "type": "string"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -1513,6 +1474,13 @@
             "title": "Projects",
             "type": "array"
           },
+          "runners": {
+            "items": {
+              "$ref": "#/components/schemas/RunnerSeen"
+            },
+            "title": "Runners",
+            "type": "array"
+          },
           "slots": {
             "default": 0,
             "title": "Slots",
@@ -1526,6 +1494,35 @@
           "active"
         ],
         "title": "PoolLoad",
+        "type": "object"
+      },
+      "PoolSlots": {
+        "properties": {
+          "free": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Free",
+            "type": "integer"
+          },
+          "pool": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Pool",
+            "type": "string"
+          },
+          "slots": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Slots",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pool",
+          "slots",
+          "free"
+        ],
+        "title": "PoolSlots",
         "type": "object"
       },
       "PoolTokenCreate": {
@@ -3353,8 +3350,62 @@
         "title": "RunUpdate",
         "type": "object"
       },
+      "RunnerHeartbeatIn": {
+        "properties": {
+          "machine_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolSlots"
+            },
+            "maxItems": 50,
+            "title": "Pools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "machine_id",
+          "pools"
+        ],
+        "title": "RunnerHeartbeatIn",
+        "type": "object"
+      },
+      "RunnerHeartbeatOut": {
+        "properties": {
+          "woke": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Woke",
+            "type": "array"
+          }
+        },
+        "title": "RunnerHeartbeatOut",
+        "type": "object"
+      },
       "RunnerPoolOut": {
         "properties": {
+          "hold": {
+            "default": "",
+            "title": "Hold",
+            "type": "string"
+          },
           "kind": {
             "anyOf": [
               {
@@ -3369,6 +3420,13 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "runners": {
+            "items": {
+              "$ref": "#/components/schemas/RunnerSeen"
+            },
+            "title": "Runners",
+            "type": "array"
           },
           "tokens": {
             "items": {
@@ -3386,23 +3444,23 @@
         "title": "RunnerPoolOut",
         "type": "object"
       },
-      "RunsHeld": {
-        "description": "Why the scheduler starts no new run of a project now (the Home banners); runs already going continue.",
+      "RunnerSeen": {
+        "description": "A connected runner of a pool, as its last heartbeat advertised it.",
         "properties": {
-          "detail": {
-            "default": "",
-            "title": "Detail",
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
             "type": "string"
           },
-          "reason": {
-            "enum": [
-              "paused",
-              "usage"
-            ],
-            "title": "Reason",
+          "machine_id": {
+            "title": "Machine Id",
             "type": "string"
           },
-          "until": {
+          "paused_until": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -3412,7 +3470,34 @@
                 "type": "null"
               }
             ],
-            "title": "Until"
+            "title": "Paused Until"
+          },
+          "slots": {
+            "title": "Slots",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "machine_id",
+          "slots",
+          "free",
+          "last_seen"
+        ],
+        "title": "RunnerSeen",
+        "type": "object"
+      },
+      "RunsHeld": {
+        "description": "Why the scheduler starts no new run of a project now (the Home banners); runs already going continue.",
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "reason": {
+            "const": "paused",
+            "title": "Reason",
+            "type": "string"
           }
         },
         "required": [
@@ -3450,16 +3535,6 @@
             },
             "title": "Tasks",
             "type": "array"
-          },
-          "usage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UsageCheck"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "title": "SchedulerPreview",
@@ -4923,59 +4998,6 @@
           "search_url"
         ],
         "title": "TrackerLinks",
-        "type": "object"
-      },
-      "UsageCheck": {
-        "properties": {
-          "checked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Checked At"
-          },
-          "error": {
-            "default": "",
-            "title": "Error",
-            "type": "string"
-          },
-          "next_call_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Call At"
-          },
-          "reason": {
-            "default": "",
-            "title": "Reason",
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/GateState"
-          },
-          "windows": {
-            "items": {
-              "$ref": "#/components/schemas/GateWindow"
-            },
-            "title": "Windows",
-            "type": "array"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "UsageCheck",
         "type": "object"
       },
       "UsageReport": {
@@ -7273,6 +7295,45 @@
           }
         },
         "summary": "Get Workflow Insights"
+      }
+    },
+    "/api/v1/runner/heartbeat": {
+      "put": {
+        "description": "Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.",
+        "operationId": "runner_heartbeat_api_v1_runner_heartbeat_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerHeartbeatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerHeartbeatOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Heartbeat"
       }
     },
     "/api/v1/runs": {

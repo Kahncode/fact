@@ -16,10 +16,13 @@ and its active runs count against every pool's cap until it is read (they may be
 import asyncio
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
+from fact.api.capacity import connected
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import paused_projects, registered
 from fact.api.run_counts import active_by_project, held_by_project
+from fact.core.capacity import RunnerSeen, capacity_hold
 from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL
@@ -102,9 +105,13 @@ def counted(found: list[Member], pool: str) -> list[Member]:
 
 
 def loads(
-    settings: Settings, found: list[Member], active: dict[str, int], held: dict[str, int]
+    settings: Settings,
+    found: list[Member],
+    active: dict[str, int],
+    held: dict[str, int],
+    runners: dict[str, list[RunnerSeen]],
 ) -> tuple[list[PoolLoad], list[ProjectLoad]]:
-    """Return each pool's cap, active runs and slots held, and each project's active runs, for the preview and Settings."""
+    """Return each pool's cap, active runs, slots held and connected runners, and each project's active runs."""
     projects = [ProjectLoad(project=m.project, pool=m.pool, active=active.get(m.project, 0)) for m in found]
     pools = []
     for pool in settings.pools:
@@ -117,6 +124,8 @@ def loads(
                 active=sum(active.get(m.project, 0) for m in counted(found, pool.name)),
                 slots=sum(held.get(m.project, 0) for m in counted(found, pool.name)),
                 projects=names,
+                runners=runners.get(pool.name, []),
+                hold=capacity_hold(pool.name, runners.get(pool.name, [])),
             )
         )
     return pools, projects
@@ -132,4 +141,5 @@ async def project_pool_load(settings: Settings, session: AsyncSession, pool: str
     """Return the load of the pool a project names, for its Settings page; None when the factory defines none."""
     found = await members(settings, session)
     active, held = await active_by_project(session), await held_by_project(session)
-    return next((p for p in loads(settings, found, active, held)[0] if p.pool == pool), None)
+    runners = await connected(session, datetime.now(UTC))
+    return next((p for p in loads(settings, found, active, held, runners)[0] if p.pool == pool), None)

@@ -10,7 +10,7 @@ export const HOLD_LABELS: Record<Schemas["Hold"], string> = {
   parent: "Parent not ready",
   failure_cap: "Failed too often",
   cap: "Runner pool full",
-  usage: "Usage limit",
+  runners: "No runner free",
   incompatible: "Incompatible fact version",
 };
 
@@ -21,7 +21,7 @@ export const HOLD_ORDER: readonly Schemas["Hold"][] = [
   "dependency",
   "parent",
   "paused",
-  "usage",
+  "runners",
   "cap",
   "incompatible",
 ];

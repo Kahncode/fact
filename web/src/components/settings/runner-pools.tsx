@@ -5,11 +5,14 @@ import { api, type Schemas } from "@/api/client";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { detailOf } from "@/lib/api-errors";
+import { apiDate, formatExact, formatUntil } from "@/lib/format";
 
 // The factory Settings page's Runners section (docs/spec/19-cloud.md, How a runner connects): each runner pool with
-// its pool tokens. A new token is shown once, with the `fact runner` command that joins the pool with it; revoking
-// one refuses every runner using it.
+// its connected runners (machine id, slots, last seen, paused until) or why it takes no new run, and its pool tokens.
+// A new token is shown once, with the `fact runner` command that joins the pool with it; revoking one refuses every
+// runner using it.
 
 const poolsQuery = queryOptions({
   queryKey: ["pools"],
@@ -153,6 +156,47 @@ function TokenRow({ token }: { token: Schemas["PoolTokenOut"] }) {
   );
 }
 
+function PausedUntil({ value }: { value: string }) {
+  const date = apiDate(value);
+  return (
+    <>
+      {" · paused for its usage limit until "}
+      <Tooltip content={formatExact(date)}>
+        <time dateTime={date.toISOString()} className="font-medium">
+          {formatUntil(date)}
+        </time>
+      </Tooltip>
+    </>
+  );
+}
+
+function Runners({ pool }: { pool: Schemas["RunnerPoolOut"] }) {
+  const runners = pool.runners ?? [];
+  return (
+    <div className="flex flex-col gap-1">
+      {runners.length > 0 && (
+        <ul aria-label={`Runners of ${pool.name}`} className="flex flex-col gap-1 text-sm">
+          {runners.map((runner) => (
+            <li key={runner.machine_id}>
+              <span className="font-mono font-medium">{runner.machine_id}</span>
+              <span className="text-muted-foreground">
+                {` · ${String(runner.free)} of ${String(runner.slots)} slots free · seen `}
+                <RelativeTime value={runner.last_seen} />
+                {runner.paused_until && <PausedUntil value={runner.paused_until} />}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pool.hold && (
+        <p role="status" className="text-sm text-status-waiting">
+          No new run starts: {pool.hold}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PoolCard({ pool }: { pool: Schemas["RunnerPoolOut"] }) {
   const id = useId();
   return (
@@ -166,6 +210,7 @@ function PoolCard({ pool }: { pool: Schemas["RunnerPoolOut"] }) {
           {pool.kind ?? "no longer in the factory settings"}
         </span>
       </h3>
+      {pool.kind !== null && <Runners pool={pool} />}
       {pool.tokens.length === 0 ? (
         <p className="text-sm text-muted-foreground">No tokens: no runner can join it yet.</p>
       ) : (

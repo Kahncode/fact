@@ -1,24 +1,21 @@
 """What the scheduler may start: the mirror's ready tasks filtered by runs, the preview and the active runs."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.api.usage_gate import ROW_ID
 from fact.core import generations
 from fact.core.generations import Generation
-from fact.core.models import UsageGateAnswer
 from fact.core.scheduler import ReadyTasks
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
-from fact.core.usage_gate import GateState, GateWindow, UsageCheck
 from fact.core.version import VERSION
 from fastapi import FastAPI, status
 from httpx import AsyncClient
-from scheduler_env import add_run, write_config
+from scheduler_env import add_run, connect_runner, write_config
 from task_repo import PROJECT, PROJECT_YAML, write
 
 PREVIEW = "/api/v1/scheduler/preview"
@@ -99,8 +96,9 @@ async def test_a_paused_project_keeps_its_tasks_failure_cap_for_display(app: Fas
     assert (m2_01.hold, m2_01.task_hold) == ("paused", "failure_cap")  # the scheduler reads `hold`
 
 
-async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient) -> None:
+async def test_preview_order_reasons_and_runners(app: FastAPI, client: AsyncClient) -> None:
     await add_run(client, 1, "task:M2-02", trigger="scheduler", **FAILED)
+    await connect_runner(app.state, free=3)
     preview = (await client.get(PREVIEW)).json()
     # M2-01 and M2-02 (depth 0) before M1-02 (depth 1); M1-03 waits on M1-02; the cap of 3 for acme holds nothing
     assert [(p["task"]["task_id"], p["hold"]) for p in preview["tasks"]] == [
@@ -109,17 +107,13 @@ async def test_preview_order_reasons_and_usage(app: FastAPI, client: AsyncClient
         ("M1-02", None),
         ("M1-03", "dependency"),
     ]
-    resets = datetime.now(UTC) + timedelta(hours=2)
-    window = GateWindow(name="five_hour", utilization=0.93, reserve=0.1, resets_at=resets, full=True)
-    answer = UsageCheck(state=GateState.FULL, windows=[window], reason="five_hour 93%", next_call_at=resets)
-    async with app.state.sessions() as session:  # any process's last answer, read as it is: no call to the endpoint
-        await session.merge(UsageGateAnswer(id=ROW_ID, answer=answer.model_dump(mode="json"), stalls=0))
-        await session.commit()
+    resets = datetime(2026, 12, 1, 18, 1, 30, tzinfo=UTC)
+    await connect_runner(app.state, free=0, paused_until=resets)  # its account is inside its usage reserve
     preview = (await client.get(PREVIEW)).json()
-    assert preview["usage"]["windows"][0]["reserve"] == 0.1  # noqa: PLR2004
-    assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("usage", "five_hour 93%")] * 3
-    (held,) = next(p for p in (await client.get("/api/v1/projects")).json() if p["name"] == PROJECT)["held"]
-    assert (held["reason"], datetime.fromisoformat(held["until"])) == ("usage", resets)  # the Home banner
+    (runner,) = next(p for p in preview["pools"] if p["pool"] == "local")["runners"]
+    assert (runner["machine_id"], runner["free"], datetime.fromisoformat(runner["paused_until"])) == ("m1", 0, resets)
+    why = "every runner of pool local is paused for its usage limit until 2026-12-01 18:01 UTC"
+    assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("runners", why)] * 3
 
 
 async def test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed(client: AsyncClient) -> None:
@@ -129,7 +123,7 @@ async def test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed(clien
     assert {(p["task"]["project"], p["hold"]) for p in preview["tasks"]} == {(PROJECT, "paused")}
     assert f"project {PROJECT} is paused" in preview["tasks"][0]["detail"]
     assert (await client.get(f"/api/v1/projects/{PROJECT}")).json()["held"] == [
-        {"reason": "paused", "until": None, "detail": f"project {PROJECT} is paused"}
+        {"reason": "paused", "detail": f"project {PROJECT} is paused"}
     ]
 
     await client.post(f"/api/v1/projects/{PROJECT}/resume")

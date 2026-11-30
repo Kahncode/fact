@@ -26,6 +26,7 @@ from fact.api.routers import (
     run_outputs,
     run_slots,
     run_start,
+    runner_heartbeat,
     runs,
     scheduler,
     search,
@@ -35,10 +36,8 @@ from fact.api.routers import (
     usage,
     versions,
 )
-from fact.api.scheduler import SchedulerRuntime
 from fact.api.temporal import TemporalConnection
 from fact.api.ui import UI_DIST, serve_ui
-from fact.api.usage_gate import UsageGate
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
 from fact.core.artifacts import LocalArtifactStore
@@ -67,7 +66,6 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
-        app.state.scheduler = SchedulerRuntime(gate=UsageGate(settings.claude, sessions=app.state.sessions))
         try:
             await sync_projects(settings, app.state.sessions)
             yield
@@ -103,6 +101,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, project_tracker.router)
     mount(app, usage.router)
     mount(app, pool_tokens.router)
+    mount(app, runner_heartbeat.router)
     mount(app, versions.router)
     mount(app, insights.router)
     mount(app, search.router)

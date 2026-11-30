@@ -5,8 +5,9 @@ Nothing ticks: the API calls `start_next` when a run ends, a task changes or a s
 switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
-each runner pool's cap, slots held and active runs, the runs asking for a slot (served first), the ready tasks in start
-order, why each one waits, and the usage gate's last answer, which it never reads itself.
+each runner pool's cap, slots held and active runs, its connected runners (machine id, slots free of how many, last
+seen, paused until) or why none takes a new run, the runs asking for a slot (served first), the ready tasks in start
+order and why each one waits.
 `run-next` calls `start_next` once per pool, even while the switch is off (`POST /scheduler/run-next`).
 """
 
@@ -35,21 +36,20 @@ def _call(method: str, path: str) -> Any:  # noqa: ANN401 - an object, or a list
         raise api_error(e) from e
 
 
-def _show_usage(usage: dict[str, Any] | None) -> None:
-    if usage is None:
-        typer.echo("Usage:     no answer yet (the gate is checked when a task would start)")
-        return
-    state = usage["state"]
-    detail = usage.get("error") or usage.get("reason") or ""
-    typer.echo(f"Usage:     {state}" + (f": {detail}" if detail and state != "full" else ""))
-    for w in usage.get("windows", []):
-        mark = "  FULL" if w["full"] else ""
+def _utc(at: str) -> str:
+    return f"{at[:16].replace('T', ' ')} UTC"
+
+
+def _show_runners(pool: dict[str, Any]) -> None:
+    """Show the pool's connected runners, and why they take no new run when they do not."""
+    for runner in pool.get("runners", []):
+        paused = f", paused until {_utc(runner['paused_until'])}" if runner.get("paused_until") else ""
         typer.echo(
-            f"  {w['name']:<17}{w['utilization']:>4.0%} used, reserve {w['reserve']:.0%}, "
-            f"resets {w['resets_at'][:16].replace('T', ' ')} UTC{mark}"
+            f"  runner {runner['machine_id']}: {runner['free']} of {runner['slots']} slots free, "
+            f"last seen {_utc(runner['last_seen'])}{paused}"
         )
-    if state == "full" and usage.get("next_call_at"):
-        typer.echo(f"  next check {usage['next_call_at'][:16].replace('T', ' ')} UTC")
+    if pool.get("hold"):
+        typer.echo(f"  no new run: {pool['hold']}")
 
 
 def _show_preview(preview: dict[str, Any]) -> None:
@@ -59,7 +59,7 @@ def _show_preview(preview: dict[str, Any]) -> None:
             f"Pool:      {pool['pool']} ({pool['kind']}): {pool.get('slots', 0)} slots held of max "
             f"{pool['max_concurrent_runs']}, {pool['active']} active ({projects})"
         )
-    _show_usage(preview.get("usage"))
+        _show_runners(pool)
     requests = preview.get("requests", [])
     if requests:
         typer.echo("Asking for a slot, served first:")
@@ -98,7 +98,7 @@ def off() -> None:
 
 @app.command("status")
 def status() -> None:
-    """Show whether the scheduler is on, what it would start next and the Claude usage it last saw."""
+    """Show whether the scheduler is on, each pool's runners and what it would start next."""
     _show(_call("GET", ""))
     _show_preview(_call("GET", "/preview"))
 

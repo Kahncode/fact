@@ -2,18 +2,21 @@
 The runner pools and their pool tokens, for the factory's Settings page (`user` routes).
 
 - `GET /api/v1/pools`: each pool of the factory settings with its tokens not revoked (and any other pool that still
-  has some, `kind` null), never a token itself.
+  has some, `kind` null), never a token itself, and its connected runners (`fact.api.capacity`) with why they take no
+  new run, if they do not (`hold`).
 - `POST /api/v1/pools/{pool}/tokens`: create one (201); the response is the only time the token is shown.
 - `DELETE /api/v1/pools/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.auth import pool_tokens as tokens
+from fact.api.capacity import connected
 from fact.api.deps import get_session
 from fact.core.auth_models import PoolToken
+from fact.core.capacity import RunnerSeen, capacity_hold
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +38,8 @@ class RunnerPoolOut(BaseModel):
     name: str
     kind: str | None  # null: a pool the factory settings no longer define, which still has tokens
     tokens: list[PoolTokenOut]
+    runners: list[RunnerSeen] = Field(default_factory=list)  # connected: seen within the last two minutes
+    hold: str = ""  # why its runners take no new run: none connected, every one paused, none free
 
 
 class PoolTokenCreate(BaseModel):
@@ -67,8 +72,15 @@ async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
     kinds: dict[str, str | None] = {p.name: p.kind for p in request.app.state.settings.pools}
     for row in rows:
         kinds.setdefault(row.pool, None)
+    runners = await connected(session, datetime.now(UTC))
     return [
-        RunnerPoolOut(name=name, kind=kind, tokens=[_out(r) for r in rows if r.pool == name])
+        RunnerPoolOut(
+            name=name,
+            kind=kind,
+            tokens=[_out(r) for r in rows if r.pool == name],
+            runners=runners.get(name, []),
+            hold=capacity_hold(name, runners.get(name, [])),
+        )
         for name, kind in kinds.items()
     ]
 

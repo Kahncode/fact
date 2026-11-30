@@ -3,14 +3,11 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
-import { apiDate, formatExact, formatUntil } from "@/lib/format";
-import { Tooltip } from "@/components/ui/tooltip";
 
 type Project = Schemas["ProjectOut"];
 
-// Home's banners (docs/spec/11-ui-and-notifications.md, Home): the states that hold a project's new runs, paused or
-// "waiting for the Claude usage limit until <time>". The usage gate holds every project alike, so it is one banner
-// even across projects.
+// Home's banners (docs/spec/11-ui-and-notifications.md, Home): the states that hold a project's new runs (paused). A
+// runner waiting out its usage limit shows on the Tasks page and the factory Settings page's Runners section.
 
 function Banner({ children }: { children: ReactNode }) {
   return (
@@ -43,32 +40,9 @@ export function PausedBanner({ project }: { project: string }) {
   );
 }
 
-function UsageBanner({ held }: { held: Schemas["RunsHeld"] }) {
-  const date = held.until ? apiDate(held.until) : undefined;
-  return (
-    <Banner>
-      <span>
-        Waiting for the Claude usage limit
-        {date && (
-          <>
-            {" until "}
-            <Tooltip content={formatExact(date)}>
-              <time dateTime={date.toISOString()} className="font-medium">
-                {formatUntil(date)}
-              </time>
-            </Tooltip>
-          </>
-        )}
-        : no new run starts before then.
-      </span>
-      {held.detail && <span className="text-muted-foreground">{held.detail}</span>}
-    </Banner>
-  );
-}
-
 /**
  * The banners of the projects shown: each paused one's (unless `paused` is false: a project's pages show their own,
- * `PausedBanner`), then the usage limit's, once.
+ * `PausedBanner`).
  */
 export function HeldBanners({
   projects,
@@ -77,11 +51,8 @@ export function HeldBanners({
   projects: readonly Project[];
   paused?: boolean;
 }) {
-  const paused = showPaused
-    ? projects.filter((project) => project.held?.some((h) => h.reason === "paused"))
-    : [];
-  const usage = projects.flatMap((project) => project.held ?? []).find((h) => h.reason === "usage");
-  if (paused.length === 0 && !usage) return null;
+  const paused = showPaused ? projects.filter((project) => (project.held ?? []).length > 0) : [];
+  if (paused.length === 0) return null;
   return (
     <section aria-label="What holds new runs" className="flex flex-col gap-2">
       {paused.map((project) => (
@@ -99,7 +70,6 @@ export function HeldBanners({
           </Link>
         </Banner>
       ))}
-      {usage && <UsageBanner held={usage} />}
     </section>
   );
 }

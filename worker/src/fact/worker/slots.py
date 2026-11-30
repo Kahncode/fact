@@ -91,6 +91,10 @@ class Slots:
         """Return how many polls hold a reservation: sent, or running the task they got."""
         return len(self._reserved)
 
+    def open_slots(self) -> int:
+        """Return the slots no workspace holds: what the runner advertises (`fact.worker.capacity`)."""
+        return max(self.size - len(self.held), 0)
+
     def free(self) -> int:
         """Return the slots neither held by a workspace nor reserved by a poll."""
         return max(self.size - len(self.held) - len(self._reserved), 0)
