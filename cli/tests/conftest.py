@@ -38,3 +38,16 @@ class _NoDocker:
 @pytest.fixture(autouse=True)
 def _no_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("fact.cli.sandbox_cleanup.default_docker", _NoDocker)
+
+
+def _no_temporal(_settings: Settings) -> list[str]:
+    from fact.cli.temporal_admin import TemporalUnreachableError  # noqa: PLC0415
+
+    msg = "Temporal is off in tests"
+    raise TemporalUnreachableError(msg)
+
+
+@pytest.fixture(autouse=True)
+def _no_temporal_schedules(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No CLI test reads the Schedules of a Temporal it did not start."""
+    monkeypatch.setattr("fact.cli.temporal_admin.fact_schedules", _no_temporal)

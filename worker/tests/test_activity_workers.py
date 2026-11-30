@@ -17,6 +17,7 @@ from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
+from fact.worker.factory_worker import FactoryActivities
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
@@ -35,6 +36,7 @@ async def unspecified_step() -> None:
 async def test_every_activity_the_worker_registers_has_a_spec(settings: Settings) -> None:
     async with httpx.AsyncClient() as http:
         activities = factory_activities(settings, http, LocalRunner(settings), None)
+        activities.append(FactoryActivities(settings.api_url, http).fire_scheduled_task)  # the factory worker's
     zones = by_zone(activities)
     assert sorted(activity_name(fn) for fns in zones.values() for fn in fns) == sorted(ACTIVITY_SPECS)
 

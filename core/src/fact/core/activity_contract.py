@@ -83,9 +83,12 @@ __all__ = [
     "CONTROL_DURATION",
     "CONTROL_QUEUE",
     "DESCRIBE_CHANGE_SET",
+    "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
     "FALLBACK_POLL",
     "FALLBACK_POLL_RETRY",
+    "FIRE_SCHEDULE",
+    "FIRE_SCHEDULED_TASK",
     "HEARTBEAT_INTERVAL",
     "HEARTBEAT_TIMEOUT",
     "INFRA_RETRY",
@@ -193,6 +196,9 @@ CONTROL_QUEUE = "control"  # holds the GitHub App and the API; PR, tracker and b
 RUNNER_QUEUE_PREFIX = "runner-"  # a pool's runners poll `runner-<pool>` (`prepare_workspace`) and their machine's
 # `runner-<pool>-<machine id>`: every other workspace activity of a run its machine prepared
 WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`, one worker deployment per project
+# the factory's own workflow (`fire_schedule`) and its activity: served unversioned by the current control worker
+FACTORY_QUEUE = "factory"
+FIRE_SCHEDULE = "fire_schedule"  # the factory workflow a scheduled task's Temporal Schedule starts at each fire
 
 PREPARE_WORKSPACE = "prepare_workspace"
 TEARDOWN_WORKSPACE = "teardown_workspace"
@@ -233,6 +239,7 @@ POST_COMMENT = "post_comment"
 REQUEST_REVIEW = "request_review"
 WAIT_FOR_ANSWER = "wait_for_answer"
 APP_SLUG = "app_slug"
+FIRE_SCHEDULED_TASK = "fire_scheduled_task"  # `fire_schedule`'s one activity: tells the API the task is due
 
 # `agent_step` fails with this ApplicationError type when the worker stops during the session; `details[0]` is the
 # session id to resume. A worker that dies outright surfaces as a heartbeat timeout whose last heartbeat details carry
@@ -338,6 +345,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     REQUEST_REVIEW: _CONTROL,
     WAIT_FOR_ANSWER: ActivitySpec("control", ANSWER_TIMEOUT, LONG_WAIT_RETRY),
     APP_SLUG: _CONTROL,
+    FIRE_SCHEDULED_TASK: _CONTROL,  # on `FACTORY_QUEUE`, beside its workflow: one call to the API
 }
 
 

@@ -4,7 +4,9 @@
 It deletes the factory database, `temporal.db`, the artifact store, `step-logs/`, `workspaces/`, `repos/`, `pinned/`
 and `run/`, then runs `git worktree prune` in the source tree (the factory pins were its worktrees), and removes every sandbox
 container, volume and image fact made in Docker (`fact.cli.sandbox_cleanup`; skipped, and said so, without Docker). `.env`, the
-source tree and anything else in `data_dir` stay. It refuses while `fact dev` holds its lock (and holds it itself
+source tree and anything else in `data_dir` stay. First it deletes every scheduled task's Temporal Schedule
+(`fact-schedule-*`), so a Temporal kept elsewhere (hosted) stops firing them; a Temporal it cannot reach is said so,
+and a local one's go with `temporal.db`. It refuses while `fact dev` holds its lock (and holds it itself
 meanwhile, so none starts; `--dry-run` only checks it), and while a recorded factory process still runs (`fact shutdown` stops them). GitHub keeps
 its labels: issues held with `fact:needs-human` stay held.
 """
@@ -13,7 +15,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import sandbox_cleanup
+from fact.cli import sandbox_cleanup, temporal_admin
 from fact.cli.cleanup import prune_worktrees
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, PIN_NAME, AlreadyRunningError, DevLock
@@ -46,11 +48,30 @@ def factory_data(settings: Settings) -> list[tuple[Path, str]]:
     return paths
 
 
+def delete_schedules(settings: Settings, report: Report) -> None:
+    """Delete every scheduled task's Temporal Schedule, or say why none could be read."""
+    try:
+        ids = temporal_admin.fact_schedules(settings)
+    except temporal_admin.TemporalUnreachableError as exc:
+        report.note(
+            f"Temporal at {settings.temporal.address} cannot be reached ({exc}): its `fact-schedule-*` Schedules "
+            "were not read (a local Temporal's go with temporal.db)."
+        )
+        return
+    for schedule_id in ids:
+        report.remove(
+            f"Temporal Schedule {schedule_id}",
+            "a scheduled task's fires",
+            lambda s=schedule_id: temporal_admin.delete_schedule(settings, s),
+        )
+
+
 def wipe(
     settings: Settings, report: Report, repo: Path | None = None, docker: sandbox_cleanup.DockerCli | None = None
 ) -> None:
     """Delete the factory data and fact's sandboxes in Docker, prune the source tree's worktrees and say what stays."""
     repo = repo or REPO_ROOT
+    delete_schedules(settings, report)  # while Temporal may still answer: its database goes below
     targets = factory_data(settings)
     for path, what in targets:
         if path.exists():

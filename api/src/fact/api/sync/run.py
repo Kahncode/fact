@@ -1,7 +1,8 @@
 """
 One sync pass: the files sources and schedules, the changes and relations phases, the actions, the pull requests.
 
-Each project's `.fact/schedules/` is read whole, as a `files` source is (`fact.api.sync.schedules`).
+Each project's `.fact/schedules/` is read whole, as a `files` source is (`fact.api.sync.schedules`), and Temporal's
+Schedules are brought in step with the rows it leaves (`fact.api.schedule_firing`), given a Temporal connection.
 
 The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
@@ -27,6 +28,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.projects import registry
+from fact.api.schedule_firing import ScheduleSync, sync_schedules
 from fact.api.scheduler import start_all
 from fact.api.slots import free_ended
 from fact.api.sync.actions import close_finished_parents, hold_unreadable
@@ -37,6 +39,7 @@ from fact.api.sync.files import read_files
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
 from fact.api.sync.relations import Relations, read_relations
 from fact.api.sync.schedules import read_schedules_into_mirror
+from fact.api.temporal import TemporalConnection
 from fact.api.webhooks.deliveries import prune_deliveries
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
@@ -60,6 +63,7 @@ class SyncReport:
     held_notified: list[str] = field(default_factory=list)  # tasks held without a notification that got one
     freed: list[str] = field(default_factory=list)  # ended runs whose slot the pass freed
     pruned_deliveries: int = 0  # webhook deliveries older than their retention, deleted
+    schedules: ScheduleSync | None = None  # what the pass changed in Temporal's Schedules; None: not reached
     finished: bool = True  # False: the time box cut it
     reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
@@ -103,8 +107,13 @@ async def sync_pass(
     sessions: async_sessionmaker[AsyncSession],
     app: GitHubApp | None,
     deadline: Deadline,
+    temporal: TemporalConnection | None = None,
 ) -> SyncReport:
-    """Run one pass within `deadline`; without `app`, only the `files` sources and local schedule files."""
+    """
+    Run one pass within `deadline`; without `app`, only the `files` sources and local schedule files.
+
+    Without `temporal`, the scheduled tasks' Temporal Schedules are left as they are.
+    """
     report = SyncReport()
     refs = await registry(sessions)
     synced = await synced_repos(settings, refs, app)
@@ -115,6 +124,8 @@ async def sync_pass(
         for ref in refs:
             await read_schedules_into_mirror(session, settings, ref, app)
         await session.commit()
+        if temporal is not None:
+            report.schedules = await sync_schedules(session, temporal)
         if app is not None:  # None: the GitHub App is not configured, only file tasks are read
             ctx = SyncContext(session, app, synced, Budgets(settings.task_sync.rate_floor), deadline)
             await _github(ctx, report, max_age)
@@ -144,7 +155,7 @@ async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline
 
     `state` carries what a start needs (as `app.state` does).
     """
-    report = await sync_pass(state.settings, state.sessions, app, deadline)
+    report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal)
     report.reconciled = await record_closed_runs(state)
     report.started = [run.workflow_id for result in await start_all(state) for run in result.started]
     return report

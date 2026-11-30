@@ -1,17 +1,20 @@
 """
 What the CLI changes in Temporal itself: deleting drained worker deployment versions, and the namespace retention.
 
+`fact reset` deletes the scheduled tasks' Schedules (`fact-schedule-*`, `fact_schedules`, `delete_schedule`).
+
 `fact dev` sets the namespace's retention (`temporal.retention_days`) once Temporal accepts connections, so Temporal
 deletes closed workflow histories itself; `fact cleanup` deletes the versions of the generations it removes.
 """
 
 import asyncio
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import timedelta
 
 from fact.cli.drainage import TIMEOUT_S, Version
 from fact.cli.supervisor import Changes, port_open
+from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX
 from fact.core.settings import Settings
 from google.protobuf.duration_pb2 import Duration
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
@@ -60,6 +63,47 @@ def delete_versions(settings: Settings, versions: Sequence[Version]) -> dict[Ver
         return asyncio.run(run())
     except (RPCError, RuntimeError, OSError, TimeoutError) as exc:
         return dict.fromkeys(versions, f"Temporal cannot be reached ({exc})")
+
+
+class TemporalUnreachableError(RuntimeError):
+    """Temporal did not answer: its address is down or refused the call."""
+
+
+def _run[T](call: Callable[[Client], Awaitable[T]], settings: Settings) -> T:
+    async def run() -> T:
+        async with asyncio.timeout(TIMEOUT_S):
+            return await call(await _connect(settings))
+
+    try:
+        return asyncio.run(run())
+    except (RPCError, RuntimeError, OSError, TimeoutError) as exc:
+        raise TemporalUnreachableError(str(exc) or type(exc).__name__) from exc
+
+
+def fact_schedules(settings: Settings) -> list[str]:
+    """Return the id of every scheduled task's Schedule (`fact-schedule-*`); raise `TemporalUnreachableError`."""
+
+    async def ids(client: Client) -> list[str]:
+        return sorted([s.id async for s in await client.list_schedules() if s.id.startswith(TEMPORAL_SCHEDULE_PREFIX)])
+
+    return _run(ids, settings)
+
+
+def delete_schedule(settings: Settings, schedule_id: str) -> str | None:
+    """Delete one Schedule; return why it could not be, or None once it is gone."""
+
+    async def delete(client: Client) -> None:
+        try:
+            await client.get_schedule_handle(schedule_id).delete()
+        except RPCError as exc:
+            if exc.status != RPCStatusCode.NOT_FOUND:
+                raise
+
+    try:
+        _run(delete, settings)
+    except TemporalUnreachableError as exc:
+        return str(exc)
+    return None
 
 
 async def set_retention(settings: Settings) -> None:

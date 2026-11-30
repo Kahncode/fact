@@ -1,5 +1,6 @@
 """Shared by the scheduler tests: a factory with project `acme` whose origin/main holds more ready tasks, and fakes."""
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -84,6 +85,15 @@ class FakeTemporal:
 
     def get_workflow_handle(self, workflow_id: str) -> FakeHandle:
         return FakeHandle(self, workflow_id)
+
+    async def list_schedules(self) -> AsyncIterator[object]:
+        """No Schedule: the task sync finds nothing of its own to delete."""
+        return _nothing()
+
+
+async def _nothing() -> AsyncIterator[object]:
+    for item in ():
+        yield item
 
 
 class FakeHandle:

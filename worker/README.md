@@ -219,7 +219,11 @@ A 4xx is a non-retryable `ApplicationError`; a 5xx or network error is left to `
 
 ## Scheduler
 
-The scheduler is not in the worker: it runs in the API (`fact.api.scheduler.start_next`, on events, see `api/README.md`), so Temporal runs only project workflows and an idle scheduler writes no workflow history. Before, a `fact-scheduler` Temporal Schedule started a `SchedulerTick` workflow every 30 s; `fact.worker.scheduler.delete_leftover_schedule(client)` runs at every worker start, after the project versions are made current, and deletes that Schedule if a dev Temporal database still has it (not found is fine). Tests: `tests/test_scheduler.py` (on `WorkflowEnvironment.start_local()`: the time-skipping server has no Schedules).
+The scheduler is not in the worker: it runs in the API (`fact.api.scheduler.start_next`, on events, see `api/README.md`), so Temporal runs project workflows plus one factory workflow, and an idle scheduler writes no workflow history. Before, a `fact-scheduler` Temporal Schedule started a `SchedulerTick` workflow every 30 s; `fact.worker.scheduler.delete_leftover_schedule(client)` runs at every worker start, after the project versions are made current, and deletes that Schedule if a dev Temporal database still has it (not found is fine). Tests: `tests/test_scheduler.py` (on `WorkflowEnvironment.start_local()`: the time-skipping server has no Schedules).
+
+## Firing scheduled tasks
+
+`fire_schedule` (`factory_workflow.py`) is the one factory workflow: a scheduled task's Temporal Schedule (`fact-schedule-<project>-<name>`, which the API's task sync keeps in step with `.fact/schedules/`, `fact.api.schedule_firing`) starts it with the task's key at each fire. It runs one activity, `fire_scheduled_task` (`ACTIVITY_SPECS`, a control activity), which posts `POST /api/v1/tasks/{key}/fire` with the worker's `service` credential (`api_http`): the API marks the task due and fills its pool. A 404 (the task's file deleted since) fails it without a retry. It holds no state and never starts a project workflow. The control worker that makes its versions current serves both on the `factory` queue, unversioned (`factory_worker.py`, no deployment), so the current control worker runs it and no upgrade drains it; an older generation's does not poll it, and one superseded while it runs stops polling it at its next config round (`serve_while_current`, asking `still_newest`). Tests: `tests/test_factory_worker.py`.
 
 ## Keep awake
 

@@ -451,6 +451,30 @@
         "title": "DayRuns",
         "type": "object"
       },
+      "Fired": {
+        "properties": {
+          "coalesced": {
+            "title": "Coalesced",
+            "type": "boolean"
+          },
+          "due_since": {
+            "format": "date-time",
+            "title": "Due Since",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "due_since",
+          "coalesced"
+        ],
+        "title": "Fired",
+        "type": "object"
+      },
       "GateAnswerIn": {
         "properties": {
           "decision": {
@@ -9652,6 +9676,46 @@
           }
         },
         "summary": "Publish Changes"
+      }
+    },
+    "/api/v1/tasks/{key}/fire": {
+      "post": {
+        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.",
+        "operationId": "fire_scheduled_task_api_v1_tasks__key__fire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fired"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fire Scheduled Task"
       }
     },
     "/api/v1/tasks/{key}/hydrate": {
