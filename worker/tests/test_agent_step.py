@@ -376,16 +376,15 @@ async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:
 async def test_the_transcript_is_readable_while_the_step_runs(env: Env) -> None:
     expected = "".join(json.dumps(m) + "\n" for m in MESSAGES)
     key = f"runs/{env.handle.run_id}/implement/1/transcript.jsonl"
-    sent = asyncio.Event()  # set once a live append brought the artifact to the whole transcript
+    sent = asyncio.Event()  # set once a live upload sent the whole transcript
     real = env.client._transport  # noqa: SLF001
 
     class Watch(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
             response = await real.handle_async_request(request)
-            if request.method == "PATCH" and request.url.path.endswith(key):
-                await response.aread()
-                if response.json().get("size") == len(expected.encode()):
-                    sent.set()
+            whole = request.headers.get("content-length") == str(len(expected.encode()))
+            if request.method == "PUT" and request.url.path.endswith(key) and whole and response.is_success:
+                sent.set()
             return response
 
     harness = FakeHarness(delay=30)

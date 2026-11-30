@@ -52,8 +52,6 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
   not hold yet. The fix is a Cloudflare Tunnel to `temporal-ui` on the private network with no Railway domain, or a
   check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [Give `temporal-ui` its custom domain only while
   an admin needs it, step 4, and remove it under **Settings > Networking** afterwards; without one it is private.]
-- **Artifacts and step logs are files on the `api` service's volume** (Supabase Storage comes later), so the `api`
-  service runs one replica.
 
 ## 1. Before you start
 
@@ -77,6 +75,19 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
    connection: Railway has no outbound IPv6, and the direct connection is IPv6 only. The transaction pooler (port
    6543) breaks the scheduler's advisory locks.
 3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
+### Artifacts: Supabase Storage
+
+Hosted, logs and transcripts are kept in Supabase Storage through its S3 API (`docs/spec/19-cloud.md`, Credentials
+stay where they belong). Runners never get these keys: they upload and download through presigned URLs the API issues
+for their own runs.
+
+1. **Storage > New bucket**: `artifacts`, private.
+2. **Storage > Settings > S3 Connection**: copy the endpoint and region, and create an **S3 access key**. They are the
+   `api` service's `FACT_ARTIFACT_STORE__S3__*` variables (step 6), set on the API only.
+
+Without them the API keeps artifacts in `<data_dir>/artifacts` (the `api` volume), as `fact dev` does. Existing
+artifacts are not moved.
 
 ### Signing keys
 
@@ -131,7 +142,7 @@ Supabase's built-in email is rate-limited and for testing only, so its emails go
    Access alone does not guard it yet (Not built yet, above).
 5. **api**: from the repository, named `api` (the private host `api.railway.internal` comes from this name), config
    `railway.toml` (the default); its variables; **Volume** mounted at `/data`; **Networking > Custom domain**
-   `app.sofact.dev`, target port `8000`. One replica (artifacts are on the volume).
+   `app.sofact.dev`, target port `8000`. One replica to start.
 6. **control-worker**: from the repository, named `control-worker`, config `railway/control-worker.toml`; its
    variables. No domain. One replica to start; more are safe.
 7. **sync**: from the repository, named `sync`, config `railway/sync.toml` (the cron schedule `0 * * * *` is in it);
@@ -202,6 +213,11 @@ Railway's Postgres sets its own (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PG
 | `FACT_GITHUB_APP_ID` | the App ID |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | the App's private key: the whole PEM (on several lines, or on one with `\n`) |
 | `FACT_GITHUB_WEBHOOK_SECRET` | the webhook secret (step 1) |
+| `FACT_ARTIFACT_STORE__S3__ENDPOINT_URL` | `https://<ref>.supabase.co/storage/v1/s3` (step 2, Artifacts) |
+| `FACT_ARTIFACT_STORE__S3__REGION` | the project's region, such as `eu-central-1` |
+| `FACT_ARTIFACT_STORE__S3__BUCKET` | `artifacts` |
+| `FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID` | the S3 access key id |
+| `FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY` | its secret |
 | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` (a build argument: the UI is built with it) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated` |

@@ -112,6 +112,7 @@ The deployment is on the public internet and runs code on your machine, so every
 | `runner` | A runner worker | Pool token: only runner routes, only its own pool's runs. A GitHub runners job has no runner token: it exchanges its GitHub OIDC token for credentials limited to the one run it was dispatched for (`09-runners-and-harnesses.md`) |
 | `service` | Internal callers (the control worker, other factory services) | Service token |
 | `webhook` | GitHub | The App's webhook HMAC signature |
+| `presigned` | A runner, on the local artifact store only | The URL's own expiry and HMAC signature, valid for one method and key; issued by `POST /artifact-urls` (a `runner` route) in place of Supabase Storage's presigned URLs |
 | `public` | Anyone | `/health` only |
 
 - **Accounts are created only on the Supabase dashboard.** Sign-ups are off in Supabase Auth, so the accounts that exist are the allowlist; people sign in with GitHub or an email link. The UI never creates accounts, even after organizations (M8), until a sign-up flow is released. In M5 every account is an admin. Setting this up: `docs/deploy.md`.

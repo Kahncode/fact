@@ -20,7 +20,7 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
-from fact.core.artifacts import LocalArtifactStore
+from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-Store = Annotated[LocalArtifactStore, Depends(get_artifacts)]
+Store = Annotated[ArtifactStore, Depends(get_artifacts)]
 
 
 async def _run_or_404(session: AsyncSession, run_id: str) -> Run:

@@ -1,0 +1,83 @@
+"""
+A runner's artifacts go straight to storage (`19-cloud.md`, Credentials stay where they belong).
+
+The API, on the S3 store, presigns; the runner, with its pool token alone, uploads the transcript and log to a local
+S3 itself.
+
+Project `fact` names pool `docker` in its `.fact/project.yaml`.
+"""
+
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import boto3
+import httpx
+import pytest
+from fact.api.auth import pool_tokens
+from fact.core.enums import StepKind, StepOutcome
+from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
+from fact.worker.reporting import StepReporter
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+
+BASE = "http://test"
+TRANSCRIPT = b'{"type": "system"}\n{"type": "result"}\n'
+
+
+@pytest.fixture
+def settings(settings: Settings, local_s3: S3Settings) -> Settings:
+    """Give the API's settings: only it holds the storage credentials."""
+    return settings.model_copy(update={"artifact_store": ArtifactStoreSettings(s3=local_s3)})
+
+
+@pytest.fixture
+async def runner(app: FastAPI) -> AsyncIterator[tuple[AsyncClient, list[httpx.Request]]]:
+    """Give a runner's client (its pool token for the API, anything else to the network) and every request it sends."""
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, "docker", "test")).token
+    headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
+    sent: list[httpx.Request] = []
+
+    async def record(request: httpx.Request) -> None:
+        sent.append(request)
+
+    mounts = {"all://test": ASGITransport(app=app)}
+    hooks = {"request": [record]}
+    async with AsyncClient(base_url=BASE, headers=headers, mounts=mounts, event_hooks=hooks) as http:
+        yield http, sent
+
+
+async def test_a_runner_uploads_its_transcript_to_s3_with_a_presigned_url_and_no_credential(
+    client: AsyncClient,
+    run_id: str,
+    runner: tuple[AsyncClient, list[httpx.Request]],
+    local_s3: S3Settings,
+    tmp_path: Path,
+) -> None:
+    http, sent = runner
+    transcript = tmp_path / "transcript.jsonl"
+    transcript.write_bytes(TRANSCRIPT)
+    reporter = StepReporter(BASE, http, log_dir=tmp_path / "logs", live_interval=3600)
+    async with reporter.step(run_id, "implement", StepKind.AGENT, 1) as s:
+        s.log("working")
+        ref = await s.attach_transcript(transcript)
+        s.finish(StepOutcome.PASSED)
+    assert ref == f"runs/{run_id}/implement/1/transcript.jsonl"
+
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=local_s3.endpoint_url,
+        region_name=local_s3.region,
+        aws_access_key_id=local_s3.access_key_id,
+        aws_secret_access_key=local_s3.secret_access_key.get_secret_value(),
+    )
+    assert s3.get_object(Bucket=local_s3.bucket, Key=ref)["Body"].read() == TRANSCRIPT
+    to_storage = [r for r in sent if r.url.host != "test"]
+    assert {r.method for r in to_storage} == {"PUT"}  # the live output's and the final uploads
+    assert all("authorization" not in r.headers and "x-fact-machine-id" not in r.headers for r in to_storage)
+    assert not any(r.method == "PUT" and r.url.host == "test" for r in sent)  # no bytes through the API
+
+    assert await reporter.download_text(ref) == TRANSCRIPT.decode()  # a presigned GET, straight from storage
+    assert (await client.get(f"/api/v1/artifacts/{ref}")).content == TRANSCRIPT  # the UI reads through the API
+    log = (await client.get(f"/api/v1/artifacts/{s.result.log_ref}")).text if s.result and s.result.log_ref else None
+    assert log == "working\n"

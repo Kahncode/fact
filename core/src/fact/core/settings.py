@@ -101,6 +101,23 @@ class SupabaseSettings(_Section):
     audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
 
 
+class S3Settings(_Section):
+    """Supabase Storage's S3 API (`docs/deploy.md`); only the API reads it, runners get presigned URLs."""
+
+    endpoint_url: str  # Supabase: `https://<ref>.supabase.co/storage/v1/s3`
+    region: str = "us-east-1"  # Supabase: the project's region
+    bucket: str = "artifacts"
+    access_key_id: str
+    secret_access_key: SecretStr  # `FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY` in `.env`
+
+
+class ArtifactStoreSettings(_Section):
+    """Where logs and transcripts are kept: the local folder `<data_dir>/artifacts`, or S3 when `s3` is set."""
+
+    s3: S3Settings | None = None
+    presign_seconds: int = Field(default=900, gt=0)  # how long a presigned upload or download URL is valid
+
+
 class ProjectRef(_Section):
     """A registered project: a row of the project registry (`fact.api.projects`), or a deprecated `fact.yaml` entry."""
 
@@ -211,6 +228,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
 

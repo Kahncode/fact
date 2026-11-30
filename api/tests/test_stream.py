@@ -162,18 +162,20 @@ async def test_a_write_from_another_process_is_forwarded_to_the_stream(app: Fast
         assert _of(await _until_mark(app, stream), "run") == [run_hint]
 
 
-async def test_output_replays_from_offset_follows_appends_and_ends_with_the_step(
+async def test_output_replays_from_offset_follows_uploads_and_ends_with_the_step(
     app: FastAPI, client: AsyncClient
 ) -> None:
     run, step = await _run_and_step(client)
     key = f"runs/{run['id']}/implement/1/output.log"
     await client.put(f"/api/v1/artifacts/{key}", content=b"hello world")
+    presigned = await client.post("/api/v1/artifact-urls", json={"key": key, "method": "PUT"})
 
     async with open_stream(app, f"/api/v1/steps/{step['id']}/output/log/stream?offset=6") as stream:
         replay = await stream.next()
         assert (replay.event, json.loads(replay.data), replay.id) == ("output", {"offset": 11, "text": "world"}, "11")
 
-        await client.patch(f"/api/v1/artifacts/{key}", params={"offset": 11}, content=b" again\n")
+        # the runner's live output: the whole file again, through the local store's presigned URL
+        await client.put(presigned.json()["url"], content=b"hello world again\n")
         appended = await stream.next()
         assert json.loads(appended.data) == {"offset": 18, "text": " again\n"}
 

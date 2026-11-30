@@ -28,12 +28,65 @@
         "title": "ArtifactSize",
         "type": "object"
       },
+      "ArtifactUrl": {
+        "description": "A presigned URL: send `method` to `url` with no credential of your own, until `expires_at`.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "GET",
+              "PUT"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "method",
+          "expires_at"
+        ],
+        "title": "ArtifactUrl",
+        "type": "object"
+      },
+      "ArtifactUrlRequest": {
+        "description": "The artifact a runner reads (`GET`) or writes (`PUT`): a key under `runs/<run id>/` of its own pool's runs.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "GET",
+              "PUT"
+            ],
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "method"
+        ],
+        "title": "ArtifactUrlRequest",
+        "type": "object"
+      },
       "AuthClass": {
         "enum": [
           "user",
           "runner",
           "service",
           "webhook",
+          "presigned",
           "public"
         ],
         "title": "AuthClass",
@@ -5574,6 +5627,45 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/artifact-urls": {
+      "post": {
+        "description": "Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.\n\nAnother pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:\nthe URL is its own credential.",
+        "operationId": "presign_artifact_api_v1_artifact_urls_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtifactUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactUrl"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Presign Artifact"
+      }
+    },
     "/api/v1/artifacts/{key}": {
       "get": {
         "operationId": "get_artifact_api_v1_artifacts__key__get",
@@ -6459,6 +6551,75 @@
           }
         },
         "summary": "Revoke Pool Token"
+      }
+    },
+    "/api/v1/presigned/{key}": {
+      "get": {
+        "description": "Return the artifact the URL names; 404 when it does not exist.",
+        "operationId": "get_presigned_api_v1_presigned__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Presigned"
+      },
+      "put": {
+        "description": "Store the body as the artifact the URL names, replacing it whole.",
+        "operationId": "put_presigned_api_v1_presigned__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Presigned"
       }
     },
     "/api/v1/projects": {

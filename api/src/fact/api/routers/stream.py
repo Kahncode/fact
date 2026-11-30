@@ -6,21 +6,22 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
   `run:<id>`, `home`, `notifications`), never every project's (`docs/spec/19-cloud.md`, Auth). Clients refetch what
   they show; there are no event ids or replay, so a client that reconnects refetches everything.
 - `GET /steps/{id}/output/{log|transcript}/stream?offset=n`: a step's output text from byte `offset`, then each chunk
-  as it is appended, and `end` once the step has ended and the file is complete.
+  as it is appended, and `end` once the step has ended and the file is complete. A write through the API wakes it (the
+  local store's presigned uploads); with the S3 store the runner writes straight to storage, so it looks every second.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """
 
 import asyncio
 import codecs
+import contextlib
 import json
 from collections.abc import AsyncIterator
 from enum import StrEnum
-from pathlib import Path
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
 from fact.api.events import Broker, ChangeEvent, Topic
-from fact.core.artifacts import LocalArtifactStore, step_key
+from fact.core.artifacts import ArtifactStore, LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
 from fact.core.models import Step
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
@@ -31,6 +32,7 @@ router = APIRouter(prefix="/api/v1")
 
 PING_SECONDS = 15  # a comment line, so proxies keep an idle stream open
 CHUNK = 64 * 1024
+STORAGE_POLL_SECONDS = 1.0  # how often a stream looks at a store the API does not see written (S3)
 
 
 class OutputName(StrEnum):
@@ -118,22 +120,6 @@ async def output_stream(
     return EventSourceResponse(reader.events(start), ping=PING_SECONDS)
 
 
-def _read(path: Path, offset: int) -> bytes:
-    try:
-        with path.open("rb") as f:
-            f.seek(offset)
-            return f.read(CHUNK)
-    except FileNotFoundError:
-        return b""
-
-
-def _size(path: Path) -> int:
-    try:
-        return path.stat().st_size
-    except FileNotFoundError:
-        return 0
-
-
 class _OutputReader:
     """Follows one output file: sends what it holds past an offset, waits for appends, ends with the step."""
 
@@ -141,12 +127,13 @@ class _OutputReader:
         self,
         broker: Broker,
         sessions: async_sessionmaker[AsyncSession],
-        store: LocalArtifactStore,
+        store: ArtifactStore,
         step_id: str,
         key: str,
     ) -> None:
-        self.broker, self.sessions, self.step_id, self.key = broker, sessions, step_id, key
-        self.path = store.path_for(key)
+        self.broker, self.sessions, self.store, self.step_id, self.key = broker, sessions, store, step_id, key
+        # the API sees every write to the local store; S3 is written straight by the runner, so it is polled
+        self.poll = None if isinstance(store, LocalArtifactStore) else STORAGE_POLL_SECONDS
         self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self.position = 0  # bytes read; the decoder may hold the start of a character back
 
@@ -163,14 +150,15 @@ class _OutputReader:
                         yield self._output(tail)
                     yield ServerSentEvent(data="{}", event="end")
                     return
-                await woken.wait()  # every write that matters wakes it: an append, an upload, the step's commit
+                with contextlib.suppress(TimeoutError):  # every write through the API wakes it, the step's commit too
+                    await asyncio.wait_for(woken.wait(), self.poll)
 
     async def _new_output(self) -> AsyncIterator[ServerSentEvent]:
-        if await asyncio.to_thread(_size, self.path) < self.position:  # emptied for a retried attempt
+        if await asyncio.to_thread(self.store.size, self.key) < self.position:  # emptied for a retried attempt
             self.position = 0
             self.decoder.reset()
             yield ServerSentEvent(data='{"offset": 0}', event="reset")
-        while data := await asyncio.to_thread(_read, self.path, self.position):
+        while data := await asyncio.to_thread(self.store.read, self.key, self.position, CHUNK):
             self.position += len(data)
             if text := self.decoder.decode(data):
                 yield self._output(text)
