@@ -1,4 +1,4 @@
-// The geometry the per-day charts share (`components/insights/day-charts.tsx`, `trend-charts.tsx`).
+// The geometry the per-day charts share (`components/insights/day-charts.tsx`, and the trend charts' bars).
 
 export const WIDTH = 720;
 export const HEIGHT = 176; // the SVG is `h-44`: stretched only sideways
