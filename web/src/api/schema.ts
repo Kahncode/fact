@@ -1140,6 +1140,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{key}/fire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fire Scheduled Task
+         * @description Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.
+         */
+        post: operations["fire_scheduled_task_api_v1_tasks__key__fire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{key}/hydrate": {
         parameters: {
             query?: never;
@@ -1576,6 +1596,18 @@ export interface components {
              * @default 0
              */
             other: number;
+        };
+        /** Fired */
+        Fired: {
+            /** Coalesced */
+            coalesced: boolean;
+            /**
+             * Due Since
+             * Format: date-time
+             */
+            due_since: string;
+            /** Key */
+            key: string;
         };
         /** GateAnswerIn */
         GateAnswerIn: {
@@ -5600,6 +5632,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fire_scheduled_task_api_v1_tasks__key__fire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fired"];
+                };
             };
             /** @description Validation Error */
             422: {

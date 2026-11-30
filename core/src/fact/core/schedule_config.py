@@ -18,6 +18,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 SCHEDULES_DIR = "schedules"
 SCHEDULE_SUFFIX = ".yaml"
 CRON_FIELDS = 5  # minute, hour, day of month, month, day of week
+# each scheduled task's Temporal Schedule, `fact-schedule-<project>-<name>`: the API keeps them in step with the files
+TEMPORAL_SCHEDULE_PREFIX = "fact-schedule-"
+
+
+def temporal_schedule_id(project: str, name: str) -> str:
+    """Return the id of the Temporal Schedule that fires the project's scheduled task `name`."""
+    return f"{TEMPORAL_SCHEDULE_PREFIX}{project}-{name}"
 
 
 def cron_error(cron: str) -> str:

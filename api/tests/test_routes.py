@@ -106,6 +106,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
         "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
     ],
+    ("/api/v1/tasks/{key:path}/fire", "POST"): [
+        "test_schedule_firing.test_a_fire_marks_the_task_due_and_a_second_one_coalesces",
+        "test_schedule_firing.test_firing_anything_but_a_scheduled_task_is_404",
+    ],
     ("/api/v1/tasks/{key:path}/labels", "POST"): [
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
         "test_internal_tasks.test_labels_go_only_to_an_internal_task_with_a_row",
