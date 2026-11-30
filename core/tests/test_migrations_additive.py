@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from fact.core.migration_rules import breaking_between, breaking_ops, undeclared
+from fact.core import api_compat as shipped
+from fact.core.migration_rules import API_COMPAT, api_compat, breaking_between, breaking_ops, undeclared
 
 VERSIONS = Path(__file__).resolve().parents[1] / "migrations" / "versions"
 HEADER = 'revision = "{rev}"\ndown_revision = {down}\n'
@@ -58,3 +59,19 @@ def test_an_upgrade_is_breaking_when_a_migration_between_the_heads_is(tmp_path: 
     assert breaking_between(tmp_path / "old", tmp_path / "new") == ["r3"]  # r1 ran already
     assert breaking_between(tmp_path / "new", tmp_path / "new") == []
     assert breaking_between(tmp_path / "new", tmp_path / "old") == ["r4 is not an ancestor of r2"]  # a rollback
+
+
+def test_the_shipped_api_compat_reads_as_source() -> None:
+    assert api_compat(Path(__file__).resolve().parents[2]) == shipped.API_COMPAT
+
+
+def test_an_upgrade_is_breaking_when_api_compat_moves(tmp_path: Path) -> None:
+    old, new = tmp_path / "old", tmp_path / "new"
+    for checkout in (old, new):
+        _migration(checkout / "core/migrations/versions", "r1", None, "    pass")
+    (new / API_COMPAT).parent.mkdir(parents=True)
+
+    (new / API_COMPAT).write_text("API_COMPAT = 1\n", encoding="utf-8")
+    assert breaking_between(old, new) == []  # a pin without the file counts as 1
+    (new / API_COMPAT).write_text("API_COMPAT = 2\n", encoding="utf-8")
+    assert breaking_between(old, new) == ["API_COMPAT 1 -> 2"]

@@ -12,8 +12,8 @@ A project's home moving needs no generation: the running worker loads a new `.fa
 (`fact.worker.config_versions`).
 
 Either way the old generations keep serving their runs: the scheduler is never turned off and no run is waited for,
-unless a migration between the newest generation's pin and the new one says `breaking = True`
-(`fact.core.migration_rules`): the new pin is then prepared but not made current, and `fact.cli.breaking` stops the
+unless a migration between the newest generation's pin and the new one says `breaking = True`, or their
+`API_COMPAT` differs (`fact.core.migration_rules`, `breaking_between`): the new pin is then prepared but not made current, and `fact.cli.breaking` stops the
 open runs, upgrades and starts their tasks again. No check runs while a breaking upgrade is in progress.
 While the newest generation's worker is not through its start, nothing is added; if it fails to start, `fact dev`
 deletes it (`Generations.exited`), the previous one stays current, and the next check tries again. A failed check (git, `uv sync`, the API) is printed and retried at the next one.
