@@ -117,7 +117,7 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
 
   expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
   expect(posted).toEqual([
-    { path: "gate r1 approve_plan-1", body: { decision: "approve", note: "go ahead" } },
+    { path: "gate r1 needs_human-1", body: { decision: "approve", note: "go ahead" } },
   ]);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
@@ -134,7 +134,7 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
 
   await expect
     .poll(() => posted)
-    .toEqual([{ path: "gate r1 approve_plan-1", body: { decision: "reject", note: "" } }]);
+    .toEqual([{ path: "gate r1 needs_human-1", body: { decision: "reject", note: "" } }]);
 });
 
 test("a failed run offers its failed step, no new run and no way to dismiss it", async () => {

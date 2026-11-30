@@ -283,7 +283,7 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
             "waiting",
             [("implement", "agent", "finished", "passed", None), ("wait_for_review", "github", "waiting", None, None)],
         ),
-        5: ("waiting", [("approve_plan", "gate", "waiting", None, None)]),
+        5: ("waiting", [("needs_human", "gate", "waiting", None, None)]),
         6: ("waiting", [("implement", "agent", "finished", "rate_limited", {"resume_at": resume})]),
     }
     ids = {n: await _add_run(client, n, f"gh:acme/app#{n}", status=status) for n, (status, _) in steps.items()}
@@ -303,6 +303,6 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
     assert where == {
         "1": ("Implementing", None, None),
         "3": ("wait_for_review", "review", None),
-        "5": ("approve_plan", "gate", None),
+        "5": ("needs_human", "gate", None),
         "6": ("Implementing", "usage_limit", "2026-01-01T14:00:00Z"),
     }

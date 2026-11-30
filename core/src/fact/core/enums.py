@@ -17,7 +17,7 @@ class RunOutcome(StrEnum):
     NOTHING_TO_DO = "nothing_to_do"  # it succeeded with nothing to do: no output
     FAILED = "failed"
     NEEDS_HUMAN = "needs_human"  # the run gave up and needs a person, such as an exhausted checks loop
-    STOPPED = "stopped"  # a person stopped the run (Stop on its page), or rejected its plan at the `approve_plan` gate
+    STOPPED = "stopped"  # a person stopped the run (Stop on its page)
 
 
 class OutputKind(StrEnum):

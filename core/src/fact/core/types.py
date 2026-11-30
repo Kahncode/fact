@@ -74,7 +74,6 @@ class Task(_Model):
     priority: Priority = "medium"
     depends_on: list[str] = Field(default_factory=list)
     path: str | None = None  # for file tasks
-    require_plan_approval: bool | None = None  # the task's own setting; None: the project's
     needs_human: bool = False  # an issue carrying `fact:needs-human`: held until a person releases it
 
 
@@ -200,7 +199,6 @@ class RunInput(_Model):
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
-    require_plan_approval: bool = False  # open an `approve_plan` gate before any work (task, else project setting)
     handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`

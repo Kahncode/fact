@@ -59,7 +59,6 @@ def _parse(path: Path, rel: str) -> _Entry:
         priority=meta.get("priority") or "medium",
         depends_on=[str(d) for d in meta.get("depends_on") or []],
         path=rel,
-        require_plan_approval=meta.get("require_plan_approval"),
     )
     return _Entry(task, str(meta.get("status", "")), moved=bool(meta.get("moved_to")))
 

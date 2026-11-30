@@ -1,15 +1,13 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.6 too while fact `main`'s check, which runs on this file, is 0.6 (0.7 moved merge and classify onto `ChangeSet`).
-fact: "~0.6 || ~0.7"
+# 0.7 too while fact `main`'s check, which runs on this file, is 0.7 (0.8 removed the plan approval switch).
+fact: "~0.7 || ~0.8"
 repositories:
   - full_name: Kahncode/fact
     role: factory
 task_source:
   kind: github
   repo: Kahncode/fact
-# A task is approved when a person labels its issue `fact:ready`, so no plan approval gate on top of that.
-require_plan_approval: false
 # The workflow of a task no workflow file serves (each file's `serves` picks the tasks it takes).
 workflows:
   default: standard

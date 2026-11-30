@@ -74,7 +74,6 @@ class ProjectConfig(_Model):
     default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
     budget_usd_per_day: float | None = Field(default=None, ge=0)
     merge_policy: Literal["human"] = "human"
-    require_plan_approval: bool = True
     workflows: WorkflowsConfig
     # harness and model of every agent step no workflow file stage sets (`fact.worker.routing`)
     defaults: Route = DEFAULT_ROUTE

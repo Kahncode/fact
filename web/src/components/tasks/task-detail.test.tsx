@@ -80,11 +80,11 @@ test("a task whose run asks a question is answered on the task's page, as in the
     notification_id: 3,
     run_id: "r1",
     kind: "gate_waiting",
-    title: "gh:acme/app#1 waits for you at gate approve_plan-1",
+    title: "gh:acme/app#1 waits for you at gate needs_human-1",
     body: "Ship the plan?\n\nApprove or reject it in the inbox.",
     task_key: "gh:acme/app#1",
     link: null,
-    gate_id: "approve_plan-1",
+    gate_id: "needs_human-1",
   };
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
@@ -102,7 +102,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
   fireEvent.change(within(card).getByLabelText("Reply"), { target: { value: "go" } });
   fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
   await waitFor(() => {
-    expect(answered).toEqual({ gate: "approve_plan-1", decision: "approve", note: "go" });
+    expect(answered).toEqual({ gate: "needs_human-1", decision: "approve", note: "go" });
   });
 });
 

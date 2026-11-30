@@ -38,7 +38,7 @@ from fastapi import FastAPI, HTTPException
 from seeded_live import seed_live
 
 PROJECT = "demo"
-GATE_ID = "approve_plan-1"
+GATE_ID = "needs_human-1"
 PR_URL = f"https://github.com/example/{PROJECT}/pull/7"
 
 # Each sample run: its create body, then the update the worker would send, if any.
@@ -147,13 +147,13 @@ async def _notify(client: httpx.AsyncClient, run_id: str, key: str, fields: dict
 
 
 async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
-    """Open gate `approve_plan-1` as `record_gate_opened` and the workflow's notification would."""
-    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "approve_plan", "kind": "gate"})
-    outputs = {"gate_id": GATE_ID, "kind": "approve_plan", "details": {"summary": "Approve the plan to go on."}}
+    """Open gate `needs_human-1` as `record_gate_opened` and the workflow's notification would."""
+    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "needs_human", "kind": "gate"})
+    outputs = {"gate_id": GATE_ID, "kind": "needs_human", "details": {"summary": "Approve to go on."}}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
-    title = f"task:seed-running waits for you at gate {GATE_ID} (approve_plan)"
-    fields = {"kind": "gate_waiting", "title": title, "body": "Approve the plan to go on."}
+    title = f"task:seed-running waits for you at gate {GATE_ID} (needs_human)"
+    fields = {"kind": "gate_waiting", "title": title, "body": "Approve to go on."}
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 
