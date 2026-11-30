@@ -2560,6 +2560,11 @@ export interface components {
         /** RunStart */
         RunStart: {
             /**
+             * Handoff
+             * @default true
+             */
+            handoff: boolean;
+            /**
              * Override Deps
              * @default false
              */

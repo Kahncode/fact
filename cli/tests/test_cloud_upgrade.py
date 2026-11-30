@@ -40,6 +40,8 @@ class FakeApi:
         self.stopping: list[str] = []
         self.forced: list[str] = []
         self.started: list[str] = []
+        self.no_handoff: list[str] = []  # the tasks started without a handoff note
+        self.failing: dict[str, UpgradeApiError] = {}  # by task: the start raises it
 
     def add(self, run_id: str, sha: str = OLD, **state: object) -> FakeRun:
         self.runs[run_id] = FakeRun(OpenRun(run_id, f"gh:o/acme#{run_id}", "acme"), sha, **state)  # type: ignore[arg-type]
@@ -78,9 +80,13 @@ class FakeApi:
     def finish(self, run_id: str, outcome: str = RunOutcome.STOPPED) -> None:
         self.runs[run_id].status, self.runs[run_id].outcome = RunStatus.FINISHED, outcome
 
-    def start(self, task_key: str, project: str) -> str | None:
+    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None:
         assert project == "acme"
+        if task_key in self.failing:
+            raise self.failing[task_key]
         self.started.append(task_key)
+        if not handoff:
+            self.no_handoff.append(task_key)
         return None
 
 
@@ -226,7 +232,26 @@ def test_a_run_that_ignores_its_stop_is_terminated_and_its_task_started_again(fa
     assert api.forced == ["stuck"]
     factory.restart()
     factory.check()
-    assert api.started == ["gh:o/acme#stuck"]  # from its pushed branch and PR, with no handoff note
+    assert api.started == ["gh:o/acme#stuck"]  # from its pushed branch and PR
+    assert api.no_handoff == ["gh:o/acme#stuck"]  # not an older run's note: it predates the work this one pushed
+
+
+def test_a_run_whose_start_fails_does_not_hold_up_the_next_one(factory: Factory, api: FakeApi) -> None:
+    api.add("broken", status=RunStatus.WAITING, long_wait=True)
+    api.add("review", status=RunStatus.WAITING, long_wait=True)
+    api.failing["gh:o/acme#broken"] = UpgradeApiError("starting gh:o/acme#broken answered 502: Temporal is down")
+    factory.check()
+    api.finish("broken")
+    api.finish("review")
+
+    factory.check()
+    assert api.started == ["gh:o/acme#review"]
+    assert "broken" not in api.done  # tried again at the next check
+
+    del api.failing["gh:o/acme#broken"]
+    factory.check()
+    assert api.started == ["gh:o/acme#review", "gh:o/acme#broken"]
+    assert api.no_handoff == []  # both stopped gracefully: each gets its note
 
 
 def test_an_api_that_cannot_be_reached_is_retried_at_the_next_check(factory: Factory, api: FakeApi) -> None:
@@ -289,3 +314,32 @@ def test_the_api_client_reads_the_runs_and_records_each_restart(monkeypatch: pyt
         ("POST", "/api/v1/runs/r1/stop"),
     ]
     assert b'"force":true' in calls[-1][2].replace(b" ", b"")
+
+
+@pytest.mark.parametrize("answer", [404, 409, 422])
+def test_the_api_client_takes_a_start_refused_by_the_api_as_refused(
+    monkeypatch: pytest.MonkeyPatch, answer: int
+) -> None:
+    bodies: list[bytes] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content.replace(b" ", b""))
+        return httpx.Response(answer, json={"detail": "cannot start"})
+
+    transport = httpx.MockTransport(reply)
+    monkeypatch.setattr(
+        api_client, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport)
+    )
+
+    assert HttpUpgradeApi().start("gh:o/acme#1", "acme", handoff=False) == '{"detail":"cannot start"}'
+    assert b'"handoff":false' in bodies[0]
+
+
+def test_the_api_client_raises_on_a_start_the_api_could_not_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    transport = httpx.MockTransport(lambda _request: httpx.Response(502, text="Temporal refused the start"))
+    monkeypatch.setattr(
+        api_client, "make_client", lambda _policy: httpx.Client(base_url="http://x", transport=transport)
+    )
+
+    with pytest.raises(UpgradeApiError, match="502"):
+        HttpUpgradeApi().start("gh:o/acme#1", "acme")

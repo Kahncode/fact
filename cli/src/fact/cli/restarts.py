@@ -34,8 +34,8 @@ class Restarts:
         self._log(f"{run.task_key}: ended {outcome or 'with no outcome'} while stopping; not started again")
         return True
 
-    def start_again(self, run: OpenRun) -> str | None:
+    def start_again(self, run: OpenRun, *, handoff: bool = True) -> str | None:
         """Start the run's task again as a manual start; return why it was refused (logged), or None."""
-        refused = self._api.start(run.task_key, run.project)
+        refused = self._api.start(run.task_key, run.project, handoff=handoff)
         self._log(f"{run.task_key}: not started again: {refused}" if refused else f"{run.task_key}: started again")
         return refused

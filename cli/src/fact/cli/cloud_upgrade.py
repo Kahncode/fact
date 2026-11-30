@@ -18,7 +18,9 @@ The cloud upgrade: older versions keep no waiting run alive, and drain within a 
 
 Each run asked to stop is recorded through the API first (`upgrade_restarts`), with the time it was asked, so a control
 worker restarted part way (its disk empty) asks it again, terminates it on time and starts its task. Every time
-compared is the API's. The scheduler is never touched. An API that cannot be reached is retried at the next check.
+compared is the API's. The scheduler is never touched. An API that cannot be reached is retried at the next check; a
+call failing for one run is logged and retried at the next check, the other runs going on. A start the API refuses
+(4xx) is logged, recorded as the run's note and not retried.
 """
 
 import time
@@ -72,7 +74,10 @@ class CloudUpgrade:
         if not self._current(found.factory_sha):
             return  # the runs start again on the current version: once it is served here
         for run in found.runs:
-            self._handle(run, found.now)
+            try:
+                self._handle(run, found.now)
+            except UpgradeApiError as exc:  # this run only: the others go on
+                self._log(f"{run.run.task_key}: {exc}; retrying at the next check")
 
     def _current(self, factory_sha: str) -> bool:
         """Whether `factory_sha` is the newest generation's, through its start."""
@@ -112,5 +117,6 @@ class CloudUpgrade:
         if self._restarts.ended_otherwise(run.run, run.outcome):
             self._api.update_restart(run.run.run_id, done=True, note=f"ended {run.outcome or 'with no outcome'}")
             return
-        refused = self._restarts.start_again(run.run)
+        forced = run.restart is not None and run.restart.forced_at is not None
+        refused = self._restarts.start_again(run.run, handoff=not forced)  # terminated: it wrote no note
         self._api.update_restart(run.run.run_id, done=True, note=refused)

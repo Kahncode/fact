@@ -3484,6 +3484,11 @@
       },
       "RunStart": {
         "properties": {
+          "handoff": {
+            "default": true,
+            "title": "Handoff",
+            "type": "boolean"
+          },
           "override_deps": {
             "default": false,
             "title": "Override Deps",

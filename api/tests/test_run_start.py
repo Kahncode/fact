@@ -181,6 +181,21 @@ async def test_restart_after_a_stop_gets_the_handoff_note(app: FastAPI, client: 
     assert fake.inputs[1].repos[0].branch == fake.inputs[0].repos[0].branch  # the same branch, so the same PR
 
 
+async def test_a_start_without_handoff_gets_no_older_runs_note(app: FastAPI, client: AsyncClient) -> None:
+    fake = FailingClient()
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    first = (await start(client, task_key="task:M1-02")).json()
+    update = {"status": "finished", "outcome": "stopped", "started_at": "2026-11-01T00:00:00Z"}
+    await client.patch(f"/api/v1/runs/{first['run_id']}", json=update)
+    app.state.artifacts.put_bytes(handoff_key(first["run_id"]), b"## Handoff\n")
+    second = (await start(client, task_key="task:M1-02")).json()
+    await client.patch(f"/api/v1/runs/{second['run_id']}", json=update)  # terminated: it wrote no note
+
+    again = await start(client, task_key="task:M1-02", handoff=False)
+    assert again.status_code == HTTPStatus.CREATED, again.text
+    assert fake.inputs[2].handoff_ref is None  # the first run's note predates the second's pushed work
+
+
 async def test_temporal_down_is_503(client: AsyncClient) -> None:
     response = await start(client, task_key="task:M1-02")
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE, response.text
