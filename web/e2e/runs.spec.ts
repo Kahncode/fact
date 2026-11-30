@@ -25,7 +25,10 @@ test("the runs list filtered to failed runs shows only those, and the filter sta
 
 test("every project's runs are at /runs", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^Running/ }).click();
+  // `keyboard.press` does not wait, so wait for the shell (and the listener it adds) to mount first.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await page.keyboard.press("g");
+  await page.keyboard.press("r");
   await expect(page).toHaveURL(/\/runs$/);
   await expect(page.getByRole("table", { name: "Runs" }).getByRole("row")).toHaveCount(7);
 });

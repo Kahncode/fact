@@ -107,9 +107,16 @@ function inboxSearch(search: Record<string, unknown>): { item?: number } {
   return Number.isInteger(item) && item > 0 ? { item } : {};
 }
 
+/** The user home's search: the opened item, and the project its inbox is filtered to. */
+function homeSearch(search: Record<string, unknown>): { item?: number; project?: string } {
+  const project = typeof search.project === "string" && search.project ? search.project : undefined;
+  return { ...inboxSearch(search), ...(project && { project }) };
+}
+
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  validateSearch: homeSearch,
   component: HomePage,
 });
 

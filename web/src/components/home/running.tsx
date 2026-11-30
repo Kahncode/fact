@@ -1,18 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { projectsQuery } from "@/api/queries";
-import { useRunning, type InFlight } from "@/components/home/home-data";
+import type { InFlight } from "@/components/home/home-data";
 import { Dot, HomeRow, ProjectChip } from "@/components/home/home-row";
-import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
+import { HOME_SHOWN } from "@/components/home/section";
 import { TaskLink } from "@/components/links";
-import { ErrorState, Loading } from "@/components/states";
 import { apiDate, formatDuration } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 // Home's Running (docs/spec/11-ui-and-notifications.md, Home): the tasks with a run going, one row per task with what
-// its run does now and for how long it has gone; a row opens the task's page. On the user home it is a section of its
-// own, across projects, leaving the tasks waiting on you to Needs you; in a project's Queue it lists every one.
+// its run does now and for how long it has gone; a row opens the task's page. A project's Queue lists every one.
 
 function tone(entry: InFlight): string {
   if (entry.needsYou || entry.doing.startsWith("Paused") || entry.doing.startsWith("Waiting")) {
@@ -76,28 +74,5 @@ export function RunningRows({
         />
       ))}
     </ul>
-  );
-}
-
-/** The user home's Running: the tasks running in every project, but those waiting on you (under Needs you). */
-export function Running() {
-  const { runs, rows } = useRunning(undefined);
-  const link = { to: "/runs" } as const;
-  return (
-    <HomeSection id="home-running" title="Running" count={runs.data && rows.length} link={link}>
-      {runs.isPending && <Loading label="Loading what runs…" />}
-      {runs.isError && (
-        <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
-      )}
-      {runs.data && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">Nothing is running.</p>
-      )}
-      {rows.length > 0 && (
-        <div className="flex grow flex-col rounded-md border bg-card py-1">
-          <RunningRows rows={rows} project={undefined} label="Running" />
-          <More hidden={rows.length - HOME_SHOWN} link={link} />
-        </div>
-      )}
-    </HomeSection>
   );
 }

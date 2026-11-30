@@ -25,18 +25,22 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
   await expect(page.getByRole("heading", { name: /^Recently finished/ })).toBeVisible();
 });
 
-test("Home at / shows what needs you, what runs and what finished, across projects", async ({
+test("Home at / shows your projects, each a link to it, then your inbox across projects", async ({
   page,
 }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
-  await expect(page.getByRole("region", { name: "What holds new runs" })).toContainText(
-    "demo is paused",
+  const projects = page.getByRole("region", { name: "Your projects" });
+  const demo = projects.getByRole("link", { name: /^demo/ });
+  await expect(demo).toContainText("paused");
+  await expect(projects.getByRole("link", { name: "All projects →" })).toHaveAttribute(
+    "href",
+    "/projects",
   );
-  await expect(page.getByRole("group", { name: "Runs" })).toContainText("6");
-  await expect(page.getByRole("navigation", { name: "Projects" })).toContainText("demo");
-  await expect(page.getByRole("heading", { name: /^Needs you/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Running/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Recently finished/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Inbox items" })).toBeVisible();
+
+  await demo.click();
+  await expect(page).toHaveURL(/\/demo$/);
 });

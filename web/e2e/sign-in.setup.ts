@@ -11,6 +11,7 @@ setup("sign in through the one-time link", async ({ page, playwright }) => {
   await api.dispose();
 
   await page.goto(path);
-  await expect(page).toHaveURL("/");
+  // Home: its inbox opens its first item, `?item=<id>`
+  await expect(page).toHaveURL(/\/(\?item=\d+)?$/);
   await page.context().storageState({ path: STORAGE_STATE });
 });

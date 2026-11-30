@@ -203,6 +203,14 @@ export function goTarget(key: GoKey, project: string | undefined) {
 /** The window event that opens the shortcuts help, as `?` does (`Shortcuts` listens for it). */
 export const OPEN_HELP = "fact:shortcuts-help";
 
+/** The window event that opens the project switcher, as `g p` does (`ProjectSwitcher` listens for it). */
+export const OPEN_SWITCHER = "fact:project-switcher";
+
+/** Open the project switcher from anywhere. */
+export function openProjectSwitcher() {
+  window.dispatchEvent(new Event(OPEN_SWITCHER));
+}
+
 /** Open the shortcuts help from anywhere: the user menu's Keyboard shortcuts. */
 export function openShortcutsHelp() {
   window.dispatchEvent(new Event(OPEN_HELP));

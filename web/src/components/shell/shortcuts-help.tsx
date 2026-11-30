@@ -7,6 +7,7 @@ import {
   goTarget,
   keyCaps,
   OPEN_HELP,
+  openProjectSwitcher,
   sheetSections,
   useRegisteredShortcuts,
   useShortcuts,
@@ -20,7 +21,7 @@ const GO: readonly { key: GoKey; page: string; across?: string }[] = [
   { key: "i", page: "Inbox", across: "Your inbox" },
   { key: "t", page: "Tasks", across: "Projects" },
   { key: "r", page: "Runs" },
-  { key: "n", page: "Insights", across: "Home's numbers" },
+  { key: "n", page: "Insights" },
   { key: "s", page: "Settings" },
 ];
 
@@ -39,8 +40,8 @@ export function Shortcuts({
 }) {
   const navigate = useNavigate();
   const shortcuts: Shortcut[] = [
-    // `g s` only in a project: there is no factory Settings page
-    ...GO.filter(({ key }) => project !== undefined || key !== "s").map(
+    // `g s` and `g n` only in a project: there is no factory Settings page nor numbers across projects
+    ...GO.filter(({ key }) => project !== undefined || (key !== "s" && key !== "n")).map(
       ({ key, page, across }) => ({
         keys: ["g", key],
         label: `Go to ${project ? page : (across ?? page)}`,
@@ -49,6 +50,7 @@ export function Shortcuts({
         },
       }),
     ),
+    { keys: ["g", "p"], label: "Open the project switcher", run: openProjectSwitcher },
     {
       keys: ["?"],
       label: "Show the keyboard shortcuts",

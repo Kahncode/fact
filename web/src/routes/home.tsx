@@ -1,12 +1,23 @@
-import { ProjectHomeView, UserHomeView } from "@/components/home/home";
+import { getRouteApi } from "@tanstack/react-router";
+
+import { ProjectHomeView } from "@/components/home/home";
+import { UserHome } from "@/components/home/user-home";
 import { Page } from "@/components/page";
 
-// Home at `/`, across projects (docs/spec/11-ui-and-notifications.md, Home); your inbox is its own page, `/inbox`.
+const route = getRouteApi("/");
+
+// The user home at `/` (docs/spec/11-ui-and-notifications.md, Home): its search holds the opened item (`?item=`) and
+// the project the inbox is filtered to (`?project=`).
 export function HomePage() {
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
   return (
-    <Page title="Home">
-      <UserHomeView />
-    </Page>
+    <UserHome
+      search={search}
+      onSearch={(next) => {
+        void navigate({ search: next, replace: true, resetScroll: false });
+      }}
+    />
   );
 }
 

@@ -1,8 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { ProjectHomeView, UserHomeView } from "@/components/home/home";
+import { ProjectHomeView } from "@/components/home/home";
+import { UserHome, type HomeSearch } from "@/components/home/user-home";
 import { notification, runRow, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -83,26 +85,44 @@ const OPEN = [
   }),
 ];
 
-/** Seed the API; return the query of every Finished request, in order. */
-function seed(): string[] {
+const ACTIVITY = { running: 0, next_up: 0, failed_runs: 0, cost_usd: "0", cost_unknown_steps: 0 };
+
+function activity(name: string, fields: Partial<Schemas["ProjectActivity"]>) {
+  const days = ["23", "24", "25", "26", "27", "28", "29"].map((day) => ({
+    day: `2026-11-${day}`,
+    prs: 0,
+  }));
+  return { ...ACTIVITY, project: name, merged_days: days, ...fields };
+}
+
+/** Seed the API; return the query of every Finished request and the project of every inbox list, in order. */
+function seed(): { finished: string[]; inbox: (string | null)[] } {
   const finished: string[] = [];
+  const inbox: (string | null)[] = [];
   server.use(
+    http.get("/api/v1/project-activity", ({ response }) =>
+      response(200).json([
+        activity("acme", { running: 2, next_up: 1, merged_days: [{ day: "2026-11-29", prs: 3 }] }),
+        activity("shop", {}),
+      ]),
+    ),
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([
         project({}),
         project({ id: 2, name: "shop", home_repo: "example/shop" }),
       ]),
     ),
-    http.get("/api/v1/notifications", ({ response }) =>
-      response(200).json([
+    http.get("/api/v1/notifications", ({ query, response }) => {
+      if (query.get("resolved") === "false" && query.get("limit") === null)
+        inbox.push(query.get("project"));
+      return response(200).json([
         notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" }),
         notification({ id: 5, kind: "usage_wait", task_key: "gh:acme/app#2", run_id: "a" }),
-      ]),
-    ),
+      ]);
+    }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) =>
       response(200).json({ ...WEEK, project: "acme" }),
     ),
-    http.get("/api/v1/insights", ({ response }) => response(200).json({ ...WEEK, runs: 9 })),
     http.get("/api/v1/runs", ({ query, response }) =>
       response(200).json(
         [
@@ -123,45 +143,34 @@ function seed(): string[] {
       return response(200).json(params.project === "acme" ? [CLOSED] : []);
     }),
   );
-  return finished;
+  return { finished, inbox };
 }
 
-test("the user home: what needs you opens in your inbox, what runs, and what finished last", async () => {
-  const finished = seed();
+function Home() {
+  const [search, setSearch] = useState<HomeSearch>({});
+  return <UserHome search={search} onSearch={setSearch} />;
+}
 
-  renderWithRouter(<UserHomeView />);
+test("the user home: project cards lead to their project, those needing you first; chips filter the inbox", async () => {
+  const { inbox } = seed();
 
-  // the usage-limit wait is not asked of you: it is a run in flight, paused
-  const needs = await screen.findByRole("list", { name: "Needs you" });
-  expect(within(needs).getAllByRole("link")).toHaveLength(1);
-  expect(within(needs).getByRole("link")).toHaveAttribute("href", "/inbox?item=4");
-  // each heading opens the page that lists it all: your inbox, the runs; Finished has no page across projects
-  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/inbox");
-  expect(screen.getByRole("link", { name: /^Running/ })).toHaveAttribute("href", "/runs");
+  renderWithRouter(<Home />);
 
-  // the task waiting on you is under Needs you, not repeated here
-  const running = await screen.findByRole("list", { name: "Running" });
-  expect(
-    within(running)
-      .getAllByRole("listitem")
-      .map((row) => row.textContent),
-  ).toEqual([
-    expect.stringMatching(/^Paused taskacme#2.*Paused on usage limit/),
-    expect.stringMatching(/^Shop taskshop#3.*Implement/),
-  ]);
-
-  const done = await screen.findByRole("table", { name: "Finished" });
-  expect(within(done).getAllByRole("row")[1]).toHaveTextContent(
-    /#20.*Copy buttonsacmeCompletedmedium2 runs25m 00s\$1\.75\+\?/,
+  const projects = await screen.findByRole("region", { name: "Your projects" });
+  const cards = await within(projects).findAllByRole("link", { name: /need you/ });
+  expect(cards.map((card) => card.getAttribute("href"))).toEqual(["/acme", "/shop"]);
+  // the usage-limit wait needs nobody: only the question counts
+  await within(projects).findByText(/2 running · 1 next/);
+  expect(cards[0]).toHaveTextContent(/^acme→1 need you · 2 running · 1 next3 merged this week/);
+  expect(within(projects).getByRole("link", { name: "All projects →" })).toHaveAttribute(
+    "href",
+    "/projects",
   );
-  expect(finished).toEqual(["acme limit=5", "shop limit=5"]);
-  expect(screen.queryByRole("link", { name: /^Recently finished/ })).toBeNull();
 
-  expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("9");
-  expect(screen.queryByRole("heading", { name: "Cost per day" })).toBeNull();
-  expect(screen.getByRole("navigation", { name: "Projects" })).toHaveTextContent(
-    "acme1 need youshop0 need you",
-  );
+  fireEvent.click(await screen.findByRole("button", { name: /^shop/ }));
+  await screen.findByRole("button", { name: /^shop/, pressed: true });
+  expect(inbox.at(0)).toBeNull();
+  expect(inbox.at(-1)).toBe("shop");
 });
 
 test("a project's Queue: what runs and what it does, what is up next in order, and what is held", async () => {

@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 test("the project switcher and the tabs navigate between a project's pages", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "All projects" }).click();
-  await page.getByRole("menuitem", { name: "demo" }).click();
+  await page.getByRole("button", { name: /^Home/ }).click();
+  await page.getByRole("menuitem", { name: /^demo/ }).click();
 
   await expect(page).toHaveURL(/\/demo$/);
   const tabs = page.getByRole("navigation", { name: "Project" });
