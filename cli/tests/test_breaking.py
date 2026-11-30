@@ -16,7 +16,7 @@ from fact.cli.upgrade_api import RUNS_PAGE, HttpUpgradeApi, OpenRun, UpgradeApiE
 from fact.cli.use import current_pin
 from fact.core import generations
 from fact.core.enums import RunOutcome
-from fact.core.migration_rules import VERSIONS
+from fact.core.migration_rules import API_COMPAT, VERSIONS
 from fact.core.settings import ProjectRef, Settings
 from follow_fakes import NEW, OLD, Clock, Remote, make_workers, pin, started, worker_specs
 
@@ -83,13 +83,21 @@ def workers(project_settings: Settings, tmp_path: Path) -> Generations:
 
 
 class MigratingRemote(Remote):
-    """`main`'s new pin adds migration `m2`: `migration` is its `upgrade()` (breaking when it drops)."""
+    """
+    `main`'s new pin adds migration `m2`, with `migration` as its `upgrade()`.
+
+    `m2` is breaking when it drops; with `api_compat` the pin declares that `API_COMPAT` (the old one none, so 1).
+    """
 
     migration = 'op.drop_column("a", "b")'
+    api_compat: int | None = None
 
     def prepare(self, *args: object) -> Path:
         checkout = super().prepare(*args)
         _migrations(checkout, ("m1", None, 'op.create_table("a")'), ("m2", "m1", self.migration))
+        if self.api_compat is not None:
+            (checkout / API_COMPAT).parent.mkdir(parents=True, exist_ok=True)
+            (checkout / API_COMPAT).write_text(f"API_COMPAT = {self.api_compat}\n", encoding="utf-8")
         return checkout
 
 
@@ -139,9 +147,15 @@ def _old_workers(workers: Generations) -> list[str]:
     return list(generations.worker_names(generations.all_generations(workers.directory)[0]))
 
 
+@pytest.mark.parametrize(
+    ("migration", "api_compat"),
+    [('op.drop_column("a", "b")', None), ('op.create_table("b")', 2)],
+    ids=["breaking migration", "api refuses older generations"],
+)
 def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again(
-    project_settings: Settings, workers: Generations, remote: MigratingRemote
+    project_settings: Settings, workers: Generations, remote: MigratingRemote, migration: str, api_compat: int | None
 ) -> None:
+    remote.migration, remote.api_compat = migration, api_compat
     api = FakeApi()
     factory = _factory(project_settings, workers, remote, api)
     old_workers = _old_workers(workers)
@@ -293,11 +307,12 @@ def test_the_api_down_as_a_breaking_upgrade_begins_is_retried_at_the_next_check(
     assert factory.breaking.active
 
 
+@pytest.mark.parametrize("api_compat", [None, 1], ids=["no API_COMPAT", "API_COMPAT unchanged"])
 def test_an_upgrade_with_only_additive_migrations_stops_no_run(
-    project_settings: Settings, workers: Generations, remote: MigratingRemote
+    project_settings: Settings, workers: Generations, remote: MigratingRemote, api_compat: int | None
 ) -> None:
     api = FakeApi()
-    remote.migration = 'op.create_table("b")'
+    remote.migration, remote.api_compat = 'op.create_table("b")', api_compat
     factory = Factory(project_settings, workers, remote, api)
     remote.main = NEW
 

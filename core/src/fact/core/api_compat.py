@@ -1,0 +1,12 @@
+"""
+The API's compatibility level with older worker generations: a change after which the API refuses them bumps it.
+
+Two generations share one API: when `fact dev --follow` upgrades, the API restarts from the new pin while the older
+generation's worker drains its runs against it. A change whose API refuses that worker's calls (a route it calls
+removed or renamed, a payload it sends rejected, auth it does not send, as #237's auth on every route) leaves its runs
+unable to record anything. Such a change adds 1 to `API_COMPAT`: the follower (`fact.core.migration_rules`,
+`breaking_between`) reads it from both pins, as source, and treats an upgrade across a different value like one across
+a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
+"""
+
+API_COMPAT = 1
