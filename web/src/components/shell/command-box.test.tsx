@@ -1,16 +1,27 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
+import type { Schemas } from "@/api/client";
+import { RunActions } from "@/components/run/run-actions";
 import { CommandBox } from "@/components/shell/command-box";
+import { TaskPageActions } from "@/components/tasks/task-actions";
+import { remember } from "@/lib/recent";
+import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-const TASK = {
+const TASK: Schemas["SearchTask"] = {
   key: "gh:acme/app#12",
   title: "Search box",
   project: "acme",
+  state: "ready",
+  updated_at: null,
   can_start: true,
 };
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 test("typing a task key finds the task, and Enter opens its page rather than starting a run", async () => {
   const queries: string[] = [];
@@ -19,6 +30,7 @@ test("typing a task key finds the task, and Enter opens its page rather than sta
       queries.push(query.get("q") ?? "");
       return response(200).json({ projects: [], tasks: [TASK], runs: [] });
     }),
+    http.get("/api/v1/projects", ({ response }) => response(200).json([])),
   );
   const { router } = renderWithRouter(<CommandBox />);
   const box = await screen.findByRole("combobox", { name: "Search" });
@@ -47,6 +59,7 @@ test("Enter right after typing never chooses from the previous text's results", 
         runs: [],
       }),
     ),
+    http.get("/api/v1/projects", ({ response }) => response(200).json([])),
   );
   const { router } = renderWithRouter(<CommandBox />);
   const box = await screen.findByRole("combobox", { name: "Search" });
@@ -72,4 +85,100 @@ test("Ctrl+K focuses the box from anywhere, and it lists the actions before any 
 
   expect(box).toHaveFocus();
   expect(screen.getByRole("option", { name: /Go to Projects/ })).toBeVisible();
+});
+
+test("a closed task found is listed after the open one, marked closed", async () => {
+  const closed = { ...TASK, key: "gh:acme/app#3", title: "Old box", state: "closed" as const };
+  server.use(
+    http.get("/api/v1/search", ({ response }) =>
+      response(200).json({
+        projects: [],
+        tasks: [TASK, { ...closed, can_start: false }],
+        runs: [],
+      }),
+    ),
+    http.get("/api/v1/projects", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(<CommandBox />);
+  const box = await screen.findByRole("combobox", { name: "Search" });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: "box" } });
+
+  await screen.findByRole("option", { name: /gh:acme\/app#3/ });
+  const tasks = screen
+    .getAllByRole("option")
+    .map((option) => option.textContent)
+    .filter((text) => /^(Tasks)?gh:/.test(text));
+  expect(tasks).toEqual([
+    expect.stringMatching(/#12.*acme · ready$/),
+    expect.stringMatching(/#3.*acme · closed$/),
+  ]);
+});
+
+test("the empty box lists the tasks and runs opened last, newest first", async () => {
+  remember({ kind: "task", project: "acme", key: "gh:acme/app#7", title: "Older task" });
+  remember({ kind: "run", project: "acme", id: "r-42", taskKey: "gh:acme/app#9" });
+  const { router } = renderWithRouter(<CommandBox />);
+  const box = await screen.findByRole("combobox", { name: "Search" });
+  fireEvent.focus(box);
+
+  const options = screen.getAllByRole("option");
+  expect(options[0]).toHaveTextContent(/Recent\s*r-42.*acme · run/);
+  expect(options[1]).toHaveTextContent(/gh:acme\/app#7.*Older task.*acme · task/);
+
+  fireEvent.keyDown(box, { key: "Enter" });
+  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-42");
+});
+
+test("on a task's page the box offers Run now, which starts the run as the page's button does", async () => {
+  const started: string[] = [];
+  server.use(
+    http.post("/api/v1/runs/start", async ({ request, response }) => {
+      started.push((await request.json()).task_key);
+      return response(201).json({
+        project: "acme",
+        run_id: "r-new",
+        temporal_url: "",
+        workflow_id: "wf",
+        workflow_type: "standard",
+      });
+    }),
+  );
+  const task = {
+    key: TASK.key,
+    title: TASK.title,
+    state: "ready",
+    labels: ["fact:ready"],
+    blocked_by: [],
+    runs: [],
+    url: null,
+  } as unknown as Schemas["TaskDetail"];
+  const { router } = renderWithRouter(
+    <>
+      <CommandBox />
+      <TaskPageActions project="acme" task={task} />
+    </>,
+  );
+  const box = await screen.findByRole("combobox", { name: "Search" });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: "run" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Actions\s*Run now/ }));
+
+  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-new");
+  expect(started).toEqual([TASK.key]);
+});
+
+test("on a running run's page the box offers Stop, which opens the page's stop form", async () => {
+  renderWithRouter(
+    <>
+      <CommandBox />
+      <RunActions run={runDetail({ id: "r1", status: "running" })} />
+    </>,
+  );
+  const box = await screen.findByRole("combobox", { name: "Search" });
+  fireEvent.focus(box);
+  expect(screen.getByRole("option", { name: /Add instruction/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("option", { name: /Actions\s*Stop/ }));
+
+  expect(await screen.findByRole("form", { name: "Stop the run" })).toBeVisible();
 });

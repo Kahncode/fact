@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
+import { usePageActions } from "@/lib/page-actions";
 
 type Run = Schemas["RunDetail"];
 
@@ -52,6 +53,7 @@ function ActionForm({
         {prompt}
         <textarea
           required
+          autoFocus
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -182,26 +184,34 @@ export function RunActions({ run }: { run: Run }) {
     setOpen(null);
     setNotice(message);
   };
+  const stop = () => {
+    setOpen("stop");
+  };
+  const addInstruction = () => {
+    setOpen("instruction");
+  };
+  // The header's command box offers the same actions while the run goes.
+  usePageActions(
+    active
+      ? [
+          { id: "run:stop", label: "Stop", detail: run.id, run: stop },
+          {
+            id: "run:add-instruction",
+            label: "Add instruction",
+            detail: run.id,
+            run: addInstruction,
+          },
+        ]
+      : [],
+  );
   return (
     <div className="flex flex-col gap-3">
       {active && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setOpen("stop");
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={stop}>
             Stop
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setOpen("instruction");
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={addInstruction}>
             Add instruction
           </Button>
         </div>
