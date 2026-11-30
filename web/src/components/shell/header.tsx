@@ -8,9 +8,9 @@ import { signOut } from "@/lib/session";
 
 /**
  * The header's top row: the breadcrumb (the project switcher), the search and command box, the notifications and the
- * factory's Settings.
+ * factory's Settings. The `?` beside the box opens the keyboard shortcuts, as the `?` key does.
  */
-export function Header() {
+export function Header({ onHelp }: { onHelp: () => void }) {
   const { project } = useParams({ strict: false });
   return (
     <div className="flex items-center gap-2 py-2 sm:gap-4">
@@ -19,6 +19,16 @@ export function Header() {
       </nav>
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
         <CommandBox />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onHelp}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="hidden font-mono sm:inline-flex"
+        >
+          ?
+        </Button>
         <NotificationsLink />
         <Button asChild variant="ghost" size="sm">
           <Link to="/settings" aria-label="Factory settings">

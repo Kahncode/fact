@@ -107,6 +107,7 @@ export function RunsList({
           rowKey={(run) => run.id}
           rowProps={(run) => ({ "data-run": run.id })}
           linked
+          rowKeys="Runs"
           minWidth="min-w-[56rem]"
         />
       )}

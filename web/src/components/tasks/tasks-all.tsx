@@ -9,6 +9,7 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import { TaskRunLink } from "@/components/tasks/task-bits";
 import { SearchNotice, TasksFilterMenus, TasksSearchBox } from "@/components/tasks/task-filters";
 import { HOLD_LABELS, taskHold } from "@/lib/holds";
+import { FOCUSED_ROW } from "@/lib/row-keys";
 import { matchesSearch, sortTasks, STATE_LABELS, type TasksSearch } from "@/lib/tasks-search";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +78,10 @@ function Row({ project, task }: { project: string; task: Task }) {
     <li
       data-task={task.key}
       onClick={followRowLink}
-      className="flex cursor-pointer gap-3 border-t px-4 py-2.5 transition-colors first:border-t-0 hover:bg-paper-sunken/50 has-[[data-row-link]:focus-visible]:bg-paper-sunken/50"
+      className={cn(
+        "flex cursor-pointer gap-3 border-t px-4 py-2.5 transition-colors first:border-t-0 hover:bg-paper-sunken/50",
+        FOCUSED_ROW,
+      )}
     >
       <StateCircle task={task} />
       <span className="sr-only">{STATE_LABELS[task.state]}</span>
