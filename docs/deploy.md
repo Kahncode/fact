@@ -13,7 +13,7 @@ order. The first deploy is done by hand; CI deploying version bumps comes later 
 | `sync` | `docker/api.Dockerfile` (cron, hourly) | `railway/sync.toml` | private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal server) | `railway/temporal.toml` | TCP proxy, `temporal.sofact.dev` (DNS only) |
 | `temporal-db` | Railway's Postgres | none | private |
-| `temporal-ui` | `docker/temporal-ui.Dockerfile` | `railway/temporal-ui.toml` | `temporal-admin.sofact.dev` (Cloudflare Access) |
+| `temporal-ui` | `docker/temporal-ui.Dockerfile` | `railway/temporal-ui.toml` | `temporal-admin.sofact.dev` (Cloudflare Access; only while needed, Not built yet) |
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
 Temporal and the API on Railway's private network (`temporal.railway.internal:7233`, `api.railway.internal:8000`),
@@ -46,6 +46,12 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
 - **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, although the Settings
   page prints them, and it reads projects and GitHub tokens with factory credentials. [The PC's runner uses the service
   token and the GitHub App's key from its `.env`, step 12.]
+- **Temporal's UI does not check who is asking**: Cloudflare Access guards only the requests that go through
+  Cloudflare. Railway's edge routes by Host and SNI, so a request sent straight to it for `temporal-admin.sofact.dev`
+  reaches the UI without signing in, and the UI can terminate or reset runs; `19-cloud.md`'s "Neither is public" does
+  not hold yet. The fix is a Cloudflare Tunnel to `temporal-ui` on the private network with no Railway domain, or a
+  check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [Give `temporal-ui` its custom domain only while
+  an admin needs it, step 4, and remove it under **Settings > Networking** afterwards; without one it is private.]
 - **Artifacts and step logs are files on the `api` service's volume** (Supabase Storage comes later), so the `api`
   service runs one replica.
 
@@ -121,7 +127,8 @@ Supabase's built-in email is rate-limited and for testing only, so its emails go
    its variables (step 6). No public domain. Under **Settings > Networking**, add a **TCP proxy** to port `7233` only
    when you reach step 12, and note its `<host>:<port>`.
 4. **temporal-ui**: from the repository, named `temporal-ui`, config `railway/temporal-ui.toml`, its variables;
-   **Networking > Custom domain** `temporal-admin.sofact.dev`, target port `8080`.
+   **Networking > Custom domain** `temporal-admin.sofact.dev`, target port `8080`, only while an admin needs the UI:
+   Access alone does not guard it yet (Not built yet, above).
 5. **api**: from the repository, named `api` (the private host `api.railway.internal` comes from this name), config
    `railway.toml` (the default); its variables; **Volume** mounted at `/data`; **Networking > Custom domain**
    `app.sofact.dev`, target port `8000`. One replica (artifacts are on the volume).
@@ -187,6 +194,7 @@ Railway's Postgres sets its own (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PG
 
 | Variable | Value |
 | --- | --- |
+| `PORT` | `8000`: the port Railway runs the `/health` healthcheck on (`railway.toml`). Railway picks one itself unless it is set, and the API binds a fixed 8000 (`fact.production.yaml`), so without it the first deploy's healthcheck fails |
 | `FACT_DATABASE_URL` | the Supabase session pooler URI (step 2) |
 | `FACT_SUPABASE__URL` | `https://<ref>.supabase.co`; the JWKS URL and the issuer derive from it |
 | `FACT_SESSION_SECRET` | the session secret (step 1); the API refuses to start with `FACT_SUPABASE__URL` but without it |
