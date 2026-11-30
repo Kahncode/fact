@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE
-from fact.worker.factory_worker import factory_worker
+from fact.worker.factory_worker import factory_worker, serve_while_current
 from temporalio.client import Client, Schedule, ScheduleActionStartWorkflow, ScheduleSpec, WorkflowFailureError
 from temporalio.testing import WorkflowEnvironment
 
@@ -64,3 +64,12 @@ async def test_an_unknown_task_fails_the_fire_without_retrying(client: Client) -
             await client.execute_workflow(FIRE_SCHEDULE, KEY, id=f"fire-{uuid.uuid4()}", task_queue=FACTORY_QUEUE)
 
     assert len(route.calls) == 1
+
+
+async def test_the_factory_worker_stops_once_a_newer_generation_is_current(client: Client) -> None:
+    answers = iter([True, False])  # still current for two rounds, then superseded
+    async with _http(FireRoute()) as http:
+        worker = factory_worker(client, API, http)
+        await asyncio.wait_for(serve_while_current(worker, lambda: next(answers), 0.01), 30)
+
+    assert worker.is_shutdown

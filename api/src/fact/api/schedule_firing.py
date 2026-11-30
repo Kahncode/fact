@@ -4,8 +4,9 @@ Each scheduled task's Temporal Schedule, kept in step with its mirror row (`12-i
 The file is the only source and the Temporal Schedule a derived copy: once the task sync has upserted and deleted the
 scheduled tasks' rows (`fact.api.sync.schedules`), `sync_schedules` makes Temporal hold one Schedule per row,
 `fact-schedule-<project>-<name>`, firing on the row's cron in UTC by starting `fire_schedule` with the task's key on the
-factory queue. A missing one is created, one whose cron or key changed is updated (its note says both, so a Schedule
-already in step costs one describe), and every `fact-schedule-*` Schedule without a row is deleted: a file gone or
+factory queue. A missing one is created, one whose cron, key or format changed is updated (its note says all three, so a
+Schedule already in step costs one describe; `SCHEDULE_FORMAT` goes up with any change to the action or spec built
+here, so existing Schedules take it at the next pass), and every `fact-schedule-*` Schedule without a row is deleted: a file gone or
 disabled, a renamed one, or one a failed pass left behind. Temporal out of reach changes nothing; the next pass catches
 up. The API never fires anything itself (`16-decisions.md`, No timers in the API).
 """
@@ -34,6 +35,8 @@ from temporalio.service import RPCError, RPCStatusCode
 
 log = get_logger(__name__)
 
+SCHEDULE_FORMAT = 1  # raise it with any change to what `Wanted.schedule` builds: every Schedule is then rewritten
+
 
 @dataclass(frozen=True)
 class Wanted:
@@ -46,7 +49,7 @@ class Wanted:
     @property
     def note(self) -> str:
         """What the Schedule says it is: compared to tell whether it is in step."""
-        return f"{self.key} at {self.cron!r} (UTC)"
+        return f"{self.key} at {self.cron!r} (UTC), format {SCHEDULE_FORMAT}"
 
     def schedule(self) -> Schedule:
         return Schedule(
@@ -67,15 +70,24 @@ class ScheduleSync:
 
 async def wanted_schedules(session: AsyncSession) -> dict[str, Wanted]:
     """Return the Schedule each scheduled task's row asks for, by Schedule id."""
-    query = select(MirroredTask).where(
-        MirroredTask.key.startswith(INTERNAL_PREFIX), MirroredTask.cron.is_not(None), MirroredTask.project.is_not(None)
-    )
+    query = (
+        select(MirroredTask)
+        .where(
+            MirroredTask.key.startswith(INTERNAL_PREFIX),
+            MirroredTask.cron.is_not(None),
+            MirroredTask.project.is_not(None),
+        )
+        .order_by(MirroredTask.key)
+    )  # a collision always keeps the same one
     wanted: dict[str, Wanted] = {}
     for row in await session.scalars(query):
         if row.project is None or row.cron is None:  # the query's: for the type checker
             continue
         name = row.key[len(INTERNAL_PREFIX) + len(row.project) + 1 :]
         schedule_id = temporal_schedule_id(row.project, name)
+        if (other := wanted.get(schedule_id)) is not None:  # `a` + `b-c` and `a-b` + `c`: the id cannot tell them apart
+            log.error("schedule_id_collision", schedule_id=schedule_id, kept=other.key, skipped=row.key)
+            continue
         wanted[schedule_id] = Wanted(schedule_id, row.key, row.cron)
     return wanted
 

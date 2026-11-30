@@ -2,12 +2,15 @@
 The factory's own Temporal worker, in the control worker: `fire_schedule` and its activity on `FACTORY_QUEUE`.
 
 Unversioned (no deployment), so whichever control worker is current runs it and no upgrade drains it; only a control
-worker that makes its versions current serves it (`control_role.py`). `fire_scheduled_task` calls
+worker that makes its versions current serves it (`control_role.py`), and only while it does: `serve_while_current`
+stops it once a newer generation is recorded, so a superseded build never takes a factory task while it drains. `fire_scheduled_task` calls
 `POST /api/v1/tasks/{key}/fire` with the worker's credential (`api_http`, a `service` one): the API marks the task due,
 a fire while it is due changing nothing. A key the API does not know (its file deleted since) fails at once: the next
 task sync deletes its Schedule.
 """
 
+import asyncio
+from collections.abc import Callable
 from urllib.parse import quote
 
 import httpx
@@ -52,3 +55,13 @@ def factory_worker(client: Client, api_url: str, http: httpx.AsyncClient) -> Wor
         activities=[FactoryActivities(api_url, http).fire_scheduled_task],
         interceptors=[HeartbeatInterceptor()],
     )
+
+
+async def serve_while_current(worker: Worker, still_current: Callable[[], bool], poll_seconds: float) -> None:
+    """Run `worker` until `still_current()` turns false (asked every `poll_seconds`) or the task is cancelled."""
+    async with worker:
+        while True:  # a config round's cadence: the worker serves from its start, being current then
+            await asyncio.sleep(poll_seconds)
+            if not still_current():
+                break
+        log.info("factory_worker_stopped")  # a newer generation is current: its control worker fires the schedules

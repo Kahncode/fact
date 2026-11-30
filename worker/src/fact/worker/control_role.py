@@ -10,7 +10,7 @@ versions beside the old ones and drains the old ones (`config_versions.py`). Wit
 home SHAs the generation's first start loads, then marks the generation started, which the generation's runner waits
 for. Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler runs in the API now. A worker
 that makes its versions current also serves the factory workflow, `fire_schedule`, unversioned on the `factory` queue
-(`factory_worker.py`).
+(`factory_worker.py`), until a newer generation is recorded (`still_newest`, asked each config round).
 """
 
 import asyncio
@@ -22,7 +22,7 @@ from fact.core.logging import configure_logging, get_logger
 from fact.core.settings import get_settings
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
-from fact.worker.factory_worker import factory_worker
+from fact.worker.factory_worker import factory_worker, serve_while_current
 from fact.worker.generation import make_current, serve, still_newest
 from fact.worker.loader import factory_sha
 from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
@@ -65,7 +65,14 @@ async def run_control(generation: str | None = None) -> None:
         await delete_leftover_schedule(client)
         queues = [CONTROL_QUEUE, *(p.task_queue for p in projects)]
         if served.current:  # an older generation only drains: the current control worker fires the schedules
-            await stack.enter_async_context(factory_worker(client, settings.api_url, http))
+            factory = asyncio.get_running_loop().create_task(
+                serve_while_current(
+                    factory_worker(client, settings.api_url, http),
+                    lambda: still_newest(settings, served),
+                    settings.worker.config_poll_seconds,
+                )
+            )
+            stack.push_async_callback(stop_task, factory)
             queues.append(FACTORY_QUEUE)
         log.info(
             "worker_started",

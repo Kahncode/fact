@@ -10,15 +10,17 @@ from pathlib import Path
 
 import pytest
 from fact.api.mirror import store
+from fact.api.schedule_firing import Wanted, put_schedules, wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE
+from fact.core.models import MirroredTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import write_config
 from task_repo import PROJECT, write
-from temporalio.client import Client, ScheduleActionStartWorkflow
+from temporalio.client import Client, Schedule, ScheduleActionStartWorkflow, ScheduleSpec, ScheduleState
 from temporalio.testing import WorkflowEnvironment
 
 KEY = f"fact:{PROJECT}/nightly"
@@ -114,3 +116,30 @@ async def test_a_fire_marks_the_task_due_and_a_second_one_coalesces(
 async def test_firing_anything_but_a_scheduled_task_is_404(client: AsyncClient, key: str) -> None:
     code, _ = await _fire(client, key)
     assert code == HTTPStatus.NOT_FOUND
+
+
+async def test_a_schedule_of_an_older_format_is_rewritten(temporal: Client) -> None:
+    wanted = Wanted(SCHEDULE_ID, KEY, "0 3 * * *")
+    old = Schedule(  # in step by key and cron, but built by an older version of the code: another queue
+        action=ScheduleActionStartWorkflow(FIRE_SCHEDULE, KEY, id="fire-old", task_queue="old-queue"),
+        spec=ScheduleSpec(cron_expressions=[wanted.cron], time_zone_name="UTC"),
+        state=ScheduleState(note=f"{KEY} at {wanted.cron!r} (UTC)"),
+    )
+    await temporal.create_schedule(SCHEDULE_ID, old)
+
+    done = await put_schedules(temporal, {SCHEDULE_ID: wanted})
+
+    assert done.updated == [SCHEDULE_ID]
+    action = (await temporal.get_schedule_handle(SCHEDULE_ID).describe()).schedule.action
+    assert isinstance(action, ScheduleActionStartWorkflow)
+    assert action.task_queue == FACTORY_QUEUE
+
+
+async def test_two_tasks_with_the_same_schedule_id_keep_the_first(app: FastAPI) -> None:
+    async with app.state.sessions() as session:
+        session.add(MirroredTask(key="fact:a/b-c", project="a", cron="0 3 * * *"))
+        session.add(MirroredTask(key="fact:a-b/c", project="a-b", cron="0 5 * * *"))
+        await session.commit()
+        wanted = await wanted_schedules(session)
+
+    assert [(w.schedule_id, w.key) for w in wanted.values()] == [("fact-schedule-a-b-c", "fact:a-b/c")]
