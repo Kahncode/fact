@@ -8,8 +8,9 @@ file goes to the artifact store first (`save_session`). The next step that needs
 the remote task branch and runs setup again (`Run.workspace`), and the sessions saved are put back in it (`restore`),
 so `--resume` keeps the agent's context. Waiting for CI is not a long wait: it keeps both.
 
-Nothing is lost to the teardown but what no commit holds: a workspace whose commits a checkpoint could not push, or
-whose session could not be saved, is kept through the wait (a warning in the workflow's log). A stop during the wait
+Nothing is lost to the teardown: a workspace whose commits a checkpoint could not push, whose clones hold changes no
+commit has (a session that asked or hit the usage limit before committing), or whose session could not be saved, is
+kept through the wait (a warning in the workflow's log), so the session resumes on the files it left. A stop during the wait
 needs no workspace: the handoff note names the commits pushed.
 
 `LongWaitSteps` uses the run's `input`, `handle`, `slots.release`, `checkpoints.checkpoint`, `activity` and
@@ -40,7 +41,8 @@ class LongWaitSteps(Component):
         """
         Before a long wait: give the slot back, checkpoint, save `session` (run by `stage_id`), tear the workspace down.
 
-        Nothing but the slot without a workspace. A checkpoint or a save that fails keeps the workspace.
+        Nothing but the slot without a workspace. A checkpoint that fails, uncommitted changes or a save that fails
+        keep the workspace.
         """
         run = self.run
         await run.slots.release()
@@ -48,6 +50,10 @@ class LongWaitSteps(Component):
             return
         if not await run.checkpoints.checkpoint():
             workflow.logger.warning("keeping the workspace through the wait: a checkpoint did not push every commit")
+            return
+        dirty = run.checkpoints.dirty
+        if dirty is None or dirty:
+            workflow.logger.warning("keeping the workspace through the wait: uncommitted changes in %s", dirty)
             return
         if stage_id and session and not await self._save(run.handle, stage_id, session):
             workflow.logger.warning("keeping the workspace through the wait: session %s was not saved", session)

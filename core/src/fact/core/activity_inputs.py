@@ -171,13 +171,15 @@ class CheckpointResult(_Input):
 
     `recorded`: it recorded a `checkpoint` step. `foreign`: a repository's push was refused as not a fast-forward, the
     remote branch holding a commit this run did not push; it says which. `warning`: another push failure, after the
-    retries, which leaves the run going.
+    retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
+    unstaged or untracked), which a teardown would lose.
     """
 
     pushed: dict[str, str] = Field(default_factory=dict)
     recorded: bool = False
     foreign: str | None = None
     warning: str | None = None
+    dirty: list[str] = Field(default_factory=list)
 
 
 class MarkTaskDoneInput(_Input):

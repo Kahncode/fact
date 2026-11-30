@@ -9,6 +9,7 @@ during the step pushes its commits before the handoff note and the teardown.
 
 A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the foreign-head guard accepts it) and
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
+It also notes the repositories whose clone holds uncommitted changes (`dirty`), which a long wait's teardown keeps.
 Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
 remote branch holding a commit this run did not push, ends the run `needs_human`.
 
@@ -32,6 +33,8 @@ CHECKPOINT_STAGE = "checkpoint"
 
 
 class CheckpointSteps(Component):
+    dirty: list[str] | None = None  # the last checkpoint's repositories with uncommitted changes (None: not read)
+
     async def checkpoint(self) -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
@@ -39,7 +42,9 @@ class CheckpointSteps(Component):
         Return whether every commit is pushed now (no workspace counts), so the workspace may go. Shielded: a stop
         arriving meanwhile waits for the push, then goes on. A foreign push ends the run.
         """
+        self.dirty = None
         if self.run.handle is None or not self.run.checked_out:
+            self.dirty = []
             return True
         pushing = asyncio.create_task(self._push())
         try:
@@ -67,6 +72,7 @@ class CheckpointSteps(Component):
             run.claim_attempt(CHECKPOINT_STAGE, attempt)  # its step, if it got one, recorded the error
             workflow.logger.warning("checkpoint failed for run %s; the run goes on: %s", spec.run_id, exc.cause or exc)
             return False
+        self.dirty = list(result.dirty)
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
         if result.recorded:
