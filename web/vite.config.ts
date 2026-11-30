@@ -15,8 +15,10 @@ const forward = {
 };
 const proxy = { "/api": forward, "/auth": forward };
 
-// The commit the UI is built (or served by the dev server) from, shown beside the API's when the two differ.
+// The commit the UI is built (or served by the dev server) from, shown beside the API's when the two differ. An image
+// build has no `.git`: docker/api.Dockerfile passes the commit in FACT_FACTORY_SHA.
 function uiSha(): string {
+  if (process.env.FACT_FACTORY_SHA) return process.env.FACT_FACTORY_SHA;
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   } catch {

@@ -1,5 +1,8 @@
 """
-Check a built `api` image (`docker/api.Dockerfile`): its migrations run, and it serves `/health` and the UI on SQLite.
+Check a built `api` image (`docker/api.Dockerfile`): migrations, `/health`, the UI and its brand images.
+
+Its migrations run on SQLite, and it serves `/health`, the UI's index and its brand images as PNGs, not the git LFS
+pointers a checkout without LFS holds (the image's `lfs` stage fetches them).
 
 CI's `images` job runs it after `docker build`: `uv run python scripts/image_smoke.py <image>`. It starts the image
 as Railway does (`FACT_ENV=production`), with no database URL, so the factory DB is SQLite in the container's `/data`.
@@ -16,19 +19,21 @@ from http import HTTPStatus
 PORT = 18000
 WAIT_S = 90.0
 CONTAINER = "fact-image-smoke"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+BRAND_IMAGE = "/brand/logomark-96.png"  # in git LFS: the `lfs` stage fetched it when the checkout had its pointer
 
 
 def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["docker", *args], capture_output=True, text=True, check=check)  # noqa: S603, S607
 
 
-def get(path: str) -> tuple[int, str]:
+def get(path: str) -> tuple[int, bytes]:
     url = f"http://127.0.0.1:{PORT}{path}"
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
-            return response.status, response.read().decode()
+            return response.status, response.read()
     except urllib.error.HTTPError as exc:
-        return exc.code, ""
+        return exc.code, b""
 
 
 def wait_healthy() -> None:
@@ -52,12 +57,16 @@ def check(image: str) -> None:
     docker("run", "--detach", "--name", CONTAINER, "--publish", f"127.0.0.1:{PORT}:8000", image)
     wait_healthy()
     status, body = get("/")
-    if status != HTTPStatus.OK or '<div id="root">' not in body:
+    if status != HTTPStatus.OK or b'<div id="root">' not in body:
         msg = f"/ answered {status} without the UI's index.html"
         raise RuntimeError(msg)
     status, body = get("/projects/fact/tasks")  # a UI route: the single-page app's index too
-    if status != HTTPStatus.OK or '<div id="root">' not in body:
+    if status != HTTPStatus.OK or b'<div id="root">' not in body:
         msg = f"a UI path answered {status} without the UI's index.html"
+        raise RuntimeError(msg)
+    status, body = get(BRAND_IMAGE)
+    if status != HTTPStatus.OK or not body.startswith(PNG_SIGNATURE):
+        msg = f"{BRAND_IMAGE} answered {status} without a PNG (an LFS pointer?)"
         raise RuntimeError(msg)
 
 
@@ -73,7 +82,7 @@ def main() -> None:
         sys.exit(f"image_smoke: {exc}")
     finally:
         docker("rm", "--force", CONTAINER, check=False)
-    print(f"{image}: migrations, /health and the UI ok")
+    print(f"{image}: migrations, /health, the UI and its brand images ok")
 
 
 if __name__ == "__main__":

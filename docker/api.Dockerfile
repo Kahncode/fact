@@ -2,6 +2,19 @@
 # the pre-deploy command in railway.toml) and the task sync (`python -m fact.api.sync`, the `sync` cron service).
 # Build from the repository root: docker build -f docker/api.Dockerfile .
 
+# The UI's brand images (web/public/brand/*.png) are in git LFS, and Railway builds from a GitHub checkout without it,
+# so they arrive as pointer files: this stage swaps each pointer under web/public/ for its object, from GitHub's LFS
+# API (deploy/api/lfs_fetch.py; a checkout with LFS downloads nothing). Only this image needs it: no other image uses
+# LFS files.
+# The other way is to build the images in GitHub Actions from a checkout with LFS and have Railway deploy them (#117):
+# not done for now, as building every image in CI on each push to main is slower than Railway's own parallel builds.
+FROM python:3.15-alpine AS lfs
+ARG FACT_LFS_REPOSITORY=Kahncode/fact
+RUN apk add --no-cache ca-certificates
+COPY deploy/api/lfs_fetch.py /lfs_fetch.py
+COPY web/public /public
+RUN python /lfs_fetch.py /public --repository "$FACT_LFS_REPOSITORY"
+
 FROM node:22-slim AS ui
 # Public values the UI is built with (Supabase sign-in); without them its login page asks for a `fact dev` link.
 # Railway passes a service variable of the same name as the build argument.
@@ -13,6 +26,11 @@ WORKDIR /app/web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+COPY --from=lfs /public ./public
+# The commit the UI is built from (vite.config.ts reads it, as the image has no `.git`): the same as the API's below
+ARG FACT_FACTORY_SHA=""
+ARG RAILWAY_GIT_COMMIT_SHA=""
+ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
 RUN pnpm build
 
 FROM debian:trixie-slim
@@ -28,9 +46,11 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     PYTHONUNBUFFERED=1 \
     FACT_ENV=production
 # The commit the image is built from (the image has no `.git`): `GET /api/v1/version` names it, and the control worker
-# and the runners follow it. Railway: FACT_FACTORY_SHA=${{RAILWAY_GIT_COMMIT_SHA}}.
+# and the runners follow it. Railway passes its own RAILWAY_GIT_COMMIT_SHA to the build; FACT_FACTORY_SHA (CI's
+# `images` job) takes precedence.
 ARG FACT_FACTORY_SHA=""
-ENV FACT_FACTORY_SHA=$FACT_FACTORY_SHA
+ARG RAILWAY_GIT_COMMIT_SHA=""
+ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
 WORKDIR /app
 # Dependencies first, from the lock alone, so a code change reuses this layer
 COPY pyproject.toml uv.lock .python-version ./
