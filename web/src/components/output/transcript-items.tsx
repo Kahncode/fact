@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { CornerCopy } from "@/components/ui/copy-button";
+import { CopyBox } from "@/components/ui/copy-button";
 import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
@@ -24,17 +24,26 @@ export function TextRow({ role, text }: { role: "agent" | "user"; text: string }
   );
 }
 
-function Block({ label, text }: { label: string; text: string }) {
+/** `capped`: a result may be a whole file, so it scrolls past most of the window; an input shows whole. */
+function Block({ label, text, capped }: { label: string; text: string; capped: boolean }) {
   if (!text) return null;
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="relative">
-        <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 pr-8 font-mono text-xs break-words whitespace-pre-wrap">
+      <CopyBox
+        text={text}
+        label={`Copy ${label.toLowerCase()}`}
+        className="rounded-md bg-paper-sunken"
+      >
+        <pre
+          className={cn(
+            "p-2 font-mono text-xs break-words whitespace-pre-wrap",
+            capped && "max-h-[60vh] overflow-auto",
+          )}
+        >
           {text}
         </pre>
-        <CornerCopy text={text} label={`Copy ${label.toLowerCase()}`} />
-      </div>
+      </CopyBox>
     </div>
   );
 }
@@ -49,8 +58,8 @@ function CallRow({ call }: { call: ToolCall }) {
         {failed && <span className="text-status-failed"> · failed</span>}
       </summary>
       <div className="flex flex-col gap-2 py-2">
-        <Block label="Input" text={JSON.stringify(call.input, null, 2)} />
-        <Block label={failed ? "Error" : "Result"} text={call.result?.text ?? ""} />
+        <Block label="Input" text={JSON.stringify(call.input, null, 2)} capped={false} />
+        <Block label={failed ? "Error" : "Result"} text={call.result?.text ?? ""} capped />
       </div>
     </details>
   );
@@ -150,12 +159,11 @@ function Value({ value }: { value: unknown }) {
 function JsonBlock({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
   const json = JSON.stringify(value, null, 2);
   return (
-    <div className="relative">
-      <pre className="max-h-96 overflow-auto rounded-md bg-paper-sunken p-2 pr-8 font-mono text-xs break-words whitespace-pre-wrap">
+    <CopyBox text={json} label={label} className="rounded-md bg-paper-sunken">
+      <pre className="max-h-[60vh] overflow-auto p-2 font-mono text-xs break-words whitespace-pre-wrap">
         {json}
       </pre>
-      <CornerCopy text={json} label={label} />
-    </div>
+    </CopyBox>
   );
 }
 
@@ -179,10 +187,9 @@ const ANSWER_VIEWS = [
 function AnswerFields({ answer }: { answer: Answer }) {
   if (!answer.structured)
     return answer.text ? (
-      <div className="relative">
-        <p className="reading pr-8 break-words whitespace-pre-wrap">{answer.text}</p>
-        <CornerCopy text={answer.text} label="Copy answer" />
-      </div>
+      <CopyBox text={answer.text} label="Copy answer">
+        <p className="reading break-words whitespace-pre-wrap">{answer.text}</p>
+      </CopyBox>
     ) : null;
   const fields = Object.entries(answer.structured).filter(([key]) => key !== "status");
   return (
@@ -243,10 +250,9 @@ export function ReturnedCard({ call }: { call: ToolCall }) {
   return (
     <section aria-label="Returned" className="my-2 rounded-md border bg-card p-3 text-sm">
       <h3 className="font-semibold">{call.result.isError ? "Failed" : "Returned"}</h3>
-      <div className="relative">
-        <p className="reading pr-8 break-words whitespace-pre-wrap">{call.result.text}</p>
-        <CornerCopy text={call.result.text} label="Copy what it returned" />
-      </div>
+      <CopyBox text={call.result.text} label="Copy what it returned">
+        <p className="reading break-words whitespace-pre-wrap">{call.result.text}</p>
+      </CopyBox>
     </section>
   );
 }

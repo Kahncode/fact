@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -51,25 +51,26 @@ export function CopyButton({
   );
 }
 
-/** A block's copy button, on its top right corner; the block's wrapper is `relative`. */
-export function CornerCopy({
+/**
+ * A block with its copy button on its top right, in a column of its own beside the content, so a scrollbar of the
+ * content (`children`, which scrolls itself and has no background of its own) never runs under it.
+ */
+export function CopyBox({
   text,
   label,
   className,
+  children,
 }: {
   text: string | (() => string);
   label?: string | undefined;
-  /** Moves it, such as clear of a scrollbar. */
+  /** The box's background, border and rounding. */
   className?: string;
+  children: ReactNode;
 }) {
   return (
-    <CopyButton
-      text={text}
-      label={label}
-      className={cn(
-        "absolute top-1 right-1 bg-paper-raised/80 opacity-70 hover:opacity-100 focus-visible:opacity-100",
-        className,
-      )}
-    />
+    <div className={cn("flex min-w-0 items-start", className)}>
+      <div className="min-w-0 flex-1 self-stretch">{children}</div>
+      <CopyButton text={text} label={label} className="m-0.5 shrink-0" />
+    </div>
   );
 }

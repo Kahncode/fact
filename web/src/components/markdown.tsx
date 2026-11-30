@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { CornerCopy } from "@/components/ui/copy-button";
+import { CopyBox } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 
 // Markdown from a tracker (an issue's body), read-only. react-markdown renders no raw HTML, so a body cannot inject
@@ -13,7 +13,7 @@ const STYLES = cn(
   "[&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold",
   "[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_li:has(>input)]:list-none",
   "[&_a]:text-sage-ink [&_a]:underline [&_code]:font-mono [&_code]:text-[0.85em]",
-  "[&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:bg-muted [&_pre]:p-2",
+  "[&_pre]:overflow-x-auto [&_pre]:p-2",
   "[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
   "[&_table]:text-left [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2",
 );
@@ -22,12 +22,13 @@ const STYLES = cn(
 function CodeBlock({ children }: { children?: ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
   return (
-    <div className="relative">
-      <pre ref={ref} className="pr-8">
-        {children}
-      </pre>
-      <CornerCopy text={() => ref.current?.textContent ?? ""} label="Copy code" />
-    </div>
+    <CopyBox
+      text={() => ref.current?.textContent ?? ""}
+      label="Copy code"
+      className="rounded-md border bg-muted"
+    >
+      <pre ref={ref}>{children}</pre>
+    </CopyBox>
   );
 }
 
