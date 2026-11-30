@@ -241,7 +241,11 @@ prints, which the hosted API never makes. Change one, then redeploy: it is baked
 It reaches Temporal and the API on the private network (`fact.production.yaml`) and never the database. Its image is a
 supervisor (`fact control`) that follows the API's version (`GET /api/v1/version`, every minute): it clones fact from
 `upgrade.repository` into `/data`, syncs each version it serves there with uv and runs its control worker; at its own
-start it serves every older version that still has open runs too. A version bump redeploys only the API.
+start it serves every older version that still has open runs too. A version bump redeploys only the API. Once the
+new version is current, the control worker stops each run an older version holds in a long wait (a gate, a question,
+a review, a usage pause) and starts its task again on the new one; a run still open on an older version
+`upgrade.drain_limit` (2 h) after that version stopped being current is restarted the same way, and one not stopped
+within `upgrade.stop_limit` (10 min) is terminated and restarted (`fact.cli.cloud_upgrade`). The scheduler stays on.
 
 ### `sync`
 

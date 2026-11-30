@@ -8,7 +8,9 @@ Control and runners). `fact dev` starts both itself, so in development you never
 
 Both follow the API's version (`fact.cli.api_follow`): each version is its own worker generation, run from its own pin
 (`fact.cli.worker_pins`), the API's version newest and each older one with open runs until Temporal reports it
-drained (`fact.cli.generations`). `fact runner --no-follow` runs this checkout's runner instead, as one process. A
+drained (`fact.cli.generations`); the control worker also stops the runs an older version keeps in a long wait, and
+those past the drain limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
+`fact runner --no-follow` runs this checkout's runner instead, as one process. A
 runner's slots (`--slots`) default to the pool's `max_concurrent_runs`, its machine id (`--machine-id`) to the host name.
 """
 
@@ -26,6 +28,7 @@ import typer
 from fact.cli import drainage
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.api_follow import ApiFollower, reader
+from fact.cli.cloud_upgrade import CloudUpgrade
 from fact.cli.console import emit
 from fact.cli.dev_commands import worker_command
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock
@@ -133,7 +136,10 @@ def _supervise(settings: Settings, role: str, options: list[str], uv: str) -> in
         except PinError as exc:
             typer.echo(f"error: {exc}", err=True)
             return 1
-        return run_all(specs, run_dir, chain(follower, workers), workers.exited)
+        restarters = [follower, workers]
+        if role == "control":  # only the control worker stops and restarts the old versions' runs
+            restarters.append(CloudUpgrade(settings, workers=workers, log=log))
+        return run_all(specs, run_dir, chain(*restarters), workers.exited)
 
 
 def run_until_drained(argv: list[str]) -> int:
