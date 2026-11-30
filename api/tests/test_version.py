@@ -70,11 +70,3 @@ async def test_two_instances_recording_the_same_new_version_at_once_both_start(
         rows = {v.factory_sha: v.superseded_at for v in (await session.scalars(select(FactoryVersion))).all()}
     assert rows[OLD] is not None
     assert rows[NEW] is None  # still current: the second's supersede was rolled back with its insert
-
-
-async def test_about_names_the_apis_fact_version_and_commit_for_the_ui(app: FastAPI, client: AsyncClient) -> None:
-    app.state.factory_version = (NEW, "0.2.0")
-
-    body = (await client.get("/api/v1/about")).json()
-
-    assert body == {"fact_version": "0.2.0", "factory_sha": NEW}

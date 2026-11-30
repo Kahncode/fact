@@ -1,24 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AboutOut": {
-        "properties": {
-          "fact_version": {
-            "title": "Fact Version",
-            "type": "string"
-          },
-          "factory_sha": {
-            "title": "Factory Sha",
-            "type": "string"
-          }
-        },
-        "required": [
-          "fact_version",
-          "factory_sha"
-        ],
-        "title": "AboutOut",
-        "type": "object"
-      },
       "ActiveRuns": {
         "properties": {
           "active": {
@@ -4160,6 +4142,50 @@
         "properties": {
           "auth_class": {
             "$ref": "#/components/schemas/AuthClass"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
           }
         },
         "required": [
@@ -5091,6 +5117,16 @@
             "title": "Title",
             "type": "string"
           },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -5203,7 +5239,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task.",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers).",
         "properties": {
           "blocked_by": {
             "items": {
@@ -5339,6 +5375,16 @@
             "title": "Title",
             "type": "string"
           },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -5438,6 +5484,38 @@
         ],
         "title": "TaskState",
         "type": "string"
+      },
+      "TaskTotals": {
+        "description": "Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.",
+        "properties": {
+          "cost_unknown_steps": {
+            "default": 0,
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "human_wait_seconds": {
+            "default": 0.0,
+            "title": "Human Wait Seconds",
+            "type": "number"
+          },
+          "machine_seconds": {
+            "default": 0.0,
+            "title": "Machine Seconds",
+            "type": "number"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "title": "TaskTotals",
+        "type": "object"
       },
       "Touched": {
         "properties": {
@@ -6129,25 +6207,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/v1/about": {
-      "get": {
-        "description": "Return the API's fact version and factory SHA.",
-        "operationId": "get_about_api_v1_about_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AboutOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get About"
-      }
-    },
     "/api/v1/artifact-urls": {
       "post": {
         "description": "Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.\n\nAnother pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:\nthe URL is its own credential.",
@@ -8169,6 +8228,12 @@
               "anyOf": [
                 {
                   "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"

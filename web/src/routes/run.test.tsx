@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { useState } from "react";
 import { expect, test } from "vitest";
 
@@ -110,6 +111,7 @@ function serve(queued: string[] = []) {
     http.get("/api/v1/runs", ({ response }) => response(200).json([])),
     serveOutput("transcript", []).handler,
     serveOutput("log", []).handler,
+    http.untyped.get("/api/v1/artifacts/*", () => new HttpResponse(null, { status: 404 })), // no inputs
     http.post("/api/v1/runs/{run_id}/stop", async ({ request, response }) => {
       posts.push({ path: "stop", body: await request.json() });
       return response(202).json({ run_id: "r1", human_touches: 1, hold_error: "" });

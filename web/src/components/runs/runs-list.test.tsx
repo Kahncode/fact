@@ -79,19 +79,20 @@ test("a filter goes into the search and the query, back on the first page", asyn
   expect(screen.queryByText("task:running")).not.toBeInTheDocument();
 });
 
-test("checking several workflows queries each and merges them in the API's order", async () => {
-  const asked: (string | null)[] = [];
+test("checking several workflows asks for all of them in one query", async () => {
+  const asked: string[][] = [];
   server.use(
     http.get("/api/v1/runs", ({ request, response }) => {
-      const type = new URL(request.url).searchParams.get("workflow_type");
-      asked.push(type);
-      const rows = {
-        plan: [runRow({ id: "p", task_key: "task:plan", created_at: "2026-11-01T09:00:00Z" })],
-        standard: [
-          runRow({ id: "s", task_key: "task:standard", created_at: "2026-11-01T11:00:00Z" }),
-        ],
-      }[type ?? ""];
-      return response(200).json(rows ?? [runRow({ id: "a", task_key: "task:any" })]);
+      const types = new URL(request.url).searchParams.getAll("workflow_type");
+      asked.push(types);
+      const rows =
+        types.length === 2
+          ? [
+              runRow({ id: "s", task_key: "task:standard" }),
+              runRow({ id: "p", task_key: "task:plan" }),
+            ]
+          : [runRow({ id: "a", task_key: "task:any" })];
+      return response(200).json(rows);
     }),
   );
 
@@ -104,12 +105,8 @@ test("checking several workflows queries each and merges them in the API's order
 
   expect(await screen.findByText("task:plan")).toBeInTheDocument();
   expect(screen.getByTestId("search")).toHaveTextContent('{"workflow":["plan","standard"]}');
-  expect(asked).toEqual(expect.arrayContaining(["plan", "standard"]));
-  const table = screen.getByRole("table", { name: "Runs" });
-  const keys = within(table)
-    .getAllByRole("link", { name: /^task:/ })
-    .map((link) => link.textContent);
-  expect(keys).toEqual(["task:standard", "task:plan"]);
+  expect(asked.at(-1)).toEqual(["plan", "standard"]);
+  expect(asked).not.toContainEqual(["plan"]);
 });
 
 test("a run change on the stream refreshes its row", async () => {

@@ -1,0 +1,49 @@
+import type { Schemas } from "@/api/client";
+import { Tooltip } from "@/components/ui/tooltip";
+import { formatDuration, formatUsd } from "@/lib/format";
+
+// A task's totals over every run of it (`TaskOut.totals`): its run count, machine time, human wait and cost. The cost
+// is the known costs' sum, with the agent steps whose cost is unknown counted apart, never read as 0.
+
+type Totals = Schemas["TaskTotals"];
+
+function plural(count: number, one: string): string {
+  return `${String(count)} ${one}${count === 1 ? "" : "s"}`;
+}
+
+/** "$1.75", and "+2 unknown" when some agent steps reported no cost. */
+export function TotalCost({ totals }: { totals: Totals }) {
+  return (
+    <span className="whitespace-nowrap">
+      <span className="font-mono">{formatUsd(totals.cost_usd)}</span>
+      {totals.cost_unknown_steps > 0 && (
+        <span className="text-muted-foreground"> +{totals.cost_unknown_steps} unknown</span>
+      )}
+    </span>
+  );
+}
+
+/** A table cell: "2 · $1.75+" (the + when some cost is unknown), its machine time and the rest in a tooltip. */
+export function RunTotalsCell({ totals }: { totals: Totals | null | undefined }) {
+  if (!totals?.runs) return <span className="text-muted-foreground">—</span>;
+  const unknown = totals.cost_unknown_steps;
+  const detail = [
+    `${plural(totals.runs, "run")} · machine time ${formatDuration(totals.machine_seconds)}`,
+    `human wait ${formatDuration(totals.human_wait_seconds)}`,
+    unknown > 0 ? `${plural(unknown, "agent step")} with an unknown cost, not counted` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Tooltip content={detail}>
+      <span tabIndex={0} className="font-mono whitespace-nowrap">
+        {totals.runs}
+        <span className="text-muted-foreground">
+          {" "}
+          · {formatUsd(totals.cost_usd)}
+          {unknown > 0 && "+"}
+        </span>
+      </span>
+    </Tooltip>
+  );
+}

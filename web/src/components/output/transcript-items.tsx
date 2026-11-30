@@ -157,7 +157,7 @@ function Value({ value }: { value: unknown }) {
   return <JsonBlock value={value} />;
 }
 
-function JsonBlock({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
+export function JsonBlock({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
   const json = JSON.stringify(value, null, 2);
   return (
     <CopyBox text={json} label={label} className="rounded-md bg-paper-sunken">

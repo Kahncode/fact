@@ -18,6 +18,7 @@ from fact.worker.prompts import PromptError, merge_schema, prompt_file, render_r
 from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
 from fact.worker.routing import choose
 from fact.worker.runners import Runner, RunnerError
+from fact.worker.step_inputs import attach_prompt
 from fact.worker.workspace_git import branch_heads, moved_warning
 from fact.worker.workspace_read import read_text
 from temporalio import activity
@@ -175,6 +176,7 @@ class AgentActivities:
     async def _run(self, spec: AgentStepInput, route: Route, step: StepContext, progress: _Progress) -> None:
         harness = self._harness(route.harness)
         prompt, schema = await self._prompt(spec, await self._handoff(spec, step))
+        await attach_prompt(step, prompt)  # the step's Inputs
         root = spec.handle.root
         transcript = step.log_path.with_name(TRANSCRIPT_NAME)
         request = HarnessRequest(

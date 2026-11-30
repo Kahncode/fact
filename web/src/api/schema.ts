@@ -4,26 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/about": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get About
-         * @description Return the API's fact version and factory SHA.
-         */
-        get: operations["get_about_api_v1_about_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/artifact-urls": {
         parameters: {
             query?: never;
@@ -1323,13 +1303,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AboutOut */
-        AboutOut: {
-            /** Fact Version */
-            fact_version: string;
-            /** Factory Sha */
-            factory_sha: string;
-        };
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -2837,6 +2810,14 @@ export interface components {
         /** SessionOut */
         SessionOut: {
             auth_class: components["schemas"]["AuthClass"];
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Provider */
+            provider?: string | null;
         };
         /** SignInCodeOut */
         SignInCodeOut: {
@@ -3123,6 +3104,7 @@ export interface components {
             task_hold_detail: string;
             /** Title */
             title: string;
+            totals?: components["schemas"]["TaskTotals"] | null;
             /** Type */
             type: string;
             /** Url */
@@ -3161,7 +3143,8 @@ export interface components {
          *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
          *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
          *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
-         *     preview; None (and "") where the mirror does not have the task.
+         *     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
+         *     None in Mark ready's and Release's answers).
          */
         TaskOut: {
             /** Blocked By */
@@ -3203,6 +3186,7 @@ export interface components {
             task_hold_detail: string;
             /** Title */
             title: string;
+            totals?: components["schemas"]["TaskTotals"] | null;
             /** Type */
             type: string;
             /** Url */
@@ -3237,6 +3221,37 @@ export interface components {
          * @enum {string}
          */
         TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        /**
+         * TaskTotals
+         * @description Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.
+         */
+        TaskTotals: {
+            /**
+             * Cost Unknown Steps
+             * @default 0
+             */
+            cost_unknown_steps: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Human Wait Seconds
+             * @default 0
+             */
+            human_wait_seconds: number;
+            /**
+             * Machine Seconds
+             * @default 0
+             */
+            machine_seconds: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+        };
         /** Touched */
         Touched: {
             /** Human Touches */
@@ -3467,26 +3482,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_about_api_v1_about_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AboutOut"];
-                };
-            };
-        };
-    };
     presign_artifact_api_v1_artifact_urls_post: {
         parameters: {
             query?: never;
@@ -4747,7 +4742,7 @@ export interface operations {
                 status?: string | null;
                 outcome?: components["schemas"]["RunOutcome"] | null;
                 started_by?: components["schemas"]["StartedBy"] | null;
-                workflow_type?: string | null;
+                workflow_type?: string | string[] | null;
                 task_key?: string | null;
                 workflow_id?: string | null;
                 since?: string | null;

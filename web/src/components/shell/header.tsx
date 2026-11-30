@@ -1,14 +1,13 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 
 import { NotificationsLink } from "@/components/shell/notifications";
 import { ProjectSwitcher } from "@/components/shell/project-switcher";
 import { CommandBox } from "@/components/shell/command-box";
-import { Button } from "@/components/ui/button";
-import { signOut } from "@/lib/session";
+import { UserMenu } from "@/components/shell/user-menu";
 
 /**
  * The header's top row: the breadcrumb (the project switcher), the search and command box, the notifications and the
- * factory's Settings.
+ * user menu behind the avatar (who is signed in, the keyboard shortcuts, Sign out).
  */
 export function Header() {
   const { project } = useParams({ strict: false });
@@ -20,14 +19,7 @@ export function Header() {
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
         <CommandBox />
         <NotificationsLink />
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/settings" aria-label="Factory settings">
-            Settings
-          </Link>
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-          Sign out
-        </Button>
+        <UserMenu />
       </div>
     </div>
   );

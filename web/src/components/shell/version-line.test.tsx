@@ -9,8 +9,8 @@ const API_SHA = "a".repeat(40);
 
 function serve() {
   server.use(
-    http.get("/api/v1/about", ({ response }) =>
-      response(200).json({ fact_version: "0.4.2", factory_sha: API_SHA }),
+    http.get("/api/v1/version", ({ response }) =>
+      response(200).json({ fact_version: "0.4.2", factory_sha: API_SHA, open: [] }),
     ),
   );
 }

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from fact.api.run_schemas import RunOut, RunPR, TaskNeeds
 from fact.api.task_queue import MirroredView, TaskQueue
+from fact.api.task_totals import TaskTotals
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,7 +30,8 @@ class TaskOut(BaseModel):
     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
-    preview; None (and "") where the mirror does not have the task.
+    preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
+    None in Mark ready's and Release's answers).
     """
 
     key: str
@@ -53,6 +55,7 @@ class TaskOut(BaseModel):
     hold_detail: str = ""
     task_hold: Hold | None = None  # the task's own hold (needs a person, parent, dependency, failure cap), for display
     task_hold_detail: str = ""
+    totals: TaskTotals | None = None
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:

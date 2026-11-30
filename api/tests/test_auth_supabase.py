@@ -69,18 +69,29 @@ async def hosted(settings: Settings) -> AsyncIterator[tuple[AsyncClient, list[st
             yield client, fetched
 
 
-async def test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in(
+async def test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_its_user(
     hosted: tuple[AsyncClient, list[str]],
 ) -> None:
     client, fetched = hosted
     assert (await client.get("/api/v1/auth/session")).status_code == HTTPStatus.UNAUTHORIZED
-    response = await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {_token()}"})
+    github = {
+        "email": "ada@example.com",
+        "user_metadata": {"full_name": "Ada Lovelace", "avatar_url": "https://avatars.example/ada.png"},
+        "app_metadata": {"provider": "github"},
+    }
+    response = await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {_token(**github)}"})
     assert response.status_code == HTTPStatus.NO_CONTENT
     cookie = response.headers["set-cookie"].lower()
     assert all(attribute in cookie for attribute in ["httponly", "secure", "samesite=strict"])
     assert fetched == [f"{ISSUER}/.well-known/jwks.json"]
     assert (await client.get("/api/v1/projects")).status_code == HTTPStatus.OK
-    assert (await client.get("/api/v1/auth/session")).json() == {"auth_class": "user"}
+    assert (await client.get("/api/v1/auth/session")).json() == {
+        "auth_class": "user",
+        "name": "Ada Lovelace",
+        "email": "ada@example.com",
+        "avatar_url": "https://avatars.example/ada.png",
+        "provider": "github",
+    }  # who signed in, carried in the signed cookie
     await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {_token()}"})
     assert len(fetched) == 1  # the key set is kept
 

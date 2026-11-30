@@ -5,7 +5,9 @@ import { expect, test } from "@playwright/test";
 // #3 planned; `demo` is paused, so the ready ones are held, and #1 shows in Next up as the queue would run it. Starting a run adds one, so this file runs after the
 // others (`playwright.config.ts`).
 
-test("All tasks lists every task with its labels, and searches fact's copy", async ({ page }) => {
+test("All tasks lists every task in the Queue's table, and searches fact's copy", async ({
+  page,
+}) => {
   await page.goto("/demo/tasks");
   await page
     .getByRole("group", { name: "View" })
@@ -13,14 +15,14 @@ test("All tasks lists every task with its labels, and searches fact's copy", asy
     .click();
 
   await expect(page).toHaveURL(/view=all/);
-  const list = page.getByRole("list", { name: "Tasks" });
+  const table = page.getByRole("table", { name: "Open tasks" });
   await expect(page.getByRole("button", { name: "3 Open" })).toBeVisible();
-  await expect(list.getByRole("listitem").filter({ hasText: "Show the tasks page" })).toContainText(
-    "fact:ready",
+  await expect(table.getByRole("row").filter({ hasText: "Show the tasks page" })).toContainText(
+    "gh:example/demo#1",
   );
   await page.getByRole("searchbox").fill("settings");
-  await expect(list.getByRole("link", { name: "Wire the settings form" })).toBeVisible();
-  await expect(list.getByRole("link", { name: "Show the tasks page" })).toHaveCount(0);
+  await expect(table.getByRole("row").filter({ hasText: "Wire the settings form" })).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: "Show the tasks page" })).toHaveCount(0);
   await expect(page.getByRole("note")).toContainText("open this search in the task tracker");
 });
 

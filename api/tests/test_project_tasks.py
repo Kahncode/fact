@@ -147,6 +147,37 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
     assert (await client.get(f"{TASKS}/gh:acme/app%2399")).status_code == 404  # noqa: PLR2004
 
 
+async def test_task_totals_sum_known_costs_and_count_unknown_ones(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)
+    runs = [await _add_run(client, n, "gh:acme/app#1", status="finished", outcome="failed") for n in (1, 2)]
+    async with app.state.sessions() as session:
+        for run_id, (machine, cost, unknown) in zip(runs, ((60.0, "1.25", 0), (30.5, "0.50", 2)), strict=True):
+            run = await session.get_one(Run, run_id)
+            run.machine_seconds, run.human_wait_seconds, run.cost_usd, run.cost_unknown_steps = (
+                machine,
+                5,
+                cost,
+                unknown,
+            )
+        await session.commit()
+
+    totals = {t["id"]: t["totals"] for t in (await client.get(TASKS)).json()}
+    detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
+
+    expected = {
+        "runs": 2,
+        "machine_seconds": 90.5,
+        "human_wait_seconds": 10.0,
+        "cost_usd": "1.750000",
+        "cost_unknown_steps": 2,
+    }
+    assert totals["1"] == detail["totals"] == expected
+    never_ran = {"runs": 0, "machine_seconds": 0, "human_wait_seconds": 0, "cost_usd": "0", "cost_unknown_steps": 0}
+    assert totals["3"] == never_ran
+
+
 async def test_mark_ready_adds_the_label_and_mirrors_it(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:

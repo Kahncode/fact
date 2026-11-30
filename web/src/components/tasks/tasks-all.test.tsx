@@ -12,6 +12,14 @@ const PR = { repo: "acme/app", number: 12, url: "https://github.com/acme/app/pul
 const READY = task({
   title: "Ready task",
   priority: "high",
+  labels: ["fact:ready", "ui"],
+  totals: {
+    runs: 2,
+    machine_seconds: 90,
+    human_wait_seconds: 0,
+    cost_usd: "1.75",
+    cost_unknown_steps: 1,
+  },
   last_run: {
     id: "r1",
     status: "finished",
@@ -60,30 +68,30 @@ function serve(scopes: (string | null)[]) {
   );
 }
 
-const titles = () =>
-  [...screen.getByRole("list", { name: "Tasks" }).querySelectorAll("[data-row-link]")].map(
-    (link) => link.textContent,
-  );
+const keys = () =>
+  [...document.querySelectorAll<HTMLElement>("tbody tr")].map((row) => row.dataset.task);
 
-test("All tasks reads closed tasks too, counts open and closed, and lists each with what fact knows of it", async () => {
+test("All tasks lists open or closed tasks in the Queue's table, with their run totals and only other labels", async () => {
   const scopes: (string | null)[] = [];
   serve(scopes);
   renderWithRouter(<Page />);
 
-  expect(await screen.findByRole("button", { name: "2 Open" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  expect(screen.getByRole("button", { name: "1 Closed" })).toBeInTheDocument();
+  const table = await screen.findByRole("table", { name: "Open tasks" });
+  expect(screen.getByRole("button", { name: "2 Open" })).toHaveAttribute("aria-pressed", "true");
   expect(scopes).toContain("all");
-  expect(titles()).toEqual(["Ready task", "A bug"]); // by priority
-  const row = screen.getByText("Ready task").closest("li") as HTMLElement;
-  expect(row).toHaveTextContent("gh:acme/app#1");
-  expect(row).toHaveTextContent("#1 in the queue");
-  expect(within(row).getByRole("link", { name: /acme\/app#12/ })).toHaveAttribute("href", PR.url);
+  expect(keys()).toEqual([READY.key, BUG.key]); // by priority
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent),
+  ).toEqual(["Task", "State", "Type", "Complexity", "Priority", "Runs", "Last run"]);
+  const row = within(table).getByText("Ready task").closest("tr") as HTMLElement;
+  expect(row).toHaveTextContent("2 · $1.75+");
+  expect(within(row).getByRole("list", { name: "Labels" })).toHaveTextContent(/^ui$/); // fact's own hidden
 
   fireEvent.click(screen.getByRole("button", { name: "1 Closed" }));
-  expect(titles()).toEqual(["Done task"]);
+  expect(await screen.findByRole("table", { name: "Closed tasks" })).toBeInTheDocument();
+  expect(keys()).toEqual([DONE.key]);
 });
 
 test("the search and filters narrow fact's copy, and offer the same search in the task tracker", async () => {
@@ -101,15 +109,15 @@ test("the search and filters narrow fact's copy, and offer the same search in th
   fireEvent.change(screen.getByRole("combobox", { name: "Label" }), {
     target: { value: "fact:ready" },
   });
-  expect(titles()).toEqual(["Ready task"]);
+  expect(keys()).toEqual([READY.key]);
 });
 
 test("a click anywhere in a row opens fact's page of the task", async () => {
   serve([]);
   const { router } = renderWithRouter(<Page />);
 
-  const row = (await screen.findByText("A bug")).closest("li") as HTMLElement;
-  fireEvent.click(within(row).getByText("medium"));
+  const row = (await screen.findByText("A bug")).closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByText("bug"));
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);

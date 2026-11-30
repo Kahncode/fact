@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { aboutQuery } from "@/api/queries";
+import { versionQuery } from "@/api/queries";
 import { Tooltip } from "@/components/ui/tooltip";
 
 // The version line in the page's bottom-right corner: the fact version and commit the API runs, so an upgrade
@@ -14,7 +14,7 @@ function short(sha: string): string {
 }
 
 export function VersionLine({ uiSha = __FACT_UI_SHA__ }: { uiSha?: string }) {
-  const { data } = useQuery(aboutQuery);
+  const { data } = useQuery(versionQuery);
   if (!data) return null;
   const uiDiffers = uiSha !== "" && uiSha !== data.factory_sha;
   const details = (

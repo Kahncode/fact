@@ -96,3 +96,24 @@ export function After({ project, keys }: { project: string; keys: readonly strin
     </span>
   );
 }
+
+/** Labels that repeat what the columns say (fact's own, and the type, priority and complexity labels). */
+const FIELD_LABEL = /^(fact|type|priority|complexity):/i;
+
+/** The task's other labels, as plain muted pills; none when it has only fact's. */
+export function OtherLabels({ labels }: { labels: readonly string[] }) {
+  const shown = labels.filter((label) => !FIELD_LABEL.test(label));
+  if (shown.length === 0) return null;
+  return (
+    <ul aria-label="Labels" className="flex flex-wrap gap-1">
+      {shown.map((label) => (
+        <li
+          key={label}
+          className="rounded-full border px-2 text-xs leading-5 text-muted-foreground"
+        >
+          {label}
+        </li>
+      ))}
+    </ul>
+  );
+}

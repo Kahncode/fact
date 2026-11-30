@@ -11,7 +11,6 @@ from fact.api.factory_versions import record_current
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
-    about,
     artifacts,
     auth,
     github_webhook,
@@ -114,7 +113,6 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, pool_tokens.router)
     mount(app, runner_heartbeat.router)
     mount(app, version.router)
-    mount(app, about.router)
     mount(app, upgrades.router)
     mount(app, versions.router)
     mount(app, insights.router)

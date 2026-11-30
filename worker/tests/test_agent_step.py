@@ -220,6 +220,8 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
     log = (await env.client.get(f"/api/v1/artifacts/{result.log_ref}")).text
     assert "result 1/2: error_max_turns, 101 turns, session cost $0.2000" in log  # each part of the woken session
     assert "result 2/2: success, 9 turns, session cost $0.2500" in log
+    prompt = await env.client.get(f"/api/v1/artifacts/runs/{env.handle.run_id}/implement/1/prompt.md")
+    assert prompt.text == request.prompt  # the step's Inputs
 
 
 async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:

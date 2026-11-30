@@ -16,11 +16,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_auth.test_an_expired_sign_in_code_is_refused",
     ],
     ("/api/v1/auth/session", "POST"): [
-        "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in",
+        "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_its_user",
         "test_auth_supabase.test_a_jwt_that_is_not_valid_for_the_project_is_refused",
     ],
     ("/api/v1/auth/session", "GET"): [
-        "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in"
+        "test_auth_supabase.test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_its_user"
     ],
     ("/api/v1/auth/logout", "POST"): ["test_auth_supabase.test_logout_clears_the_cookie"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
@@ -247,7 +247,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/upgrade/runs/{run_id}/restart", "PATCH"): [
         "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
     ],
-    ("/api/v1/about", "GET"): ["test_version.test_about_names_the_apis_fact_version_and_commit_for_the_ui"],
     ("/api/v1/version", "GET"): [
         "test_version.test_version_names_the_apis_and_every_version_with_open_runs_oldest_first"
     ],

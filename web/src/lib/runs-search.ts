@@ -98,9 +98,8 @@ export function runsQuery(search: RunsSearch, project: string | undefined): Runs
   if (search.status) query.status = search.status;
   if (search.outcome) query.outcome = search.outcome;
   if (search.started_by) query.started_by = search.started_by;
-  // The API filters on one workflow; several are one query each, merged (`@/components/runs/use-runs`).
-  const [only, ...more] = search.workflow ?? [];
-  if (only && more.length === 0) query.workflow_type = only;
+  // Repeated `workflow_type`, matching any of them.
+  if (search.workflow?.length) query.workflow_type = search.workflow;
   if (search.from) query.since = new Date(localMidnight(search.from, 0)).toISOString();
   if (search.to) query.until = new Date(localMidnight(search.to, 1)).toISOString();
   return query;

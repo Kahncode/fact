@@ -1,11 +1,13 @@
 import type { Task } from "@/api/task-queries";
 import {
   After,
+  OtherLabels,
   Priority,
   TaskCell,
   TaskRunLink,
   TaskStateBadge,
 } from "@/components/tasks/task-bits";
+import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { LinkifiedText } from "@/components/linkified-text";
 import { apiDate } from "@/lib/format";
 import { taskHoldDetail } from "@/lib/holds";
@@ -13,9 +15,9 @@ import type { Optimistic } from "@/lib/optimistic-queue";
 import type { Column } from "@/lib/table";
 import { priorityRank } from "@/lib/tasks-search";
 
-// The columns of the Tasks page's tables (`DataTable`): the whole row opens fact's page of the task (its key is the
-// row link); its tracker icon and its last run work on their own. Starting a run or
-// marking the task ready is on the task's page.
+// The columns of the Tasks page's tables (`DataTable`), shared by the Queue and All tasks views: the whole row opens
+// fact's page of the task (its key is the row link); its tracker icon and its last run work on their own. Starting a
+// run or marking the task ready is on the task's page.
 
 /** The tasks a queue's table shows after Next up, by lower-cased key (`@/lib/optimistic-queue`). */
 export type Joined = ReadonlyMap<string, Optimistic<Task>>;
@@ -25,8 +27,9 @@ export function taskColumns(
   {
     position = false,
     why = false,
+    labels = false,
     joined,
-  }: { position?: boolean; why?: boolean; joined?: Joined | undefined } = {},
+  }: { position?: boolean; why?: boolean; labels?: boolean; joined?: Joined | undefined } = {},
 ): Column<Task>[] {
   const place = (task: Task) => joined?.get(task.key.toLowerCase());
   const columns: Column<Task>[] = [
@@ -36,6 +39,7 @@ export function taskColumns(
       cell: (task) => (
         <div className="flex flex-col gap-0.5">
           <TaskCell project={project} task={task} />
+          {labels && <OtherLabels labels={task.labels} />}
           {place(task) && <After project={project} keys={place(task)?.after ?? []} />}
         </div>
       ),
@@ -59,6 +63,12 @@ export function taskColumns(
       header: "Priority",
       cell: (task) => <Priority task={task} />,
       sort: (task) => priorityRank(task.effective_priority ?? task.priority),
+    },
+    {
+      id: "runs",
+      header: "Runs",
+      cell: (task) => <RunTotalsCell totals={task.totals} />,
+      sort: (task) => task.totals?.runs ?? null,
     },
     {
       id: "last_run",

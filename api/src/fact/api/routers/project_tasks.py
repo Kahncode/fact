@@ -27,6 +27,7 @@ from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
+from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -186,7 +187,13 @@ async def list_tasks(
     running = await _running(session, project)
     views = await project_queue(request.app.state, session, project, running, _SCOPES[filters.scope])
     last = await _last_runs(session, project)
-    tasks = (TaskOut.mirrored(v).model_copy(update={"last_run": last.get(v.key.lower())}) for v in views)
+    totals = await task_totals(session, project)
+    tasks = (
+        TaskOut.mirrored(v).model_copy(
+            update={"last_run": last.get(v.key.lower()), "totals": totals.get(v.key.lower(), TaskTotals())}
+        )
+        for v in views
+    )
     return [t for t in tasks if filters.matches(t)]
 
 
@@ -218,8 +225,10 @@ async def get_task(
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
     runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
+    totals = await task_totals(session, project, view.task.key)
     out = TaskOut.of(view).placed(placed).model_dump() | {
-        "last_run": TaskRun.model_validate(found[0]) if found else None
+        "last_run": TaskRun.model_validate(found[0]) if found else None,
+        "totals": totals.get(view.task.key.lower(), TaskTotals()),
     }
     needs = await task_needs(session, view.task.key, [r.id for r in found])
     return TaskDetail(

@@ -9,7 +9,7 @@ class AuthClass(StrEnum):
     SERVICE = "service"  # internal callers: a service token; locally `fact dev`'s token (`fact.core.local_auth`)
     WEBHOOK = "webhook"  # GitHub: the App's webhook signature
     PRESIGNED = "presigned"  # a presigned URL of the local artifact store: its own signature (`fact.core.presign`)
-    PUBLIC = "public"  # anyone: `/health` only
+    PUBLIC = "public"  # anyone: `/health` and `/version` only (read-only, no side effects)
 
 
 # The credential classes each route class accepts. A service is the factory itself: the control worker reads runs as
