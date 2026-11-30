@@ -17,6 +17,7 @@ from fact.api.routers import (
     insights,
     notifications,
     onboarding,
+    pool_tokens,
     project_settings,
     project_tasks,
     project_tracker,
@@ -57,10 +58,10 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         await asyncio.to_thread(migrate.upgrade, url)
         engine = create_engine(url)
         app.state.settings = settings
-        app.state.auth = authenticator(settings)
         app.state.engine = engine
         app.state.broker = Broker()
         app.state.sessions = session_factory(engine, session_class(app.state.broker))
+        app.state.auth = authenticator(settings, app.state.sessions)
         app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
@@ -75,6 +76,12 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(Exception, unhandled_exception_handler)
+    _mount_routers(app, settings)
+    serve_ui(app, ui_dist)
+    return app
+
+
+def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, health.router)
     mount(app, projects.router)
     mount(app, project_settings.router)
@@ -92,6 +99,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     mount(app, project_tasks.router)
     mount(app, project_tracker.router)
     mount(app, usage.router)
+    mount(app, pool_tokens.router)
     mount(app, versions.router)
     mount(app, insights.router)
     mount(app, search.router)
@@ -99,5 +107,3 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     mount(app, session.router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in
-    serve_ui(app, ui_dist)
-    return app
