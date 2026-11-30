@@ -639,7 +639,7 @@ export interface paths {
         head?: never;
         /**
          * Update Run
-         * @description Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).
+         * @description Update the run; once it ends, it gives its slot back and its pool's next start follows (`run_ended`).
          *
          *     The notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).
          */
@@ -719,6 +719,26 @@ export interface paths {
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/slot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Slot
+         * @description Give the run's slot back (`ask: false`) or ask for one (`ask: true`); an ended run holds none and asks none.
+         */
+        post: operations["change_slot_api_v1_runs__run_id__slot_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1457,6 +1477,8 @@ export interface components {
          * @description What one `start_next` did for a pool: the run it started, the candidates it passed over, or why nothing.
          */
         NextStart: {
+            /** Granted */
+            granted?: string[];
             /** Pool */
             pool: string;
             /**
@@ -1624,6 +1646,16 @@ export interface components {
             /** Sha */
             sha: string;
         };
+        /** PlannedRequest */
+        PlannedRequest: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            hold?: components["schemas"]["Hold"] | null;
+            request: components["schemas"]["SlotRequest"];
+        };
         /** PlannedTask */
         PlannedTask: {
             /**
@@ -1649,6 +1681,11 @@ export interface components {
             pool: string;
             /** Projects */
             projects?: string[];
+            /**
+             * Slots
+             * @default 0
+             */
+            slots: number;
         };
         /** PoolTokenCreate */
         PoolTokenCreate: {
@@ -2165,6 +2202,15 @@ export interface components {
             /** Workflow Type */
             workflow_type: string;
         };
+        /** RunSlot */
+        RunSlot: {
+            /** Holds Slot */
+            holds_slot: boolean;
+            /** Run Id */
+            run_id: string;
+            /** Wants Slot */
+            wants_slot: boolean;
+        };
         /** RunStart */
         RunStart: {
             /**
@@ -2259,6 +2305,8 @@ export interface components {
             pools?: components["schemas"]["PoolLoad"][];
             /** Projects */
             projects?: components["schemas"]["ProjectLoad"][];
+            /** Requests */
+            requests?: components["schemas"]["PlannedRequest"][];
             /** Tasks */
             tasks?: components["schemas"]["PlannedTask"][];
             usage?: components["schemas"]["UsageCheck"] | null;
@@ -2335,6 +2383,28 @@ export interface components {
         Skipped: {
             /** Reason */
             reason: string;
+            /** Task Key */
+            task_key: string;
+        };
+        /** SlotChange */
+        SlotChange: {
+            /** Ask */
+            ask: boolean;
+        };
+        /**
+         * SlotRequest
+         * @description A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first.
+         */
+        SlotRequest: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
             /** Task Key */
             task_key: string;
         };
@@ -4223,6 +4293,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_slot_api_v1_runs__run_id__slot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSlot"];
                 };
             };
             /** @description Validation Error */

@@ -9,15 +9,18 @@ A pool is a runner pool of the factory settings (`Settings.pools`), shared by ev
 2. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
    re-read and start;
-3. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue), while
-   the pool is at its cap, or when no candidate is ready (`fact.api.candidates`: the project with the fewest active
-   runs in the pool first, then each project's own order);
-4. asks the usage gate (`UsageGate`), only now that a task would start;
-5. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; a file task is read
+3. grants nothing while the pool is at its cap (the runs holding a slot, `fact.api.slots`); else grants a slot to the
+   pool's oldest run asking for one (the `slot_granted` signal), whatever pauses it or the usage gate, as runs already
+   going always go before new work;
+4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue), or when
+   no candidate is ready (`fact.api.candidates`: the project with the fewest active runs in the pool first, then each
+   project's own order);
+5. asks the usage gate (`UsageGate`), only now that a task would start;
+6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; a file task is read
    again by the start itself) and starts the first still valid through `start_task` (`POST /runs/start` with
    `scheduled: true`), which refuses (409) one closed, held or taken since: it goes on with the next.
 
-It starts at most one task; `start_ready` calls it until it starts nothing. Callers (`start_ready`): a run ending
+It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
 (`run_ended`, which first holds an issue that reached the failure cap), a hydrate that changed a task, the end of each
 task sync pass (`start_all`), `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per pool). A caller
 that knows a project calls `start_project_pool`, which fills the pool that project names.
@@ -38,14 +41,23 @@ from fact.api.pool_lock import Lease, pool_lease
 from fact.api.pools import Member, counted, in_pool, members, read_member
 from fact.api.projects import lookup, registry
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
-from fact.api.run_counts import active_by_project
+from fact.api.run_counts import active_by_project, held_by_project, slot_requests
 from fact.api.scheduler_switch import is_on
+from fact.api.slots import grant
 from fact.api.usage_gate import UsageGate
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
-from fact.core.scheduler import PlannedTask, PoolLoad, ProjectLoad, ReadyTask, plan
+from fact.core.scheduler import (
+    PlannedRequest,
+    PlannedTask,
+    PoolLoad,
+    ProjectLoad,
+    ReadyTask,
+    SlotRequest,
+    queue,
+)
 from fact.core.settings import Settings
 from fact.core.tasks import is_issue
 from fact.core.usage_gate import GateState, UsageCheck
@@ -71,7 +83,7 @@ class SchedulerRuntime:
 
 class Skipped(BaseModel):
     task_key: str
-    reason: str  # why the re-read or the start refused it
+    reason: str  # why the re-read or the start refused it (or the grant, for a run asking for a slot)
 
 
 class NextStart(BaseModel):
@@ -79,11 +91,14 @@ class NextStart(BaseModel):
 
     pool: str
     started: list[RunStarted] = Field(default_factory=list)
+    granted: list[str] = Field(default_factory=list)  # the run given a slot it asked for, before any new task
     skipped: list[Skipped] = Field(default_factory=list)
     reason: str = ""  # why nothing (more) started: off, busy, cap, usage, nothing ready
 
 
 class SchedulerPreview(BaseModel):
+    # the runs asking for a slot, oldest first: `start_next` grants them before it starts any task
+    requests: list[PlannedRequest] = Field(default_factory=list)
     tasks: list[PlannedTask] = Field(default_factory=list)  # in the order `start_next` would start them
     usage: UsageCheck | None = None  # the usage gate's last answer (any process's); None before the first
     pools: list[PoolLoad] = Field(default_factory=list)  # each runner pool's cap and the active runs of its projects
@@ -107,7 +122,11 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
         while not await lease.release():  # a call came meanwhile: do its work too
             more = await _next(state, defined, lease)
             result = result.model_copy(
-                update={"started": [*result.started, *more.started], "skipped": [*result.skipped, *more.skipped]}
+                update={
+                    "started": [*result.started, *more.started],
+                    "granted": [*result.granted, *more.granted],
+                    "skipped": [*result.skipped, *more.skipped],
+                }
             )
     except BaseException:
         await lease.drop()
@@ -120,17 +139,36 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease) -> NextSta
     async with state.sessions() as session:
         found_members = await members(settings, session)
         on = in_pool(found_members, pool.name)
-        if on and all(m.paused for m in on):
-            return NextStart(pool=pool.name, reason=PAUSED)
-        active = await active_by_project(session)
-        if sum(active.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
+        held = await held_by_project(session)
+        if sum(held.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
             return NextStart(pool=pool.name, reason=f"max_concurrent_runs {pool.max_concurrent_runs} reached")
-        found = await candidates(settings, session, on, active)
+        requests = await slot_requests(session, [m.project for m in on])
+    skipped: list[Skipped] = []
+    if requests and (granted := await _grant_first(state, pool.name, requests, lease, skipped)) is not None:
+        return granted
+    if on and all(m.paused for m in on):
+        return NextStart(pool=pool.name, skipped=skipped, reason=PAUSED)
+    async with state.sessions() as session:
+        found = await candidates(settings, session, on, await active_by_project(session))
     if not found:
         return NextStart(pool=pool.name, reason="nothing ready")
     if reason := await _usage_full(state.scheduler.gate):
         return NextStart(pool=pool.name, reason=f"usage full: {reason}")
     return await _first_valid(state, pool.name, {m.project: m for m in on}, found, lease)
+
+
+async def _grant_first(
+    state: State, pool: str, requests: list[SlotRequest], lease: Lease, skipped: list[Skipped]
+) -> NextStart | None:
+    """Grant a slot to the oldest run asking for one that takes it; None when none did (new tasks may start then)."""
+    for request in requests:
+        if not await lease.renew():
+            return NextStart(pool=pool, skipped=skipped, reason=LEASE_LOST)
+        if why := await grant(state, request):
+            skipped.append(Skipped(task_key=request.task_key, reason=f"run {request.run_id}: {why}"))
+            continue
+        return NextStart(pool=pool, granted=[request.run_id], skipped=skipped)
+    return None
 
 
 async def _first_valid(
@@ -193,7 +231,7 @@ async def start_ready(state: State, pool: str) -> list[NextStart]:
         while True:
             result = await start_next(state, pool)
             results.append(result)
-            if not result.started:
+            if not result.started and not result.granted:
                 return results
     except Exception:
         log.exception("start_next_failed", pool=pool)
@@ -234,8 +272,10 @@ async def preview(state: State, now: datetime | None = None) -> SchedulerPreview
         ready = await ready_tasks(state.settings, session)
     usage: UsageCheck | None = await state.scheduler.gate.latest()
     held = usage is not None and usage.held(now or datetime.now(UTC))
+    requests, tasks = queue(ready, usage.reason if held and usage else "")
     return SchedulerPreview(
-        tasks=plan(ready, usage.reason if held and usage else ""),
+        requests=requests,
+        tasks=tasks,
         usage=usage,
         pools=ready.pools,
         projects=ready.projects,

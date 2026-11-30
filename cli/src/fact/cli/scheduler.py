@@ -5,8 +5,8 @@ Nothing ticks: the API calls `start_next` when a run ends, a task changes or a s
 switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
-each runner pool's cap and active runs, the ready tasks in start order, why each one waits, and the usage gate's last
-answer, which it never reads itself.
+each runner pool's cap, slots held and active runs, the runs asking for a slot (served first), the ready tasks in start
+order, why each one waits, and the usage gate's last answer, which it never reads itself.
 `run-next` calls `start_next` once per pool, even while the switch is off (`POST /scheduler/run-next`).
 """
 
@@ -56,10 +56,17 @@ def _show_preview(preview: dict[str, Any]) -> None:
     for pool in preview.get("pools", []):
         projects = ", ".join(pool.get("projects", [])) or "no project"
         typer.echo(
-            f"Pool:      {pool['pool']} ({pool['kind']}): {pool['active']} active of max "
-            f"{pool['max_concurrent_runs']} ({projects})"
+            f"Pool:      {pool['pool']} ({pool['kind']}): {pool.get('slots', 0)} slots held of max "
+            f"{pool['max_concurrent_runs']}, {pool['active']} active ({projects})"
         )
     _show_usage(preview.get("usage"))
+    requests = preview.get("requests", [])
+    if requests:
+        typer.echo("Asking for a slot, served first:")
+    for planned in requests:
+        request, hold = planned["request"], planned.get("hold")
+        why = f"waits ({hold}): {planned['detail']}" if hold else "gets the next slot"
+        typer.echo(f"  run {request['run_id']:<26} {request['task_key']:<28} {request['project']:<12} {why}")
     tasks = preview.get("tasks", [])
     if not tasks:
         typer.echo("Ready:     nothing to start")

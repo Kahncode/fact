@@ -17,6 +17,7 @@ same pool share its `max_concurrent_runs`.
 import re
 from collections import deque
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from enum import StrEnum
 
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
@@ -79,20 +80,37 @@ class PoolLoad(_Model):
     kind: str
     max_concurrent_runs: int
     active: int  # runs queued, running or waiting, of every project naming the pool
+    slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
     projects: list[str] = Field(default_factory=list)  # the registered projects naming it
 
 
+class SlotRequest(_Model):
+    """A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first."""
+
+    run_id: str
+    project: str
+    task_key: str
+    asked_at: datetime
+
+
 class ReadyTasks(_Model):
-    """The mirror's ready tasks, each project's active runs, and each pool's load against its cap."""
+    """The mirror's ready tasks, each project's active runs, each pool's load, and the runs asking for a slot."""
 
     tasks: list[ReadyTask] = Field(default_factory=list)
     projects: list[ProjectLoad] = Field(default_factory=list)
     pools: list[PoolLoad] = Field(default_factory=list)
+    requests: list[SlotRequest] = Field(default_factory=list)  # oldest first
 
 
 class PlannedTask(_Model):
     task: ReadyTask
     hold: Hold | None = None  # None: `start_next` would start it
+    detail: str = ""
+
+
+class PlannedRequest(_Model):
+    request: SlotRequest
+    hold: Hold | None = None  # None: `start_next` would grant it a slot; CAP: its pool has none free
     detail: str = ""
 
 
@@ -161,29 +179,40 @@ def _held_detail(task: ReadyTask) -> str:
 
 
 class _Slots:
-    """The free slots of each runner pool, taken as `plan` gives them out, and each project's active runs."""
+    """The free slots of each runner pool, taken as `queue` gives them out, and each project's active runs."""
 
     def __init__(self, ready: ReadyTasks, usage_full: str) -> None:
         self.pool_of = {p.project: p.pool for p in ready.projects}
         self.active = {p.project: p.active for p in ready.projects}
         self.caps = {p.pool: p.max_concurrent_runs for p in ready.pools}
-        self.free = {p.pool: p.max_concurrent_runs - p.active for p in ready.pools}
+        self.free = {p.pool: p.max_concurrent_runs - p.slots for p in ready.pools}
         self.usage_full = usage_full
 
-    def take(self, task: ReadyTask) -> PlannedTask:
-        pool = self.pool_of.get(task.project, "")
+    def _full(self, project: str) -> str:
+        """Take a free slot of the project's pool; why there is none, or "" once taken."""
+        pool = self.pool_of.get(project, "")
         if self.free.get(pool, 0) <= 0:
-            detail = f"runner pool {pool} max_concurrent_runs {self.caps.get(pool, 0)} reached"
-            return PlannedTask(task=task, hold=Hold.CAP, detail=detail)
+            return f"runner pool {pool} max_concurrent_runs {self.caps.get(pool, 0)} reached"
         self.free[pool] -= 1
+        return ""
+
+    def grant(self, request: SlotRequest) -> PlannedRequest:
+        """Give a run asking for a slot the next free one: the usage gate never holds it (it never touches a run going)."""
+        if full := self._full(request.project):
+            return PlannedRequest(request=request, hold=Hold.CAP, detail=full)
+        return PlannedRequest(request=request)
+
+    def take(self, task: ReadyTask) -> PlannedTask:
+        if full := self._full(task.project):
+            return PlannedTask(task=task, hold=Hold.CAP, detail=full)
         self.active[task.project] = self.active.get(task.project, 0) + 1
         return PlannedTask(task=task, hold=Hold.USAGE if self.usage_full else None, detail=self.usage_full)
 
 
-def _offer_next(queue: deque[ReadyTask], slots: _Slots, planned: list[PlannedTask]) -> None:
+def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: list[PlannedTask]) -> None:
     """One project's turn: list its held tasks up to its next candidate, and give that one a slot if one is free."""
-    while queue:
-        task = queue.popleft()
+    while tasks:
+        task = tasks.popleft()
         if task.hold is None:
             planned.append(slots.take(task))
             return
@@ -191,22 +220,29 @@ def _offer_next(queue: deque[ReadyTask], slots: _Slots, planned: list[PlannedTas
 
 
 def plan(ready: ReadyTasks, usage_full: str = "") -> list[PlannedTask]:
-    """
-    Every candidate in start order with the reason it waits, if any.
+    """Every candidate in start order with the reason it waits, if any: `queue`'s tasks."""
+    return queue(ready, usage_full)[1]
 
-    Each project's tasks are ordered on their own by effective priority, then dependency depth, then id. The projects
-    take turns, the one with the fewest active runs first (then by name), each offering its next task; a project fills
-    only its runner pool's slots, shared with the other projects on it. `usage_full` (why the usage gate holds) holds
-    every task the caps would let start.
+
+def queue(ready: ReadyTasks, usage_full: str = "") -> tuple[list[PlannedRequest], list[PlannedTask]]:
     """
+    Return the next starts in order: the runs asking for a slot, oldest first, then every candidate in start order.
+
+    A run asking for a slot takes its pool's next free one before any new task, whatever the usage gate says. Each
+    project's tasks are ordered on their own by effective priority, then dependency depth, then id. The projects take
+    turns, the one with the fewest active runs first (then by name), each offering its next task; a project fills only
+    its runner pool's slots, shared with the other projects on it. `usage_full` (why the usage gate holds) holds every
+    task the caps would let start.
+    """
+    slots = _Slots(ready, usage_full)
+    requests = [slots.grant(r) for r in sorted(ready.requests, key=lambda r: (r.asked_at, r.run_id))]
     queues: dict[str, deque[ReadyTask]] = {}
     for task in sorted(ready.tasks, key=lambda t: (t.project, start_order(t))):
         queues.setdefault(task.project, deque()).append(task)
-    slots = _Slots(ready, usage_full)
     planned: list[PlannedTask] = []
     while queues:
         project = min(queues, key=lambda p: (slots.active.get(p, 0), p))
         _offer_next(queues[project], slots, planned)
         if not queues[project]:
             del queues[project]
-    return planned
+    return requests, planned

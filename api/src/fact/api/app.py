@@ -23,6 +23,7 @@ from fact.api.routers import (
     project_tracker,
     projects,
     run_outputs,
+    run_slots,
     run_start,
     runs,
     scheduler,
@@ -88,6 +89,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, onboarding.router)
     mount(app, run_start.router)
     mount(app, runs.router)
+    mount(app, run_slots.router)
     mount(app, run_outputs.router)
     mount(app, human.router)
     mount(app, artifacts.router)

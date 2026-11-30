@@ -23,6 +23,7 @@ from fact.api.run_start import (
     workflow_id,
     workflow_type,
 )
+from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
@@ -182,6 +183,7 @@ async def _mark_start_failed(session: AsyncSession, run: Run) -> None:
     """
     run.status = RunStatus.FINISHED
     run.outcome = RunOutcome.FAILED
+    clear(run)  # it never ran: its slot is free at once
     await session.commit()
 
 

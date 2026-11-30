@@ -930,6 +930,13 @@
       "NextStart": {
         "description": "What one `start_next` did for a pool: the run it started, the candidates it passed over, or why nothing.",
         "properties": {
+          "granted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Granted",
+            "type": "array"
+          },
           "pool": {
             "title": "Pool",
             "type": "string"
@@ -1385,6 +1392,33 @@
         "title": "PinOut",
         "type": "object"
       },
+      "PlannedRequest": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "$ref": "#/components/schemas/SlotRequest"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "title": "PlannedRequest",
+        "type": "object"
+      },
       "PlannedTask": {
         "properties": {
           "detail": {
@@ -1437,6 +1471,11 @@
             },
             "title": "Projects",
             "type": "array"
+          },
+          "slots": {
+            "default": 0,
+            "title": "Slots",
+            "type": "integer"
           }
         },
         "required": [
@@ -3033,6 +3072,29 @@
         "title": "RunRow",
         "type": "object"
       },
+      "RunSlot": {
+        "properties": {
+          "holds_slot": {
+            "title": "Holds Slot",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "wants_slot": {
+            "title": "Wants Slot",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "holds_slot",
+          "wants_slot"
+        ],
+        "title": "RunSlot",
+        "type": "object"
+      },
       "RunStart": {
         "properties": {
           "override_deps": {
@@ -3326,6 +3388,13 @@
             "title": "Projects",
             "type": "array"
           },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/PlannedTask"
@@ -3554,6 +3623,49 @@
           "reason"
         ],
         "title": "Skipped",
+        "type": "object"
+      },
+      "SlotChange": {
+        "properties": {
+          "ask": {
+            "title": "Ask",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ask"
+        ],
+        "title": "SlotChange",
+        "type": "object"
+      },
+      "SlotRequest": {
+        "description": "A run whose long wait ended with work to do, asking for a slot: granted before any new task, oldest first.",
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "project",
+          "task_key",
+          "asked_at"
+        ],
+        "title": "SlotRequest",
         "type": "object"
       },
       "StageInsight": {
@@ -7253,7 +7365,7 @@
         "summary": "Get Run"
       },
       "patch": {
-        "description": "Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).\n\nThe notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).",
+        "description": "Update the run; once it ends, it gives its slot back and its pool's next start follows (`run_ended`).\n\nThe notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).",
         "operationId": "update_run_api_v1_runs__run_id__patch",
         "parameters": [
           {
@@ -7511,6 +7623,56 @@
           }
         },
         "summary": "Record Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/slot": {
+      "post": {
+        "description": "Give the run's slot back (`ask: false`) or ask for one (`ask: true`); an ended run holds none and asks none.",
+        "operationId": "change_slot_api_v1_runs__run_id__slot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSlot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Slot"
       }
     },
     "/api/v1/runs/{run_id}/status": {

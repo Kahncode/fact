@@ -35,6 +35,7 @@ from fact.core.activity_inputs import (
     RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
+    RunSlotInput,
     RunStartedInput,
     RunWaitingInput,
     ScriptStepInput,
@@ -103,6 +104,7 @@ __all__ = [
     "RECORD_GATE_OPENED",
     "RECORD_OUTPUT",
     "RECORD_RUN_FINISHED",
+    "RECORD_RUN_SLOT",
     "RECORD_RUN_STARTED",
     "RECORD_RUN_WAITING",
     "RECORD_STEP_OUTCOME",
@@ -161,6 +163,7 @@ __all__ = [
     "ReviewEvent",
     "ReviewEventKind",
     "RunFinishedInput",
+    "RunSlotInput",
     "RunStartedInput",
     "RunWaitingInput",
     "ScriptStepInput",
@@ -202,6 +205,7 @@ SYNC_BASE = "sync_base"
 RECORD_RUN_STARTED = "record_run_started"
 RECORD_RUN_FINISHED = "record_run_finished"
 RECORD_RUN_WAITING = "record_run_waiting"
+RECORD_RUN_SLOT = "record_run_slot"  # give the run's pool slot back, or ask for one (`fact.sdk.slots`)
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"
@@ -302,6 +306,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_RUN_STARTED: _CONTROL,
     RECORD_RUN_FINISHED: _CONTROL,
     RECORD_RUN_WAITING: _CONTROL,
+    RECORD_RUN_SLOT: _CONTROL,
     RECORD_GATE_OPENED: _CONTROL,
     RECORD_GATE_ANSWERED: _CONTROL,
     RECORD_OUTPUT: _CONTROL,

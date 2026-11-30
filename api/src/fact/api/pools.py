@@ -2,8 +2,9 @@
 The runner pools as the scheduler sees them: which registered projects name each pool, and its load against its cap.
 
 A pool is a factory resource (`Settings.pools`); a project names the one it runs on (`runner_pool` in its
-`.fact/project.yaml`, read from its checkout or its home on GitHub). Every active run (queued, running or waiting) of
-a pool's projects counts against its `max_concurrent_runs`. A project naming a pool the factory settings do not
+`.fact/project.yaml`, read from its checkout or its home on GitHub). Every run of a pool's projects holding a slot
+(`runs.holds_slot`: from its start until a long wait gives it back, `fact.api.slots`) counts against its
+`max_concurrent_runs`. A project naming a pool the factory settings do not
 define is on none, its tasks held `incompatible`.
 
 A project without a checkout is read from GitHub, so its config is kept for `HOME_TTL` seconds: the scheduler reads
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import paused_projects, registered
-from fact.api.run_counts import active_by_project
+from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL
@@ -96,12 +97,14 @@ def in_pool(found: list[Member], pool: str) -> list[Member]:
 
 
 def counted(found: list[Member], pool: str) -> list[Member]:
-    """Return the projects whose active runs count against `pool`'s cap: its own, and those on an unknown pool."""
+    """Return the projects whose runs count against `pool`'s cap: its own, and those on an unknown pool."""
     return [m for m in found if m.pool in (pool, UNKNOWN)]
 
 
-def loads(settings: Settings, found: list[Member], active: dict[str, int]) -> tuple[list[PoolLoad], list[ProjectLoad]]:
-    """Return each pool's cap and active runs, and each project's, for the preview and the Settings page."""
+def loads(
+    settings: Settings, found: list[Member], active: dict[str, int], held: dict[str, int]
+) -> tuple[list[PoolLoad], list[ProjectLoad]]:
+    """Return each pool's cap, active runs and slots held, and each project's active runs, for the preview and Settings."""
     projects = [ProjectLoad(project=m.project, pool=m.pool, active=active.get(m.project, 0)) for m in found]
     pools = []
     for pool in settings.pools:
@@ -112,6 +115,7 @@ def loads(settings: Settings, found: list[Member], active: dict[str, int]) -> tu
                 kind=pool.kind,
                 max_concurrent_runs=pool.max_concurrent_runs,
                 active=sum(active.get(m.project, 0) for m in counted(found, pool.name)),
+                slots=sum(held.get(m.project, 0) for m in counted(found, pool.name)),
                 projects=names,
             )
         )
@@ -119,12 +123,13 @@ def loads(settings: Settings, found: list[Member], active: dict[str, int]) -> tu
 
 
 async def pool_load(settings: Settings, session: AsyncSession, pool: str) -> int:
-    """Count the active runs of every project on `pool`: what its `max_concurrent_runs` counts."""
-    active = await active_by_project(session)
-    return sum(active.get(m.project, 0) for m in counted(await members(settings, session), pool))
+    """Count the slots the runs of every project on `pool` hold: what its `max_concurrent_runs` counts."""
+    held = await held_by_project(session)
+    return sum(held.get(m.project, 0) for m in counted(await members(settings, session), pool))
 
 
 async def project_pool_load(settings: Settings, session: AsyncSession, pool: str) -> PoolLoad | None:
     """Return the load of the pool a project names, for its Settings page; None when the factory defines none."""
     found = await members(settings, session)
-    return next((p for p in loads(settings, found, await active_by_project(session))[0] if p.pool == pool), None)
+    active, held = await active_by_project(session), await held_by_project(session)
+    return next((p for p in loads(settings, found, active, held)[0] if p.pool == pool), None)

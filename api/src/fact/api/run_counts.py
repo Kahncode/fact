@@ -1,11 +1,16 @@
-"""The runs the scheduler counts: each task's run history, and the active runs per project against the caps."""
+"""
+The runs the scheduler counts: run histories, active runs, slots held and the runs asking for one.
+
+Each task's run history, the active runs per project, the slots each holds against its pool's cap, and the runs
+asking for a slot.
+"""
 
 from collections import defaultdict
 
 from fact.api.run_start import counts_as_run
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Project, Run
-from fact.core.scheduler import RunRecord
+from fact.core.scheduler import RunRecord, SlotRequest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,3 +52,28 @@ async def active_by_project(session: AsyncSession) -> dict[str, int]:
         .group_by(Project.name)
     )
     return {name: int(count) for name, count in (await session.execute(query)).all()}
+
+
+async def held_by_project(session: AsyncSession) -> dict[str, int]:
+    """Count the runs holding a slot per project: what a pool's `max_concurrent_runs` counts."""
+    query = (
+        select(Project.name, func.count(Run.id))
+        .join(Project, Project.id == Run.project_id)
+        .where(Run.holds_slot.is_(True))
+        .group_by(Project.name)
+    )
+    return {name: int(count) for name, count in (await session.execute(query)).all()}
+
+
+async def slot_requests(session: AsyncSession, projects: list[str] | None = None) -> list[SlotRequest]:
+    """Return the runs asking for a slot (of `projects`, or every one), oldest first."""
+    query = (
+        select(Run.id, Project.name, Run.task_key, Run.wants_slot_at)
+        .join(Project, Project.id == Run.project_id)
+        .where(Run.wants_slot_at.is_not(None), Run.holds_slot.is_(False), Run.status != RunStatus.FINISHED)
+        .order_by(Run.wants_slot_at, Run.id)
+    )
+    if projects is not None:
+        query = query.where(Project.name.in_(projects))
+    rows = (await session.execute(query)).all()
+    return [SlotRequest(run_id=r, project=p, task_key=k, asked_at=at) for r, p, k, at in rows]

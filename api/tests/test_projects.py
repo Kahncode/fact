@@ -87,6 +87,7 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
         "kind": "local",
         "max_concurrent_runs": 2,
         "active": 0,
+        "slots": 0,
         "projects": [PROJECT],
     }
     assert detail["settings"]["task_source"] == {"kind": "files", "path": "tasks", "repo": None}

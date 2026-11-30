@@ -118,6 +118,7 @@ class ReviewWaitSteps(Component):
             handled_reviews=list(self.handled_reviews),
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
         )
+        await self.run.slots.release()  # a long wait: a review asking for changes asks for a slot again
         try:
             events = await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
         except ActivityError as exc:
