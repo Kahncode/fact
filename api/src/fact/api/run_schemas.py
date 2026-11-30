@@ -184,6 +184,24 @@ class RunRow(RunOut):
     prs: list[RunPR] = Field(default_factory=list)
 
 
+class TaskNeeds(BaseModel):
+    """
+    What a task or run needs from a person: its newest open inbox item asking for something.
+
+    Every kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's
+    page, the step's panel and in the inbox.
+    """
+
+    notification_id: int  # the inbox item it is
+    run_id: str | None
+    kind: str  # `gate_waiting`, `prs_ready`, `task_held`, `run_failed`, `usage_wait` or `error`
+    title: str
+    body: str
+    task_key: str | None = None
+    link: str | None = None  # what to open, such as an `error`'s file to fix
+    gate_id: str | None = None  # a `gate_waiting`'s gate, answered in place
+
+
 class RunDetail(RunOut):
     """The run page's run: its row plus its manifest, every step attempt in order, and what links it elsewhere."""
 
@@ -195,3 +213,4 @@ class RunDetail(RunOut):
     temporal_url: str = ""  # the workflow in Temporal's Web UI
     prs: list[RunPR] = Field(default_factory=list)
     handoff_ref: str | None = None  # the artifact key of the handoff note a stopped run left, once written
+    needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
-import { GateAnswer } from "@/components/run/gate-answer";
+import { GateStep } from "@/components/run/gate-answer";
 import { RelativeTime } from "@/components/relative-time";
 import { CloseButton } from "@/components/ui/close-button";
 import { CopyBox } from "@/components/ui/copy-button";
@@ -132,11 +132,21 @@ function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) 
   );
 }
 
-function Attempt({ run, step, now }: { run: Run; step: Step; now: Date }) {
+function Attempt({
+  run,
+  step,
+  now,
+  project,
+}: {
+  run: Run;
+  step: Step;
+  now: Date;
+  project: string | undefined;
+}) {
   const output = hasOutput(step);
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", !output && "overflow-y-auto")}>
-      {step.kind === "gate" && <GateAnswer runId={run.id} step={step} />}
+      {step.kind === "gate" && <GateStep run={run} step={step} project={project} />}
       <Details step={step} now={now} open={!output} />
       {output && <StepOutput key={step.id} step={step} />}
     </div>
@@ -185,12 +195,15 @@ export function StepPanel({
   run,
   step,
   now,
+  project,
   onSelect,
   onClose,
 }: {
   run: Run;
   step: Step;
   now: Date;
+  /** The run's project, when the page knows it. */
+  project?: string | undefined;
   onSelect: (step: Step) => void;
   onClose: () => void;
 }) {
@@ -213,7 +226,7 @@ export function StepPanel({
         aria-labelledby={`tab-${step.id}`}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Attempt run={run} step={step} now={now} />
+        <Attempt run={run} step={step} now={now} project={project} />
       </div>
     </aside>
   );

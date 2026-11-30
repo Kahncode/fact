@@ -227,3 +227,58 @@ test("the open step closes on Escape and on a click on its row again, once its c
     .poll(() => screen.queryByRole("complementary", { name: "Step Implement" }))
     .toBeNull();
 });
+
+test("a run waiting for review asks for the review on its page and in its step's panel, never for an answer", async () => {
+  serve();
+  const review = step({
+    id: "s4",
+    stage_id: "wait_for_review",
+    kind: "gate",
+    status: "waiting",
+    outcome: null,
+    harness: null,
+    outputs: {
+      gate_id: "wait_for_review-1",
+      kind: "wait_for_review",
+      details: { summary: "Review" },
+    },
+  });
+  const pr = {
+    repo: "o/r",
+    number: 7,
+    url: "https://github.com/o/r/pull/7",
+    state: "open",
+    label: null,
+  };
+  const needs = {
+    notification_id: 9,
+    run_id: "r1",
+    kind: "prs_ready",
+    title: "gh:o/r#12: 1 PR(s) ready for review",
+    body: pr.url,
+    task_key: "gh:o/r#12",
+    link: pr.url,
+    gate_id: null,
+  };
+  const waiting = {
+    ...RUN,
+    status: "waiting" as const,
+    steps: [...RUN.steps, review],
+    prs: [pr],
+    needs,
+  };
+  server.use(http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(waiting)));
+  renderWithRouter(<RunPage runId="r1" project="demo" step="s4" onStepChange={() => undefined} />);
+
+  const panel = await screen.findByRole("complementary", { name: /Step/ });
+  for (const where of [panel, screen.getByRole("main")]) {
+    const card = within(where).getAllByRole("region", { name: "Needs you" })[0];
+    if (!card) throw new Error("no Needs you card");
+    expect(within(card).getByRole("link", { name: /Review PR #7/ })).toHaveAttribute(
+      "href",
+      pr.url,
+    );
+  }
+  expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull(); // GitHub ends a review, not fact
+  expect(screen.queryByRole("link", { name: "Open the run" })).toBeNull(); // this is the run's page
+});
