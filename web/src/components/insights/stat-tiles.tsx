@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // A row of headline numbers (docs/spec/11-ui-and-notifications.md, Insights): each tile is a group named by its
-// label, its value in bold mono, and a note under it.
+// label, its value in bold mono, and a note under it. Six tiles fill one row on a wide window, three or two narrower.
 
 export interface Tile {
   label: string;
@@ -11,7 +11,7 @@ export interface Tile {
 
 export function StatTiles({ tiles }: { tiles: readonly Tile[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {tiles.map((tile) => (
         <div
           key={tile.label}

@@ -40,6 +40,10 @@ const WEEK: Schemas["Insights"] = {
     { day: "2026-11-28", merged_by_fact: 2, merged_after_review: 1, failed: 1, other: 0 },
     { day: "2026-11-29", merged_by_fact: 0, merged_after_review: 0, failed: 2, other: 1 },
   ],
+  merged_days: [
+    { day: "2026-11-28", no_person: 2, needed_person: 1 },
+    { day: "2026-11-29", no_person: 0, needed_person: 0 },
+  ],
   tasks_done: 3,
   cost_usd: "12.40",
   cost_unknown_steps: 0,
@@ -115,6 +119,7 @@ test("a project's Home shows its banners, inbox, numbers, running runs and what 
   expect(within(inbox).getByRole("link")).toHaveAttribute("href", "/acme/inbox?item=4");
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
   expect(screen.getByRole("img", { name: /^Runs per day: 7 runs/ })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /^PRs merged per day: 3 PRs/ })).toBeInTheDocument();
 
   const running = await screen.findByRole("table", { name: "Running now" });
   expect(within(running).getAllByRole("row")).toHaveLength(2); // the header and the running run
