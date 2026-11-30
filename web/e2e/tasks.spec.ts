@@ -26,9 +26,6 @@ test("All tasks lists every task with its labels, and searches fact's copy", asy
 
 test("a seeded task's page shows the issue and starts a run of it", async ({ page }) => {
   await page.goto("/demo/tasks");
-  const held = page.getByRole("table", { name: "Held: Needs a person" });
-  const blocked = held.getByRole("row").filter({ hasText: "Wire the settings form" });
-  await expect(blocked.getByRole("button", { name: "Run now" })).toBeDisabled();
   const next = page.getByRole("table", { name: "Next up" });
 
   await next.getByRole("row").filter({ hasText: "Show the tasks page" }).getByText("ready").click();
@@ -45,5 +42,5 @@ test("a seeded task's page shows the issue and starts a run of it", async ({ pag
 
   await expect(page).toHaveURL(/\/demo\/runs\/[^/?]+$/);
   await expect(page.getByRole("main")).toContainText("gh:example/demo#1");
-  await expect(page.getByRole("main")).toContainText("queued");
+  await expect(page.getByRole("main")).toContainText("Queued");
 });

@@ -7,9 +7,7 @@ import {
   Coins,
   DiagramFlowHorizontal,
   ExternalLink,
-  GitMerge,
   GitPullRequestArrow,
-  GitPullRequestClosed,
   House,
   Info,
   ListOrdered,
@@ -23,6 +21,7 @@ import {
   SquareCheck,
   Terminal,
   Timer,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -42,9 +41,7 @@ export const Icons = {
   cost: Coins,
   time: Timer,
   gate: MessageSquareWarning, // needs you: a message asking for action; the inbox (and header) holds them
-  pr: GitPullRequestArrow,
-  merged: GitMerge,
-  prClosed: GitPullRequestClosed,
+  pr: GitPullRequestArrow, // every PR, whatever its state: the state is its colour
   agent: BotMessageSquare,
   script: Terminal,
   checks: ShieldCheck,
@@ -56,6 +53,7 @@ export const Icons = {
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
   info: Info,
   search: Search,
+  close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;

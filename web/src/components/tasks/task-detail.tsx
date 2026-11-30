@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { runNowBlocker } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { PullRequestLink } from "@/components/links";
+import { RelativeTime } from "@/components/relative-time";
 import { Markdown } from "@/components/markdown";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { Priority, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
@@ -77,6 +78,27 @@ function Dot() {
   );
 }
 
+/** Its run going (the state badge already says it runs), or how its last run ended. */
+function LastRun({ project, run }: { project: string; run: NonNullable<Detail["last_run"]> }) {
+  if (run.status === "finished") {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <span className="text-muted-foreground">Last run</span>
+        <TaskRunLink project={project} run={run} />
+      </span>
+    );
+  }
+  return (
+    <Link
+      to="/$project/runs/$runId"
+      params={{ project, runId: run.id }}
+      className="text-sage-ink hover:underline"
+    >
+      Run started <RelativeTime value={run.created_at} />
+    </Link>
+  );
+}
+
 /** One line of what the task is: its state, priority, type and complexity, and its last run. */
 function Meta({ project, task }: { project: string; task: Detail }) {
   return (
@@ -95,10 +117,7 @@ function Meta({ project, task }: { project: string; task: Detail }) {
       {task.last_run && (
         <>
           <Dot />
-          <span className="inline-flex items-center gap-1">
-            <span className="text-muted-foreground">Last run</span>
-            <TaskRunLink project={project} run={task.last_run} />
-          </span>
+          <LastRun project={project} run={task.last_run} />
         </>
       )}
     </div>
