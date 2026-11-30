@@ -6,6 +6,8 @@ default branch on GitHub through the App the caller passes; without one, a proje
 
 The folder is read whole: one listing, then every file. A file that does not parse is returned with its error, so the
 caller can leave that task as it was rather than drop it; a folder that cannot be read raises `HomeError`.
+
+`read_prompt` reads a `prompt` schedule's body, `.fact/prompts/<prompt>.md`, the same way, when a run of it starts.
 """
 
 import asyncio
@@ -20,6 +22,7 @@ from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, ScheduleCo
 from fact.core.settings import ProjectRef, project_path
 
 SCHEDULES_FOLDER = f"{FACT_DIR}/{SCHEDULES_DIR}"
+PROMPTS_FOLDER = f"{FACT_DIR}/prompts"
 
 
 @dataclass(frozen=True)
@@ -81,4 +84,29 @@ async def read_schedules(ref: ProjectRef, app: GitHubApp | None) -> list[Schedul
         raise HomeError(msg) from exc
     except (GitHubError, httpx.HTTPError, OSError) as exc:
         msg = f"cannot read the schedule files of {path or ref.home}: {exc}"
+        raise HomeError(msg) from exc
+
+
+async def _home_prompt(app: GitHubApp, home: str, path: str) -> str:
+    token = await app.installation_token(home)
+    async with app.api_client(token.token) as client:
+        return (await client.get(f"/repos/{home}/contents/{path}", headers={"Accept": RAW})).text
+
+
+async def read_prompt(ref: ProjectRef, app: GitHubApp | None, name: str) -> str:
+    """Read `.fact/prompts/<name>.md` of the project: from its local checkout, else through `app` its home's."""
+    rel = f"{PROMPTS_FOLDER}/{name}.md"
+    path = project_path(ref)
+    try:
+        if path is not None:
+            return await asyncio.to_thread((path / rel).read_text, "utf-8")
+        if app is None:
+            msg = "no local checkout and no GitHub App to read its home with"
+            raise HomeError(msg)
+        return await _home_prompt(app, ref.home, rel)
+    except GitHubAppConfigError as exc:
+        msg = f"the GitHub App is not configured: {exc}"
+        raise HomeError(msg) from exc
+    except (GitHubError, httpx.HTTPError, OSError) as exc:
+        msg = f"cannot read {rel} of {path or ref.home}: {exc}"
         raise HomeError(msg) from exc

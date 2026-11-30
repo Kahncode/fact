@@ -1,4 +1,10 @@
-"""`POST /api/v1/runs/start`: start the project's workflow for a task; `start_task` is also how `start_next` starts."""
+"""
+`POST /api/v1/runs/start`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
+
+A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
+its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
+while it is due.
+"""
 
 from typing import Annotated
 
@@ -14,6 +20,7 @@ from fact.api.run_start import (
     FoundTask,
     StartError,
     active_run_id,
+    find_internal,
     find_task,
     latest_handoff,
     next_run_number,
@@ -25,7 +32,8 @@ from fact.api.run_start import (
     workflow_type,
 )
 from fact.api.slots import clear
-from fact.api.task_ref import TaskReadError, project_tasks
+from fact.api.task_ref import TaskReadError
+from fact.api.task_sources import key_source
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
@@ -34,11 +42,11 @@ from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, release_hint
 from fact.core.logging import get_logger
-from fact.core.models import Project, Run, new_id
+from fact.core.models import MirroredTask, Project, Run, new_id
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_labelled
+from fact.core.tasks import is_internal, is_labelled
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -77,7 +85,11 @@ class RunStarted(BaseModel):
 
 async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> FoundTask:
     try:
-        found = await find_task(settings, await registered(session), body.task_key, body.project)
+        projects = await registered(session)
+        if is_internal(body.task_key):
+            found = await find_internal(settings, session, projects, body.task_key, body.project)
+        else:
+            found = await find_task(settings, projects, body.task_key, body.project)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:
@@ -105,13 +117,16 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     Why the scheduler may no longer start this task; "" if it may.
 
-    Its project paused, an issue carrying `fact:needs-human`, a run in progress (or, for a file task, ended), the failure cap, or the
-    runner pool it names at its `max_concurrent_runs` (the active runs of every project on it), or a pool the factory
-    settings do not define: the API stays the authority even when the mirror is stale.
+    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress (or, for a file
+    task, ended), the failure cap, or the runner pool it names at its `max_concurrent_runs` (the active runs of every
+    project on it), or a pool the factory settings do not define: the API stays the authority even when the mirror is
+    stale.
     """
     key = found.check.task.key
     if await is_paused(session, found.ref.name):
         return f"project {found.ref.name} is paused: resume it, or start {key} with Run now on its Tasks page"
+    if is_internal(key) and found.due_since is None:
+        return f"{key} is not due: it starts at its next fire, or with Run now on its Tasks page"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {release_hint(key)}"
     history = (await run_histories(session, found.ref.name, key)).get((found.ref.name, key), [])
@@ -134,20 +149,25 @@ async def _pool_full(session: AsyncSession, settings: Settings, found: FoundTask
     return ""
 
 
-async def _release(settings: Settings, found: FoundTask) -> None:
-    """Remove `fact:needs-human` from an issue a person starts (Run now), so its hold is lifted first."""
+async def _release(settings: Settings, session: AsyncSession, found: FoundTask) -> None:
+    """Remove `fact:needs-human` from a task a person starts (Run now), so its hold is lifted first."""
     key = found.check.task.key
     try:
-        async with project_tasks(settings, found.ref) as tasks:
-            if tasks is not None:
-                await tasks.source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+        async with key_source(settings, session, found.ref, key) as source:
+            if source is not None:
+                await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+        await session.commit()  # an internal task's label is on its row
     except (ConfigError, TaskReadError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot remove {NEEDS_HUMAN} from {key}: {exc}") from exc
     log.info("task_released", task_key=key)
 
 
 async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool) -> Run:
-    """Insert the run as `queued` under the next free workflow id; its first activity updates this row."""
+    """
+    Insert the run as `queued` under the next free workflow id; its first activity updates this row.
+
+    The same commit clears a scheduled task's due marker: this run consumes its fire.
+    """
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {found.ref.name} is not in the database")
@@ -170,6 +190,8 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, sch
             task_id=mirrored.id if mirrored else None,
         )
         session.add(run)
+        if mirrored is not None and is_internal(task.key):
+            mirrored.due_since = None
         try:
             await session.commit()
         except IntegrityError:
@@ -179,15 +201,18 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, sch
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve a workflow id for {task.key}")
 
 
-async def _mark_start_failed(session: AsyncSession, run: Run) -> None:
+async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) -> None:
     """
-    Keep the row, finished and failed, so its workflow id stays used.
+    Keep the row, finished and failed, so its workflow id stays used; a scheduled task's fire is due again.
 
     A start that timed out may still have reached Temporal: its first activity then finds this row and updates it.
     """
     run.status = RunStatus.FINISHED
     run.outcome = RunOutcome.FAILED
     clear(run)  # it never ran: its slot is free at once
+    row = await session.get(MirroredTask, run.task_id) if run.task_id is not None else None
+    if row is not None and found.due_since is not None and row.due_since is None:
+        row.due_since = found.due_since  # the run never started: it consumed no fire
     await session.commit()
 
 
@@ -210,7 +235,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if not body.scheduled and found.check.task.needs_human:
-        await _release(settings, found)
+        await _release(settings, session, found)
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if body.handoff else None
@@ -220,10 +245,12 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
         except WorkflowAlreadyStartedError:
-            await _mark_start_failed(session, run)  # the id is taken in Temporal only: keep it used, take the next
+            await _mark_start_failed(
+                session, run, found
+            )  # the id is taken in Temporal only: keep it used, take the next
             continue
         except Exception as exc:
-            await _mark_start_failed(session, run)
+            await _mark_start_failed(session, run, found)
             if isinstance(exc, RPCError):
                 raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused the start: {exc}") from exc
             raise
