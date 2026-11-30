@@ -1,6 +1,7 @@
 from typing import Annotated, Any
 
 from fact.api.auth import RUNNER, SERVICE, USER
+from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
@@ -151,12 +152,13 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
 
 
 @router.post("/runs/{run_id}/steps", dependencies=[RUNNER], status_code=status.HTTP_201_CREATED)
-async def create_step(run_id: str, body: StepCreate, session: Session, response: Response) -> StepOut:
+async def create_step(run_id: str, body: StepCreate, session: Session, response: Response, request: Request) -> StepOut:
     """
     Create the step (201), or restart the row the same stage and attempt already has (200).
 
     An activity retried after its worker died posts the same step again: it takes the row over and finishes it.
     """
+    await require_run_pool(request, session, await _run_or_404(session, run_id))
     run = await _locked_run_or_404(session, run_id)
     existing = await _existing_step(session, run_id, body)
     if existing is None:
@@ -192,8 +194,9 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
 
 
 @router.patch("/steps/{step_id}", dependencies=[RUNNER])
-async def update_step(step_id: str, body: StepUpdate, session: Session) -> StepOut:
+async def update_step(step_id: str, body: StepUpdate, session: Session, request: Request) -> StepOut:
     step = await _step_or_404(session, step_id)
+    await require_run_pool(request, session, await _run_or_404(session, step.run_id))
     run = await _locked_run_or_404(session, step.run_id)
     await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status

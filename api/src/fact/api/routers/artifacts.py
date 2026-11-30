@@ -3,15 +3,18 @@ from pathlib import Path
 from typing import Annotated
 
 from fact.api.auth import RUNNER, USER
-from fact.api.deps import get_artifacts
+from fact.api.auth.scope import require_artifact_pool
+from fact.api.deps import get_artifacts, get_session
 from fact.core.artifacts import AppendOffsetError, InvalidArtifactKeyError, LocalArtifactStore
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
 
 Store = Annotated[LocalArtifactStore, Depends(get_artifacts)]
+Session = Annotated[AsyncSession, Depends(get_session)]
 TEXT_SUFFIXES = (".log", ".jsonl")
 LIVE_NAMES = ("output.log", "transcript.jsonl")  # the files a running step appends to
 MAX_CHUNK = 4 * 1024 * 1024
@@ -31,8 +34,9 @@ def _path(store: LocalArtifactStore, key: str) -> Path:
 
 
 @router.put("/artifacts/{key:path}", dependencies=[RUNNER], status_code=status.HTTP_204_NO_CONTENT)
-async def put_artifact(key: str, request: Request, store: Store) -> Response:
+async def put_artifact(key: str, request: Request, store: Store, session: Session) -> Response:
     _path(store, key)  # 400 on a bad key before reading the body
+    await require_artifact_pool(request, session, key)
     await store.put_stream(key, request.stream())
     request.app.state.broker.touch(key)  # wakes the output streams reading it
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -61,7 +65,7 @@ async def get_artifact(key: str, store: Store) -> FileResponse:
     responses={status.HTTP_409_CONFLICT: {"model": ArtifactSize, "description": "The offset is past the end"}},
 )
 async def append_artifact(
-    key: str, request: Request, store: Store, offset: Annotated[int, Query(ge=0)]
+    key: str, request: Request, store: Store, session: Session, offset: Annotated[int, Query(ge=0)]
 ) -> ArtifactSize | JSONResponse:
     """
     Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.
@@ -72,6 +76,7 @@ async def append_artifact(
     path = _path(store, key)
     if path.name not in LIVE_NAMES or not key.startswith("runs/"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Only a step's {' or '.join(LIVE_NAMES)} takes appends")
+    await require_artifact_pool(request, session, key)
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
@@ -86,9 +91,10 @@ async def append_artifact(
 
 
 @router.head("/artifacts/{key:path}", dependencies=[RUNNER])
-async def artifact_size(key: str, store: Store) -> Response:
+async def artifact_size(key: str, request: Request, store: Store, session: Session) -> Response:
     """Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist."""
     path = _path(store, key)
+    await require_artifact_pool(request, session, key)
     if not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
     return Response(headers={"Content-Length": str(store.size(key))})
