@@ -29,6 +29,7 @@ fact/
 ├── fact.production.yaml   the hosted factory's overlay (`FACT_ENV=production`, `docs/deploy.md`)
 ├── railway.toml, railway/ Railway config as code: `api` (railway.toml), `control-worker`, `sync`, `temporal`, `temporal-ui`
 ├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui
+├── deploy/temporal/       the `temporal` image's config, entrypoint and server build with fact's JWT authorizer (README.md)
 ├── pyproject.toml         uv workspace root, ruff/black/import-linter/pytest config
 ├── core/                  fact.core: settings, logging, DB models, migrations, artifact store, shared types
 ├── api/                   fact.api: FastAPI app
@@ -36,7 +37,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py); scripts/tests/ tests the .claude/hooks scripts
+├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts and temporal_jwt_check.py
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── docs/spec/             design, one file per section (start at README.md)
