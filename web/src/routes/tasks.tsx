@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
 import { useRemember } from "@/lib/recent";
 import { TaskDetail } from "@/components/tasks/task-detail";
-import { FinishedTasks } from "@/components/tasks/finished-tasks";
+import { FinishedView } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
 import { Segmented } from "@/components/ui/segmented";
@@ -41,7 +41,7 @@ function OpenInTracker({ project }: { project: string }) {
 
 /**
  * A project's Tasks tab at `/<project>/tasks`: the Queue (the default), All tasks (`?view=all`), whose search and
- * filters live in the URL too, or Finished (`?view=finished`, its window in the URL).
+ * filters live in the URL too, or Finished (`?view=finished`), with its own.
  */
 export function TasksPage({
   project,
@@ -57,7 +57,7 @@ export function TasksPage({
   const rows = useRef<HTMLDivElement>(null);
   useRowKeys("Tasks", rows);
   return (
-    <Page title="Tasks" actions={view === "all" && <OpenInTracker project={project} />}>
+    <Page title="Tasks" actions={view !== "queue" && <OpenInTracker project={project} />}>
       <div ref={rows} className="flex flex-col gap-6">
         <Segmented
           label="View"
@@ -73,13 +73,7 @@ export function TasksPage({
           <AllTasks project={project} search={search} onSearchChange={onSearchChange} />
         )}
         {view === "finished" && (
-          <FinishedTasks
-            project={project}
-            window={search.window ?? "1d"}
-            onWindowChange={(window) => {
-              onSearchChange({ view: "finished", ...(window !== "1d" && { window }) });
-            }}
-          />
+          <FinishedView project={project} search={search} onSearchChange={onSearchChange} />
         )}
         {view === "queue" && <TasksQueue project={project} />}
       </div>

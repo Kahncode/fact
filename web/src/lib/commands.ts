@@ -8,7 +8,7 @@ import { STATE_LABELS } from "@/lib/tasks-search";
 // projects, tasks and runs `GET /api/v1/search` found.
 
 export type Target =
-  | { to: "/" | "/projects" | "/runs" }
+  | { to: "/" | "/inbox" | "/projects" | "/runs" }
   | {
       to:
         | "/$project"
@@ -107,6 +107,7 @@ const PROJECT_PAGES: readonly {
 
 const GLOBAL_PAGES: readonly { label: string; detail?: string; target: Target }[] = [
   { label: "Home", detail: "every project", target: { to: "/" } },
+  { label: "Inbox", detail: "every project", target: { to: "/inbox" } },
   { label: "Projects", target: { to: "/projects" } },
   { label: "all runs", target: { to: "/runs" } },
 ];

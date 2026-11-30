@@ -1,9 +1,8 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { ProjectHomeView, UserHomeView } from "@/components/home/home";
-import { windowStart } from "@/lib/finished";
 import { notification, runRow, task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -84,7 +83,7 @@ const OPEN = [
   }),
 ];
 
-/** Seed the API; return the `closed_since` of every Finished request, in order. */
+/** Seed the API; return the query of every Finished request, in order. */
 function seed(): string[] {
   const finished: string[] = [];
   server.use(
@@ -120,14 +119,14 @@ function seed(): string[] {
     ),
     http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
       if (query.get("scope") !== "closed") return response(200).json(OPEN);
-      finished.push(`${params.project} ${query.get("closed_since") ?? ""}`);
+      finished.push(`${params.project} limit=${query.get("limit") ?? ""}`);
       return response(200).json(params.project === "acme" ? [CLOSED] : []);
     }),
   );
   return finished;
 }
 
-test("the user home: what needs you opens in the inbox, what runs, and what finished in the window", async () => {
+test("the user home: what needs you opens in your inbox, what runs, and what finished last", async () => {
   const finished = seed();
 
   renderWithRouter(<UserHomeView />);
@@ -135,30 +134,28 @@ test("the user home: what needs you opens in the inbox, what runs, and what fini
   // the usage-limit wait is not asked of you: it is a run in flight, paused
   const needs = await screen.findByRole("list", { name: "Needs you" });
   expect(within(needs).getAllByRole("link")).toHaveLength(1);
-  expect(within(needs).getByRole("link")).toHaveAttribute("href", "/acme/inbox?item=4");
+  expect(within(needs).getByRole("link")).toHaveAttribute("href", "/inbox?item=4");
+  // each heading opens the page that lists it all: your inbox, the runs; Finished has no page across projects
+  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/inbox");
+  expect(screen.getByRole("link", { name: /^Running/ })).toHaveAttribute("href", "/runs");
 
   // the task waiting on you is under Needs you, not repeated here
-  const flying = await screen.findByRole("list", { name: "In flight" });
+  const running = await screen.findByRole("list", { name: "Running" });
   expect(
-    within(flying)
+    within(running)
       .getAllByRole("listitem")
       .map((row) => row.textContent),
   ).toEqual([
-    expect.stringMatching(/^Paused task#2.*acmePaused on usage limit/),
-    expect.stringMatching(/^Shop task#3.*shopImplement/),
+    expect.stringMatching(/^Paused taskacme#2.*Paused on usage limit/),
+    expect.stringMatching(/^Shop taskshop#3.*Implement/),
   ]);
 
-  const done = await screen.findByRole("list", { name: "Finished" });
-  expect(within(done).getByRole("listitem")).toHaveTextContent(
-    /#20.*Copy buttonsacmeCompleted25m 00s · \$1\.75\+\?/,
+  const done = await screen.findByRole("table", { name: "Finished" });
+  expect(within(done).getAllByRole("row")[1]).toHaveTextContent(
+    /#20.*Copy buttonsacmeCompletedmedium2 runs25m 00s\$1\.75\+\?/,
   );
-  const today = windowStart("1d", new Date()).toISOString();
-  expect(finished).toEqual([`acme ${today}`, `shop ${today}`]);
-
-  fireEvent.click(screen.getByRole("button", { name: "7 days" }));
-  const week = windowStart("7d", new Date()).toISOString();
-  await screen.findByRole("button", { name: "7 days", pressed: true });
-  expect(finished.slice(2)).toEqual([`acme ${week}`, `shop ${week}`]);
+  expect(finished).toEqual(["acme limit=5", "shop limit=5"]);
+  expect(screen.queryByRole("link", { name: /^Recently finished/ })).toBeNull();
 
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("9");
   expect(screen.getByRole("navigation", { name: "Projects" })).toHaveTextContent(
@@ -166,7 +163,7 @@ test("the user home: what needs you opens in the inbox, what runs, and what fini
   );
 });
 
-test("a project's Flow: what runs and what it does, what is up next in order, and what is held", async () => {
+test("a project's Queue: what runs and what it does, what is up next in order, and what is held", async () => {
   seed();
 
   renderWithRouter(<ProjectHomeView project="acme" />);
@@ -178,7 +175,7 @@ test("a project's Flow: what runs and what it does, what is up next in order, an
       .map((row) => row.textContent),
   ).toEqual([
     expect.stringMatching(/^Paused task#2.*Paused on usage limit/),
-    expect.stringMatching(/^Asks#1.*Waiting for you/), // a project's Flow lists the tasks waiting on you too
+    expect.stringMatching(/^Asks#1.*Waiting for you/), // a project's Queue lists the tasks waiting on you too
   ]);
 
   const next = await screen.findByRole("list", { name: "Next up" });
@@ -196,4 +193,12 @@ test("a project's Flow: what runs and what it does, what is up next in order, an
     "Held 2:1 needs a person1 waits on a dependency",
   );
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
+
+  // each heading opens the page that lists it all
+  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/acme/inbox");
+  expect(screen.getByRole("link", { name: /^Queue/ })).toHaveAttribute("href", "/acme/tasks");
+  expect(await screen.findByRole("link", { name: /^Recently finished/ })).toHaveAttribute(
+    "href",
+    "/acme/tasks?view=finished",
+  );
 });

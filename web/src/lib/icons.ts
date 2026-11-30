@@ -7,6 +7,7 @@ import {
   Coins,
   Copy,
   Check,
+  ChevronRight,
   DiagramFlowHorizontal,
   ExternalLink,
   GitPullRequestArrow,
@@ -56,6 +57,7 @@ export const Icons = {
   failed: CircleX,
   passed: CircleCheck,
   external: ExternalLink,
+  more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
   info: Info,

@@ -14,7 +14,7 @@ import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 
 // The Tasks tab's Queue view (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the whole queue, what
 // comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
-// task mirror), each placed in the queue by the API from the scheduler's own preview: running now, next up in start
+// task mirror), each placed in the queue by the API from the scheduler's own preview: running, next up in start
 // order, held (one table, a heading row per what holds the task itself), and the planned tasks not marked ready.
 // A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact) is
 // said once, in a banner, not on each row.
@@ -186,8 +186,8 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
     <>
       <IncompatibleBanner tasks={tasks} />
       {running.length > 0 && (
-        <Group title="Running now" icon="runs" count={running.length}>
-          <Table label="Running now" project={project} tasks={running} index={index} />
+        <Group title="Running" icon="runs" count={running.length}>
+          <Table label="Running" project={project} tasks={running} index={index} />
         </Group>
       )}
       <NextUp project={project} next={next} joined={joined} index={index} />

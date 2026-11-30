@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
 
 // All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own
 // fields and labels, applied in the page as the list is fact's copy; a notice under it sends the same search to the
-// task tracker for everything else.
+// task tracker for everything else. The Finished view has the same toolbar without the toggle, the state and the order
+// (its tasks are closed, newest closed first), its filters applied by the API.
 
 const fieldClass = "h-8 rounded-md border bg-card px-2 text-sm";
 
@@ -115,11 +116,14 @@ export function TasksToolbar({
   counts,
   labels,
   onChange,
+  finished = false,
 }: {
   search: TasksSearch;
   counts: { open: number; closed: number } | undefined;
   labels: readonly string[];
   onChange: (search: TasksSearch) => void;
+  /** The Finished view's: no Open / Closed toggle, state or order. */
+  finished?: boolean;
 }) {
   const set = <K extends keyof TasksSearch>(key: K) => {
     return (value: TasksSearch[K]) => {
@@ -146,8 +150,8 @@ export function TasksToolbar({
           }}
         />
       </Field>
-      <OpenClosed search={search} counts={counts} onChange={onChange} />
-      {!search.closed && (
+      {!finished && <OpenClosed search={search} counts={counts} onChange={onChange} />}
+      {!search.closed && !finished && (
         <Choice
           label="State"
           value={search.state}
@@ -170,14 +174,16 @@ export function TasksToolbar({
         options={PRIORITIES}
         onChange={set("priority")}
       />
-      <Choice
-        label="Order"
-        any={SORT_LABELS.priority}
-        value={search.sort}
-        options={TASK_SORTS}
-        names={SORT_LABELS}
-        onChange={set("sort")}
-      />
+      {!finished && (
+        <Choice
+          label="Order"
+          any={SORT_LABELS.priority}
+          value={search.sort}
+          options={TASK_SORTS}
+          names={SORT_LABELS}
+          onChange={set("sort")}
+        />
+      )}
       {hasFilters(search) && (
         <Button
           type="button"

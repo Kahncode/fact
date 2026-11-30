@@ -17,7 +17,7 @@ import {
 
 const GO: readonly { key: GoKey; page: string; across?: string }[] = [
   { key: "h", page: "Home" },
-  { key: "i", page: "Inbox", across: "Home's inbox" },
+  { key: "i", page: "Inbox", across: "Your inbox" },
   { key: "t", page: "Tasks", across: "Projects" },
   { key: "r", page: "Runs" },
   { key: "n", page: "Insights", across: "Home's numbers" },

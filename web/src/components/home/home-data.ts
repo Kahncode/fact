@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
+import { activeRunsQuery } from "@/api/home-queries";
 import { notificationsQuery } from "@/api/queries";
 import { groupRows, type InboxRow, type Notification } from "@/components/inbox/model";
 
-// What Home's Needs you and In flight read of the notifications and the runs (docs/spec/11-ui-and-notifications.md,
-// Home). A usage-limit wait needs nobody: it is a run in flight, paused. A finished run's notice is not asked of you.
+// What Home's Needs you and Running read of the notifications and the runs (docs/spec/11-ui-and-notifications.md,
+// Home). A usage-limit wait needs nobody: it is a task running, paused. A finished run's notice is not asked of you.
 
 type Run = Schemas["RunRow"];
 
@@ -57,4 +58,14 @@ export function inFlight(runs: readonly Run[], items: readonly Notification[]): 
     found.push({ run, doing: doing(run, paused.has(run.id), needsYou), needsYou });
   }
   return found;
+}
+
+/** The tasks running in `project` or, without it, in every project but those waiting on you, and the runs' query. */
+export function useRunning(project: string | undefined) {
+  const runs = useQuery(activeRunsQuery(project));
+  const open = useOpenNotifications(project);
+  const rows = inFlight(runs.data ?? [], open.data ?? []).filter(
+    (entry) => project !== undefined || !entry.needsYou,
+  );
+  return { runs, rows };
 }
