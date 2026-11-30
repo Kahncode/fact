@@ -1,4 +1,5 @@
-# The `temporal` service (`docs/deploy.md`): the Temporal server on `temporal-db`, port 7233 on the private network.
+# The `temporal` service (`docs/deploy.md`, `deploy/temporal/README.md`): the Temporal server on `temporal-db`, its public
+# frontend 7233 (TLS, JWT) behind the TCP proxy, its internal frontend 7236 on the private network.
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "docker/temporal.Dockerfile"

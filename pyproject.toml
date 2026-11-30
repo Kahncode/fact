@@ -65,6 +65,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 ".agents/skills/*/*.py" = ["INP001", "T201", "S603", "S607", "PLW1510"] # standalone skill scripts
 ".fact/workflows/*.py" = ["INP001"] # project workflows are loaded by path, not imported as a package
 "scripts/*.py" = ["INP001", "T201"] # standalone development scripts that print
+"deploy/*/*.py" = ["INP001", "T201"] # entrypoints copied into images, which log to stdout
 
 [tool.importlinter]
 # Package boundaries from AGENTS.md (Key patterns), checked by `uv run lint-imports` in pre-commit and CI.

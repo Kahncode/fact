@@ -29,6 +29,7 @@ fact/
 ├── fact.production.yaml   the hosted factory's overlay (`FACT_ENV=production`, `docs/deploy.md`)
 ├── railway.toml, railway/ Railway config as code: `api` (railway.toml), `control-worker`, `sync`, `temporal`, `temporal-ui`
 ├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui
+├── deploy/temporal/       the `temporal` image's config, entrypoint and server build with fact's JWT authorizer (README.md)
 ├── pyproject.toml         uv workspace root, ruff/black/import-linter/pytest config
 ├── core/                  fact.core: settings, logging, DB models, migrations, artifact store, shared types
 ├── api/                   fact.api: FastAPI app

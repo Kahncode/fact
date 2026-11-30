@@ -50,7 +50,7 @@ def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not s.is_dev_environment()
     assert s.data_dir == Path("/data")
     assert s.api_url == "http://api.railway.internal:8000"
-    assert s.temporal.address == "temporal.railway.internal:7233"
+    assert s.temporal.address == "temporal.railway.internal:7236"
     assert s.github_webhooks
     assert {p.name: p.kind for p in s.pools} == {"local": "local", "docker": "docker"}
     assert s.projects == []  # fact.yaml's deprecated list is not imported hosted
