@@ -23,6 +23,7 @@ import {
   SquareCheck,
   Terminal,
   Timer,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -56,6 +57,7 @@ export const Icons = {
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
   info: Info,
   search: Search,
+  close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;

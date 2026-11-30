@@ -4,11 +4,39 @@ import { cn } from "@/lib/utils";
 // the empty states. Pencil-like strokes that do not close cleanly; never used on data or the workflow graph.
 
 /**
- * A loose pencil loop around its positioned parent, as if circled by hand. The loop's bounds are symmetric in its
- * viewBox (x 3 to 97, y 2.5 to 37.5), so it sits centred on the label; the stroke overshoots its start a little
- * along the top, inside those bounds, as a pencil does.
+ * Loose pencil loops, each two passes as a hand circles a word: a full loop that overshoots its start, then a shorter
+ * stroke retracing part of it a little off. Their bounds stay within the viewBox (x 3 to 97, y 2 to 38), so each sits
+ * centred on its label.
  */
-export function HandCircle({ className }: { className?: string }) {
+const LOOPS: readonly (readonly [string, string])[] = [
+  [
+    "M44 3.2 C 72 2, 96.5 8, 97 19.5 C 97.5 31, 75 37.8, 50 37.5 C 25 37.2, 2.5 31.5, 3 20 C 3.4 9.5, 26 2.4, 57 4.6",
+    "M30 5.5 C 50 3, 80 4.2, 93 12",
+  ],
+  [
+    "M60 2.6 C 84 3.4, 97.4 11, 96 21.5 C 94.6 32, 72 38.4, 46 37 C 21 35.8, 3.2 29, 4 18.5 C 4.8 8.4, 30 1.8, 51 3.8 C 58 4.4, 64 5.6, 69 7.4",
+    "M8 26 C 14 33, 30 36.6, 48 36.2",
+  ],
+  [
+    "M36 4.4 C 62 1.4, 95 5.6, 96.8 17.6 C 98.4 29.4, 78 36.8, 52 37.6 C 26 38.2, 3.6 33, 3.2 21.4 C 2.8 11, 18 4.8, 40 3.2 C 48 2.8, 55 3, 61 3.8",
+    "M70 36.2 C 84 34.4, 93 29, 95.6 22",
+  ],
+  [
+    "M52 3 C 78 2.2, 96 9.4, 96.6 20.8 C 97.2 31.6, 76 37.4, 49 37.8 C 24 38.2, 3 32.4, 3.4 19.8 C 3.8 9, 24 3.6, 45 3.4 C 54 3.4, 63 4.6, 70 6.8",
+    "M4.6 16 C 6 10, 14 6.4, 26 4.6",
+  ],
+];
+
+/** A word's loop, always the same for the same word and different from its neighbours'. */
+function loopFor(seed: string): readonly [string, string] {
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return LOOPS[Math.abs(hash) % LOOPS.length] ?? ["", ""];
+}
+
+/** A loose pencil loop around its positioned parent, as if circled by hand; `seed` (its label) picks the loop. */
+export function HandCircle({ seed = "", className }: { seed?: string; className?: string }) {
+  const [loop, retrace] = loopFor(seed);
   return (
     <svg
       aria-hidden="true"
@@ -18,15 +46,12 @@ export function HandCircle({ className }: { className?: string }) {
         "pointer-events-none absolute -inset-x-1.5 -inset-y-1 overflow-visible",
         className,
       )}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
     >
-      <path
-        d="M44 3.2 C 72 2, 96.5 8, 97 19.5 C 97.5 31, 75 37.8, 50 37.5 C 25 37.2, 2.5 31.5, 3 20 C 3.4 9.5, 26 2.4, 57 4.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
+      <path d={loop} strokeWidth="1.7" vectorEffect="non-scaling-stroke" />
+      <path d={retrace} strokeWidth="1.1" opacity="0.7" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

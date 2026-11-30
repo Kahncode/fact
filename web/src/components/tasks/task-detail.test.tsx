@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -48,4 +48,21 @@ test("a task held for a person says why Run now cannot start it, and its sidebar
   expect(within(screen.getByLabelText("About the task")).getByText(/^Held/)).toHaveTextContent(
     "Held: Needs a person · Project paused",
   );
+});
+
+test("Mark ready on a task not marked ready calls the API for it", async () => {
+  const ready: string[] = [];
+  const planned: Schemas["TaskDetail"] = { ...HELD, state: "planned", labels: [], blocked_by: [] };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
+      ready.push(params.key);
+      return response(200).json({ ...planned, state: "ready", labels: ["fact:ready"] });
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={planned} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mark ready" }));
+
+  await expect.poll(() => ready).toEqual(["gh:acme/app#1"]);
 });

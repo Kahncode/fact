@@ -24,16 +24,20 @@ function SignedInShell() {
   const { project } = useParams({ strict: false });
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center gap-3 border-b bg-paper-raised px-4 sm:gap-4 sm:px-6">
-        {/* The logomark spans both rows: the breadcrumb, search and notifications, then a project's tabs. */}
-        <Link to="/" className="shrink-0 rounded-full py-2" aria-label="fact home">
-          <img
-            src="/brand/logomark.png"
-            alt=""
-            className={project ? "size-12 rounded-full sm:size-15" : "size-11 rounded-full"}
-          />
-        </Link>
-        <div className="flex min-w-0 flex-1 flex-col">
+      <header className="flex items-stretch border-b bg-paper-raised">
+        {/* The logomark spans both rows: the breadcrumb, search and notifications, then a project's tabs. Its image is
+            painted on the page's paper, so its cell takes the page's shade and runs into the page below (over the
+            header's bottom border), the header's raised paper starting at its right edge. */}
+        <div className="relative z-10 -mb-px flex shrink-0 items-center border-r bg-paper px-3 sm:px-4">
+          <Link to="/" className="rounded-full py-2" aria-label="fact home">
+            <img
+              src="/brand/logomark.png"
+              alt=""
+              className={project ? "size-12 rounded-full sm:size-15" : "size-11 rounded-full"}
+            />
+          </Link>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col px-4 sm:px-6">
           <Header />
           {project && <ProjectTabs project={project} />}
         </div>
