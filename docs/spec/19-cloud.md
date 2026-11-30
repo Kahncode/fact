@@ -101,7 +101,7 @@ These rules are the hosted factory's. Local `fact dev --follow`, per commit or p
 
 **Credentials stay where they belong.**
 
-- The GitHub App private key lives only in the cloud. A runner asks the API for an installation token narrowed to the run's repositories and `contents: write`, granted only for an active run assigned to its pool. Tokens never travel in a Temporal payload.
+- The GitHub App private key lives only in the cloud. A runner asks the API for an installation token narrowed to the run's repositories, `contents: read` for its commands and `contents: write` and `workflows: write` for the push, granted only for an active run assigned to its pool. Tokens never travel in a Temporal payload.
 - Artifacts (logs, transcripts) go straight from the runner to storage through presigned upload URLs the API issues for the runner's own runs: no storage credentials on the runner, no bytes through the API. Locally the same calls hit the local artifact store.
 - Harness credentials are harness accounts, organization resources (`05-domain-model.md`): steps choose harness, model and arguments in project config and name an account. The account store (credentials kept encrypted in the factory database and handed to a runner for its own active runs, like the GitHub token) comes with organizations (`tasks/backlog.md`); in M5 the one account is the Claude token (`setup-token`) in the runner's `.env`.
 - Cloud secrets (App key, database URLs, session and token signing keys, Temporal certificates) are Railway service variables until the secret-store design; the runner's are in its `.env`.
