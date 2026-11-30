@@ -51,12 +51,12 @@ test("`?` opens the sheet with the keys of every page and of this one, and Escap
 });
 
 test.each([
-  ["demo", "h", "/demo"],
-  ["demo", "i", "/demo/inbox"],
-  ["demo", "t", "/demo/tasks"],
-  ["demo", "r", "/demo/runs"],
-  ["demo", "n", "/demo/insights"],
-  ["demo", "s", "/demo/settings"],
+  ["demo", "h", "/"],
+  ["demo", "t", "/projects/demo/tasks"],
+  ["demo", "r", "/projects/demo/runs"],
+  ["demo", "n", "/projects/demo/insights"],
+  ["demo", "s", "/projects/demo/settings"],
+  [undefined, "h", "/"],
   [undefined, "r", "/runs"],
   [undefined, "t", "/projects"],
 ])("in project %s, `g` then `%s` goes to %s", async (project, key, path) => {

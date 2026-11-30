@@ -118,5 +118,5 @@ test("a notification created while the app is open shows on the desktop, and cli
 
   await expect.poll(() => shown.map((each) => each.title)).toEqual(["gh:Kahncode/fact#30 failed"]);
   shown[0]?.onclick?.();
-  await expect.poll(() => router.state.location.href).toBe("/demo/inbox?item=2");
+  await expect.poll(() => router.state.location.href).toBe("/projects/demo/inbox?item=2");
 });

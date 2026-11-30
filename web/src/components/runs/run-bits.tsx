@@ -53,7 +53,7 @@ export function RunLink({ run, project }: { run: Run; project: string | undefine
   return (
     <Link
       data-row-link
-      to="/$project/runs/$runId"
+      to="/projects/$project/runs/$runId"
       params={{ project, runId: run.id }}
       className="hover:underline"
     >

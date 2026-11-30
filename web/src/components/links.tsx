@@ -60,7 +60,7 @@ export function TaskLink({
       {project ? (
         <Link
           data-row-link={row || undefined}
-          to="/$project/tasks/$key"
+          to="/projects/$project/tasks/$key"
           params={{ project, key: taskKey }}
           className={cn("font-mono text-sage-ink hover:underline", size)}
         >

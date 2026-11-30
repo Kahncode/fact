@@ -8,23 +8,23 @@ import { STATE_LABELS } from "@/lib/tasks-search";
 // projects, tasks and runs `GET /api/v1/search` found.
 
 export type Target =
-  | { to: "/" | "/inbox" | "/projects" | "/runs" }
+  | { to: "/" | "/projects" | "/runs" }
   | {
       to:
-        | "/$project"
-        | "/$project/inbox"
-        | "/$project/runs"
-        | "/$project/insights"
-        | "/$project/settings";
+        | "/projects/$project"
+        | "/projects/$project/inbox"
+        | "/projects/$project/runs"
+        | "/projects/$project/insights"
+        | "/projects/$project/settings";
       params: { project: string };
     }
   | {
-      to: "/$project/tasks";
+      to: "/projects/$project/tasks";
       params: { project: string };
       search?: { view?: "all" | "finished" | undefined };
     }
-  | { to: "/$project/tasks/$key"; params: { project: string; key: string } }
-  | { to: "/$project/runs/$runId"; params: { project: string; runId: string } };
+  | { to: "/projects/$project/tasks/$key"; params: { project: string; key: string } }
+  | { to: "/projects/$project/runs/$runId"; params: { project: string; runId: string } };
 
 export type Command =
   | { kind: "go"; target: Target }
@@ -63,27 +63,35 @@ const PROJECT_PAGES: readonly {
   words: string;
   target: (project: string) => Target;
 }[] = [
-  { label: "Home", words: "", target: (project) => ({ to: "/$project", params: { project } }) },
+  {
+    label: "Home",
+    words: "",
+    target: (project) => ({ to: "/projects/$project", params: { project } }),
+  },
   {
     label: "Inbox",
     words: "notifications",
-    target: (project) => ({ to: "/$project/inbox", params: { project } }),
+    target: (project) => ({ to: "/projects/$project/inbox", params: { project } }),
   },
   {
     label: "Tasks",
     words: "queue",
-    target: (project) => ({ to: "/$project/tasks", params: { project } }),
+    target: (project) => ({ to: "/projects/$project/tasks", params: { project } }),
   },
   {
     label: "All tasks",
     words: "closed search",
-    target: (project) => ({ to: "/$project/tasks", params: { project }, search: { view: "all" } }),
+    target: (project) => ({
+      to: "/projects/$project/tasks",
+      params: { project },
+      search: { view: "all" },
+    }),
   },
   {
     label: "Finished tasks",
     words: "done closed",
     target: (project) => ({
-      to: "/$project/tasks",
+      to: "/projects/$project/tasks",
       params: { project },
       search: { view: "finished" },
     }),
@@ -91,23 +99,22 @@ const PROJECT_PAGES: readonly {
   {
     label: "Runs",
     words: "",
-    target: (project) => ({ to: "/$project/runs", params: { project } }),
+    target: (project) => ({ to: "/projects/$project/runs", params: { project } }),
   },
   {
     label: "Insights",
     words: "cost usage tokens",
-    target: (project) => ({ to: "/$project/insights", params: { project } }),
+    target: (project) => ({ to: "/projects/$project/insights", params: { project } }),
   },
   {
     label: "Settings",
     words: "config workflows repositories pause",
-    target: (project) => ({ to: "/$project/settings", params: { project } }),
+    target: (project) => ({ to: "/projects/$project/settings", params: { project } }),
   },
 ];
 
 const GLOBAL_PAGES: readonly { label: string; detail?: string; target: Target }[] = [
   { label: "Home", detail: "every project", target: { to: "/" } },
-  { label: "Inbox", detail: "every project", target: { to: "/inbox" } },
   { label: "Projects", target: { to: "/projects" } },
   { label: "all runs", target: { to: "/runs" } },
 ];
@@ -170,7 +177,7 @@ function recentItems(recent: readonly Recent[]): CommandItem[] {
         command: {
           kind: "go",
           target: {
-            to: "/$project/tasks/$key",
+            to: "/projects/$project/tasks/$key",
             params: { project: item.project, key: item.key },
           },
         },
@@ -185,7 +192,10 @@ function recentItems(recent: readonly Recent[]): CommandItem[] {
       meta: "run",
       command: {
         kind: "go",
-        target: { to: "/$project/runs/$runId", params: { project: item.project, runId: item.id } },
+        target: {
+          to: "/projects/$project/runs/$runId",
+          params: { project: item.project, runId: item.id },
+        },
       },
     };
   });
@@ -208,7 +218,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     id: `project:${name}`,
     group: "Projects",
     label: name,
-    command: { kind: "go", target: { to: "/$project", params: { project: name } } },
+    command: { kind: "go", target: { to: "/projects/$project", params: { project: name } } },
   }));
   const tasks: CommandItem[] = found.tasks.map((task) => ({
     id: `task:${task.key}`,
@@ -220,7 +230,10 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     done: task.state === "closed",
     command: {
       kind: "go",
-      target: { to: "/$project/tasks/$key", params: { project: task.project, key: task.key } },
+      target: {
+        to: "/projects/$project/tasks/$key",
+        params: { project: task.project, key: task.key },
+      },
     },
   }));
   const runs: CommandItem[] = found.runs.map((run) => ({
@@ -232,7 +245,10 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     meta: run.outcome ?? run.status,
     command: {
       kind: "go",
-      target: { to: "/$project/runs/$runId", params: { project: run.project, runId: run.id } },
+      target: {
+        to: "/projects/$project/runs/$runId",
+        params: { project: run.project, runId: run.id },
+      },
     },
   }));
   const starts: CommandItem[] = found.tasks

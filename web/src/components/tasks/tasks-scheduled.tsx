@@ -41,7 +41,7 @@ function LastRun({ project, task }: { project: string; task: Task }) {
   return (
     <span className="flex flex-col gap-0.5 text-sm">
       <Link
-        to="/$project/runs/$runId"
+        to="/projects/$project/runs/$runId"
         params={{ project, runId: run.id }}
         className="whitespace-nowrap hover:underline"
       >

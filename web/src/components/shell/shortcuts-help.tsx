@@ -18,7 +18,6 @@ import {
 
 const GO: readonly { key: GoKey; page: string; across?: string }[] = [
   { key: "h", page: "Home" },
-  { key: "i", page: "Inbox", across: "Your inbox" },
   { key: "t", page: "Tasks", across: "Projects" },
   { key: "r", page: "Runs" },
   { key: "n", page: "Insights" },
@@ -26,8 +25,8 @@ const GO: readonly { key: GoKey; page: string; across?: string }[] = [
 ];
 
 /**
- * The shortcuts of every page: `g` then a key goes to a page of the current project (across projects outside one), `?`
- * opens the sheet. The sheet itself is shown while `open`.
+ * The shortcuts of every page: `g h` goes Home, `g` then another key goes to a page of the current project (across
+ * projects outside one), `?` opens the sheet. The sheet itself is shown while `open`.
  */
 export function Shortcuts({
   project,
