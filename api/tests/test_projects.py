@@ -95,7 +95,7 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
     assert detail["settings"]["task_source"] == {"kind": "files", "path": "tasks", "repo": None}
     temporal = FailingClient()
     app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
-    started = await client.post("/api/v1/runs/start", json={"task_key": "task:M1-02"})
+    started = await client.post("/api/v1/runs", json={"task_key": "task:M1-02"})
     assert started.status_code == HTTPStatus.CREATED, started.text
     assert started.json()["project"] == PROJECT
     assert [i.task.key for i in temporal.inputs] == ["task:M1-02"]

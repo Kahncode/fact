@@ -1,4 +1,4 @@
-"""`POST /api/v1/runs/start` with `scheduled: true`: what the scheduler may start, and its runner pool cap."""
+"""`POST /api/v1/runs` with `scheduled: true`: what the scheduler may start, and its runner pool cap."""
 
 from collections.abc import Iterator
 from http import HTTPStatus
@@ -63,7 +63,7 @@ async def test_scheduled_start_refused_only_when_its_pool_is_full(
             "task_key": f"task:M9-0{n}",
             "workflow_type": "standard",
         }
-        assert (await client.post("/api/v1/runs", json=body)).status_code == HTTPStatus.CREATED
+        assert (await client.post("/api/v1/run-records", json=body)).status_code == HTTPStatus.CREATED
     scheduled = await start(client, task_key="task:M1-02", scheduled=True)
     if reason is None:
         assert scheduled.status_code == HTTPStatus.CREATED, scheduled.text

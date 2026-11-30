@@ -145,14 +145,14 @@ class HttpUpgradeApi:
 
     def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None:
         """
-        Start the task as a person would (`POST /runs/start` with `override_deps`); return why it was refused (4xx), or None.
+        Start the task as a person would (`POST /runs` with `override_deps`); return why it was refused (4xx), or None.
 
         A refused start is not retried: the task already has a run (started before a crash), was closed meanwhile, or
         cannot start (its project's config is broken, its project is gone). A server error raises: tried again later.
         Without `handoff`, the new run gets no handoff note (after a forced stop).
         """
         body = {"task_key": task_key, "project": project, "override_deps": True, "handoff": handoff}
-        response = self._call("POST", "/runs/start", json=body)
+        response = self._call("POST", "/runs", json=body)
         if response.is_client_error:
             return response.text[:300]
         if response.is_error:

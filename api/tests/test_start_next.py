@@ -106,7 +106,7 @@ async def test_a_start_the_api_refuses_is_skipped_for_the_next(
     async def stale(*args: object) -> list:
         found = await real(*args)  # type: ignore[arg-type]
         body = {"workflow_id": "by-hand", "project": PROJECT, "task_key": "task:M2-01", "workflow_type": "standard"}
-        await client.post("/api/v1/runs", json=body)  # Run now lands after the mirror's read
+        await client.post("/api/v1/run-records", json=body)  # Run now lands after the mirror's read
         return found
 
     monkeypatch.setattr(scheduler, "candidates", stale)

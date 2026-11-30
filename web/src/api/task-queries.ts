@@ -122,9 +122,9 @@ function useRefetchTasks() {
     ]);
 }
 
-/** Start the project's workflow for the task, as a person (`POST /runs/start`). */
+/** Start the project's workflow for the task, as a person (`POST /runs`). */
 async function startRun(project: string, taskKey: string) {
-  const { data, error, response } = await api.POST("/api/v1/runs/start", {
+  const { data, error, response } = await api.POST("/api/v1/runs", {
     body: { task_key: taskKey, project, override_deps: false, scheduled: false, handoff: true },
   });
   if (!response.ok || !data) throw refusal(error, response);

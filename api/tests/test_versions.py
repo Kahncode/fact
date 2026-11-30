@@ -40,7 +40,7 @@ def _setup_disk(settings: Settings) -> None:
 
 async def _open_run(client: AsyncClient, workflow_id: str, version: str, status: str) -> None:
     body = {"workflow_id": workflow_id, "project": "fact", "task_key": "M1-03", "workflow_type": "standard"}
-    run = (await client.post("/api/v1/runs", json=body | {"worker_version": version})).json()
+    run = (await client.post("/api/v1/run-records", json=body | {"worker_version": version})).json()
     response = await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status})
     assert response.status_code == HTTPStatus.OK
 

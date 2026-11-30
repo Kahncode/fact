@@ -164,7 +164,7 @@ async def test_a_sub_issues_delivery_updates_both_issues_relations(
 
 async def _open_run_on_pr(client: AsyncClient, n: int, status: str) -> None:
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": f"gh:{REPO}#{n}", "workflow_type": "standard"}
-    run = (await client.post("/api/v1/runs", json=body)).json()
+    run = (await client.post("/api/v1/run-records", json=body)).json()
     await client.put(f"/api/v1/runs/{run['id']}/outputs/change_set", json={"kind": "change_set", "data": {"prs": [PR]}})
     await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status})
 

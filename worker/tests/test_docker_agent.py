@@ -85,7 +85,7 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 async def run_id(client: httpx.AsyncClient) -> AsyncIterator[str]:
     """Create a run the API knows, so its steps are recorded; its container and volume are removed afterwards."""
     body = {"workflow_id": "wf-agent", "project": "fact", "task_key": TASK.key, "workflow_type": "standard"}
-    run = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    run = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     yield run
     _run("docker", "rm", "--force", container_name(run), check=False)
     _run("docker", "volume", "rm", "--force", volume_name(run), check=False)

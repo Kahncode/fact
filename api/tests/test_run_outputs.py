@@ -9,7 +9,7 @@ PRS = [{"repo": "o/r", "number": 3, "url": "https://github.com/o/r/pull/3", "hea
 
 
 async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(client: AsyncClient) -> None:
-    run = (await client.post("/api/v1/runs", json=RUN)).json()
+    run = (await client.post("/api/v1/run-records", json=RUN)).json()
     url = f"/api/v1/runs/{run['id']}/outputs/change_set"
     body = {"kind": "change_set", "state": "open", "url": PRS[0]["url"], "data": {"prs": PRS}}
     assert (await client.put(url, json=body)).status_code == HTTPStatus.OK
@@ -31,6 +31,6 @@ async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(
 async def test_an_output_of_an_unknown_run_or_kind_is_refused(client: AsyncClient) -> None:
     missing = await client.put("/api/v1/runs/nope/outputs/change_set", json={"kind": "change_set"})
     assert missing.status_code == HTTPStatus.NOT_FOUND
-    run = (await client.post("/api/v1/runs", json=RUN)).json()
+    run = (await client.post("/api/v1/run-records", json=RUN)).json()
     unknown = await client.put(f"/api/v1/runs/{run['id']}/outputs/x", json={"kind": "nope"})
     assert unknown.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

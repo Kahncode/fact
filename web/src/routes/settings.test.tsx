@@ -71,16 +71,18 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
 
 function serve(state: { paused: boolean; calls: string[] }) {
   server.use(
-    http.get("/api/v1/projects/{name}", ({ response }) =>
+    http.get("/api/v1/projects/{project}", ({ response }) =>
       response(200).json(project(state.paused)),
     ),
-    http.get("/api/v1/projects/{name}/workflows", ({ response }) => response(200).json(WORKFLOWS)),
-    http.post("/api/v1/projects/{name}/pause", ({ response }) => {
+    http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
+      response(200).json(WORKFLOWS),
+    ),
+    http.post("/api/v1/projects/{project}/pause", ({ response }) => {
       state.calls.push("pause");
       state.paused = true;
       return response(200).json(project(true));
     }),
-    http.post("/api/v1/projects/{name}/resume", ({ response }) => {
+    http.post("/api/v1/projects/{project}/resume", ({ response }) => {
       state.calls.push("resume");
       state.paused = false;
       return response(200).json(project(false));

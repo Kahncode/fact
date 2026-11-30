@@ -146,7 +146,9 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
 
 function serve() {
   server.use(
-    http.get("/api/v1/projects/{name}/workflows", ({ response }) => response(200).json(WORKFLOWS)),
+    http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
+      response(200).json(WORKFLOWS),
+    ),
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(PROJECT)),
     http.get("/api/v1/projects/{project}/workflows/{workflow_type}/insights", ({ response }) =>
       response(200).json(WORKFLOW),

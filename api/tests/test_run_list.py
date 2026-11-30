@@ -14,7 +14,7 @@ T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 async def _run(client: AsyncClient, name: str, **body: str) -> str:
     fields = {"workflow_id": name, "project": "fact", "task_key": f"task:{name}", "workflow_type": "task", **body}
-    response = await client.post("/api/v1/runs", json=fields)
+    response = await client.post("/api/v1/run-records", json=fields)
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()["id"]
 

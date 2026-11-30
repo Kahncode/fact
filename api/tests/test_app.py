@@ -71,7 +71,7 @@ async def test_unhandled_error_log_carries_request_id(app: FastAPI, client: Asyn
 
 async def test_small_json_bodies_are_logged_with_secrets_masked(client: AsyncClient) -> None:
     with capture_logs(processors=[merge_contextvars]) as logs:
-        await client.post("/api/v1/runs", json={"project": "nope", "api_token": "s3cret"})
+        await client.post("/api/v1/run-records", json={"project": "nope", "api_token": "s3cret"})
     (entry,) = [e for e in logs if e["event"] == "request_completed"]
     assert entry["http_request"]["body"] == {"project": "nope", "api_token": "***"}
     assert entry["http_response"]["body"]
@@ -79,7 +79,7 @@ async def test_small_json_bodies_are_logged_with_secrets_masked(client: AsyncCli
 
 async def test_large_body_is_not_logged(client: AsyncClient) -> None:
     with capture_logs(processors=[merge_contextvars]) as logs:
-        await client.post("/api/v1/runs", json={"project": "x" * 20_000})
+        await client.post("/api/v1/run-records", json={"project": "x" * 20_000})
     (entry,) = [e for e in logs if e["event"] == "request_completed"]
     assert entry["http_request"]["body"] is None
 

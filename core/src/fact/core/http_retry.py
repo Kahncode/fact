@@ -8,7 +8,7 @@ the last error is raised or the last response returned.
 
 A status is retried only when the request body can be sent again (bytes or JSON, not a streamed upload; the caller of a
 streamed request retries it with a fresh stream), and, unless `RetryPolicy.statuses_any_method`, only for an
-idempotent method: the API also answers 502/503 after doing work (`POST /runs/start` records a `start_failed` run when
+idempotent method: the API also answers 502/503 after doing work (`POST /runs` records a `start_failed` run when
 Temporal refuses), so sending such a POST again would repeat that work. The worker's calls are reports (steps,
 artifacts, usage, notifications), which call neither Temporal nor GitHub, so it retries them whatever the method; the
 CLI does not.

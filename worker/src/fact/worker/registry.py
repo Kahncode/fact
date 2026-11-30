@@ -37,7 +37,7 @@ class ApiRegistry:
         return [_ref(p) for p in response.json()]
 
     async def get(self, name: str) -> ProjectRef | None:
-        # the list, not `GET /projects/{name}`: that one also reads the project's settings, maybe from GitHub
+        # the list, not `GET /projects/{project}`: that one also reads the project's settings, maybe from GitHub
         return next((r for r in await self.projects() if r.name == name), None)
 
 

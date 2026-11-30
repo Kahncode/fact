@@ -115,10 +115,11 @@ function seed(): { finished: string[]; inbox: (string | null)[] } {
     http.get("/api/v1/notifications", ({ query, response }) => {
       if (query.get("resolved") === "false" && query.get("limit") === null)
         inbox.push(query.get("project"));
-      return response(200).json([
+      const items = [
         notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" }),
         notification({ id: 5, kind: "usage_wait", task_key: "gh:acme/app#2", run_id: "a" }),
-      ]);
+      ];
+      return response(200).json({ items, count: items.length });
     }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) =>
       response(200).json({ ...WEEK, project: "acme" }),

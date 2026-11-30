@@ -64,7 +64,7 @@ What a neighbouring task does instead.
 
 Run now on the task's page in the UI (`/projects/<project>/tasks/<key>`) runs a task; with the scheduler on (`uv run fact scheduler on`), fact starts every `ready` task whose dependencies are done. A run:
 
-1. Checks that every `depends_on` task is `done` (`override_deps` on `POST /api/v1/runs/start` skips this) and every `human_action` is confirmed.
+1. Checks that every `depends_on` task is `done` (`override_deps` on `POST /api/v1/runs` skips this) and every `human_action` is confirmed.
 2. Works on a branch `fact/task-<id in lower case>` in its own worktree.
 3. Gives the agent `CLAUDE.md`, the task, and what its "Read first" lists.
 4. Implements until every acceptance criterion holds and lint, format and tests pass.

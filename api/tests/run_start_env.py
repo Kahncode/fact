@@ -1,4 +1,4 @@
-"""Shared by the `POST /api/v1/runs/start` tests: the factory config, a fake Temporal and request helpers."""
+"""Shared by the `POST /api/v1/runs` tests: the factory config, a fake Temporal and request helpers."""
 
 from http import HTTPStatus
 from pathlib import Path
@@ -62,7 +62,7 @@ class FailingClient:
 
 
 async def start(client: AsyncClient, **body: Any) -> Any:  # noqa: ANN401
-    return await client.post("/api/v1/runs/start", json={"project": PROJECT, **body})
+    return await client.post("/api/v1/runs", json={"project": PROJECT, **body})
 
 
 async def finish(client: AsyncClient, run_id: str, outcome: str = "succeeded") -> None:

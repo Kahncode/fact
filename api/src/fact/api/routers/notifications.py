@@ -5,9 +5,10 @@ Creating one is idempotent on `dedupe_key`: a repeat for the same run state (an 
 returns the notification that already exists, unchanged, with 200 instead of 201. Its severity is its kind's default
 (`DEFAULT_SEVERITY`) unless the sender gives one; it is addressed to its run's project, else to the `project` named.
 
-The inbox is one list filtered by scope (project, resolved, kind, severity, unread), paginated, with a count for its
-badge. Read and resolved are separate: the API resolves a notification once what it asked for no longer applies
-(`fact.api.notification_resolve`), and a person can resolve it, or undo that, by hand.
+The inbox is one list filtered by scope (project, resolved, kind, severity, unread), paginated, carrying the count of
+every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
+notification once what it asked for no longer applies (`fact.api.notification_resolve`), and a person can resolve it,
+or undo that, by hand.
 """
 
 from datetime import datetime
@@ -133,7 +134,10 @@ class NotificationFilter(BaseModel):
     severity: NotificationSeverity | None = None
 
 
-class NotificationCount(BaseModel):
+class NotificationList(BaseModel):
+    """A page of the list, and how many match its filters over every page (the badge's number)."""
+
+    items: list[NotificationOut]
     count: int
 
 
@@ -162,25 +166,22 @@ async def list_notifications(
     session: Session,
     scope: Filter,
     *,
-    limit: Annotated[int, Query(ge=1, le=LIST_MAX)] = LIST_DEFAULT,
+    limit: Annotated[int, Query(ge=0, le=LIST_MAX)] = LIST_DEFAULT,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[NotificationOut]:
+) -> NotificationList:
     """
     Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.
 
     `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`
-    and `unread=true` narrow it.
+    and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
+    (the badge).
     """
+    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope)) or 0
+    if limit == 0:
+        return NotificationList(items=[], count=count)
     order = (Notification.created_at.desc(), Notification.id.desc())
     query = _filtered(select(Notification), scope).order_by(*order).offset(offset).limit(limit)
-    return await _out(session, *(await session.scalars(query)).all())
-
-
-@router.get("/notifications/count", dependencies=[USER])
-async def count_notifications(session: Session, scope: Filter) -> NotificationCount:
-    """How many notifications `GET /notifications` would list with the same filters, over every page: the badge."""
-    query = _filtered(select(func.count()).select_from(Notification), scope)
-    return NotificationCount(count=await session.scalar(query) or 0)
+    return NotificationList(items=await _out(session, *(await session.scalars(query)).all()), count=count)
 
 
 async def _notification_or_404(session: AsyncSession, notification_id: int) -> Notification:

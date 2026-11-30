@@ -8,7 +8,7 @@ machine its run's handle names (`runner-<pool>-<machine id>`), and `prepare_work
 worker deployment version (`deployments.py`), so a run pinned to that version runs its activities on workers of the
 same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor` and `ExperimentsInterceptor`.
 
-How many runs go at once is the runner pool's `max_concurrent_runs`, which the scheduler and `POST /runs/start`
+How many runs go at once is the runner pool's `max_concurrent_runs`, which the scheduler and `POST /runs`
 enforce; how many workspaces one runner holds, its slots. Each run's workspace steps run one after another.
 """
 

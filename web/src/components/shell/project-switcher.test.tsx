@@ -35,7 +35,9 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([project(1, "acme"), project(2, "shop")]),
     ),
-    http.get("/api/v1/notifications", ({ response }) => response(200).json([])),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [], count: 0 }),
+    ),
     http.get("/api/v1/project-activity", ({ response }) => response(200).json([])),
   );
   const root = createRootRoute({ component: () => <ProjectSwitcher current="acme" /> });

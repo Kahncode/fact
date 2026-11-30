@@ -34,14 +34,14 @@ class ChangeSetState(StrEnum):
 
 
 class RunTrigger(StrEnum):
-    MANUAL = "manual"  # Run now (`POST /runs/start`) from a person: resets the scheduler's failure count
+    MANUAL = "manual"  # Run now (`POST /runs`) from a person: resets the scheduler's failure count
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
 
 
 class StartedBy(StrEnum):
     """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
 
-    PERSON = "person"  # `POST /runs/start` from the UI, the API or the CLI
+    PERSON = "person"  # `POST /runs` from the UI, the API or the CLI
     SCHEDULER = "scheduler"  # `start_next`
 
 
