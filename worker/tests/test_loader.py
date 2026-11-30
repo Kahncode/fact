@@ -211,6 +211,15 @@ async def test_factory_sha_is_the_checkout_head(tmp_path: Path) -> None:
     assert await factory_sha(tmp_path) == "unknown"
 
 
+async def test_factory_sha_of_an_image_is_the_one_it_was_built_from(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FACT_FACTORY_SHA", "a" * 40)
+    assert await factory_sha(tmp_path) == "a" * 40
+    monkeypatch.setenv("FACT_FACTORY_SHA", "not a sha")
+    assert await factory_sha(tmp_path) == "unknown"
+
+
 async def test_load_projects_skips_a_project_that_fails(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:

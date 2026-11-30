@@ -1,0 +1,8 @@
+# The `control-worker` service (`docs/deploy.md`): workflows and control activities, private, scaled by replicas.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "docker/control-worker.Dockerfile"
+
+[deploy]
+startCommand = "python -m fact.worker --role control"
+restartPolicyType = "ALWAYS"

@@ -1,0 +1,18 @@
+# The images' build context is the repository root (`docker/*.Dockerfile`): leave out what each build makes itself,
+# local state and secrets.
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+web/node_modules
+web/dist
+web/e2e/.auth
+web/test-results
+web/playwright-report
+.env
+.env.*
+!.env.example
+*.pem
+.claude
+.vscode

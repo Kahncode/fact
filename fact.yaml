@@ -2,7 +2,7 @@
 # How a project's tasks run (routing, step limits, the pool it names) is project config, in its home repository's
 # .fact/project.yaml; fact's own is .fact/project.yaml here.
 # Override chain, lowest to highest: code defaults, this file, fact.<env>.yaml, .env, FACT_* environment variables
-# (nesting with "__", e.g. FACT_CONCURRENCY__MAX_FAILED_RUNS). env comes from FACT_ENV (local, test, dev, prod); default
+# (nesting with "__", e.g. FACT_CONCURRENCY__MAX_FAILED_RUNS). env comes from FACT_ENV (local, test, dev, production); default
 # local. FACT_CONFIG points at another fact.yaml.
 data_dir: ~/.fact
 temporal:

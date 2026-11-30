@@ -1,0 +1,7 @@
+# The `temporal` service (`docs/deploy.md`): the Temporal server on `temporal-db`, port 7233 on the private network.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "docker/temporal.Dockerfile"
+
+[deploy]
+restartPolicyType = "ALWAYS"

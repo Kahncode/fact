@@ -48,7 +48,7 @@ def _hs256() -> str:
 
 
 def _prod(settings: Settings) -> Settings:
-    update = {"env": AppEnv.PROD, "session_secret": SECRET, "supabase": {"url": PROJECT}}
+    update = {"env": AppEnv.PRODUCTION, "session_secret": SECRET, "supabase": {"url": PROJECT}}
     return Settings.model_validate({**settings.model_dump(exclude_unset=True), **update})
 
 

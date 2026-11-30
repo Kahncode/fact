@@ -39,7 +39,7 @@ class AppEnv(StrEnum):
     LOCAL = "local"
     TEST = "test"
     DEV = "dev"
-    PROD = "prod"
+    PRODUCTION = "production"  # the hosted factory (`fact.production.yaml`, `docs/deploy.md`)
 
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -59,6 +59,9 @@ class TemporalSettings(_Section):
 class ApiSettings(_Section):
     host: str = "127.0.0.1"
     port: int = 8000
+    # The URL clients reach the API at when it is not `http://<host>:<port>` (hosted: the control worker's private
+    # `http://api.railway.internal:8000`, a runner's `https://app.sofact.dev`); None: derived from host and port
+    url: str | None = None
 
 
 class ConcurrencySettings(_Section):
@@ -183,6 +186,8 @@ class Settings(BaseSettings):
     commit_author_email: str = "fact"
     github_app_id: str | None = None  # App ID or Client ID; both are accepted as the JWT issuer
     github_app_private_key_path: Path | None = None  # PEM file, kept outside any repository
+    # The PEM itself, where no file can be mounted (a Railway variable, `FACT_GITHUB_APP_PRIVATE_KEY`); wins over the path
+    github_app_private_key: SecretStr | None = None
     github_api_url: str = "https://api.github.com"
     # Hosted: the App's webhook is on (`POST /api/v1/github/webhook`): deliveries refresh the task mirror and wake
     # waiting runs, so a run's polls slow to a fallback (`19-cloud.md`, Webhooks). Off: every wait polls as before.
@@ -196,6 +201,9 @@ class Settings(BaseSettings):
     )
     # Signs the UI's session cookie outside dev (locally the local token does); a secret, `FACT_SESSION_SECRET` in `.env`
     session_secret: SecretStr | None = None
+    # The `service` credential of internal callers outside dev (the control worker, the task sync): the API accepts it
+    # and every client sends it (`fact.core.local_auth.auth_headers`); `FACT_SERVICE_TOKEN`. Locally the local token is it
+    service_token: SecretStr | None = None
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
@@ -240,7 +248,9 @@ class Settings(BaseSettings):
 
     @property
     def api_url(self) -> str:
-        """Base URL clients use to reach the API; a wildcard bind host maps to loopback."""
+        """Base URL clients use to reach the API: `api.url`, else from host and port (a wildcard host is loopback)."""
+        if self.api.url:
+            return self.api.url.rstrip("/")
         host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(self.api.host, self.api.host)  # noqa: S104
         if ":" in host and not host.startswith("["):
             host = f"[{host}]"  # IPv6 literal
