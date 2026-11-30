@@ -11,6 +11,7 @@ As everywhere in pydantic-settings, a real environment variable wins over the sa
 
 import os
 import re
+from datetime import timedelta
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
@@ -101,6 +102,11 @@ class UpgradeSettings(_Section):
     # image); a runner fetches from its own checkout's `origin`
     repository: str = "https://github.com/Kahncode/fact.git"
     poll_seconds: float = Field(default=60.0, gt=0)  # how often the follower reads `GET /api/v1/version`
+    # the control worker's cloud upgrade (`fact.cli.cloud_upgrade`): a run still open on a version this long after it
+    # stopped being current is stopped and its task started again on the current one
+    drain_limit: timedelta = Field(default=timedelta(hours=2), gt=timedelta(0))
+    # a run asked to stop by the upgrade and not `stopped` this long after is terminated, and its task started again
+    stop_limit: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
 
 
 class SupabaseSettings(_Section):

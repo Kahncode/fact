@@ -35,6 +35,7 @@ from fact.api.routers import (
     session,
     stream,
     tasks,
+    upgrades,
     usage,
     version,
     versions,
@@ -112,6 +113,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, pool_tokens.router)
     mount(app, runner_heartbeat.router)
     mount(app, version.router)
+    mount(app, upgrades.router)
     mount(app, versions.router)
     mount(app, insights.router)
     mount(app, search.router)

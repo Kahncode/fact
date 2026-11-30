@@ -2505,6 +2505,111 @@
         "title": "ResolvedFilter",
         "type": "string"
       },
+      "RestartIn": {
+        "properties": {
+          "cause": {
+            "enum": [
+              "long_wait",
+              "drain_limit"
+            ],
+            "title": "Cause",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cause"
+        ],
+        "title": "RestartIn",
+        "type": "object"
+      },
+      "RestartOut": {
+        "properties": {
+          "cause": {
+            "enum": [
+              "long_wait",
+              "drain_limit"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "forced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "stop_at": {
+            "format": "date-time",
+            "title": "Stop At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cause",
+          "stop_at",
+          "forced_at",
+          "done_at",
+          "note"
+        ],
+        "title": "RestartOut",
+        "type": "object"
+      },
+      "RestartUpdate": {
+        "properties": {
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "forced": {
+            "default": false,
+            "title": "Forced",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "RestartUpdate",
+        "type": "object"
+      },
       "RunCreate": {
         "properties": {
           "complexity": {
@@ -5234,6 +5339,107 @@
           "search_url"
         ],
         "title": "TrackerLinks",
+        "type": "object"
+      },
+      "UpgradeRunOut": {
+        "properties": {
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "long_wait": {
+            "title": "Long Wait",
+            "type": "boolean"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "restart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestartOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "superseded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded At"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "project",
+          "task_key",
+          "status",
+          "outcome",
+          "factory_sha",
+          "superseded_at",
+          "long_wait",
+          "restart"
+        ],
+        "title": "UpgradeRunOut",
+        "type": "object"
+      },
+      "UpgradeRunsOut": {
+        "properties": {
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/UpgradeRunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "now",
+          "factory_sha",
+          "runs"
+        ],
+        "title": "UpgradeRunsOut",
         "type": "object"
       },
       "UsageReport": {
@@ -8892,6 +9098,123 @@
           }
         },
         "summary": "Hydrate Task"
+      }
+    },
+    "/api/v1/upgrade/runs": {
+      "get": {
+        "description": "Return the open runs pinned to an older version than the API's, and the runs stopped but not restarted yet.",
+        "operationId": "list_upgrade_runs_api_v1_upgrade_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeRunsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Upgrade Runs"
+      }
+    },
+    "/api/v1/upgrade/runs/{run_id}/restart": {
+      "patch": {
+        "description": "Record that the run was terminated (`forced`) or that its task started again or will not (`done`).",
+        "operationId": "update_restart_api_v1_upgrade_runs__run_id__restart_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestartUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Restart"
+      },
+      "post": {
+        "description": "Record that the upgrade asks the run to stop, to start its task again; a repeat returns the first record.",
+        "operationId": "record_restart_api_v1_upgrade_runs__run_id__restart_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Restart"
       }
     },
     "/api/v1/usage": {
