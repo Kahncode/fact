@@ -488,6 +488,14 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 
 **Why:** `docs/spec/16-decisions.md`, URLs are namespaced, never reserved: `/projects/check` sat beside `/projects/{name}`, so a project named `check` could not be read, and `/notifications/count` beside `/notifications/{notification_id}`.
 
+### [2026-12-01 10:00] The api image fetches its LFS images and takes Railway's commit SHA
+
+**What:** Railway builds from a GitHub checkout without git LFS, so the UI's brand images (`web/public/brand/*.png`) shipped as pointer files, and `${{RAILWAY_GIT_COMMIT_SHA}}` in a service variable resolved to nothing, so `GET /api/v1/version` said `unknown` and the control worker waited. `docker/api.Dockerfile` gains an `lfs` stage (`python:3.15-alpine`) that runs `deploy/api/lfs_fetch.py` over `web/public/`: each LFS pointer is swapped for its object from GitHub's LFS batch API (public repository, no credentials), checked against the pointer's size and SHA-256; a file that is not a pointer is left alone, and any failure fails the build. The UI stage copies its `public/` from it. `FACT_FACTORY_SHA` falls back to the build argument `RAILWAY_GIT_COMMIT_SHA`, which Railway passes itself (CI's `FACT_FACTORY_SHA` wins), in the UI stage too, where `vite.config.ts` reads it for the UI's commit. CI's `images` job checks out without LFS, as Railway does, and `scripts/image_smoke.py` checks `/brand/logomark-96.png` is a PNG.
+
+**Why:** the images stay in LFS, and only the one image that serves them fetches them. Railway's own answer, a volume, mounts at run time on one service, while the images are built into the UI bundle and versioned with the code.
+
+**Limits:** a GitHub LFS outage fails the `api` build; each fetch counts against the repository's LFS bandwidth (under 2 MB, and the stage is cached while `web/public/` is unchanged). Building the images in GitHub Actions from a checkout with LFS and having Railway deploy them (#117) would remove the stage, at the cost of building every image in CI on each push to `main`.
+
 ### [2026-12-01 23:00] The plan gate leaves `Standard`: fact 0.8.0, old configs refused, runs in flight unaffected
 
 **What:** #316 (5488150). `Standard` loses the `approve_plan` stage and gate; `require_plan_approval` leaves `RunInput`, `Task`, `ProjectConfig`, the task-file parser, `.fact/project.yaml` and the web Settings view. The SDK snapshot drops the field and fact moves from 0.7.2 to 0.8.0; `.fact/project.yaml` declares `~0.7 || ~0.8` while `main`'s check is 0.7. The OpenAPI snapshot did not change.

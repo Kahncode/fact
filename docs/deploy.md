@@ -256,7 +256,12 @@ says how to make the certificate.
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated` |
 | `FACT_LOG_LEVEL` | optional, default `INFO` |
-| `FACT_FACTORY_SHA` | `${{RAILWAY_GIT_COMMIT_SHA}}` (a build argument): the image has no `.git`, and `GET /api/v1/version` names this commit, which the control worker and the PC's runner follow |
+
+The image has no `.git`, so it records the commit it is built from as `FACT_FACTORY_SHA` from the build argument
+`RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build: `GET /api/v1/version` names it, and the control worker
+and the PC's runner follow it. Nothing to set; `factory_sha` `unknown` there means the build did not get it, and the
+control worker waits. The UI's brand images are in git LFS, which Railway's checkout leaves out: the image's `lfs` stage
+fetches them from GitHub (`deploy/api/lfs_fetch.py`).
 
 A UI built without the two `VITE_` values has no Supabase sign-in: its login page asks for the one-time link `fact dev`
 prints, which the hosted API never makes. Change one, then redeploy: it is baked in at build time.
