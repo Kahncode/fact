@@ -1,13 +1,16 @@
 """Shared by the scheduler tests: a factory with project `acme` whose origin/main holds more ready tasks, and fakes."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from fact.api import capacity
 from fact.core.models import utcnow
+from fact.core.types import RunResult
 from httpx import AsyncClient
 from starlette.datastructures import State
 from task_repo import PROJECT, PROJECT_YAML, git, task_file, write
+from temporalio.client import WorkflowExecutionStatus
 
 BETA = "beta"
 
@@ -66,6 +69,7 @@ class FakeTemporal:
         self.forbid = forbid
         self.started: list[str] = []
         self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
+        self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
 
     async def client(self) -> FakeTemporal:
         assert not self.forbid, "the tick touched Temporal"
@@ -84,6 +88,23 @@ class FakeHandle:
 
     async def signal(self, name: str) -> None:
         self.temporal.signals.append((self.workflow_id, name))
+
+    async def describe(self) -> Closed:
+        return self.temporal.closed.get(self.workflow_id, Closed(WorkflowExecutionStatus.RUNNING, None))
+
+    async def result(self, *, result_type: type[RunResult]) -> RunResult:
+        closed = self.temporal.closed[self.workflow_id]
+        assert closed.result is not None
+        return result_type.model_validate(closed.result.model_dump())
+
+
+@dataclass(frozen=True)
+class Closed:
+    """What `describe()` reports of a workflow: its status and close time, and the result of a completed one."""
+
+    status: WorkflowExecutionStatus
+    close_time: datetime | None
+    result: RunResult | None = None
 
 
 async def connect_runner(  # noqa: PLR0913 - what a heartbeat says
