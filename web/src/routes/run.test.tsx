@@ -185,7 +185,7 @@ test("a row of the steps table opens the side panel with a tab per attempt of it
   );
   const second = within(panel).getByRole("tabpanel", { name: "Attempt 2" });
   expect(second).toHaveTextContent("claude-code · opus");
-  expect(second).toHaveTextContent("running");
+  expect(second).toHaveTextContent("Running");
 });
 
 test("a graph node opens the side panel at its stage's latest attempt", async () => {
@@ -202,7 +202,7 @@ test("a graph node opens the side panel at its stage's latest attempt", async ()
   );
 });
 
-test("the open step closes on Escape and on a click on its row again", async () => {
+test("the open step closes on Escape and on a click on its row again, once its closing has played", async () => {
   serve();
   renderWithRouter(<Harness />);
 
@@ -216,10 +216,14 @@ test("the open step closes on Escape and on a click on its row again", async () 
   open();
   expect(screen.getByRole("complementary", { name: "Step Implement" })).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
-  expect(screen.queryByRole("complementary", { name: "Step Implement" })).toBeNull();
+  await expect
+    .poll(() => screen.queryByRole("complementary", { name: "Step Implement" }))
+    .toBeNull();
 
   open();
   expect(screen.getByRole("complementary", { name: "Step Implement" })).toBeInTheDocument();
   open(); // the open row again
-  expect(screen.queryByRole("complementary", { name: "Step Implement" })).toBeNull();
+  await expect
+    .poll(() => screen.queryByRole("complementary", { name: "Step Implement" }))
+    .toBeNull();
 });

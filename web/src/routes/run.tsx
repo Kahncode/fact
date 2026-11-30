@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
@@ -7,7 +7,7 @@ import { ClassificationSection } from "@/components/run/classification";
 import { QueuedInstructions, RunActions } from "@/components/run/run-actions";
 import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
-import { EarlierRuns, HandoffNote } from "@/components/run/run-history";
+import { HandoffNote, PreviousRuns } from "@/components/run/run-history";
 import { RunSummary } from "@/components/run/run-summary";
 import { StepLayout } from "@/components/run/step-layout";
 import { StepPanel } from "@/components/run/step-panel";
@@ -76,7 +76,7 @@ function MainColumn({
       <RunSummary run={run} />
       {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
       <ClassificationSection run={run} />
-      <EarlierRuns run={run} project={project} />
+      <PreviousRuns run={run} project={project} now={now} />
     </div>
   );
 }
@@ -95,6 +95,10 @@ function RunBody({
   const now = useNow();
   const live = useQuery(liveStatusQuery(run.id, run.status !== "finished"));
   const selected = run.steps.find((candidate) => candidate.id === step);
+  // the last step opened stays in the panel while it closes
+  const [lastStep, setLastStep] = useState(step);
+  if (step && step !== lastStep) setLastStep(step);
+  const shown = run.steps.find((candidate) => candidate.id === (step ?? lastStep));
   const select = (chosen: Schemas["StepOut"]) => {
     onStepChange(chosen.id);
   };
@@ -117,10 +121,9 @@ function RunBody({
           <MainColumn run={run} project={project} now={now} selected={selected} onSelect={toggle} />
         </>
       }
+      open={selected !== undefined}
       panel={
-        selected && (
-          <StepPanel run={run} step={selected} now={now} onSelect={select} onClose={close} />
-        )
+        shown && <StepPanel run={run} step={shown} now={now} onSelect={select} onClose={close} />
       }
     />
   );

@@ -41,30 +41,12 @@ const PLANNED = task({
   position: null,
 });
 
-function serve(calls: { starts: unknown[]; ready: string[] }) {
+function serve() {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json([FIRST, SECOND, BLOCKED, CHAINED, PLANNED]),
     ),
-    http.post("/api/v1/runs/start", async ({ request, response }) => {
-      calls.starts.push(await request.json());
-      return response(201).json({
-        run_id: "r9",
-        workflow_id: "run-gh-acme-app-1-1",
-        workflow_type: "standard",
-        project: "acme",
-        temporal_url: "http://temporal/run-gh-acme-app-1-1",
-      });
-    }),
-    http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
-      calls.ready.push(params.key);
-      return response(200).json({ ...PLANNED, state: "ready", labels: ["fact:ready"] });
-    }),
   );
-}
-
-function newCalls() {
-  return { starts: [] as unknown[], ready: [] as string[] };
 }
 
 async function row(title: string) {
@@ -72,7 +54,7 @@ async function row(title: string) {
 }
 
 test("the queue lists what starts next in order, then what would join it, then what is held and why, then what is not ready", async () => {
-  serve(newCalls());
+  serve();
   renderWithRouter(<TasksQueue project="acme" />);
 
   const next = await screen.findByRole("table", { name: "Next up" });
@@ -89,9 +71,8 @@ test("the queue lists what starts next in order, then what would join it, then w
   expect(screen.getByRole("table", { name: "Planned" })).not.toBeVisible(); // folded
 });
 
-test("a click anywhere in a row opens fact's page of the task, and Run now on a row starts it", async () => {
-  const calls = newCalls();
-  serve(calls);
+test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {
+  serve();
   const { router } = renderWithRouter(<TasksQueue project="acme" />);
 
   fireEvent.click(within(await row("Blocked task")).getByText("blocked"));
@@ -99,23 +80,5 @@ test("a click anywhere in a row opens fact's page of the task, and Run now on a 
     .poll(() => router.state.location.pathname)
     .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 
-  expect(within(await row("Blocked task")).getByRole("button", { name: "Run now" })).toBeDisabled();
-  fireEvent.click(within(await row("First in line")).getByRole("button", { name: "Run now" }));
-  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r9");
-  expect(calls.starts).toEqual([
-    { task_key: "gh:acme/app#1", project: "acme", override_deps: false, scheduled: false },
-  ]);
-});
-
-test("Mark ready calls the API for a task not marked ready, and only for it", async () => {
-  const calls = newCalls();
-  serve(calls);
-  renderWithRouter(<TasksQueue project="acme" />);
-
-  expect(
-    within(await row("First in line")).queryByRole("button", { name: "Mark ready" }),
-  ).toBeNull();
-  fireEvent.click(within(await row("Planned task")).getByRole("button", { name: "Mark ready" }));
-
-  await expect.poll(() => calls.ready).toEqual(["gh:acme/app#3"]);
+  expect(within(await row("Planned task")).queryByRole("button")).toBeNull();
 });

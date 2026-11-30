@@ -1,4 +1,8 @@
-import { useTask } from "@/api/task-queries";
+import { useQuery } from "@tanstack/react-query";
+
+import { trackerQuery, useTask } from "@/api/task-queries";
+import { Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Page } from "@/components/page";
 import { PAGE_CLASSES } from "@/lib/page";
 import { cn } from "@/lib/utils";
@@ -13,6 +17,21 @@ const VIEWS = [
   { id: "queue", label: "Queue" },
   { id: "all", label: "All tasks" },
 ] as const;
+
+/** The project's task list in its tracker, at the right of the page's title (as a task page has its own). */
+function OpenInTracker({ project }: { project: string }) {
+  const tracker = useQuery(trackerQuery(project, {}));
+  const url = tracker.data?.tasks_url;
+  if (!url) return null;
+  return (
+    <Button variant="outline" asChild>
+      <a href={url} target="_blank" rel="noreferrer">
+        Open in task tracker
+        <Icon name="external" />
+      </a>
+    </Button>
+  );
+}
 
 /**
  * A project's Tasks tab at `/<project>/tasks`: the Queue (the default) or All tasks (`?view=all`), whose search and
@@ -29,7 +48,7 @@ export function TasksPage({
 }) {
   const view = search.view ?? "queue";
   return (
-    <Page title="Tasks">
+    <Page title="Tasks" actions={view === "all" && <OpenInTracker project={project} />}>
       <div className="flex flex-col gap-6">
         <Segmented
           label="View"

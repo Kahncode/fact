@@ -2,20 +2,34 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { formatUsd } from "@/lib/format";
-import { runTone, stageOrOutcome } from "@/lib/run-status";
+import { runState, runTone, stageOrOutcome } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
 
 type Run = Schemas["RunRow"];
 
-// Pieces the Runs page, the run page and a task's page share: the status badge, a row's cost and its link.
+// Pieces the Runs page, the run page and a task's page share: the status badge (where the run stands, or how it
+// ended), a row's cost and its link.
 
 export function StatusBadge({ run }: { run: { status: string; outcome: string | null } }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
       <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", runTone(run))} />
-      {run.status}
+      {runState(run)}
     </span>
+  );
+}
+
+/** The run's status dot alone, its state (queued, running, waiting, or how it ended) in its tooltip. */
+export function RunDot({ run }: { run: { status: string; outcome: string | null } }) {
+  return (
+    <Tooltip content={runState(run)}>
+      <span
+        role="img"
+        aria-label={runState(run)}
+        className={cn("size-2.5 shrink-0 rounded-full", runTone(run))}
+      />
+    </Tooltip>
   );
 }
 

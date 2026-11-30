@@ -1,4 +1,4 @@
-"""ORM model of the local sign-in codes (`fact.api.auth.sign_in`), apart from `fact.core.models` for its size."""
+"""ORM models of auth (`fact.api.auth`): the local sign-in codes and the pool tokens, apart from `fact.core.models`."""
 
 from datetime import datetime
 
@@ -15,3 +15,21 @@ class SignInCode(Base):
     code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256 hex of the code
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PoolToken(Base):
+    """
+    A runner pool's token (`fact.api.auth.pool_tokens`): the long-lived key its runners join with, stored hashed.
+
+    Several per pool, for rotation; a revoked one stays, refused. `name` is a label for people.
+    """
+
+    __tablename__ = "pool_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool: Mapped[str] = mapped_column(String(200), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 hex of the token
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

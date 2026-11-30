@@ -2,7 +2,7 @@
 ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
 
 Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
-and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes are in `fact.core.auth_models`.
+and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes and pool tokens are in `fact.core.auth_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from fact.core.auth_models import SignInCode  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from sqlalchemy import (

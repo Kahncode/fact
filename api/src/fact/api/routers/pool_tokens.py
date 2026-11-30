@@ -1,0 +1,87 @@
+"""
+The runner pools and their pool tokens, for the factory's Settings page (`user` routes).
+
+- `GET /api/v1/pools`: each pool of the factory settings with its tokens not revoked (and any other pool that still
+  has some, `kind` null), never a token itself.
+- `POST /api/v1/pools/{pool}/tokens`: create one (201); the response is the only time the token is shown.
+- `DELETE /api/v1/pools/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
+"""
+
+from datetime import datetime
+from typing import Annotated
+
+from fact.api.auth import USER
+from fact.api.auth import pool_tokens as tokens
+from fact.api.deps import get_session
+from fact.core.auth_models import PoolToken
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+class PoolTokenOut(BaseModel):
+    id: int
+    pool: str
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class RunnerPoolOut(BaseModel):
+    name: str
+    kind: str | None  # null: a pool the factory settings no longer define, which still has tokens
+    tokens: list[PoolTokenOut]
+
+
+class PoolTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class PoolTokenCreated(BaseModel):
+    """The new token's record, and the token itself: shown this once, never again."""
+
+    record: PoolTokenOut
+    token: str
+
+
+def _out(row: PoolToken) -> PoolTokenOut:
+    created = tokens.aware(row.created_at)
+    assert created is not None  # noqa: S101 (a NOT NULL column)
+    return PoolTokenOut(
+        id=row.id, pool=row.pool, name=row.name, created_at=created, last_used_at=tokens.aware(row.last_used_at)
+    )
+
+
+def _defined(request: Request, pool: str) -> None:
+    if pool not in {p.name for p in request.app.state.settings.pools}:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown runner pool: {pool}")
+
+
+@router.get("/pools")
+async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
+    rows = await tokens.active(session)
+    kinds: dict[str, str | None] = {p.name: p.kind for p in request.app.state.settings.pools}
+    for row in rows:
+        kinds.setdefault(row.pool, None)
+    return [
+        RunnerPoolOut(name=name, kind=kind, tokens=[_out(r) for r in rows if r.pool == name])
+        for name, kind in kinds.items()
+    ]
+
+
+@router.post("/pools/{pool}/tokens", status_code=status.HTTP_201_CREATED)
+async def create_pool_token(pool: str, body: PoolTokenCreate, request: Request, session: Session) -> PoolTokenCreated:
+    _defined(request, pool)
+    created = await tokens.create(session, pool, body.name.strip() or body.name)
+    return PoolTokenCreated(record=_out(created.row), token=created.token)
+
+
+@router.delete("/pools/{pool}/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_pool_token(pool: str, token_id: int, session: Session) -> Response:
+    if not await tokens.revoke(session, pool, token_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Pool {pool} has no token {token_id}")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
