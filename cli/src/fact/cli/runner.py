@@ -34,8 +34,19 @@ def runner(
         if value is not None:
             argv += [flag, str(value)]
     typer.echo(f"fact runner: API {settings.api_url}, Temporal {settings.temporal.address} (Ctrl-C to stop)")
-    try:
-        code = subprocess.call(argv)  # noqa: S603 - this interpreter, fixed arguments
-    except KeyboardInterrupt:
-        code = 0  # the runner got the Ctrl-C too and drains its workers
-    raise typer.Exit(code)
+    raise typer.Exit(run_until_drained(argv))
+
+
+def run_until_drained(argv: list[str]) -> int:
+    """
+    Run the runner and wait for it to exit, however many Ctrl-Cs arrive; return its exit code.
+
+    The runner gets each Ctrl-C too (the terminal sends it to the whole process group) and drains its workers, so a
+    running agent step ends `AGENT_INTERRUPTED`; `subprocess.call` would kill it a moment after the first one.
+    """
+    child = subprocess.Popen(argv)  # noqa: S603 - this interpreter, fixed arguments
+    while True:
+        try:
+            return child.wait()
+        except KeyboardInterrupt:
+            continue  # the runner drains: keep waiting for it

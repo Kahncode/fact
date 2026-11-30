@@ -1,9 +1,10 @@
 """
-`python -m fact.worker --role control`: the workflows and the control activities, no compute.
+`python -m fact.worker --role control`: the workflows and the control activities, no workspace.
 
 One workflow worker per served project version on `wf-<project>` (versioned and pinned, `deployments.py`), with the
 version's control activities on the `control` queue (`version_workers.py`). It loads the registered projects (the
-project registry, read from the API, `registry.py`) without building sandbox images, makes their versions current
+project registry, read from the API, `registry.py`) and builds their sandbox images (a version whose images do not
+build is refused; without Docker, a `docker` version makes it exit before its start), makes their versions current
 (the newest generation only), notifies the versions it refused, and while it runs loads each project's new `.fact/`
 versions beside the old ones and drains the old ones (`config_versions.py`). With `--generation`, it records the
 home SHAs the generation's first start loads, then marks the generation started, which the generation's runner waits

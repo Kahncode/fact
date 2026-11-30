@@ -4,8 +4,9 @@ What both worker roles (`control_role.py`, `runner_role.py`) share as a process:
 Started by `fact dev`, a worker stops once its stop file appears (`fact.core.stop_file`), or on Windows on Ctrl-Break:
 like Ctrl-C, the main task is cancelled and the workers shut down gracefully, so a running agent step ends
 `AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
-roles load the new version and run its workers; only the control worker makes it current, records the swap in its
-generation and notifies a refusal, but a runner notifies a sandbox that does not build, which only it sees.
+roles load the new version, its sandbox images built, and run its workers; only the control worker makes it current
+(so a version whose images do not build is refused and the current one stays), records the swap in its generation
+and notifies a refusal; a runner notifies only a sandbox that does not build on its own machine.
 """
 
 import asyncio
@@ -116,9 +117,9 @@ def version_ops(workers: VersionWorkers, served: Served, factory: str, registry:
         return await config_tree(local.remote_url(current.home), current.checkout, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
-        pinned = settings.pinned_dir
+        # both roles build (or find) its sandbox images: the control worker refuses one that does not build
         return await load_project(
-            project, home, local.remote_url, pinned, factory, sha=sha, settings=settings, images=not control
+            project, home, local.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
         )
 
     async def homes() -> dict[str, str]:

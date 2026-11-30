@@ -95,7 +95,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()
-        served = await serve(settings, local, generation, refs, runs_sandboxes=True)
+        served = await serve(settings, local, generation, refs, records=False)
         workers = VersionWorkers(client, settings, http, local, github, machine_)
         versions = ConfigVersions(
             version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)

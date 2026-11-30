@@ -71,13 +71,12 @@ def _check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows)
 
 
 async def _load(
-    settings: Settings, runner: LocalRunner, factory: str, what: tuple[str, str, str | None], *, images: bool
+    settings: Settings, runner: LocalRunner, factory: str, what: tuple[str, str, str | None]
 ) -> ProjectWorkflows:
-    """Load (project, home, SHA or None for its head)."""
+    """Load (project, home, SHA or None for its head), its sandbox images built."""
     project, home, sha = what
-    pinned = settings.pinned_dir
     return await load_project(
-        project, home, runner.remote_url, pinned, factory, sha=sha, settings=settings, images=images
+        project, home, runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
     )
 
 
@@ -90,13 +89,11 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     *,
     only_pinned: bool = False,
     refused: list[Refused] | None = None,
-    images: bool = True,
 ) -> list[ProjectWorkflows]:
     """
     Load every registered project (`refs`), at `pins[name]` when given, else at its head; a failing one is skipped.
 
     With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`.
-    `images`: build the sandbox images of a `docker` version (the runner; the control worker runs none).
 
     Raise `DuplicateVersionError` when two projects share a build id (one home repository at one SHA).
     """
@@ -105,7 +102,7 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     for ref in (r for r in refs if not only_pinned or r.name in pins):
         sha = pins.get(ref.name)
         try:
-            project = await _load(settings, runner, factory, (ref.name, ref.home, sha), images=images)
+            project = await _load(settings, runner, factory, (ref.name, ref.home, sha))
         except (WorkflowLoadError, RunnerError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
@@ -127,19 +124,20 @@ async def serve(
     generation_id: str | None,
     refs: list[ProjectRef],
     *,
-    runs_sandboxes: bool = False,
+    records: bool = True,
 ) -> Served:
     """
     Load the registered projects to serve: at their heads without a generation, else at its home SHAs.
 
-    The control worker (`runs_sandboxes` False) records the home SHAs a generation's first start loads; a runner
-    (`runs_sandboxes` True) builds the sandbox images and records nothing: it starts once the control worker is
-    through its start (`wait_started`), so both load the same SHAs.
+    Both roles build (or find) the sandbox images of a `docker` version, so the control worker refuses one whose
+    images do not build, or a host without Docker, before it makes anything current. The control worker (`records`)
+    records the home SHAs a generation's first start loads; a runner records nothing: it starts once the control
+    worker is through its start (`wait_started`), so both load the same SHAs and the runner finds the images built.
     """
     factory = await factory_sha()
     refused: list[Refused] = []
     if generation_id is None:
-        loaded = await load_projects(settings, runner, factory, refs, refused=refused, images=runs_sandboxes)
+        loaded = await load_projects(settings, runner, factory, refs, refused=refused)
         return Served(loaded, current=True, refused=refused)
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.read(directory, generation_id)
@@ -152,14 +150,12 @@ async def serve(
         for ref in refs:
             if ref.name not in generation.projects:
                 log.info("project_not_in_generation", project=ref.name, generation=generation.id)
-    pins, images = generation.projects, runs_sandboxes
-    projects = await load_projects(
-        settings, runner, factory, refs, pins, only_pinned=not current, refused=refused, images=images
-    )
-    if not runs_sandboxes:
+    pins = generation.projects
+    projects = await load_projects(settings, runner, factory, refs, pins, only_pinned=not current, refused=refused)
+    if records:
         _record(directory, generation, projects, refused if current else None)
     homes = {ref.name: ref.home for ref in refs}
-    draining = await _load_draining(settings, runner, factory, generation, projects, homes=homes, images=images)
+    draining = await _load_draining(settings, runner, factory, generation, projects, homes=homes)
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
     return Served(projects, current=current, refused=refused, draining=draining, generation=generation.id)
 
@@ -172,7 +168,6 @@ async def _load_draining(  # noqa: PLR0913
     loaded: list[ProjectWorkflows],
     *,
     homes: dict[str, str],
-    images: bool,
 ) -> list[ProjectWorkflows]:
     """Load each version the generation recorded as draining; one that fails or is served already is skipped."""
     found: list[ProjectWorkflows] = []
@@ -181,7 +176,7 @@ async def _load_draining(  # noqa: PLR0913
             if project not in homes:
                 continue
             try:
-                version = await _load(settings, runner, factory, (project, homes[project], sha), images=images)
+                version = await _load(settings, runner, factory, (project, homes[project], sha))
             except (WorkflowLoadError, RunnerError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
                 continue

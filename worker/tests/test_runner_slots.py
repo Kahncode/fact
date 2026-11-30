@@ -1,8 +1,9 @@
 """
 Runners: a run's workspace steps stick to the machine that prepared it, and a runner holds at most its slots.
 
-Each machine is a runner as `version_workers` builds it: `prepare_workspace` on the pool's queue behind its slot
-gate, every workspace activity on its machine's queue, the real `WorkspaceActivities` claiming and freeing its slots.
+Each machine is a runner built by hand in the shape `version_workers` gives one (that wiring has its own test in
+`test_activity_workers.py`): `prepare_workspace` on the pool's queue behind the real slot gate (`pool_tuner`), every
+workspace activity on its machine's queue, the real `WorkspaceActivities` claiming and freeing its slots.
 """
 
 import asyncio
@@ -86,6 +87,7 @@ class Machine:
     name: str
     events: list[tuple[str, str]]  # (activity, run id), shared by every machine of the test
     seen: list[tuple[str, str, str]] = field(default_factory=list)  # (machine, activity, run id)
+    slots: Slots | None = None  # set once its workers run
 
     @property
     def task_queue(self) -> str:
@@ -134,7 +136,8 @@ async def runners(client: Client, machines: list[Machine], tmp_path: Path, size:
                 data_converter=pydantic_data_converter,
                 runtime=Runtime(telemetry=TelemetryConfig()),
             )
-            for worker in m.workers(own, Slots(POOL, size, tmp_path / f"{m.name}.json", own)):
+            m.slots = Slots(POOL, size, tmp_path / f"{m.name}.json", own)
+            for worker in m.workers(own, m.slots):
                 await stack.enter_async_context(worker)
         yield
 
@@ -147,6 +150,13 @@ async def _until_prepared(handle: WorkflowHandle) -> None:
     async with asyncio.timeout(20):
         while not await handle.query(StickyRun.is_prepared):  # noqa: ASYNC110 - the workflow is asked, not awaited
             await asyncio.sleep(0.05)
+
+
+async def _until_a_poll_waits(slots: Slots) -> None:
+    """Return once the pool's worker asks for a slot it cannot get: its next poll blocks in the gate, none is out."""
+    async with asyncio.timeout(20):
+        while not (slots.polls_waiting and slots.polls_out == 0):  # noqa: ASYNC110 - Temporal's poller, not awaited
+            await asyncio.sleep(0.01)
 
 
 async def test_every_workspace_step_of_a_run_goes_to_the_machine_that_prepared_it(tmp_path: Path) -> None:
@@ -184,7 +194,8 @@ async def test_a_runner_with_one_slot_prepares_the_next_workspace_only_after_the
         await _until_prepared(first)
         second = await _start(env.client, "r2")
         try:
-            await asyncio.sleep(1.5)  # time enough for the second prepare to be polled if a slot were free
+            assert only.slots is not None
+            await _until_a_poll_waits(only.slots)  # r1 holds the only slot: no poll is out to take r2's prepare
             assert events == [(PREPARE_WORKSPACE, "r1")]
             await first.signal(StickyRun.go)
             await first.result()

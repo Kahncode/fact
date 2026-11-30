@@ -240,14 +240,12 @@ async def load_project(  # noqa: PLR0913
     *,
     sha: str | None = None,
     settings: Settings | None = None,
-    images: bool = True,
 ) -> ProjectWorkflows:
     """
     Load `project`'s workflows from a checkout of its home repository at `sha`.
 
     Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). The
-    pool it names is one of `settings.pools` (the process's settings by default). On a `docker` pool it builds the
-    version's sandbox images, unless `images` is False (the control worker, which runs no sandbox).
+    pool it names is one of `settings.pools` (the process's settings by default).
     """
     if not _PROJECT.match(project):
         msg = f"invalid project name {project!r}"
@@ -268,8 +266,7 @@ async def load_project(  # noqa: PLR0913
         default_sandbox = config.default_sandbox if config is not None else None
         config_version = await config_version_of(checkout, sha)
         workflows = checked_workflows(project, checkout, sha, config)
-        build = images and pool.kind == "docker"
-        tags = await _sandbox_images(project, checkout, default_sandbox, workflows) if build else {}
+        images = await _sandbox_images(project, checkout, default_sandbox, workflows) if pool.kind == "docker" else {}
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
@@ -284,7 +281,7 @@ async def load_project(  # noqa: PLR0913
     )
     version = version_id(factory, config_version)
     return ProjectWorkflows(
-        project, home, sha, checkout, version, workflows, pool, tags, config_version, default_sandbox
+        project, home, sha, checkout, version, workflows, pool, images, config_version, default_sandbox
     )
 
 

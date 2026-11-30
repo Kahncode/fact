@@ -81,6 +81,16 @@ class Slots:
         tmp.write_text(json.dumps(self.held, sort_keys=True), encoding="utf-8")
         tmp.replace(self._path)
 
+    @property
+    def polls_waiting(self) -> int:
+        """Return how many polls wait in `reserve` for a slot."""
+        return len(self._waiting)
+
+    @property
+    def polls_out(self) -> int:
+        """Return how many polls hold a reservation: sent, or running the task they got."""
+        return len(self._reserved)
+
     def free(self) -> int:
         """Return the slots neither held by a workspace nor reserved by a poll."""
         return max(self.size - len(self.held) - len(self._reserved), 0)

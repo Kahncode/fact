@@ -19,9 +19,11 @@ from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.runners import LocalRunner
-from fact.worker.version_workers import factory_activities, project_runner
+from fact.worker.slots import Slots
+from fact.worker.version_workers import Machine, VersionWorkers, factory_activities, project_runner
 from standard_env import POOL_QUEUE, RUNNER_QUEUE
 from standard_harness import FakeActivities, run_standard
+from temporal_env import time_skipping_env
 from temporalio import activity
 
 
@@ -61,3 +63,20 @@ def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settin
     pool = RunnerPoolSettings(name="p", kind=kind)  # type: ignore[arg-type]
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
     assert project_runner(settings, project, LocalRunner(settings), None, "m1").task_queue == "runner-p-m1"
+
+
+async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepares_from_the_pools(
+    settings: Settings, tmp_path: Path
+) -> None:
+    env = await time_skipping_env()
+    served = RunnerPoolSettings(name="p", kind="local")
+    machine = Machine("m1", {"p": Slots("p", 1, tmp_path / "slots.json")})
+    async with httpx.AsyncClient() as http:
+        workers = VersionWorkers(env.client, settings, http, LocalRunner(settings), None, machine)
+
+        def queues(pool: RunnerPoolSettings) -> list[str]:
+            project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
+            return sorted(w.task_queue for w in workers._workers(project))  # noqa: SLF001 - what `run` enters
+
+        assert queues(served) == ["runner-p", "runner-p-m1"]  # no control queue, no workflow worker
+        assert queues(RunnerPoolSettings(name="other", kind="local")) == []  # a pool it does not serve
