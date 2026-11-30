@@ -1,0 +1,8 @@
+# fact's first scheduled task (12-integrations.md, Scheduled tasks): a weekly security pass over the repository.
+# Every Monday at 06:00 UTC it becomes due as the internal task `fact:fact/security_checkup` and runs `standard`.
+title: Weekly security checkup
+cron: "0 6 * * 1"
+workflow: standard
+prompt: security_checkup
+type: chore
+priority: low
