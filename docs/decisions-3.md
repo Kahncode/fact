@@ -449,4 +449,4 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 
 **Why:** `docs/spec/12-integrations.md`, Scheduled tasks (Due, Runs): fires coalesce, and the run that starts while the task is due consumes the fire. Clearing it with the run's insert means a crash between the two can neither lose the fire nor start it twice; giving it back after a failed start keeps a Temporal outage from dropping a fire.
 
-**Limits:** the prompt file is read from the checkout's working tree when there is one, as the schedule files are, not from `origin/<default>`. Its text is passed raw, not rendered as a prompt template.
+**Limits:** the prompt file is read from the checkout's working tree when there is one, as the schedule files are, not from `origin/<default>`. Its text is passed raw, not rendered as a prompt template. The fire is given back on any failed start, a timeout included; a timed-out start that did reach Temporal then runs while its fire is due again, so a later `start_next` could start it once more before the run marks its row running (the window issues already have).
