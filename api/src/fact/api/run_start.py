@@ -1,5 +1,6 @@
 """Start a run: find the task's project, read the task from its default branch, and build the workflow input."""
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from urllib.parse import quote
@@ -73,7 +74,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     for run_id, outcome in (await session.execute(query)).all():
         if outcome != RunOutcome.STOPPED:
             return None
-        if store.exists(key := handoff_key(run_id)):
+        if await asyncio.to_thread(store.exists, key := handoff_key(run_id)):
             return key
     return None
 

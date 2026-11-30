@@ -1,23 +1,41 @@
+"""
+Artifacts (`19-cloud.md`, Credentials stay where they belong).
+
+A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-urls`) and uploads and downloads through
+them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
+(`fact.api.routers.presigned`). The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes are
+the factory's own (the control worker's handoff note), through the API.
+"""
+
 import asyncio
-from pathlib import Path
-from typing import Annotated
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from pathlib import PurePosixPath
+from typing import Annotated, Literal
 
 from fact.api.auth import RUNNER, USER
 from fact.api.auth.scope import require_artifact_pool
 from fact.api.deps import get_artifacts, get_session
-from fact.core.artifacts import AppendOffsetError, InvalidArtifactKeyError, LocalArtifactStore
+from fact.core.artifacts import (
+    AppendOffsetError,
+    ArtifactStore,
+    InvalidArtifactKeyError,
+    LocalArtifactStore,
+    validate_key,
+)
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
 
-Store = Annotated[LocalArtifactStore, Depends(get_artifacts)]
+Store = Annotated[ArtifactStore, Depends(get_artifacts)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 TEXT_SUFFIXES = (".log", ".jsonl")
 LIVE_NAMES = ("output.log", "transcript.jsonl")  # the files a running step appends to
 MAX_CHUNK = 4 * 1024 * 1024
+READ_CHUNK = 64 * 1024
 
 
 class ArtifactSize(BaseModel):
@@ -26,16 +44,83 @@ class ArtifactSize(BaseModel):
     size: int
 
 
-def _path(store: LocalArtifactStore, key: str) -> Path:
+class ArtifactUrlRequest(BaseModel):
+    """The artifact a runner reads (`GET`) or writes (`PUT`): a key under `runs/<run id>/` of its own pool's runs."""
+
+    key: str
+    method: Literal["GET", "PUT"]
+
+
+class ArtifactUrl(BaseModel):
+    """A presigned URL: send `method` to `url` with no credential of your own, until `expires_at`."""
+
+    url: str
+    method: Literal["GET", "PUT"]
+    expires_at: datetime
+
+
+def _key(key: str) -> str:
     try:
-        return store.path_for(key)
+        return validate_key(key)
     except InvalidArtifactKeyError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
+def download_headers(key: str) -> tuple[str, str, dict[str, str]]:
+    """Media type, disposition and headers of an artifact: only logs are text, anything else is a download."""
+    text = key.endswith(TEXT_SUFFIXES)  # artifact content is untrusted agent output
+    media = "text/plain; charset=utf-8" if text else "application/octet-stream"
+    return media, "inline" if text else "attachment", {"X-Content-Type-Options": "nosniff"}
+
+
+def file_response(store: ArtifactStore, key: str) -> Response:
+    """Return the artifact's content as a download; 404 when it does not exist."""
+    media, disposition, headers = download_headers(key)
+    if isinstance(store, LocalArtifactStore):
+        path = store.path_for(key)
+        if not path.is_file():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
+        return FileResponse(
+            path, filename=path.name, media_type=media, headers=headers, content_disposition_type=disposition
+        )
+    try:
+        body = store.open(key)
+    except FileNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found") from None
+
+    async def chunks() -> AsyncIterator[bytes]:
+        try:
+            while data := await asyncio.to_thread(body.read, READ_CHUNK):
+                yield data
+        finally:
+            body.close()
+
+    name = PurePosixPath(key).name
+    headers = {**headers, "Content-Disposition": f'{disposition}; filename="{name}"'}
+    return StreamingResponse(chunks(), media_type=media, headers=headers)
+
+
+@router.post("/artifact-urls", dependencies=[RUNNER], response_model=ArtifactUrl)
+async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: Store, session: Session) -> ArtifactUrl:
+    """
+    Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.
+
+    Another pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:
+    the URL is its own credential.
+    """
+    key = _key(body.key)
+    await require_artifact_pool(request, session, key)
+    seconds = request.app.state.settings.artifact_store.presign_seconds
+    expires_at = datetime.now(UTC) + timedelta(seconds=seconds)
+    url = await asyncio.to_thread(store.presign, body.method, key, seconds)
+    if url.startswith("/"):  # the local store's: the API's own `/presigned` route
+        url = str(request.base_url).rstrip("/") + url
+    return ArtifactUrl(url=url, method=body.method, expires_at=expires_at)
+
+
 @router.put("/artifacts/{key:path}", dependencies=[RUNNER], status_code=status.HTTP_204_NO_CONTENT)
 async def put_artifact(key: str, request: Request, store: Store, session: Session) -> Response:
-    _path(store, key)  # 400 on a bad key before reading the body
+    _key(key)  # 400 on a bad key before reading the body
     await require_artifact_pool(request, session, key)
     await store.put_stream(key, request.stream())
     request.app.state.broker.touch(key)  # wakes the output streams reading it
@@ -43,19 +128,8 @@ async def put_artifact(key: str, request: Request, store: Store, session: Sessio
 
 
 @router.get("/artifacts/{key:path}", dependencies=[USER])
-async def get_artifact(key: str, store: Store) -> FileResponse:
-    path = _path(store, key)
-    if not path.is_file():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
-    # Artifact content is untrusted agent output: only logs are shown as text, everything else is a download.
-    text = key.endswith(TEXT_SUFFIXES)
-    return FileResponse(
-        path,
-        filename=path.name,
-        media_type="text/plain; charset=utf-8" if text else "application/octet-stream",
-        headers={"X-Content-Type-Options": "nosniff"},
-        content_disposition_type="inline" if text else "attachment",
-    )
+async def get_artifact(key: str, store: Store) -> Response:
+    return await asyncio.to_thread(file_response, store, _key(key))
 
 
 @router.patch(
@@ -73,10 +147,12 @@ async def append_artifact(
     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
     (409, with the current size to resend from).
     """
-    path = _path(store, key)
-    if path.name not in LIVE_NAMES or not key.startswith("runs/"):
+    _key(key)
+    if PurePosixPath(key).name not in LIVE_NAMES or not key.startswith("runs/"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Only a step's {' or '.join(LIVE_NAMES)} takes appends")
     await require_artifact_pool(request, session, key)
+    if not isinstance(store, LocalArtifactStore):  # S3 has no append: a runner uploads whole files, presigned
+        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Appends need the local store: upload a presigned PUT")
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
@@ -93,8 +169,8 @@ async def append_artifact(
 @router.head("/artifacts/{key:path}", dependencies=[RUNNER])
 async def artifact_size(key: str, request: Request, store: Store, session: Session) -> Response:
     """Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist."""
-    path = _path(store, key)
+    _key(key)
     await require_artifact_pool(request, session, key)
-    if not path.is_file():
+    if not await asyncio.to_thread(store.exists, key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
-    return Response(headers={"Content-Length": str(store.size(key))})
+    return Response(headers={"Content-Length": str(await asyncio.to_thread(store.size, key))})

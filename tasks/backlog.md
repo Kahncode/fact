@@ -85,7 +85,7 @@ The order below is the order we build them in (reorganized 29 Nov 2026: the plan
 - `GET /api/v1/runs` has no pagination (limit/offset); add before run lists grow (found in M1-03 review).
 - Run totals are recomputed read-then-write; concurrent step finishes could lose an update on Postgres. Lock the run row or use one `UPDATE ... SELECT sum` when moving off SQLite (M1-03 review).
 
-- Artifact API (from M1-04 review): no upload size limit (return 413) and no auth on `PUT`/`GET /api/v1/artifacts/*`; add both before the API is exposed beyond localhost. Sweep stale files in `<artifacts>/.tmp/` at startup. `put_stream` is not on the `ArtifactStore` protocol; add it (or an equivalent) when the S3 backend arrives.
+- Artifact API (from M1-04 review): no upload size limit (return 413) and no auth on `PUT`/`GET /api/v1/artifacts/*`; add both before the API is exposed beyond localhost. Sweep stale files in `<artifacts>/.tmp/` at startup.
 
 - Worker tests import `fact.api` but `fact-api` is not a declared dev dependency of `worker`; add a dev group to `worker/pyproject.toml` (found in M1-05 review).
 - `StepReporter` default log dir is under the system temp dir; take it from `data_dir` once workers read settings. Retried `POST`s are not idempotent (M1-05 review).

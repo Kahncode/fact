@@ -18,7 +18,8 @@ flowchart LR
     W -->|push, PRs, comments| GH["GitHub"]:::planned
     W -->|steps, logs, time, cost| API
     API --> DB[("Factory DB: SQLite, or Postgres")]:::planned
-    API --> AS[("Artifact store: local folder")]:::planned
+    API --> AS[("Artifact store: local folder, or Supabase Storage (S3)")]:::planned
+    W -->|presigned uploads| AS
 
     CORE["fact.core: settings, logging, db"]:::exists
     API -.uses.-> CORE
@@ -266,7 +267,7 @@ Implemented choices are in effect now; the rest are specified in `docs/spec/13-s
 | Temporal | Durable workflows; deterministic workflow code, side effects only in activities; project workflows only (the scheduler, `start_next`, runs in the API) | In use (dev server via `fact dev`; worker on `control` and `runner-<pool>` queues and per-project `wf-<project>` queues with Worker Deployment Versioning, pinned) |
 | FastAPI, Pydantic v2 | Plain routers, typed models | In use (health, projects, runs, artifacts, run start, gates, steering and stop, notifications, scheduler, SSE streams via `sse-starlette`) |
 | SQLAlchemy 2 async + Alembic, SQLite (aiosqlite) or Postgres (asyncpg) | Standard ORM, Postgres-compatible types so moving to Supabase is a connection string | In use (engine and migrations on both, `FACT_DATABASE_URL` picks Postgres; schema in `models.py`; CI runs the core and API tests on each) |
-| Artifact store with local-folder backend | Logs, transcripts and diffs stay out of Temporal payloads and the DB; Temporal carries references | Done (`PUT`/`GET`/`HEAD /api/v1/artifacts/{key}`, `PATCH ?offset=N` appends live output) |
+| Artifact store: local folder, or Supabase Storage through its S3 API | Logs, transcripts and diffs stay out of Temporal payloads and the DB; Temporal carries references; runners hold no storage credentials | Done (`POST /api/v1/artifact-urls` presigns a runner's `PUT`/`GET`, which go straight to storage, or locally to `/api/v1/presigned/{key}`; live output re-uploads each file whole, paced by its size; `GET /api/v1/artifacts/{key}` for the UI; `PUT`/`HEAD`, and `PATCH ?offset=N` on the local store, stay for the factory's own writes) |
 | Typer, httpx | `fact` command; calls the API over HTTP | In use (`dev`, `use`, `run`, `runs`, `status`, `steer`, `stop`, `scheduler`) |
 | GitHub App (PyJWT RS256, httpx) | PRs and comments authored by `fact[bot]`; short-lived installation tokens scoped to one repository instead of a personal token | In use (`fact.core.github`, M1-10); the worker commits as `fact[bot]` and pushes and opens PRs (M1-11) |
 | React + Vite, TanStack, React Flow, SSE | UI for runs and live logs | Partial: `web/` (Vite, TanStack Router and Query, Tailwind, shadcn/ui), live updates over SSE; React Flow (`@xyflow/react`) draws the run graph |
