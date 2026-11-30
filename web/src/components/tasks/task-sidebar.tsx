@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
 import { Priority, TaskStateBadge } from "@/components/tasks/task-bits";
+import { ScheduleFacts } from "@/components/tasks/task-schedule";
 import { TotalCost } from "@/components/tasks/task-totals";
 import { formatDuration } from "@/lib/format";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
@@ -193,6 +194,11 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
           <QueuePlace project={project} task={task} list={list} />
         </div>
       </Section>
+      {task.schedule && (
+        <Section term="Schedule">
+          <ScheduleFacts schedule={task.schedule} />
+        </Section>
+      )}
       <Section term="All runs">
         <Totals totals={task.totals} />
       </Section>

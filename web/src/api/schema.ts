@@ -3208,6 +3208,7 @@ export interface components {
             queue?: components["schemas"]["TaskQueue"] | null;
             /** Runs */
             runs: components["schemas"]["RunOut"][];
+            schedule?: components["schemas"]["TaskSchedule"] | null;
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
             sub_issues: string[];
@@ -3307,6 +3308,7 @@ export interface components {
             /** Priority */
             priority: string;
             queue?: components["schemas"]["TaskQueue"] | null;
+            schedule?: components["schemas"]["TaskSchedule"] | null;
             state: components["schemas"]["TaskState"];
             /** Sub Issues */
             sub_issues: string[];
@@ -3353,6 +3355,28 @@ export interface components {
             /** Status */
             status: string;
             waiting_for?: components["schemas"]["RunWait"] | null;
+        };
+        /**
+         * TaskSchedule
+         * @description A scheduled task's schedule (`fact.api.task_schedules`): its cron, its next fire and its file.
+         *
+         *     `next_fire` is read from its Temporal Schedule, else computed from the cron when Temporal cannot be read
+         *     (`next_fire_from` says which); `file_url` is the file on the home's default branch on GitHub.
+         */
+        TaskSchedule: {
+            /** Cron */
+            cron: string;
+            /** File */
+            file: string;
+            /** File Url */
+            file_url: string;
+            /** Next Fire */
+            next_fire: string | null;
+            /**
+             * Next Fire From
+             * @enum {string}
+             */
+            next_fire_from: "temporal" | "cron";
         };
         /**
          * TaskState
