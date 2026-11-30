@@ -100,6 +100,18 @@ class ProjectTasks:
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)
 
 
+async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectConfig, dict[str, WorkflowConfig]]:
+    """Read the project's config and workflow files: from its local checkout, else its home's default branch."""
+    path = project_path(ref)
+    if path is None:
+        try:
+            return await project_settings(settings, ref), await project_workflows(settings, ref)
+        except HomeError as exc:
+            raise TaskReadError(str(exc)) from exc
+    config = await asyncio.to_thread(load_project_config, path)
+    return config, await asyncio.to_thread(load_workflow_configs, path)
+
+
 @asynccontextmanager
 async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[ProjectTasks | None]:
     """
@@ -111,14 +123,7 @@ async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[Pr
     GitHub errors (App not configured, API refusals, network), here or inside the context, raise `TaskReadError`.
     """
     path = project_path(ref)
-    if path is None:
-        try:
-            config, workflows = await project_settings(settings, ref), await project_workflows(settings, ref)
-        except HomeError as exc:
-            raise TaskReadError(str(exc)) from exc
-    else:
-        config = await asyncio.to_thread(load_project_config, path)
-        workflows = await asyncio.to_thread(load_workflow_configs, path)
+    config, workflows = await project_files(settings, ref)
     if path is None and config.task_source.kind == "files":
         yield None
         return

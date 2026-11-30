@@ -442,3 +442,11 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** the worker never touches the database, so its `report_status` writes an internal task's labels through a new `service` route, `POST /api/v1/tasks/{key}/labels`, rather than a DB session; the API writes them in its own session. `fact:running` is retired, so the internal source never writes it. A schedule file that fails to parse keeps its row (and its hold) rather than dropping it, as an unreadable folder changes nothing: a typo should not unlink runs.
 
 **Limits:** nothing sets `due_since` yet, and a scheduled task is ready only while it is set, so none starts until firing is built; a start would also need the body of a `prompt` schedule read from `.fact/prompts/`. The task's page reads an internal task from its row, with no cron or next fire yet.
+
+### [2026-12-01 20:00] A scheduled task's run consumes its fire in the commit that records it
+
+**What:** #280. `start_task` finds a `fact:` key by its mirror row (`fact.api.run_start.find_internal`), runs the workflow its schedule file names (`FoundTask.workflow`, bypassing `select_workflow`) with its `body`, or the raw text of `.fact/prompts/<prompt>.md` read from the checkout or the home's default branch, as the task body. `_reserve` sets the row's `due_since` to null in the same commit that inserts the run, for the scheduler and Run now; `_mark_start_failed` restores it when the start never reached Temporal. `scheduler_refusal` refuses a scheduled start of a task not due.
+
+**Why:** `docs/spec/12-integrations.md`, Scheduled tasks (Due, Runs): fires coalesce, and the run that starts while the task is due consumes the fire. Clearing it with the run's insert means a crash between the two can neither lose the fire nor start it twice; giving it back after a failed start keeps a Temporal outage from dropping a fire.
+
+**Limits:** the prompt file is read from the checkout's working tree when there is one, as the schedule files are, not from `origin/<default>`. Its text is passed raw, not rendered as a prompt template.

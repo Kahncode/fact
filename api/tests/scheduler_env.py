@@ -68,6 +68,7 @@ class FakeTemporal:
     def __init__(self, *, forbid: bool = False) -> None:
         self.forbid = forbid
         self.started: list[str] = []
+        self.inputs: dict[str, tuple[str, object]] = {}  # workflow id -> (workflow type, its input)
         self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
         self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
 
@@ -75,8 +76,11 @@ class FakeTemporal:
         assert not self.forbid, "the tick touched Temporal"
         return self
 
-    async def start_workflow(self, _type: str, _arg: object, *, id: str, task_queue: str) -> None:  # noqa: A002, ARG002
+    async def start_workflow(
+        self, wf_type: str, arg: object, *, id: str, task_queue: str  # noqa: A002, ARG002
+    ) -> None:
         self.started.append(id)
+        self.inputs[id] = (wf_type, arg)
 
     def get_workflow_handle(self, workflow_id: str) -> FakeHandle:
         return FakeHandle(self, workflow_id)

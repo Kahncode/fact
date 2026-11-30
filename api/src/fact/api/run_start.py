@@ -1,18 +1,30 @@
-"""Start a run: find the task's project, read the task from its default branch, and build the workflow input."""
+"""
+Start a run: find the task's project, read the task from its default branch, and build the workflow input.
+
+An internal task (a scheduled task, `fact:<project>/<name>`) is read from its mirror row instead (`find_internal`): it
+runs the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body.
+"""
 
 import asyncio
 from dataclasses import dataclass, field
+from datetime import datetime
 from urllib.parse import quote
 
-from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
+from fact.api.mirror.internal import task_of
+from fact.api.mirror.store import find
+from fact.api.project_home import HomeError
+from fact.api.project_schedules import read_prompt
+from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import RunOutcome, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
+from fact.core.github import GitHubAppConfigError
+from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import Project, Run
+from fact.core.models import MirroredTask, Project, Run
 from fact.core.project_config import ConfigError, ProjectConfig
-from fact.core.settings import ProjectRef, Settings
-from fact.core.tasks import branch_name, is_internal, safe_key
+from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.tasks import branch_name, is_internal, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput
 from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
@@ -36,6 +48,8 @@ class FoundTask:
     config: ProjectConfig
     check: TaskCheck
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)  # the project's workflow files, by name
+    workflow: str | None = None  # the workflow it runs, named by its schedule file; None: `serves` routes it
+    due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -159,6 +173,32 @@ async def find_task(settings: Settings, registered: list[ProjectRef], task_key: 
     return found[0]
 
 
+async def _internal_body(settings: Settings, ref: ProjectRef, row: MirroredTask) -> str:
+    if row.prompt is None:
+        return row.body or ""
+    try:
+        app = None if project_path(ref) is not None else github_app.shared_app(settings)
+        return await read_prompt(ref, app, row.prompt)
+    except (HomeError, GitHubAppConfigError) as exc:
+        raise TaskReadError(str(exc)) from exc
+
+
+async def find_internal(
+    settings: Settings, session: AsyncSession, registered: list[ProjectRef], task_key: str, project: str | None
+) -> FoundTask:
+    """Find internal task `task_key` by its mirror row, in the project its key names; 404 when it has none."""
+    owner = (parse_key(task_key).project or "").lower()
+    ref = next((r for r in registered if r.name.lower() == owner), None)
+    row = await find(session, task_key)
+    if ref is None or (project is not None and project.lower() != owner) or row is None or row.minimal:
+        raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
+    config, workflows = await project_files(settings, ref)
+    task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
+    return FoundTask(
+        ref, config, TaskCheck(task=task, missing_deps=[]), workflows, workflow=row.workflow, due_since=row.due_since
+    )
+
+
 def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
     """Assign the run a variant or the default of each experiment its project declares; keep only the variants."""
     return assign(found.config.experiments, run_id)
@@ -204,6 +244,12 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
 
 
 def workflow_type(found: FoundTask) -> str:
-    """Return the workflow the task runs: the one whose file serves its type and complexity, else the project's default."""
+    """
+    Return the workflow the task runs.
+
+    The one it names (a scheduled task), else the one whose file serves its type and complexity, else the default.
+    """
+    if found.workflow is not None:
+        return found.workflow
     task = found.check.task
     return select_workflow(found.workflows, found.config.workflows.default, task.type, task.complexity)
