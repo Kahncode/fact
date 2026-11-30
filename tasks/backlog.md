@@ -69,6 +69,7 @@ The order below is the order we build them in (reorganized 29 Nov 2026: the plan
 - M10 Billing for third party users, also billing for my clients when I run projects on their behalf inside of sofact.
 - M11 `@fact` comment trigger, multi-repo change sets.
 - M12 Hardening: Codex harness, budgets that pause runs.
+- Scheduled tasks (planned 30 Nov 2026, `docs/spec/12-integrations.md`, Scheduled tasks): recurring agentic tasks declared in `.fact/schedules/`, internal tasks fired by Temporal Schedules into `start_next`. Its own epic, no dependency on another milestone, can start now.
 - Linear task source: in the spec, not yet scheduled.
 - v0.1: a second runner pool.
 - v0.2: scoring and benchmarks: LLM-judge scorers on every run, and a set of past issues replayed against a new version of fact (prompts, workflows, models) to show whether it is better before it is adopted.
