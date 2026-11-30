@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { searchQuery } from "@/api/queries";
 import { useStartAnyRun } from "@/api/task-queries";
 import { commandItems, type Command, type CommandItem } from "@/lib/commands";
-import { isShortcut } from "@/lib/keys";
+import { EVERYWHERE, useShortcuts } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
 const DEBOUNCE_MS = 150;
@@ -24,21 +24,16 @@ function useSettled(text: string): string {
   return settled;
 }
 
-/** `/` (a page shortcut) or Ctrl/⌘+K (even while typing) focuses the box. */
+/** `/` (a page shortcut) or Ctrl/⌘+K (even while typing, as a combination is never text) focuses the box. */
 function useFocusKeys(input: React.RefObject<HTMLInputElement | null>) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const commandK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
-      if (!commandK && !(event.key === "/" && isShortcut(event))) return;
-      event.preventDefault();
-      input.current?.focus();
-      input.current?.select();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [input]);
+  const focus = () => {
+    input.current?.focus();
+    input.current?.select();
+  };
+  useShortcuts(EVERYWHERE, [
+    { keys: ["/"], label: "Search or run a command", run: focus },
+    { keys: ["Mod+k"], label: "Search or run a command", run: focus },
+  ]);
 }
 
 function useRunCommand(onError: (message: string) => void) {

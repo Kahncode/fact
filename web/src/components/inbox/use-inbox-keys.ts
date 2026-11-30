@@ -1,8 +1,6 @@
-import { useEffect, useEffectEvent } from "react";
-
 import type { Decision } from "@/components/inbox/actions";
 import type { Notification } from "@/components/inbox/model";
-import { isShortcut } from "@/lib/keys";
+import { useShortcuts } from "@/lib/shortcuts";
 
 interface Keys {
   order: readonly Notification[];
@@ -25,53 +23,48 @@ function move(order: readonly Notification[], at: number, step: number) {
 }
 
 /**
- * The inbox's shortcuts: `j`/`k` move, Enter opens, `a` approves, `x` rejects. Nothing dismisses an
- * item: it leaves the inbox once what it asks for is done.
+ * The inbox's shortcuts, in the registry under "Inbox": `j`/`k` move, Enter opens, `a` approves, `x` rejects. Nothing
+ * dismisses an item: it leaves the inbox once what it asks for is done.
  */
 export function useInboxKeys({ order, cursor, setCursor, open, decide }: Keys) {
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (!isShortcut(event)) {
-      return;
-    }
-    const at = order.findIndex((item) => item.id === cursor);
-    // Each action says whether it acted, so a key it leaves alone keeps its default.
-    const actions: Record<string, (() => boolean) | undefined> = {
-      j: () => {
+  const at = order.findIndex((item) => item.id === cursor);
+  useShortcuts("Inbox", [
+    {
+      keys: ["j"],
+      label: "Next item",
+      run: () => {
         setCursor(move(order, at, 1));
-        return true;
       },
-      k: () => {
+    },
+    {
+      keys: ["k"],
+      label: "Previous item",
+      run: () => {
         setCursor(move(order, at, -1));
-        return true;
       },
-      Enter: () => {
+    },
+    {
+      keys: ["Enter"],
+      label: "Open the item",
+      run: (event) => {
         const item = order[at];
-        if (!item || onControl(event.target)) {
-          return false; // a focused button or link answers Enter itself
-        }
+        if (!item || onControl(event.target)) return false; // a focused button or link answers Enter itself
         open(item);
-        return true;
       },
-      a: () => {
+    },
+    {
+      keys: ["a"],
+      label: "Approve",
+      run: () => {
         decide("approve");
-        return true;
       },
-      x: () => {
+    },
+    {
+      keys: ["x"],
+      label: "Reject",
+      run: () => {
         decide("reject");
-        return true;
       },
-    };
-    if (actions[event.key]?.()) {
-      event.preventDefault();
-    }
-  });
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      onKey(event);
-    };
-    document.addEventListener("keydown", listener);
-    return () => {
-      document.removeEventListener("keydown", listener);
-    };
-  }, []);
+    },
+  ]);
 }

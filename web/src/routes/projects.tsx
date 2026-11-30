@@ -88,6 +88,7 @@ function ProjectsTable({ projects }: { projects: Schemas["ProjectOut"][] }) {
       rows={rows}
       rowKey={(row) => String(row.project.id)}
       linked
+      rowKeys="Projects"
     />
   );
 }

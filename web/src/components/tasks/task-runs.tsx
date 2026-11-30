@@ -86,6 +86,7 @@ export function TaskRuns({
       rows={runs}
       rowKey={(run) => run.id}
       linked
+      rowKeys="Task"
       minWidth="min-w-[40rem]"
     />
   );

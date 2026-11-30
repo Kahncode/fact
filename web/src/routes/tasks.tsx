@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { trackerQuery, useTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Page } from "@/components/page";
 import { PAGE_CLASSES } from "@/lib/page";
+import { useRowKeys } from "@/lib/row-keys";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
@@ -50,9 +52,12 @@ export function TasksPage({
   onSearchChange: (search: TasksSearch) => void;
 }) {
   const view = search.view ?? "queue";
+  // A view can hold several tables (the queue's held groups, say): one set of `j`/`k` keys moves through every row of the view.
+  const rows = useRef<HTMLDivElement>(null);
+  useRowKeys("Tasks", rows);
   return (
     <Page title="Tasks" actions={view === "all" && <OpenInTracker project={project} />}>
-      <div className="flex flex-col gap-6">
+      <div ref={rows} className="flex flex-col gap-6">
         <Segmented
           label="View"
           segments={VIEWS}

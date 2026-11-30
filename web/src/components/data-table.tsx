@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { Fragment, useState, type HTMLAttributes, type MouseEvent } from "react";
+import { Fragment, useRef, useState, type HTMLAttributes, type MouseEvent } from "react";
 
 import { Tooltip } from "@/components/ui/tooltip";
+import { FOCUSED_ROW, useRowKeys } from "@/lib/row-keys";
 import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +12,8 @@ import { cn } from "@/lib/utils";
 //
 // A row leads where its link marked `data-row-link` leads: a click elsewhere in the row follows that link (with the
 // click's modifier keys, so Ctrl/⌘-click opens a new tab), while the row's other links and buttons work on their own.
-// The row link is also what `j`/`k` move between and Enter follows, so the row is keyboard accessible.
+// The row link is also what `j`/`k` move between and Enter follows (with `rowKeys`, the page's name its keys are
+// registered under), and its focus marks the row, so the row is keyboard accessible.
 //
 // With `group`, rows are listed under a heading row per group (in `groups`' order), sorted within each, so one table
 // keeps its columns lined up across groups.
@@ -120,7 +122,7 @@ function Row<T>({
       onClick={linked ? followRowLink : onClick}
       className={cn(
         "border-t align-top transition-colors hover:bg-paper-sunken/50",
-        linked && "cursor-pointer has-[[data-row-link]:focus-visible]:bg-paper-sunken/50",
+        linked && ["cursor-pointer", FOCUSED_ROW],
         rowClass,
       )}
     >
@@ -157,6 +159,7 @@ export function DataTable<T>({
   className,
   defaultSort = null,
   footer,
+  rowKeys,
   group,
   groups,
 }: {
@@ -176,16 +179,23 @@ export function DataTable<T>({
   defaultSort?: Sort | null;
   /** A last row that never sorts, such as a total, in the same columns. */
   footer?: T | undefined;
+  /** With `linked`: `j`/`k` and Enter move through and open the rows, registered under this scope (the page's name). */
+  rowKeys?: string;
   /** The group a row is listed under, each group under a heading row. */
   group?: (row: T) => string;
   /** The groups' order. */
   groups?: readonly string[];
 }) {
   const [sort, setSort] = useState<Sort | null>(defaultSort);
+  const container = useRef<HTMLDivElement>(null);
+  useRowKeys(rowKeys ?? "", container, linked && rowKeys !== undefined);
   const shown = sections(sortRows(rows, columns, sort), group, groups);
   return (
     // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
-    <div className={cn("w-full overflow-x-auto rounded-md border bg-card", className)}>
+    <div
+      ref={container}
+      className={cn("w-full overflow-x-auto rounded-md border bg-card", className)}
+    >
       <table aria-label={label} className={cn("w-full text-left text-sm", minWidth)}>
         <thead className="text-xs text-muted-foreground">
           <tr>

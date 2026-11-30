@@ -161,3 +161,23 @@ test("a run change on the stream refreshes its row", async () => {
     within(row).getByRole("link", { name: "Pull request Kahncode/fact#7 · merged · auto merge" }),
   ).toHaveTextContent("#7");
 });
+
+test("`j` and `k` move the focused row and Enter opens its run", async () => {
+  server.use(
+    http.get("/api/v1/runs", ({ response }) =>
+      response(200).json([runRow({ id: "a" }), runRow({ id: "b" })]),
+    ),
+  );
+  const { router } = renderWithRouter(<Harness />);
+  const table = await screen.findByRole("table", { name: "Runs" });
+  const links = table.querySelectorAll("[data-row-link]");
+
+  fireEvent.keyDown(document.body, { key: "j" });
+  fireEvent.keyDown(document.body, { key: "j" });
+  expect(links[1]).toHaveFocus();
+  fireEvent.keyDown(document.body, { key: "k" });
+  expect(links[0]).toHaveFocus();
+  fireEvent.keyDown(links[0] ?? document.body, { key: "Enter" });
+
+  await expect.poll(() => router.state.location.pathname).toBe("/demo/runs/a");
+});
