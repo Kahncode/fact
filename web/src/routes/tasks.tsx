@@ -11,6 +11,7 @@ import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
 import { useRemember } from "@/lib/recent";
+import { isInternalKey } from "@/lib/task-key";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { FinishedView } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
@@ -88,19 +89,25 @@ export function TasksPage({
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
   const known = task.data;
+  const internal = isInternalKey(taskKey); // read from fact alone: no tracker to refresh from
   useRemember(known && { kind: "task", project, key: known.key, title: known.title });
   return (
     // One task: its main column and sidebar together, centred, never stretched apart on a wide window.
     <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
       <LiveQuery
         query={task}
-        source="the task tracker"
+        source={internal ? "fact" : "the task tracker"}
         loading="Loading the task…"
         failed={`Could not load ${taskKey}.`}
       >
         {(data, { placeholder, note }) => (
           <TaskTextScopeContext value={scopeOf(project, data.key)}>
-            <TaskDetail project={project} task={data} placeholder={placeholder} note={note} />
+            <TaskDetail
+              project={project}
+              task={data}
+              placeholder={placeholder}
+              note={internal ? null : note}
+            />
           </TaskTextScopeContext>
         )}
       </LiveQuery>
