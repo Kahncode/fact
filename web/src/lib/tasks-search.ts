@@ -4,7 +4,8 @@ import type { Schemas } from "@/api/client";
 // Pages, refined: Tasks): `?view=all&closed=true&state=blocked&label=fact:ready&type=bug&priority=high&text=login`.
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&type=bug`) lists the closed
-// tasks, newest closed first, with the same search and filters (no state or order), applied by the API.
+// tasks, newest closed first, with the same search and filters (no state or order), applied by the API. Scheduled
+// (`?view=scheduled`) lists the scheduled tasks.
 
 type TaskState = Schemas["TaskState"];
 type Task = Schemas["TaskOut"];
@@ -40,8 +41,8 @@ export const SORT_LABELS: Record<(typeof TASK_SORTS)[number] | "priority", strin
 };
 
 export interface TasksSearch {
-  /** `all`: All tasks; `finished`: the closed tasks, newest closed first; the queue when omitted. */
-  view?: "all" | "finished" | undefined;
+  /** `scheduled`: the scheduled tasks; `all`: All tasks; `finished`: the closed tasks, newest closed first; the queue when omitted. */
+  view?: "scheduled" | "all" | "finished" | undefined;
   /** All tasks shows the closed tasks instead of the open ones. */
   closed?: true | undefined;
   state?: (typeof TASK_STATES)[number] | undefined;
@@ -69,7 +70,7 @@ function text(value: unknown): string | undefined {
 /** Reads the URL's search into filters, dropping what is not a valid filter, so a hand-edited URL still loads. */
 export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
   const parsed: TasksSearch = {
-    view: oneOf(["all", "finished"] as const, search.view),
+    view: oneOf(["scheduled", "all", "finished"] as const, search.view),
     closed: search.closed === true || search.closed === "true" ? true : undefined,
     state: oneOf(TASK_STATES, search.state),
     label: text(search.label),

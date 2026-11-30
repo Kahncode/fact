@@ -125,3 +125,56 @@ test("the sidebar adds up every run of the task, its unknown costs counted apart
     "Runs3Machine time3m 05sCost$2.50 +2 unknown",
   );
 });
+
+test("a scheduled task's page shows its schedule, and Run now starts it though it is not due", async () => {
+  const started: string[] = [];
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/runs/start", async ({ request, response }) => {
+      started.push((await request.json()).task_key);
+      return response(201).json({
+        project: "acme",
+        run_id: "r-new",
+        temporal_url: "",
+        workflow_id: "wf",
+        workflow_type: "standard",
+      });
+    }),
+  );
+  const scheduled: Schemas["TaskDetail"] = {
+    ...HELD,
+    key: "fact:acme/nightly",
+    id: "nightly",
+    url: null,
+    state: "planned", // not due until its next fire
+    labels: [],
+    blocked_by: [],
+    depends_on: [],
+    queue: "not_ready",
+    hold: null,
+    task_hold: null,
+    schedule: {
+      cron: "0 3 * * *",
+      next_fire: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+      next_fire_from: "temporal",
+      file: ".fact/schedules/nightly.yaml",
+      file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
+    },
+  };
+  const { router } = renderWithRouter(<TaskDetail project="acme" task={scheduled} />);
+
+  const facts = await screen.findByLabelText("Schedule");
+  expect(facts).toHaveTextContent(
+    "Cron0 3 * * * UTCNext firein 5 hoursFile.fact/schedules/nightly.yaml",
+  );
+  expect(within(facts).getByRole("link", { name: ".fact/schedules/nightly.yaml" })).toHaveAttribute(
+    "href",
+    scheduled.schedule?.file_url,
+  );
+  expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+
+  await expect.poll(() => started).toEqual(["fact:acme/nightly"]);
+  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-new");
+});

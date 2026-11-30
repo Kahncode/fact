@@ -9,7 +9,7 @@ is `running` while fact has a run of it queued, running or waiting. Mark ready a
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
 into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
 read and released on its mirror row, its source (`fact.api.mirror.internal`), and is never marked ready: its schedule
-makes it due. Keys go in the path with their `#` sent as `%23`.
+makes it due; both its list row and its page carry its schedule (`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
 """
 
 from collections.abc import AsyncIterator
@@ -32,6 +32,7 @@ from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.task_run_waits import run_waits
+from fact.api.task_schedules import project_schedules
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.holds import NEEDS_HUMAN
@@ -174,9 +175,14 @@ async def list_tasks(
     views = await project_queue(request.app.state, session, project, running, filters.states)
     last = await _last_runs(session, project)
     totals = await task_totals(session, project)
+    schedules = await project_schedules(request.app.state.temporal, session, project)
     tasks = (
         TaskOut.mirrored(v).model_copy(
-            update={"last_run": last.get(v.key.lower()), "totals": totals.get(v.key.lower(), TaskTotals())}
+            update={
+                "last_run": last.get(v.key.lower()),
+                "totals": totals.get(v.key.lower(), TaskTotals()),
+                "schedule": schedules.get(v.key.lower()),
+            }
         )
         for v in views
     )
@@ -212,9 +218,11 @@ async def get_task(
     outputs = await outputs_by_run(session, [r.id for r in found])
     runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
     totals = await task_totals(session, project, view.task.key)
+    schedules = await project_schedules(request.app.state.temporal, session, project, view.task.key)
     out = TaskOut.of(view).placed(placed).model_dump() | {
         "last_run": TaskRun.model_validate(found[0]) if found else None,
         "totals": totals.get(view.task.key.lower(), TaskTotals()),
+        "schedule": schedules.get(view.task.key.lower()),
     }
     needs = await task_needs(session, view.task.key, [r.id for r in found])
     return TaskDetail(

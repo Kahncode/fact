@@ -5315,6 +5315,16 @@
             "title": "Runs",
             "type": "array"
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/TaskState"
           },
@@ -5630,6 +5640,16 @@
               }
             ]
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/TaskState"
           },
@@ -5794,6 +5814,52 @@
           "created_at"
         ],
         "title": "TaskRun",
+        "type": "object"
+      },
+      "TaskSchedule": {
+        "description": "A scheduled task's schedule (`fact.api.task_schedules`): its cron, its next fire and its file.\n\n`next_fire` is read from its Temporal Schedule, else computed from the cron when Temporal cannot be read\n(`next_fire_from` says which); `file_url` is the file on the home's default branch on GitHub.",
+        "properties": {
+          "cron": {
+            "title": "Cron",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "file_url": {
+            "title": "File Url",
+            "type": "string"
+          },
+          "next_fire": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Fire"
+          },
+          "next_fire_from": {
+            "enum": [
+              "temporal",
+              "cron"
+            ],
+            "title": "Next Fire From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cron",
+          "next_fire",
+          "next_fire_from",
+          "file",
+          "file_url"
+        ],
+        "title": "TaskSchedule",
         "type": "object"
       },
       "TaskState": {

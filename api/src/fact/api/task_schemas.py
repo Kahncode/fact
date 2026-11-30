@@ -1,6 +1,7 @@
 """What the Tasks page reads: a project's open tasks with their state, and one task's detail with its runs."""
 
 from datetime import datetime
+from typing import Literal
 
 from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
 from fact.api.task_queue import MirroredView, TaskQueue
@@ -25,6 +26,21 @@ class TaskRun(BaseModel):
     stage: CurrentStage | None = None
     waiting_for: RunWait | None = None
     resume_at: datetime | None = None  # with `usage_limit`: when the run resumes
+
+
+class TaskSchedule(BaseModel):
+    """
+    A scheduled task's schedule (`fact.api.task_schedules`): its cron, its next fire and its file.
+
+    `next_fire` is read from its Temporal Schedule, else computed from the cron when Temporal cannot be read
+    (`next_fire_from` says which); `file_url` is the file on the home's default branch on GitHub.
+    """
+
+    cron: str  # 5 fields, UTC
+    next_fire: datetime | None
+    next_fire_from: Literal["temporal", "cron"]
+    file: str  # `.fact/schedules/<name>.yaml`, in the project's home repository
+    file_url: str
 
 
 class TaskOut(BaseModel):
@@ -71,6 +87,7 @@ class TaskOut(BaseModel):
     # closed it (None for a file task, and for a row mirrored before fact kept it)
     close_reason: str | None = None
     closed_at: datetime | None = None
+    schedule: TaskSchedule | None = None  # a scheduled task's (`fact:<project>/<name>`); None for any other task
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:

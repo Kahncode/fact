@@ -15,11 +15,13 @@ import { TaskDetail } from "@/components/tasks/task-detail";
 import { FinishedView } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
+import { ScheduledTasks } from "@/components/tasks/tasks-scheduled";
 import { Segmented } from "@/components/ui/segmented";
 import type { TasksSearch } from "@/lib/tasks-search";
 
 const VIEWS = [
   { id: "queue", label: "Queue" },
+  { id: "scheduled", label: "Scheduled" },
   { id: "all", label: "All tasks" },
   { id: "finished", label: "Finished" },
 ] as const;
@@ -40,8 +42,8 @@ function OpenInTracker({ project }: { project: string }) {
 }
 
 /**
- * A project's Tasks tab at `/<project>/tasks`: the Queue (the default), All tasks (`?view=all`), whose search and
- * filters live in the URL too, or Finished (`?view=finished`), with its own.
+ * A project's Tasks tab at `/<project>/tasks`: the Queue (the default), its scheduled tasks (`?view=scheduled`), All
+ * tasks (`?view=all`), whose search and filters live in the URL too, or Finished (`?view=finished`), with its own.
  */
 export function TasksPage({
   project,
@@ -75,6 +77,7 @@ export function TasksPage({
         {view === "finished" && (
           <FinishedView project={project} search={search} onSearchChange={onSearchChange} />
         )}
+        {view === "scheduled" && <ScheduledTasks project={project} />}
         {view === "queue" && <TasksQueue project={project} />}
       </div>
     </Page>

@@ -181,6 +181,8 @@ export function useReleaseTask(project: string) {
 
 const READY_LABEL = "fact:ready";
 
+type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
+
 function marked(task: Pick<Task, "labels">): boolean {
   return task.labels.some((label) => label.toLowerCase() === READY_LABEL);
 }
@@ -189,19 +191,20 @@ function marked(task: Pick<Task, "labels">): boolean {
  * Whether Run now may start the task: marked ready with nothing blocking it (no ancestor not ready, every
  * dependency done) and no run going. A task held for a person does not: its Needs you card releases it first.
  */
-export function canRunNow(task: Pick<Task, "state" | "labels" | "blocked_by">): boolean {
-  return task.state === "ready" && marked(task) && task.blocked_by.length === 0;
+export function canRunNow(task: RunNowFields): boolean {
+  if (task.blocked_by.length > 0) return false;
+  // a scheduled task is due or not ("planned" until its next fire): Run now starts it either way
+  if (task.schedule) return task.state === "ready" || task.state === "planned";
+  return task.state === "ready" && marked(task);
 }
 
-/** Whether Mark ready has something to do: an open task not yet marked ready. */
-export function canMarkReady(task: Pick<Task, "state" | "labels">): boolean {
-  return task.state !== "closed" && !marked(task);
+/** Whether Mark ready has something to do: an open task not yet marked ready (a scheduled task's schedule does it). */
+export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
+  return !task.schedule && task.state !== "closed" && !marked(task);
 }
 
 /** Why Run now cannot start the task, in a few words; undefined when it can. */
-export function runNowBlocker(
-  task: Pick<Task, "state" | "labels" | "blocked_by">,
-): string | undefined {
+export function runNowBlocker(task: RunNowFields): string | undefined {
   if (canRunNow(task)) return undefined;
   if (task.state === "closed") return "The task is closed";
   if (task.state === "needs_human") return "Needs you first: Done or Reschedule above";
