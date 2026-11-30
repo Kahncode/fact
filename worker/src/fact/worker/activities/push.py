@@ -8,6 +8,8 @@ new commits when its head is not among the run's pushed heads, not the remote ta
 retry pushes again every head the run has not recorded, so a repository an earlier attempt pushed is reported too. A
 push the remote refuses as not a fast-forward is a foreign push: reported as `foreign`, never retried. Any other
 failure is retried by the activity's policy; the last attempt reports it as a `warning` on the step instead of failing.
+Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
+wait keeps a workspace whose teardown would lose them.
 
 The commands run through `Runner.exec` (`git_push.push_branch`), so with the `docker` pool the push happens inside the
 run's container. It is the only command of a run given a write installation token (`contents` and `workflows`), limited to the run's
@@ -74,12 +76,22 @@ class PushActivities:
         """Push every task branch with commits the run has not pushed (module docstring); record a step if any."""
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
+        dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
         pushed = set(spec.pushed_heads)
         unpushed = [b for b in branches if b.head not in pushed and not b.on_default]
         if not any(retry or b.head != b.remote for b in unpushed):
-            return CheckpointResult()
+            return CheckpointResult(dirty=dirty)
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepKind.SHELL, spec.attempt) as step:
-            return await self._push_all(spec, unpushed, step)
+            result = await self._push_all(spec, unpushed, step)
+        return result.model_copy(update={"dirty": dirty})
+
+    async def _dirty(self, spec: CheckpointInput, repo: RepoCheckout) -> bool:
+        """Whether the clone holds uncommitted changes; an unreadable status counts as dirty, losing nothing."""
+        worktree = spec.handle.repos.get(repo.full_name)
+        if worktree is None:
+            return False
+        code, lines = await WorkspaceGit(self._runner, spec.handle, worktree)("status", "--porcelain")
+        return code != 0 or any(line.strip() for line in lines)
 
     async def _push_all(self, spec: CheckpointInput, branches: list[_Branch], step: StepContext) -> CheckpointResult:
         token = await self._write_token(list(spec.handle.repos))

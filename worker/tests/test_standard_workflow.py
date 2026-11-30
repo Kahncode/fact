@@ -139,7 +139,7 @@ async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
     assert fakes.of(OPEN_CHANGE_SET) == []
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert finished(fakes) == RunOutcome.NEEDS_HUMAN
-    assert fakes.of(TEARDOWN_WORKSPACE) == []  # left on disk, holding its branch and commits
+    assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # at the gate, its commits pushed; the failed end keeps none
 
 
 async def test_a_person_approving_exhausted_checks_sends_them_round_again() -> None:

@@ -10,12 +10,14 @@ from pathlib import Path
 import httpx
 import pytest
 from docker_env import BASE_IMAGE, needs_docker
-from fact.core.activity_contract import AgentStepInput, ShellStepInput
+from fact.core.activity_contract import AgentStepInput, SessionFileInput, ShellStepInput
+from fact.core.artifacts import session_key
 from fact.core.enums import StepOutcome
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Route, StepResult, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.agent import AgentActivities
+from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
 from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.reporting import StepReporter
@@ -98,6 +100,7 @@ class Sandbox:
         harness = ClaudeCodeHarness(self.runner, oauth_token=OAUTH)
         reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
         self.agent = AgentActivities({harness.name: harness}, reporter, self.runner)
+        self.sessions = SessionActivities({harness.name: harness}, reporter)
         self.shell = ShellActivities(self.runner, reporter)
         self.client = client
 
@@ -173,3 +176,27 @@ async def test_a_check_reads_the_repo_config_of_the_clone_in_the_container(sandb
     result = await ActivityEnvironment().run(sandbox.shell.shell_step, spec)
 
     assert result.outcome == StepOutcome.PASSED, result.summary
+
+
+async def test_a_session_saved_before_the_teardown_resumes_in_a_fresh_container(sandbox: Sandbox, run_id: str) -> None:
+    handle = await sandbox.prepare(run_id)
+    first = await sandbox.step(handle)
+    assert first.session_id is not None
+    spec = SessionFileInput(
+        run_id=run_id,
+        handle=handle,
+        stage_id="implement",
+        session_id=first.session_id,
+        key=session_key(run_id, first.session_id),
+        defaults=Route(harness="claude-code", model="sonnet"),
+    )
+
+    assert await ActivityEnvironment().run(sandbox.sessions.save_session, spec)
+    await sandbox.runner.teardown(handle)  # what a long wait does once the session is saved
+    assert _run("docker", "container", "inspect", container_name(run_id), check=False) in {"", "[]"}
+    assert run_id not in _run("docker", "volume", "ls", "--quiet", "--filter", f"name={volume_name(run_id)}")
+    fresh = await sandbox.prepare(run_id)
+    await ActivityEnvironment().run(sandbox.sessions.restore_session, spec.model_copy(update={"handle": fresh}))
+    resumed = await sandbox.step(fresh, attempt=2, resume=first.session_id)
+
+    assert resumed.outcome == StepOutcome.PASSED, resumed.summary  # the fake finds the session in its store
