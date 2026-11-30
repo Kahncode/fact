@@ -37,7 +37,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py); scripts/tests/ tests the .claude/hooks scripts
+├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts and temporal_jwt_check.py
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── docs/spec/             design, one file per section (start at README.md)
