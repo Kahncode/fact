@@ -1,5 +1,6 @@
 """`Standard` with its `ChangeSet` declared otherwise: how it merges and classifies are the step's own arguments."""
 
+import copy
 from typing import Any
 
 from fact.sdk import Agent, ChangeSet, ClassifyRules, workflow
@@ -10,8 +11,16 @@ Standard = load_standard().Standard
 
 def _ship(**settings: Any) -> ChangeSet:  # noqa: ANN401 - the step's merge and classify arguments
     """`Standard`'s own `ship`, with `settings` in place of its merge and classify arguments."""
-    fix = Agent("Fix CI", prompt="fix_ci")
-    return ChangeSet(ci_fix=fix, max_ci_fixes=2, on_green="merge_all", rework=Standard.implement, **settings)
+    ship = copy.copy(Standard.ship)  # its other arguments and slots as `standard.py` declares them
+    if isinstance(ship.ci_fix, Agent):  # its inline fix agent, unnamed again so this class's manifest has it too
+        ship.ci_fix = copy.copy(ship.ci_fix)
+        ship.ci_fix._id = None  # noqa: SLF001 - named by the class it is declared in
+    for name, value in settings.items():
+        if not hasattr(ship, name):
+            msg = f"ChangeSet has no {name!r}"
+            raise TypeError(msg)
+        setattr(ship, name, value)
+    return ship
 
 
 @workflow("standard_rebased")

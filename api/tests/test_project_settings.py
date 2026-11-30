@@ -44,6 +44,11 @@ METHOD = "rebase"
 class Standard(Workflow):
     implement = Agent("Implement")
     ship = ChangeSet(merge_method=METHOD, auto_merge=False, classify=ClassifyRules(api_paths=["api/openapi.json"]))
+
+
+@workflow("hotfix")
+class Hotfix(Standard):  # no `hotfix.yaml`: valid, and still listed with its change set
+    pass
 """
 
 
@@ -127,7 +132,28 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                     }
                 ],
                 "lines": {"start": 1, "end": 8},  # the whole file, for its link on GitHub
-            }
+            },
+            {
+                "name": "hotfix",
+                "path": ".fact/workflows/standard.py",  # its code: it has no file of settings
+                "types": [],
+                "complexities": [],
+                "stages": [],
+                "change_sets": [
+                    {
+                        "step": "ship",
+                        "merge_method": "rebase",
+                        "auto_merge": False,
+                        "classify": {
+                            "schema_paths": [],
+                            "api_paths": ["api/openapi.json"],
+                            "always_review_paths": [],
+                            "review_spec_ambiguous": True,
+                        },
+                    }
+                ],
+                "lines": None,
+            },
         ],
     }
 

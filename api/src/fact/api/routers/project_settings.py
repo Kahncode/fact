@@ -4,7 +4,8 @@ A project's Settings page beyond its project-wide settings: its workflow files, 
 `GET /projects/{name}/workflows` reads each `.fact/workflows/<name>.yaml` (from the local checkout, else GitHub), as
 `GET /projects/{name}` reads `.fact/project.yaml`: a file that cannot be read is said in `error`, not as an HTTP error.
 Each workflow also carries its `ChangeSet` steps' merge and classify settings, read from its code's declarations
-(`fact.api.workflow_steps`); code that cannot be read leaves them out.
+(`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
+it is listed too, with its code's path and no stages.
 `POST /projects/{name}/github/check` mints an installation token for each of the project's repositories and says
 what the App reached (never the token); `POST /projects/{name}/labels/sync` creates fact's labels on its task
 repository and fixes the colour and description of existing ones, never deleting a label.
@@ -20,7 +21,7 @@ from fact.api.deps import get_session
 from fact.api.project_home import HomeError, project_settings, project_workflow_sources, project_workflows
 from fact.api.projects import ref_of
 from fact.api.schemas import LineRange
-from fact.api.workflow_steps import ChangeSetSettings, workflow_change_sets
+from fact.api.workflow_steps import SOURCE_SUFFIX, ChangeSetSettings, workflow_change_sets
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
@@ -46,7 +47,8 @@ class WorkflowStageOut(BaseModel):
 
 class WorkflowOut(BaseModel):
     name: str
-    path: str  # the file in the home repository, such as `.fact/workflows/standard.yaml`
+    # the file in the home repository, such as `.fact/workflows/standard.yaml`; its code (`standard.py`) when it has none
+    path: str
     types: list[str]  # the task types it serves; empty: any
     complexities: list[str]  # the complexities it serves; empty: any
     stages: list[WorkflowStageOut]  # as the file orders them
@@ -114,12 +116,27 @@ async def get_project_workflows(name: str, request: Request, session: Session) -
         return ProjectWorkflows(error=str(exc))
     _, lines = await config_lines(request.app.state.settings, ref_of(project))
     try:
-        steps = workflow_change_sets(await project_workflow_sources(request.app.state.settings, ref_of(project)))
+        code = workflow_change_sets(await project_workflow_sources(request.app.state.settings, ref_of(project)))
     except HomeError:
-        steps = {}  # the files beside it read: show them without the code's settings
+        code = {}  # the files beside it read: show them without the code's settings
     workflows = [
-        _workflow_out(n, c).model_copy(update={"lines": lines.get(n), "change_sets": steps.get(n, [])})
+        _workflow_out(n, c).model_copy(
+            update={"lines": lines.get(n), "change_sets": code[n].change_sets if n in code else []}
+        )
         for n, c in configs.items()
+    ]
+    # a workflow with no file beside its code is valid (docs/spec/09): listed from its code, with the defaults' serves
+    workflows += [
+        WorkflowOut(
+            name=n,
+            path=f"{FACT_DIR}/{WORKFLOWS_DIR}/{c.file}{SOURCE_SUFFIX}",
+            types=[],
+            complexities=[],
+            stages=[],
+            change_sets=c.change_sets,
+        )
+        for n, c in sorted(code.items())
+        if n not in configs
     ]
     return ProjectWorkflows(workflows=workflows)
 
