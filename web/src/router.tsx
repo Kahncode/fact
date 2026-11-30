@@ -4,7 +4,7 @@ import { Page } from "@/components/page";
 import { AppShell } from "@/components/shell/app-shell";
 import { Empty } from "@/components/states";
 import { HomePage, ProjectHomePage } from "@/routes/home";
-import { InboxPage, PersonalInboxPage } from "@/routes/inbox";
+import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
 import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
@@ -19,8 +19,9 @@ import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { LOGIN_PATH, signedIn } from "@/lib/session";
 
-// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/`, `/inbox`, `/projects`, `/runs`, and a project at `/<project>` with its
-// tabs. Static paths win over `$project`, so a project cannot be reached under a name the app uses itself.
+// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/runs`, `/projects`,
+// `/new/project`, and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
+// holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees no page but `/login` (outside the app shell): any other goes there, and back to the page it
 // asked for once signed in.
 
@@ -58,12 +59,12 @@ const projectsRoute = createRoute({
 
 const newProjectRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/projects/new",
+  path: "/new/project",
   component: function NewProjectRoute() {
     const navigate = newProjectRoute.useNavigate();
     return (
       <NewProjectPage
-        onRegistered={(project) => navigate({ to: "/$project", params: { project } })}
+        onRegistered={(project) => navigate({ to: "/projects/$project", params: { project } })}
       />
     );
   },
@@ -87,7 +88,7 @@ const runsRoute = createRoute({
 
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "$project",
+  path: "/projects/$project",
   component: ProjectLayout,
 });
 
@@ -118,14 +119,6 @@ const homeRoute = createRoute({
   path: "/",
   validateSearch: homeSearch,
   component: HomePage,
-});
-
-// Your inbox, across projects: what needs you in every project, and the items of no project.
-const personalInboxRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/inbox",
-  validateSearch: inboxSearch,
-  component: PersonalInboxPage,
 });
 
 const inboxRoute = createRoute({
@@ -231,7 +224,6 @@ const projectSettingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   loginRoute,
   homeRoute,
-  personalInboxRoute,
   projectsRoute,
   newProjectRoute,
   runsRoute,

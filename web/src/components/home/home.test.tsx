@@ -158,7 +158,10 @@ test("the user home: project cards lead to their project, those needing you firs
 
   const projects = await screen.findByRole("region", { name: "Your projects" });
   const cards = await within(projects).findAllByRole("link", { name: /need you/ });
-  expect(cards.map((card) => card.getAttribute("href"))).toEqual(["/acme", "/shop"]);
+  expect(cards.map((card) => card.getAttribute("href"))).toEqual([
+    "/projects/acme",
+    "/projects/shop",
+  ]);
   // the usage-limit wait needs nobody: only the question counts
   await within(projects).findByText(/2 running · 1 next/);
   expect(cards[0]).toHaveTextContent(/^acme→1 need you · 2 running · 1 next3 merged this week/);
@@ -208,14 +211,20 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
   expect(screen.getByRole("heading", { name: "Human actions per day" })).toBeInTheDocument();
 
   // each heading opens the page that lists it all
-  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/acme/inbox");
-  expect(screen.getByRole("link", { name: /^Queue/ })).toHaveAttribute("href", "/acme/tasks");
+  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute(
+    "href",
+    "/projects/acme/inbox",
+  );
+  expect(screen.getByRole("link", { name: /^Queue/ })).toHaveAttribute(
+    "href",
+    "/projects/acme/tasks",
+  );
   expect(await screen.findByRole("link", { name: /^Recently finished/ })).toHaveAttribute(
     "href",
-    "/acme/tasks?view=finished",
+    "/projects/acme/tasks?view=finished",
   );
   expect(screen.getByRole("link", { name: /^Last 7 days/ })).toHaveAttribute(
     "href",
-    "/acme/insights?range=7d",
+    "/projects/acme/insights?range=7d",
   );
 });

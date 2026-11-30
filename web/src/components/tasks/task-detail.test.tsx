@@ -192,5 +192,5 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
   fireEvent.click(screen.getByRole("button", { name: "Run now" }));
 
   await expect.poll(() => started).toEqual(["fact:acme/nightly"]);
-  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-new");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");
 });

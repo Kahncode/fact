@@ -16,7 +16,11 @@ export function PausedBanner({ project }: { project: string }) {
         <span className="font-semibold">Paused</span>: the scheduler starts none of {project}'s
         tasks; runs going on continue.
       </span>
-      <Link to="/$project/settings" params={{ project }} className="text-sage-ink hover:underline">
+      <Link
+        to="/projects/$project/settings"
+        params={{ project }}
+        className="text-sage-ink hover:underline"
+      >
         Resume in Settings
       </Link>
     </div>

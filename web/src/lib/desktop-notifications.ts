@@ -93,8 +93,12 @@ export function useDesktopNotifications() {
           shown.close();
           // One without a project opens in the inbox of every project, on Home.
           void (project
-            ? navigate({ to: "/$project/inbox", params: { project }, search: { item: item.id } })
-            : navigate({ to: "/inbox", search: { item: item.id } }));
+            ? navigate({
+                to: "/projects/$project/inbox",
+                params: { project },
+                search: { item: item.id },
+              })
+            : navigate({ to: "/", search: { item: item.id } }));
         };
       }
     };

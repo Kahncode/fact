@@ -90,7 +90,7 @@ function Words({ status, project }: { status: TaskStatus; project: string }) {
   if (!status.runId) return <span className={look}>{words}</span>;
   return (
     <Link
-      to="/$project/runs/$runId"
+      to="/projects/$project/runs/$runId"
       params={{ project, runId: status.runId }}
       className={cn(look, "hover:underline")}
     >

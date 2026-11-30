@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 // the row has no button of its own. The heading opens the inbox. What needs nobody (a usage-limit wait, a finished
 // run's notice) is not here (`home-data.ts`).
 
-/** Where a row opens: its item in the project's inbox on a project's home, else in yours (`/inbox`). */
+/** Where a row opens: its item in the project's inbox on a project's home, else in yours, on Home (`/`). */
 function ItemLink({
   item,
   project,
@@ -32,7 +32,7 @@ function ItemLink({
 }) {
   return project ? (
     <Link
-      to="/$project/inbox"
+      to="/projects/$project/inbox"
       params={{ project }}
       search={{ item: item.id }}
       className={className}
@@ -40,7 +40,7 @@ function ItemLink({
       {children}
     </Link>
   ) : (
-    <Link to="/inbox" search={{ item: item.id }} className={className}>
+    <Link to="/" search={{ item: item.id }} className={className}>
       {children}
     </Link>
   );
@@ -112,7 +112,7 @@ function Row({
 
 /** Where the heading leads: the project's inbox, or yours across projects. */
 function inboxLink(project: string | undefined): LinkProps {
-  return project ? { to: "/$project/inbox", params: { project } } : { to: "/inbox" };
+  return project ? { to: "/projects/$project/inbox", params: { project } } : { to: "/" };
 }
 
 /** Needs you, of `project` or, without it, of every project (each row then names its project). */

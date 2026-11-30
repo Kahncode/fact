@@ -43,7 +43,7 @@ function LastRun({ project, run }: { project: string; run: NonNullable<Detail["l
   }
   return (
     <Link
-      to="/$project/runs/$runId"
+      to="/projects/$project/runs/$runId"
       params={{ project, runId: run.id }}
       className="text-sage-ink hover:underline"
     >

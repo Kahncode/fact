@@ -16,7 +16,7 @@ test("a task key in markdown's text is a task link, in code or a link it stays a
   );
 
   const task = await screen.findByRole("link", { name: "gh:Kahncode/fact#12" });
-  expect(task).toHaveAttribute("href", "/fact/tasks/gh%3AKahncode%2Ffact%2312");
+  expect(task).toHaveAttribute("href", "/projects/fact/tasks/gh%3AKahncode%2Ffact%2312");
   expect(
     screen.getByRole("link", { name: "Open gh:Kahncode/fact#12 in the task tracker" }),
   ).toHaveAttribute("href", "https://github.com/Kahncode/fact/issues/12");

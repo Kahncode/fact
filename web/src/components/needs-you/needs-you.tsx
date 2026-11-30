@@ -49,7 +49,11 @@ function RunLink({
 }) {
   return (
     <Button size="sm" variant={primary ? "default" : "outline"} asChild>
-      <Link to="/$project/runs/$runId" params={{ project, runId }} search={step ? { step } : {}}>
+      <Link
+        to="/projects/$project/runs/$runId"
+        params={{ project, runId }}
+        search={step ? { step } : {}}
+      >
         {children}
       </Link>
     </Button>

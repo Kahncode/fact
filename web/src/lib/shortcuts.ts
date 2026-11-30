@@ -15,7 +15,7 @@ export const CHORD_MS = 1500;
 
 export interface Shortcut {
   /**
-   * The keys, as `KeyboardEvent.key` reads them: one key (`j`, `Enter`, `?`), two for a `g` sequence (`["g", "i"]`),
+   * The keys, as `KeyboardEvent.key` reads them: one key (`j`, `Enter`, `?`), two for a `g` sequence (`["g", "t"]`),
    * or `Mod+<key>` for Ctrl (⌘ on a Mac) with a key.
    */
   keys: readonly string[];
@@ -177,26 +177,26 @@ export function sheetSections(
     .map(([title, list]) => ({ title, shortcuts: list }));
 }
 
-export type GoKey = "h" | "i" | "t" | "r" | "n" | "s";
+export type GoKey = "h" | "t" | "r" | "n" | "s";
 
 /**
- * Where `g <key>` goes: the project's page inside a project; outside one, the page across projects (your inbox, Home
- * with the week's numbers; there are no tasks across projects, so `g t` lists the projects; there is no factory
- * Settings page, so `g s` is a project's only and leads Home outside one).
+ * Where `g <key>` goes: `g h` is always Home (`/`, your inbox across projects); the others go to the project's page
+ * inside a project, and outside one to the page across projects (there are no tasks across projects, so `g t` lists the
+ * projects; there are no Insights nor Settings across projects, so `g n` and `g s` are a project's only and lead Home
+ * outside one).
  */
 export function goTarget(key: GoKey, project: string | undefined) {
+  if (key === "h") return { to: "/" } as const;
   if (project) {
     const tabs = {
-      h: "/$project",
-      i: "/$project/inbox",
-      t: "/$project/tasks",
-      r: "/$project/runs",
-      n: "/$project/insights",
-      s: "/$project/settings",
+      t: "/projects/$project/tasks",
+      r: "/projects/$project/runs",
+      n: "/projects/$project/insights",
+      s: "/projects/$project/settings",
     } as const;
     return { to: tabs[key], params: { project } };
   }
-  const pages = { h: "/", i: "/inbox", t: "/projects", r: "/runs", n: "/", s: "/" } as const;
+  const pages = { t: "/projects", r: "/runs", n: "/", s: "/" } as const;
   return { to: pages[key] };
 }
 

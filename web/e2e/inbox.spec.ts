@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `approve_plan-1`, a failed run and a PR
 // to review; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
 test("an open gate approved from the side pane leaves the unresolved list", async ({ page }) => {
-  await page.goto("/demo/inbox");
+  await page.goto("/projects/demo/inbox");
   const filters = page.getByRole("group", { name: "Filter" });
   await expect(filters.getByRole("button", { name: "Needs you 3" })).toBeVisible();
 
@@ -22,7 +22,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
 
 test("the pane is one card that scrolls inside itself, beside the list", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/demo/inbox");
+  await page.goto("/projects/demo/inbox");
   await page.getByRole("button", { name: /Run failed: Checks failed/ }).click();
 
   const pane = page.getByRole("complementary", { name: "Notification" });

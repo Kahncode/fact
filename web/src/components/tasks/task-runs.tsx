@@ -22,7 +22,7 @@ function columns(project: string, now: Date): Column<Run>[] {
       cell: (run) => (
         <Link
           data-row-link
-          to="/$project/runs/$runId"
+          to="/projects/$project/runs/$runId"
           params={{ project, runId: run.id }}
           className="inline-flex items-center gap-2 hover:underline"
         >
