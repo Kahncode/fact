@@ -38,7 +38,7 @@ fact/
 │   (each package: src/fact/<name>/ and tests/)
 ├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py); scripts/tests/ tests the .claude/hooks scripts
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
-├── .fact/                 fact's own project config, workflows and prompts
+├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── docs/spec/             design, one file per section (start at README.md)
 ├── tasks/                 backlog.md, and the file tasks left from the M0–M2 bootstrap
 ├── .github/workflows/     CI (ci.yaml)
