@@ -5,8 +5,9 @@ An optional `approve_plan` gate; implement (the workspace is prepared and set up
 sessions; review against the acceptance criteria, `address` if it asks for changes; `learn`; then `ship`, the
 `ChangeSet` step (`fact.sdk.change_set_step`), which marks the task done, opens the PR (its description filled from
 `.fact/templates/pr_body.md`, else the default template), loops CI with `fix_ci` sessions, merging the base only when
-GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set: one routed
-`auto_merge` in a project whose `auto_merge` is on is merged by fact, and the run ends `merged` with no notification.
+GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set (by `ship`'s `classify`
+rules): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
+the run ends `merged` with no notification.
 Otherwise the PRs are labelled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
 approval on its head merges it once CI is green there, whatever `auto_merge` says (a push on the way needs a new
 approval); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
@@ -25,6 +26,7 @@ from fact.sdk import (
     Agent,
     ChangeSet,
     Checks,
+    ClassifyRules,
     GateDecision,
     Review,
     RunOutcome,
@@ -55,6 +57,13 @@ class Standard(Workflow):
         max_ci_fixes=MAX_CI_FIX_ATTEMPTS,
         on_green="merge_all",
         rework=implement,
+        merge_method="squash",
+        auto_merge=True,
+        # Before 1.0 fact makes broad breaking changes all the time (AGENTS.md: no backwards compatibility), so no path
+        # forces a review: schema, API, SDK, workflow and CI changes go through the classify session like any other
+        # code, and `.fact/prompts/classify.md` tells it they (and the CLI bootstrapping: `fact dev`, `use`,
+        # `--follow`, `shutdown`) are not high risk or one-way doors. Restore the globs and that rule at 1.0.
+        classify=ClassifyRules(review_spec_ambiguous=False),
     )
 
     async def steps(self) -> RunResult | None:

@@ -9,6 +9,7 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import type { Column } from "@/lib/table";
 
 type StageSettings = Schemas["WorkflowOut"]["stages"][number];
+type ChangeSetSettings = Schemas["WorkflowOut"]["change_sets"][number];
 
 const UNSET = <span className="text-muted-foreground">—</span>;
 
@@ -58,6 +59,48 @@ function StagesTable({ workflow }: { workflow: Schemas["WorkflowOut"] }) {
   );
 }
 
+/** Set by code the page cannot read (not a literal in the declaration). */
+const IN_CODE = <span className="text-muted-foreground">set in code</span>;
+
+function onOff(value: boolean | null) {
+  if (value === null) return IN_CODE;
+  return value ? "On" : "Off";
+}
+
+/** How a `ChangeSet` step merges and classifies, as the workflow's code declares it. */
+function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
+  const classify = step.classify;
+  return (
+    <section aria-label={`Change set ${step.step}`} className="flex flex-col gap-2">
+      <h4 className="text-sm font-medium">
+        Change set <code>{step.step}</code>
+      </h4>
+      <Fields>
+        <Field term="Auto-merge">{onOff(step.auto_merge)}</Field>
+        <Field term="Merge method">{step.merge_method ?? IN_CODE}</Field>
+        {classify ? (
+          <>
+            <Field term="Schema paths">
+              <CodeList items={classify.schema_paths ?? []} />
+            </Field>
+            <Field term="API paths">
+              <CodeList items={classify.api_paths ?? []} />
+            </Field>
+            <Field term="Always review">
+              <CodeList items={classify.always_review_paths ?? []} />
+            </Field>
+            <Field term="Review an ambiguous spec">
+              {classify.review_spec_ambiguous ? "Yes" : "No"}
+            </Field>
+          </>
+        ) : (
+          <Field term="Classify rules">{IN_CODE}</Field>
+        )}
+      </Fields>
+    </section>
+  );
+}
+
 function WorkflowCard({
   project,
   workflow,
@@ -82,11 +125,17 @@ function WorkflowCard({
         </Field>
       </Fields>
       <StagesTable workflow={workflow} />
+      {workflow.change_sets.map((step) => (
+        <ChangeSetFields key={step.step} step={step} />
+      ))}
     </article>
   );
 }
 
-/** Each workflow file's settings (`.fact/workflows/<name>.yaml`), read-only; edits go through GitHub. */
+/**
+ * Each workflow file's settings (`.fact/workflows/<name>.yaml`) and how its `ChangeSet` steps merge and classify (from
+ * its code's declarations), read-only; edits go through GitHub.
+ */
 export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"] }) {
   const workflows = useQuery(projectWorkflowsQuery(project.name));
   return (

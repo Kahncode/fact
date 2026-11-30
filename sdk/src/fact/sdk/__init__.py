@@ -20,6 +20,7 @@ class Standard(Workflow):
 """
 
 from fact.core.activity_contract import ChangeSetFacts, PRDescription
+from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepKind
 from fact.core.gates import GateDecision
 from fact.core.types import RunResult
@@ -38,6 +39,7 @@ __all__ = [
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
+    "ClassifyRules",
     "GateDecision",
     "PRDescription",
     "Review",

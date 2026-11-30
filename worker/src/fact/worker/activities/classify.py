@@ -1,13 +1,15 @@
 """
 `classify_signals`: the deterministic half of classify. Raises review signals from the change set, with no LLM.
 
-- `schema_change`, `api_change`, `always_review`: a changed path matches a glob of the project's `classify` settings.
+- `schema_change`, `api_change`, `always_review`: a changed path matches a glob of the input's, the `ChangeSet` step's
+  `classify` rules.
 - `api_breaking`: a JSON file under `api_paths` (such as the OpenAPI snapshot) lost or changed anything; additions alone
   are only `api_change`.
 - `task_closed`: the task's source says the task was closed while the run went on.
 
-The globs and the task source come from the project's registered checkout, not the run's branch, so a change cannot
-loosen the rules it is judged by. Each repository's diff is its branch against the merge base with its default branch,
+The globs come with the input, from the workflow code the run runs (its version's, never the run's branch), and the
+task source and default branches from the project's registered checkout, so a change cannot loosen the rules it is
+judged by. Each repository's diff is its branch against the merge base with its default branch,
 read with git through `Runner.exec` (the `workspace` zone: in the run's container with the `docker` pool).
 """
 
@@ -99,16 +101,18 @@ async def _api_breaking(git: WorkspaceGit, base: str, path: str) -> bool:
     return removes_or_changes(old, await _json_at(git, "HEAD", path))
 
 
-async def _repo_signals(config: ProjectConfig, repo: str, git: WorkspaceGit) -> dict[SignalName, list[ChangedPath]]:
+async def _repo_signals(
+    config: ProjectConfig, spec: ClassifySignalsInput, repo: str, git: WorkspaceGit
+) -> dict[SignalName, list[ChangedPath]]:
     default_branch = next((r.default_branch for r in config.repositories if r.full_name == repo), "main")
     base, paths = await _changed(git, default_branch)
     found: dict[SignalName, list[ChangedPath]] = {}
     for path in paths:
         changed = ChangedPath(repo=repo, path=path)
         for name, field in PATH_SIGNALS:
-            if matches(path, getattr(config.classify, field)):
+            if matches(path, getattr(spec, field)):
                 found.setdefault(name, []).append(changed)
-        if matches(path, config.classify.api_paths) and await _api_breaking(git, base, path):
+        if matches(path, spec.api_paths) and await _api_breaking(git, base, path):
             found.setdefault("api_breaking", []).append(changed)
     return found
 
@@ -130,7 +134,7 @@ class ClassifyActivities:
         ref = await self._registry.get(name)
         path = (project_path(ref) if ref else None) or self._checkouts.get(name)
         if path is None:
-            msg = f"project {name!r} has no checkout to read its classify settings from"
+            msg = f"project {name!r} has no checkout to read its repositories and task source from"
             raise _non_retryable(msg)
         try:
             return await asyncio.to_thread(load_project_config, path), path
@@ -152,7 +156,7 @@ class ClassifyActivities:
             found: dict[SignalName, list[ChangedPath]] = {}
             for repo, worktree in spec.handle.repos.items():
                 git = WorkspaceGit(self._runner, spec.handle, worktree)
-                for name, paths in (await _repo_signals(config, repo, git)).items():
+                for name, paths in (await _repo_signals(config, spec, repo, git)).items():
                     found.setdefault(name, []).extend(paths)
             if await self._task_closed(config, root, spec.task_key):
                 found["task_closed"] = []

@@ -9,11 +9,11 @@ from fact.core.types import RunResult, StepResult
 from fact.sdk.slots import WAITING_FOR_SLOT
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import STANDARD, FakeActivities, workers
+from standard_harness import FakeActivities, workers
 from standard_inputs import run_input
+from standard_variants import Reviewed
 from temporal_env import terminate_if_running, time_skipping_env
 
-REVIEWED = run_input().model_copy(update={"auto_merge": False})
 COMMENT = Comment(
     id=55, kind="review_comment", author="octo", body="Rename", created_at=datetime(2026, 11, 27, tzinfo=UTC)
 )
@@ -30,9 +30,9 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
     fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT], slot_free=False)
     fakes.review_reply = [REPLY]
     env = await time_skipping_env()
-    async with workers(env.client, fakes, STANDARD, cached=False):
+    async with workers(env.client, fakes, Reviewed, cached=False):
         handle = await env.client.start_workflow(
-            STANDARD.run, REVIEWED, id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            Reviewed.run, run_input(), id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             await until_status(handle, lambda s: s.waiting == WAITING_FOR_SLOT, idle=True)
@@ -49,7 +49,7 @@ async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_gra
 
         await handle.signal(SLOT_GRANTED)  # no worker runs: the grant waits in the workflow's history
         async with workers(
-            env.client, fakes, STANDARD, cached=False
+            env.client, fakes, Reviewed, cached=False
         ):  # a new worker replays the run, its request included
             result = await handle.result()
     finally:

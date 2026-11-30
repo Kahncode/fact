@@ -15,14 +15,6 @@ interface ProjectSettings {
   defaults: { harness: string; model: string };
   runner_pool: string; // a runner pool of the factory settings, by name
   require_plan_approval: boolean;
-  auto_merge: boolean;
-  merge_method: string;
-  classify: {
-    schema_paths: string[];
-    api_paths: string[];
-    always_review_paths: string[];
-    review_spec_ambiguous: boolean;
-  };
   experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
@@ -33,14 +25,7 @@ const HARNESS_ACCOUNTS: Record<string, string> = {
 };
 
 /** The settings General shows, by their key in the file. */
-const GENERAL_KEYS = [
-  "task_source",
-  "defaults",
-  "require_plan_approval",
-  "auto_merge",
-  "merge_method",
-  "classify",
-];
+const GENERAL_KEYS = ["task_source", "defaults", "require_plan_approval"];
 
 function settingsOf(project: Project): ProjectSettings | undefined {
   return project.settings ? (project.settings as unknown as ProjectSettings) : undefined;
@@ -81,24 +66,7 @@ function tracker(source: ProjectSettings["task_source"]) {
   );
 }
 
-function ClassifyPaths({ classify }: { classify: ProjectSettings["classify"] }) {
-  return (
-    <>
-      <Field term="Schema paths">
-        <CodeList items={classify.schema_paths} />
-      </Field>
-      <Field term="API paths">
-        <CodeList items={classify.api_paths} />
-      </Field>
-      <Field term="Always review">
-        <CodeList items={classify.always_review_paths} />
-      </Field>
-      <Field term="Review an ambiguous spec">{classify.review_spec_ambiguous ? "Yes" : "No"}</Field>
-    </>
-  );
-}
-
-/** The task tracker, agents, plan approval and merging; `controls` (label sync) follow its fields. */
+/** The task tracker, agents and plan approval; `controls` (label sync) follow its fields. */
 export function GeneralSection({ project, controls }: { project: Project; controls: ReactNode }) {
   const settings = settingsOf(project);
   if (!settings) return null;
@@ -114,9 +82,6 @@ export function GeneralSection({ project, controls }: { project: Project; contro
         <Field term="Plan approval">
           {settings.require_plan_approval ? "Required" : "Not required"}
         </Field>
-        <Field term="Auto-merge">{settings.auto_merge ? "On" : "Off"}</Field>
-        <Field term="Merge method">{settings.merge_method}</Field>
-        <ClassifyPaths classify={settings.classify} />
       </Fields>
       {controls}
     </FileSection>

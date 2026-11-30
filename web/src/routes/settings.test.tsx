@@ -12,14 +12,6 @@ const SETTINGS = {
   defaults: { harness: "claude-code", model: "sonnet" },
   runner_pool: "docker",
   require_plan_approval: false,
-  auto_merge: true,
-  merge_method: "rebase",
-  classify: {
-    schema_paths: ["core/migrations/**"],
-    api_paths: [],
-    always_review_paths: [],
-    review_spec_ambiguous: true,
-  },
 };
 
 function project(paused: boolean): Schemas["ProjectDetail"] {
@@ -57,6 +49,19 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       complexities: [],
       stages: [
         { stage: "checks", harness: null, model: "opus", prompt: "fix_checks", max_fixes: 3 },
+      ],
+      change_sets: [
+        {
+          step: "ship",
+          merge_method: "rebase",
+          auto_merge: false,
+          classify: {
+            schema_paths: ["core/migrations/**"],
+            api_paths: [],
+            always_review_paths: [],
+            review_spec_ambiguous: true,
+          },
+        },
       ],
       lines: { start: 1, end: 9 },
     },
@@ -98,7 +103,7 @@ test("the header edits the project file on GitHub; each pencil shows its section
   serve({ paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="acme" />);
 
-  expect(await screen.findByLabelText("Merge method")).toHaveTextContent("rebase");
+  expect(await screen.findByLabelText("Plan approval")).toHaveTextContent("Not required");
   expect(screen.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" })).toHaveAttribute(
     "href",
     "https://github.com/acme/home/edit/trunk/.fact/project.yaml",
@@ -124,6 +129,19 @@ test("the header edits the project file on GitHub; each pencil shows its section
   );
   const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
+});
+
+test("merging and classify rules show under the workflow's change set, not the project", async () => {
+  serve({ paused: false, calls: [] });
+  renderWithQuery(<SettingsPage project="acme" />);
+
+  const step = await screen.findByRole("region", { name: "Change set ship" });
+  expect(within(screen.getByRole("article", { name: "standard" })).getByRole("region")).toBe(step);
+  expect(within(step).getByLabelText("Merge method")).toHaveTextContent("rebase");
+  expect(within(step).getByLabelText("Auto-merge")).toHaveTextContent("Off");
+  expect(within(step).getByLabelText("Schema paths")).toHaveTextContent("core/migrations/**");
+  const general = screen.getByRole("region", { name: "General" });
+  expect(within(general).queryByLabelText("Merge method")).not.toBeInTheDocument();
 });
 
 test("the runner pool shows by name with its cap and the load of every project on it", async () => {

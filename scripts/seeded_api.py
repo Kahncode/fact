@@ -59,8 +59,8 @@ LOOP_RUN = {"workflow_id": "seed-loop", "task_key": "task:seed-loop"}
 LOOP_VERSIONS = {
     "worker_version": "3f2a9c41d0be+8e1d4b7a20c9",
     "fact_version": "0.5.2",
-    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",
-    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",
+    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",  # pragma: allowlist secret (a fake tree hash)
+    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # pragma: allowlist secret (a fake commit SHA)
 }
 LOOP_MANIFEST = [
     {"id": "implement", "label": "Implement", "kind": "agent"},
@@ -88,7 +88,13 @@ task_source:
   repo: example/{PROJECT}
 workflows:
   default: standard
-merge_method: rebase
+"""
+WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
+
+
+@workflow("standard")
+class Standard(Workflow):
+    ship = ChangeSet(merge_method="rebase")
 """
 WORKFLOW_YAML = """serves:
   types: [feature, bug]
@@ -104,6 +110,7 @@ def write_home(home: Path) -> None:
     (home / ".fact" / "workflows").mkdir(parents=True)
     (home / ".fact" / "project.yaml").write_text(PROJECT_YAML, encoding="utf-8")
     (home / ".fact" / "workflows" / "standard.yaml").write_text(WORKFLOW_YAML, encoding="utf-8")
+    (home / ".fact" / "workflows" / "standard.py").write_text(WORKFLOW_PY, encoding="utf-8")
 
 
 def write_config(data_dir: Path, port: int) -> Path:

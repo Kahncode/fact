@@ -161,6 +161,60 @@
         "title": "ChangeEvent",
         "type": "object"
       },
+      "ChangeSetSettings": {
+        "description": "One `ChangeSet` step of a workflow, as its declaration sets it; None: set by code the page cannot read.",
+        "properties": {
+          "auto_merge": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": true,
+            "title": "Auto Merge"
+          },
+          "classify": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassifyRules"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": {
+              "always_review_paths": [],
+              "api_paths": [],
+              "review_spec_ambiguous": true,
+              "schema_paths": []
+            }
+          },
+          "merge_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "squash",
+            "title": "Merge Method"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "title": "ChangeSetSettings",
+        "type": "object"
+      },
       "ChangeType": {
         "enum": [
           "run",
@@ -170,6 +224,40 @@
         ],
         "title": "ChangeType",
         "type": "string"
+      },
+      "ClassifyRules": {
+        "additionalProperties": false,
+        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review.",
+        "properties": {
+          "always_review_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Always Review Paths",
+            "type": "array"
+          },
+          "api_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Paths",
+            "type": "array"
+          },
+          "review_spec_ambiguous": {
+            "default": true,
+            "title": "Review Spec Ambiguous",
+            "type": "boolean"
+          },
+          "schema_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Schema Paths",
+            "type": "array"
+          }
+        },
+        "title": "ClassifyRules",
+        "type": "object"
       },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
@@ -5300,6 +5388,14 @@
       },
       "WorkflowOut": {
         "properties": {
+          "change_sets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChangeSetSettings"
+            },
+            "title": "Change Sets",
+            "type": "array"
+          },
           "complexities": {
             "items": {
               "type": "string"

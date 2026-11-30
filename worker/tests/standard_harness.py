@@ -304,14 +304,16 @@ MAX_FIX_ATTEMPTS = _standard.MAX_FIX_ATTEMPTS
 
 @asynccontextmanager
 async def started_standard(
-    fakes: FakeActivities, workflow_id: str, run: RunInput | None = None
+    fakes: FakeActivities, workflow_id: str, run: RunInput | None = None, workflow_cls: type = STANDARD
 ) -> AsyncIterator[tuple[WorkflowEnvironment, WorkflowHandle]]:
-    """Start `Standard` on a time-skipping server; the test drives it (gates, signals) and awaits the result."""
+    """
+    Start `Standard` (or `workflow_cls`, a variant) on a time-skipping server; the test drives it and awaits the result.
+    """
     env = await time_skipping_env()
-    async with workers(env.client, fakes, STANDARD):
+    async with workers(env.client, fakes, workflow_cls):
         fakes.client = env.client
         handle = await env.client.start_workflow(
-            STANDARD.run, run or run_input(), id=workflow_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            workflow_cls.run, run or run_input(), id=workflow_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             yield env, handle
@@ -320,10 +322,10 @@ async def started_standard(
 
 
 async def run_standard(
-    fakes: FakeActivities, workflow_id: str, run: RunInput | None = None
+    fakes: FakeActivities, workflow_id: str, run: RunInput | None = None, workflow_cls: type = STANDARD
 ) -> tuple[RunResult, WorkflowHistory]:
-    """Run `Standard` to its end (on `run`, else `run_input()`); `fakes.gate_decisions` answers its gates."""
-    async with started_standard(fakes, workflow_id, run) as (_, handle):
+    """Run `Standard` (or `workflow_cls`) to its end (on `run`, else `run_input()`); `fakes.gate_decisions` answers."""
+    async with started_standard(fakes, workflow_id, run, workflow_cls) as (_, handle):
         result = await handle.result()
         history = await handle.fetch_history()
     return result, history

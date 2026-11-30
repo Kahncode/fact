@@ -102,6 +102,7 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       types: [],
       complexities: [],
       stages: [],
+      change_sets: [],
     },
   ],
 };

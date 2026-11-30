@@ -16,7 +16,7 @@ from httpx import AsyncClient
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.6"
+fact: "~0.7"
 repositories:
   - full_name: {HOME}
     role: backend
@@ -35,6 +35,21 @@ stages:
     prompt: fix_checks
     max_fixes: 3
 """
+STANDARD_PY = """from fact.sdk import Agent, ChangeSet, ClassifyRules, Workflow, workflow
+
+METHOD = "rebase"
+
+
+@workflow("standard")
+class Standard(Workflow):
+    implement = Agent("Implement")
+    ship = ChangeSet(merge_method=METHOD, auto_merge=False, classify=ClassifyRules(api_paths=["api/openapi.json"]))
+
+
+@workflow("hotfix")
+class Hotfix(Standard):  # no `hotfix.yaml`: valid, and still listed with its change set
+    pass
+"""
 
 
 @dataclass
@@ -47,7 +62,7 @@ class FakeGitHub:
             ".fact/project.yaml": PROJECT_YAML,
             ".fact/workflows/standard.yaml": STANDARD_YAML,
             ".fact/workflows/_draft.yaml": "not: [valid",
-            ".fact/workflows/standard.py": "",
+            ".fact/workflows/standard.py": STANDARD_PY,
         }
     )
     created: list[str] = field(default_factory=list)
@@ -103,8 +118,42 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                     {"stage": "*", "harness": None, "model": "opus", "prompt": None, "max_fixes": None},
                     {"stage": "checks", "harness": None, "model": None, "prompt": "fix_checks", "max_fixes": 3},
                 ],
+                "change_sets": [  # from the code's declaration
+                    {
+                        "step": "ship",
+                        "merge_method": "rebase",
+                        "auto_merge": False,
+                        "classify": {
+                            "schema_paths": [],
+                            "api_paths": ["api/openapi.json"],
+                            "always_review_paths": [],
+                            "review_spec_ambiguous": True,
+                        },
+                    }
+                ],
                 "lines": {"start": 1, "end": 8},  # the whole file, for its link on GitHub
-            }
+            },
+            {
+                "name": "hotfix",
+                "path": ".fact/workflows/standard.py",  # its code: it has no file of settings
+                "types": [],
+                "complexities": [],
+                "stages": [],
+                "change_sets": [
+                    {
+                        "step": "ship",
+                        "merge_method": "rebase",
+                        "auto_merge": False,
+                        "classify": {
+                            "schema_paths": [],
+                            "api_paths": ["api/openapi.json"],
+                            "always_review_paths": [],
+                            "review_spec_ambiguous": True,
+                        },
+                    }
+                ],
+                "lines": None,
+            },
         ],
     }
 
@@ -182,10 +231,10 @@ async def test_each_setting_written_in_project_yaml_has_its_lines(client: AsyncC
 
 
 def test_a_section_ends_before_trailing_blank_and_comment_lines() -> None:
-    text = "name: x\n\nrunner_pool:\n  max_concurrent_runs: 2\n\n# the merge\nauto_merge: true\n"
+    text = "name: x\n\nrunner_pool:\n  max_concurrent_runs: 2\n\n# the approval\nrequire_plan_approval: true\n"
 
     assert section_lines(text) == {
         "name": LineRange(start=1, end=1),
         "runner_pool": LineRange(start=3, end=4),
-        "auto_merge": LineRange(start=7, end=7),
+        "require_plan_approval": LineRange(start=7, end=7),
     }

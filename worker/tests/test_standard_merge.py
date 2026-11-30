@@ -23,8 +23,9 @@ from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.change_set_flow import MERGE_REFUSED
 from fact.sdk.review_wait import REVIEW_STAGE
-from standard_harness import FakeActivities, change_set_states, finished, run_standard
-from standard_inputs import PR, REPO, run_input
+from standard_harness import STANDARD, FakeActivities, change_set_states, finished, run_standard
+from standard_inputs import PR, REPO
+from standard_variants import Rebased, Reviewed, ReviewsAmbiguous
 from temporalio.client import WorkflowFailureError
 
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
@@ -103,10 +104,9 @@ def _prs_ready(fakes: FakeActivities) -> list[NotifyInput]:
     return [spec for name, spec in fakes.calls if name == NOTIFY and spec.kind == NotificationKind.PRS_READY]
 
 
-async def test_an_auto_merge_change_set_is_merged_with_the_project_method_and_no_one_is_asked() -> None:
+async def test_an_auto_merge_change_set_is_merged_with_the_steps_method_and_no_one_is_asked() -> None:
     fakes = FakeActivities()
-    run = run_input().model_copy(update={"merge_method": "rebase"})
-    result, _ = await run_standard(fakes, "run-auto-merge", run)
+    result, _ = await run_standard(fakes, "run-auto-merge", workflow_cls=Rebased)
 
     assert (result.outcome, result.prs) == (RunOutcome.SUCCEEDED, [PR])
     assert finished(fakes) == RunOutcome.SUCCEEDED
@@ -118,11 +118,10 @@ async def test_an_auto_merge_change_set_is_merged_with_the_project_method_and_no
 
 
 @pytest.mark.parametrize(("forced", "route"), [(True, "human_review"), (False, "auto_merge")])
-async def test_an_ambiguous_spec_forces_a_review_only_when_the_project_asks(*, forced: bool, route: str) -> None:
+async def test_an_ambiguous_spec_forces_a_review_only_when_the_step_asks(*, forced: bool, route: str) -> None:
     ambiguous = {"title": "feat(widget): add the widget", "spec_ambiguous": True}
     fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=ambiguous)])
-    run = run_input().model_copy(update={"review_spec_ambiguous": forced})
-    await run_standard(fakes, f"run-ambiguous-{forced}", run)
+    await run_standard(fakes, f"run-ambiguous-{forced}", workflow_cls=ReviewsAmbiguous if forced else STANDARD)
 
     (labelled,) = fakes.of(LABEL_CHANGE_SET)
     assert labelled.change_set.classification.route == route
@@ -145,7 +144,7 @@ async def test_a_refused_merge_falls_back_to_needs_review_and_notifies() -> None
 
 async def test_auto_merge_off_relabels_for_review_without_merging() -> None:
     fakes = FakeActivities()
-    result, _ = await run_standard(fakes, "run-auto-merge-off", run_input().model_copy(update={"auto_merge": False}))
+    result, _ = await run_standard(fakes, "run-auto-merge-off", workflow_cls=Reviewed)
 
     assert not fakes.of(MERGE_CHANGE_SET)
     assert fakes.of(LABEL_CHANGE_SET)[-1].change_set.classification.route == "human_review"
