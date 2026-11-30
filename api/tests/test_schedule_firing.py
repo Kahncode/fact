@@ -5,6 +5,7 @@ The Schedules are checked on Temporal's local dev server (the time-skipping one 
 """
 
 from collections.abc import AsyncIterator, Iterator
+from datetime import datetime
 from http import HTTPStatus
 from pathlib import Path
 
@@ -88,6 +89,22 @@ async def test_a_sync_pass_keeps_one_schedule_per_scheduled_task(
     await _sync(app, temporal)
 
     assert await _fact_schedules(temporal) == []
+
+
+async def test_the_task_list_reads_the_next_fire_from_the_temporal_schedule(
+    app: FastAPI, client: AsyncClient, checkout: Path, temporal: Client
+) -> None:
+    write(checkout, {".fact/schedules/nightly.yaml": SCHEDULE.format(cron="17 3 * * *")})
+    await _sync(app, temporal)
+    app.state.temporal = LocalTemporal(temporal)
+
+    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+
+    schedule = next(t["schedule"] for t in listed if t["key"] == KEY)
+    described = await temporal.get_schedule_handle(SCHEDULE_ID).describe()
+    assert schedule["next_fire_from"] == "temporal"
+    assert datetime.fromisoformat(schedule["next_fire"]) == min(described.info.next_action_times)
+    assert schedule["file"] == ".fact/schedules/nightly.yaml"
 
 
 async def _fire(client: AsyncClient, key: str) -> tuple[int, dict[str, object]]:

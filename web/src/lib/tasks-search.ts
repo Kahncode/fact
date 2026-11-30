@@ -5,7 +5,7 @@ import { FINISHED_WINDOWS, type FinishedWindow } from "@/lib/finished";
 // Pages, refined: Tasks): `?view=all&closed=true&state=blocked&label=fact:ready&type=bug&priority=high&text=login`.
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&window=3d`) lists the tasks
-// closed in a window: today (the default), 3 or 7 days.
+// closed in a window: today (the default), 3 or 7 days. Scheduled (`?view=scheduled`) lists the scheduled tasks.
 
 type TaskState = Schemas["TaskState"];
 type Task = Schemas["TaskOut"];
@@ -41,8 +41,8 @@ export const SORT_LABELS: Record<(typeof TASK_SORTS)[number] | "priority", strin
 };
 
 export interface TasksSearch {
-  /** `all`: All tasks; `finished`: the tasks finished in `window`; the queue when omitted. */
-  view?: "all" | "finished" | undefined;
+  /** `scheduled`: the scheduled tasks; `all`: All tasks; `finished`: the tasks finished in `window`; the queue when omitted. */
+  view?: "scheduled" | "all" | "finished" | undefined;
   /** Finished's window; today when omitted. */
   window?: FinishedWindow | undefined;
   /** All tasks shows the closed tasks instead of the open ones. */
@@ -72,7 +72,7 @@ function text(value: unknown): string | undefined {
 /** Reads the URL's search into filters, dropping what is not a valid filter, so a hand-edited URL still loads. */
 export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
   const parsed: TasksSearch = {
-    view: oneOf(["all", "finished"] as const, search.view),
+    view: oneOf(["scheduled", "all", "finished"] as const, search.view),
     window: oneOf(FINISHED_WINDOWS, search.window),
     closed: search.closed === true || search.closed === "true" ? true : undefined,
     state: oneOf(TASK_STATES, search.state),

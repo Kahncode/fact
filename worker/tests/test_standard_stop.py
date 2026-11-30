@@ -1,6 +1,7 @@
 """Stopping a `Standard` run: it ends `stopped` with a handoff note and no workspace; a restart gets the note."""
 
 import asyncio
+from dataclasses import dataclass, field
 
 from fact.core.activity_contract import (
     AGENT_STEP,
@@ -22,7 +23,7 @@ from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
 from fact.core.types import RunResult, StepResult
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.loader import sandbox_runner
-from gate_harness import POLL_S, open_gate, until_status
+from gate_harness import POLL_S, WAIT_S, open_gate, until_status
 from standard_harness import STANDARD, FakeActivities, finished, run_standard, started_standard
 from standard_inputs import PR, REPO, run_input
 from standard_question_fakes import blocked
@@ -34,12 +35,16 @@ from temporalio.worker import Replayer
 HANDOFF = "runs/run-0/handoff.md"
 
 
+@dataclass
 class ReviewWaits(FakeActivities):
     """Nobody reviews the PR: `wait_for_review` heartbeats until it is cancelled."""
+
+    waiting: asyncio.Event = field(default_factory=asyncio.Event)  # set once the wait runs, after its teardown
 
     @activity.defn(name=WAIT_FOR_REVIEW)
     async def wait_for_review(self, spec: WaitForReviewInput) -> list[ReviewEvent]:
         self._call(WAIT_FOR_REVIEW, spec)
+        self.waiting.set()
         while True:
             activity.heartbeat()
             await asyncio.sleep(POLL_S)
@@ -108,6 +113,9 @@ async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:
     fakes = ReviewWaits(merges=False)
     async with started_standard(fakes, "run-stop-review") as (_, handle):
         await _at_stage(handle, REVIEW_STAGE)
+        # the stage shows before the wait tears the workspace down: stop once the wait itself runs, as a person would
+        async with asyncio.timeout(WAIT_S):
+            await fakes.waiting.wait()
         await handle.cancel(reason="")
         result: RunResult = await handle.result()
         history = await handle.fetch_history()

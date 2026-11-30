@@ -1,6 +1,7 @@
 """An internal task (a scheduled task) over HTTP: the worker writes its labels on its row, Release removes the hold."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -64,3 +65,18 @@ async def test_labels_go_only_to_an_internal_task_with_a_row(client: AsyncClient
     assert (
         await client.post(f"/api/v1/projects/{PROJECT}/tasks/fact:other/a/release")
     ).status_code == 404  # noqa: PLR2004
+
+
+@pytest.mark.usefixtures("row")
+async def test_a_scheduled_task_carries_its_schedule_computed_from_its_cron_without_temporal(
+    client: AsyncClient,
+) -> None:
+    listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    page = (await client.get(f"/api/v1/projects/{PROJECT}/tasks/{KEY}")).json()
+
+    schedule = next(t["schedule"] for t in listed if t["key"] == KEY)
+    assert page["schedule"] == schedule
+    assert schedule["cron"] == "0 3 * * *"
+    assert schedule["next_fire_from"] == "cron"
+    assert datetime.fromisoformat(schedule["next_fire"]).astimezone(UTC).hour == 3  # noqa: PLR2004
+    assert schedule["file_url"] == "https://github.com/acme/app/blob/HEAD/.fact/schedules/a.yaml"

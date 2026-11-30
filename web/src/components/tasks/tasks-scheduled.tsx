@@ -1,0 +1,130 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
+import { tasksQuery, type Task } from "@/api/task-queries";
+import { DataTable } from "@/components/data-table";
+import { RelativeTime } from "@/components/relative-time";
+import { Empty, ErrorState, Loading } from "@/components/states";
+import { TaskCell } from "@/components/tasks/task-bits";
+import { TaskStatusCell } from "@/components/tasks/task-status";
+import { Cron, NextFire, type Schedule } from "@/components/tasks/task-schedule";
+import { apiDate } from "@/lib/format";
+import { OUTCOME_LABELS } from "@/lib/run-status";
+import type { Column } from "@/lib/table";
+import { runStatus } from "@/lib/task-status";
+
+// The Tasks tab's Scheduled view (docs/spec/11-ui-and-notifications.md, Tasks; 12-integrations.md, Scheduled tasks):
+// the project's scheduled tasks (`TaskOut.schedule`), soonest fire first, in the table style of the other views:
+// Task, Cron (UTC), Next fire (read from its Temporal Schedule, else computed from the cron), Last run (its outcome,
+// or what it does while it goes, and when) and Hold (what keeps it from running, "None" when nothing does). Schedules
+// are code: they change through PRs to `.fact/schedules/`, never here.
+
+type Scheduled = Task & { schedule: Schedule };
+
+function isScheduled(task: Task): task is Scheduled {
+  return Boolean(task.schedule);
+}
+
+function fireTime(task: Scheduled): number {
+  return task.schedule.next_fire ? apiDate(task.schedule.next_fire).getTime() : Infinity;
+}
+
+function LastRun({ project, task }: { project: string; task: Task }) {
+  const run = task.last_run;
+  if (!run) return <span className="text-muted-foreground">Never ran</span>;
+  const words =
+    run.status === "finished"
+      ? run.outcome
+        ? (OUTCOME_LABELS[run.outcome] ?? run.outcome)
+        : "Ended"
+      : runStatus(run).label;
+  return (
+    <span className="flex flex-col gap-0.5 text-sm">
+      <Link
+        to="/$project/runs/$runId"
+        params={{ project, runId: run.id }}
+        className="whitespace-nowrap hover:underline"
+      >
+        {words}
+      </Link>
+      <span className="text-xs text-muted-foreground">
+        <RelativeTime value={run.created_at} />
+      </span>
+    </span>
+  );
+}
+
+function Hold({ project, task }: { project: string; task: Task }) {
+  if (task.queue !== "held") return <span className="text-muted-foreground">None</span>;
+  return <TaskStatusCell project={project} task={task} />;
+}
+
+function columns(project: string): Column<Scheduled>[] {
+  return [
+    {
+      id: "task",
+      header: "Task",
+      cell: (task) => <TaskCell project={project} task={task} />,
+      sort: (task) => task.title.toLowerCase(),
+    },
+    {
+      id: "cron",
+      header: "Cron",
+      cell: (task) => <Cron cron={task.schedule.cron} />,
+      sort: (task) => task.schedule.cron,
+    },
+    {
+      id: "next",
+      header: "Next fire",
+      cell: (task) => <NextFire schedule={task.schedule} />,
+      sort: fireTime,
+    },
+    {
+      id: "last",
+      header: "Last run",
+      cell: (task) => <LastRun project={project} task={task} />,
+      sort: (task) => (task.last_run ? apiDate(task.last_run.created_at).getTime() : null),
+    },
+    {
+      id: "hold",
+      header: "Hold",
+      cell: (task) => <Hold project={project} task={task} />,
+      sort: (task) => (task.queue === "held" ? 0 : 1),
+    },
+  ];
+}
+
+export function ScheduledTasks({ project }: { project: string }) {
+  const tasks = useQuery(tasksQuery(project));
+  const scheduled = (tasks.data ?? [])
+    .filter(isScheduled)
+    .sort((a, b) => fireTime(a) - fireTime(b));
+  return (
+    <div className="flex flex-col gap-3">
+      {tasks.isPending && <Loading label="Loading the scheduled tasks…" />}
+      {tasks.isError && (
+        <ErrorState
+          message="Could not load the scheduled tasks."
+          onRetry={() => void tasks.refetch()}
+        />
+      )}
+      {tasks.data && scheduled.length === 0 && (
+        <Empty title="No scheduled tasks">
+          A file in <code>.fact/schedules/</code> of the project&apos;s home repository declares
+          one.
+        </Empty>
+      )}
+      {scheduled.length > 0 && (
+        <DataTable
+          label="Scheduled tasks"
+          columns={columns(project)}
+          rows={scheduled}
+          rowKey={(task) => task.key}
+          rowProps={(task) => ({ "data-task": task.key })}
+          linked
+          minWidth="min-w-[48rem]"
+        />
+      )}
+    </div>
+  );
+}
