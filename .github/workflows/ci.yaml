@@ -119,7 +119,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
-      - run: docker build --file docker/api.Dockerfile --tag fact-api:ci .
-      - run: docker build --file docker/control-worker.Dockerfile --build-arg FACT_FACTORY_SHA=${{ github.sha }} --tag fact-control-worker:ci .
+      - run: docker build --file docker/api.Dockerfile --build-arg FACT_FACTORY_SHA=${{ github.sha }} --tag fact-api:ci .
+      - run: docker build --file docker/control-worker.Dockerfile --tag fact-control-worker:ci .
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5

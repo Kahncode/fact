@@ -49,7 +49,7 @@ class Generations:
         settings: Settings,
         *,
         worker_spec: WorkerSpec,
-        api_spec: ApiSpec,
+        api_spec: ApiSpec | None,
         in_use: InUse,
         ready: Callable[[Path], bool],
         log: Callable[[str], None],
@@ -107,10 +107,14 @@ class Generations:
         return None
 
     def add(self, checkout: Path) -> list[ChildSpec]:
-        """Record a new generation of `checkout` and return its workers, after the API when it runs another pin."""
+        """
+        Record a new generation of `checkout` and return its workers, after the API when it runs another pin.
+
+        Without `api_spec` (`fact runner`, `fact control`: the API runs elsewhere and leads) only the workers.
+        """
         generation = generations.create(self.directory, checkout.name)
         specs = list(self._worker_spec(checkout, generation))
-        if checkout.name != self._api_build:
+        if self._api_spec is not None and checkout.name != self._api_build:
             self._log(f"pinned {checkout.name[:12]}: restarting the API")
             specs.insert(0, self._api_spec(checkout))
             self._api_build = checkout.name

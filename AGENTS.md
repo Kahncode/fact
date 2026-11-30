@@ -34,7 +34,7 @@ fact/
 ├── api/                   fact.api: FastAPI app
 ├── worker/                fact.worker: Temporal workers and activities
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
-├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
+├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
 ├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py); scripts/tests/ tests the .claude/hooks scripts
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
@@ -91,7 +91,8 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Answer a gate (approve, or reject with a note), see what waits on you | the Inbox (`/<project>/inbox`, or every project's from Home at `/`) |
 | Pause a project's new runs | **Pause project** in its Settings tab (`/<project>/settings`) |
 | List the versions: worker generations newest first (current marked), their workers, each version's drainage and open runs, pins no generation uses, `pinned/current`, and whether `origin/main` is ahead of it (an upgrade due; no fetch); with the API down, the pins on disk alone | `uv run fact versions` (`--ref`) |
-| Run a runner on this machine in the foreground (`fact dev` starts one itself; for another machine joining a pool) | `uv run fact runner` (`--pool`, `--slots`, `--machine-id`) |
+| Run a runner on this machine in the foreground (`fact dev` starts one itself; for another machine joining a pool): it follows the API's version (`GET /api/v1/version`, every minute; `fact.cli.api_follow`), running each version from its own pin next to the older ones with open runs until they drain; `--no-follow` runs this checkout's runner alone | `uv run fact runner` (`--pool`, `--slots`, `--machine-id`, `--no-follow`) |
+| Run the control worker in the foreground, following the API's version the same way (what the `control-worker` image runs; at start, on an empty disk too, it serves every older version with open runs again) | `uv run fact control` |
 | Turn the scheduler on/off (dev only), show it and what `start_next` would start | `uv run fact scheduler on\|off\|status` |
 | Start the next ready task of each pool now, even with the scheduler off | `uv run fact scheduler run-next` |
 | Stop the factory's processes now (workers, then API, then Temporal; works with or without `fact dev`, which exits 0; Ctrl-C on `fact dev` does the same); open runs carry on at the next `fact dev` | `uv run fact shutdown` |

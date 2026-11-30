@@ -1371,6 +1371,58 @@
         "title": "OpenGate",
         "type": "object"
       },
+      "OpenVersionOut": {
+        "description": "A factory version with open runs.",
+        "properties": {
+          "fact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
+          },
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "open_runs": {
+            "title": "Open Runs",
+            "type": "integer"
+          },
+          "pinned": {
+            "items": {
+              "$ref": "#/components/schemas/PinnedOut"
+            },
+            "title": "Pinned",
+            "type": "array"
+          },
+          "superseded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded At"
+          }
+        },
+        "required": [
+          "factory_sha",
+          "fact_version",
+          "superseded_at",
+          "open_runs",
+          "pinned"
+        ],
+        "title": "OpenVersionOut",
+        "type": "object"
+      },
       "OutputIn": {
         "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
         "properties": {
@@ -1528,6 +1580,49 @@
           "project"
         ],
         "title": "PinOut",
+        "type": "object"
+      },
+      "PinnedOut": {
+        "description": "A project version open runs are pinned to: its build id and the home SHA it was loaded at.",
+        "properties": {
+          "build_id": {
+            "title": "Build Id",
+            "type": "string"
+          },
+          "config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "build_id",
+          "home_sha",
+          "config_version"
+        ],
+        "title": "PinnedOut",
         "type": "object"
       },
       "PlannedRequest": {
@@ -5198,6 +5293,32 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VersionOut": {
+        "properties": {
+          "fact_version": {
+            "title": "Fact Version",
+            "type": "string"
+          },
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "open": {
+            "items": {
+              "$ref": "#/components/schemas/OpenVersionOut"
+            },
+            "title": "Open",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fact_version",
+          "factory_sha",
+          "open"
+        ],
+        "title": "VersionOut",
+        "type": "object"
+      },
       "VersionState": {
         "description": "A worker deployment version as Temporal reports it.",
         "enum": [
@@ -8849,6 +8970,25 @@
           }
         },
         "summary": "Report Usage"
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "description": "Return the API's fact version and factory SHA, and every version with open runs, oldest first.",
+        "operationId": "get_version_api_v1_version_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Version"
       }
     },
     "/api/v1/versions": {

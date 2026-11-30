@@ -1198,6 +1198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version
+         * @description Return the API's fact version and factory SHA, and every version with open runs, oldest first.
+         */
+        get: operations["get_version_api_v1_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/versions": {
         parameters: {
             query?: never;
@@ -1771,6 +1791,22 @@ export interface components {
             stage_id: string;
         };
         /**
+         * OpenVersionOut
+         * @description A factory version with open runs.
+         */
+        OpenVersionOut: {
+            /** Fact Version */
+            fact_version: string | null;
+            /** Factory Sha */
+            factory_sha: string;
+            /** Open Runs */
+            open_runs: number;
+            /** Pinned */
+            pinned: components["schemas"]["PinnedOut"][];
+            /** Superseded At */
+            superseded_at: string | null;
+        };
+        /**
          * OutputIn
          * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
          */
@@ -1837,6 +1873,20 @@ export interface components {
             project: string | null;
             /** Sha */
             sha: string;
+        };
+        /**
+         * PinnedOut
+         * @description A project version open runs are pinned to: its build id and the home SHA it was loaded at.
+         */
+        PinnedOut: {
+            /** Build Id */
+            build_id: string;
+            /** Config Version */
+            config_version: string | null;
+            /** Home Sha */
+            home_sha: string | null;
+            /** Project */
+            project: string;
         };
         /** PlannedRequest */
         PlannedRequest: {
@@ -3037,6 +3087,15 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Fact Version */
+            fact_version: string;
+            /** Factory Sha */
+            factory_sha: string;
+            /** Open */
+            open: components["schemas"]["OpenVersionOut"][];
         };
         /**
          * VersionState
@@ -5259,6 +5318,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_v1_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
                 };
             };
         };

@@ -1,5 +1,5 @@
 """
-The `fact` command: run the factory (`dev`, `use`, `runner`) and operate the machine it runs on.
+The `fact` command: run the factory (`dev`, `use`, `runner`, `control`) and operate the machine it runs on.
 
 Everything a person does with tasks and runs is in the UI over the API (`docs/spec/16-decisions.md`, The UI is the product);
 the CLI keeps only what works on the machine `fact dev` runs on: its processes, its data directory, its versions and the
@@ -16,6 +16,7 @@ app = typer.Typer(name="fact", no_args_is_help=True, help="fact: turn tasks into
 app.command("dev")(dev.dev)
 app.command("use")(use.use)
 app.command("runner")(runner.runner)
+app.command("control")(runner.control)
 app.command("shutdown")(shutdown.shutdown)
 app.command("cleanup")(cleanup.cleanup)
 app.command("reset")(reset.reset)
