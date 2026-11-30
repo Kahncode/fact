@@ -367,6 +367,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/project-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Activity
+         * @description Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost.
+         */
+        get: operations["list_project_activity_api_v1_project_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -1545,6 +1565,19 @@ export interface components {
              */
             day: string;
         };
+        /** DayMerged */
+        DayMerged: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Prs
+             * @default 0
+             */
+            prs: number;
+        };
         /**
          * DayMerges
          * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
@@ -2150,6 +2183,40 @@ export interface components {
             name: string;
             /** Pool */
             pool: string;
+        };
+        /** ProjectActivity */
+        ProjectActivity: {
+            /**
+             * Cost Unknown Steps
+             * @default 0
+             */
+            cost_unknown_steps: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Failed Runs
+             * @default 0
+             */
+            failed_runs: number;
+            /** Last Merged At */
+            last_merged_at?: string | null;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerged"][];
+            /**
+             * Next Up
+             * @default 0
+             */
+            next_up: number;
+            /** Project */
+            project: string;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
         };
         /** ProjectCreate */
         ProjectCreate: {
@@ -4374,6 +4441,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_activity_api_v1_project_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectActivity"][];
                 };
             };
         };

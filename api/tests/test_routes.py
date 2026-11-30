@@ -24,6 +24,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/auth/logout", "POST"): ["test_auth_supabase.test_logout_clears_the_cookie"],
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
+    ("/api/v1/project-activity", "GET"): ["test_project_activity.test_activity_counts_each_project"],
     ("/api/v1/projects", "POST"): [
         "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",
         "test_projects.test_creating_a_project_fails_clearly_and_registers_nothing",

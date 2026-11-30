@@ -21,6 +21,7 @@ from fact.api.routers import (
     onboarding,
     pool_tokens,
     presigned,
+    project_activity,
     project_settings,
     project_tasks,
     project_tracker,
@@ -116,6 +117,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, upgrades.router)
     mount(app, versions.router)
     mount(app, insights.router)
+    mount(app, project_activity.router)
     mount(app, search.router)
     mount(app, stream.router)
     mount(app, github_webhook.router)

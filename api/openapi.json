@@ -391,6 +391,25 @@
         "title": "DayCost",
         "type": "object"
       },
+      "DayMerged": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "prs": {
+            "default": 0,
+            "title": "Prs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayMerged",
+        "type": "object"
+      },
       "DayMerges": {
         "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
         "properties": {
@@ -2013,6 +2032,64 @@
           "last_used_at"
         ],
         "title": "PoolTokenOut",
+        "type": "object"
+      },
+      "ProjectActivity": {
+        "properties": {
+          "cost_unknown_steps": {
+            "default": 0,
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "failed_runs": {
+            "default": 0,
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "last_merged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Merged At"
+          },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerged"
+            },
+            "title": "Merged Days",
+            "type": "array"
+          },
+          "next_up": {
+            "default": 0,
+            "title": "Next Up",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project",
+          "merged_days"
+        ],
+        "title": "ProjectActivity",
         "type": "object"
       },
       "ProjectCreate": {
@@ -7628,6 +7705,29 @@
           }
         },
         "summary": "Put Presigned"
+      }
+    },
+    "/api/v1/project-activity": {
+      "get": {
+        "description": "Each project's runs going and tasks next up, its PRs merged on each of the last 7 UTC days, failures and cost.",
+        "operationId": "list_project_activity_api_v1_project_activity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectActivity"
+                  },
+                  "title": "Response List Project Activity Api V1 Project Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Project Activity"
       }
     },
     "/api/v1/projects": {
