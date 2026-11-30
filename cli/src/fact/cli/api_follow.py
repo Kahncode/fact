@@ -15,8 +15,9 @@ in runner mode each older generation's record also gains every pinned version th
 each check: that is what its drainage is asked about. In runner mode the follower also marks each generation started,
 which a runner waits for and no control worker on this machine would do.
 
-A failed check (the API down, git, `uv sync`) is logged and retried at the next one; while the newest generation's
-control worker is not through its start, nothing is added.
+A failed check (the API down, git, `uv sync`) is logged and retried at the next one; so is an older version start()
+cannot pin, once the API's version started: when it is served, the API's version starts again, newest. While the
+newest generation's control worker is not through its start, nothing is added.
 """
 
 import time
@@ -138,6 +139,7 @@ class ApiFollower:
         self._next = clock() + self._interval
         self._waiting: str | None = None  # the generation whose start a check waits for, reported once
         self.latest: ApiVersion | None = None
+        self._pending: dict[str, OpenVersion] = {}  # older versions with open runs start() could not serve yet
 
     @property
     def _directory(self) -> Path:
@@ -150,11 +152,11 @@ class ApiFollower:
         for older in version.open:
             if older.factory_sha == version.factory_sha or any(older.of(g) for g in found):
                 continue
-            checkout = self._prepare(older.factory_sha)
-            generation = generations.create(self._directory, checkout.name)
-            generations.write(self._directory, with_pins(generation, older.pinned))
-            generations.mark_started(self._directory, generation.id)  # an older one: none waits for it
-            self._log(f"version {checkout.name[:12]} still has open runs: serving it as generation {generation.id}")
+            try:
+                self._serve_older(older)
+            except CHECK_ERRORS as exc:  # never keeps the API's version from starting
+                self._log(f"cannot serve version {older.factory_sha[:12]} ({exc}); retrying in {self._interval:g} s")
+                self._pending[older.factory_sha] = older
         checkout = self._prepare(version.factory_sha)
         set_current(self._settings, checkout.name)
         known = {g.id for g in generations.all_generations(self._directory)}
@@ -164,6 +166,37 @@ class ApiFollower:
             generations.write(self._directory, with_pins(newest, version.pinned_to(newest), newest=True))
         self._settle()
         return specs
+
+    def _serve_older(self, older: OpenVersion) -> None:
+        """Pin and record a generation of an older version with open runs, its record holding their versions."""
+        checkout = self._prepare(older.factory_sha)
+        generation = generations.create(self._directory, checkout.name)
+        generations.write(self._directory, with_pins(generation, older.pinned))
+        generations.mark_started(self._directory, generation.id)  # an older one: none waits for it
+        self._log(f"version {checkout.name[:12]} still has open runs: serving it as generation {generation.id}")
+
+    def _retry_older(self, version: ApiVersion) -> bool:
+        """
+        Retry each older version start() could not serve, while it still has open runs; return whether one is served.
+
+        A generation recorded now is newer than the API's: the caller then starts the API's version again, newest.
+        """
+        found = generations.all_generations(self._directory)
+        still = {v.factory_sha: v for v in version.open}
+        served = False
+        for sha in list(self._pending):
+            older = still.get(sha)
+            if older is None or any(older.of(g) for g in found):
+                del self._pending[sha]  # its runs ended, or it is served already
+                continue
+            try:
+                self._serve_older(older)
+            except CHECK_ERRORS as exc:
+                self._log(f"cannot serve version {sha[:12]} ({exc}); retrying in {self._interval:g} s")
+                continue
+            del self._pending[sha]
+            served = True
+        return served
 
     def _first_read(self) -> ApiVersion:
         while True:
@@ -200,12 +233,16 @@ class ApiFollower:
 
     def _check(self, version: ApiVersion) -> Changes | None:
         newest = generations.newest(self._directory)
-        if newest is None or version.factory_sha in (UNKNOWN, newest.factory):
+        if newest is None or version.factory_sha == UNKNOWN:
+            return None
+        if version.factory_sha == newest.factory and not self._pending:
             return None
         if not generations.started(self._directory, newest.id):
             if self._waiting != newest.id:
                 self._log(f"generation {newest.id} is starting: upgrading once it is up")
                 self._waiting = newest.id
+            return None
+        if not self._retry_older(version) and version.factory_sha == newest.factory:
             return None
         self._log(f"the API runs fact {version.fact_version} ({version.factory_sha[:12]}): starting it")
         checkout = self._prepare(version.factory_sha)

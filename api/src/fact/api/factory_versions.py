@@ -17,6 +17,7 @@ from fact.core.models import Project, Run, utcnow
 from fact.core.version_models import FactoryVersion
 from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
@@ -48,15 +49,23 @@ class VersionOut(BaseModel):
 
 
 async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha: str, fact_version: str) -> None:
-    """Make `factory_sha` the current version; the one current until now stops being current now."""
-    async with sessions() as session, session.begin():
-        if await session.get(FactoryVersion, factory_sha) is not None:
-            return  # a restart of the same version (or a rollback to one it ran): its record stays as it was
-        now = utcnow()
-        await session.execute(
-            update(FactoryVersion).where(FactoryVersion.superseded_at.is_(None)).values(superseded_at=now)
-        )
-        session.add(FactoryVersion(factory_sha=factory_sha, fact_version=fact_version, current_at=now))
+    """
+    Make `factory_sha` the current version; the one current until now stops being current now.
+
+    Two instances starting on the same new SHA at once (replicas, or a deploy's old and new overlapping) both find no
+    record: the second one's insert breaks the primary key, and its transaction is rolled back, as a restart.
+    """
+    try:
+        async with sessions() as session, session.begin():
+            if await session.get(FactoryVersion, factory_sha) is not None:
+                return  # a restart of the same version (or a rollback to one it ran): its record stays as it was
+            now = utcnow()
+            await session.execute(
+                update(FactoryVersion).where(FactoryVersion.superseded_at.is_(None)).values(superseded_at=now)
+            )
+            session.add(FactoryVersion(factory_sha=factory_sha, fact_version=fact_version, current_at=now))
+    except IntegrityError:
+        return  # another instance recorded it first: its record stands
 
 
 async def version(session: AsyncSession, factory_sha: str, fact_version: str) -> VersionOut:

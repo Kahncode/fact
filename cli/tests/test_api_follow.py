@@ -11,7 +11,7 @@ from fact.cli.generations import CHECK_INTERVAL_S as DRAIN_CHECK_S
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import chain
-from fact.cli.use import current_file
+from fact.cli.use import PinError, current_file
 from fact.core import generations
 from fact.core.settings import Settings
 from follow_fakes import HOME, NEW, OLD, Clock, prepare
@@ -69,8 +69,14 @@ def temporal() -> Temporal:
     return Temporal()
 
 
-def _follower(
-    settings: Settings, api: FakeApi, temporal: Temporal, clock: Clock, *, runner: bool
+def _follower(  # noqa: PLR0913
+    settings: Settings,
+    api: FakeApi,
+    temporal: Temporal,
+    clock: Clock,
+    *,
+    runner: bool,
+    broken: set[str] | None = None,
 ) -> tuple[ApiFollower, Generations]:
     role = "runner" if runner else "control"
     workers = Generations(
@@ -83,7 +89,15 @@ def _follower(
         clock=clock,
     )
     http = httpx.Client(base_url="http://api", transport=httpx.MockTransport(api.handle))
-    prepared = lambda sha: prepare(settings, next(s for s in (OLD, NEW) if s.startswith(sha)))  # noqa: E731
+    broken = set() if broken is None else broken  # the SHAs that cannot be pinned, while they are in it
+
+    def prepared(sha: str) -> Path:
+        whole = next(s for s in (OLD, NEW) if s.startswith(sha))
+        if whole in broken:
+            msg = f"{whole} is not in upgrade.repository"
+            raise PinError(msg)
+        return prepare(settings, whole)
+
     follower = ApiFollower(
         settings, read=reader(http), prepare=prepared, workers=workers, runner=runner, log=lambda _: None, clock=clock
     )
@@ -185,3 +199,31 @@ def test_a_check_the_api_fails_is_retried_at_the_next(
     assert _run_for(settings.upgrade.poll_seconds, clock, follower) == []
     api.down = False
     assert [s.argv[0] for s in _run_for(settings.upgrade.poll_seconds, clock, follower)] == [NEW]
+
+
+def test_an_older_version_that_cannot_be_pinned_keeps_the_apis_from_starting_and_is_retried(
+    settings: Settings, api: FakeApi, temporal: Temporal, tmp_path: Path
+) -> None:
+    api.sha, api.open = NEW, {OLD: [OLD_BUILD]}
+    temporal.in_use = {("wf-acme", OLD_BUILD)}
+    clock, broken = Clock(), {OLD}
+    follower, workers = _follower(settings, api, temporal, clock, runner=False, broken=broken)
+
+    first = follower.start(RunDir(tmp_path / "run"))
+
+    (new,) = generations.all_generations(workers.directory)
+    assert new.factory == NEW
+    assert [s.argv[:2] for s in first] == [[NEW, new.id]]  # the API's version is served all the same
+    generations.write(workers.directory, generations.Generation(new.id, NEW, {"acme": HOME}, {"acme": CONFIG}))
+    generations.mark_started(workers.directory, new.id)
+    poll = chain(follower, workers)
+    assert _run_for(TWO_MINUTES, clock, poll) == []  # still failing: retried at each check, nothing else changes
+
+    broken.clear()  # the SHA can be fetched again
+    started = _run_for(TWO_MINUTES, clock, poll)
+
+    found = generations.all_generations(workers.directory)
+    assert [g.factory for g in found] == [NEW, OLD, NEW]  # the API's version newest again, so it stays current
+    old, newest = found[1], found[2]
+    assert old.versions() == [("wf-acme", OLD_BUILD)]
+    assert sorted(s.argv[:2] for s in started) == sorted([[NEW, newest.id], [OLD, old.id]])  # its runs carry on

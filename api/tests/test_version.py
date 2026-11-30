@@ -1,10 +1,15 @@
 """`GET /version`: the API's version, and every version with open runs and the project versions they are pinned to."""
 
 from http import HTTPStatus
+from typing import Any
 
+import pytest
 from fact.api.factory_versions import record_current
+from fact.core.version_models import FactoryVersion
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 OLD, NEW = "a" * 40, "b" * 40
 UNRECORDED = "c" * 12  # a version the API never ran, known only from its runs' build ids
@@ -44,3 +49,24 @@ async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_fi
         (f"{OLD[:12]}+{NEXT_CONFIG}", HOME, NEXT_CONFIG),
     ]
     assert (new["factory_sha"], new["superseded_at"]) == (NEW, None)
+
+
+async def test_two_instances_recording_the_same_new_version_at_once_both_start(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await record_current(app.state.sessions, OLD, "0.1.0")
+    await record_current(app.state.sessions, NEW, "0.2.0")  # the first instance
+    original = AsyncSession.get
+
+    async def not_yet(self: AsyncSession, entity: Any, ident: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        found = await original(self, entity, ident, **kwargs)
+        return None if entity is FactoryVersion else found  # the second looked before the first one committed
+
+    monkeypatch.setattr(AsyncSession, "get", not_yet)
+    await record_current(app.state.sessions, NEW, "0.2.0")  # its insert breaks the key: no error
+    monkeypatch.undo()
+
+    async with app.state.sessions() as session:
+        rows = {v.factory_sha: v.superseded_at for v in (await session.scalars(select(FactoryVersion))).all()}
+    assert rows[OLD] is not None
+    assert rows[NEW] is None  # still current: the second's supersede was rolled back with its insert
