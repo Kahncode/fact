@@ -4,14 +4,14 @@
 A pool is a runner pool of the factory settings (`Settings.pools`), shared by every project naming it
 (`fact.api.pools`); its `max_concurrent_runs` counts the active runs of all of them. `start_next`:
 
-1. starts nothing while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
-   (`POST /scheduler/run-next`);
-2. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
+1. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
    re-read and start;
-3. grants nothing while the pool is at its cap (the runs holding a slot, `fact.api.slots`); else grants a slot to the
+2. grants nothing while the pool is at its cap (the runs holding a slot, `fact.api.slots`); else grants a slot to the
    pool's oldest run asking for one (the `slot_granted` signal), whatever pauses it or the usage gate, as runs already
-   going always go before new work;
+   going always go before new work, even while the scheduler is off;
+3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
+   (`POST /scheduler/run-next`);
 4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue), or when
    no candidate is ready (`fact.api.candidates`: the project with the fewest active runs in the pool first, then each
    project's own order);
@@ -110,17 +110,13 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     defined = state.settings.pool(pool)
     if defined is None:
         return NextStart(pool=pool, reason=f"no runner pool {pool} in the factory settings")
-    if not ignore_switch and state.settings.is_dev_environment():
-        async with state.sessions() as session:
-            if not await is_on(session):
-                return NextStart(pool=pool, reason=OFF)
     lease = pool_lease(state.sessions, pool)
     if not await lease.acquire():
         return NextStart(pool=pool, reason=BUSY)
     try:
-        result = await _next(state, defined, lease)
+        result = await _next(state, defined, lease, ignore_switch=ignore_switch)
         while not await lease.release():  # a call came meanwhile: do its work too
-            more = await _next(state, defined, lease)
+            more = await _next(state, defined, lease, ignore_switch=ignore_switch)
             result = result.model_copy(
                 update={
                     "started": [*result.started, *more.started],
@@ -134,7 +130,7 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     return result
 
 
-async def _next(state: State, pool: RunnerPoolSettings, lease: Lease) -> NextStart:
+async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_switch: bool) -> NextStart:
     settings: Settings = state.settings
     async with state.sessions() as session:
         found_members = await members(settings, session)
@@ -146,15 +142,25 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease) -> NextSta
     skipped: list[Skipped] = []
     if requests and (granted := await _grant_first(state, pool.name, requests, lease, skipped)) is not None:
         return granted
-    if on and all(m.paused for m in on):
-        return NextStart(pool=pool.name, skipped=skipped, reason=PAUSED)
+    if reason := await _no_new_task(state, on, ignore_switch=ignore_switch):
+        return NextStart(pool=pool.name, skipped=skipped, reason=reason)
     async with state.sessions() as session:
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:
-        return NextStart(pool=pool.name, reason="nothing ready")
+        return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
     if reason := await _usage_full(state.scheduler.gate):
-        return NextStart(pool=pool.name, reason=f"usage full: {reason}")
-    return await _first_valid(state, pool.name, {m.project: m for m in on}, found, lease)
+        return NextStart(pool=pool.name, skipped=skipped, reason=f"usage full: {reason}")
+    started = await _first_valid(state, pool.name, {m.project: m for m in on}, found, lease)
+    return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
+
+
+async def _no_new_task(state: State, on: list[Member], *, ignore_switch: bool) -> str:
+    """Why the pool starts no new task, whatever runs already going got: the switch off (dev only), or all paused."""
+    if not ignore_switch and state.settings.is_dev_environment():
+        async with state.sessions() as session:
+            if not await is_on(session):
+                return OFF
+    return PAUSED if on and all(m.paused for m in on) else ""
 
 
 async def _grant_first(

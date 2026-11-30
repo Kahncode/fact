@@ -230,6 +230,27 @@ async def test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one
     assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 1 reached"
 
 
+@pytest.mark.parametrize("cap", [2])
+async def test_off_still_grants_a_slot_to_a_run_asking_for_one_but_starts_no_new_task(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    waiting = (await start_next(app.state, POOL)).started[0]
+    assert (await client.post("/api/v1/scheduler/off")).json()["on"] is False
+    await _slot(client, waiting.run_id, ask=False)  # it waits for review: off, nothing takes its slot
+    assert temporal.started == IN_ORDER[:1]
+
+    await _slot(client, waiting.run_id, ask=True)  # changes requested: it asks for a slot again
+
+    async with app.state.sessions() as session:
+        run = await session.get(Run, waiting.run_id)
+        assert run is not None
+        assert (run.holds_slot, run.wants_slot_at) == (True, None)  # granted though the scheduler is off
+    assert temporal.signals == [(waiting.workflow_id, "slot_granted")]
+    result = await start_next(app.state, POOL)
+    assert (result.reason, result.started) == (OFF, [])  # a free slot left, but no new task while off
+    assert temporal.started == IN_ORDER[:1]
+
+
 @pytest.mark.usefixtures("temporal")
 async def test_the_sync_pass_frees_the_slot_of_a_run_that_ended_holding_it(app: FastAPI) -> None:
     run = (await start_next(app.state, POOL)).started[0]

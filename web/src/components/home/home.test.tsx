@@ -90,6 +90,18 @@ function seed() {
     ),
     http.get("/api/v1/scheduler/preview", ({ response }) =>
       response(200).json({
+        requests: [
+          {
+            request: {
+              project: "acme",
+              task_key: "task:acme-2",
+              run_id: "a",
+              asked_at: "2026-11-29T11:00:00Z",
+            },
+            hold: "cap",
+            detail: "",
+          },
+        ],
         tasks: [planned("shop", "task:shop-1", null), planned("acme", "task:acme-3", "paused")],
       }),
     ),
@@ -125,7 +137,7 @@ test("a project's Home shows its banners, inbox, numbers, running runs and what 
     within(next)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["task:acme-3highProject paused"]);
+  ).toEqual(["task:acme-2run asks for a slotRunner pool full", "task:acme-3highProject paused"]);
 });
 
 test("Home across projects adds up every project and shows the usage limit once", async () => {
@@ -148,7 +160,11 @@ test("Home across projects adds up every project and shows the usage limit once"
     within(next)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["task:shop-1shophighStarts next", "task:acme-3acmehighProject paused"]);
+  ).toEqual([
+    "task:acme-2acmerun asks for a slotRunner pool full", // served before any new task
+    "task:shop-1shophighStarts next",
+    "task:acme-3acmehighProject paused",
+  ]);
   const inbox = await screen.findByRole("list", { name: "Waiting on you" });
   expect(within(inbox).getByRole("link")).toHaveAttribute("href", "/?item=4");
 });
