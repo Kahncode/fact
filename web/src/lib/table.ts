@@ -7,6 +7,8 @@ export type SortValue = string | number | null | undefined;
 export interface Column<T> {
   id: string;
   header: string;
+  /** What the column means, in a tooltip on its header: explained once there, not in every row. */
+  hint?: string;
   cell: (row: T) => ReactNode;
   /** The value the column sorts by; a column without one does not sort. */
   sort?: (row: T) => SortValue;

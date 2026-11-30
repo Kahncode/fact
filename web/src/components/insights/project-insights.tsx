@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { DayCharts } from "@/components/insights/day-charts";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
+import { TokensSection } from "@/components/insights/tokens";
 import { TrendCharts } from "@/components/insights/trend-charts";
 import { formatUsd } from "@/lib/format";
 import { formatCost, formatShare } from "@/lib/insights";
@@ -8,7 +9,8 @@ import { formatCost, formatShare } from "@/lib/insights";
 type ProjectInsights = Schemas["ProjectInsights"];
 
 // The project overview (docs/spec/11-ui-and-notifications.md, Insights): the headline numbers across the row, then PRs
-// merged per day and runs per day by outcome, then cost per day and human actions per day. Per-stage numbers are a workflow's (`WorkflowInsightsView`).
+// merged per day and runs per day by outcome, then cost per day and human actions per day, then the tokens per harness
+// and model. Per-stage numbers are a workflow's (`WorkflowInsightsView`).
 
 function tiles(insights: Schemas["Insights"]): Tile[] {
   const unknown = insights.cost_unknown_steps;
@@ -52,6 +54,7 @@ export function ProjectInsightsView({ insights }: { insights: ProjectInsights })
       <InsightTiles insights={insights} />
       <DayCharts days={insights.days} merged={insights.merged_days} />
       <TrendCharts insights={insights} />
+      <TokensSection insights={insights} />
     </div>
   );
 }
