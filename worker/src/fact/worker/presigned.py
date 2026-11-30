@@ -35,13 +35,15 @@ def storage_request(
     """
     Build a request to a presigned URL, sent with `http.send` (its transport and timeout) but none of its headers.
 
-    An upload sends the first `size` bytes of `path` with a `Content-Length`, as S3 refuses a chunked body.
+    An upload sends the first `size` bytes of `path` with a `Content-Length`, as S3 refuses a chunked body. With `size`
+    0 it sends an empty body without opening `path`, which may not exist yet (a live transcript before its session).
     """
     timeout = {"timeout": http.timeout.as_dict()}
     if path is None:
         return httpx.Request(method, url, extensions=timeout)
     headers = {"Content-Length": str(size)}
-    return httpx.Request(method, url, headers=headers, content=file_chunks(path, size), extensions=timeout)
+    content = file_chunks(path, size) if size > 0 else b""
+    return httpx.Request(method, url, headers=headers, content=content, extensions=timeout)
 
 
 async def presign(http: httpx.AsyncClient, api_base: str, key: str, method: Literal["GET", "PUT"]) -> str:
