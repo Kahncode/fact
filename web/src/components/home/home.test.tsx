@@ -158,6 +158,7 @@ test("the user home: what needs you opens in your inbox, what runs, and what fin
   expect(screen.queryByRole("link", { name: /^Recently finished/ })).toBeNull();
 
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("9");
+  expect(screen.queryByRole("heading", { name: "Cost per day" })).toBeNull();
   expect(screen.getByRole("navigation", { name: "Projects" })).toHaveTextContent(
     "acme1 need youshop0 need you",
   );
@@ -193,6 +194,9 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
     "Held 2:1 needs a person1 waits on a dependency",
   );
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
+  // a project's week adds its cost and human actions per day, which the user home leaves to each project
+  expect(screen.getByRole("heading", { name: "Cost per day" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Human actions per day" })).toBeInTheDocument();
 
   // each heading opens the page that lists it all
   expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/acme/inbox");
@@ -200,5 +204,9 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
   expect(await screen.findByRole("link", { name: /^Recently finished/ })).toHaveAttribute(
     "href",
     "/acme/tasks?view=finished",
+  );
+  expect(screen.getByRole("link", { name: /^Last 7 days/ })).toHaveAttribute(
+    "href",
+    "/acme/insights?range=7d",
   );
 });

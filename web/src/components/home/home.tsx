@@ -10,38 +10,51 @@ import { NeedsYou } from "@/components/home/needs-you";
 import { ProjectsStrip } from "@/components/home/projects-strip";
 import { Queue } from "@/components/home/queue";
 import { Running } from "@/components/home/running";
+import { HomeSection } from "@/components/home/section";
 import { InsightTiles } from "@/components/insights/project-insights";
 import { DayCharts } from "@/components/insights/day-charts";
+import { TrendCharts } from "@/components/insights/trend-charts";
 import { ErrorState, Loading } from "@/components/states";
 
 // Home (docs/spec/11-ui-and-notifications.md, Home), two pages. The user home at `/` is about you across projects: the
 // paused projects' banners, the projects with what needs you in each, then Needs you beside Running, each one list
 // with project chips, then every project's numbers of the last 7 days, then Recently finished. A project's home is about that
-// project: Needs you beside its Queue (running, next up, held), its week, then Finished. Each list shows its first few
+// project: Needs you beside its Queue (running, next up, held), its week (with cost and human actions per day), then Finished. Each list shows its first few
 // rows, its heading opening the page that has them all.
 
-function Week({ insights }: { insights: UseQueryResult<Schemas["Insights"]> }) {
+/**
+ * The week's numbers and per-day charts. A project's week (`project`) heads with a link to its Insights tab over the
+ * same 7 days and adds cost and human actions per day; across projects there is no Insights page to open.
+ */
+function Week({
+  insights,
+  project,
+}: {
+  insights: UseQueryResult<Schemas["Insights"]>;
+  project?: string;
+}) {
   if (insights.isPending) return <Loading label="Loading the numbers…" />;
   if (insights.isError) {
     return (
       <ErrorState message="Could not load the numbers." onRetry={() => void insights.refetch()} />
     );
   }
+  const link = project
+    ? ({ to: "/$project/insights", params: { project }, search: { range: "7d" } } as const)
+    : undefined;
   return (
     <div className="flex flex-col gap-6 xl:col-span-2">
-      <section aria-labelledby="home-week" className="flex flex-col gap-3">
-        <h2 id="home-week" className="text-lg font-semibold">
-          Last 7 days
-        </h2>
+      <HomeSection id="home-week" title="Last 7 days" count={null} link={link}>
         <InsightTiles insights={insights.data} />
-      </section>
+      </HomeSection>
       <DayCharts days={insights.data.days} merged={insights.data.merged_days} />
+      {project && <TrendCharts insights={insights.data} />}
     </div>
   );
 }
 
 function ProjectWeek({ project }: { project: string }) {
-  return <Week insights={useQuery(projectInsightsQuery(project, "7d"))} />;
+  return <Week insights={useQuery(projectInsightsQuery(project, "7d"))} project={project} />;
 }
 
 function AllWeek() {
