@@ -142,7 +142,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
     """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.6"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.7"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}

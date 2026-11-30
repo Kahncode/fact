@@ -1211,10 +1211,57 @@ export interface components {
             type: components["schemas"]["ChangeType"];
         };
         /**
+         * ChangeSetSettings
+         * @description One `ChangeSet` step of a workflow, as its declaration sets it; None: set by code the page cannot read.
+         */
+        ChangeSetSettings: {
+            /**
+             * Auto Merge
+             * @default true
+             */
+            auto_merge: boolean | null;
+            /**
+             * @default {
+             *       "always_review_paths": [],
+             *       "api_paths": [],
+             *       "review_spec_ambiguous": true,
+             *       "schema_paths": []
+             *     }
+             */
+            classify: components["schemas"]["ClassifyRules"] | null;
+            /**
+             * Merge Method
+             * @default squash
+             */
+            merge_method: string | null;
+            /** Step */
+            step: string;
+        };
+        /**
          * ChangeType
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project";
+        /**
+         * ClassifyRules
+         * @description A `ChangeSet`'s classify rules.
+         *
+         *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
+         *     ambiguous spec forces a review.
+         */
+        ClassifyRules: {
+            /** Always Review Paths */
+            always_review_paths?: string[];
+            /** Api Paths */
+            api_paths?: string[];
+            /**
+             * Review Spec Ambiguous
+             * @default true
+             */
+            review_spec_ambiguous: boolean;
+            /** Schema Paths */
+            schema_paths?: string[];
+        };
         /**
          * CurrentStage
          * @description Where an active run is: the stage of its latest step not finished, else of its latest step.
@@ -2897,6 +2944,11 @@ export interface components {
         };
         /** WorkflowOut */
         WorkflowOut: {
+            /**
+             * Change Sets
+             * @default []
+             */
+            change_sets: components["schemas"]["ChangeSetSettings"][];
             /** Complexities */
             complexities: string[];
             lines?: components["schemas"]["LineRange"] | null;

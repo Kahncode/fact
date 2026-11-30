@@ -3,12 +3,15 @@ Read a project's `.fact/project.yaml` and workflow files from its home repositor
 
 `POST /api/v1/projects` registers a project only once this works: the App can reach the home, and the file exists and
 parses. `GET /api/v1/projects/{name}` reads the project-wide settings the same way when the project has no local
-checkout, and `GET /api/v1/projects/{name}/workflows` its `.fact/workflows/*.yaml`.
+checkout, and `GET /api/v1/projects/{name}/workflows` its `.fact/workflows/*.yaml` and the `ChangeSet` steps its
+`.fact/workflows/*.py` declare (`fact.api.workflow_steps`).
 """
 
 import asyncio
+from pathlib import Path
 
 import httpx
+from fact.api.workflow_steps import SOURCE_SUFFIX
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
 from fact.core.project_config import (
@@ -92,8 +95,8 @@ async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp |
         raise HomeError(str(exc)) from exc
 
 
-async def _read_workflow_files(app: GitHubApp, home: str) -> dict[str, str]:
-    """Return the text of each workflow file on the home's default branch, by workflow name."""
+async def _read_workflow_files(app: GitHubApp, home: str, suffix: str = WORKFLOW_SUFFIX) -> dict[str, str]:
+    """Return the text of each workflow file (`*<suffix>`) on the home's default branch, by its name less `suffix`."""
     folder = f"{FACT_DIR}/{WORKFLOWS_DIR}"
     token = await app.installation_token(home)
     async with app.api_client(token.token) as client:
@@ -104,12 +107,12 @@ async def _read_workflow_files(app: GitHubApp, home: str) -> dict[str, str]:
         names = sorted(
             item["name"]
             for item in listing
-            if item["type"] == "file" and item["name"].endswith(WORKFLOW_SUFFIX) and not item["name"].startswith("_")
+            if item["type"] == "file" and item["name"].endswith(suffix) and not item["name"].startswith("_")
         )
         texts = {}
         for name in names:
             response = await client.get(f"/repos/{home}/contents/{folder}/{name}", headers={"Accept": RAW})
-            texts[name.removesuffix(WORKFLOW_SUFFIX)] = response.text
+            texts[name.removesuffix(suffix)] = response.text
     return texts
 
 
@@ -138,6 +141,31 @@ async def project_workflows(settings: Settings, ref: ProjectRef) -> dict[str, Wo
         return load_workflow_configs(path)
     except ConfigError as exc:
         raise HomeError(str(exc)) from exc
+
+
+def _local_sources(home_path: Path) -> dict[str, str]:
+    folder = home_path / FACT_DIR / WORKFLOWS_DIR
+    files = sorted(p for p in folder.glob(f"*{SOURCE_SUFFIX}") if not p.name.startswith("_"))
+    return {p.name.removesuffix(SOURCE_SUFFIX): p.read_text("utf-8") for p in files}
+
+
+async def project_workflow_sources(settings: Settings, ref: ProjectRef) -> dict[str, str]:
+    """
+    Read each workflow's code (`.fact/workflows/*.py`) by file name, as `project_workflows` reads the files beside it.
+
+    `HomeError` says why they cannot be read.
+    """
+    path = project_path(ref)
+    if path is not None:
+        return await asyncio.to_thread(_local_sources, path)
+    try:
+        return await _read_workflow_files(github_app.shared_app(settings), ref.home, SOURCE_SUFFIX)
+    except GitHubAppConfigError as exc:
+        msg = f"the GitHub App is not configured: {exc}"
+        raise HomeError(msg) from exc
+    except (GitHubError, httpx.HTTPError) as exc:
+        msg = f"cannot read the workflow code of {ref.home}: {exc}"
+        raise HomeError(msg) from exc
 
 
 async def config_texts(settings: Settings, ref: ProjectRef) -> tuple[str, dict[str, str]]:

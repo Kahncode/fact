@@ -3,6 +3,8 @@ A project's Settings page beyond its project-wide settings: its workflow files, 
 
 `GET /projects/{name}/workflows` reads each `.fact/workflows/<name>.yaml` (from the local checkout, else GitHub), as
 `GET /projects/{name}` reads `.fact/project.yaml`: a file that cannot be read is said in `error`, not as an HTTP error.
+Each workflow also carries its `ChangeSet` steps' merge and classify settings, read from its code's declarations
+(`fact.api.workflow_steps`); code that cannot be read leaves them out.
 `POST /projects/{name}/github/check` mints an installation token for each of the project's repositories and says
 what the App reached (never the token); `POST /projects/{name}/labels/sync` creates fact's labels on its task
 repository and fixes the colour and description of existing ones, never deleting a label.
@@ -15,9 +17,10 @@ import httpx
 from fact.api.auth import USER
 from fact.api.config_lines import config_lines
 from fact.api.deps import get_session
-from fact.api.project_home import HomeError, project_settings, project_workflows
+from fact.api.project_home import HomeError, project_settings, project_workflow_sources, project_workflows
 from fact.api.projects import ref_of
 from fact.api.schemas import LineRange
+from fact.api.workflow_steps import ChangeSetSettings, workflow_change_sets
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
@@ -47,6 +50,8 @@ class WorkflowOut(BaseModel):
     types: list[str]  # the task types it serves; empty: any
     complexities: list[str]  # the complexities it serves; empty: any
     stages: list[WorkflowStageOut]  # as the file orders them
+    # its `ChangeSet` steps as its code declares them: how each merges and classifies
+    change_sets: list[ChangeSetSettings] = []
     lines: LineRange | None = None  # the whole file's lines, for a link to it on GitHub; None when unreadable
 
 
@@ -108,7 +113,14 @@ async def get_project_workflows(name: str, request: Request, session: Session) -
     except HomeError as exc:
         return ProjectWorkflows(error=str(exc))
     _, lines = await config_lines(request.app.state.settings, ref_of(project))
-    workflows = [_workflow_out(n, c).model_copy(update={"lines": lines.get(n)}) for n, c in configs.items()]
+    try:
+        steps = workflow_change_sets(await project_workflow_sources(request.app.state.settings, ref_of(project)))
+    except HomeError:
+        steps = {}  # the files beside it read: show them without the code's settings
+    workflows = [
+        _workflow_out(n, c).model_copy(update={"lines": lines.get(n), "change_sets": steps.get(n, [])})
+        for n, c in configs.items()
+    ]
     return ProjectWorkflows(workflows=workflows)
 
 
