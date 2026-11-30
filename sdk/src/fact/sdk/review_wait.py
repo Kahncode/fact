@@ -42,7 +42,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import ChangeSetState, NotificationKind, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
-    from fact.core.types import PRRef, RunResult, limit_text
+    from fact.core.types import PRRef, RunResult, cut_text
     from fact.sdk.component import Component
     from fact.sdk.converse import Conversation, comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES
@@ -228,7 +228,7 @@ class ReviewWaitSteps(Component):
 
     async def _end_review(self, gate: OpenGate, step_id: str | None, decision: GateDecision, note: str) -> None:
         outcome = StepOutcome.PASSED if decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
-        answer = GateAnswer(gate_id=gate.gate_id, decision=decision, note=note[:NOTE_MAX_CHARS])
+        answer = GateAnswer(gate_id=gate.gate_id, decision=decision, note=cut_text(note, NOTE_MAX_CHARS))
         human = self.run.human
         human.note_outcome(gate.stage_id, gate.attempt, outcome)
         answered = human.answered_input(gate, answer, step_id, outcome)
@@ -247,4 +247,4 @@ def rework_context(event: ReviewEvent, conversation: Conversation) -> str:
         f"### What to change\n\n{instructions or 'See the review comments below.'}",
         f"### Review comments\n\n{comments_text(conversation.comments)}",
     ]
-    return limit_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)

@@ -40,15 +40,9 @@ function Block({ label, text, capped }: { label: string; text: string; capped: b
         text={text}
         label={`Copy ${label.toLowerCase()}`}
         className="rounded-md bg-paper-sunken"
+        scroll={capped ? "max-h-[60vh]" : undefined}
       >
-        <pre
-          className={cn(
-            "p-2 font-mono text-xs break-words whitespace-pre-wrap",
-            capped && "max-h-[60vh] overflow-auto",
-          )}
-        >
-          {text}
-        </pre>
+        <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>
       </CopyBox>
     </div>
   );

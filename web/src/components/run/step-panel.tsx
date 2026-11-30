@@ -94,10 +94,9 @@ function Outputs({ step }: { step: Step }) {
         text={JSON.stringify(step.outputs, null, 2)}
         label="Copy outputs"
         className="rounded-md bg-paper-sunken"
+        scroll="max-h-96"
       >
-        <pre className="max-h-96 overflow-auto p-2 text-xs">
-          {JSON.stringify(step.outputs, null, 2)}
-        </pre>
+        <pre className="overflow-x-auto p-2 text-xs">{JSON.stringify(step.outputs, null, 2)}</pre>
       </CopyBox>
     </section>
   );
@@ -132,6 +131,27 @@ function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) 
   );
 }
 
+/** What fact had to cut before the step got it (`inputs.warnings`, from the worker): never hidden in the inputs. */
+function Warnings({ step }: { step: Step }) {
+  const warnings = step.inputs?.warnings;
+  if (!Array.isArray(warnings) || warnings.length === 0) return null;
+  return (
+    <section
+      aria-label="Warnings"
+      className="shrink-0 rounded-md border border-status-waiting/50 bg-status-waiting/15 px-3 py-2 text-sm"
+    >
+      <h3 className="font-semibold">Input cut before the step got it</h3>
+      <ul className="list-disc pl-5">
+        {warnings.map((warning) => (
+          <li key={String(warning)} className="break-words">
+            {String(warning)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Attempt({
   run,
   step,
@@ -147,6 +167,7 @@ function Attempt({
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", !output && "overflow-y-auto")}>
       {step.kind === "gate" && <GateStep run={run} step={step} project={project} />}
+      <Warnings step={step} />
       <Details step={step} now={now} open={!output} />
       {output && <StepOutput key={step.id} step={step} />}
     </div>

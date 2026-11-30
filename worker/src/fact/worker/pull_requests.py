@@ -8,8 +8,10 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.github import GitHubNotFoundError
+from temporalio.exceptions import ApplicationError
 
-BODY_MAX_CHARS = 65_000  # GitHub rejects PR bodies over 65,536 characters
+BODY_MAX_CHARS = 65_536  # GitHub rejects a longer PR body; fact fails the step rather than cut it
+PR_BODY_TOO_LONG = "PR_BODY_TOO_LONG"
 MERGE_STATE_TRIES = 5
 OUT_OF_DATE_STATES = frozenset({"dirty", "behind"})  # refusals a merge of the base branch fixes
 
@@ -47,8 +49,12 @@ async def find_open_pr(client: httpx.AsyncClient, full_name: str, branch: str, b
     return pulls[0] if pulls else None
 
 
-def _limit(body: str) -> str:
-    return body if len(body) <= BODY_MAX_CHARS else body[: BODY_MAX_CHARS - 20] + "\n\n…(truncated)\n"
+def _checked(body: str) -> str:
+    """Return `body`, or fail for good when GitHub would refuse it as too long: a PR body is never cut."""
+    if len(body) > BODY_MAX_CHARS:
+        msg = f"the PR body is {len(body)} characters, over GitHub's limit of {BODY_MAX_CHARS}"
+        raise ApplicationError(msg, type=PR_BODY_TOO_LONG, non_retryable=True)
+    return body
 
 
 async def open_or_update_pr(
@@ -60,7 +66,7 @@ async def open_or_update_pr(
     body: str,
 ) -> PullRequest:
     """Reuse the branch's open PR and replace its body, or open a new one against the default branch."""
-    body = _limit(body)
+    body = _checked(body)
     existing = await find_open_pr(client, repo.full_name, branch, repo.default_branch)
     if existing is not None:
         number = existing["number"]
@@ -72,7 +78,8 @@ async def open_or_update_pr(
 
 
 async def update_pr_body(client: httpx.AsyncClient, full_name: str, number: int, body: str) -> None:
-    await client.patch(f"/repos/{full_name}/pulls/{number}", json={"body": _limit(body)})
+    body = _checked(body)
+    await client.patch(f"/repos/{full_name}/pulls/{number}", json={"body": body})
 
 
 async def swap_label(client: httpx.AsyncClient, full_name: str, number: int, add: str, remove: str) -> None:

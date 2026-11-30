@@ -21,7 +21,7 @@ import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.github import ETagCache, GitHubApp, GitHubError
-from fact.core.types import SUMMARY_MAX_BYTES, PRRef, limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, PRRef, cut_text, limit_text
 from fact.worker.ci_checks import CICheck, job_log, list_checks
 from fact.worker.poll_cache import PollCache
 from fact.worker.pull_requests import merge_state
@@ -40,8 +40,9 @@ def _non_retryable(message: str) -> ApplicationError:
     return ApplicationError(message, non_retryable=True)
 
 
-def _tail(text: str) -> str:
-    return text.encode("utf-8")[-TAIL_BYTES:].decode("utf-8", errors="ignore")
+def _tail(text: str, *, kept: bool) -> str:
+    """Return the log's end for the fix session, with a notice when cut (`kept`: the whole log is an artifact)."""
+    return cut_text(text, TAIL_BYTES, tail=True, whole="in the step's files" if kept else "")
 
 
 def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
@@ -209,5 +210,5 @@ class CIActivities:
                 path = step.log_path.parent / f"job-{check.job_id}.log"
                 path.write_text(text, encoding="utf-8", newline="\n")
                 failure["log_ref"] = await step.attach(path.name, path)
-        failure["log_tail"] = _tail(text)
+        failure["log_tail"] = _tail(text, kept="log_ref" in failure)
         return failure

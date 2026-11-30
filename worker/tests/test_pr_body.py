@@ -4,7 +4,7 @@ import pytest
 from fact.core.activity_contract import DescribeChangeSetInput
 from fact.core.classification import ChangedPath, Classification, ClassifySignal, SecurityFinding
 from fact.core.enums import StepOutcome
-from fact.core.types import RepoCheckout, Task, WorkspaceHandle
+from fact.core.types import CUT_MARKER, RepoCheckout, Task, WorkspaceHandle, cut_text
 from fact.worker.pr_body import (
     FOOTER_MARKER,
     CheckResult,
@@ -14,6 +14,9 @@ from fact.worker.pr_body import (
     full_body,
     render_description,
 )
+from fact.worker.pull_requests import BODY_MAX_CHARS, PR_BODY_TOO_LONG, update_pr_body
+from fact.worker.step_inputs import cut_warnings
+from temporalio.exceptions import ApplicationError
 
 REPO = RepoCheckout(full_name="acme/widget", default_branch="main", branch="fact/m1-11")
 HANDLE = WorkspaceHandle(run_id="r1", root="/ws/r1", task_queue="q", repos={"acme/widget": "/ws/r1/widget"})
@@ -143,3 +146,16 @@ def test_auto_merge_review_section() -> None:
     assert "## Review\n\n**Auto-merge** (`fact:auto-merge`)" in body
     assert "fact:needs-review" not in body
     assert "### Signals\n\nNone." in body
+
+
+async def test_a_pr_body_over_githubs_limit_fails_rather_than_being_cut() -> None:
+    with pytest.raises(ApplicationError) as failed:
+        await update_pr_body(None, "acme/widget", 1, "x" * (BODY_MAX_CHARS + 1))  # type: ignore[arg-type]
+    assert (failed.value.type, failed.value.non_retryable) == (PR_BODY_TOO_LONG, True)
+
+
+def test_an_agent_input_fact_cut_is_a_warning_naming_it() -> None:
+    cut = cut_text("x" * 100, 80)
+    warnings = cut_warnings({"task_body": "whole", "context": cut})
+    assert len(warnings) == 1
+    assert warnings[0].startswith(f"`context` was cut before the agent got it: {CUT_MARKER}: its end is cut")

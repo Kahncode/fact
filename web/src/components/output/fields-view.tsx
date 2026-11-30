@@ -37,10 +37,8 @@ export function FieldsSwitch({
 export function JsonBlock({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
   const json = JSON.stringify(value, null, 2);
   return (
-    <CopyBox text={json} label={label} className="rounded-md bg-paper-sunken">
-      <pre className="max-h-[60vh] overflow-auto p-2 font-mono text-xs break-words whitespace-pre-wrap">
-        {json}
-      </pre>
+    <CopyBox text={json} label={label} className="rounded-md bg-paper-sunken" scroll="max-h-[60vh]">
+      <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">{json}</pre>
     </CopyBox>
   );
 }

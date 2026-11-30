@@ -11,7 +11,7 @@ from collections.abc import Sequence
 
 from fact.core.classification import Classification, ClassifySignal, Door, Risk, SecurityFinding, SignalName
 from fact.core.enums import StepOutcome
-from fact.core.types import StepResult, limit_text
+from fact.core.types import StepResult, cut_text
 from fact.sdk.failures import CONTEXT_MAX_BYTES
 from fact.sdk.review import Review, review_context
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -108,4 +108,4 @@ def classify_context(
     parts.append("## Assumptions\n\n" + ("\n".join(lines) or "None."))
     found = "\n".join(f"- `{s.name}`: {signal_reason(s)}" for s in signals)
     parts.append(f"## Signals from the rules\n\n{found or 'None.'}")
-    return limit_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
