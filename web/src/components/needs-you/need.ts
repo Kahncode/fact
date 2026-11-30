@@ -1,0 +1,49 @@
+import type { Schemas } from "@/api/client";
+import { gateOf, type Notification } from "@/components/inbox/model";
+
+// What a task or run needs from a person (`TaskNeeds`: its newest open inbox item asking for something), the one input
+// of the Needs you card wherever it shows.
+
+export type Need = Schemas["TaskNeeds"];
+
+/** An inbox item as a need. */
+export function needOf(item: Notification): Need {
+  return {
+    notification_id: item.id,
+    run_id: item.run_id ?? null,
+    kind: item.kind,
+    title: item.title,
+    body: item.body,
+    task_key: item.task_key ?? null,
+    link: item.link ?? null,
+    gate_id: gateOf(item) ?? null,
+  };
+}
+
+/** A task held with no inbox item saying so (the label added before fact noticed): Done is its action. */
+export function heldNeed(taskKey: string): Need {
+  return {
+    notification_id: 0,
+    run_id: null,
+    kind: "task_held",
+    title: "",
+    body: "",
+    task_key: taskKey,
+    link: null,
+    gate_id: null,
+  };
+}
+
+const ASK_AT_GATE = "Approve or reject it in the inbox.";
+
+/** A gate's question: its body without the fixed line on how to answer, which the card's buttons are. */
+export function questionOf(need: Need): string {
+  return need.body.replace(ASK_AT_GATE, "").trim();
+}
+
+/** Whether `step` waits on what the run needs: its own gate, or a wait no one answers in fact (a review). */
+export function waitsOnNeed(run: Schemas["RunDetail"], step: Schemas["StepOut"]): boolean {
+  const { needs } = run;
+  if (!needs || step.kind !== "gate" || step.status !== "waiting") return false;
+  return needs.kind === "gate_waiting" ? needs.gate_id === step.outputs?.gate_id : true;
+}

@@ -1,0 +1,91 @@
+import { useId, useState } from "react";
+
+import { useAnswerGate } from "@/api/run-actions";
+import { NeedsYouCard } from "@/components/needs-you/card";
+import { Button } from "@/components/ui/button";
+
+// A gate's card: its question, a reply, then Approve or Reject. The inbox drives it (its `a`/`x` shortcuts and its own
+// answer); everywhere else it answers the gate itself.
+
+export type Decision = "approve" | "reject";
+
+export interface GateControls {
+  note: string;
+  onNote: (note: string) => void;
+  onDecide: (decision: Decision) => void;
+  answering: boolean;
+  error?: string | undefined;
+  /** Show the inbox's keys on the buttons. */
+  shortcuts?: boolean;
+}
+
+export function GateCard({ question, controls }: { question: string; controls: GateControls }) {
+  const { note, onNote, onDecide, answering, error, shortcuts = false } = controls;
+  const form = useId();
+  const body = (
+    <form
+      id={form}
+      className="flex flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onDecide("approve");
+      }}
+    >
+      {question && <p className="reading wrap-anywhere whitespace-pre-wrap">{question}</p>}
+      <label className="flex flex-col gap-1 font-medium">
+        Reply
+        <textarea
+          value={note}
+          onChange={(event) => {
+            onNote(event.target.value);
+          }}
+          rows={3}
+          placeholder="For the run, such as why you reject"
+          className="rounded-md border bg-paper px-3 py-2 text-sm font-normal focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        />
+      </label>
+    </form>
+  );
+  return (
+    <NeedsYouCard reason="the agent asks a question." body={body} error={error}>
+      <Button type="submit" form={form} size="sm" disabled={answering}>
+        Approve {shortcuts && <kbd className="text-xs opacity-70">a</kbd>}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={answering}
+        onClick={() => {
+          onDecide("reject");
+        }}
+      >
+        Reject {shortcuts && <kbd className="text-xs opacity-70">x</kbd>}
+      </Button>
+    </NeedsYouCard>
+  );
+}
+
+/** A gate answered from where it shows: the run's page, its step's panel, its task's page. */
+export function OwnGate({
+  runId,
+  gateId,
+  question,
+}: {
+  runId: string;
+  gateId: string;
+  question: string;
+}) {
+  const answer = useAnswerGate(runId);
+  const [note, setNote] = useState("");
+  const controls: GateControls = {
+    note,
+    onNote: setNote,
+    onDecide: (decision) => {
+      answer.mutate({ gateId, decision, note: note.trim() });
+    },
+    answering: answer.isPending || answer.isSuccess,
+    error: answer.error?.message,
+  };
+  return <GateCard question={question} controls={controls} />;
+}

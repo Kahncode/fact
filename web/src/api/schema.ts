@@ -2356,6 +2356,7 @@ export interface components {
             machine_seconds: number;
             /** Manifest */
             manifest?: components["schemas"]["ManifestStage"][] | null;
+            needs?: components["schemas"]["TaskNeeds"] | null;
             /** Outcome */
             outcome: string | null;
             /** Outputs */
@@ -3047,17 +3048,26 @@ export interface components {
         };
         /**
          * TaskNeeds
-         * @description What a task held for a person needs: the newest unresolved notification of it or its runs asking for someone.
+         * @description What a task or run needs from a person: its newest open inbox item asking for something.
+         *
+         *     Every kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's
+         *     page, the step's panel and in the inbox.
          */
         TaskNeeds: {
             /** Body */
             body: string;
+            /** Gate Id */
+            gate_id?: string | null;
             /** Kind */
             kind: string;
+            /** Link */
+            link?: string | null;
             /** Notification Id */
             notification_id: number;
             /** Run Id */
             run_id: string | null;
+            /** Task Key */
+            task_key?: string | null;
             /** Title */
             title: string;
         };

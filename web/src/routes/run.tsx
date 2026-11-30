@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
+import { RunNeedsYou } from "@/components/needs-you/run-needs";
 import { ClassificationSection } from "@/components/run/classification";
 import { QueuedInstructions, RunActions } from "@/components/run/run-actions";
 import { RunGraph } from "@/components/run/run-graph";
@@ -116,6 +117,7 @@ function RunBody({
       main={
         <>
           <RunHeader run={run} live={live.data} project={project} now={now} />
+          <RunNeedsYou run={run} project={project} />
           <RunActions run={run} />
           <QueuedInstructions instructions={live.data?.instructions ?? []} />
           <MainColumn run={run} project={project} now={now} selected={selected} onSelect={toggle} />
@@ -123,7 +125,16 @@ function RunBody({
       }
       open={selected !== undefined}
       panel={
-        shown && <StepPanel run={run} step={shown} now={now} onSelect={select} onClose={close} />
+        shown && (
+          <StepPanel
+            run={run}
+            step={shown}
+            now={now}
+            project={project}
+            onSelect={select}
+            onClose={close}
+          />
+        )
       }
     />
   );

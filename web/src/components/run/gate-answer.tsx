@@ -1,13 +1,13 @@
-import { useState } from "react";
-
 import type { Schemas } from "@/api/client";
-import { useAnswerGate } from "@/api/run-actions";
-import { Button } from "@/components/ui/button";
+import { waitsOnNeed } from "@/components/needs-you/need";
+import { RunNeedsYou } from "@/components/needs-you/run-needs";
 
+type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// A gate step in the side panel: the question it asks and, while it is open, approve or reject with a note. The
-// gate step's outputs carry its id and details (`record_gate_opened`), so the panel needs no live status query.
+// A gate step in the side panel: while it waits on what the run needs, the run's Needs you card, as everywhere else;
+// otherwise what it asked and how it was answered. The gate step's outputs carry its id, details and decision
+// (`record_gate_opened`, `record_gate_answered`).
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -18,72 +18,25 @@ function details(step: Step): Record<string, unknown> {
   return found && typeof found === "object" ? (found as Record<string, unknown>) : {};
 }
 
-function GateForm({ runId, gateId }: { runId: string; gateId: string }) {
-  const answer = useAnswerGate(runId);
-  const [note, setNote] = useState("");
-  const send = (decision: "approve" | "reject") => {
-    answer.mutate({ gateId, decision, note: note.trim() });
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm">
-        Note (optional, such as why you reject)
-        <textarea
-          value={note}
-          onChange={(event) => {
-            setNote(event.target.value);
-          }}
-          rows={2}
-          className="w-full rounded-md border bg-card px-3 py-2 text-sm"
-        />
-      </label>
-      {answer.isError && (
-        <p role="alert" className="text-sm text-status-failed">
-          Could not answer: {answer.error.message}
-        </p>
-      )}
-      {answer.isSuccess && (
-        <p role="status" className="text-sm">
-          Answered.
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          disabled={answer.isPending}
-          onClick={() => {
-            send("approve");
-          }}
-        >
-          Approve
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={answer.isPending}
-          onClick={() => {
-            send("reject");
-          }}
-        >
-          Reject
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-export function GateAnswer({ runId, step }: { runId: string; step: Step }) {
+export function GateStep({
+  run,
+  step,
+  project,
+}: {
+  run: Run;
+  step: Step;
+  project: string | undefined;
+}) {
+  if (waitsOnNeed(run, step)) return <RunNeedsYou run={run} project={project} />;
   const gate = details(step);
-  const question = text(gate.question) || text(gate.summary) || text(step.outputs?.kind);
-  const gateId = text(step.outputs?.gate_id);
+  const asked = text(gate.question) || text(gate.summary);
   const decision = text(step.outputs?.decision);
+  if (!asked && !decision) return null;
   return (
-    <section aria-label="Gate" className="flex flex-col gap-2">
-      <h3 className="text-base font-semibold">Gate</h3>
-      {question && <p className="reading text-sm whitespace-pre-wrap">{question}</p>}
-      {step.status === "waiting" && gateId && <GateForm runId={runId} gateId={gateId} />}
+    <section aria-label="Gate" className="flex flex-col gap-1 text-sm">
+      {asked && <p className="reading whitespace-pre-wrap">{asked}</p>}
       {decision && (
-        <p className="text-sm">
+        <p>
           Answered <strong>{decision}</strong>
           {text(step.outputs?.note) && `: ${text(step.outputs?.note)}`}
         </p>

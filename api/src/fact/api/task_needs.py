@@ -1,32 +1,52 @@
 """
-What a task needs from a person, as far as fact knows, for the task's page.
+What a task or a run needs from a person, as far as fact knows, for the task's page and the run's page.
 
-The newest unresolved notification of the task (its own, such as the hold of a task fact did not hold, or one of its
-runs') that asks for one: a gate waiting with its question, a hold, a failed run.
+The newest open notification of the task (its own, such as the hold of a task fact did not hold, or one of its runs')
+or of the run that asks for something: every kind but the informational ones (`INFORMATIONAL_KINDS`). Both pages
+render it with the inbox's Needs you card.
 """
 
-from fact.api.task_schemas import TaskNeeds
-from fact.core.enums import NotificationKind
+from fact.api.run_schemas import TaskNeeds
+from fact.core.enums import INFORMATIONAL_KINDS, NotificationKind
 from fact.core.models import Notification
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-ASKING = (NotificationKind.GATE_WAITING, NotificationKind.TASK_HELD, NotificationKind.RUN_FAILED)
+GATE_KEY = ":gate:"  # a `gate_waiting`'s dedupe key: `<run id>:gate:<gate id>`
 
 
-async def task_needs(session: AsyncSession, task_key: str, run_ids: list[str]) -> TaskNeeds | None:
-    """Return the newest unresolved asking notification of the task or these runs of it; None when none is open."""
+def _needs(found: Notification) -> TaskNeeds:
+    _, gate, gate_id = found.dedupe_key.partition(GATE_KEY)
+    return TaskNeeds(
+        notification_id=found.id,
+        run_id=found.run_id,
+        kind=found.kind,
+        title=found.title,
+        body=found.body,
+        task_key=found.task_key,
+        link=found.link,
+        gate_id=(gate_id or None) if gate and found.kind == NotificationKind.GATE_WAITING else None,
+    )
+
+
+async def _newest(session: AsyncSession, about: ColumnElement[bool]) -> TaskNeeds | None:
     query = (
         select(Notification)
-        .where(
-            or_(func.lower(Notification.task_key) == task_key.lower(), Notification.run_id.in_(run_ids)),
-            Notification.resolved_at.is_(None),
-            Notification.kind.in_([str(kind) for kind in ASKING]),
-        )
+        .where(about, Notification.resolved_at.is_(None), Notification.kind.not_in(list(INFORMATIONAL_KINDS)))
         .order_by(Notification.created_at.desc(), Notification.id.desc())
         .limit(1)
     )
     found = await session.scalar(query)
-    if found is None:
-        return None
-    return TaskNeeds(notification_id=found.id, run_id=found.run_id, kind=found.kind, title=found.title, body=found.body)
+    return None if found is None else _needs(found)
+
+
+async def task_needs(session: AsyncSession, task_key: str, run_ids: list[str]) -> TaskNeeds | None:
+    """Return what the task or these runs of it need from a person; None when nothing asks."""
+    return await _newest(
+        session, or_(func.lower(Notification.task_key) == task_key.lower(), Notification.run_id.in_(run_ids))
+    )
+
+
+async def run_needs(session: AsyncSession, run_id: str) -> TaskNeeds | None:
+    """Return what the run needs from a person; None when nothing asks."""
+    return await _newest(session, Notification.run_id == run_id)

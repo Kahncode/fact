@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from fact.api.run_schemas import RunOut, RunPR
+from fact.api.run_schemas import RunOut, RunPR, TaskNeeds
 from fact.api.task_queue import MirroredView, TaskQueue
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
@@ -97,16 +97,6 @@ class TaskOut(BaseModel):
                 "task_hold_detail": place.task_hold_detail,
             }
         )
-
-
-class TaskNeeds(BaseModel):
-    """What a task held for a person needs: the newest unresolved notification of it or its runs asking for someone."""
-
-    notification_id: int  # the inbox item it is: where a gate's question is answered
-    run_id: str | None
-    kind: str  # `gate_waiting`, `task_held` or `run_failed`
-    title: str
-    body: str
 
 
 class TaskDetail(TaskOut):
