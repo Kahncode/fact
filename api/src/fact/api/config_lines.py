@@ -3,20 +3,13 @@ Where each setting is written in a project's config files, for the Settings page
 
 `section_lines(text)` finds each top-level key of a YAML file (`runner_pool:`, `repositories:`) and the lines its
 block spans, up to the next top-level key, trailing blank and comment lines left out. A setting left at its default is
-not in the file, so it has no lines. `config_lines` reads the files as the page's settings were read
-(`fact.api.project_home.config_texts`) and is best effort: a file it cannot read has no lines.
+not in the file, so it has no lines. Both work on the text the page's settings were parsed from, so nothing is read
+twice.
 """
 
 import re
 
-import httpx
-from fact.api.project_home import HomeError, config_texts
 from fact.api.schemas import LineRange
-from fact.core.github import GitHubAppConfigError, GitHubError
-from fact.core.logging import get_logger
-from fact.core.settings import ProjectRef, Settings
-
-log = get_logger(__name__)
 
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:")
 
@@ -42,13 +35,3 @@ def section_lines(text: str) -> dict[str, LineRange]:
 
 def whole_file(text: str) -> LineRange:
     return LineRange(start=1, end=max(len(text.splitlines()), 1))
-
-
-async def config_lines(settings: Settings, ref: ProjectRef) -> tuple[dict[str, LineRange], dict[str, LineRange]]:
-    """Return the sections of `.fact/project.yaml` and each workflow file's lines; empty where unreadable."""
-    try:
-        project, workflows = await config_texts(settings, ref)
-    except (HomeError, GitHubAppConfigError, GitHubError, httpx.HTTPError, OSError) as exc:
-        log.warning("config_lines_unreadable", project=ref.name, error=str(exc))
-        return {}, {}
-    return section_lines(project), {name: whole_file(text) for name, text in workflows.items()}
