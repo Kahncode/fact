@@ -96,6 +96,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     machine_ = machine(settings, client, options, generation)
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         account = Account(settings.claude, usage_reader(settings))
+        for slots in machine_.slots.values():
+            slots.paused = account.pauser()  # inside its reserve the runner polls for no new run
         advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, account)
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())

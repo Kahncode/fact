@@ -10,6 +10,10 @@ run's slot (`Slots.claim`) before it prepares anything, and the slot is freed wh
 it, about a minute, when no task comes for that version) cannot starve another. A claim that finds no slot (only after
 a restart that forgot a reservation) fails retryably (`SLOTS_FULL`) and Temporal hands the task on.
 
+While the runner's harness account is inside its usage reserve (`paused`, from `fact.worker.capacity.Account`) no slot
+is free: the runner sends no poll, and a poll already out when the pause began finds its claim refused (`SLOTS_FULL`),
+so the task goes to another runner, or back to this one after the reset.
+
 The workspaces held are on disk (`<data_dir>/run/slots/<generation>-<pool>.json`, run id to workflow id), so a
 restarted runner still counts the runs it holds; the reservations are only polls in flight, which a restart ends. A
 run that ended without a teardown (failed, or left for a person) keeps its files but not its slot: while every slot
@@ -49,15 +53,18 @@ class SlotsFullError(RuntimeError):
 class Slots:
     """The workspaces this runner holds on one pool, at most `size`, recorded at `path`."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - what a runner's slots on one pool are made of
         self,
         pool: str,
         size: int,
         path: Path,
         client: Client | None = None,
+        *,
         clock: Callable[[], float] = time.monotonic,
+        paused: Callable[[], bool] = lambda: False,
     ) -> None:
         self.pool, self.size, self._path, self._client, self._clock = pool, size, path, client, clock
+        self.paused = paused  # whether the runner's account is inside its usage reserve: it takes no new run
         self._next_reconcile = 0.0
         self.held: dict[str, str] = self._read()  # run id -> workflow id
         # polls out: a permit Temporal forgets (rare, at a worker's shutdown) is garbage collected and gone from it
@@ -96,7 +103,9 @@ class Slots:
         return max(self.size - len(self.held), 0)
 
     def free(self) -> int:
-        """Return the slots neither held by a workspace nor reserved by a poll."""
+        """Return the slots neither held by a workspace nor reserved by a poll; none while the runner is paused."""
+        if self.paused():
+            return 0
         return max(self.size - len(self.held) - len(self._reserved), 0)
 
     async def reserve(self) -> SlotPermit:
@@ -129,10 +138,13 @@ class Slots:
         """
         Hold a slot for `run_id`, the one its poll reserved; return whether it is new (False: the run holds one).
 
-        Raise `SlotsFullError` when every slot is held already.
+        Raise `SlotsFullError` when every slot is held already, or the runner is paused.
         """
         if run_id in self.held:
             return False
+        if self.paused():
+            msg = f"runner's harness account is inside its usage reserve: it takes no new run of pool {self.pool}"
+            raise SlotsFullError(msg)
         if len(self.held) >= self.size:
             msg = f"runner holds {self.size} workspaces of pool {self.pool} already"
             raise SlotsFullError(msg)

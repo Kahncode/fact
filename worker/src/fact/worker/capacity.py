@@ -9,9 +9,9 @@ until when its reserve pauses it (`fact.core.usage_reserve.paused_until`).
 
 `Advertiser` reports them (`PUT /usage/claude`, keyed by account) and every `HEARTBEAT_S` advertises the runner's
 capacity (`PUT /runner/heartbeat`): its machine id, and for each pool it serves its slots and the free ones (those no
-workspace holds), none while the account is paused, with `paused_until`. Once the reset has passed it advertises its
-free slots again, and the API, seeing the pool's capacity come back, starts the next task. Unreadable usage is logged
-and the last windows seen stand. Nothing here is a run's state: a restarted runner reads the windows again.
+workspace holds), none while the account is paused, with `paused_until`; meanwhile its slots poll for no run either
+(`Account.pauser`). Once the reset has passed it advertises its free slots again, and the API, seeing the pool's
+capacity come back, starts the next task. Unreadable usage is logged and the last windows seen stand. Nothing here is a run's state: a restarted runner reads the windows again.
 """
 
 import asyncio
@@ -72,6 +72,10 @@ class Account:
 
     def paused_until(self, now: datetime) -> datetime | None:
         return paused_until(self.usage, self._claude, now)
+
+    def pauser(self, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> Callable[[], bool]:
+        """Return whether the runner is paused now: what its `Slots` ask before polling (`fact.worker.slots`)."""
+        return lambda: self.paused_until(clock()) is not None
 
 
 class Advertiser:

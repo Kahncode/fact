@@ -4,16 +4,18 @@ A runner's capacity: its account's usage reserve pauses it until the reset, and 
 The API is an `httpx.MockTransport` recording each PUT; the clock is a fake the test moves.
 """
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
+import pytest
 from fact.core.claude_usage import ClaudeUsage, UsageUnavailableError, UsageWindow
 from fact.core.settings import ClaudeSettings
 from fact.core.usage_reserve import RESET_MARGIN
 from fact.worker.capacity import Account, Advertiser
-from fact.worker.slots import Slots
+from fact.worker.slots import POLL_S, Slots, SlotsFullError
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 RESET = NOW + timedelta(hours=1)
@@ -75,3 +77,21 @@ async def test_an_agent_steps_windows_pause_it_when_usage_cannot_be_read(tmp_pat
 
     assert sent[-1][1]["pools"][0]["free"] == 0
     assert sent[-1][1]["paused_until"] is not None
+
+
+async def test_inside_its_reserve_a_runner_polls_for_no_run_until_the_reset(tmp_path: Path) -> None:
+    clock = Clock()
+    account = Account(ClaudeSettings(), read=None)
+    account.observe(_five_hour(0.95))
+    slots = Slots("local", 2, tmp_path / "slots.json", paused=account.pauser(clock))
+
+    assert slots.try_reserve() is None
+    with pytest.raises(TimeoutError):  # the pool queue's worker waits in the gate: no poll is sent
+        async with asyncio.timeout(3 * POLL_S):
+            await slots.reserve()
+    with pytest.raises(SlotsFullError):  # a poll already out when the pause began takes no run either
+        slots.claim("run-1", "wf-1")
+
+    clock.now = RESET + RESET_MARGIN
+    assert slots.try_reserve() is not None
+    slots.claim("run-1", "wf-1")
