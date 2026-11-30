@@ -34,7 +34,7 @@ One call:
 
 It grants or starts at most one and returns a `NextStart` (what it started or the run it `granted`, what it skipped and why, or why nothing). `start_ready(state, pool)` calls it until it does neither; `start_all(state)` does so for every pool. Callers:
 
-- a run ending: `PATCH /runs/{id}` to `finished`, and a forced stop (`POST /runs/{id}/stop` with `force`; `run_ended`, after the response). It first holds an issue whose runs reached `concurrency.max_failed_runs` failures in a row (`fact.api.failure_cap.hold_failure_capped`: `fact:needs-human`, a comment, one `task_held` notification, the label written through to the mirror);
+- a run ending: `PATCH /runs/{id}` to `finished`, a forced stop (`POST /runs/{id}/stop` with `force`; `run_ended`, after the response), and the task sync recording a run whose workflow already closed (`fact.api.sync.closed_runs`). It first holds an issue whose runs reached `concurrency.max_failed_runs` failures in a row (`fact.api.failure_cap.hold_failure_capped`: `fact:needs-human`, a comment, one `task_held` notification, the label written through to the mirror);
 - a run giving its slot back or asking for one (`POST /runs/{id}/slot`, after the response, `start_project_pool`);
 - a hydrate that changed what the scheduler reads of a task (`POST /tasks/{key}/hydrate`, after the response): a merged run frees its dependents at once;
 - a runner's heartbeat (`PUT /runner/heartbeat`, every 30 s: its machine id, per pool its slots and free ones, `paused_until`; table `runner_heartbeats`) that brought its pool's capacity back (no free slot advertised by a connected runner before, some now), `start_ready` for each such pool after the response;
