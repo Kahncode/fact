@@ -84,19 +84,6 @@ export function TaskCell({ project, task }: { project: string; task: Task }) {
   );
 }
 
-/** What an optimistically queued task waits on, each a task link. */
-export function After({ project, keys }: { project: string; keys: readonly string[] }) {
-  if (keys.length === 0) return null;
-  return (
-    <span className="flex flex-wrap items-center gap-x-1 text-xs">
-      after
-      {keys.map((key) => (
-        <TaskLink key={key} project={project} taskKey={key} short />
-      ))}
-    </span>
-  );
-}
-
 /** Labels that repeat what the columns say (fact's own, and the type, priority and complexity labels). */
 const FIELD_LABEL = /^(fact|type|priority|complexity):/i;
 

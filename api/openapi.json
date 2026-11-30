@@ -3793,6 +3793,17 @@
         "title": "RunUpdate",
         "type": "object"
       },
+      "RunWait": {
+        "description": "What a run going on waits for.",
+        "enum": [
+          "gate",
+          "review",
+          "ci",
+          "usage_limit"
+        ],
+        "title": "RunWait",
+        "type": "string"
+      },
       "RunnerHeartbeatIn": {
         "properties": {
           "machine_id": {
@@ -4518,6 +4529,18 @@
             "title": "Id",
             "type": "string"
           },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -4689,6 +4712,7 @@
           "peak_context_tokens",
           "log_ref",
           "transcript_ref",
+          "inputs",
           "outputs"
         ],
         "title": "StepOut",
@@ -4770,6 +4794,18 @@
               }
             ],
             "title": "Ended At"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
           },
           "log_ref": {
             "anyOf": [
@@ -4973,6 +5009,29 @@
             "title": "Body",
             "type": "string"
           },
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
           "complexity": {
             "title": "Complexity",
             "type": "string"
@@ -4994,6 +5053,22 @@
               }
             ],
             "title": "Effective Priority"
+          },
+          "failed_runs": {
+            "default": 0,
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "gated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gated By"
           },
           "hold": {
             "anyOf": [
@@ -5034,6 +5109,17 @@
                 "type": "null"
               }
             ]
+          },
+          "max_failed_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Failed Runs"
           },
           "needs": {
             "anyOf": [
@@ -5141,6 +5227,13 @@
               }
             ],
             "title": "Url"
+          },
+          "waiting_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting On",
+            "type": "array"
           }
         },
         "required": [
@@ -5239,7 +5332,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers).",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
         "properties": {
           "blocked_by": {
             "items": {
@@ -5247,6 +5340,29 @@
             },
             "title": "Blocked By",
             "type": "array"
+          },
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
           },
           "complexity": {
             "title": "Complexity",
@@ -5269,6 +5385,22 @@
               }
             ],
             "title": "Effective Priority"
+          },
+          "failed_runs": {
+            "default": 0,
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "gated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gated By"
           },
           "hold": {
             "anyOf": [
@@ -5309,6 +5441,17 @@
                 "type": "null"
               }
             ]
+          },
+          "max_failed_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Failed Runs"
           },
           "parent": {
             "anyOf": [
@@ -5399,6 +5542,13 @@
               }
             ],
             "title": "Url"
+          },
+          "waiting_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting On",
+            "type": "array"
           }
         },
         "required": [
@@ -5459,9 +5609,41 @@
             "title": "Prs",
             "type": "array"
           },
+          "resume_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume At"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunWait"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7726,6 +7908,25 @@
               ],
               "description": "Case-insensitive, in the key or the title",
               "title": "Text"
+            }
+          },
+          {
+            "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
+            "in": "query",
+            "name": "closed_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
+              "title": "Closed Since"
             }
           }
         ],

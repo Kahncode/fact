@@ -10,7 +10,7 @@ A project is a set of repos, and a run works on all of them at once in one works
 | Repository | One GitHub repo inside a project | URL, role (backend, mobile, web, infra), default branch, setup, test and build commands, merge order |
 | Workflow type | A Python workflow class, one or more per project | name, stage manifest, worker version (factory git SHA) |
 | Run | One Temporal workflow execution for one work item | workflow id `run-<ISSUE-KEY>-<n>`, project, issue, status, who started it (`started_by`: `person` or `scheduler`), stage manifest of the version that ran it, totals for time, cost and human touches |
-| Step | One activity or gate inside a run, per attempt | kind (agent, shell, github, gate, notify), name (tells apart steps of one stage: the check or prompt), attempt, start, end, duration, wait time, tokens, cost, log and transcript refs, outputs |
+| Step | One activity or gate inside a run, per attempt | kind (agent, shell, github, gate, notify), name (tells apart steps of one stage: the check or prompt), attempt, start, end, duration, wait time, tokens, cost, log and transcript refs, inputs (what it received), outputs |
 | Workspace | The per-run folder | one git clone per repo, all on branch `fact/<ISSUE-KEY>` |
 | Change set | The PRs a run produces | one PR per touched repo, cross-linked, with a merge order |
 | Runner pool | A named place runs execute: machines you enroll (`docker`), GitHub runners, Daytona. Configuration, not a process: an organization resource (factory settings until organizations), which projects, and later workflows, choose by name; in M5 a project uses one pool, later several | name (unique in its organization), kind, `max_concurrent_runs`, sandbox limits (memory, cpus, pids) |

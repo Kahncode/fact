@@ -43,8 +43,16 @@ const DONE = task({
   id: "3",
   title: "Done task",
   state: "closed",
+  close_reason: "completed",
   queue: null,
   position: null,
+  last_run: {
+    id: "r3",
+    status: "finished",
+    outcome: "succeeded",
+    created_at: "2026-11-29T09:00:00Z",
+    prs: [{ ...PR, number: 13, state: "merged", label: null }],
+  },
 });
 
 function Page({ initial = {} }: { initial?: TasksSearch }) {
@@ -84,14 +92,16 @@ test("All tasks lists open or closed tasks in the Queue's table, with their run 
     within(table)
       .getAllByRole("columnheader")
       .map((th) => th.textContent),
-  ).toEqual(["Task", "State", "Type", "Complexity", "Priority", "Runs", "Last run"]);
+  ).toEqual(["Task", "Status", "Priority", "Type", "Runs"]);
   const row = within(table).getByText("Ready task").closest("tr") as HTMLElement;
-  expect(row).toHaveTextContent("2 · $1.75+");
+  expect(row).toHaveTextContent("2 runs1m 30s$1.75+?"); // machine time, and an unknown cost
+  expect(row).toHaveTextContent("feature · standard");
   expect(within(row).getByRole("list", { name: "Labels" })).toHaveTextContent(/^ui$/); // fact's own hidden
 
   fireEvent.click(screen.getByRole("button", { name: "1 Closed" }));
   expect(await screen.findByRole("table", { name: "Closed tasks" })).toBeInTheDocument();
   expect(keys()).toEqual([DONE.key]);
+  expect(screen.getByText("Done task").closest("tr")).toHaveTextContent("Done#13"); // its merged PR
 });
 
 test("the search and filters narrow fact's copy, and offer the same search in the task tracker", async () => {
@@ -117,7 +127,7 @@ test("a click anywhere in a row opens fact's page of the task", async () => {
   const { router } = renderWithRouter(<Page />);
 
   const row = (await screen.findByText("A bug")).closest("tr") as HTMLElement;
-  fireEvent.click(within(row).getByText("bug"));
+  fireEvent.click(within(row).getByText("Planned"));
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);

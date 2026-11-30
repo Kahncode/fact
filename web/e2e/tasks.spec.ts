@@ -30,7 +30,11 @@ test("a seeded task's page shows the issue and starts a run of it", async ({ pag
   await page.goto("/demo/tasks");
   const next = page.getByRole("table", { name: "Next up" });
 
-  await next.getByRole("row").filter({ hasText: "Show the tasks page" }).getByText("ready").click();
+  await next
+    .getByRole("row")
+    .filter({ hasText: "Show the tasks page" })
+    .getByText("feature · standard")
+    .click();
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Show the tasks page");
   const description = page.getByRole("region", { name: "Description" });

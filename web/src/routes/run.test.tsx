@@ -35,6 +35,7 @@ function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
     peak_context_tokens: null,
     log_ref: null,
     transcript_ref: null,
+    inputs: null,
     outputs: null,
     ...fields,
   };

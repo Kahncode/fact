@@ -13,7 +13,7 @@ into the mirror (best effort), as every write-back does. Keys go in the path wit
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.deps import get_session
@@ -23,9 +23,11 @@ from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_rows import prs_of
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
+from fact.api.task_run_waits import run_waits
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.holds import NEEDS_HUMAN
@@ -37,7 +39,6 @@ from fact.core.tasks import TaskSource, TaskState, TaskView, is_issue, parse_key
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,7 +84,7 @@ async def _running(session: AsyncSession, project: str) -> set[str]:
 
 
 async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
-    """Return the newest run of each of the project's tasks, with its change set's PRs, by lower-cased task key."""
+    """Return the newest run of each of the project's tasks, its PRs and where it is, by lower-cased task key."""
     newest = (
         select(Run.task_key, func.max(Run.created_at).label("at"))
         .join(Project, Project.id == Run.project_id)
@@ -100,8 +101,11 @@ async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
     )
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
+    waits = await run_waits(session, found)
     return {
-        r.task_key.lower(): TaskRun.model_validate(r).model_copy(update={"prs": prs_of(outputs.get(r.id, []), None)})
+        r.task_key.lower(): TaskRun.model_validate(r).model_copy(
+            update={"prs": prs_of(outputs.get(r.id, []), None)} | dict(waits.get(r.id, {}))
+        )
         for r in found
     }
 
@@ -154,30 +158,6 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
     return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
 
 
-_SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
-
-
-class TaskFilter(BaseModel):
-    """The Tasks page's filters; each one given narrows the list."""
-
-    scope: Literal["open", "closed", "all"] = Field(
-        "open", description="The mirror's open tasks, its closed ones, or both"
-    )
-    state: TaskState | None = None
-    type: str | None = None  # the work type: `feature`, `bug`, ...
-    complexity: str | None = None  # `trivial`, `standard`, ...
-    priority: str | None = None  # its own priority: `urgent`, `high`, `medium`, `low`
-    text: str | None = Field(None, description="Case-insensitive, in the key or the title")
-
-    def matches(self, task: TaskOut) -> bool:
-        if self.state is not None and task.state != self.state:
-            return False
-        fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
-        if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
-            return False
-        return not self.text or self.text.lower() in f"{task.key}\n{task.title}".lower()
-
-
 @router.get("/projects/{project}/tasks")
 async def list_tasks(
     project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
@@ -185,7 +165,7 @@ async def list_tasks(
     """List the project's tasks from the task mirror, each with its place in the queue and its latest run."""
     await _known(session, project)
     running = await _running(session, project)
-    views = await project_queue(request.app.state, session, project, running, _SCOPES[filters.scope])
+    views = await project_queue(request.app.state, session, project, running, filters.states)
     last = await _last_runs(session, project)
     totals = await task_totals(session, project)
     tasks = (

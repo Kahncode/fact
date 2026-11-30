@@ -44,9 +44,12 @@ class GateActivities:
         with bind_run(spec.run_id):
             step_id = await self._step(spec.run_id, spec.stage_id, spec.attempt, spec.opened_at)
             outputs = {"gate_id": spec.gate_id, "kind": spec.kind, "details": spec.details}
-            await self._patch(
-                "update the gate step", f"/steps/{step_id}", {"status": StepStatus.WAITING, "outputs": outputs}
-            )
+            body = {
+                "status": StepStatus.WAITING,
+                "inputs": {"kind": spec.kind, "details": spec.details},
+                "outputs": outputs,
+            }
+            await self._patch("update the gate step", f"/steps/{step_id}", body)
             await self._patch("mark the run waiting", f"/runs/{spec.run_id}", {"status": RunStatus.WAITING})
             log.info("gate_opened", gate_id=spec.gate_id, kind=spec.kind, step_id=step_id)
             return step_id

@@ -1,23 +1,16 @@
 import type { Task } from "@/api/task-queries";
-import {
-  After,
-  OtherLabels,
-  Priority,
-  TaskCell,
-  TaskRunLink,
-  TaskStateBadge,
-} from "@/components/tasks/task-bits";
+import { OtherLabels, Priority, TaskCell } from "@/components/tasks/task-bits";
+import { TaskStatusCell, type TaskIndex } from "@/components/tasks/task-status";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
-import { LinkifiedText } from "@/components/linkified-text";
-import { apiDate } from "@/lib/format";
-import { taskHoldDetail } from "@/lib/holds";
 import type { Optimistic } from "@/lib/optimistic-queue";
 import type { Column } from "@/lib/table";
 import { priorityRank } from "@/lib/tasks-search";
+import { taskStatus } from "@/lib/task-status";
 
-// The columns of the Tasks page's tables (`DataTable`), shared by the Queue and All tasks views: the whole row opens
-// fact's page of the task (its key is the row link); its tracker icon and its last run work on their own. Starting a
-// run or marking the task ready is on the task's page.
+// The columns of the Tasks page's tables (`DataTable`), shared by the Queue and All tasks views: Task, Status (the
+// UI's own words, `@/lib/task-status`), Priority, Type (its work type and complexity) and Runs (the task's totals).
+// The whole row opens fact's page of the task (its key is the row link); its tracker icon, the run its status names
+// and the tasks it waits on work on their own. Starting a run or marking the task ready is on the task's page.
 
 /** The tasks a queue's table shows after Next up, by lower-cased key (`@/lib/optimistic-queue`). */
 export type Joined = ReadonlyMap<string, Optimistic<Task>>;
@@ -26,10 +19,16 @@ export function taskColumns(
   project: string,
   {
     position = false,
-    why = false,
     labels = false,
     joined,
-  }: { position?: boolean; why?: boolean; labels?: boolean; joined?: Joined | undefined } = {},
+    index,
+  }: {
+    position?: boolean;
+    labels?: boolean;
+    joined?: Joined | undefined;
+    /** Every task of the list, for the dots of the tasks one waits on. */
+    index?: TaskIndex | undefined;
+  } = {},
 ): Column<Task>[] {
   const place = (task: Task) => joined?.get(task.key.toLowerCase());
   const columns: Column<Task>[] = [
@@ -40,23 +39,17 @@ export function taskColumns(
         <div className="flex flex-col gap-0.5">
           <TaskCell project={project} task={task} />
           {labels && <OtherLabels labels={task.labels} />}
-          {place(task) && <After project={project} keys={place(task)?.after ?? []} />}
         </div>
       ),
       sort: (task) => task.title.toLowerCase(),
     },
     {
-      id: "state",
-      header: "State",
-      cell: (task) => <TaskStateBadge state={task.state} />,
-      sort: (task) => task.state,
-    },
-    { id: "type", header: "Type", cell: (task) => task.type, sort: (task) => task.type },
-    {
-      id: "complexity",
-      header: "Complexity",
-      cell: (task) => task.complexity,
-      sort: (task) => task.complexity,
+      id: "status",
+      header: "Status",
+      cell: (task) => (
+        <TaskStatusCell project={project} task={task} after={place(task)?.after} index={index} />
+      ),
+      sort: (task) => taskStatus(task, place(task)?.after).label,
     },
     {
       id: "priority",
@@ -65,35 +58,22 @@ export function taskColumns(
       sort: (task) => priorityRank(task.effective_priority ?? task.priority),
     },
     {
+      id: "type",
+      header: "Type",
+      cell: (task) => (
+        <span className="whitespace-nowrap text-muted-foreground">
+          {task.type} · {task.complexity}
+        </span>
+      ),
+      sort: (task) => `${task.type} ${task.complexity}`,
+    },
+    {
       id: "runs",
       header: "Runs",
       cell: (task) => <RunTotalsCell totals={task.totals} />,
-      sort: (task) => task.totals?.runs ?? null,
-    },
-    {
-      id: "last_run",
-      header: "Last run",
-      cell: (task) =>
-        task.last_run ? (
-          <TaskRunLink project={project} run={task.last_run} />
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
-      sort: (task) => (task.last_run ? apiDate(task.last_run.created_at).getTime() : null),
+      sort: (task) => (task.totals?.runs ? Number(task.totals.cost_usd) : null), // by cost
     },
   ];
-  if (why) {
-    columns.splice(2, 0, {
-      id: "why",
-      header: "Why",
-      cell: (task) => (
-        <span className="text-muted-foreground">
-          <LinkifiedText text={taskHoldDetail(task) || "—"} project={project} />
-        </span>
-      ),
-      className: "max-w-80",
-    });
-  }
   if (position) {
     columns.unshift({
       id: "position",
@@ -111,4 +91,9 @@ export function taskColumns(
     });
   }
   return columns;
+}
+
+/** The list's tasks by lower-cased key. */
+export function indexTasks(tasks: readonly Task[]): TaskIndex {
+  return new Map(tasks.map((task) => [task.key.toLowerCase(), task]));
 }

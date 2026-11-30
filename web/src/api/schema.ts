@@ -2679,6 +2679,12 @@ export interface components {
             /** Worker Version */
             worker_version?: string | null;
         };
+        /**
+         * RunWait
+         * @description What a run going on waits for.
+         * @enum {string}
+         */
+        RunWait: "gate" | "review" | "ci" | "usage_limit";
         /** RunnerHeartbeatIn */
         RunnerHeartbeatIn: {
             /** Machine Id */
@@ -2944,6 +2950,10 @@ export interface components {
             harness: string | null;
             /** Id */
             id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: unknown;
+            } | null;
             /** Kind */
             kind: string;
             /** Log Ref */
@@ -3003,6 +3013,10 @@ export interface components {
             cost_usd?: number | string | null;
             /** Ended At */
             ended_at?: string | null;
+            /** Inputs */
+            inputs?: {
+                [key: string]: unknown;
+            } | null;
             /** Log Ref */
             log_ref?: string | null;
             outcome?: components["schemas"]["StepOutcome"] | null;
@@ -3064,12 +3078,23 @@ export interface components {
             blocked_by: string[];
             /** Body */
             body: string;
+            /** Close Reason */
+            close_reason?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
             /** Complexity */
             complexity: string;
             /** Depends On */
             depends_on: string[];
             /** Effective Priority */
             effective_priority?: string | null;
+            /**
+             * Failed Runs
+             * @default 0
+             */
+            failed_runs: number;
+            /** Gated By */
+            gated_by?: string | null;
             hold?: components["schemas"]["Hold"] | null;
             /**
              * Hold Detail
@@ -3083,6 +3108,8 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            /** Max Failed Runs */
+            max_failed_runs?: number | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
             /** Parent */
             parent: string | null;
@@ -3109,6 +3136,8 @@ export interface components {
             type: string;
             /** Url */
             url: string | null;
+            /** Waiting On */
+            waiting_on?: string[];
         };
         /**
          * TaskNeeds
@@ -3144,17 +3173,30 @@ export interface components {
          *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
          *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
          *     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
-         *     None in Mark ready's and Release's answers).
+         *     None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are
+         *     the structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`
+         *     stay for API readers.
          */
         TaskOut: {
             /** Blocked By */
             blocked_by: string[];
+            /** Close Reason */
+            close_reason?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
             /** Complexity */
             complexity: string;
             /** Depends On */
             depends_on: string[];
             /** Effective Priority */
             effective_priority?: string | null;
+            /**
+             * Failed Runs
+             * @default 0
+             */
+            failed_runs: number;
+            /** Gated By */
+            gated_by?: string | null;
             hold?: components["schemas"]["Hold"] | null;
             /**
              * Hold Detail
@@ -3168,6 +3210,8 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            /** Max Failed Runs */
+            max_failed_runs?: number | null;
             /** Parent */
             parent: string | null;
             /** Position */
@@ -3191,6 +3235,8 @@ export interface components {
             type: string;
             /** Url */
             url: string | null;
+            /** Waiting On */
+            waiting_on?: string[];
         };
         /**
          * TaskQueue
@@ -3213,8 +3259,12 @@ export interface components {
             outcome: string | null;
             /** Prs */
             prs?: components["schemas"]["RunPR"][];
+            /** Resume At */
+            resume_at?: string | null;
+            stage?: components["schemas"]["CurrentStage"] | null;
             /** Status */
             status: string;
+            waiting_for?: components["schemas"]["RunWait"] | null;
         };
         /**
          * TaskState
@@ -4503,6 +4553,8 @@ export interface operations {
                 priority?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
+                /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
+                closed_since?: string | null;
             };
             header?: never;
             path: {

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { projectInsightsQuery, workflowInsightsQuery } from "@/api/insight-queries";
 import { projectWorkflowsQuery } from "@/api/queries";
 import { ProjectInsightsView } from "@/components/insights/project-insights";
+import { RangeSwitch } from "@/components/insights/range-switch";
 import { WorkflowInsightsView } from "@/components/insights/workflow-insights";
 import { Icon } from "@/components/icons";
 import { Page } from "@/components/page";
@@ -78,23 +79,15 @@ function Ranges({
   search: InsightsSearch;
   onSearchChange: (search: InsightsSearch) => void;
 }) {
-  const range = search.range ?? DEFAULT_RANGE;
   return (
-    <div role="group" aria-label="Time range" className="flex gap-1">
-      {RANGES.map((option: Range) => (
-        <Button
-          key={option}
-          variant={option === range ? "secondary" : "outline"}
-          size="sm"
-          aria-pressed={option === range}
-          onClick={() => {
-            onSearchChange({ ...search, range: option === DEFAULT_RANGE ? undefined : option });
-          }}
-        >
-          {RANGE_LABELS[option]}
-        </Button>
-      ))}
-    </div>
+    <RangeSwitch
+      options={RANGES}
+      labels={RANGE_LABELS}
+      value={search.range ?? DEFAULT_RANGE}
+      onChange={(option: Range) => {
+        onSearchChange({ ...search, range: option === DEFAULT_RANGE ? undefined : option });
+      }}
+    />
   );
 }
 

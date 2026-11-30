@@ -22,7 +22,7 @@ from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
-from fact.worker.step_inputs import attach_input
+from fact.worker.step_inputs import record_script
 from fact.worker.step_protocol import (
     EVENTS_FILE,
     RESULT_FILE,
@@ -70,7 +70,7 @@ class ScriptActivities:
             await prepare_folder(self._runner, spec.handle, folder, json.dumps(spec.input))
         except RunnerError as exc:
             raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
-        await attach_input(step, spec.input)  # the step's Inputs
+        await record_script(step, spec)  # the step's Inputs
         step.log(f"$ {' '.join(spec.argv)}")
         tail: deque[str] = deque(maxlen=TAIL_LINES)
         code, timed_out = await self._exec(spec, cwd or folder, protocol_env(self._runner, folder), step, tail)

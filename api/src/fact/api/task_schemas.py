@@ -2,8 +2,9 @@
 
 from datetime import datetime
 
-from fact.api.run_schemas import RunOut, RunPR, TaskNeeds
+from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
 from fact.api.task_queue import MirroredView, TaskQueue
+from fact.api.task_run_waits import RunWait
 from fact.api.task_totals import TaskTotals
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
@@ -20,6 +21,10 @@ class TaskRun(BaseModel):
     outcome: str | None
     created_at: datetime
     prs: list[RunPR] = Field(default_factory=list)
+    # while it goes (the list only): the stage it is at, and what it waits for (`fact.api.task_run_waits`)
+    stage: CurrentStage | None = None
+    waiting_for: RunWait | None = None
+    resume_at: datetime | None = None  # with `usage_limit`: when the run resumes
 
 
 class TaskOut(BaseModel):
@@ -31,7 +36,9 @@ class TaskOut(BaseModel):
     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
-    None in Mark ready's and Release's answers).
+    None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are
+    the structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`
+    stay for API readers.
     """
 
     key: str
@@ -56,6 +63,14 @@ class TaskOut(BaseModel):
     task_hold: Hold | None = None  # the task's own hold (needs a person, parent, dependency, failure cap), for display
     task_hold_detail: str = ""
     totals: TaskTotals | None = None
+    waiting_on: list[str] = Field(default_factory=list)  # its dependencies not done (from the mirror)
+    gated_by: str | None = None  # its nearest ancestor not marked ready (from the mirror)
+    failed_runs: int = 0  # its failed runs in a row, toward the failure cap, while it is in the scheduler's preview
+    max_failed_runs: int | None = None  # the failure cap, with `failed_runs`
+    # a closed task's, from the mirror (the list only): `completed`, `not_planned` or `duplicate`, and when its tracker
+    # closed it (None for a file task, and for a row mirrored before fact kept it)
+    close_reason: str | None = None
+    closed_at: datetime | None = None
 
     @classmethod
     def of(cls, view: TaskView) -> TaskOut:
@@ -98,6 +113,10 @@ class TaskOut(BaseModel):
                 "hold_detail": place.hold_detail,
                 "task_hold": place.task_hold,
                 "task_hold_detail": place.task_hold_detail,
+                "failed_runs": place.failed_runs,
+                "max_failed_runs": place.max_failed_runs,
+                "waiting_on": view.waiting_on,
+                "gated_by": view.gated_by,
             }
         )
 

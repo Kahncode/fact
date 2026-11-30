@@ -3,12 +3,13 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { FilesEditedView } from "@/components/output/files-edited-view";
 import { LogView } from "@/components/output/log-view";
+import { JsonBlock } from "@/components/output/fields-view";
 import { InputsView } from "@/components/output/step-inputs";
-import { AnswerCard, JsonBlock } from "@/components/output/transcript-items";
+import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
 import { filesEdited, findCall, type CallPlace } from "@/lib/files-edited";
 import { useOutputStream } from "@/lib/output-stream";
-import { artifactKey, useStepInput, type StepInput } from "@/lib/step-input";
+import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
 import { buildTranscript, parseMessage } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +90,7 @@ function shownTabs(flags: [Tab, unknown][]): Tab[] {
   return flags.filter(([, on]) => Boolean(on)).map(([tab]) => tab);
 }
 
-function AgentOutput({ step, input }: { step: Step; input: StepInput | undefined }) {
+function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   const output = useOutputStream(step.id, "transcript", parseMessage);
   const root = useMemo(
     () => buildTranscript(output.items, output.count),
@@ -100,7 +101,7 @@ function AgentOutput({ step, input }: { step: Step; input: StepInput | undefined
   // a file opened from Files edited: the transcript mounts afresh at its first call
   const [focus, setFocus] = useState<{ place: CallPlace; n: number }>();
   const tabs = shownTabs([
-    ["inputs", input],
+    ["inputs", hasInputs(inputs)],
     ["transcript", true],
     ["log", true],
     ["files", files.length > 0],
@@ -114,7 +115,7 @@ function AgentOutput({ step, input }: { step: Step; input: StepInput | undefined
   const live = step.status !== "finished";
   return (
     <Tabs tabs={tabs} shown={shown} onSelect={select}>
-      {shown === "inputs" && input && <InputsView input={input} />}
+      {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "transcript" && (
         <TranscriptView
           key={`${step.id}:${String(focus?.n ?? 0)}`}
@@ -148,19 +149,19 @@ function AgentOutput({ step, input }: { step: Step; input: StepInput | undefined
 
 const PLAIN_LABELS: Record<Tab, string> = { ...LABELS, answer: "Outputs" };
 
-/** Any other step: its input, its log and the outputs it recorded. */
-function PlainOutput({ step, input }: { step: Step; input: StepInput | undefined }) {
+/** Any other step: its inputs, its log and the outputs it recorded. */
+function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   const [tab, setTab] = useState<Tab>("log");
   const outputs = step.outputs && Object.keys(step.outputs).length > 0 ? step.outputs : undefined;
   const tabs = shownTabs([
-    ["inputs", input],
+    ["inputs", hasInputs(inputs)],
     ["log", true],
     ["answer", outputs],
   ]);
   const shown = tabs.includes(tab) ? tab : "log";
   return (
     <Tabs tabs={tabs} shown={shown} onSelect={setTab} labels={PLAIN_LABELS}>
-      {shown === "inputs" && input && <InputsView input={input} />}
+      {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "log" && <Log step={step} />}
       {shown === "answer" && outputs && (
         <div className="min-h-0 flex-1 overflow-auto">
@@ -173,11 +174,11 @@ function PlainOutput({ step, input }: { step: Step; input: StepInput | undefined
 
 /** Fills its parent's height (a flex column): the shown tab takes whatever the tab bar leaves. */
 export function StepOutput({ step }: { step: Step }) {
-  const input = useStepInput(step);
+  const inputs = useStepInputs(step);
   const agent = step.kind === "agent" || step.transcript_ref !== null;
   return agent ? (
-    <AgentOutput step={step} input={input} />
+    <AgentOutput step={step} inputs={inputs} />
   ) : (
-    <PlainOutput step={step} input={input} />
+    <PlainOutput step={step} inputs={inputs} />
   );
 }

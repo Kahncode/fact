@@ -85,6 +85,7 @@ export function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
     peak_context_tokens: null,
     log_ref: null,
     transcript_ref: null,
+    inputs: null,
     outputs: null,
     ...fields,
   };
@@ -149,6 +150,7 @@ export function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
     hold: null,
     hold_detail: "",
     task_hold_detail: "",
+    failed_runs: 0,
     ...fields,
   };
 }

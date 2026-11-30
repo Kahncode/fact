@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { taskColumns } from "@/components/tasks/task-columns";
+import { indexTasks, taskColumns } from "@/components/tasks/task-columns";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { matchesSearch, sortTasks, type TasksSearch } from "@/lib/tasks-search";
 
@@ -27,6 +28,7 @@ export function AllTasks({
   onSearchChange: (search: TasksSearch) => void;
 }) {
   const tasks = useQuery(tasksQuery(project, "all"));
+  const index = useMemo(() => indexTasks(tasks.data ?? []), [tasks.data]);
   const matching = (tasks.data ?? []).filter((task) => matchesSearch(task, search));
   const closed = matching.filter((task) => task.state === "closed");
   const open = matching.filter((task) => task.state !== "closed");
@@ -51,7 +53,7 @@ export function AllTasks({
       {shown.length > 0 && (
         <DataTable
           label={search.closed ? "Closed tasks" : "Open tasks"}
-          columns={taskColumns(project, { labels: true })}
+          columns={taskColumns(project, { labels: true, index })}
           rows={shown}
           rowKey={(task) => task.key}
           rowProps={(task) => ({ "data-task": task.key })}

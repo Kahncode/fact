@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { useState, type HTMLAttributes, type MouseEvent } from "react";
+import { Fragment, useState, type HTMLAttributes, type MouseEvent } from "react";
 
 import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,9 @@ import { cn } from "@/lib/utils";
 // A row leads where its link marked `data-row-link` leads: a click elsewhere in the row follows that link (with the
 // click's modifier keys, so Ctrl/⌘-click opens a new tab), while the row's other links and buttons work on their own.
 // The row link is also what `j`/`k` move between and Enter follows, so the row is keyboard accessible.
+//
+// With `group`, rows are listed under a heading row per group (in `groups`' order), sorted within each, so one table
+// keeps its columns lined up across groups.
 
 const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=button]";
 
@@ -76,6 +79,60 @@ function HeaderCell<T>({
   );
 }
 
+type RowProps = Omit<HTMLAttributes<HTMLTableRowElement>, "children"> &
+  Partial<Record<`data-${string}`, string>>;
+
+function Row<T>({
+  row,
+  columns,
+  linked,
+  rowProps,
+}: {
+  row: T;
+  columns: readonly Column<T>[];
+  linked: boolean;
+  rowProps: ((row: T) => RowProps) | undefined;
+}) {
+  const { className: rowClass, onClick, ...data } = rowProps?.(row) ?? {};
+  return (
+    <tr
+      {...data}
+      onClick={linked ? followRowLink : onClick}
+      className={cn(
+        "border-t align-top transition-colors hover:bg-paper-sunken/50",
+        linked && "cursor-pointer has-[[data-row-link]:focus-visible]:bg-paper-sunken/50",
+        rowClass,
+      )}
+    >
+      {columns.map((column) => (
+        <td
+          key={column.id}
+          className={cn("px-3 py-2", column.align === "right" && "text-right", column.className)}
+        >
+          {column.cell(row)}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+/** The rows under their groups, in `order` (then any other group as first met); one untitled group without `group`. */
+function sections<T>(
+  rows: readonly T[],
+  group: ((row: T) => string) | undefined,
+  order: readonly string[] = [],
+): { title: string | undefined; rows: T[] }[] {
+  if (!group) return [{ title: undefined, rows: [...rows] }];
+  const found = new Map<string, T[]>(order.map((title) => [title, []]));
+  for (const row of rows) {
+    const title = group(row);
+    found.set(title, [...(found.get(title) ?? []), row]);
+  }
+  return [...found]
+    .filter(([, each]) => each.length > 0)
+    .map(([title, each]) => ({ title, rows: each }));
+}
+
 export function DataTable<T>({
   label,
   columns,
@@ -86,6 +143,8 @@ export function DataTable<T>({
   minWidth,
   className,
   defaultSort = null,
+  group,
+  groups,
 }: {
   /** The table's accessible name. */
   label: string;
@@ -95,18 +154,19 @@ export function DataTable<T>({
   /** Each row has a `data-row-link` link: the whole row follows it. */
   linked?: boolean;
   /** Extra attributes of a row (`data-*`, a selected state, handlers of a row linked to another view). */
-  rowProps?: (
-    row: T,
-  ) => Omit<HTMLAttributes<HTMLTableRowElement>, "children"> &
-    Partial<Record<`data-${string}`, string>>;
+  rowProps?: (row: T) => RowProps;
   /** The table's minimum width (a Tailwind class such as `min-w-[56rem]`); it scrolls sideways below it. */
   minWidth?: string;
   className?: string;
   /** The sort it opens with, shown on its column's header; none keeps the order the rows came in. */
   defaultSort?: Sort | null;
+  /** The group a row is listed under, each group under a heading row. */
+  group?: (row: T) => string;
+  /** The groups' order. */
+  groups?: readonly string[];
 }) {
   const [sort, setSort] = useState<Sort | null>(defaultSort);
-  const shown = sortRows(rows, columns, sort);
+  const shown = sections(sortRows(rows, columns, sort), group, groups);
   return (
     // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
     <div className={cn("w-full overflow-x-auto rounded-md border bg-card", className)}>
@@ -126,34 +186,31 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {shown.map((row) => {
-            const { className: rowClass, onClick, ...data } = rowProps?.(row) ?? {};
-            return (
-              <tr
-                key={rowKey(row)}
-                {...data}
-                onClick={linked ? followRowLink : onClick}
-                className={cn(
-                  "border-t align-top transition-colors hover:bg-paper-sunken/50",
-                  linked && "cursor-pointer has-[[data-row-link]:focus-visible]:bg-paper-sunken/50",
-                  rowClass,
-                )}
-              >
-                {columns.map((column) => (
-                  <td
-                    key={column.id}
-                    className={cn(
-                      "px-3 py-2",
-                      column.align === "right" && "text-right",
-                      column.className,
-                    )}
+          {shown.map((section) => (
+            <Fragment key={section.title ?? ""}>
+              {section.title !== undefined && (
+                <tr data-group={section.title} className="border-t bg-paper-sunken/40">
+                  <th
+                    scope="colgroup"
+                    colSpan={columns.length}
+                    className="px-3 py-1.5 text-xs font-medium text-muted-foreground"
                   >
-                    {column.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
+                    {section.title}
+                    <span className="font-mono"> · {section.rows.length}</span>
+                  </th>
+                </tr>
+              )}
+              {section.rows.map((row) => (
+                <Row
+                  key={rowKey(row)}
+                  row={row}
+                  columns={columns}
+                  linked={linked}
+                  rowProps={rowProps}
+                />
+              ))}
+            </Fragment>
+          ))}
         </tbody>
       </table>
     </div>

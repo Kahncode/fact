@@ -23,7 +23,10 @@ export function TotalCost({ totals }: { totals: Totals }) {
   );
 }
 
-/** A table cell: "2 · $1.75+" (the + when some cost is unknown), its machine time and the rest in a tooltip. */
+/**
+ * A table cell: "2 runs  18m  $1.75+" (its run count, machine time and known cost, the + when some cost is unknown),
+ * the rest in a tooltip.
+ */
 export function RunTotalsCell({ totals }: { totals: Totals | null | undefined }) {
   if (!totals?.runs) return <span className="text-muted-foreground">—</span>;
   const unknown = totals.cost_unknown_steps;
@@ -36,12 +39,14 @@ export function RunTotalsCell({ totals }: { totals: Totals | null | undefined })
     .join(" · ");
   return (
     <Tooltip content={detail}>
-      <span tabIndex={0} className="font-mono whitespace-nowrap">
-        {totals.runs}
-        <span className="text-muted-foreground">
-          {" "}
-          · {formatUsd(totals.cost_usd)}
-          {unknown > 0 && "+"}
+      <span tabIndex={0} className="inline-flex gap-2 whitespace-nowrap">
+        <span>{plural(totals.runs, "run")}</span>
+        <span className="font-mono text-muted-foreground">
+          {formatDuration(totals.machine_seconds)}
+        </span>
+        <span className="font-mono text-muted-foreground">
+          {formatUsd(totals.cost_usd)}
+          {unknown > 0 && "+?"}
         </span>
       </span>
     </Tooltip>

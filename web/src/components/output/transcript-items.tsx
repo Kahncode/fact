@@ -1,8 +1,13 @@
 import { useState } from "react";
 
 import { LinkifiedText } from "@/components/linkified-text";
+import {
+  FieldList,
+  FieldsSwitch,
+  JsonBlock,
+  type FieldsView,
+} from "@/components/output/fields-view";
 import { CopyBox } from "@/components/ui/copy-button";
-import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
 import { agentSeconds, agentStatus, callLabel, workSummary } from "@/lib/work-summary";
@@ -141,33 +146,6 @@ export function SubagentLine({
   );
 }
 
-function Value({ value }: { value: unknown }) {
-  if (typeof value === "string")
-    return <p className="reading break-words whitespace-pre-wrap">{value}</p>;
-  if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
-    if (value.length === 0) return <p className="text-muted-foreground">None</p>;
-    return (
-      <ul className="list-disc pl-5">
-        {value.map((item, i) => (
-          <li key={i}>{item}</li>
-        ))}
-      </ul>
-    );
-  }
-  return <JsonBlock value={value} />;
-}
-
-export function JsonBlock({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
-  const json = JSON.stringify(value, null, 2);
-  return (
-    <CopyBox text={json} label={label} className="rounded-md bg-paper-sunken">
-      <pre className="max-h-[60vh] overflow-auto p-2 font-mono text-xs break-words whitespace-pre-wrap">
-        {json}
-      </pre>
-    </CopyBox>
-  );
-}
-
 function Usage({ answer }: { answer: Answer }) {
   const parts = [
     answer.costUsd === undefined ? "cost unknown" : formatUsd(answer.costUsd),
@@ -178,13 +156,6 @@ function Usage({ answer }: { answer: Answer }) {
   return <p className="font-mono text-xs text-muted-foreground">{parts.join(" · ")}</p>;
 }
 
-type AnswerView = "fields" | "json";
-
-const ANSWER_VIEWS = [
-  { id: "fields", label: "Fields" },
-  { id: "json", label: "JSON" },
-] as const;
-
 function AnswerFields({ answer }: { answer: Answer }) {
   if (!answer.structured)
     return answer.text ? (
@@ -192,23 +163,13 @@ function AnswerFields({ answer }: { answer: Answer }) {
         <p className="reading break-words whitespace-pre-wrap">{answer.text}</p>
       </CopyBox>
     ) : null;
-  const fields = Object.entries(answer.structured).filter(([key]) => key !== "status");
   return (
-    <dl className="flex flex-col gap-2">
-      {fields.map(([key, value]) => (
-        <div key={key}>
-          <dt className="text-xs text-muted-foreground">{key}</dt>
-          <dd>
-            <Value value={value} />
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <FieldList fields={Object.entries(answer.structured).filter(([key]) => key !== "status")} />
   );
 }
 
 export function AnswerCard({ answer }: { answer: Answer }) {
-  const [view, setView] = useState<AnswerView>("fields");
+  const [view, setView] = useState<FieldsView>("fields");
   const status =
     typeof answer.structured?.status === "string" ? answer.structured.status : undefined;
   return (
@@ -227,13 +188,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
           </span>
         </h3>
         {answer.structured && (
-          <Segmented
-            label="Answer view"
-            segments={ANSWER_VIEWS}
-            value={view}
-            onChange={setView}
-            className="ml-auto"
-          />
+          <FieldsSwitch label="Answer view" value={view} onChange={setView} className="ml-auto" />
         )}
       </div>
       {answer.structured && view === "json" ? (

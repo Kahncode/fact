@@ -18,7 +18,9 @@ const BLOCKED = task({
   queue: "held",
   position: null,
   hold: "dependency",
+  task_hold: "dependency",
   hold_detail: "waits on gh:acme/app#3",
+  waiting_on: ["gh:acme/app#3", "gh:acme/docs#12"],
 });
 const CHAINED = task({
   key: "gh:acme/app#5",
@@ -30,6 +32,18 @@ const CHAINED = task({
   position: null,
   hold: "dependency",
   hold_detail: "waits on gh:acme/app#4",
+  waiting_on: ["gh:acme/app#4"],
+});
+const HELD = task({
+  key: "gh:acme/app#6",
+  id: "6",
+  title: "Held for a person",
+  state: "needs_human",
+  queue: "held",
+  position: null,
+  hold: "needs_human",
+  task_hold: "needs_human",
+  hold_detail: "carries `fact:needs-human`: Reschedule it",
 });
 const PLANNED = task({
   key: "gh:acme/app#3",
@@ -44,7 +58,7 @@ const PLANNED = task({
 function serve() {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, PLANNED]),
+      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, HELD, PLANNED]),
     ),
   );
 }
@@ -53,29 +67,53 @@ async function row(title: string) {
   return (await screen.findByText(title)).closest("tr") as HTMLElement;
 }
 
-test("the queue lists what starts next in order, then what would join it, then what is held and why, then what is not ready", async () => {
+test("the queue lists what starts next in order, then what would join it, then what is held, then what is not ready", async () => {
   serve();
   renderWithRouter(<TasksQueue project="acme" />);
 
   const next = await screen.findByRole("table", { name: "Next up" });
   const rows = within(next).getAllByRole("row").slice(1);
   expect(rows.map((each) => each.textContent)).toEqual([
-    expect.stringMatching(/^1gh:acme\/app#1.*First in line.*low→ high/),
-    expect.stringMatching(/^2gh:acme\/app#4.*Second in line/),
-    expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*after#4/), // once #4 is done
+    expect.stringMatching(/^1gh:acme\/app#1.*First in line.*Ready#1 in queue.*low→ high/),
+    expect.stringMatching(/^2gh:acme\/app#4.*Second in line.*Ready#2 in queue/),
+    expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*Readyafter#4/), // once #4 is done
   ]);
   expect(rows[2]).toHaveAttribute("data-optimistic", "true");
-  const held = screen.getByRole("table", { name: "Held: Waits on a dependency" });
-  expect(held).toHaveTextContent("waits on gh:acme/app#3"); // #3 is not ready: nothing starts it
-  expect(held).not.toHaveTextContent("Chained task");
   expect(screen.getByRole("table", { name: "Planned" })).not.toBeVisible(); // folded
+});
+
+test("held tasks share one table, a heading row per hold, each waited-on task a short link with its status", async () => {
+  serve();
+  const { router } = renderWithRouter(<TasksQueue project="acme" />);
+
+  const held = await screen.findByRole("table", { name: "Held" });
+  const rows = within(held).getAllByRole("row").slice(1);
+  expect(rows.map((each) => each.dataset.group ?? each.dataset.task)).toEqual([
+    "Needs you",
+    "gh:acme/app#6",
+    "Waiting on other tasks",
+    "gh:acme/app#2", // #5 joins Next up instead
+  ]);
+  expect(rows[1]).toHaveTextContent("Needs youa task for a person");
+  expect(held).not.toHaveTextContent("carries"); // no sentence from the API
+  const waitsOn = await row("Blocked task");
+  expect(waitsOn).toHaveTextContent("Waits on#3docs#12"); // another repository keeps its name
+  const planned = within(waitsOn).getByRole("link", { name: "#3" });
+  expect(planned.closest("[data-waits-on]")).toContainElement(
+    within(waitsOn).getByLabelText("Planned"),
+  );
+
+  fireEvent.click(planned);
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
 });
 
 test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {
   serve();
   const { router } = renderWithRouter(<TasksQueue project="acme" />);
 
-  fireEvent.click(within(await row("Blocked task")).getByText("blocked"));
+  fireEvent.click(within(await row("Blocked task")).getByText("feature · standard"));
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);

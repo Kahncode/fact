@@ -37,6 +37,7 @@ const STEP: Schemas["StepOut"] = {
   peak_context_tokens: null,
   log_ref: null,
   transcript_ref: "runs/r1/implement/1/transcript.jsonl",
+  inputs: null,
   outputs: null,
 };
 
@@ -184,4 +185,34 @@ test("files edited lists each file with its lines, and a file opens its call in 
   expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
   const calls = await screen.findByRole("group", { name: "Tool calls" });
   expect(within(calls).getByText("Edit: /workspace/src/widget.py")).toBeInTheDocument();
+});
+
+test("the Inputs tab shows the step's recorded inputs as fields or JSON, then the prompt they name", async () => {
+  const inputs = {
+    harness: "claude-code",
+    prompt: "implement",
+    context: { task_title: "Add a widget" },
+    prompt_artifact: "runs/r1/implement/1/the-prompt.md",
+  };
+  server.use(
+    serveOutput("transcript", []).handler,
+    serveOutput("log", []).handler,
+    http.untyped.get("/api/v1/artifacts/*", ({ request }) =>
+      request.url.endsWith("the-prompt.md")
+        ? HttpResponse.text("# Implement\n\nMake the widget return 1.")
+        : new HttpResponse(null, { status: 404 }),
+    ),
+  );
+  renderWithQuery(<StepOutput step={{ ...STEP, inputs }} />);
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Inputs" }));
+  const fields = screen.getByRole("region", { name: "Input fields" });
+  expect(within(fields).getByText("claude-code")).toBeInTheDocument();
+  expect(within(fields).getByText("Add a widget")).toBeInTheDocument(); // a nested value, as a field of its own
+  expect(within(fields).queryByText("prompt_artifact")).not.toBeInTheDocument(); // shown below, as the prompt
+  const prompt = await screen.findByRole("region", { name: "Prompt" });
+  expect(within(prompt).getByRole("heading", { name: "Implement" })).toBeInTheDocument();
+
+  fireEvent.click(within(fields).getByRole("button", { name: "JSON" }));
+  expect(within(fields).getByText(/"task_title": "Add a widget"/)).toBeInTheDocument();
 });
