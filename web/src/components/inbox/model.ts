@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { apiDate } from "@/lib/format";
+import { heldReason } from "@/lib/holds";
 import { priorityRank } from "@/lib/tasks-search";
 
 // What the inbox reads from a notification and its run, apart from how it is shown
@@ -113,8 +114,8 @@ export function askOf(item: Notification): string {
     case "run_failed":
       return `Run failed${body ? `: ${body}` : ""}`;
     case "task_held": {
-      const reason = /is held: (.+)$/.exec(item.title)?.[1];
-      return `Held: ${reason ?? body}`;
+      const reason = heldReason(item.title);
+      return reason ? `Held: ${reason}` : "Needs you";
     }
     case "usage_wait":
       return "Paused on the Claude usage limit";

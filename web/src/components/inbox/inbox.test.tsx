@@ -135,7 +135,7 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
     .toEqual([{ path: "gate r1 approve_plan-1", body: { decision: "reject", note: "" } }]);
 });
 
-test("a failed run offers its failed step and a new run, and no way to dismiss it", async () => {
+test("a failed run offers its failed step, no new run and no way to dismiss it", async () => {
   const failed = notification({
     id: 2,
     kind: "run_failed",
@@ -164,7 +164,7 @@ test("a failed run offers its failed step and a new run, and no way to dismiss i
     "href",
     "/demo/runs/r1?step=s2",
   );
-  expect(within(needs).getByRole("button", { name: "Run again" })).toBeInTheDocument();
+  expect(within(needs).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
   fireEvent.keyDown(document, { key: "e" }); // no longer a shortcut
   expect(

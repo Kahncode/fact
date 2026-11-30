@@ -485,6 +485,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Task
+         * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
+         *
+         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no
+         *     label to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.
+         */
+        post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tracker": {
         parameters: {
             query?: never;
@@ -2506,6 +2529,8 @@ export interface components {
             body: string;
             /** Kind */
             kind: string;
+            /** Notification Id */
+            notification_id: number;
             /** Run Id */
             run_id: string | null;
             /** Title */
@@ -3645,6 +3670,38 @@ export interface operations {
         };
     };
     mark_ready_api_v1_projects__project__tasks__key__ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_task_api_v1_projects__project__tasks__key__release_post: {
         parameters: {
             query?: never;
             header?: never;

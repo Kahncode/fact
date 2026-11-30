@@ -109,6 +109,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
     ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
+        "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification"
+    ],
     ("/api/v1/projects/{project}/tracker", "GET"): [
         "test_project_tasks.test_tracker_links_search_the_tracker_with_the_pages_filters"
     ],

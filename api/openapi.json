@@ -4334,6 +4334,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "notification_id": {
+            "title": "Notification Id",
+            "type": "integer"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -4351,6 +4355,7 @@
           }
         },
         "required": [
+          "notification_id",
           "run_id",
           "kind",
           "title",
@@ -6505,6 +6510,55 @@
           }
         },
         "summary": "Mark Ready"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/release": {
+      "post": {
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no\nlabel to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.",
+        "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Task"
       }
     },
     "/api/v1/projects/{project}/tracker": {
