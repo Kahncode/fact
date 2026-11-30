@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { useState, type HTMLAttributes, type MouseEvent } from "react";
 
+import { Tooltip } from "@/components/ui/tooltip";
 import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,8 @@ function HeaderCell<T>({
 }) {
   const direction = sort?.id === column.id ? sort.direction : undefined;
   const right = column.align === "right";
+  // a header with a hint is underlined with dots, and its tooltip opens on hover and on focus
+  const hinted = column.hint ? "underline decoration-dotted underline-offset-4" : undefined;
   return (
     <th
       scope="col"
@@ -56,24 +59,41 @@ function HeaderCell<T>({
       className={cn("px-3 py-2 font-medium whitespace-nowrap", right && "text-right")}
     >
       {column.sort ? (
-        <button
-          type="button"
-          onClick={() => {
-            onSort(column.id);
-          }}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-sm hover:text-foreground",
-            right && "flex-row-reverse",
-          )}
-        >
-          {column.header}
-          <SortIcon direction={direction} />
-        </button>
+        <Tooltip content={column.hint}>
+          <button
+            type="button"
+            onClick={() => {
+              onSort(column.id);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-sm hover:text-foreground",
+              right && "flex-row-reverse",
+            )}
+          >
+            <span className={hinted}>{column.header}</span>
+            <SortIcon direction={direction} />
+          </button>
+        </Tooltip>
       ) : (
-        column.header
+        <Tooltip content={column.hint}>
+          <span tabIndex={column.hint ? 0 : undefined} className={hinted}>
+            {column.header}
+          </span>
+        </Tooltip>
       )}
     </th>
   );
+}
+
+function Cells<T>({ columns, row }: { columns: readonly Column<T>[]; row: T }) {
+  return columns.map((column) => (
+    <td
+      key={column.id}
+      className={cn("px-3 py-2", column.align === "right" && "text-right", column.className)}
+    >
+      {column.cell(row)}
+    </td>
+  ));
 }
 
 export function DataTable<T>({
@@ -86,6 +106,7 @@ export function DataTable<T>({
   minWidth,
   className,
   defaultSort = null,
+  footer,
 }: {
   /** The table's accessible name. */
   label: string;
@@ -104,6 +125,8 @@ export function DataTable<T>({
   className?: string;
   /** The sort it opens with, shown on its column's header; none keeps the order the rows came in. */
   defaultSort?: Sort | null;
+  /** A last row that never sorts, such as a total, in the same columns. */
+  footer?: T | undefined;
 }) {
   const [sort, setSort] = useState<Sort | null>(defaultSort);
   const shown = sortRows(rows, columns, sort);
@@ -139,22 +162,18 @@ export function DataTable<T>({
                   rowClass,
                 )}
               >
-                {columns.map((column) => (
-                  <td
-                    key={column.id}
-                    className={cn(
-                      "px-3 py-2",
-                      column.align === "right" && "text-right",
-                      column.className,
-                    )}
-                  >
-                    {column.cell(row)}
-                  </td>
-                ))}
+                <Cells columns={columns} row={row} />
               </tr>
             );
           })}
         </tbody>
+        {footer !== undefined && (
+          <tfoot className="border-t-2 font-semibold">
+            <tr>
+              <Cells columns={columns} row={footer} />
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

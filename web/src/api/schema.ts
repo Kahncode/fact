@@ -1627,6 +1627,8 @@ export interface components {
             from: string;
             /** Merged Days */
             merged_days: components["schemas"]["DayMerges"][];
+            /** Models */
+            models: components["schemas"]["ModelUsage"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Runs */
@@ -1640,6 +1642,7 @@ export interface components {
              * Format: date-time
              */
             to: string;
+            tokens: components["schemas"]["TokenTotals"];
         };
         /** InstructionIn */
         InstructionIn: {
@@ -1727,6 +1730,23 @@ export interface components {
             waiting_on: string[];
             /** Work Type */
             work_type: string | null;
+        };
+        /**
+         * ModelUsage
+         * @description The finished steps of one harness and model over the window's runs.
+         */
+        ModelUsage: {
+            /** Cost Unknown Steps */
+            cost_unknown_steps: number;
+            /** Cost Usd */
+            cost_usd: string;
+            /** Harness */
+            harness: string | null;
+            /** Model */
+            model: string | null;
+            /** Steps */
+            steps: number;
+            tokens: components["schemas"]["TokenTotals"];
         };
         /**
          * NextStart
@@ -2086,6 +2106,8 @@ export interface components {
             from: string;
             /** Merged Days */
             merged_days: components["schemas"]["DayMerges"][];
+            /** Models */
+            models: components["schemas"]["ModelUsage"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Project */
@@ -2101,6 +2123,7 @@ export interface components {
              * Format: date-time
              */
             to: string;
+            tokens: components["schemas"]["TokenTotals"];
         };
         /** ProjectLoad */
         ProjectLoad: {
@@ -2824,6 +2847,7 @@ export interface components {
             runs: number;
             /** Stage Id */
             stage_id: string;
+            tokens: components["schemas"]["TokenTotals"];
         };
         /** StageOutcome */
         StageOutcome: {
@@ -3155,6 +3179,35 @@ export interface components {
          * @enum {string}
          */
         TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        /**
+         * TokenTotals
+         * @description Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).
+         *
+         *     Uncached input is the prompt tokens neither read from nor written to the cache; cache read counts the cached
+         *     prompt again on every turn; cache write is new input the harness cached; output is what the model wrote.
+         */
+        TokenTotals: {
+            /**
+             * Cache Read
+             * @default 0
+             */
+            cache_read: number;
+            /**
+             * Cache Write
+             * @default 0
+             */
+            cache_write: number;
+            /**
+             * Output
+             * @default 0
+             */
+            output: number;
+            /**
+             * Uncached Input
+             * @default 0
+             */
+            uncached_input: number;
+        };
         /** Touched */
         Touched: {
             /** Human Touches */
@@ -3316,6 +3369,8 @@ export interface components {
             manifest: components["schemas"]["ManifestStage"][] | null;
             /** Merged Days */
             merged_days: components["schemas"]["DayMerges"][];
+            /** Models */
+            models: components["schemas"]["ModelUsage"][];
             /** Project */
             project: string;
             /** Runs */
@@ -3327,6 +3382,7 @@ export interface components {
              * Format: date-time
              */
             to: string;
+            tokens: components["schemas"]["TokenTotals"];
             /** Workflow Type */
             workflow_type: string;
         };

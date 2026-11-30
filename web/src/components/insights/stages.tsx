@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { formatDuration, formatUsd } from "@/lib/format";
+import { tokenColumns } from "@/components/insights/token-columns";
 import type { StageLink } from "@/components/run/run-graph";
 import { failureRate, formatCost, formatShare } from "@/lib/insights";
 import type { Column } from "@/lib/table";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 type StageInsight = Schemas["StageInsight"];
 
 // A workflow's per-stage numbers (docs/spec/11-ui-and-notifications.md, Insights): cost and machine time per stage,
-// attempts and retries, and where runs fail. Cost and time count finished steps only; a cost some steps did not
+// attempts and retries, tokens, and where runs fail. Cost and time count finished steps only; a cost some steps did not
 // report ends in `+`. "Total" is a sum, "Avg" a sum over the runs that reached the stage. Linked to the workflow's
 // graph (`link`): a row the pointer or focus is on lights its node, and a click (or Enter, Space) picks its stage.
 
@@ -73,6 +74,7 @@ const COLUMNS: Column<StageInsight>[] = [
     sort: (stage) => stage.machine_seconds_per_run,
     ...NUMBER,
   },
+  ...tokenColumns<StageInsight>((stage) => stage.tokens),
   {
     id: "failed",
     header: "Failed runs",
@@ -136,7 +138,7 @@ export function StagesTable({
       rows={stages}
       rowKey={(stage) => stage.stage_id}
       {...(link && { rowProps: (stage: StageInsight) => linkedRow(link, stage) })}
-      minWidth="min-w-[52rem]"
+      minWidth="min-w-[76rem]"
     />
   );
 }

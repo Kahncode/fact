@@ -9,6 +9,8 @@ Both views read the runs created in a window [`from`, `to`) (default: the 30 day
   review), outcome `failed` or `needs_human` (failed), anything else (other, runs still going included).
 - A task is done when one of its runs succeeded and its change set, if it has one, merged; cost per task is the window's
   whole known cost over the tasks done.
+- Tokens and the per harness and model breakdown count finished steps, as the stages' cost does
+  (`fact.api.insight_usage`).
 - A finished run needed a person when it has a finished `gate` step (a gate answered, on the task or through the API,
   `approve_plan` included), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs
   were labelled `fact:needs-review`.
@@ -23,6 +25,7 @@ from decimal import Decimal
 from fact.api.insight_merges import merged_days
 from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights, WorkflowInsights
 from fact.api.insight_stages import FAILED, build_insights, per, stage_insights
+from fact.api.insight_usage import model_usage, token_totals
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_rows import classification_labels
 from fact.api.run_schemas import ManifestStage
@@ -141,6 +144,8 @@ async def insights(session: AsyncSession, project_id: int | None, window: Window
         needed_person_share=_share(sum(1 for r in finished if _needed_person(r, seen)), len(finished)),
         auto_merged_share=_share(merged_by_fact, merged_by_fact + buckets.count("merged_after_review")),
         stages=stage_insights(seen.runs, seen.steps),
+        tokens=token_totals(seen.steps),
+        models=model_usage(seen.steps),
     )
 
 
@@ -162,6 +167,8 @@ async def workflow_insights(
         days=_days(window, seen),
         merged_days=await merged_days(session, window, project_id=project_id, workflow_type=workflow_type),
         stages=stage_insights(seen.runs, seen.steps),
+        tokens=token_totals(seen.steps),
+        models=model_usage(seen.steps),
         builds=build_insights(seen.runs),
         manifest=await _latest_manifest(session, project_id, workflow_type),
     )

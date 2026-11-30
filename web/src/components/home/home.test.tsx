@@ -47,6 +47,8 @@ const WEEK: Schemas["Insights"] = {
   needed_person_share: 0.5,
   auto_merged_share: 2 / 3,
   stages: [],
+  tokens: { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
+  models: [],
 };
 
 function planned(projectName: string, key: string, hold: Schemas["Hold"] | null) {

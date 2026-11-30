@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fact.api.insight_schemas import BuildInsight, StageInsight
+from fact.api.insight_usage import token_totals
 from fact.api.run_totals import step_machine_seconds
 from fact.core.enums import RunOutcome, RunStatus, StepOutcome, StepStatus
 from fact.core.models import Run, Step
@@ -93,6 +94,7 @@ def _stage(stage_id: str, steps: Sequence[Step], label: str, failed_runs: int) -
         machine_seconds=seconds,
         machine_seconds_per_run=seconds / runs if runs else 0.0,
         failed_runs=failed_runs,
+        tokens=token_totals(finished),
     )
 
 

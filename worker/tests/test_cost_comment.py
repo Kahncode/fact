@@ -81,16 +81,13 @@ CUT_SHORT = _step(
 GOLDEN = """<!-- fact:cost -->
 ### Cost
 
-**fact run cost:** $1.48 over 15m 34s (5 steps)
+**fact run cost:** $1.48 over 14m 30s (2 steps)
 
 | Stage | Attempt | Harness / model | Duration | Turns | Peak context | Uncached input | Cache read | Cache write | Output | Cost |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| prepare | 1 | — | 4s | — | — | — | — | — | — | — |
 | implement | 1 | claude-code / claude-sonnet-5-5 | 12m 30s | 40 | 90,000 | 5,000 | 100,000 | 15,000 | 8,000 | $1.23 |
-| checks:lint | 1 | — | 1m 00s | — | — | — | — | — | — | — |
 | implement | 2 | claude-code / claude-sonnet-5-5 | 2m 00s | 9 | 110,000 | 20,000 | — | — | 1,000 | $0.25 |
-| open_pr | 1 | — | running | — | — | — | — | — | — | — |
-| **Total** | 5 steps |  | 15m 34s | 49 | 110,000 | 25,000 | 100,000 | 15,000 | 9,000 | $1.48 |
+| **Total** | 2 steps |  | 14m 30s | 49 | 110,000 | 25,000 | 100,000 | 15,000 | 9,000 | $1.48 |
 
 **Per harness and model**
 
@@ -102,6 +99,7 @@ GOLDEN = """<!-- fact:cost -->
 
 
 def test_render_from_a_fixture_run() -> None:
+    """Steps without an agent or usage (prepare, checks, open_pr) are left out of the tables and the totals."""
     body = render_cost_comment(RUN)
     assert body.startswith(GOLDEN)
     footnote = body.removeprefix(GOLDEN)
@@ -115,7 +113,7 @@ def test_a_cut_short_session_shows_its_tokens_and_an_unknown_cost() -> None:
     lines = body.splitlines()
     assert any(line.startswith("| fix_ci (cut short)") and line.endswith("| unknown |") for line in lines)
     assert (
-        "| **Total** | 6 steps |  | 16m 34s | 52 | 110,000 | 26,000 | 102,000 | 15,000 | 9,200 | $1.48 + 1 unknown |"
+        "| **Total** | 3 steps |  | 15m 30s | 52 | 110,000 | 26,000 | 102,000 | 15,000 | 9,200 | $1.48 + 1 unknown |"
         in lines
     )
 

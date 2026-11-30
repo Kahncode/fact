@@ -25,6 +25,31 @@ class DayMerges(BaseModel):
     needed_person: int = 0
 
 
+class TokenTotals(BaseModel):
+    """
+    Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).
+
+    Uncached input is the prompt tokens neither read from nor written to the cache; cache read counts the cached
+    prompt again on every turn; cache write is new input the harness cached; output is what the model wrote.
+    """
+
+    uncached_input: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+    output: int = 0
+
+
+class ModelUsage(BaseModel):
+    """The finished steps of one harness and model over the window's runs."""
+
+    harness: str | None
+    model: str | None
+    steps: int
+    tokens: TokenTotals
+    cost_usd: Decimal  # known costs only
+    cost_unknown_steps: int  # steps that reported no cost
+
+
 class StageInsight(BaseModel):
     """How one stage behaved over the window's runs; cost and time count finished steps only."""
 
@@ -39,6 +64,7 @@ class StageInsight(BaseModel):
     machine_seconds: float
     machine_seconds_per_run: float
     failed_runs: int  # failed runs whose failure was at this stage
+    tokens: TokenTotals  # finished steps only
 
 
 class InsightsWindow(BaseModel):
@@ -61,6 +87,8 @@ class Insights(InsightsWindow):
     needed_person_share: float | None  # finished runs a person touched or reviewed; None without finished runs
     auto_merged_share: float | None  # merged change sets merged by fact; None without a merged change set
     stages: list[StageInsight]
+    tokens: TokenTotals  # the finished steps' tokens
+    models: list[ModelUsage]  # per harness and model, the most known cost first
 
 
 class ProjectInsights(Insights):
@@ -92,5 +120,7 @@ class WorkflowInsights(InsightsWindow):
     days: list[DayRuns]
     merged_days: list[DayMerges]
     stages: list[StageInsight]
+    tokens: TokenTotals
+    models: list[ModelUsage]
     builds: list[BuildInsight]  # most runs first
     manifest: list[ManifestStage] | None  # of the newest run of the workflow that recorded one, in or out of the window

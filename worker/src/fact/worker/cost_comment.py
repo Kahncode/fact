@@ -1,88 +1,30 @@
 """
 The cost comment on a run's PR: time, turns, peak context, tokens and cost per step and per harness and model.
 
+It lists the step attempts with usage (`fact.core.step_usage`, which also makes the totals the UI shows on the run
+page), so steps without an agent (checks, scripts, gates) are left out of it and of its totals.
+
 `render_cost_comment` turns a run as the runs API returns it (`GET /runs/{id}`, with its steps) into markdown;
 `upsert_comment` creates fact's comment on the PR, or updates the one carrying `COST_MARKER`. Only reported usage is
 shown: a cost the harness did not report reads `unknown` and is left out of the totals, which say how many are missing.
 """
 
-from collections import defaultdict
-from dataclasses import dataclass
-from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 import httpx
+from fact.core.step_usage import NONE, StepCost, by_route, from_api, total, with_usage
 
 COST_MARKER = "<!-- fact:cost -->"
 COMMENTS_PAGE = 100
-NONE = "—"
 UNKNOWN = "unknown"
 TOTAL = "**Total**"
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 3600
 
 
-@dataclass(frozen=True)
-class StepCost:
-    stage: str
-    attempt: int
-    route: str  # `harness / model`, or `—` for steps without an agent
-    duration_s: float | None  # wall time; None while the step has not ended
-    tokens_in: int  # every prompt token; the cache counts are part of it
-    tokens_out: int
-    cache_read: int
-    cache_write: int
-    cost: Decimal | None  # None: the harness reported no cost
-    partial: bool = False  # the session was cut short: tokens of the messages received
-    turns: int | None = None  # agent steps: model calls over the whole session
-    peak_context: int | None = None  # agent steps: the input of the session's largest turn
-    unknown_costs: int = 0  # for totals: agent steps whose cost is None
-    name: str | None = None  # the step's name within its stage, such as `lint`; None for totals
-
-    @property
-    def label(self) -> str:
-        return f"{self.stage}:{self.name}" if self.name else self.stage
-
-    @property
-    def fresh_in(self) -> int:
-        return max(self.tokens_in - self.cache_read - self.cache_write, 0)
-
-
-def _seconds(start: str | None, end: str | None) -> float | None:
-    if not start or not end:
-        return None
-    return max((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds(), 0.0)
-
-
-def _route(step: dict[str, Any]) -> str:
-    harness, model = step.get("harness"), step.get("model")
-    if not harness and not model:
-        return NONE
-    return " / ".join(part for part in (harness, model) if part)
-
-
-def _step_cost(s: dict[str, Any]) -> StepCost:
-    cost = s.get("cost_usd")
-    return StepCost(
-        stage=s["stage_id"],
-        attempt=s["attempt"],
-        route=_route(s),
-        duration_s=_seconds(s.get("started_at"), s.get("ended_at")),
-        tokens_in=int(s.get("tokens_in") or 0),
-        tokens_out=int(s.get("tokens_out") or 0),
-        cache_read=int(s.get("cache_read_tokens") or 0),
-        cache_write=int(s.get("cache_write_tokens") or 0),
-        cost=None if cost is None else Decimal(str(cost)),
-        partial=bool(s.get("usage_partial")),
-        turns=s.get("turns"),
-        peak_context=s.get("peak_context_tokens"),
-        name=s.get("name"),
-    )
-
-
 def step_costs(run: dict[str, Any]) -> list[StepCost]:
-    return [_step_cost(s) for s in run.get("steps", [])]
+    """Return the run's step attempts with usage (agent steps, or any that reported tokens or a cost), in the API's order."""
+    return with_usage(from_api(s) for s in run.get("steps", []))
 
 
 def format_duration(seconds: float | None) -> str:
@@ -115,23 +57,8 @@ def _cost(s: StepCost) -> str:
     return f"${s.cost:,.2f}"
 
 
-def _total(steps: list[StepCost], stage: str = TOTAL) -> StepCost:
-    durations = [s.duration_s for s in steps if s.duration_s is not None]
-    return StepCost(
-        stage=stage,
-        attempt=len(steps),
-        route="",
-        duration_s=sum(durations, 0.0),
-        tokens_in=sum(s.tokens_in for s in steps),
-        tokens_out=sum(s.tokens_out for s in steps),
-        cache_read=sum(s.cache_read for s in steps),
-        cache_write=sum(s.cache_write for s in steps),
-        cost=sum((s.cost for s in steps if s.cost is not None), Decimal(0)),
-        partial=any(s.partial for s in steps),
-        turns=sum(s.turns or 0 for s in steps),
-        peak_context=max((s.peak_context or 0 for s in steps), default=0),  # the largest step's, never a sum
-        unknown_costs=sum(1 for s in steps if s.cost is None and s.route != NONE),
-    )
+def _total(steps: list[StepCost]) -> StepCost:
+    return total(steps, TOTAL)
 
 
 def _row(cells: list[str]) -> str:
@@ -155,19 +82,16 @@ def _steps_table(steps: list[StepCost]) -> list[str]:
 
 
 def _routes_table(steps: list[StepCost]) -> list[str]:
-    by_route: dict[str, list[StepCost]] = defaultdict(list)
-    for s in steps:
-        if s.route != NONE:
-            by_route[s.route].append(s)
-    if not by_route:
+    groups = by_route(steps)
+    if not groups:
         return []
     lines = [
         _row(["Harness / model", "Steps", "Duration", *USAGE_HEADERS, "Cost"]),
         _row(["---", _RIGHT, _RIGHT, *[_RIGHT] * len(USAGE_HEADERS), _RIGHT]),
     ]
-    for route, group in by_route.items():
+    for name, group in groups.items():
         t = _total(group)
-        lines.append(_row([route, str(len(group)), format_duration(t.duration_s), *_usage_cells(t), _cost(t)]))
+        lines.append(_row([name, str(len(group)), format_duration(t.duration_s), *_usage_cells(t), _cost(t)]))
     return ["", "**Per harness and model**", "", *lines]
 
 
@@ -179,9 +103,9 @@ def _headline(total: StepCost, steps: int) -> str:
 
 
 FOOTNOTE = (
-    "Durations are wall time, including time spent waiting on a person. Turns are the model calls of the whole session, "
-    "including the parts Claude Code woke again. Tokens are summed over every turn of the session, and the four parts "
-    "are billed at different rates: uncached input is only a few tokens per turn, because Claude Code caches each "
+    "The steps listed are those with an agent or reported usage. Durations are wall time, including time spent "
+    "waiting on a person. Turns are the model calls of the whole session, including the parts Claude Code woke again. "
+    "Tokens are summed over every turn of the session, and the four parts are billed at different rates: uncached input is only a few tokens per turn, because Claude Code caches each "
     "prompt up to its end, so new input is billed as cache write; cache read counts the cached prompt again on every "
     "turn; output is the tokens the model wrote. Peak context is the largest single turn's input (uncached input, "
     "cache read and cache write); the totals show the largest step's, not a sum. Cost is what Claude Code reported "
@@ -193,8 +117,15 @@ FOOTNOTE = (
 def render_cost_comment(run: dict[str, Any]) -> str:
     """Markdown for the PR comment, starting with `COST_MARKER` so fact finds and updates it later."""
     steps = step_costs(run)
-    total = _total(steps)
-    body = [COST_MARKER, "### Cost", "", _headline(total, len(steps)), "", *_steps_table(steps), *_routes_table(steps)]
+    body = [
+        COST_MARKER,
+        "### Cost",
+        "",
+        _headline(_total(steps), len(steps)),
+        "",
+        *_steps_table(steps),
+        *_routes_table(steps),
+    ]
     body += ["", f"<sub>Run `{run.get('id', '?')}`. {FOOTNOTE}</sub>"]
     return "\n".join(body) + "\n"
 
