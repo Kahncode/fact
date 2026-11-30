@@ -4,7 +4,7 @@ import { CircleCheck, CircleDashed, CircleDot } from "lucide-react";
 
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { followRowLink } from "@/components/data-table";
-import { PullRequestLink, TrackerIcon } from "@/components/links";
+import { PullRequestLink, TaskLink } from "@/components/links";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { TaskRunLink } from "@/components/tasks/task-bits";
 import { SearchNotice, TasksFilterMenus, TasksSearchBox } from "@/components/tasks/task-filters";
@@ -100,8 +100,7 @@ function Row({ project, task }: { project: string; task: Task }) {
           )}
         </div>
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span className="font-mono">{task.key}</span>
-          {task.url && <TrackerIcon url={task.url} taskKey={task.key} />}
+          <TaskLink project={project} taskKey={task.key} url={task.url} inline />
           <span className={cn("font-mono", high && "text-status-failed")}>{task.priority}</span>
           {meta.map((part) => (
             <span key={part}>· {part}</span>

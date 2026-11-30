@@ -255,7 +255,10 @@ test("an item the shown filter does not hold still opens by its id", async () =>
   renderWithRouter(<OpenInbox item={4} />);
 
   const pane = await screen.findByRole("complementary", { name: "Notification" });
-  expect(within(pane).getByText("gh:Kahncode/fact#30 failed")).toBeInTheDocument();
+  // its key in the title is a task link
+  expect(within(pane).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
+    "gh:Kahncode/fact#30 failed",
+  );
   expect(screen.getByText("Nothing needs you")).toBeInTheDocument();
 });
 

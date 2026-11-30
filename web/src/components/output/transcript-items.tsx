@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { LinkifiedText } from "@/components/linkified-text";
 import { CopyBox } from "@/components/ui/copy-button";
 import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
@@ -19,7 +20,7 @@ export function TextRow({ role, text }: { role: "agent" | "user"; text: string }
         role === "user" && "border-l-2 pl-3 text-muted-foreground",
       )}
     >
-      {text}
+      <LinkifiedText text={text} />
     </div>
   );
 }

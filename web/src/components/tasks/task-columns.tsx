@@ -6,6 +6,7 @@ import {
   TaskRunLink,
   TaskStateBadge,
 } from "@/components/tasks/task-bits";
+import { LinkifiedText } from "@/components/linkified-text";
 import { apiDate } from "@/lib/format";
 import { taskHoldDetail } from "@/lib/holds";
 import type { Optimistic } from "@/lib/optimistic-queue";
@@ -75,7 +76,11 @@ export function taskColumns(
     columns.splice(2, 0, {
       id: "why",
       header: "Why",
-      cell: (task) => <span className="text-muted-foreground">{taskHoldDetail(task) || "—"}</span>,
+      cell: (task) => (
+        <span className="text-muted-foreground">
+          <LinkifiedText text={taskHoldDetail(task) || "—"} project={project} />
+        </span>
+      ),
       className: "max-w-80",
     });
   }

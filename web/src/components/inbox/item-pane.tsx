@@ -13,8 +13,10 @@ import {
 } from "@/components/inbox/model";
 import { NeedsYou } from "@/components/inbox/needs-you";
 import { TaskContext } from "@/components/inbox/task-context";
+import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
+import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +82,9 @@ function Reasons({ item }: { item: Notification }) {
       <h3 className="font-sans font-medium">Why a review</h3>
       <ul aria-label="Why a review" className="list-disc pl-5">
         {reasons.map((why) => (
-          <li key={why}>{why}</li>
+          <li key={why}>
+            <LinkifiedText text={why} />
+          </li>
         ))}
       </ul>
     </div>
@@ -127,8 +131,14 @@ function Asked(props: PaneProps) {
           · <RelativeTime value={item.created_at} />
         </span>
       </p>
-      <h2 className="reading text-lg leading-snug wrap-anywhere">{item.title}</h2>
-      {message && <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">{message}</p>}
+      <h2 className="reading text-lg leading-snug wrap-anywhere">
+        <LinkifiedText text={item.title} />
+      </h2>
+      {message && (
+        <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">
+          <LinkifiedText text={message} />
+        </p>
+      )}
       {item.kind === "prs_ready" && <Reasons item={item} />}
       {open && gate && <Gate {...props} />}
       {open && !gate && <NeedsYou item={item} run={run} project={project} />}
@@ -169,10 +179,12 @@ export function ItemPane(props: PaneProps) {
       style={{ height }}
       className="flex min-h-60 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
     >
-      <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
-        <Asked {...props} />
-        {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
-      </div>
+      <TaskTextScopeContext value={scopeOf(project, taskKey)}>
+        <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
+          <Asked {...props} />
+          {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
+        </div>
+      </TaskTextScopeContext>
     </aside>
   );
 }

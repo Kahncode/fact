@@ -188,3 +188,15 @@ export function searchQuery(text: string) {
     enabled: text.trim() !== "",
   });
 }
+
+/** The fact version and commit the API runs (the version line); polled, as an API restart sends no change hint. */
+export const aboutQuery = queryOptions({
+  queryKey: ["about"],
+  queryFn: async () => {
+    const { data, response } = await api.GET("/api/v1/about");
+    if (!response.ok || !data)
+      throw new Error(`could not load the version: ${String(response.status)}`);
+    return data;
+  },
+  refetchInterval: 60_000,
+});

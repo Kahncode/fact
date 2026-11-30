@@ -12,7 +12,8 @@ type Run = Schemas["RunDetail"];
 type Live = Schemas["WorkflowStatus"];
 
 // The top of the run page, outcome and outputs first: the task (`TaskLink`), how the run ended or where it is and why
-// it waits, its duration and cost, and what it produced (a change set's PRs, a deployment's URL).
+// it waits, its duration and cost, and what it produced (a change set's PRs, a deployment's URL); beside the task, a
+// small link to the run's workflow in Temporal.
 
 function Deployments({ outputs }: { outputs: Run["outputs"] }) {
   const deployed = (outputs ?? []).filter((output) => output.kind === "deployment" && output.url);
@@ -87,7 +88,20 @@ export function RunHeader({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <TaskLink project={project} taskKey={run.task_key} url={run.task_url} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <TaskLink project={project} taskKey={run.task_key} url={run.task_url} />
+          {run.temporal_url && (
+            <a
+              href={run.temporal_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-sage-ink hover:underline"
+            >
+              Open in Temporal
+              <Icon name="external" className="size-3" />
+            </a>
+          )}
+        </div>
         <h1 className="text-3xl font-semibold wrap-anywhere">
           {run.task_title ?? `Run ${run.workflow_id}`}
         </h1>

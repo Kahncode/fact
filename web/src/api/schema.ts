@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get About
+         * @description Return the API's fact version and factory SHA.
+         */
+        get: operations["get_about_api_v1_about_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifact-urls": {
         parameters: {
             query?: never;
@@ -1303,6 +1323,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AboutOut */
+        AboutOut: {
+            /** Fact Version */
+            fact_version: string;
+            /** Factory Sha */
+            factory_sha: string;
+        };
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -1455,6 +1482,53 @@ export interface components {
             label: string;
             /** Status */
             status: string;
+        };
+        /**
+         * DayActions
+         * @description The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day.
+         */
+        DayActions: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Opened
+             * @default 0
+             */
+            opened: number;
+            /**
+             * Outstanding
+             * @default 0
+             */
+            outstanding: number;
+            /**
+             * Resolved
+             * @default 0
+             */
+            resolved: number;
+        };
+        /**
+         * DayCost
+         * @description The cost reported by the steps that ended on one UTC day, whenever their run was created.
+         */
+        DayCost: {
+            /**
+             * Cost Unknown Steps
+             * @default 0
+             */
+            cost_unknown_steps: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
         };
         /**
          * DayMerges
@@ -1610,8 +1684,12 @@ export interface components {
          * @description The numbers of every project's runs together (Home at `/`).
          */
         Insights: {
+            /** Action Days */
+            action_days: components["schemas"]["DayActions"][];
             /** Auto Merged Share */
             auto_merged_share: number | null;
+            /** Cost Days */
+            cost_days: components["schemas"]["DayCost"][];
             /** Cost Per Task Usd */
             cost_per_task_usd: string | null;
             /** Cost Unknown Steps */
@@ -2069,8 +2147,12 @@ export interface components {
         };
         /** ProjectInsights */
         ProjectInsights: {
+            /** Action Days */
+            action_days: components["schemas"]["DayActions"][];
             /** Auto Merged Share */
             auto_merged_share: number | null;
+            /** Cost Days */
+            cost_days: components["schemas"]["DayCost"][];
             /** Cost Per Task Usd */
             cost_per_task_usd: string | null;
             /** Cost Unknown Steps */
@@ -3375,6 +3457,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_about_api_v1_about_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutOut"];
+                };
+            };
+        };
+    };
     presign_artifact_api_v1_artifact_urls_post: {
         parameters: {
             query?: never;

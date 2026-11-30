@@ -2,11 +2,15 @@ import { useRef, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { TaskLink } from "@/components/links";
 import { CopyBox } from "@/components/ui/copy-button";
+import { remarkTaskKeys } from "@/lib/remark-task-keys";
+import { useTaskTextScope } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 
 // Markdown from a tracker (an issue's body), read-only. react-markdown renders no raw HTML, so a body cannot inject
-// markup; links open in a new tab. It keeps to a reading width (`.reading`) unless its column already bounds it.
+// markup; links open in a new tab. Task keys in its text are task links (`remarkTaskKeys`), in the page's project
+// unless `project` names one. It keeps to a reading width (`.reading`) unless its column already bounds it.
 
 const STYLES = cn(
   "flex flex-col gap-2 text-sm leading-relaxed",
@@ -36,17 +40,36 @@ export function Markdown({
   text,
   className,
   reading = true,
+  project,
+  repo,
 }: {
   text: string;
   className?: string;
   /** Cap the lines at a reading width; off where the column is already about that wide. */
   reading?: boolean;
+  project?: string | undefined;
+  /** The project's task repository, for `owner/repo#12` to read as a task key. */
+  repo?: string | undefined;
 }) {
+  const scope = useTaskTextScope();
+  const inProject = project ?? scope.project;
   return (
     <div className={cn(STYLES, reading && "reading", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, [remarkTaskKeys, { repo: repo ?? scope.repo }]]}
         components={{
+          span: ({ node, children }) => {
+            const taskKey = node?.properties.dataTaskKey;
+            if (typeof taskKey !== "string") return <span>{children}</span>;
+            return (
+              <TaskLink
+                project={inProject}
+                taskKey={taskKey}
+                label={typeof children === "string" ? children : undefined}
+                inline
+              />
+            );
+          },
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noreferrer">
               {children}

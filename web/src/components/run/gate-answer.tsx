@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useAnswerGate } from "@/api/run-actions";
+import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 
 type Step = Schemas["StepOut"];
@@ -80,12 +81,20 @@ export function GateAnswer({ runId, step }: { runId: string; step: Step }) {
   return (
     <section aria-label="Gate" className="flex flex-col gap-2">
       <h3 className="text-base font-semibold">Gate</h3>
-      {question && <p className="reading text-sm whitespace-pre-wrap">{question}</p>}
+      {question && (
+        <p className="reading text-sm whitespace-pre-wrap">
+          <LinkifiedText text={question} />
+        </p>
+      )}
       {step.status === "waiting" && gateId && <GateForm runId={runId} gateId={gateId} />}
       {decision && (
         <p className="text-sm">
           Answered <strong>{decision}</strong>
-          {text(step.outputs?.note) && `: ${text(step.outputs?.note)}`}
+          {text(step.outputs?.note) && (
+            <>
+              : <LinkifiedText text={text(step.outputs?.note)} />
+            </>
+          )}
         </p>
       )}
     </section>

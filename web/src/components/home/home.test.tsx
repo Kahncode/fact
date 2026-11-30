@@ -40,6 +40,8 @@ const WEEK: Schemas["Insights"] = {
     { day: "2026-11-28", no_person: 2, needed_person: 1 },
     { day: "2026-11-29", no_person: 0, needed_person: 0 },
   ],
+  cost_days: [],
+  action_days: [],
   tasks_done: 3,
   cost_usd: "12.40",
   cost_unknown_steps: 0,

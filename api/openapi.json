@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AboutOut": {
+        "properties": {
+          "fact_version": {
+            "title": "Fact Version",
+            "type": "string"
+          },
+          "factory_sha": {
+            "title": "Factory Sha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact_version",
+          "factory_sha"
+        ],
+        "title": "AboutOut",
+        "type": "object"
+      },
       "ActiveRuns": {
         "properties": {
           "active": {
@@ -334,6 +352,61 @@
           "status"
         ],
         "title": "CurrentStage",
+        "type": "object"
+      },
+      "DayActions": {
+        "description": "The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "opened": {
+            "default": 0,
+            "title": "Opened",
+            "type": "integer"
+          },
+          "outstanding": {
+            "default": 0,
+            "title": "Outstanding",
+            "type": "integer"
+          },
+          "resolved": {
+            "default": 0,
+            "title": "Resolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayActions",
+        "type": "object"
+      },
+      "DayCost": {
+        "description": "The cost reported by the steps that ended on one UTC day, whenever their run was created.",
+        "properties": {
+          "cost_unknown_steps": {
+            "default": 0,
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayCost",
         "type": "object"
       },
       "DayMerges": {
@@ -675,6 +748,13 @@
       "Insights": {
         "description": "The numbers of every project's runs together (Home at `/`).",
         "properties": {
+          "action_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayActions"
+            },
+            "title": "Action Days",
+            "type": "array"
+          },
           "auto_merged_share": {
             "anyOf": [
               {
@@ -685,6 +765,13 @@
               }
             ],
             "title": "Auto Merged Share"
+          },
+          "cost_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCost"
+            },
+            "title": "Cost Days",
+            "type": "array"
           },
           "cost_per_task_usd": {
             "anyOf": [
@@ -762,6 +849,8 @@
           "runs",
           "days",
           "merged_days",
+          "cost_days",
+          "action_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -1972,6 +2061,13 @@
       },
       "ProjectInsights": {
         "properties": {
+          "action_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayActions"
+            },
+            "title": "Action Days",
+            "type": "array"
+          },
           "auto_merged_share": {
             "anyOf": [
               {
@@ -1982,6 +2078,13 @@
               }
             ],
             "title": "Auto Merged Share"
+          },
+          "cost_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCost"
+            },
+            "title": "Cost Days",
+            "type": "array"
           },
           "cost_per_task_usd": {
             "anyOf": [
@@ -2063,6 +2166,8 @@
           "runs",
           "days",
           "merged_days",
+          "cost_days",
+          "action_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -5981,6 +6086,25 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/about": {
+      "get": {
+        "description": "Return the API's fact version and factory SHA.",
+        "operationId": "get_about_api_v1_about_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get About"
+      }
+    },
     "/api/v1/artifact-urls": {
       "post": {
         "description": "Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.\n\nAnother pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:\nthe URL is its own credential.",

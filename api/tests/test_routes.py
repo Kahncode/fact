@@ -244,6 +244,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/upgrade/runs/{run_id}/restart", "PATCH"): [
         "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
     ],
+    ("/api/v1/about", "GET"): ["test_version.test_about_names_the_apis_fact_version_and_commit_for_the_ui"],
     ("/api/v1/version", "GET"): [
         "test_version.test_version_names_the_apis_and_every_version_with_open_runs_oldest_first"
     ],

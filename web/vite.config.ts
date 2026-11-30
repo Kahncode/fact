@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { fileURLToPath, URL } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -14,8 +15,18 @@ const forward = {
 };
 const proxy = { "/api": forward, "/auth": forward };
 
+// The commit the UI is built (or served by the dev server) from, shown beside the API's when the two differ.
+function uiSha(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: { __FACT_UI_SHA__: JSON.stringify(uiSha()) },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

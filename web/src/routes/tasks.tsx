@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Page } from "@/components/page";
 import { PAGE_CLASSES } from "@/lib/page";
+import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
 import { TaskDetail } from "@/components/tasks/task-detail";
@@ -83,7 +84,9 @@ export function TaskPage({ project, taskKey }: { project: string; taskKey: strin
         failed={`Could not load ${taskKey}.`}
       >
         {(data, { placeholder, note }) => (
-          <TaskDetail project={project} task={data} placeholder={placeholder} note={note} />
+          <TaskTextScopeContext value={scopeOf(project, data.key)}>
+            <TaskDetail project={project} task={data} placeholder={placeholder} note={note} />
+          </TaskTextScopeContext>
         )}
       </LiveQuery>
     </main>

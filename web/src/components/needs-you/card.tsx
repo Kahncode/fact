@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { LinkifiedText } from "@/components/linkified-text";
 
 // The Needs you card (docs/spec/11-ui-and-notifications.md, Inbox): what a task or a run needs from a person, in one
 // line, and the actions that do it. The same card in the inbox's opened item and on the task's page; framed as Home's
@@ -26,7 +27,7 @@ export function NeedsYouCard({
         <p className="flex min-w-0 flex-[1_1_14rem] items-center gap-2.5 wrap-anywhere">
           <Icon name="gate" className="text-status-waiting" />
           <span>
-            <span className="font-semibold">Needs you</span>: {reason}
+            <span className="font-semibold">Needs you</span>: <LinkifiedText text={reason} />
           </span>
         </p>
         <div className="flex flex-wrap gap-2">{children}</div>

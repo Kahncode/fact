@@ -2,13 +2,13 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
-import { Icon } from "@/components/icons";
+import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 
 type Run = Schemas["RunDetail"];
 
 // The run's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): Stop, which asks why;
-// Add instruction, text for the run's next agent step, shown queued until a step takes it; Open in Temporal.
+// Add instruction, text for the run's next agent step, shown queued until a step takes it.
 
 const STOPPING =
   "Stopping: the run ends stopped once its worker has written the handoff note and removed its workspace.";
@@ -166,7 +166,7 @@ export function QueuedInstructions({ instructions }: { instructions: readonly st
             key={index}
             className="reading rounded-md border border-dashed bg-card px-3 py-2 whitespace-pre-wrap"
           >
-            {text}
+            <LinkifiedText text={text} />
           </li>
         ))}
       </ul>
@@ -184,38 +184,28 @@ export function RunActions({ run }: { run: Run }) {
   };
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        {active && (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setOpen("stop");
-              }}
-            >
-              Stop
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setOpen("instruction");
-              }}
-            >
-              Add instruction
-            </Button>
-          </>
-        )}
-        {run.temporal_url && (
-          <Button variant="outline" size="sm" asChild>
-            <a href={run.temporal_url} target="_blank" rel="noreferrer">
-              Open in Temporal
-              <Icon name="external" />
-            </a>
+      {active && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setOpen("stop");
+            }}
+          >
+            Stop
           </Button>
-        )}
-      </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setOpen("instruction");
+            }}
+          >
+            Add instruction
+          </Button>
+        </div>
+      )}
       {open === "stop" && <StopForm run={run} onDone={close} />}
       {open === "instruction" && <InstructionForm run={run} onDone={close} />}
       {notice && (
