@@ -46,7 +46,7 @@ async def test_off_survives_an_api_restart(settings: Settings) -> None:
 
 @pytest.fixture
 async def prod_app(settings: Settings) -> AsyncIterator[FastAPI]:
-    application = create_app(settings.model_copy(update={"env": AppEnv.PROD}))
+    application = create_app(settings.model_copy(update={"env": AppEnv.PRODUCTION}))
     async with application.router.lifespan_context(application):
         application.state.temporal = FakeTemporal(forbid=True)
         yield application

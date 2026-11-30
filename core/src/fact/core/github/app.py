@@ -116,14 +116,21 @@ class GitHubApp:
         cls, settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
     ) -> GitHubApp:
         """
-        Build from `github_app_id` and `github_app_private_key_path`; raises `GitHubAppConfigError` if unset.
+        Build from `github_app_id` and `github_app_private_key` (the PEM), else `github_app_private_key_path`.
+
+        Raises `GitHubAppConfigError` if unset.
 
         A relative key path is resolved from the folder of `config_file()` (the default fact.yaml), even when
         `settings` was loaded from another file.
         """
         s = settings or get_settings()
+        if s.github_app_id is not None and s.github_app_private_key is not None:
+            key = s.github_app_private_key.get_secret_value()
+            if "\n" not in key:  # pasted on one line with `\n` escapes
+                key = key.replace("\\n", "\n")
+            return cls(s.github_app_id, key, api_url=s.github_api_url, transport=transport)
         if s.github_app_id is None or s.github_app_private_key_path is None:
-            msg = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
+            msg = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH (or _KEY)"
             raise GitHubAppConfigError(msg)
         key_path = Path(s.github_app_private_key_path).expanduser()
         if not key_path.is_absolute():
@@ -288,7 +295,7 @@ async def _pages(client: httpx.AsyncClient, path: str, key: str | None) -> list[
         page += 1
 
 
-_SHARED: dict[tuple[str | None, str | None, str], GitHubApp] = {}
+_SHARED: dict[tuple[str | None, str | None, bool, str], GitHubApp] = {}
 
 
 def shared_app(settings: Settings | None = None) -> GitHubApp:
@@ -301,6 +308,7 @@ def shared_app(settings: Settings | None = None) -> GitHubApp:
     key = (
         None if s.github_app_id is None else str(s.github_app_id),
         None if s.github_app_private_key_path is None else str(s.github_app_private_key_path),
+        s.github_app_private_key is not None,
         s.github_api_url,
     )
     if key not in _SHARED:

@@ -46,6 +46,11 @@ def ensure_local_token(settings: Settings) -> str:
 
 
 def auth_headers(settings: Settings) -> dict[str, str]:
-    """Return the `Authorization` header a local client sends, or none when there is no token."""
-    token = read_local_token(settings)
+    """
+    Return the `Authorization` header a client of the API sends, or none when there is no token.
+
+    `settings.service_token` when set (hosted: the control worker, the task sync), else the local token.
+    """
+    secret = settings.service_token
+    token = secret.get_secret_value() if secret is not None else read_local_token(settings)
     return {"Authorization": f"Bearer {token}"} if token else {}

@@ -1,0 +1,44 @@
+# The `api` image (`docs/deploy.md`): the FastAPI app serving the built UI, migrations (`python -m fact.core.migrate`,
+# the pre-deploy command in railway.toml) and the task sync (`python -m fact.api.sync`, the `sync` cron service).
+# Build from the repository root: docker build -f docker/api.Dockerfile .
+
+FROM node:22-slim AS ui
+# Public values the UI is built with (Supabase sign-in); without them its login page asks for a `fact dev` link.
+# Railway passes a service variable of the same name as the build argument.
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+WORKDIR /app/web
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
+FROM debian:trixie-slim
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
+ENV UV_PYTHON_INSTALL_DIR=/opt/python \
+    UV_PYTHON_PREFERENCE=only-managed \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH=/app/.venv/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    FACT_ENV=production
+WORKDIR /app
+# Dependencies first, from the lock alone, so a code change reuses this layer
+COPY pyproject.toml uv.lock .python-version ./
+COPY core/pyproject.toml core/
+COPY api/pyproject.toml api/
+COPY worker/pyproject.toml worker/
+COPY sdk/pyproject.toml sdk/
+COPY cli/pyproject.toml cli/
+RUN uv sync --locked --no-dev --package fact-api --no-install-workspace
+COPY . .
+RUN uv sync --locked --no-dev --package fact-api
+COPY --from=ui /app/web/dist web/dist
+RUN mkdir -p /data
+EXPOSE 8000
+CMD ["python", "-m", "fact.api"]

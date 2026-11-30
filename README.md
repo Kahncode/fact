@@ -100,7 +100,7 @@ Run it alone with `uv run python -m fact.api`. It serves on the host and port fr
 
 A published route or field never changes: `api/openapi.json` is the committed OpenAPI schema, and a test fails when the live API removes or changes anything in it, or adds something until you regenerate it with `uv run python scripts/openapi_snapshot.py` (then `pnpm gen:api` in `web/`, or CI fails on the stale UI types).
 
-Every response carries an `X-Request-ID` header (send your own to propagate it), and each request produces one `request_completed` log line. Set `FACT_LOG_LEVEL` to override the log level (default DEBUG locally, INFO in `test` and `prod`); see `docs/ARCHITECTURE.md` for logging details.
+Every response carries an `X-Request-ID` header (send your own to propagate it), and each request produces one `request_completed` log line. Set `FACT_LOG_LEVEL` to override the log level (default DEBUG locally, INFO in `test` and `production`); see `docs/ARCHITECTURE.md` for logging details.
 
 ## Workflows
 
@@ -118,6 +118,6 @@ fact has one version (`0.7.0`, in the root `pyproject.toml`; before 1.0 a breaki
 
 - **Design:** `docs/spec/`, one file per section, starting from `docs/spec/README.md`.
 - **Architecture:** `docs/ARCHITECTURE.md`, index of components and what exists in code today.
-- **Deploy:** `docs/deploy.md`, setting up a hosted factory (today: sign-in with Supabase Auth, sign-ups off, accounts created on the dashboard, email through Resend).
+- **Deploy:** `docs/deploy.md`, setting up the hosted factory on Railway and Supabase step by step: the images (`docker/`), Railway config (`railway.toml`, `railway/`), settings (`fact.production.yaml`, `FACT_ENV=production`), every service variable, Resend, Cloudflare DNS and Access, the GitHub App, the first pool token and the PC's runner.
 - **Work:** GitHub issues on `Kahncode/fact`. `tasks/backlog.md` holds ideas not yet planned; `tasks/README.md` describes the task-file format for projects that use files.
 

@@ -2,7 +2,7 @@
 A breaking upgrade (`fact.core.migration_rules`): stop the open runs, upgrade, then start their tasks again.
 
 The follower (`fact.cli.follow`) starts one when a migration between the running pin's head and the new pin's head
-says `breaking = True`, with the new pin prepared but not current. `BreakingUpgrade`, a restarter polled by the
+says `breaking = True`, or when the two pins' `API_COMPAT` differs (the new API refuses the old workers), with the new pin prepared but not current. `BreakingUpgrade`, a restarter polled by the
 supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<data_dir>/run/upgrade.json` so a
 `fact dev` that starts with the file finishes it:
 

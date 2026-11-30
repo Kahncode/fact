@@ -112,7 +112,7 @@ async def test_unhandled_error_detail_only_in_local_and_test(
         raise RuntimeError("secret-dsn")  # noqa: EM101
 
     assert "detail" in (await client.get("/boom3")).json()
-    app.state.settings = settings.model_copy(update={"env": AppEnv.PROD})
+    app.state.settings = settings.model_copy(update={"env": AppEnv.PRODUCTION})
     body = (await client.get("/boom3")).json()
     assert "detail" not in body
     assert "secret-dsn" not in str(body)

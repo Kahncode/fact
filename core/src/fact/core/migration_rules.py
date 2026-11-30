@@ -5,7 +5,8 @@ A migration's `upgrade()` is breaking when it drops or renames a table or column
 nullability, default or name), adds a constraint to an existing table, or adds a NOT NULL column without a server
 default (`breaking_ops`). Modules are read as source (`ast`), never imported, so the CLI can read another pin's.
 `core/tests/test_migrations_additive.py` fails on a breaking migration that does not declare it; the follower
-(`fact.cli.follow`) reads the migrations between two pins' heads (`between`) to tell a breaking upgrade.
+(`fact.cli.follow`) reads the migrations between two pins' heads (`between`) to tell a breaking upgrade. A change whose
+API refuses older generations' workers is breaking too: it raises `fact.core.api_compat.API_COMPAT` (`api_compat`).
 """
 
 import ast
@@ -13,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VERSIONS = Path("core/migrations/versions")  # in a factory checkout
+API_COMPAT = Path("core/src/fact/core/api_compat.py")  # in a factory checkout (`fact.core.api_compat`)
+BASE_API_COMPAT = 1  # a pin from before `API_COMPAT` existed counts as its first value
 # `op.<name>` / `batch.<name>` calls breaking whatever their arguments
 BREAKING_CALLS = frozenset(
     {
@@ -150,12 +153,31 @@ def undeclared(path: Path) -> list[str]:
     return breaking_ops(path.read_text(encoding="utf-8"))
 
 
+def api_compat(checkout: Path) -> int:
+    """Return the `API_COMPAT` a factory checkout declares, read as source; `BASE_API_COMPAT` when it has none."""
+    path = checkout / API_COMPAT
+    if not path.is_file():
+        return BASE_API_COMPAT
+    value = _assigned(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))).get("API_COMPAT")
+    if not isinstance(value, int):
+        msg = f"{path}: API_COMPAT is not a literal integer"
+        raise ValueError(msg)  # noqa: TRY004 - a malformed checkout, not a wrong argument
+    return value
+
+
 def breaking_between(old_checkout: Path, new_checkout: Path) -> list[str]:
     """
-    Return the breaking migrations an upgrade from `old_checkout` to `new_checkout` runs; [] when additive.
+    Return why an upgrade from `old_checkout` to `new_checkout` is breaking; [] when it is not.
 
-    When the old head is not an ancestor of the new one (a rollback, a broken chain), the upgrade counts as breaking.
+    It is when `API_COMPAT` differs (the new API refuses the old generation's workers), when a migration between the
+    heads is breaking, and when the old head is not an ancestor of the new one (a rollback, a broken chain).
     """
+    old_compat, new_compat = api_compat(old_checkout), api_compat(new_checkout)
+    compat = [] if old_compat == new_compat else [f"API_COMPAT {old_compat} -> {new_compat}"]
+    return compat + _breaking_migrations(old_checkout, new_checkout)
+
+
+def _breaking_migrations(old_checkout: Path, new_checkout: Path) -> list[str]:
     old_head = head(read_all(old_checkout / VERSIONS))
     migrations = read_all(new_checkout / VERSIONS)
     new_head = head(migrations)

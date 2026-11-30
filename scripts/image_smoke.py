@@ -1,0 +1,80 @@
+"""
+Check a built `api` image (`docker/api.Dockerfile`): its migrations run, and it serves `/health` and the UI on SQLite.
+
+CI's `images` job runs it after `docker build`: `uv run python scripts/image_smoke.py <image>`. It starts the image
+as Railway does (`FACT_ENV=production`), with no database URL, so the factory DB is SQLite in the container's `/data`.
+"""
+
+import argparse
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from http import HTTPStatus
+
+PORT = 18000
+WAIT_S = 90.0
+CONTAINER = "fact-image-smoke"
+
+
+def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["docker", *args], capture_output=True, text=True, check=check)  # noqa: S603, S607
+
+
+def get(path: str) -> tuple[int, str]:
+    url = f"http://127.0.0.1:{PORT}{path}"
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:
+            return response.status, response.read().decode()
+    except urllib.error.HTTPError as exc:
+        return exc.code, ""
+
+
+def wait_healthy() -> None:
+    deadline = time.monotonic() + WAIT_S
+    while time.monotonic() < deadline:
+        try:
+            if get("/health")[0] == HTTPStatus.OK:
+                return
+        except OSError:
+            pass  # not listening yet
+        time.sleep(1)
+    msg = f"/health did not answer 200 within {WAIT_S:.0f} s"
+    raise RuntimeError(msg)
+
+
+def check(image: str) -> None:
+    migrate = docker("run", "--rm", image, "python", "-m", "fact.core.migrate", check=False)
+    if migrate.returncode != 0:
+        msg = f"migrations failed:\n{migrate.stdout}{migrate.stderr}"
+        raise RuntimeError(msg)
+    docker("run", "--detach", "--name", CONTAINER, "--publish", f"127.0.0.1:{PORT}:8000", image)
+    wait_healthy()
+    status, body = get("/")
+    if status != HTTPStatus.OK or '<div id="root">' not in body:
+        msg = f"/ answered {status} without the UI's index.html"
+        raise RuntimeError(msg)
+    status, body = get("/projects/fact/tasks")  # a UI route: the single-page app's index too
+    if status != HTTPStatus.OK or '<div id="root">' not in body:
+        msg = f"a UI path answered {status} without the UI's index.html"
+        raise RuntimeError(msg)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", help="the api image to check, such as fact-api:ci")
+    image = parser.parse_args().image
+    try:
+        check(image)
+    except RuntimeError as exc:
+        logs = docker("logs", CONTAINER, check=False)
+        print(logs.stdout, logs.stderr, sep="\n", file=sys.stderr)
+        sys.exit(f"image_smoke: {exc}")
+    finally:
+        docker("rm", "--force", CONTAINER, check=False)
+    print(f"{image}: migrations, /health and the UI ok")
+
+
+if __name__ == "__main__":
+    main()

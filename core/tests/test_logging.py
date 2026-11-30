@@ -25,7 +25,7 @@ def _lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, object]]:
 
 
 def test_run_id_bound_only_inside_bind_run(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod")
+    configure_logging("production")
     log = get_logger("t")
 
     log.info("before")
@@ -45,7 +45,7 @@ def test_run_id_bound_only_inside_bind_run(capsys: pytest.CaptureFixture[str]) -
 
 
 def test_stdlib_records_go_through_structlog(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod")
+    configure_logging("production")
 
     with bind_run("run-2"):
         logging.getLogger("uvicorn.error").warning("from %s", "stdlib")
@@ -58,7 +58,7 @@ def test_stdlib_records_go_through_structlog(capsys: pytest.CaptureFixture[str])
 
 
 def test_bind_run_restores_outer_binding(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod")
+    configure_logging("production")
     log = get_logger("t")
 
     with bind_run("outer"):
@@ -73,7 +73,7 @@ def test_bind_run_restores_outer_binding(capsys: pytest.CaptureFixture[str]) -> 
     assert "step_id" not in restored
 
 
-@pytest.mark.parametrize("env", ["local", "prod"])
+@pytest.mark.parametrize("env", ["local", "production"])
 def test_exception_traceback_rendered(env: str, capsys: pytest.CaptureFixture[str]) -> None:
     configure_logging(env)
     try:
@@ -103,7 +103,7 @@ def test_console_renderer_for_local_and_test(capsys: pytest.CaptureFixture[str])
 
 
 def test_level_filters(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod", level="warning")
+    configure_logging("production", level="warning")
     get_logger("t").info("quiet")
     get_logger("t").warning("loud")
 
@@ -112,7 +112,7 @@ def test_level_filters(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_json_has_callsite_and_gcp_fields(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod", gcp=True)
+    configure_logging("production", gcp=True)
     get_logger("t").info(
         "done",
         http_request={"method": "GET", "url": "/x", "headers": {"user-agent": "ua"}},
@@ -135,12 +135,12 @@ def test_json_has_callsite_and_gcp_fields(capsys: pytest.CaptureFixture[str]) ->
 
 def test_effective_log_level_per_env() -> None:
     assert Settings(env=AppEnv.LOCAL).effective_log_level == "DEBUG"
-    assert Settings(env=AppEnv.PROD).effective_log_level == "INFO"
-    assert Settings(env=AppEnv.PROD, log_level="warning").effective_log_level == "WARNING"
+    assert Settings(env=AppEnv.PRODUCTION).effective_log_level == "INFO"
+    assert Settings(env=AppEnv.PRODUCTION, log_level="warning").effective_log_level == "WARNING"
 
 
 def test_gcp_keeps_bodies(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod", gcp=True)
+    configure_logging("production", gcp=True)
     get_logger("t").info(
         "done",
         http_request={"method": "POST", "url": "/x", "query": "a=1", "headers": {}, "body": {"k": 1}},
@@ -153,7 +153,7 @@ def test_gcp_keeps_bodies(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_debug_shows_facts_lines_but_only_warnings_of_http_and_db_libraries(capsys: pytest.CaptureFixture[str]) -> None:
-    configure_logging("prod", "DEBUG")
+    configure_logging("production", "DEBUG")
     get_logger("fact.api").debug("ours")
     logging.getLogger("httpcore.http11").debug("send_request_headers.started")
     logging.getLogger("httpx").info("HTTP Request: GET ...")
