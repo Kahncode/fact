@@ -1,8 +1,9 @@
 """
 Write the SDK API snapshot to `sdk/api-snapshot.json`, sorted and stable so diffs stay small.
 
-Run after an intended change to the public `fact.sdk` API or the `.fact/project.yaml` schema, once fact's version
-(the root `pyproject.toml`) has moved: the patch for a compatible change, the minor (before 1.0) for a breaking one.
+Run after an intended change to the public `fact.sdk` API or the schema of `.fact/project.yaml` or a schedule file,
+once fact's version (the root `pyproject.toml`) has moved: the patch for a compatible change, the minor (before 1.0)
+for a breaking one.
 It refuses to write the snapshot while the version has not moved far enough: `uv run python scripts/sdk_snapshot.py`.
 """
 

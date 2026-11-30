@@ -192,3 +192,35 @@ def test_a_wrong_file_fails(tmp_path: Path, text: str, name: str | None, found: 
     fact_dir = _project(tmp_path)
     _write_file(fact_dir, text, name)
     assert any(found in str(p) for p in check.check(fact_dir)), check.check(fact_dir)
+
+
+def _schedule(fact_dir: Path, text: str) -> None:
+    (fact_dir / "schedules").mkdir()
+    (fact_dir / "schedules" / "weekly.yaml").write_text(text, encoding="utf-8")
+
+
+def test_a_valid_schedule_passes(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path)
+    workflow = yaml.safe_load((fact_dir / "project.yaml").read_text(encoding="utf-8"))["workflows"]["default"]
+    _schedule(fact_dir, f"title: Weekly\ncron: '0 6 * * 1'\nworkflow: {workflow}\nprompt: implement\n")
+    assert check.check(fact_dir) == []
+
+
+@pytest.mark.parametrize(
+    ("fields", "found"),
+    [
+        ("cron: 'every monday'\nprompt: implement\n", "cron 'every monday' must have 5 fields"),
+        ("cron: '0 6 * * 1'\nprompt: implement\nworkflow: nowhere\n", "names workflow 'nowhere'"),
+        ("cron: '0 6 * * 1'\nprompt: missing\n", "prompts/missing.md is missing"),
+        ("cron: '0 6 * * 1'\nprompt: implement\nbody: Do it.\n", "exactly one of prompt"),
+    ],
+)
+def test_a_wrong_schedule_fails_naming_its_file(tmp_path: Path, fields: str, found: str) -> None:
+    fact_dir = _project(tmp_path)
+    workflow = yaml.safe_load((fact_dir / "project.yaml").read_text(encoding="utf-8"))["workflows"]["default"]
+    workflow_line = "" if "workflow:" in fields else f"workflow: {workflow}\n"
+    _schedule(fact_dir, f"title: Weekly\n{workflow_line}{fields}")
+
+    (problem,) = check.check(fact_dir)
+    assert problem.where == ".fact/schedules/weekly.yaml"
+    assert found in problem.message
