@@ -41,12 +41,14 @@ function serve(items: Item[]) {
     return changed;
   };
   server.use(
-    http.get("/api/v1/notifications", ({ request, response }) =>
-      response(200).json(shown(new URL(request.url).searchParams)),
-    ),
-    http.get("/api/v1/notifications/count", ({ request, response }) =>
-      response(200).json({ count: shown(new URL(request.url).searchParams).length }),
-    ),
+    http.get("/api/v1/notifications", ({ request, response }) => {
+      const query = new URL(request.url).searchParams;
+      const found = shown(query);
+      return response(200).json({
+        items: query.get("limit") === "0" ? [] : found,
+        count: found.length,
+      });
+    }),
     http.get("/api/v1/notifications/{notification_id}", ({ params, response }) => {
       const id = Number(params.notification_id);
       return response(200).json(items.find((item) => item.id === id) ?? notification({ id }));
@@ -162,7 +164,7 @@ test("a failed run offers its failed step, no new run and no way to dismiss it",
   const needs = within(pane).getByRole("region", { name: "Needs you" });
   expect(await within(needs).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
     "href",
-    "/demo/runs/r1?step=s2",
+    "/projects/demo/runs/r1?step=s2",
   );
   expect(within(needs).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
@@ -263,9 +265,12 @@ test("an item the shown filter does not hold still opens by its id", async () =>
 });
 
 test("a list cut at one page says how many it leaves out", async () => {
-  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  const first = notification({ id: 1, created_at: new Date().toISOString() });
+  serve([first]);
   server.use(
-    http.get("/api/v1/notifications/count", ({ response }) => response(200).json({ count: 120 })),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [first], count: 120 }),
+    ),
   );
   renderWithRouter(<OpenInbox />);
 

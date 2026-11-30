@@ -18,7 +18,7 @@ HOME, CONFIG, NEXT_CONFIG = "d" * 40, "e" * 40, "f" * 40
 
 async def _run(client: AsyncClient, workflow_id: str, build_id: str, status: str) -> None:
     body = {"workflow_id": workflow_id, "project": "fact", "task_key": "M1-03", "workflow_type": "standard"}
-    run = (await client.post("/api/v1/runs", json=body)).json()
+    run = (await client.post("/api/v1/run-records", json=body)).json()
     update = {"status": status, "worker_version": build_id, "home_sha": HOME, "config_version": build_id[13:]}
     response = await client.patch(f"/api/v1/runs/{run['id']}", json=update)
     assert response.status_code == HTTPStatus.OK

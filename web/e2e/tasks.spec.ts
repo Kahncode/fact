@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test("All tasks lists every task in the Queue's table, and searches fact's copy", async ({
   page,
 }) => {
-  await page.goto("/demo/tasks");
+  await page.goto("/projects/demo/tasks");
   await page
     .getByRole("group", { name: "View" })
     .getByRole("button", { name: "All tasks" })
@@ -27,7 +27,7 @@ test("All tasks lists every task in the Queue's table, and searches fact's copy"
 });
 
 test("a seeded task's page shows the issue and starts a run of it", async ({ page }) => {
-  await page.goto("/demo/tasks");
+  await page.goto("/projects/demo/tasks");
   const next = page.getByRole("table", { name: "Next up" });
 
   await next
@@ -46,7 +46,7 @@ test("a seeded task's page shows the issue and starts a run of it", async ({ pag
 
   await page.getByRole("button", { name: "Run now" }).click();
 
-  await expect(page).toHaveURL(/\/demo\/runs\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+$/);
   await expect(page.getByRole("main")).toContainText("gh:example/demo#1");
   await expect(page.getByRole("main")).toContainText("Queued");
 });

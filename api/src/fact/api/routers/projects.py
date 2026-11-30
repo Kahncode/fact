@@ -4,7 +4,7 @@ The project registry over HTTP: list, read (with the project-wide settings of it
 Creating a project checks its home first (`fact.api.project_home`): the GitHub App reaches it and its
 `.fact/project.yaml` exists and parses; otherwise nothing is registered and the answer (422) says what is wrong.
 
-`POST /projects/{name}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
+`POST /projects/{project}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
 Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
 held and why (`held`: paused), for the Home banners.
 """
@@ -95,12 +95,12 @@ async def list_projects(session: Session) -> list[ProjectOut]:
     return [await _out(session, p) for p in await session.scalars(select(Project).order_by(Project.name))]
 
 
-@router.get("/projects/{name}")
-async def get_project(name: str, request: Request, session: Session) -> ProjectDetail:
-    project = await _project(session, name)
-    out = await _out(session, project)
+@router.get("/projects/{project}")
+async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
+    row = await _project(session, project)
+    out = await _out(session, row)
     try:
-        config, text = await project_settings_text(request.app.state.settings, ref_of(project))
+        config, text = await project_settings_text(request.app.state.settings, ref_of(row))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
     pool = await project_pool_load(request.app.state.settings, session, config.runner_pool)
@@ -130,20 +130,20 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"))
 
 
-@router.post("/projects/{name}/pause")
-async def pause_project(name: str, session: Session) -> ProjectOut:
+@router.post("/projects/{project}/pause")
+async def pause_project(project: str, session: Session) -> ProjectOut:
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
-    project = await _project(session, name)
-    project.paused = True
+    row = await _project(session, project)
+    row.paused = True
     await session.commit()
-    return await _out(session, project)
+    return await _out(session, row)
 
 
-@router.post("/projects/{name}/resume")
-async def resume_project(name: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
+@router.post("/projects/{project}/resume")
+async def resume_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Let the scheduler start the project's tasks again, filling its pool's free slots after the response."""
-    project = await _project(session, name)
-    project.paused = False
+    row = await _project(session, project)
+    row.paused = False
     await session.commit()
-    background.add_task(start_project_pool, request.app.state, name)
-    return await _out(session, project)
+    background.add_task(start_project_pool, request.app.state, project)
+    return await _out(session, row)

@@ -12,7 +12,7 @@ function insightsFrom(url: string): string | null {
 
 test("switching the time range refetches the project's insights", async ({ page }) => {
   const first = page.waitForRequest((request) => insightsFrom(request.url()) !== null);
-  await page.goto("/demo/insights");
+  await page.goto("/projects/demo/insights");
   const thirtyDays = insightsFrom((await first).url()) ?? "";
   await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 
@@ -36,7 +36,7 @@ test("switching the time range refetches the project's insights", async ({ page 
 test("the workflow view draws its stages with their numbers and the versions that ran it", async ({
   page,
 }) => {
-  await page.goto("/demo/insights");
+  await page.goto("/projects/demo/insights");
   await page.getByRole("button", { name: "Workflow standard" }).click();
 
   await expect(page).toHaveURL(/[?&]workflow=standard/);

@@ -56,7 +56,7 @@ async def _mirror(app: FastAPI, github: MirrorGitHub) -> None:
 
 async def _add_run(client: AsyncClient, n: int, task: str, **update: str) -> str:
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": task, "workflow_type": "standard"}
-    run = (await client.post("/api/v1/runs", json=body)).json()
+    run = (await client.post("/api/v1/run-records", json=body)).json()
     if update:
         await client.patch(f"/api/v1/runs/{run['id']}", json=update)
     return run["id"]
@@ -233,14 +233,16 @@ async def test_release_removes_the_hold_and_resolves_its_notification(
 ) -> None:
     await _mirror(app, github)  # #5 is first seen held: it gets its run-less `task_held`
     held = {"kind": "task_held", "resolved": "false"}
-    assert [n["task_key"] for n in (await client.get("/api/v1/notifications", params=held)).json()] == ["gh:acme/app#5"]
+    assert [n["task_key"] for n in (await client.get("/api/v1/notifications", params=held)).json()["items"]] == [
+        "gh:acme/app#5"
+    ]
 
     response = await client.post(f"{TASKS}/gh:acme/app%235/release")
 
     assert response.status_code == 200  # noqa: PLR2004
     assert NEEDS_HUMAN not in github.issues[5].labels
     assert response.json()["state"] == "ready"
-    assert (await client.get("/api/v1/notifications", params=held)).json() == []
+    assert (await client.get("/api/v1/notifications", params=held)).json()["items"] == []
     assert (await client.post(f"{TASKS}/gh:acme/app%232/release")).status_code == 409  # noqa: PLR2004 - closed
 
 

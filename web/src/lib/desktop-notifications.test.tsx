@@ -59,7 +59,8 @@ test("more new notifications than one page all show, paged back to the last one 
       lists += 1;
       const query = new URL(request.url).searchParams;
       const offset = Number(query.get("offset") ?? 0);
-      return response(200).json(items.slice(offset, offset + Number(query.get("limit"))));
+      const page = items.slice(offset, offset + Number(query.get("limit")));
+      return response(200).json({ items: page, count: items.length });
     }),
   );
 
@@ -87,7 +88,7 @@ test("a notification created while the app is open shows on the desktop, and cli
   server.use(
     http.get("/api/v1/notifications", ({ response }) => {
       lists += 1;
-      return response(200).json(items);
+      return response(200).json({ items, count: items.length });
     }),
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([
@@ -117,5 +118,5 @@ test("a notification created while the app is open shows on the desktop, and cli
 
   await expect.poll(() => shown.map((each) => each.title)).toEqual(["gh:Kahncode/fact#30 failed"]);
   shown[0]?.onclick?.();
-  await expect.poll(() => router.state.location.href).toBe("/demo/inbox?item=2");
+  await expect.poll(() => router.state.location.href).toBe("/projects/demo/inbox?item=2");
 });

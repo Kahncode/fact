@@ -97,14 +97,14 @@ async def test_removing_the_hold_on_the_task_resolves_its_task_held(client: Asyn
     github.issues[1].labels.append(NEEDS_HUMAN)
     await client.post(HYDRATE)
     body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": TASK, "workflow_type": "standard"}
-    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
     await client.post("/api/v1/notifications", json=held)
 
     github.issues[1].labels.remove(NEEDS_HUMAN)  # a person released it on GitHub
     await client.post(HYDRATE)
 
-    assert (await client.get("/api/v1/notifications")).json() == []
+    assert (await client.get("/api/v1/notifications")).json()["items"] == []
 
 
 async def test_a_task_held_outside_fact_gets_one_task_held_until_released(
@@ -115,24 +115,24 @@ async def test_a_task_held_outside_fact_gets_one_task_held_until_released(
     await client.post(HYDRATE)
     await client.post(HYDRATE)  # still held: no second one
 
-    inbox = (await client.get("/api/v1/notifications")).json()
+    inbox = (await client.get("/api/v1/notifications")).json()["items"]
     assert [(n["kind"], n["run_id"], n["task_key"], n["body"]) for n in inbox] == [
         ("task_held", None, TASK, "Do what the task says, then mark it Done.")
     ]
     github.issues[1].labels.remove(NEEDS_HUMAN)
     await client.post(HYDRATE)
-    assert (await client.get("/api/v1/notifications")).json() == []
+    assert (await client.get("/api/v1/notifications")).json()["items"] == []
 
 
 async def test_a_task_its_running_run_holds_waits_for_the_runs_own_task_held(
     client: AsyncClient, github: MirrorGitHub
 ) -> None:
     body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": TASK, "workflow_type": "standard"}
-    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     github.issues[1].labels.append(NEEDS_HUMAN)  # the run's end reports the hold before it records the end
 
     await client.post(HYDRATE)
-    assert (await client.get("/api/v1/notifications")).json() == []
+    assert (await client.get("/api/v1/notifications")).json()["items"] == []
 
     held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
     created = (await client.post("/api/v1/notifications", json=held)).json()

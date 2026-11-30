@@ -145,7 +145,7 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
   const started: string[] = [];
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
-    http.post("/api/v1/runs/start", async ({ request, response }) => {
+    http.post("/api/v1/runs", async ({ request, response }) => {
       started.push((await request.json()).task_key);
       return response(201).json({
         project: "acme",
@@ -192,5 +192,5 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
   fireEvent.click(screen.getByRole("button", { name: "Run now" }));
 
   await expect.poll(() => started).toEqual(["fact:acme/nightly"]);
-  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-new");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");
 });

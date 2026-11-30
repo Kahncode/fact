@@ -19,11 +19,13 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
 }
 
 test.each([
-  ["/acme/tasks/gh%3Aacme%2Fapp%2312", "acme", "/$project/tasks"],
-  ["/acme/runs", "acme", "/$project/runs"],
-  ["/acme", "acme", "/$project"],
-  ["/acme/onboarding", "acme", "/$project"], // not a tab: the project's home
-  ["/projects", undefined, "/$project"],
+  ["/projects/acme/tasks/gh%3Aacme%2Fapp%2312", "acme", "/projects/$project/tasks"],
+  ["/projects/acme/runs", "acme", "/projects/$project/runs"],
+  ["/projects/acme", "acme", "/projects/$project"],
+  ["/projects/acme/onboarding", "acme", "/projects/$project"], // not a tab: the project's home
+  ["/projects/projects/runs", "projects", "/projects/$project/runs"], // a project named as the namespace
+  ["/projects", "projects", "/projects/$project"], // the Projects page, not the project `projects`
+  ["/projects", undefined, "/projects/$project"],
 ])("switching from %s keeps its tab", (pathname, current, expected) => {
   expect(tabRoute(pathname, current)).toBe(expected);
 });
@@ -33,13 +35,15 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([project(1, "acme"), project(2, "shop")]),
     ),
-    http.get("/api/v1/notifications", ({ response }) => response(200).json([])),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [], count: 0 }),
+    ),
     http.get("/api/v1/project-activity", ({ response }) => response(200).json([])),
   );
   const root = createRootRoute({ component: () => <ProjectSwitcher current="acme" /> });
   const router = createRouter({
     routeTree: root,
-    history: createMemoryHistory({ initialEntries: ["/acme/runs/r1"] }),
+    history: createMemoryHistory({ initialEntries: ["/projects/acme/runs/r1"] }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -57,7 +61,7 @@ test("the switcher opens on g p and lists Home, each project on the same tab, an
   expect(within(menu).getByRole("menuitem", { name: /^Home/ })).toHaveAttribute("href", "/");
   expect(await within(menu).findByRole("menuitem", { name: /^shop/ })).toHaveAttribute(
     "href",
-    "/shop/runs",
+    "/projects/shop/runs",
   );
   expect(within(menu).getByRole("menuitem", { name: "All projects →" })).toHaveAttribute(
     "href",

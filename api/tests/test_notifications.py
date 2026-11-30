@@ -9,7 +9,7 @@ RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "task:M2-03", "work
 
 
 async def _run_id(client: AsyncClient) -> str:
-    return (await client.post("/api/v1/runs", json=RUN)).json()["id"]
+    return (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
 
 
 def _body(run_id: str | None, key: str, **extra: object) -> dict[str, Any]:
@@ -25,7 +25,7 @@ async def test_same_dedupe_key_is_one_notification(client: AsyncClient) -> None:
     repeat = again.json()  # changes nothing
     assert (repeat["id"], repeat["body"]) == (first.json()["id"], "checks red")
 
-    listed = (await client.get("/api/v1/notifications")).json()
+    listed = (await client.get("/api/v1/notifications")).json()["items"]
     assert [(n["id"], n["body"], n["read_at"]) for n in listed] == [(first.json()["id"], "checks red", None)]
 
 
@@ -43,13 +43,13 @@ async def test_unread_filter_newest_first_and_mark_read(client: AsyncClient) -> 
     again = (await client.post(f"/api/v1/notifications/{ids[1]}/read")).json()["read_at"]
     assert again.removesuffix("Z") == read_at.removesuffix("Z")  # kept; SQLite drops the time zone on reload
 
-    unread = (await client.get("/api/v1/notifications", params={"unread": "true"})).json()
+    unread = (await client.get("/api/v1/notifications", params={"unread": "true"})).json()["items"]
     assert [n["id"] for n in unread] == [ids[2], ids[0]]
-    everything = (await client.get("/api/v1/notifications")).json()
+    everything = (await client.get("/api/v1/notifications")).json()["items"]
     assert [n["id"] for n in everything] == [ids[2], ids[1], ids[0]]
     one = (await client.get(f"/api/v1/notifications/{ids[1]}")).json()
     assert (one["id"], one["title"], one["read_at"] is not None) == (ids[1], "waiting: b", True)
-    newest = (await client.get("/api/v1/notifications", params={"limit": 1})).json()
+    newest = (await client.get("/api/v1/notifications", params={"limit": 1})).json()["items"]
     assert [n["id"] for n in newest] == [ids[2]]
 
 
@@ -84,12 +84,12 @@ async def test_resolve_by_hand_and_undo(client: AsyncClient) -> None:
     resolved = await client.post(f"/api/v1/notifications/{created['id']}/resolve")
     assert resolved.status_code == HTTPStatus.OK
     assert resolved.json()["resolved_at"] is not None
-    assert (await client.get("/api/v1/notifications")).json() == []
+    assert (await client.get("/api/v1/notifications")).json()["items"] == []
 
     undone = (await client.post(f"/api/v1/notifications/{created['id']}/unresolve")).json()
 
     assert (undone["resolved_at"], undone["read_at"]) == (None, None)  # read and resolved are separate
-    assert [n["id"] for n in (await client.get("/api/v1/notifications")).json()] == [created["id"]]
+    assert [n["id"] for n in (await client.get("/api/v1/notifications")).json()["items"]] == [created["id"]]
     for action in ("resolve", "unresolve"):
         assert (await client.post(f"/api/v1/notifications/999/{action}")).status_code == HTTPStatus.NOT_FOUND
 
@@ -107,9 +107,9 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
     await client.post(f"/api/v1/notifications/{ids['done']}/resolve")
 
     async def listed(**params: str) -> list[int]:
-        found = [n["id"] for n in (await client.get("/api/v1/notifications", params=params)).json()]
-        count = (await client.get("/api/v1/notifications/count", params=params)).json()["count"]
-        assert count == len(found), params  # the badge counts what the list shows
+        listing = (await client.get("/api/v1/notifications", params=params)).json()
+        found = [n["id"] for n in listing["items"]]
+        assert listing["count"] == len(found), params  # the badge counts what the list shows
         return found
 
     assert await listed() == [ids["remote"], ids["failed"], ids["gate"]]  # unresolved, newest first
@@ -120,6 +120,7 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
     assert await listed(kind="run_failed") == [ids["failed"]]
     assert await listed(severity="warning") == [ids["remote"], ids["gate"]]
     page = (await client.get("/api/v1/notifications", params={"limit": 1, "offset": 1})).json()
-    assert [n["id"] for n in page] == [ids["failed"]]
-    total = (await client.get("/api/v1/notifications/count", params={"limit": 1})).json()["count"]
-    assert total == len(ids) - 1  # over every page
+    assert [n["id"] for n in page["items"]] == [ids["failed"]]
+    assert page["count"] == len(ids) - 1  # over every page
+    badge = (await client.get("/api/v1/notifications", params={"limit": 0})).json()
+    assert badge == {"items": [], "count": len(ids) - 1}  # the count alone

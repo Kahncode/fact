@@ -1,4 +1,4 @@
-"""`POST /api/v1/runs/start`: task read from origin, dependency refusal, workflow id numbering, and a real start."""
+"""`POST /api/v1/runs`: task read from origin, dependency refusal, workflow id numbering, and a real start."""
 
 from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
@@ -121,7 +121,7 @@ def test_workflow_id_safe_form() -> None:
 async def test_next_run_number_skips_used_numbers(app: FastAPI, client: AsyncClient) -> None:
     for wid in ("run-task-M1-02-1", "run-task-M1-02-5", "run-task-M1-02-x", "run-task-M1-020-9"):
         body = {"workflow_id": wid, "project": PROJECT, "task_key": "task:M1-02", "workflow_type": "standard"}
-        assert (await client.post("/api/v1/runs", json=body)).status_code == HTTPStatus.CREATED
+        assert (await client.post("/api/v1/run-records", json=body)).status_code == HTTPStatus.CREATED
     async with app.state.sessions() as session:
         assert await next_run_number(session, "task:M1-02") == 6  # noqa: PLR2004
         assert await next_run_number(session, "task:M1-03") == 1
@@ -144,7 +144,7 @@ async def test_unknown_task_and_project(client: AsyncClient) -> None:
     assert "GitHub App is not configured" in response.json()["detail"]
     response = await start(client, task_key="task:M1-02", project="broken")
     assert response.status_code == HTTPStatus.BAD_GATEWAY
-    response = await client.post("/api/v1/runs/start", json={"task_key": "task:M9-01"})
+    response = await client.post("/api/v1/runs", json={"task_key": "task:M9-01"})
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert "skipped: broken" in response.json()["detail"]
 
@@ -208,7 +208,7 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
         Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard]),
     ):
         app.state.temporal = Connection(env.client)
-        first = await client.post("/api/v1/runs/start", json={"task_key": "task:M1-02"})  # project found by key
+        first = await client.post("/api/v1/runs", json={"task_key": "task:M1-02"})  # project found by key
         assert first.status_code == HTTPStatus.CREATED, first.text
         started = first.json()
         forced = await start(client, task_key="task:M1-03", override_deps=True)
@@ -291,5 +291,5 @@ async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure_and_hol
 
     assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED
 
-    inbox = (await client.get("/api/v1/notifications")).json()
+    inbox = (await client.get("/api/v1/notifications")).json()["items"]
     assert [n["run_id"] for n in inbox] == [other]  # another task's failure still applies

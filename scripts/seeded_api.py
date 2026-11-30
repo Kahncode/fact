@@ -186,7 +186,7 @@ async def seed(settings: Settings) -> None:
         runs: dict[str, str] = {}
         for create, update in SAMPLE_RUNS:
             body = {"project": PROJECT, "workflow_type": "standard", **create}
-            run = await _send(client, "POST", "/api/v1/runs", body)
+            run = await _send(client, "POST", "/api/v1/run-records", body)
             runs[create["workflow_id"]] = run["id"]
             if update is not None:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
@@ -267,7 +267,9 @@ def serving_app(settings: Settings) -> FastAPI:
 
 
 async def _seed_loop(client: httpx.AsyncClient) -> None:
-    run = await _send(client, "POST", "/api/v1/runs", {"project": PROJECT, "workflow_type": "standard", **LOOP_RUN})
+    run = await _send(
+        client, "POST", "/api/v1/run-records", {"project": PROJECT, "workflow_type": "standard", **LOOP_RUN}
+    )
     at = LOOP_START.isoformat()
     await _send(
         client, "PATCH", f"/api/v1/runs/{run['id']}", {"manifest": LOOP_MANIFEST, "started_at": at, **LOOP_VERSIONS}

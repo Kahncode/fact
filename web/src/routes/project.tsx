@@ -9,7 +9,7 @@ import { Empty } from "@/components/states";
 // A project's pages; their tabs are in the header (`AppShell`), and a paused project's banner tops each of them.
 
 export function ProjectLayout() {
-  const { project } = useParams({ from: "/$project" });
+  const { project } = useParams({ from: "/projects/$project" });
   const projects = useQuery(projectsQuery);
   if (projects.data && !projects.data.some((known) => known.name === project)) {
     return (

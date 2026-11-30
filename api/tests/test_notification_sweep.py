@@ -21,7 +21,7 @@ async def _run(client: AsyncClient, task_key: str, *, outcome: str | None = "fai
         "task_key": task_key,
         "workflow_type": "standard",
     }
-    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     if outcome is not None:
         await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": outcome})
     return run_id
@@ -37,7 +37,7 @@ def _task(key: str, state: str, *labels: str) -> MirroredTask:
 
 
 async def _inbox(client: AsyncClient) -> set[tuple[str | None, str]]:
-    return {(n["task_key"], n["kind"]) for n in (await client.get("/api/v1/notifications")).json()}
+    return {(n["task_key"], n["kind"]) for n in (await client.get("/api/v1/notifications")).json()["items"]}
 
 
 async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, app: FastAPI) -> None:

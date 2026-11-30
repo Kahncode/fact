@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 test("a project's Home shows its banner, what needs you, its queue and its numbers", async ({
   page,
 }) => {
-  await page.goto("/demo");
+  await page.goto("/projects/demo");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await expect(page.getByRole("status").filter({ hasText: /^Paused/ })).toContainText(
@@ -42,5 +42,5 @@ test("Home at / shows your projects, each a link to it, then your inbox across p
   await expect(page.getByRole("region", { name: "Inbox items" })).toBeVisible();
 
   await demo.click();
-  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page).toHaveURL(/\/projects\/demo$/);
 });

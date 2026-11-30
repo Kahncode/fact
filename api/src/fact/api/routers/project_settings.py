@@ -1,13 +1,13 @@
 """
 A project's Settings page beyond its project-wide settings: its workflow files, its GitHub access, its labels.
 
-`GET /projects/{name}/workflows` reads each `.fact/workflows/<name>.yaml` (from the local checkout, else GitHub), as
-`GET /projects/{name}` reads `.fact/project.yaml`: a file that cannot be read is said in `error`, not as an HTTP error.
+`GET /projects/{project}/workflows` reads each `.fact/workflows/<name>.yaml` (from the local checkout, else GitHub), as
+`GET /projects/{project}` reads `.fact/project.yaml`: a file that cannot be read is said in `error`, not as an HTTP error.
 Each workflow also carries its `ChangeSet` steps' merge and classify settings, read from its code's declarations
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
 it is listed too, with its code's path and no stages.
-`POST /projects/{name}/github/check` mints an installation token for each of the project's repositories and says
-what the App reached (never the token); `POST /projects/{name}/labels/sync` creates fact's labels on its task
+`POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says
+what the App reached (never the token); `POST /projects/{project}/labels/sync` creates fact's labels on its task
 repository and fixes the colour and description of existing ones, never deleting a label.
 """
 
@@ -107,11 +107,11 @@ def _workflow_out(name: str, config: WorkflowConfig) -> WorkflowOut:
     )
 
 
-@router.get("/projects/{name}/workflows")
-async def get_project_workflows(name: str, request: Request, session: Session) -> ProjectWorkflows:
-    project = await _project(session, name)
+@router.get("/projects/{project}/workflows")
+async def get_project_workflows(project: str, request: Request, session: Session) -> ProjectWorkflows:
+    row = await _project(session, project)
     try:
-        files = await workflow_files(request.app.state.settings, ref_of(project))
+        files = await workflow_files(request.app.state.settings, ref_of(row))
         configs = parse_workflows(files)
     except HomeError as exc:
         return ProjectWorkflows(error=str(exc))
@@ -152,12 +152,12 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
     )
 
 
-@router.post("/projects/{name}/github/check")
-async def check_github_access(name: str, request: Request, session: Session) -> GitHubAccess:
+@router.post("/projects/{project}/github/check")
+async def check_github_access(project: str, request: Request, session: Session) -> GitHubAccess:
     """Mint a token for the home and each repository of the project; say what the App reached (never the token)."""
-    project = await _project(session, name)
-    repos = await session.scalars(select(Repository.full_name).where(Repository.project_id == project.id))
-    names = list(dict.fromkeys([project.home_repo, *repos]))
+    row = await _project(session, project)
+    repos = await session.scalars(select(Repository.full_name).where(Repository.project_id == row.id))
+    names = list(dict.fromkeys([row.home_repo, *repos]))
     app = github_app.shared_app(request.app.state.settings)
     try:
         info = await app.app_info()
@@ -170,19 +170,19 @@ async def check_github_access(name: str, request: Request, session: Session) -> 
     )
 
 
-@router.post("/projects/{name}/labels/sync")
-async def sync_project_labels(name: str, request: Request, session: Session) -> LabelSync:
+@router.post("/projects/{project}/labels/sync")
+async def sync_project_labels(project: str, request: Request, session: Session) -> LabelSync:
     """Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues)."""
-    project = await _project(session, name)
+    row = await _project(session, project)
     settings = request.app.state.settings
     try:
-        config = await project_settings(settings, ref_of(project))
+        config = await project_settings(settings, ref_of(row))
     except HomeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     repo = config.task_source.repo
     if config.task_source.kind != "github" or repo is None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f"{name}'s tasks are {config.task_source.kind}, not GitHub issues"
+            status.HTTP_409_CONFLICT, f"{project}'s tasks are {config.task_source.kind}, not GitHub issues"
         )
     app = github_app.shared_app(settings)
     try:

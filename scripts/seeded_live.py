@@ -37,7 +37,7 @@ def _ok(response: httpx.Response) -> httpx.Response:
 async def seed_live(client: httpx.AsyncClient, project: str) -> None:
     """Create the running run and its running agent step, and write the start of its log and transcript."""
     body = {"project": project, "workflow_type": "standard", **LIVE_RUN}
-    run = _ok(await client.post("/api/v1/runs", json=body)).json()
+    run = _ok(await client.post("/api/v1/run-records", json=body)).json()
     now = datetime.now(UTC).isoformat()
     update = {"status": "running", "manifest": LIVE_MANIFEST, "started_at": now}
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json=update))

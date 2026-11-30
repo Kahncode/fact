@@ -130,5 +130,5 @@ test("a click anywhere in a row opens fact's page of the task", async () => {
   fireEvent.click(within(row).getByText("Planned"));
   await expect
     .poll(() => router.state.location.pathname)
-    .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
+    .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 });

@@ -42,7 +42,9 @@ async def _until_mark(app: FastAPI, stream: SseStream, mark: ChangeEvent = MARK)
 async def _run_and_step(
     client: AsyncClient, project: str = "fact", workflow_id: str = "wf-1"
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    run = (await client.post("/api/v1/runs", json={**RUN, "project": project, "workflow_id": workflow_id})).json()
+    run = (
+        await client.post("/api/v1/run-records", json={**RUN, "project": project, "workflow_id": workflow_id})
+    ).json()
     return run, (await client.post(f"/api/v1/runs/{run['id']}/steps", json=STEP)).json()
 
 

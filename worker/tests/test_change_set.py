@@ -257,7 +257,7 @@ async def test_restart_after_a_stop_reuses_the_branch_and_the_pr(  # noqa: PLR09
     await runner.teardown(_handle(run_id, stopped))
 
     body = {"workflow_id": "wf-2", "project": "fact", "task_key": "task:M1-11", "workflow_type": "standard"}
-    restart = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    restart = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     worktree = await _prepare(settings, remote, reporter, restart, github=AppRunGitHub(github))
     assert _git("rev-parse", "--abbrev-ref", "HEAD", cwd=worktree) == BRANCH  # free again, not a suffixed branch
     assert _git("rev-parse", "HEAD", cwd=worktree) == pr.head_sha  # starts from what the stopped run pushed

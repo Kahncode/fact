@@ -72,7 +72,9 @@ describe("an error Supabase sends back", () => {
 
 describe("the login page's way back", () => {
   it("returns to a path on this origin, never to another site", () => {
-    expect(afterLogin("/demo/runs?status=failed")).toBe("/demo/runs?status=failed");
+    expect(afterLogin("/projects/demo/runs?status=failed")).toBe(
+      "/projects/demo/runs?status=failed",
+    );
     for (const elsewhere of [
       undefined,
       "",

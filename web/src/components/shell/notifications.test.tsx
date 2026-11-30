@@ -23,8 +23,8 @@ function serve(counts: number[]) {
     connected = resolve;
   });
   server.use(
-    http.get("/api/v1/notifications/count", ({ response }) =>
-      response(200).json({ count: counts[Math.min(calls++, counts.length - 1)] ?? 0 }),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [], count: counts[Math.min(calls++, counts.length - 1)] ?? 0 }),
     ),
     sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
       connected((change) => {
@@ -49,8 +49,8 @@ test("the badge shows the unresolved count and follows the stream's notification
 test("everything refetches once a lost stream is back", async () => {
   let connections = 0;
   server.use(
-    http.get("/api/v1/notifications/count", ({ response }) =>
-      response(200).json({ count: connections > 1 ? 2 : 1 }),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [], count: connections > 1 ? 2 : 1 }),
     ),
     sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
       connections += 1;

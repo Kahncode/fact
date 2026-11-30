@@ -64,7 +64,7 @@ async def _until_waiting(client: httpx.AsyncClient, run_id: str) -> None:
     async with asyncio.timeout(WAIT_S):
         while True:
             run = (await client.get(f"/api/v1/runs/{run_id}")).json()
-            if run["status"] == "waiting" and (await client.get("/api/v1/notifications")).json():
+            if run["status"] == "waiting" and (await client.get("/api/v1/notifications")).json()["items"]:
                 return
             await asyncio.sleep(POLL_S)
 
@@ -91,7 +91,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
             TaskStatusActivities(Settings()).report_status,  # no project checkout: skipped
         ]
         body = {"workflow_id": WF_ID, "project": "acme", "task_key": "task:M9-02", "workflow_type": "gated"}
-        run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+        run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
         task = Task(key="task:M9-02", id="M9-02", title="Gate it")
         run_input = RunInput(run_id=run_id, project="acme", task=task, run_url="http://ui.test/run")
         async with (
@@ -101,7 +101,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
             handle = await env.client.start_workflow(Gated.run, run_input, id=WF_ID, task_queue=QUEUE)
             await _until_waiting(client, run_id)
 
-            (waiting,) = (await client.get("/api/v1/notifications")).json()  # the inbox
+            (waiting,) = (await client.get("/api/v1/notifications")).json()["items"]  # the inbox
             assert waiting["kind"] == "gate_waiting"
             assert waiting["title"] == "task:M9-02 waits for you at gate needs_human-1 (needs_human)"
             assert waiting["link"] == "http://ui.test/run"
@@ -112,8 +112,8 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
             result = await handle.result(rpc_timeout=None)
         assert result.outcome == RunOutcome.NEEDS_HUMAN
 
-        ended, held = (await client.get("/api/v1/notifications")).json()  # the inbox, newest first
+        ended, held = (await client.get("/api/v1/notifications")).json()["items"]  # the inbox, newest first
         assert (ended["kind"], ended["dedupe_key"]) == ("run_failed", f"{run_id}:run_failed")  # the framework's
         assert (held["kind"], held["dedupe_key"]) == ("task_held", f"{run_id}:held")  # needs_human holds the task
-        (notification,) = (await client.get("/api/v1/notifications", params={"resolved": "true"})).json()
+        (notification,) = (await client.get("/api/v1/notifications", params={"resolved": "true"})).json()["items"]
         assert notification["dedupe_key"] == f"{run_id}:gate:needs_human-1"  # answered: resolved

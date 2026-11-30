@@ -5,16 +5,16 @@ import { expect, test } from "@playwright/test";
 const PAGES = [
   "/",
   "/projects",
-  "/projects/new",
+  "/new/project",
   "/runs",
-  "/demo",
-  "/demo/inbox",
-  "/demo/tasks",
-  "/demo/tasks/task%3AM1-02",
-  "/demo/runs",
-  "/demo/runs/1",
-  "/demo/insights",
-  "/demo/settings",
+  "/projects/demo",
+  "/projects/demo/inbox",
+  "/projects/demo/tasks",
+  "/projects/demo/tasks/task%3AM1-02",
+  "/projects/demo/runs",
+  "/projects/demo/runs/1",
+  "/projects/demo/insights",
+  "/projects/demo/settings",
   "/no-such-page/at-all",
 ];
 
@@ -32,10 +32,10 @@ test.describe("signed out", () => {
 });
 
 test("signing out ends the session", async ({ page }) => {
-  await page.goto("/demo/runs");
+  await page.goto("/projects/demo/runs");
   await page.getByRole("button", { name: /^Account menu/ }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.goto("/demo/runs");
-  await expect(page).toHaveURL(/\/login\?redirect=%2Fdemo%2Fruns$/);
+  await page.goto("/projects/demo/runs");
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fprojects%2Fdemo%2Fruns$/);
 });

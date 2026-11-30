@@ -51,7 +51,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: FakeIssues
 
 async def _run(client: AsyncClient, workflow_id: str) -> str:
     body = {"workflow_id": workflow_id, "project": PROJECT, "task_key": TASK, "workflow_type": "waits"}
-    response = await client.post("/api/v1/runs", json=body)
+    response = await client.post("/api/v1/run-records", json=body)
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()["id"]
 
@@ -79,7 +79,7 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
         assert run.ended_at is not None
     steps = {s["id"]: s for s in (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]}
     assert (steps[step_id]["status"], steps[step_id]["outcome"]) == ("finished", "failed_error")
-    inbox = (await client.get("/api/v1/notifications")).json()
+    inbox = (await client.get("/api/v1/notifications")).json()["items"]
     assert [n["dedupe_key"] for n in inbox] == [f"{run_id}:held"]  # the usage wait no longer applies: resolved
     assert github.labels(12) >= {"fact:needs-human", "fact:ready"}
     assert ("POST", "/repos/acme/app/issues/12/comments") in github.writes

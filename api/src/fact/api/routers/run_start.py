@@ -1,5 +1,5 @@
 """
-`POST /api/v1/runs/start`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
+`POST /api/v1/runs`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
@@ -216,14 +216,14 @@ async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) 
     await session.commit()
 
 
-@router.post("/runs/start", status_code=status.HTTP_201_CREATED)
+@router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
     """Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`)."""
     return await start_task(request.app.state, body, session)
 
 
 async def start_task(state: State, body: RunStart, session: AsyncSession) -> RunStarted:
-    """`POST /runs/start` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
+    """`POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     found = await _find(settings, session, body)

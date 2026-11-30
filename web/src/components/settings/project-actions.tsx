@@ -30,8 +30,8 @@ function AccessResult({ access }: { access: Schemas["GitHubAccess"] }) {
 export function CheckAccess({ project }: { project: string }) {
   const check = useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST("/api/v1/projects/{name}/github/check", {
-        params: { path: { name: project } },
+      const { data, error } = await api.POST("/api/v1/projects/{project}/github/check", {
+        params: { path: { project } },
       });
       if (error) {
         throw new Error(detailOf(error, "the API refused"));
@@ -60,8 +60,8 @@ export function CheckAccess({ project }: { project: string }) {
 export function SyncLabels({ project }: { project: string }) {
   const sync = useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST("/api/v1/projects/{name}/labels/sync", {
-        params: { path: { name: project } },
+      const { data, error } = await api.POST("/api/v1/projects/{project}/labels/sync", {
+        params: { path: { project } },
       });
       if (error) {
         throw new Error(detailOf(error, "the API refused"));

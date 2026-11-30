@@ -2,16 +2,18 @@
 // and URLs).
 
 const TABS = {
-  inbox: "/$project/inbox",
-  tasks: "/$project/tasks",
-  runs: "/$project/runs",
-  insights: "/$project/insights",
-  settings: "/$project/settings",
+  inbox: "/projects/$project/inbox",
+  tasks: "/projects/$project/tasks",
+  runs: "/projects/$project/runs",
+  insights: "/projects/$project/insights",
+  settings: "/projects/$project/settings",
 } as const;
 
 /** The tab of `current` the path is on (a task or a run counts as its list's tab), so a switch keeps it. */
 export function tabRoute(pathname: string, current: string | undefined) {
-  const [first, tab] = pathname.split("/").filter(Boolean).map(decodeURIComponent);
-  if (current === undefined || first !== current || tab === undefined) return "/$project";
-  return Object.hasOwn(TABS, tab) ? TABS[tab as keyof typeof TABS] : "/$project";
+  const [root, first, tab] = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (current === undefined || root !== "projects" || first !== current || tab === undefined) {
+    return "/projects/$project";
+  }
+  return Object.hasOwn(TABS, tab) ? TABS[tab as keyof typeof TABS] : "/projects/$project";
 }

@@ -70,10 +70,10 @@ def test_other_answers_are_not_retried(status: int) -> None:
 
 
 def test_cli_does_not_resend_a_post_the_api_answered() -> None:
-    """`POST /runs/start` answers 502 after recording a failed run: sending it again would record another."""
+    """`POST /runs` answers 502 after recording a failed run: sending it again would record another."""
     clock = Clock()
     api = httpx.MockTransport(lambda _: httpx.Response(502))
     transport = RetryTransport(CLI_POLICY, api, sleep=clock.sleep, clock=clock)
     with httpx.Client(transport=transport) as client:
-        assert client.post("http://api/runs/start", json={"a": 1}).status_code == 502  # noqa: PLR2004
+        assert client.post("http://api/runs", json={"a": 1}).status_code == 502  # noqa: PLR2004
     assert clock.slept == []

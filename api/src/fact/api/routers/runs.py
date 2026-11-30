@@ -84,7 +84,7 @@ async def _commit_unique(session: AsyncSession, detail: str) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail) from exc
 
 
-@router.post("/runs", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
+@router.post("/run-records", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
 async def create_run(body: RunCreate, session: Session) -> RunOut:
     project = await session.scalar(select(Project).where(Project.name == body.project))
     if project is None:

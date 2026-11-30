@@ -18,7 +18,9 @@ function seed() {
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([project(1, "acme", true), project(2, "shop"), project(3, "web")]),
     ),
-    http.get("/api/v1/notifications", ({ response }) => response(200).json([])),
+    http.get("/api/v1/notifications", ({ response }) =>
+      response(200).json({ items: [], count: 0 }),
+    ),
     http.get("/api/v1/project-activity", ({ response }) =>
       response(200).json([
         { ...IDLE, project: "acme", merged_days: days },
@@ -52,7 +54,7 @@ test("every project with its 7 days, found by search and filtered by state", asy
 
   expect(await screen.findByRole("link", { name: "New project" })).toHaveAttribute(
     "href",
-    "/projects/new",
+    "/new/project",
   );
   const shop = (await screen.findByRole("link", { name: "shop" })).closest("tr");
   await within(shop as HTMLElement).findByText("2 · 3");

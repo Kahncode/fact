@@ -46,7 +46,7 @@ test("typing a task key finds the task, and Enter opens its page rather than sta
   fireEvent.keyDown(box, { key: "Enter" });
   await expect
     .poll(() => router.state.location.pathname)
-    .toBe(`/acme/tasks/${encodeURIComponent(TASK.key)}`);
+    .toBe(`/projects/acme/tasks/${encodeURIComponent(TASK.key)}`);
 });
 
 test("Enter right after typing never chooses from the previous text's results", async () => {
@@ -127,13 +127,13 @@ test("the empty box lists the tasks and runs opened last, newest first", async (
   expect(options[1]).toHaveTextContent(/gh:acme\/app#7.*Older task.*acme · task/);
 
   fireEvent.keyDown(box, { key: "Enter" });
-  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-42");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-42");
 });
 
 test("on a task's page the box offers Run now, which starts the run as the page's button does", async () => {
   const started: string[] = [];
   server.use(
-    http.post("/api/v1/runs/start", async ({ request, response }) => {
+    http.post("/api/v1/runs", async ({ request, response }) => {
       started.push((await request.json()).task_key);
       return response(201).json({
         project: "acme",
@@ -164,7 +164,7 @@ test("on a task's page the box offers Run now, which starts the run as the page'
   fireEvent.change(box, { target: { value: "run" } });
   fireEvent.click(await screen.findByRole("option", { name: /Actions\s*Run now/ }));
 
-  await expect.poll(() => router.state.location.pathname).toBe("/acme/runs/r-new");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");
   expect(started).toEqual([TASK.key]);
 });
 

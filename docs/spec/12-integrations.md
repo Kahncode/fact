@@ -74,7 +74,7 @@ A scheduled task (`05-domain-model.md`) is an internal task: declared in the pro
 
 Linear has native priority (Urgent, High, Medium, Low, or No priority, which counts as medium) and fact reads that instead of a label. GitHub's native Priority issue field and native issue types (both org-oriented; `Kahncode/fact` is a personal repository) are not read for now; mapping them (Priority field values one to one, Bug→`bug`, Feature→`feature`, Task→`chore`) is a later option, listed in `16-decisions.md`.
 
-**Sync labels** on a project's Settings tab (`POST /api/v1/projects/{name}/labels/sync`) creates these labels on its task repository (and fixes colour, description and case of existing ones; it never deletes labels).
+**Sync labels** on a project's Settings tab (`POST /api/v1/projects/{project}/labels/sync`) creates these labels on its task repository (and fixes colour, description and case of existing ones; it never deletes labels).
 
 Removing `fact:ready` from an issue with a run in progress does not stop the run; stopping it in the UI does.
 

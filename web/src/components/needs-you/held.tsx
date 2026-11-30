@@ -42,7 +42,7 @@ export function HeldCard({
     >
       {showRun && (
         <Button size="sm" asChild>
-          <Link to="/$project/runs/$runId" params={{ project, runId }}>
+          <Link to="/projects/$project/runs/$runId" params={{ project, runId }}>
             Open the last run
           </Link>
         </Button>

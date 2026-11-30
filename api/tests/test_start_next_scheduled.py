@@ -101,11 +101,11 @@ async def test_a_scheduled_task_not_due_starts_only_with_run_now(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     assert (await start_next(app.state, "local")).started[0].workflow_id == "run-task-M2-01-1"
-    scheduled = await client.post("/api/v1/runs/start", json={"task_key": KEY, "scheduled": True})
+    scheduled = await client.post("/api/v1/runs", json={"task_key": KEY, "scheduled": True})
     assert scheduled.status_code == HTTPStatus.CONFLICT  # a stale mirror never makes the scheduler start it
     assert "is not due" in scheduled.json()["detail"]
 
-    response = await client.post("/api/v1/runs/start", json={"task_key": KEY})
+    response = await client.post("/api/v1/runs", json={"task_key": KEY})
 
     assert response.status_code == HTTPStatus.CREATED, response.text
     assert (response.json()["workflow_type"], (await _run(app, RUN)).started_by) == ("maintenance", "person")
@@ -115,7 +115,7 @@ async def test_a_scheduled_task_not_due_starts_only_with_run_now(
 async def test_run_now_consumes_the_fire(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:
     await _set_due(app, labels=["fact:needs-human"])
 
-    response = await client.post("/api/v1/runs/start", json={"task_key": KEY, "project": PROJECT})
+    response = await client.post("/api/v1/runs", json={"task_key": KEY, "project": PROJECT})
 
     assert response.status_code == HTTPStatus.CREATED, response.text
     assert temporal.started == [RUN]

@@ -35,7 +35,7 @@ function check(fields: Partial<Schemas["HomeCheck"]>): Schemas["HomeCheck"] {
 function serve(answer: Schemas["HomeCheck"]) {
   server.use(
     http.get("/api/v1/github/repositories", ({ response }) => response(200).json(REACHABLE)),
-    http.post("/api/v1/projects/check", ({ response }) => response(200).json(answer)),
+    http.post("/api/v1/project-checks", ({ response }) => response(200).json(answer)),
   );
 }
 

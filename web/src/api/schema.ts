@@ -180,32 +180,13 @@ export interface paths {
          * @description Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.
          *
          *     `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`
-         *     and `unread=true` narrow it.
+         *     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
+         *     (the badge).
          */
         get: operations["list_notifications_api_v1_notifications_get"];
         put?: never;
         /** Create Notification */
         post: operations["create_notification_api_v1_notifications_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Count Notifications
-         * @description How many notifications `GET /notifications` would list with the same filters, over every page: the badge.
-         */
-        get: operations["count_notifications_api_v1_notifications_count_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -387,6 +368,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/project-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Home
+         * @description Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.
+         */
+        post: operations["check_home_api_v1_project_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -405,27 +406,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check Home
-         * @description Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.
-         */
-        post: operations["check_home_api_v1_projects_check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{name}": {
+    "/api/v1/projects/{project}": {
         parameters: {
             query?: never;
             header?: never;
@@ -433,7 +414,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Project */
-        get: operations["get_project_api_v1_projects__name__get"];
+        get: operations["get_project_api_v1_projects__project__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -442,7 +423,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{name}/github/check": {
+    "/api/v1/projects/{project}/github/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -455,84 +436,7 @@ export interface paths {
          * Check Github Access
          * @description Mint a token for the home and each repository of the project; say what the App reached (never the token).
          */
-        post: operations["check_github_access_api_v1_projects__name__github_check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{name}/labels/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sync Project Labels
-         * @description Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).
-         */
-        post: operations["sync_project_labels_api_v1_projects__name__labels_sync_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{name}/pause": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Pause Project
-         * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
-         */
-        post: operations["pause_project_api_v1_projects__name__pause_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{name}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resume Project
-         * @description Let the scheduler start the project's tasks again, filling its pool's free slots after the response.
-         */
-        post: operations["resume_project_api_v1_projects__name__resume_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{name}/workflows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Project Workflows */
-        get: operations["get_project_workflows_api_v1_projects__name__workflows_get"];
-        put?: never;
-        post?: never;
+        post: operations["check_github_access_api_v1_projects__project__github_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -555,6 +459,66 @@ export interface paths {
         get: operations["get_project_insights_api_v1_projects__project__insights_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/labels/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Project Labels
+         * @description Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).
+         */
+        post: operations["sync_project_labels_api_v1_projects__project__labels_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Project
+         * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
+         */
+        post: operations["pause_project_api_v1_projects__project__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Project
+         * @description Let the scheduler start the project's tasks again, filling its pool's free slots after the response.
+         */
+        post: operations["resume_project_api_v1_projects__project__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -666,6 +630,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Workflows */
+        get: operations["get_project_workflows_api_v1_projects__project__workflows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {
         parameters: {
             query?: never;
@@ -680,6 +661,23 @@ export interface paths {
         get: operations["get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/run-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Run */
+        post: operations["create_run_api_v1_run_records_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -782,28 +780,11 @@ export interface paths {
          */
         get: operations["list_runs_api_v1_runs_get"];
         put?: never;
-        /** Create Run */
-        post: operations["create_run_api_v1_runs_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runs/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
          * Start Run
          * @description Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`).
          */
-        post: operations["start_run_api_v1_runs_start_post"];
+        post: operations["start_run_api_v1_runs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2023,11 +2004,6 @@ export interface components {
             /** Started */
             started?: components["schemas"]["RunStarted"][];
         };
-        /** NotificationCount */
-        NotificationCount: {
-            /** Count */
-            count: number;
-        };
         /** NotificationCreate */
         NotificationCreate: {
             /**
@@ -2053,6 +2029,16 @@ export interface components {
          * @enum {string}
          */
         NotificationKind: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "step_notice" | "error" | "usage_wait";
+        /**
+         * NotificationList
+         * @description A page of the list, and how many match its filters over every page (the badge's number).
+         */
+        NotificationList: {
+            /** Count */
+            count: number;
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+        };
         /** NotificationOut */
         NotificationOut: {
             /** Body */
@@ -4215,7 +4201,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationOut"][];
+                    "application/json": components["schemas"]["NotificationList"];
                 };
             };
             /** @description Validation Error */
@@ -4249,41 +4235,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    count_notifications_api_v1_notifications_count_get: {
-        parameters: {
-            query?: {
-                project?: string | null;
-                resolved?: components["schemas"]["ResolvedFilter"];
-                unread?: boolean;
-                kind?: components["schemas"]["NotificationKind"] | null;
-                severity?: components["schemas"]["NotificationSeverity"] | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationCount"];
                 };
             };
             /** @description Validation Error */
@@ -4586,6 +4537,39 @@ export interface operations {
             };
         };
     };
+    check_home_api_v1_project_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_api_v1_projects_get: {
         parameters: {
             query?: never;
@@ -4639,45 +4623,12 @@ export interface operations {
             };
         };
     };
-    check_home_api_v1_projects_check_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HomeCheckIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HomeCheck"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_project_api_v1_projects__name__get: {
+    get_project_api_v1_projects__project__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                project: string;
             };
             cookie?: never;
         };
@@ -4703,12 +4654,12 @@ export interface operations {
             };
         };
     };
-    check_github_access_api_v1_projects__name__github_check_post: {
+    check_github_access_api_v1_projects__project__github_check_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                project: string;
             };
             cookie?: never;
         };
@@ -4721,130 +4672,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubAccess"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sync_project_labels_api_v1_projects__name__labels_sync_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LabelSync"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    pause_project_api_v1_projects__name__pause_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resume_project_api_v1_projects__name__resume_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_project_workflows_api_v1_projects__name__workflows_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectWorkflows"];
                 };
             };
             /** @description Validation Error */
@@ -4881,6 +4708,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectInsights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_project_labels_api_v1_projects__project__labels_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelSync"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_project_api_v1_projects__project__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_project_api_v1_projects__project__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -5075,6 +4995,37 @@ export interface operations {
             };
         };
     };
+    get_project_workflows_api_v1_projects__project__workflows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectWorkflows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get: {
         parameters: {
             query?: {
@@ -5099,6 +5050,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowInsights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_run_api_v1_run_records_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
                 };
             };
             /** @description Validation Error */
@@ -5261,40 +5245,7 @@ export interface operations {
             };
         };
     };
-    create_run_api_v1_runs_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RunCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_run_api_v1_runs_start_post: {
+    start_run_api_v1_runs_post: {
         parameters: {
             query?: never;
             header?: never;

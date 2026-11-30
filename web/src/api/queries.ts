@@ -22,7 +22,9 @@ export const projectsQuery = queryOptions({
 export const unresolvedCountQuery = queryOptions({
   queryKey: ["notifications", "count", { resolved: false }],
   queryFn: async () => {
-    const { data, error } = await api.GET("/api/v1/notifications/count");
+    const { data, error } = await api.GET("/api/v1/notifications", {
+      params: { query: { limit: 0 } },
+    });
     if (error) {
       throw new Error("could not count the notifications", { cause: error });
     }
@@ -35,8 +37,8 @@ export function projectQuery(name: string) {
   return queryOptions({
     queryKey: ["projects", name],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{name}", {
-        params: { path: { name } },
+      const { data, error } = await api.GET("/api/v1/projects/{project}", {
+        params: { path: { project: name } },
       });
       if (error) {
         throw new Error(`could not load project ${name}`, { cause: error });
@@ -51,8 +53,8 @@ export function projectWorkflowsQuery(name: string) {
   return queryOptions({
     queryKey: ["projects", name, "workflows"],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{name}/workflows", {
-        params: { path: { name } },
+      const { data, error } = await api.GET("/api/v1/projects/{project}/workflows", {
+        params: { path: { project: name } },
       });
       if (error) {
         throw new Error(`could not load the workflows of ${name}`, { cause: error });
@@ -81,7 +83,7 @@ export type NotificationQuery = NonNullable<
   operations["list_notifications_api_v1_notifications_get"]["parameters"]["query"]
 >;
 
-/** The inbox: notifications in a scope (a project, or every one), newest first. */
+/** The inbox: notifications in a scope (a project, or every one), newest first (a page of the list's `items`). */
 export function notificationsQuery(query: NotificationQuery) {
   return queryOptions({
     queryKey: ["notifications", "list", query],
@@ -90,7 +92,7 @@ export function notificationsQuery(query: NotificationQuery) {
       if (error) {
         throw new Error("could not load the notifications", { cause: error });
       }
-      return data;
+      return data.items;
     },
   });
 }
@@ -124,12 +126,14 @@ export function notificationQuery(id: number) {
   });
 }
 
-/** How many notifications `notificationsQuery` would list with the same filters: a filter button's count. */
+/** How many notifications match `notificationsQuery`'s filters over every page (the list's `count` alone, `limit=0`): a filter button's count. */
 export function notificationCountQuery(query: NotificationQuery) {
   return queryOptions({
     queryKey: ["notifications", "count", query],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/notifications/count", { params: { query } });
+      const { data, error } = await api.GET("/api/v1/notifications", {
+        params: { query: { ...query, limit: 0 } },
+      });
       if (error) {
         throw new Error("could not count the notifications", { cause: error });
       }

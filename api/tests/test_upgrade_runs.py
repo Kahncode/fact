@@ -13,7 +13,7 @@ CONFIG = "e" * 40
 async def _run(client: AsyncClient, workflow_id: str, sha: str, status: str, *, slot: bool | None = None) -> str:
     """Make a run of `sha`'s version; `slot` False gives its slot back (a long wait), True then asks for one again."""
     body = {"workflow_id": workflow_id, "project": "fact", "task_key": f"task:{workflow_id}", "workflow_type": "std"}
-    run_id = (await client.post("/api/v1/runs", json=body)).json()["id"]
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     update = {"status": status, "worker_version": f"{sha[:12]}+{CONFIG}", "config_version": CONFIG}
     assert (await client.patch(f"/api/v1/runs/{run_id}", json=update)).status_code == HTTPStatus.OK
     if slot is not None:

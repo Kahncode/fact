@@ -24,7 +24,7 @@ function useTaskPageActions(project: string, task: TaskDetail) {
     start.mutate(task.key, {
       onSuccess: (started) =>
         void navigate({
-          to: "/$project/runs/$runId",
+          to: "/projects/$project/runs/$runId",
           params: { project, runId: started.run_id },
         }),
     });
@@ -52,7 +52,7 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
       <div className="flex flex-wrap gap-2">
         {going ? (
           <Button asChild>
-            <Link to="/$project/runs/$runId" params={{ project, runId: going.id }}>
+            <Link to="/projects/$project/runs/$runId" params={{ project, runId: going.id }}>
               <Icon name="runs" />
               Go to the run
             </Link>

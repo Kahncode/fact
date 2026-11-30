@@ -23,7 +23,7 @@ function workflow(name: string) {
 
 beforeEach(() => {
   server.use(
-    http.get("/api/v1/projects/{name}/workflows", ({ response }) =>
+    http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
       response(200).json({ workflows: ["deploy", "plan", "standard"].map(workflow) }),
     ),
   );
@@ -179,5 +179,5 @@ test("`j` and `k` move the focused row and Enter opens its run", async () => {
   expect(links[0]).toHaveFocus();
   fireEvent.keyDown(links[0] ?? document.body, { key: "Enter" });
 
-  await expect.poll(() => router.state.location.pathname).toBe("/demo/runs/a");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/demo/runs/a");
 });

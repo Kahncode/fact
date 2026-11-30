@@ -33,7 +33,7 @@ async def _runner(app: FastAPI, pool: str) -> dict[str, str]:
 
 async def _run(client: AsyncClient) -> str:
     body = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "task"}
-    return (await client.post("/api/v1/runs", json=body)).json()["id"]
+    return (await client.post("/api/v1/run-records", json=body)).json()["id"]
 
 
 async def test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone(

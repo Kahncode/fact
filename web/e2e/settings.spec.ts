@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 test("the seeded project's settings show its pause state and its workflow with its merge method", async ({
   page,
 }) => {
-  await page.goto("/demo/settings");
+  await page.goto("/projects/demo/settings");
 
   const ship = page.getByRole("region", { name: "Change set ship" });
   await expect(ship.getByLabel("Merge method")).toHaveText("rebase");
