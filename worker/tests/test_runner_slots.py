@@ -1,0 +1,238 @@
+"""
+Runners: a run's workspace steps stick to the machine that prepared it, and a runner holds at most its slots.
+
+Each machine is a runner as `version_workers` builds it: `prepare_workspace` on the pool's queue behind its slot
+gate, every workspace activity on its machine's queue, the real `WorkspaceActivities` claiming and freeing its slots.
+"""
+
+import asyncio
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from fact.core.activity_contract import (
+    FACT_DIR_CHANGED,
+    PREPARE_WORKSPACE,
+    TEARDOWN_WORKSPACE,
+    FactDirChangedInput,
+    machine_queue,
+    runner_queue,
+)
+from fact.core.types import WorkspaceHandle, WorkspaceSpec
+from fact.sdk.activities import call_activity
+from fact.worker.activities.workspace import WorkspaceActivities
+from fact.worker.activity_workers import pool_tuner
+from fact.worker.slots import Slots
+from temporal_env import terminate_if_running, time_skipping_env
+from temporalio import activity, workflow
+from temporalio.client import Client, WorkflowExecutionStatus, WorkflowHandle
+from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.runtime import Runtime, TelemetryConfig
+from temporalio.worker import UnsandboxedWorkflowRunner, Worker
+
+POOL = "test"
+QUEUE = "wf-runner-test"
+STEPS = 3  # workspace steps each run takes after its prepare
+
+
+@workflow.defn(name="sticky_run")
+class StickyRun:
+    """Prepare, wait for `go`, run a few workspace steps, tear down: the shape of every run's workspace."""
+
+    def __init__(self) -> None:
+        self.prepared = False
+        self.going = False
+
+    @workflow.run
+    async def run(self, run_id: str) -> None:
+        spec = WorkspaceSpec(run_id=run_id, task_key="task:X-1", repos=[])
+        handle = await call_activity(PREPARE_WORKSPACE, spec, WorkspaceHandle, handle=None, pool=POOL)
+        self.prepared = True
+        await workflow.wait_condition(lambda: self.going)
+        for _ in range(STEPS):
+            await call_activity(FACT_DIR_CHANGED, FactDirChangedInput(handle=handle, repo="a/b"), bool, handle=handle)
+        await call_activity(TEARDOWN_WORKSPACE, handle, type(None), handle=handle)
+
+    @workflow.signal
+    def go(self) -> None:
+        self.going = True
+
+    @workflow.query
+    def is_prepared(self) -> bool:
+        return self.prepared
+
+
+class _Step:
+    def log(self, *_: object) -> None:
+        pass
+
+    def finish(self, *_: object, **__: object) -> None:
+        pass
+
+
+class _Reporter:
+    @asynccontextmanager
+    async def step(self, *_: object) -> AsyncIterator[_Step]:
+        yield _Step()
+
+
+@dataclass
+class Machine:
+    """One runner machine: a runner whose handles name its queue, and what ran on it, in order."""
+
+    name: str
+    events: list[tuple[str, str]]  # (activity, run id), shared by every machine of the test
+    seen: list[tuple[str, str, str]] = field(default_factory=list)  # (machine, activity, run id)
+
+    @property
+    def task_queue(self) -> str:
+        return machine_queue(POOL, self.name)
+
+    async def prepare(self, spec: WorkspaceSpec) -> WorkspaceHandle:
+        self.events.append((PREPARE_WORKSPACE, spec.run_id))
+        self.seen.append((self.name, PREPARE_WORKSPACE, spec.run_id))
+        return WorkspaceHandle(run_id=spec.run_id, root=f"/ws/{spec.run_id}", task_queue=self.task_queue)
+
+    async def teardown(self, handle: WorkspaceHandle) -> None:
+        self.events.append((TEARDOWN_WORKSPACE, handle.run_id))
+        self.seen.append((self.name, TEARDOWN_WORKSPACE, handle.run_id))
+
+    def workers(self, client: Client, slots: Slots) -> list[Worker]:
+        activities = WorkspaceActivities(self, _Reporter(), slots=slots)  # type: ignore[arg-type]
+
+        @activity.defn(name=FACT_DIR_CHANGED)
+        async def fact_dir_changed(spec: FactDirChangedInput) -> bool:
+            self.seen.append((self.name, FACT_DIR_CHANGED, spec.handle.run_id))
+            return False
+
+        on_machine = [activities.prepare_workspace, activities.teardown_workspace, fact_dir_changed]
+        options: dict[str, Any] = {"identity": f"runner-{self.name}"}
+        return [
+            Worker(client, task_queue=self.task_queue, activities=on_machine, **options),
+            Worker(
+                client,
+                task_queue=runner_queue(POOL),
+                activities=[activities.prepare_workspace],
+                tuner=pool_tuner(slots),
+                **options,
+            ),
+        ]
+
+
+@asynccontextmanager
+async def runners(client: Client, machines: list[Machine], tmp_path: Path, size: int = 1) -> AsyncIterator[None]:
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(
+            Worker(client, task_queue=QUEUE, workflows=[StickyRun], workflow_runner=UnsandboxedWorkflowRunner())
+        )
+        for m in machines:  # each its own process: one client polls a queue once per build id
+            own = await Client.connect(
+                client.service_client.config.target_host,
+                data_converter=pydantic_data_converter,
+                runtime=Runtime(telemetry=TelemetryConfig()),
+            )
+            for worker in m.workers(own, Slots(POOL, size, tmp_path / f"{m.name}.json", own)):
+                await stack.enter_async_context(worker)
+        yield
+
+
+async def _start(client: Client, run_id: str) -> WorkflowHandle:
+    return await client.start_workflow(StickyRun.run, run_id, id=f"{run_id}-{uuid.uuid4().hex[:6]}", task_queue=QUEUE)
+
+
+async def _until_prepared(handle: WorkflowHandle) -> None:
+    async with asyncio.timeout(20):
+        while not await handle.query(StickyRun.is_prepared):  # noqa: ASYNC110 - the workflow is asked, not awaited
+            await asyncio.sleep(0.05)
+
+
+async def test_every_workspace_step_of_a_run_goes_to_the_machine_that_prepared_it(tmp_path: Path) -> None:
+    env = await time_skipping_env()
+    events: list[tuple[str, str]] = []
+    a, b = Machine("a", events), Machine("b", events)
+    async with runners(env.client, [a, b], tmp_path):
+        first = await _start(env.client, "r1")
+        await _until_prepared(first)  # one machine holds its only slot: the other takes the second run
+        second = await _start(env.client, "r2")
+        try:
+            await _until_prepared(second)
+            for handle in (first, second):
+                await handle.signal(StickyRun.go)
+            await asyncio.gather(first.result(), second.result())
+        finally:
+            for handle in (first, second):
+                await terminate_if_running(handle)
+
+    machine_of = {run: m for m, name, run in [*a.seen, *b.seen] if name == PREPARE_WORKSPACE}
+    assert sorted(machine_of.values()) == ["a", "b"]
+    for m, _, run in [*a.seen, *b.seen]:
+        assert m == machine_of[run]
+    assert len([s for s in [*a.seen, *b.seen] if s[1] == FACT_DIR_CHANGED]) == 2 * STEPS
+
+
+async def test_a_runner_with_one_slot_prepares_the_next_workspace_only_after_the_first_is_torn_down(
+    tmp_path: Path,
+) -> None:
+    env = await time_skipping_env()
+    events: list[tuple[str, str]] = []
+    only = Machine("only", events)
+    async with runners(env.client, [only], tmp_path, size=1):
+        first = await _start(env.client, "r1")
+        await _until_prepared(first)
+        second = await _start(env.client, "r2")
+        try:
+            await asyncio.sleep(1.5)  # time enough for the second prepare to be polled if a slot were free
+            assert events == [(PREPARE_WORKSPACE, "r1")]
+            await first.signal(StickyRun.go)
+            await first.result()
+            await _until_prepared(second)
+            await second.signal(StickyRun.go)
+            await second.result()
+        finally:
+            for handle in (first, second):
+                await terminate_if_running(handle)
+
+    assert events == [
+        (PREPARE_WORKSPACE, "r1"),
+        (TEARDOWN_WORKSPACE, "r1"),
+        (PREPARE_WORKSPACE, "r2"),
+        (TEARDOWN_WORKSPACE, "r2"),
+    ]
+
+
+class _Described:
+    def __init__(self, status: WorkflowExecutionStatus) -> None:
+        self.status = status
+
+
+class _Temporal:
+    """Stands in for the client `Slots.reconcile` describes the held runs' workflows with."""
+
+    def __init__(self, statuses: dict[str, WorkflowExecutionStatus]) -> None:
+        self._statuses = statuses
+
+    def get_workflow_handle(self, workflow_id: str) -> Any:  # noqa: ANN401 - a stand-in handle
+        status = self._statuses[workflow_id]
+
+        class _Handle:
+            async def describe(self) -> _Described:
+                return _Described(status)
+
+        return _Handle()
+
+
+async def test_a_restarted_runner_still_holds_its_workspaces_until_their_runs_close(tmp_path: Path) -> None:
+    path = tmp_path / "slots.json"
+    Slots(POOL, 2, path).claim("r1", "wf-1")
+    Slots(POOL, 2, path).claim("r2", "wf-2")
+    temporal = _Temporal({"wf-1": WorkflowExecutionStatus.FAILED, "wf-2": WorkflowExecutionStatus.RUNNING})
+
+    restarted = Slots(POOL, 2, path, temporal)  # type: ignore[arg-type]
+    assert restarted.free() == 0
+    await restarted.reconcile()  # r1 failed without a teardown: its files stay, its slot goes
+
+    assert restarted.held == {"r2": "wf-2"}
+    assert Slots(POOL, 2, path).free() == 1

@@ -1220,6 +1220,11 @@ export interface components {
             worker_pid: number | null;
             /** Worker Running */
             worker_running: boolean;
+            /**
+             * Workers
+             * @default []
+             */
+            workers: components["schemas"]["WorkerProcessOut"][];
         };
         /** GitHubAccess */
         GitHubAccess: {
@@ -2696,6 +2701,20 @@ export interface components {
             utilization: number;
             /** Window */
             window: string;
+        };
+        /**
+         * WorkerProcessOut
+         * @description One of a generation's worker processes: its control worker or its runner (`worker` for a pin before the split).
+         */
+        WorkerProcessOut: {
+            /** Name */
+            name: string;
+            /** Pid */
+            pid: number | null;
+            /** Role */
+            role: string;
+            /** Running */
+            running: boolean;
         };
         /** WorkflowInsights */
         WorkflowInsights: {

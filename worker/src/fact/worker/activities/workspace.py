@@ -3,12 +3,13 @@ Workspace activities.
 
 `prepare_workspace`: create the run's workspace on a runner, reported as a `shell` step in stage `prepare`. Like every
 activity it heartbeats (the worker's wrapper), so a retry starts only once Temporal has given up on (and cancelled) a
-stale attempt.
+stale attempt. On a runner with slots (`fact.worker.slots`) it first claims the run's slot, failing retryably
+(`SLOTS_FULL`) when none is free; its handle names the runner machine's queue, so the run's later steps go there.
 
 `sync_base`: fetch, then merge each repository's default branch into the run's branch, all through `Runner.exec`,
 reported as a `shell` step.
 
-`teardown_workspace`: remove it once the run's work is pushed; bookkeeping, not reported as a step.
+`teardown_workspace`: remove it once the run's work is pushed, and free its slot; bookkeeping, not reported as a step.
 """
 
 from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE, SyncBaseInput
@@ -18,6 +19,7 @@ from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner
 from fact.worker.runners.base import RunnerError
+from fact.worker.slots import SLOTS_FULL, Slots, SlotsFullError
 from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -26,16 +28,42 @@ PREPARE_STAGE = "prepare"
 
 
 class WorkspaceActivities:
-    def __init__(self, runner: Runner, reporter: StepReporter, default_sandbox: str | None = None) -> None:
+    def __init__(
+        self,
+        runner: Runner,
+        reporter: StepReporter,
+        default_sandbox: str | None = None,
+        slots: Slots | None = None,
+    ) -> None:
         self._runner = runner
         self._reporter = reporter
         self._default_sandbox = default_sandbox  # the pool default of the version these activities serve
+        self._slots = slots  # the runner's slots on the pool, shared by every version it serves; None: no cap
+
+    def _claim(self, run_id: str) -> bool:
+        """Claim the run's slot; return whether this attempt claimed it (and so frees it if it fails)."""
+        if self._slots is None:
+            return False
+        workflow_id = activity.info().workflow_id if activity.in_activity() else run_id
+        try:
+            return self._slots.claim(run_id, workflow_id or run_id)
+        except SlotsFullError as exc:
+            raise ApplicationError(str(exc), type=SLOTS_FULL) from exc
 
     @activity.defn(name=PREPARE_WORKSPACE)
     async def prepare_workspace(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         attempt = activity.info().attempt if activity.in_activity() else 1
         if spec.sandbox is None:  # the workflow names none: its own version's default, never another's
             spec = spec.model_copy(update={"sandbox": self._default_sandbox})
+        claimed = self._claim(spec.run_id)
+        try:
+            return await self._prepare(spec, attempt)
+        except BaseException:
+            if claimed and self._slots is not None:
+                self._slots.release(spec.run_id)
+            raise
+
+    async def _prepare(self, spec: WorkspaceSpec, attempt: int) -> WorkspaceHandle:
         async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepKind.SHELL, attempt) as step:
             step.log(f"preparing workspace for {spec.task_key}: {', '.join(r.full_name for r in spec.repos)}")
             handle = await self._runner.prepare(spec)  # a stale attempt is cancelled at its next heartbeat
@@ -99,3 +127,5 @@ class WorkspaceActivities:
     @activity.defn(name=TEARDOWN_WORKSPACE)
     async def teardown_workspace(self, handle: WorkspaceHandle) -> None:
         await self._runner.teardown(handle)
+        if self._slots is not None:
+            self._slots.release(handle.run_id)

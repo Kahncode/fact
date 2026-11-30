@@ -18,7 +18,7 @@ from fact.core import generations
 from fact.core.enums import RunOutcome
 from fact.core.migration_rules import VERSIONS
 from fact.core.settings import ProjectRef, Settings
-from follow_fakes import NEW, OLD, Clock, Remote, make_workers, pin, started
+from follow_fakes import NEW, OLD, Clock, Remote, make_workers, pin, started, worker_specs
 
 RUNS = [OpenRun("r1", "gh:o/acme#1", "acme"), OpenRun("r2", "gh:o/acme#2", "acme")]
 
@@ -135,8 +135,8 @@ def _factory(settings: Settings, workers: Generations, remote: MigratingRemote, 
     return factory
 
 
-def _old_worker(workers: Generations) -> str:
-    return f"worker-{generations.all_generations(workers.directory)[0].id}"
+def _old_workers(workers: Generations) -> list[str]:
+    return list(generations.worker_names(generations.all_generations(workers.directory)[0]))
 
 
 def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again(
@@ -144,7 +144,7 @@ def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again
 ) -> None:
     api = FakeApi()
     factory = _factory(project_settings, workers, remote, api)
-    old_worker = _old_worker(workers)
+    old_workers = _old_workers(workers)
 
     assert factory.tick() is None
     assert (api.scheduler, api.stopping) == (False, ["r1", "r2"])
@@ -156,12 +156,12 @@ def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again
     newest = generations.newest(workers.directory)
     assert newest is not None
     assert newest.factory == NEW
-    assert changes == Changes([ChildSpec("api", [NEW]), ChildSpec(f"worker-{newest.id}", [NEW, newest.id])])
+    assert changes == Changes([ChildSpec("api", [NEW]), *worker_specs(NEW, newest.id)])
     assert factory.tick() is None  # until its worker made its versions current
     assert api.started == []
 
     started(workers, {"acme": "c" * 40})
-    assert factory.tick() == Changes(stop=[old_worker])
+    assert factory.tick() == Changes(stop=old_workers)
     assert [g.factory for g in generations.all_generations(workers.directory)] == [NEW]
 
     assert factory.tick() is None

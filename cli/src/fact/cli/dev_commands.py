@@ -1,7 +1,7 @@
 """
 The factory's processes `fact dev` runs: Temporal, the API and the workers, each as a `ChildSpec`.
 
-The UI's Vite dev server is not one of them (`fact.cli.web_dev`).
+The workers are a control worker and a runner per generation (or for the source tree). The UI's Vite dev server is not one of them (`fact.cli.web_dev`).
 
 Every factory process starts without the venv activation `fact dev` may have inherited, so the workspaces they create
 see a plain environment.
@@ -15,11 +15,12 @@ from pathlib import Path
 import typer
 from fact.cli.processes import SOURCE_BUILD, ChildSpec
 from fact.cli.use import venv_python
-from fact.core.generations import Generation, worker_name
+from fact.core.generations import WORKER_ROLES, Generation, single_worker_name, worker_name
 from fact.core.settings import Settings
 
 TEMPORAL_UI_PORT = 8233
 IS_WINDOWS = sys.platform == "win32"
+RUNNER_ROLE = Path("worker") / "src" / "fact" / "worker" / "runner_role.py"  # in a pin that runs the two roles
 # what activating a venv sets; children get neither, so workspaces never see an activation from VS Code or `uv run`
 VENV_VARS = ("VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT")
 
@@ -70,18 +71,38 @@ def api_command(settings: Settings, pinned: Path | None = None, environ: Mapping
 
 def worker_command(
     settings: Settings,
+    role: str,
     pinned: Path | None = None,
     generation: Generation | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> ChildSpec:
-    """Return a worker process, which waits for Temporal's port: the source tree's, or a generation's from its pin."""
-    argv = [*python_argv(pinned), "-m", "fact.worker"]
-    name, build = "worker", SOURCE_BUILD if pinned is None else pinned.name
+    """Return a worker process of `role`, waiting for Temporal's port: the source tree's, or a generation's from its pin."""
+    argv = [*python_argv(pinned), "-m", "fact.worker", "--role", role]
+    name, build = f"worker-{role}", SOURCE_BUILD if pinned is None else pinned.name
     if generation is not None:
         argv += ["--generation", generation.id]
-        name = worker_name(generation)
+        name = worker_name(generation, role)
     wait_for = temporal_endpoint(settings)
     return ChildSpec(name, argv, build=build, wait_for=wait_for, env=_child_env(environ), unset=VENV_VARS)
+
+
+def worker_commands(
+    settings: Settings,
+    pinned: Path | None = None,
+    generation: Generation | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> list[ChildSpec]:
+    """
+    Return a generation's worker processes (or the source tree's): its control worker, then its runner.
+
+    A pin from before the split runs one worker, `worker-<id>`, as it did: an older generation draining its runs.
+    """
+    if pinned is not None and generation is not None and not (pinned / RUNNER_ROLE).exists():
+        argv = [*python_argv(pinned), "-m", "fact.worker", "--generation", generation.id]
+        env, wait_for = _child_env(environ), temporal_endpoint(settings)
+        name = single_worker_name(generation)
+        return [ChildSpec(name, argv, build=pinned.name, wait_for=wait_for, env=env, unset=VENV_VARS)]
+    return [worker_command(settings, role, pinned, generation, environ) for role in WORKER_ROLES]
 
 
 def build_commands(
@@ -91,7 +112,7 @@ def build_commands(
     environ: Mapping[str, str] | None = None,
     workers: list[ChildSpec] | None = None,
 ) -> list[ChildSpec]:
-    """Return the processes `fact dev` starts, in order: Temporal, the API, `workers` (the source tree's one)."""
+    """Return the processes `fact dev` starts, in order: Temporal, the API, `workers` (the source tree's two)."""
     _, temporal_port = temporal_endpoint(settings)
     temporal = [
         temporal_exe,
@@ -105,7 +126,7 @@ def build_commands(
         str(TEMPORAL_UI_PORT),
     ]
     api = api_command(settings, pinned, environ)
-    workers = [worker_command(settings, environ=environ)] if workers is None else workers
+    workers = worker_commands(settings, environ=environ) if workers is None else workers
     # killed, not stopped gracefully: it has no stop file to watch
     return [ChildSpec("temporal", temporal, build=api.build, port=temporal_port, graceful=False), api, *workers]
 

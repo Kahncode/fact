@@ -17,8 +17,9 @@ from fact.api.temporal import TemporalConnection
 from fact.core import generations, pins, process_records
 from fact.core.activity_contract import workflow_queue
 from fact.core.enums import RunStatus
-from fact.core.generations import Generation, version_id, worker_name
+from fact.core.generations import Generation, version_id, worker_names
 from fact.core.models import Project, Run
+from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -59,15 +60,25 @@ class ProjectVersionOut(BaseModel):
     open_runs: int
 
 
+class WorkerProcessOut(BaseModel):
+    """One of a generation's worker processes: its control worker or its runner (`worker` for a pin before the split)."""
+
+    name: str  # its record in `<data_dir>/run/`: `worker-<id>-control`, `worker-<id>-runner`
+    role: str  # `control`, `runner`, or `worker`
+    running: bool
+    pid: int | None
+
+
 class GenerationOut(BaseModel):
     id: str
     factory_sha: str
     current: bool  # the newest generation: its versions are the ones new runs start on
-    starting: bool  # its worker has not got through its start yet
-    worker_running: bool
-    worker_pid: int | None
+    starting: bool  # its control worker has not got through its start yet
+    worker_running: bool  # one of its worker processes runs
+    worker_pid: int | None  # its control worker's (or a pin's before the split, its one worker's)
     open_runs: int
     projects: list[ProjectVersionOut]
+    workers: list[WorkerProcessOut] = []  # its worker processes: the control worker, then the runner
 
 
 class PinOut(BaseModel):
@@ -146,6 +157,21 @@ def _unused_pins(settings: Settings, found: list[Generation]) -> list[PinOut]:
     ]
 
 
+def _workers(generation: Generation, live: dict[str, ProcessRecord]) -> list[WorkerProcessOut]:
+    """Return the generation's two worker processes, plus a pin's before the split, its one worker, while it runs."""
+    control, runner, single = worker_names(generation)
+    found = [(control, "control"), (runner, "runner")]
+    if single in live:
+        found = [(single, "worker"), *found]
+    out = []
+    for name, role in found:
+        record = live.get(name)
+        out.append(
+            WorkerProcessOut(name=name, role=role, running=record is not None, pid=record.pid if record else None)
+        )
+    return out
+
+
 def _project_versions(generation: Generation) -> list[tuple[str, str, str]]:
     """Return (project, home SHA, build id) of each version the generation serves: current ones, then draining ones."""
     found = [(p, home, generation.build_id(p) or "") for p, home in sorted(generation.projects.items())]
@@ -174,17 +200,19 @@ async def list_versions(settings: Settings, session: AsyncSession, drainage: Dra
             projects.append(
                 ProjectVersionOut(project=project, home_sha=home, version_id=build, state=state, open_runs=runs)
             )
-        record = live.get(worker_name(generation))
+        workers = _workers(generation, live)
+        first = next((w for w in workers if w.running), None)
         out.append(
             GenerationOut(
                 id=generation.id,
                 factory_sha=generation.factory,
                 current=generation is found[-1],
                 starting=not generations.started(directory, generation.id),
-                worker_running=record is not None,
-                worker_pid=None if record is None else record.pid,
+                worker_running=first is not None,
+                worker_pid=next((w.pid for w in workers if w.running and w.role != "runner"), None),
                 open_runs=sum(p.open_runs for p in projects),
                 projects=projects,
+                workers=workers,
             )
         )
     return VersionsOut(

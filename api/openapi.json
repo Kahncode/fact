@@ -343,6 +343,14 @@
           "worker_running": {
             "title": "Worker Running",
             "type": "boolean"
+          },
+          "workers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkerProcessOut"
+            },
+            "title": "Workers",
+            "type": "array"
           }
         },
         "required": [
@@ -4881,6 +4889,42 @@
           "updated_at"
         ],
         "title": "WindowOut",
+        "type": "object"
+      },
+      "WorkerProcessOut": {
+        "description": "One of a generation's worker processes: its control worker or its runner (`worker` for a pin before the split).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "running",
+          "pid"
+        ],
+        "title": "WorkerProcessOut",
         "type": "object"
       },
       "WorkflowInsights": {

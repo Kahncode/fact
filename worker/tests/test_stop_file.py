@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.stop_file import STOP_FILE_VAR
-from fact.worker import __main__ as worker_main
+from fact.worker import process
 
 
 async def test_the_stop_file_cancels_the_worker_as_ctrl_c_does(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -13,7 +13,7 @@ async def test_the_stop_file_cancels_the_worker_as_ctrl_c_does(tmp_path: Path, m
     running = asyncio.Event()
 
     async def run() -> None:
-        worker_main._cancel_on_stop_file()  # noqa: SLF001
+        process.cancel_on_stop_file()
         running.set()
         await asyncio.sleep(30)
 

@@ -1,0 +1,119 @@
+"""
+`python -m fact.worker --role runner` (`fact runner`): everything that touches a workspace, on one machine.
+
+A runner serves a runner pool (`--pool`; without it, every pool of the factory settings, as the one `fact dev` starts
+does). It loads each project version it serves as the control worker does, building its sandbox images (`docker`), and
+joins its build id: for each, every workspace activity on its machine's queue `runner-<pool>-<machine id>`, and
+`prepare_workspace` on the pool's `runner-<pool>` (`version_workers.py`). A run's later workspace activities name the
+machine's queue in their handle, so they stick to the machine that prepared its workspace until teardown. It holds at
+most `--slots` workspaces of a pool at once (default: the pool's `max_concurrent_runs`), polls the pool's queue only
+while one is free, and frees it at teardown (`slots.py`). Like the control worker it loads each project's new `.fact/`
+versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
+it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
+runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit naming it.
+"""
+
+import asyncio
+import re
+import socket
+from contextlib import AsyncExitStack
+from dataclasses import dataclass
+
+from fact.core import generations
+from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.logging import configure_logging, get_logger
+from fact.core.settings import Settings, get_settings
+from fact.worker.client import api_http, connect
+from fact.worker.config_versions import ConfigVersions
+from fact.worker.generation import serve, still_newest
+from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
+from fact.worker.loader import factory_sha
+from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
+from fact.worker.registry import ApiRegistry
+from fact.worker.runners import LocalRunner
+from fact.worker.slots import Slots
+from fact.worker.version_workers import Machine, VersionWorkers
+from temporalio.client import Client
+
+START_POLL_S = 1.0  # how often a generation's runner looks whether its control worker is through its start
+SLOTS_SUBDIR = "run/slots"  # `<data_dir>/run/slots/<generation>-<pool>.json`: the workspaces each runner holds
+
+
+class GenerationGoneError(RuntimeError):
+    """The generation was deleted before its control worker started (a failed upgrade): its runner exits too."""
+
+
+@dataclass(frozen=True)
+class RunnerOptions:
+    pool: str | None = None  # None: every pool of the factory settings
+    slots: int | None = None  # per pool; None: the pool's `max_concurrent_runs`
+    machine_id: str | None = None  # None: this host's name
+
+
+def default_machine_id() -> str:
+    """Return this host's name as a queue-name part: lowercase letters, digits and dashes."""
+    name = re.sub(r"[^a-z0-9]+", "-", socket.gethostname().lower()).strip("-")
+    return name or "machine"
+
+
+def machine(settings: Settings, client: Client | None, options: RunnerOptions, generation: str | None) -> Machine:
+    """Return the runner's machine: its id and its slots on each pool it serves."""
+    pools = settings.pools if options.pool is None else [p for p in settings.pools if p.name == options.pool]
+    if not pools:
+        msg = f"runner pool {options.pool!r} is not in the factory settings (`pools` in fact.yaml)"
+        raise ValueError(msg)
+    folder = settings.data_dir / SLOTS_SUBDIR
+    owner = generation or "source"
+    slots = {
+        p.name: Slots(p.name, options.slots or p.max_concurrent_runs, folder / f"{owner}-{p.name}.json", client)
+        for p in pools
+    }
+    return Machine(options.machine_id or default_machine_id(), slots)
+
+
+async def wait_started(settings: Settings, generation: str) -> None:
+    """Return once the generation's control worker is through its start; raise if the generation is deleted first."""
+    directory = generations.generations_dir(settings.data_dir)
+    while not generations.started(directory, generation):
+        if all(g.id != generation for g in generations.all_generations(directory)):
+            msg = f"generation {generation} was deleted before its control worker started"
+            raise GenerationGoneError(msg)
+        await asyncio.sleep(START_POLL_S)
+
+
+async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
+    options = options or RunnerOptions()
+    settings = get_settings()
+    configure_logging(settings.env)
+    log = get_logger("fact.worker")
+    if generation is not None:
+        await wait_started(settings, generation)
+    client = await connect(settings)
+    github = github_app(settings)
+    local = LocalRunner(settings, github=github)
+    machine_ = machine(settings, client, options, generation)
+    async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+        registry = ApiRegistry(http, settings.api_url)
+        refs = await registry.projects()
+        served = await serve(settings, local, generation, refs, runs_sandboxes=True)
+        workers = VersionWorkers(client, settings, http, local, github, machine_)
+        versions = ConfigVersions(
+            version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)
+        )
+        stack.push_async_callback(versions.aclose)
+        await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
+        queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]
+        log.info(
+            "worker_started",
+            role="runner",
+            generation=generation,
+            machine=machine_.id,
+            slots={pool: s.size for pool, s in machine_.slots.items()},
+            queues=queues,
+            address=settings.temporal.address,
+        )
+        watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
+        stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done
+        # on this (the event-loop) thread: the keep-awake hold lasts only while its calling thread lives
+        keeper = KeepAwake(enabled=settings.worker.keep_awake)
+        await watch_active_runs(keeper, api_active_runs(settings.api_url, http))  # until cancelled

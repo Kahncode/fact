@@ -8,6 +8,7 @@ from fact.core.activity_contract import (
     ACTIVITY_SPECS,
     AGENT_STEP,
     CONTROL_QUEUE,
+    PREPARE_WORKSPACE,
     SHELL_STEP,
     UnknownActivityError,
     spec_for,
@@ -19,7 +20,7 @@ from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.runners import LocalRunner
 from fact.worker.version_workers import factory_activities, project_runner
-from standard_env import RUNNER_QUEUE
+from standard_env import POOL_QUEUE, RUNNER_QUEUE
 from standard_harness import FakeActivities, run_standard
 from temporalio import activity
 
@@ -41,20 +42,22 @@ def test_an_activity_without_a_spec_is_refused() -> None:
         by_zone([unspecified_step])
 
 
-async def test_workspace_steps_run_on_the_queue_the_handle_names() -> None:
+async def test_prepare_goes_to_the_pool_and_every_later_workspace_step_to_the_handles_queue() -> None:
     fakes = FakeActivities()
     await run_standard(fakes, "run-routed")
     ran = {name for name, _ in fakes.queues}
     assert {AGENT_STEP, SHELL_STEP} <= ran
-    expected = {
-        name: RUNNER_QUEUE if spec_for(name).zone == "workspace" else CONTROL_QUEUE for name in ran
-    }  # the fake handle names `RUNNER_QUEUE`
-    assert {(name, queue) for name, queue in fakes.queues} == set(expected.items())
+
+    def queue(name: str) -> str:
+        if name == PREPARE_WORKSPACE:
+            return POOL_QUEUE  # the run has no handle yet
+        return RUNNER_QUEUE if spec_for(name).zone == "workspace" else CONTROL_QUEUE  # the fake handle's
+
+    assert {(name, q) for name, q in fakes.queues} == {(name, queue(name)) for name in ran}
 
 
 @pytest.mark.parametrize("kind", ["local", "docker"])
-def test_a_versions_workspace_activities_go_to_its_pools_queue(settings: Settings, kind: str) -> None:
-    """The version's runner names `runner-<pool>` in its handles; its workspace worker polls its `task_queue`."""
+def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, kind: str) -> None:
     pool = RunnerPoolSettings(name="p", kind=kind)  # type: ignore[arg-type]
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
-    assert project_runner(settings, project, LocalRunner(settings), None).task_queue == "runner-p"
+    assert project_runner(settings, project, LocalRunner(settings), None, "m1").task_queue == "runner-p-m1"

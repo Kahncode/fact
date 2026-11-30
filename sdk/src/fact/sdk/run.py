@@ -209,7 +209,9 @@ class Run:
     ) -> T:
         """Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped."""
         self.raise_if_stopped()
-        return await call_activity(name, arg, result_type, handle=self.handle, max_duration=max_duration)
+        return await call_activity(
+            name, arg, result_type, handle=self.handle, pool=self.input.runner_pool, max_duration=max_duration
+        )
 
     async def record(self, name: str, arg: BookkeepingInput) -> None:
         """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""

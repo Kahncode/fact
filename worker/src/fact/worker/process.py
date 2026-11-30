@@ -1,0 +1,135 @@
+"""
+What both worker roles (`control_role.py`, `runner_role.py`) share as a process: stopping, the GitHub App, versions.
+
+Started by `fact dev`, a worker stops once its stop file appears (`fact.core.stop_file`), or on Windows on Ctrl-Break:
+like Ctrl-C, the main task is cancelled and the workers shut down gracefully, so a running agent step ends
+`AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
+roles load the new version and run its workers; only the control worker makes it current, records the swap in its
+generation and notifies a refusal, but a runner notifies a sandbox that does not build, which only it sees.
+"""
+
+import asyncio
+import contextlib
+import signal
+import sys
+from typing import Any
+
+from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
+from fact.core.logging import get_logger
+from fact.core.settings import Settings
+from fact.core.stop_file import stop_file_path, wait_for_stop_file
+from fact.worker.config_versions import VersionOps
+from fact.worker.deployments import set_current_version, version_drained
+from fact.worker.generation import Refused, Served, record_drained, record_replaced
+from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
+from fact.worker.refusals import notify_refused, resolve_refusals
+from fact.worker.registry import Registry
+from fact.worker.version_workers import VersionWorkers
+
+HTTP_TIMEOUT_S = 30.0
+_background: set[asyncio.Task[None]] = set()  # keeps the stop-file watch referenced while it runs
+
+
+def cancel_on_ctrl_break() -> None:
+    """On Windows, `fact dev` stops children with Ctrl-Break; drain the workers as for Ctrl-C."""
+    if sys.platform != "win32":
+        return
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    if task is not None:
+        signal.signal(signal.SIGBREAK, lambda *_: loop.call_soon_threadsafe(task.cancel))
+
+
+def cancel_on_stop_file() -> None:
+    """Drain the workers as for Ctrl-C once `fact dev` writes this process's stop file."""
+    path = stop_file_path()
+    task = asyncio.current_task()
+    if path is None or task is None:
+        return
+
+    async def watch() -> None:
+        await wait_for_stop_file(path)
+        get_logger("fact.worker").info("stop_file_found", path=str(path))
+        task.cancel()
+
+    watcher = asyncio.get_running_loop().create_task(watch())
+    _background.add(watcher)
+    watcher.add_done_callback(_background.discard)
+
+
+def github_app(settings: Settings) -> GitHubApp | None:
+    """Build the process's one GitHub App, or None when it is not configured (pushing and PRs then fail)."""
+    try:
+        return shared_app(settings)
+    except GitHubAppConfigError as exc:
+        get_logger("fact.worker").warning("github_app_unavailable", error=str(exc))
+        return None
+
+
+async def stop_task(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
+def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
+    """Return the control worker's bookkeeping: make versions current, record swaps, notify every refusal."""
+    settings = workers.settings
+
+    async def make_current(loaded: ProjectWorkflows) -> None:
+        await set_current_version(workers.client, loaded)
+        await resolve_refusals(workers.http, settings.api_url, loaded.project)  # its version loads now
+
+    async def refused(item: Refused) -> None:
+        await notify_refused(workers.http, settings.api_url, [item])
+
+    return {
+        "make_current": make_current,
+        "refused": refused,
+        "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
+        "forgot": lambda version: record_drained(settings, served.generation, version),
+    }
+
+
+def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
+    """Return a runner's: none but notifying a sandbox that does not build, which only it sees."""
+
+    async def make_current(loaded: ProjectWorkflows) -> None:
+        pass
+
+    async def refused(item: Refused) -> None:
+        if item.sandbox is not None:
+            await notify_refused(workers.http, workers.settings.api_url, [item])
+
+    return {"make_current": make_current, "refused": refused, "replaced": lambda *_: None, "forgot": lambda _: None}
+
+
+def version_ops(workers: VersionWorkers, served: Served, factory: str, registry: Registry) -> VersionOps:
+    """Return what the version manager does, on this process's Temporal client, git and API, by its role."""
+    settings, local = workers.settings, workers.local
+    control = workers.machine is None
+
+    async def head(home: str) -> str:
+        return await default_branch_sha(local.remote_url(home), settings.pinned_dir)
+
+    async def tree(current: ProjectWorkflows, sha: str) -> str:
+        return await config_tree(local.remote_url(current.home), current.checkout, sha)
+
+    async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
+        pinned = settings.pinned_dir
+        return await load_project(
+            project, home, local.remote_url, pinned, factory, sha=sha, settings=settings, images=not control
+        )
+
+    async def homes() -> dict[str, str]:
+        return {ref.name: ref.home for ref in await registry.projects()}
+
+    return VersionOps(
+        start=workers.run,
+        head=head,
+        tree=tree,
+        load=load,
+        drained=lambda p: version_drained(workers.client, p),
+        homes=homes,
+        **(_control_ops(workers, served) if control else _runner_ops(workers)),
+    )

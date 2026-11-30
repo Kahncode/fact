@@ -193,6 +193,7 @@ def run_input(
         review_spec_ambiguous=found.config.classify.review_spec_ambiguous,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
+        runner_pool=found.config.runner_pool,
     )
 
 
