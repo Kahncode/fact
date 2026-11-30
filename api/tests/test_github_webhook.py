@@ -16,7 +16,6 @@ from fact.api.auth.webhook import signature
 from fact.api.mirror import store
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.api.usage_gate import UsageGate
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -25,7 +24,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import REPO, FakeApp, MirrorGitHub
-from scheduler_env import FakeTemporal, FakeUsage
+from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import select
 
 SECRET = "webhook-secret-for-tests"  # noqa: S105  # pragma: allowlist secret
@@ -75,9 +74,9 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 
 
 @pytest.fixture
-def temporal(app: FastAPI) -> SignalTemporal:
+async def temporal(app: FastAPI) -> SignalTemporal:
     app.state.temporal = SignalTemporal()
-    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=FakeUsage(), environ={})
+    await connect_runner(app.state)
     return app.state.temporal
 
 

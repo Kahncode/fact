@@ -78,13 +78,13 @@ class TaskSyncSettings(_Section):
     relations_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the relations phase past this age
 
 
-class ClaudeReserve(_Section):  # share of each Claude usage window the scheduler leaves to the person (0..1)
+class ClaudeReserve(_Section):  # share of each Claude usage window a runner leaves to the person (0..1)
     five_hour: float = Field(default=0.10, ge=0, le=1)
     weekly: float = Field(default=0.05, ge=0, le=1)  # `seven_day`, `seven_day_opus` and `seven_day_sonnet`
 
 
 class ClaudeSettings(_Section):
-    usage_gate: bool = True  # the scheduler starts no run while a usage window is inside its reserve
+    # a runner takes no new run while its account's usage window is inside its reserve (`fact.core.usage_reserve`)
     reserve: ClaudeReserve = Field(default_factory=ClaudeReserve)
 
 

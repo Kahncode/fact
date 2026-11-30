@@ -3,15 +3,11 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { HomeView } from "@/components/home/home";
-import { formatUntil } from "@/lib/format";
 import { notification, runRow } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Home's widgets from seeded API answers: `acme` is paused and every project waits for the usage limit.
-
-const RESET = "2026-11-29T15:00:00Z";
-const USAGE: Schemas["RunsHeld"] = { reason: "usage", until: RESET, detail: "five_hour at 97%" };
+// Home's widgets from seeded API answers: `acme` is paused.
 
 function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] {
   return {
@@ -27,9 +23,9 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
 const PROJECTS = [
   project({
     paused: true,
-    held: [{ reason: "paused", detail: "project acme is paused" }, USAGE],
+    held: [{ reason: "paused", detail: "project acme is paused" }],
   }),
-  project({ id: 2, name: "shop", home_repo: "example/shop", held: [USAGE] }),
+  project({ id: 2, name: "shop", home_repo: "example/shop", held: [] }),
 ];
 
 const WEEK: Schemas["Insights"] = {
@@ -117,18 +113,10 @@ test("a project's Home shows its banners, inbox, numbers, running runs and what 
 
   renderWithRouter(<HomeView project="acme" />);
 
-  const held = await screen.findByRole("region", { name: "What holds new runs" });
-  const banners = within(held).getAllByRole("status");
   // The paused banner tops every page of the project (`ProjectLayout`), so Home leaves it out.
-  expect(banners.map((banner) => banner.textContent)).toEqual([
-    expect.stringContaining("Waiting for the Claude usage limit until"),
-  ]);
-  const until = within(held).getByRole("time");
-  expect(until).toHaveAttribute("dateTime", "2026-11-29T15:00:00.000Z");
-  expect(until).toHaveTextContent(formatUntil(new Date(RESET)));
-
   const inbox = await screen.findByRole("list", { name: "Waiting on you" });
   expect(within(inbox).getByRole("link")).toHaveAttribute("href", "/acme/inbox?item=4");
+  expect(screen.queryByRole("region", { name: "What holds new runs" })).not.toBeInTheDocument();
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
   expect(screen.getByRole("img", { name: /^Runs per day: 7 runs/ })).toBeInTheDocument();
   expect(screen.getByRole("img", { name: /^PRs merged per day: 3 PRs/ })).toBeInTheDocument();
@@ -145,7 +133,7 @@ test("a project's Home shows its banners, inbox, numbers, running runs and what 
   ).toEqual(["task:acme-2run asks for a slotRunner pool full", "task:acme-3highProject paused"]);
 });
 
-test("Home across projects adds up every project and shows the usage limit once", async () => {
+test("Home across projects adds up every project and shows which are paused", async () => {
   seed();
 
   renderWithRouter(<HomeView />);
@@ -156,10 +144,7 @@ test("Home across projects adds up every project and shows the usage limit once"
     within(held)
       .getAllByRole("status")
       .map((banner) => banner.textContent),
-  ).toEqual([
-    expect.stringContaining("acme is paused"),
-    expect.stringContaining("Waiting for the Claude usage limit"),
-  ]);
+  ).toEqual([expect.stringContaining("acme is paused")]);
   const next = await screen.findByRole("list", { name: "Up next" });
   expect(
     within(next)

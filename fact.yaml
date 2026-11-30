@@ -16,10 +16,10 @@ api:
 # ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
   max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; Run now resets
-# The scheduler starts no run while a Claude usage window is inside its reserve (the share left to you). The gate
-# is off with usage_gate: false, or when ANTHROPIC_API_KEY is set for the API (API billing, no windows).
+# A runner takes no new run while its Claude account's usage window is inside its reserve (the share left to you):
+# it advertises no free slot until the window resets. With ANTHROPIC_API_KEY set for the runner (API billing) it
+# reads no windows.
 claude:
-  usage_gate: true
   reserve:
     five_hour: 0.10
     weekly: 0.05 # seven_day, seven_day_opus and seven_day_sonnet

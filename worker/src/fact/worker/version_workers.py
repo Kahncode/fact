@@ -9,12 +9,13 @@ that queue and `prepare_workspace` on the pool's `runner-<pool>` too, polled whi
 (`activity_workers.py`). Every worker joins the version's deployment version (`deployments.py`).
 """
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
 from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.claude_usage import ClaudeUsage
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
@@ -95,19 +96,21 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     project: ProjectWorkflows | None = None,
     *,
     slots: Slots | None = None,
+    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
 
     `project` is that version: its `default_sandbox` serves a workflow naming no sandbox. `slots`: the runner's on the
-    version's pool, which `prepare_workspace` claims and `teardown_workspace` frees.
+    version's pool, which `prepare_workspace` claims and `teardown_workspace` frees. `on_usage`: the runner's
+    `Advertiser.after_step`, which each agent step hands the windows it saw.
     """
     default_sandbox = project.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     token = settings.claude_code_oauth_token
     harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
-    agent = AgentActivities({harness.name: harness}, reporter, runner)
+    agent = AgentActivities({harness.name: harness}, reporter, runner, on_usage)
     change_set = ChangeSetActivities(github, reporter)
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
@@ -156,10 +159,15 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
 
 @dataclass(frozen=True)
 class Machine:
-    """A runner: its machine id and its slots on each pool it serves (a pool it does not serve is not in `slots`)."""
+    """
+    A runner: its machine id and its slots on each pool it serves (a pool it does not serve is not in `slots`).
+
+    `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
+    """
 
     id: str
     slots: Mapping[str, Slots]
+    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True)
@@ -187,7 +195,9 @@ class VersionWorkers:
             log.info("pool_not_served", project=project.project, version=project.version, pool=pool)
             return []
         runner = project_runner(self.settings, project, self.local, self.github, self.machine.id)
-        activities = factory_activities(self.settings, self.http, runner, self.github, project, slots=slots)
+        activities = factory_activities(
+            self.settings, self.http, runner, self.github, project, slots=slots, on_usage=self.machine.on_usage
+        )
         return activity_workers(
             self.client,
             project,

@@ -8,7 +8,7 @@ mirror's ready tasks) gives the start order and why each ready task waits. A tas
 
 - `running`: fact has a run of it queued, running or waiting.
 - `next`: the scheduler would start it in this order (`position`, from 1), as soon as a slot of its runner pool is free
-  (`hold` CAP) or the Claude usage limit allows (`hold` USAGE), or now (`hold` None).
+  (`hold` CAP) or a runner of its pool has a free slot (`hold` RUNNERS), or now (`hold` None).
 - `held`: ready, but something holds it (`hold`: paused, needs a person, a dependency, its parent, the failure cap,
   incompatible; a paused or incompatible project first, as the scheduler reads it, while `task_hold` and
   `task_hold_detail` name the task's own hold whatever holds its project), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a file task whose
@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 # what only delays a task the scheduler would start: it stays in the queue, in its order
-_WAITING_TURN = {None, Hold.CAP, Hold.USAGE}
+_WAITING_TURN = {None, Hold.CAP, Hold.RUNNERS}
 _PARENT_WITHOUT_WORK = "a parent task without a work type does not run itself: its sub-issues do"
 _NOT_OFFERED = "the scheduler does not start it again: its last run ended (start it with Run now)"
 

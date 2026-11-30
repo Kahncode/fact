@@ -13,9 +13,6 @@ api:
   url: http://api.railway.internal:8000 # how the control worker and the task sync reach the API
 # Webhooks keep the mirror current and wake runs; the polls slow to a fallback (`docs/deploy.md`, GitHub webhooks)
 github_webhooks: true
-# The API on Railway has no Claude Code login to read usage from; the runners' accounts hold the limits
-claude:
-  usage_gate: false
 # The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
 task_sync:
   max_seconds: 3300

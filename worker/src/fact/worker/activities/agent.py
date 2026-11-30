@@ -2,14 +2,15 @@
 
 import asyncio
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
-from fact.core.claude_usage import LIMIT_FALLBACK
+from fact.core.claude_usage import LIMIT_FALLBACK, ClaudeUsage
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.types import Route, StepResult, WorkspaceHandle
+from fact.core.usage_reserve import CLAUDE_ACCOUNT
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
 from fact.worker.harnesses.claude_code_usage import StreamUsage
 from fact.worker.heartbeats import report
@@ -26,7 +27,6 @@ OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anythin
 __all__ = ["AgentActivities", "AgentStepInput"]
 
 MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # harness stop reasons meaning the turn limit was hit
-USAGE_ACCOUNT = "claude"  # one subscription account until runner pools give each its own
 
 
 class _Progress:
@@ -127,10 +127,17 @@ def _non_retryable(exc: Exception) -> ApplicationError:
 class AgentActivities:
     """`runner` holds the run's workspace: the prompts are read from its clone, where the harness runs too."""
 
-    def __init__(self, harnesses: Mapping[str, Harness], reporter: StepReporter, runner: Runner) -> None:
+    def __init__(
+        self,
+        harnesses: Mapping[str, Harness],
+        reporter: StepReporter,
+        runner: Runner,
+        on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
+    ) -> None:
         self._harnesses = dict(harnesses)
         self._reporter = reporter
         self._runner = runner
+        self._on_usage = on_usage
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -197,7 +204,10 @@ class AgentActivities:
                 await step.attach_transcript(transcript)
         if result.usage_windows.windows:
             step.log(f"usage windows: {result.usage_windows.summary()}")
-            await self._reporter.report_usage(USAGE_ACCOUNT, result.usage_windows)
+        if self._on_usage is not None:  # the runner's account: read again, reported, its slots advertised
+            await self._on_usage(result.usage_windows)
+        elif result.usage_windows.windows:
+            await self._reporter.report_usage(CLAUDE_ACCOUNT, result.usage_windows)
         self._finish(step, result, progress.session_id)
 
     @staticmethod

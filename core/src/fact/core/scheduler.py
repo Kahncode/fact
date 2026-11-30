@@ -11,7 +11,8 @@ still has it.
 `plan` is `fact scheduler status`: every candidate in start order and why each one waits, if it does. It is pure and
 deterministic. Each project's candidates are ordered on their own; the projects take turns, the one with the fewest
 active runs first (then by name), each offering its next task into its runner pool's free slots: projects naming the
-same pool share its `max_concurrent_runs`.
+same pool share its `max_concurrent_runs`, and a new task starts only within the free slots the pool's connected
+runners advertise (`fact.core.capacity`).
 """
 
 import re
@@ -20,6 +21,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from enum import StrEnum
 
+from fact.core.capacity import RunnerSeen, capacity_hold, free_slots
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN, release_hint
 from fact.core.types import PRIORITIES, Priority
@@ -39,7 +41,7 @@ class Hold(StrEnum):
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
     CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`, across every project on it
-    USAGE = "usage"  # a Claude usage window is inside its reserve
+    RUNNERS = "runners"  # no runner of its pool is connected with a free slot (or every one is paused on its usage)
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
 
 
@@ -82,6 +84,8 @@ class PoolLoad(_Model):
     active: int  # runs queued, running or waiting, of every project naming the pool
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
     projects: list[str] = Field(default_factory=list)  # the registered projects naming it
+    runners: list[RunnerSeen] = Field(default_factory=list)  # its connected runners, as their heartbeats say
+    hold: str = ""  # why its runners take no new run (`capacity_hold`): none connected, all paused, none free
 
 
 class SlotRequest(_Model):
@@ -179,14 +183,19 @@ def _held_detail(task: ReadyTask) -> str:
 
 
 class _Slots:
-    """The free slots of each runner pool, taken as `queue` gives them out, and each project's active runs."""
+    """
+    The free slots of each runner pool, taken as `queue` gives them out, and each project's active runs.
 
-    def __init__(self, ready: ReadyTasks, usage_full: str) -> None:
+    `free` is under the pool's cap, `capacity` what its connected runners advertise: a new task needs both.
+    """
+
+    def __init__(self, ready: ReadyTasks) -> None:
         self.pool_of = {p.project: p.pool for p in ready.projects}
         self.active = {p.project: p.active for p in ready.projects}
         self.caps = {p.pool: p.max_concurrent_runs for p in ready.pools}
         self.free = {p.pool: p.max_concurrent_runs - p.slots for p in ready.pools}
-        self.usage_full = usage_full
+        self.capacity = {p.pool: free_slots(p.runners) for p in ready.pools}
+        self.runners = {p.pool: p.runners for p in ready.pools}
 
     def _full(self, project: str) -> str:
         """Take a free slot of the project's pool; why there is none, or "" once taken."""
@@ -197,16 +206,22 @@ class _Slots:
         return ""
 
     def grant(self, request: SlotRequest) -> PlannedRequest:
-        """Give a run asking for a slot the next free one: the usage gate never holds it (it never touches a run going)."""
+        """Give a run asking for a slot the next free one under the cap: it keeps its workspace, so its runner slot."""
         if full := self._full(request.project):
             return PlannedRequest(request=request, hold=Hold.CAP, detail=full)
         return PlannedRequest(request=request)
 
     def take(self, task: ReadyTask) -> PlannedTask:
+        pool = self.pool_of.get(task.project, "")
+        if self.free.get(pool, 0) > 0 and self.capacity.get(pool, 0) <= 0:
+            runners = self.runners.get(pool, [])
+            detail = capacity_hold(pool, runners, taken=free_slots(runners))
+            return PlannedTask(task=task, hold=Hold.RUNNERS, detail=detail)
         if full := self._full(task.project):
             return PlannedTask(task=task, hold=Hold.CAP, detail=full)
+        self.capacity[pool] -= 1
         self.active[task.project] = self.active.get(task.project, 0) + 1
-        return PlannedTask(task=task, hold=Hold.USAGE if self.usage_full else None, detail=self.usage_full)
+        return PlannedTask(task=task)
 
 
 def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: list[PlannedTask]) -> None:
@@ -219,22 +234,21 @@ def _offer_next(tasks: deque[ReadyTask], slots: _Slots, planned: list[PlannedTas
         planned.append(PlannedTask(task=task, hold=task.hold, detail=_held_detail(task)))
 
 
-def plan(ready: ReadyTasks, usage_full: str = "") -> list[PlannedTask]:
+def plan(ready: ReadyTasks) -> list[PlannedTask]:
     """Every candidate in start order with the reason it waits, if any: `queue`'s tasks."""
-    return queue(ready, usage_full)[1]
+    return queue(ready)[1]
 
 
-def queue(ready: ReadyTasks, usage_full: str = "") -> tuple[list[PlannedRequest], list[PlannedTask]]:
+def queue(ready: ReadyTasks) -> tuple[list[PlannedRequest], list[PlannedTask]]:
     """
     Return the next starts in order: the runs asking for a slot, oldest first, then every candidate in start order.
 
-    A run asking for a slot takes its pool's next free one before any new task, whatever the usage gate says. Each
-    project's tasks are ordered on their own by effective priority, then dependency depth, then id. The projects take
-    turns, the one with the fewest active runs first (then by name), each offering its next task; a project fills only
-    its runner pool's slots, shared with the other projects on it. `usage_full` (why the usage gate holds) holds every
-    task the caps would let start.
+    A run asking for a slot takes its pool's next free one under the cap before any new task. Each project's tasks are
+    ordered on their own by effective priority, then dependency depth, then id. The projects take turns, the one with
+    the fewest active runs first (then by name), each offering its next task; a project fills only its runner pool's
+    slots, shared with the other projects on it, and within the free slots its connected runners advertise (RUNNERS).
     """
-    slots = _Slots(ready, usage_full)
+    slots = _Slots(ready)
     requests = [slots.grant(r) for r in sorted(ready.requests, key=lambda r: (r.asked_at, r.run_id))]
     queues: dict[str, deque[ReadyTask]] = {}
     for task in sorted(ready.tasks, key=lambda t: (t.project, start_order(t))):

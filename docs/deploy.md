@@ -17,7 +17,7 @@ order. The first deploy is done by hand; CI deploying version bumps comes later 
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
 Temporal and the API on Railway's private network (`temporal.railway.internal:7233`, `api.railway.internal:8000`),
-webhooks on, no usage gate, the runner pools `local` and `docker`, and no project imported from `fact.yaml`. Secrets are
+webhooks on, the runner pools `local` and `docker`, and no project imported from `fact.yaml`. Secrets are
 never in a file: they are the Railway service variables listed in step 6. A real environment variable overrides the
 YAML (`FACT_*`, `__` for nesting, `fact.yaml`'s header).
 

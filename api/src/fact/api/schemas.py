@@ -1,6 +1,5 @@
 """Response models of the API."""
 
-from datetime import datetime
 from typing import Any, Literal
 
 from fact.core.scheduler import PoolLoad
@@ -26,8 +25,7 @@ class RepositoryOut(BaseModel):
 class RunsHeld(BaseModel):
     """Why the scheduler starts no new run of a project now (the Home banners); runs already going continue."""
 
-    reason: Literal["paused", "usage"]  # paused: by a person; usage: a Claude usage window is inside its reserve
-    until: datetime | None = None  # usage: no start before this (the window's reset); None for paused
+    reason: Literal["paused"]  # paused: by a person
     detail: str = ""
 
 
