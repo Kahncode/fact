@@ -5,8 +5,3 @@ export function isTyping(target: EventTarget | null): boolean {
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
 }
-
-/** A plain key press, without a modifier, that is not typing: a page shortcut. */
-export function isShortcut(event: KeyboardEvent): boolean {
-  return !event.metaKey && !event.ctrlKey && !event.altKey && !isTyping(event.target);
-}

@@ -1,44 +1,103 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
-import { useShortcuts } from "@/components/shell/use-shortcuts";
 import { CloseButton } from "@/components/ui/close-button";
-import { OPEN_HELP, SHORTCUTS } from "@/lib/shortcuts";
+import {
+  EVERYWHERE,
+  goTarget,
+  keyCaps,
+  OPEN_HELP,
+  sheetSections,
+  useRegisteredShortcuts,
+  useShortcuts,
+  type GoKey,
+  type Registered,
+  type Shortcut,
+} from "@/lib/shortcuts";
 
-/** The shortcuts that work on every page, and the help `?` (or `openShortcutsHelp`) opens. */
-export function Shortcuts({ project }: { project: string | undefined }) {
-  const [help, setHelp] = useState(false);
-  const close = useCallback(() => {
-    setHelp(false);
-  }, []);
-  const open = useCallback(() => {
-    setHelp(true);
-  }, []);
-  useShortcuts(project, open);
+const GO: readonly { key: GoKey; page: string; across?: string }[] = [
+  { key: "h", page: "Home" },
+  { key: "i", page: "Inbox", across: "Home's inbox" },
+  { key: "t", page: "Tasks", across: "Projects" },
+  { key: "r", page: "Runs" },
+  { key: "n", page: "Insights", across: "Home's numbers" },
+  { key: "s", page: "Settings" },
+];
+
+/**
+ * The shortcuts of every page: `g` then a key goes to a page of the current project (across projects outside one), `?`
+ * opens the sheet. The sheet itself is shown while `open`.
+ */
+export function Shortcuts({
+  project,
+  open,
+  onOpenChange,
+}: {
+  project: string | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const navigate = useNavigate();
+  const shortcuts: Shortcut[] = [
+    // `g s` only in a project: there is no factory Settings page
+    ...GO.filter(({ key }) => project !== undefined || key !== "s").map(
+      ({ key, page, across }) => ({
+        keys: ["g", key],
+        label: `Go to ${project ? page : (across ?? page)}`,
+        run: () => {
+          void navigate(goTarget(key, project));
+        },
+      }),
+    ),
+    {
+      keys: ["?"],
+      label: "Show the keyboard shortcuts",
+      run: () => {
+        onOpenChange(true);
+      },
+    },
+  ];
+  useShortcuts(EVERYWHERE, shortcuts);
+  // the user menu's Keyboard shortcuts opens the sheet too (`openShortcutsHelp`)
   useEffect(() => {
-    window.addEventListener(OPEN_HELP, open);
-    return () => {
-      window.removeEventListener(OPEN_HELP, open);
+    const show = () => {
+      onOpenChange(true);
     };
-  }, [open]);
-  return help ? <ShortcutsHelp onClose={close} /> : null;
+    window.addEventListener(OPEN_HELP, show);
+    return () => {
+      window.removeEventListener(OPEN_HELP, show);
+    };
+  }, [onOpenChange]);
+  return open ? (
+    <ShortcutsSheet
+      onClose={() => {
+        onOpenChange(false);
+      }}
+    />
+  ) : null;
 }
 
-/** The `?` help: every shortcut. Escape, the close button or a click beside it closes it. */
-export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
+/** The `?` sheet: the registered shortcuts of every page and of this one. Escape, the close button or a click beside it closes it. */
+export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
+  const sections = sheetSections(useRegisteredShortcuts());
   const closeButton = useRef<HTMLButtonElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
   useEffect(() => {
     closeButton.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        close.current();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div
@@ -59,26 +118,36 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           </h2>
           <CloseButton ref={closeButton} label="Close" onClick={onClose} className="-mr-2" />
         </div>
-        {SHORTCUTS.map((section) => (
-          <section key={section.title} className="mb-4 last:mb-0">
-            <h3 className="mb-1 text-sm font-medium text-ink-muted">{section.title}</h3>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              {section.shortcuts.map((shortcut) => (
-                <div key={shortcut.does} className="contents">
-                  <dt className="flex gap-1">
-                    {shortcut.keys.map((key) => (
-                      <kbd key={key} className="rounded-sm border bg-card px-1.5 font-mono text-xs">
-                        {key}
-                      </kbd>
-                    ))}
-                  </dt>
-                  <dd>{shortcut.does}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+        {sections.map((section) => (
+          <SheetSection key={section.title} title={section.title} shortcuts={section.shortcuts} />
         ))}
       </div>
     </div>
+  );
+}
+
+/** One scope's shortcuts in the sheet: its keys and what each does. */
+function SheetSection({ title, shortcuts }: { title: string; shortcuts: readonly Registered[] }) {
+  return (
+    <section aria-label={title} className="mb-4 last:mb-0">
+      <h3 className="mb-1 text-sm font-medium text-ink-muted">{title}</h3>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {shortcuts.map((shortcut) => (
+          <div key={shortcut.keys.join(" ")} className="contents">
+            <dt className="flex gap-1">
+              {keyCaps(shortcut.keys).map((key, index) => (
+                <kbd
+                  key={`${String(index)}${key}`}
+                  className="rounded-sm border bg-card px-1.5 font-mono text-xs"
+                >
+                  {key}
+                </kbd>
+              ))}
+            </dt>
+            <dd>{shortcut.label}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation, useParams } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { Header } from "@/components/shell/header";
 import { ProjectTabs } from "@/components/shell/project-tabs";
@@ -28,6 +29,7 @@ function SignedInShell() {
   usePageLiveUpdates();
   useDesktopNotifications();
   const { project } = useParams({ strict: false });
+  const [help, setHelp] = useState(false);
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex items-stretch border-b bg-paper-raised">
@@ -54,12 +56,16 @@ function SignedInShell() {
           </Link>
         </div>
         <div className="flex min-w-0 flex-1 flex-col px-4 sm:px-6">
-          <Header />
+          <Header
+            onHelp={() => {
+              setHelp(true);
+            }}
+          />
           {project && <ProjectTabs project={project} />}
         </div>
       </header>
       <Outlet />
-      <Shortcuts project={project} />
+      <Shortcuts project={project} open={help} onOpenChange={setHelp} />
       <VersionLine />
     </div>
   );
