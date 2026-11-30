@@ -7,8 +7,9 @@ adds the `task_held` of every held task without one (`fact.api.held_notification
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes the
 old webhook deliveries (`fact.api.webhooks.deliveries`).
 
-`sync_and_start` is what `python -m fact.api.sync` runs: the pass, then `start_next` for every pool (`start_all`),
-the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
+`sync_and_start` is what `python -m fact.api.sync` runs: the pass, then the end of every open run whose Temporal
+workflow already closed (`fact.api.sync.closed_runs`), then `start_next` for every pool (`start_all`), so a slot that
+frees is used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
 
 The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
 a pass may overrun it by one request; what it did not reach, the next pass reads first (the saved cursor, the oldest
@@ -29,6 +30,7 @@ from fact.api.slots import free_ended
 from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
+from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.files import read_files
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
 from fact.api.sync.relations import Relations, read_relations
@@ -56,6 +58,7 @@ class SyncReport:
     freed: list[str] = field(default_factory=list)  # ended runs whose slot the pass freed
     pruned_deliveries: int = 0  # webhook deliveries older than their retention, deleted
     finished: bool = True  # False: the time box cut it
+    reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
 
 
@@ -130,7 +133,12 @@ async def _sweep(session: AsyncSession, report: SyncReport) -> None:
 
 
 async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline) -> SyncReport:
-    """Run one pass, then `start_next` for every pool; `state` carries what a start needs (as `app.state` does)."""
+    """
+    Run one pass, record the runs whose workflow closed, then `start_next` for every pool.
+
+    `state` carries what a start needs (as `app.state` does).
+    """
     report = await sync_pass(state.settings, state.sessions, app, deadline)
+    report.reconciled = await record_closed_runs(state)
     report.started = [run.workflow_id for result in await start_all(state) for run in result.started]
     return report
