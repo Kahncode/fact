@@ -85,9 +85,10 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
   );
 }
 
-function Reasons({ body }: { body: string }) {
+/** A review's reasons, or nothing, so a card without them keeps its buttons beside its line. */
+function reasonsList(body: string): ReactNode {
   const reasons = reviewReasons(body);
-  if (reasons.length === 0) return null;
+  if (reasons.length === 0) return undefined;
   return (
     <ul aria-label="Why a review" className="list-disc pl-5">
       {reasons.map((why) => (
@@ -116,7 +117,7 @@ function RunCard({ need, project, run, here }: NeedsYouProps & { project: string
       return (
         <NeedsYouCard
           reason="its pull request waits for your review."
-          body={<Reasons body={need.body} />}
+          body={reasonsList(need.body)}
         >
           {(run?.prs ?? []).map((pr) => (
             <Button key={pr.url} size="sm" asChild>
