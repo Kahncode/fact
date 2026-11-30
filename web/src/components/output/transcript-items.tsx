@@ -1,3 +1,7 @@
+import { useState } from "react";
+
+import { CornerCopy } from "@/components/ui/copy-button";
+import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
 import { agentSeconds, agentStatus, callLabel, workSummary } from "@/lib/work-summary";
@@ -25,9 +29,12 @@ function Block({ label, text }: { label: string; text: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 font-mono text-xs break-words whitespace-pre-wrap">
-        {text}
-      </pre>
+      <div className="relative">
+        <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 pr-8 font-mono text-xs break-words whitespace-pre-wrap">
+          {text}
+        </pre>
+        <CornerCopy text={text} label={`Copy ${label.toLowerCase()}`} />
+      </div>
     </div>
   );
 }
@@ -137,10 +144,18 @@ function Value({ value }: { value: unknown }) {
       </ul>
     );
   }
+  return <JsonBlock value={value} />;
+}
+
+function JsonBlock({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
+  const json = JSON.stringify(value, null, 2);
   return (
-    <pre className="overflow-auto font-mono text-xs whitespace-pre-wrap">
-      {JSON.stringify(value, null, 2)}
-    </pre>
+    <div className="relative">
+      <pre className="max-h-96 overflow-auto rounded-md bg-paper-sunken p-2 pr-8 font-mono text-xs break-words whitespace-pre-wrap">
+        {json}
+      </pre>
+      <CornerCopy text={json} label={label} />
+    </div>
   );
 }
 
@@ -154,10 +169,40 @@ function Usage({ answer }: { answer: Answer }) {
   return <p className="font-mono text-xs text-muted-foreground">{parts.join(" · ")}</p>;
 }
 
+type AnswerView = "fields" | "json";
+
+const ANSWER_VIEWS = [
+  { id: "fields", label: "Fields" },
+  { id: "json", label: "JSON" },
+] as const;
+
+function AnswerFields({ answer }: { answer: Answer }) {
+  if (!answer.structured)
+    return answer.text ? (
+      <div className="relative">
+        <p className="reading pr-8 break-words whitespace-pre-wrap">{answer.text}</p>
+        <CornerCopy text={answer.text} label="Copy answer" />
+      </div>
+    ) : null;
+  const fields = Object.entries(answer.structured).filter(([key]) => key !== "status");
+  return (
+    <dl className="flex flex-col gap-2">
+      {fields.map(([key, value]) => (
+        <div key={key}>
+          <dt className="text-xs text-muted-foreground">{key}</dt>
+          <dd>
+            <Value value={value} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function AnswerCard({ answer }: { answer: Answer }) {
+  const [view, setView] = useState<AnswerView>("fields");
   const status =
     typeof answer.structured?.status === "string" ? answer.structured.status : undefined;
-  const fields = Object.entries(answer.structured ?? {}).filter(([key]) => key !== "status");
   return (
     <section
       aria-label="Answer"
@@ -166,25 +211,27 @@ export function AnswerCard({ answer }: { answer: Answer }) {
         answer.isError && "border-status-failed/50",
       )}
     >
-      <h3 className="flex items-center gap-2 font-semibold">
-        Answer
-        <span className="rounded-md bg-paper-sunken px-1.5 font-mono text-xs font-normal">
-          {status ?? (answer.isError ? `error: ${answer.subtype}` : answer.subtype)}
-        </span>
-      </h3>
-      {answer.structured ? (
-        <dl className="flex flex-col gap-2">
-          {fields.map(([key, value]) => (
-            <div key={key}>
-              <dt className="text-xs text-muted-foreground">{key}</dt>
-              <dd>
-                <Value value={value} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+      <div className="flex items-center gap-2">
+        <h3 className="flex items-center gap-2 font-semibold">
+          Answer
+          <span className="rounded-md bg-paper-sunken px-1.5 font-mono text-xs font-normal">
+            {status ?? (answer.isError ? `error: ${answer.subtype}` : answer.subtype)}
+          </span>
+        </h3>
+        {answer.structured && (
+          <Segmented
+            label="Answer view"
+            segments={ANSWER_VIEWS}
+            value={view}
+            onChange={setView}
+            className="ml-auto"
+          />
+        )}
+      </div>
+      {answer.structured && view === "json" ? (
+        <JsonBlock value={answer.structured} label="Copy answer JSON" />
       ) : (
-        answer.text && <p className="reading break-words whitespace-pre-wrap">{answer.text}</p>
+        <AnswerFields answer={answer} />
       )}
       <Usage answer={answer} />
     </section>
@@ -196,7 +243,10 @@ export function ReturnedCard({ call }: { call: ToolCall }) {
   return (
     <section aria-label="Returned" className="my-2 rounded-md border bg-card p-3 text-sm">
       <h3 className="font-semibold">{call.result.isError ? "Failed" : "Returned"}</h3>
-      <p className="reading break-words whitespace-pre-wrap">{call.result.text}</p>
+      <div className="relative">
+        <p className="reading pr-8 break-words whitespace-pre-wrap">{call.result.text}</p>
+        <CornerCopy text={call.result.text} label="Copy what it returned" />
+      </div>
     </section>
   );
 }

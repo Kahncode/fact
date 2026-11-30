@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { RelativeTime } from "@/components/relative-time";
 import { formatDuration } from "@/lib/format";
-import { Tooltip } from "@/components/ui/tooltip";
+import { CopyButton } from "@/components/ui/copy-button";
 
 type Run = Schemas["RunDetail"];
 
@@ -22,42 +22,11 @@ function Item({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function CopyIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-3.5"
-      fill="none"
-      stroke="currentColor"
-    >
-      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-      <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1" />
-    </svg>
-  );
-}
-
 function RunId({ id }: { id: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard.writeText(id).then(() => {
-      setCopied(true);
-    });
-  };
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1">
       <code className="text-xs">{id}</code>
-      <Tooltip content={copied ? "Copied" : "Copy run id"}>
-        <button
-          type="button"
-          onClick={copy}
-          aria-label="Copy run id"
-          className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <CopyIcon />
-        </button>
-      </Tooltip>
-      {copied && <span className="text-xs text-muted-foreground">Copied</span>}
+      <CopyButton text={id} label="Copy run id" className="p-0.5" />
     </span>
   );
 }
