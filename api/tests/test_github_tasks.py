@@ -7,14 +7,13 @@ from pathlib import Path
 import pytest
 from fact.api.routers import run_start as run_start_router
 from fact.api.run_start import find_task, run_input
-from fact.api.usage_gate import UsageGate
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI, HTTPException
 from httpx import AsyncClient
 from issues_env import PROJECT, FakeApp, FakeIssues, write_issues_config
-from scheduler_env import FakeTemporal, FakeUsage
+from scheduler_env import FakeTemporal
 
 HELD, READY, NEEDS_HUMAN = "gh:acme/app#14", "fact:ready", "fact:needs-human"
 
@@ -44,7 +43,6 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
 
     temporal.start_workflow = start_workflow  # type: ignore[method-assign]
     app.state.temporal = temporal
-    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=FakeUsage(), environ={})
     return temporal
 
 

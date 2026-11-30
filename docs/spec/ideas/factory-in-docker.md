@@ -33,8 +33,9 @@ a worker moves from processes to containers.
   `uv sync`, `node_modules` and git. The pinned factory runs from images and needs no bind mount; plain `fact dev` and
   the tests keep running from source (or WSL). Today there is no such cost: the `docker` pool mounts only the run's
   named volume, and the clone lives inside Docker's VM.
-- **Credentials and the usage gate.** The API reads usage with the host's Claude Code login; a container takes
-  `CLAUDE_CODE_OAUTH_TOKEN` (already in `.env` for sandboxes) or a mounted credentials folder; `.env` becomes `env_file`.
+- **Credentials and usage.** The runner reads its account's usage (the API no longer does, #113); a runner container
+  takes `CLAUDE_CODE_OAUTH_TOKEN` (already in `.env` for sandboxes) or a mounted credentials folder; `.env` becomes
+  `env_file`.
 - **Size.** It replaces most of `fact.cli` (generations, relaunch, shutdown, adoption, follow's restart) and the
   matching parts of `AGENTS.md`. Milestone-sized; best next to M5, which needs the images anyway.
 

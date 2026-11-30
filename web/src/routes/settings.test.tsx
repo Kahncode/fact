@@ -35,6 +35,7 @@ function project(paused: boolean): Schemas["ProjectDetail"] {
       slots: 1,
       active: 2,
       projects: ["acme", "beta"],
+      hold: "",
     },
   };
 }

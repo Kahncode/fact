@@ -3,8 +3,10 @@
 from datetime import datetime
 from pathlib import Path
 
-from fact.core.claude_usage import ClaudeUsage, UsageWindow
+from fact.api import capacity
+from fact.core.models import utcnow
 from httpx import AsyncClient
+from starlette.datastructures import State
 from task_repo import PROJECT, PROJECT_YAML, git, task_file, write
 
 BETA = "beta"
@@ -84,17 +86,16 @@ class FakeHandle:
         self.temporal.signals.append((self.workflow_id, name))
 
 
-class FakeUsage:
-    """The usage endpoint behind `UsageGate`: answers `answer` and counts the calls."""
-
-    def __init__(self, answer: ClaudeUsage | None = None) -> None:
-        self.answer = answer or ClaudeUsage()
-        self.calls = 0
-
-    def __call__(self) -> ClaudeUsage:
-        self.calls += 1
-        return self.answer
-
-
-def five_hour(utilization: float, resets_at: datetime) -> ClaudeUsage:
-    return ClaudeUsage(windows=(UsageWindow(name="five_hour", utilization=utilization, resets_at=resets_at),))
+async def connect_runner(  # noqa: PLR0913 - what a heartbeat says
+    state: State,
+    pool: str = "local",
+    free: int = 10,
+    *,
+    machine: str = "m1",
+    paused_until: datetime | None = None,
+    seen: datetime | None = None,
+) -> list[str]:
+    """Record a runner's heartbeat on `pool` with `free` slots free; return the pools whose capacity came back."""
+    slots = [capacity.PoolSlots(pool=pool, slots=max(free, 1), free=free)]
+    async with state.sessions() as session:
+        return await capacity.record(session, machine, slots, paused_until, seen or utcnow())

@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from scheduler_env import connect_runner
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
 TASKS = f"/api/v1/projects/{PROJECT}/tasks"
@@ -65,6 +66,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:
     await _mirror(app, github)
+    await connect_runner(app.state)
     await _add_run(client, 1, "gh:acme/app#6")
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
     pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}

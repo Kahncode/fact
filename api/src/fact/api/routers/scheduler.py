@@ -4,7 +4,7 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 - `POST /scheduler/run-next`: one `start_next` per pool now, ignoring only the switch; what each started or why not.
 - `GET /scheduler`: whether this API has the switch (dev) and whether it is on.
 - `GET /scheduler/preview`: the candidates in start order and why each waits, from the task mirror (no GitHub), with
-  the usage gate's last answer and each runner pool's cap and active runs.
+  each runner pool's cap, active runs and connected runners.
 - `GET /scheduler/active`: runs queued, running or waiting, for the worker's keep-awake.
 - `POST /scheduler/on|off` (`dev_router`, mounted only in dev): flip the switch, kept in the database
   (`fact.api.scheduler_switch`, on when never set); `on` then fills every pool (`start_all`, after the response).

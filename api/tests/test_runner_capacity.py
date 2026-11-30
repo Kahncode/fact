@@ -1,0 +1,107 @@
+"""
+`start_next` within the live capacity of its pool: the free slots its connected runners advertise.
+
+A runner advertises its slots with `PUT /runner/heartbeat`; without one connected nothing starts, a start takes one
+of the free slots it advertised, a runner unseen for two minutes is gone, and one coming back fills its pool at once.
+"""
+
+from collections.abc import Iterator
+from datetime import timedelta
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.api.auth import pool_tokens
+from fact.api.scheduler import start_all, start_next
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
+from fact.core.models import utcnow
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fastapi import FastAPI
+from httpx import AsyncClient
+from scheduler_env import FakeTemporal, connect_runner, write_config
+
+POOL = "local"
+NONE_CONNECTED = "no runner of pool local is connected"
+HEARTBEAT = "/api/v1/runner/heartbeat"
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout, pool_cap=3)))
+    reset_settings()
+    yield Settings()
+    reset_settings()
+
+
+@pytest.fixture
+async def temporal(app: FastAPI) -> FakeTemporal:
+    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))  # the mirror reads origin/main
+    app.state.temporal = FakeTemporal()
+    return app.state.temporal
+
+
+def _heartbeat(free: int, machine: str = "m1") -> dict:
+    return {"machine_id": machine, "pools": [{"pool": POOL, "slots": 2, "free": free}], "paused_until": None}
+
+
+async def test_with_no_runner_connected_nothing_starts_and_the_preview_says_why(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
+    assert temporal.started == []
+
+    preview = (await client.get("/api/v1/scheduler/preview")).json()
+
+    pool = next(p for p in preview["pools"] if p["pool"] == POOL)
+    assert (pool["runners"], pool["hold"]) == ([], NONE_CONNECTED)
+    assert {(t["hold"], t["detail"]) for t in preview["tasks"] if t["hold"] == "runners"} == {
+        ("runners", NONE_CONNECTED)
+    }
+
+
+async def test_starts_never_exceed_the_free_slots_the_runners_advertise(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await connect_runner(app.state, free=1)
+    await connect_runner(app.state, free=1, machine="m2")
+
+    await start_all(app.state)
+
+    assert len(temporal.started) == 2  # the cap is 3, the runners advertise 2  # noqa: PLR2004
+    result = await start_next(app.state, POOL)
+    assert result.reason == "the runners of pool local have no free slot"
+    pools = (await client.get("/api/v1/pools")).json()
+    runners = next(p for p in pools if p["name"] == POOL)["runners"]
+    assert [(r["machine_id"], r["slots"], r["free"]) for r in runners] == [("m1", 1, 0), ("m2", 1, 0)]
+
+
+async def test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await connect_runner(app.state, free=2, seen=utcnow() - timedelta(minutes=2, seconds=1))
+    assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
+
+    response = await client.put(HEARTBEAT, json=_heartbeat(free=2))
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    assert response.json()["woke"] == [POOL]
+    assert len(temporal.started) == 2  # started after the response, with no sync pass  # noqa: PLR2004
+
+
+async def test_a_heartbeat_that_keeps_free_slots_wakes_nothing(client: AsyncClient, temporal: FakeTemporal) -> None:
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=0))).json()["woke"] == []
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1))).json()["woke"] == [POOL]
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1))).json()["woke"] == []
+    assert temporal.started == ["run-task-M2-01-1"]
+
+
+async def test_a_pool_token_advertises_only_its_own_pool_and_machine(app: FastAPI, client: AsyncClient) -> None:
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, POOL, "test")).token
+    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "m1"}
+    other_pool = {"machine_id": "m1", "pools": [{"pool": "docker", "slots": 1, "free": 1}]}
+    assert (await client.put(HEARTBEAT, json=other_pool, headers=runner)).status_code == HTTPStatus.FORBIDDEN
+    other_machine = _heartbeat(free=1, machine="m2")
+    assert (await client.put(HEARTBEAT, json=other_machine, headers=runner)).status_code == HTTPStatus.FORBIDDEN
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1), headers=runner)).status_code == HTTPStatus.OK

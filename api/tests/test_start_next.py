@@ -20,12 +20,11 @@ from fact.api.routers.run_start import RunStart, RunStarted
 from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.api.usage_gate import UsageGate
 from fact.core.models import PoolLock, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from scheduler_env import BETA, FakeTemporal, FakeUsage, beta_tasks, five_hour, write_config
+from scheduler_env import BETA, FakeTemporal, beta_tasks, connect_runner, write_config
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -66,7 +65,7 @@ def settings(config: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings
 async def temporal(app: FastAPI) -> FakeTemporal:
     await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))  # the mirror reads origin/main
     app.state.temporal = FakeTemporal()
-    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=FakeUsage(), environ={})
+    await connect_runner(app.state)
     return app.state.temporal
 
 
@@ -136,16 +135,6 @@ async def test_two_concurrent_calls_for_one_pool_never_start_past_its_cap(
 
     assert second.reason == BUSY  # the holder ran once more for it, and found the pool full
     assert temporal.started == ["run-task-M2-01-1"]
-
-
-async def test_a_full_usage_window_starts_nothing(app: FastAPI, temporal: FakeTemporal) -> None:
-    usage = FakeUsage(five_hour(0.95, datetime.now(UTC) + timedelta(hours=1)))
-    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=usage, environ={})
-    result = await start_next(app.state, POOL)
-    await start_next(app.state, POOL)
-    assert "five_hour 95% (reserve 10%)" in result.reason
-    assert temporal.started == []
-    assert usage.calls == 1  # resets_at is ahead: the gate's answer holds without a call
 
 
 @pytest.mark.parametrize("cap", [3])

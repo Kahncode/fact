@@ -13,7 +13,6 @@ import pytest
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start, sync_pass
-from fact.api.usage_gate import UsageGate
 from fact.core.github import app as github_app
 from fact.core.models import Project
 from fact.core.pools import DEFAULT_POOL
@@ -22,7 +21,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, HomeGitHub, MirrorGitHub
-from scheduler_env import FakeTemporal, FakeUsage
+from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import update
 
 READY, NEEDS_HUMAN = "fact:ready", "fact:needs-human"
@@ -44,9 +43,9 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 
 
 @pytest.fixture
-def temporal(app: FastAPI) -> FakeTemporal:
+async def temporal(app: FastAPI) -> FakeTemporal:
     app.state.temporal = FakeTemporal()
-    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=FakeUsage(), environ={})
+    await connect_runner(app.state)
     return app.state.temporal
 
 
@@ -99,6 +98,7 @@ async def test_status_answers_from_the_mirror_without_calling_github(
     github.add(1, READY)
     github.add(2, READY, NEEDS_HUMAN)
     await _sync(app, github)
+    await connect_runner(app.state)
     github.requests.clear()
 
     state = (await client.get("/api/v1/scheduler")).json()

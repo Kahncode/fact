@@ -6,10 +6,9 @@ Creating a project checks its home first (`fact.api.project_home`): the GitHub A
 
 `POST /projects/{name}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
 Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
-held and why (`held`: paused, or the usage gate's last answer holding every start until a time), for the Home banners.
+held and why (`held`: paused), for the Home banners.
 """
 
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -24,7 +23,6 @@ from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
 from fact.core.github import split_full_name
 from fact.core.models import Project, Repository
 from fact.core.settings import Settings, project_path
-from fact.core.usage_gate import UsageCheck
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
@@ -65,22 +63,12 @@ class ProjectCreate(BaseModel):
         return path.as_posix()
 
 
-def _held(project: Project, usage: UsageCheck | None) -> list[RunsHeld]:
-    """Why the scheduler starts none of the project's tasks now: paused, then the usage gate's last answer."""
-    held = []
-    if project.paused:
-        held.append(RunsHeld(reason="paused", detail=f"project {project.name} is paused"))
-    if usage is not None and usage.held(datetime.now(UTC)):
-        held.append(RunsHeld(reason="usage", until=usage.next_call_at, detail=usage.reason))
-    return held
+def _held(project: Project) -> list[RunsHeld]:
+    """Why the scheduler starts none of the project's tasks now: paused."""
+    return [RunsHeld(reason="paused", detail=f"project {project.name} is paused")] if project.paused else []
 
 
-async def _usage(request: Request) -> UsageCheck | None:
-    """Return the usage gate's last answer (any process's): it holds every project's starts alike. Never calls."""
-    return await request.app.state.scheduler.gate.latest()
-
-
-async def _out(session: AsyncSession, project: Project, usage: UsageCheck | None) -> ProjectOut:
+async def _out(session: AsyncSession, project: Project) -> ProjectOut:
     query = select(Repository).where(Repository.project_id == project.id)
     repos = await session.scalars(query.order_by(Repository.merge_order, Repository.full_name))
     path = project_path(ref_of(project))
@@ -91,7 +79,7 @@ async def _out(session: AsyncSession, project: Project, usage: UsageCheck | None
         path=path.as_posix() if path else None,
         repositories=[RepositoryOut.model_validate(r) for r in repos],
         paused=project.paused,
-        held=_held(project, usage),
+        held=_held(project),
     )
 
 
@@ -103,15 +91,14 @@ async def _project(session: AsyncSession, name: str) -> Project:
 
 
 @router.get("/projects")
-async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
-    usage = await _usage(request)
-    return [await _out(session, p, usage) for p in await session.scalars(select(Project).order_by(Project.name))]
+async def list_projects(session: Session) -> list[ProjectOut]:
+    return [await _out(session, p) for p in await session.scalars(select(Project).order_by(Project.name))]
 
 
 @router.get("/projects/{name}")
 async def get_project(name: str, request: Request, session: Session) -> ProjectDetail:
     project = await _project(session, name)
-    out = await _out(session, project, await _usage(request))
+    out = await _out(session, project)
     try:
         config = await project_settings(request.app.state.settings, ref_of(project))
     except HomeError as exc:
@@ -138,17 +125,17 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
         await session.commit()
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
-    out = await _out(session, project, await _usage(request))
+    out = await _out(session, project)
     return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"))
 
 
 @router.post("/projects/{name}/pause")
-async def pause_project(name: str, request: Request, session: Session) -> ProjectOut:
+async def pause_project(name: str, session: Session) -> ProjectOut:
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     project = await _project(session, name)
     project.paused = True
     await session.commit()
-    return await _out(session, project, await _usage(request))
+    return await _out(session, project)
 
 
 @router.post("/projects/{name}/resume")
@@ -158,4 +145,4 @@ async def resume_project(name: str, request: Request, session: Session, backgrou
     project.paused = False
     await session.commit()
     background.add_task(start_project_pool, request.app.state, name)
-    return await _out(session, project, await _usage(request))
+    return await _out(session, project)

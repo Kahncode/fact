@@ -89,6 +89,8 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
         "active": 0,
         "slots": 0,
         "projects": [PROJECT],
+        "runners": [],
+        "hold": "no runner of pool local is connected",
     }
     assert detail["settings"]["task_source"] == {"kind": "files", "path": "tasks", "repo": None}
     temporal = FailingClient()
