@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
-import { CornerCopy } from "@/components/ui/copy-button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { VirtualList } from "@/components/output/virtual-list";
 import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
 import { useOutputStream } from "@/lib/output-stream";
@@ -153,7 +153,8 @@ export function LogView({
       </OutputToolbar>
       <StreamNote state={output.state} empty={total === 0} what="log" />
       {total > 0 && (
-        <div className="relative flex min-h-0 flex-1 flex-col">
+        // the copy button in a column of its own, clear of the list's scrollbars
+        <div className="flex min-h-64 flex-1 items-start rounded-md border bg-paper-sunken/60">
           <VirtualList
             label="Log lines"
             count={total}
@@ -161,7 +162,7 @@ export function LogView({
             follow={follow && output.state !== "ended"}
             onFollowChange={setFollow}
             scrollTo={matches[at]}
-            className="min-h-64 flex-1 rounded-md border bg-paper-sunken/60"
+            className="min-w-0 flex-1 self-stretch"
             row={(index) => (
               <LogLine
                 number={index + 1}
@@ -170,12 +171,12 @@ export function LogView({
               />
             )}
           />
-          <CornerCopy
+          <CopyButton
             text={() =>
               [...items.slice(0, count), ...(tail ? [tail] : [])].map(stripAnsi).join("\n")
             }
-            className="right-4"
             label="Copy the log"
+            className="m-0.5 shrink-0"
           />
         </div>
       )}

@@ -1,6 +1,8 @@
 """
 A breaking upgrade (`fact.core.migration_rules`): stop the open runs, upgrade, then start their tasks again.
 
+Stopping a run and starting its task again is `fact.cli.restarts`, shared with the cloud upgrade.
+
 The follower (`fact.cli.follow`) starts one when a migration between the running pin's head and the new pin's head
 says `breaking = True`, or when the two pins' `API_COMPAT` differs (the new API refuses the old workers), with the new pin prepared but not current. `BreakingUpgrade`, a restarter polled by the
 supervisor, then moves it on every `CHECK_INTERVAL_S`, each phase recorded in `<data_dir>/run/upgrade.json` so a
@@ -29,11 +31,11 @@ from pathlib import Path
 
 from fact.cli.generations import Generations
 from fact.cli.processes import UPGRADE_FILE
+from fact.cli.restarts import Restarts
 from fact.cli.supervisor import Changes
 from fact.cli.upgrade_api import HttpUpgradeApi, OpenRun, UpgradeApi, UpgradeApiError
 from fact.cli.use import PinError, current_pin, factory_checkout, set_current
 from fact.core import generations
-from fact.core.enums import RunOutcome
 from fact.core.settings import Settings
 
 CHECK_INTERVAL_S = 5.0
@@ -85,7 +87,7 @@ class BreakingUpgrade:
         self._settings, self._workers, self._log, self._clock = settings, workers, log, clock
         self._api = api or HttpUpgradeApi()
         self.path = upgrade_path(settings)
-        self._asked: set[str] = set()  # runs asked to stop by this process
+        self._restarts = Restarts(self._api, log)
         self._next = 0.0
 
     @property
@@ -145,15 +147,12 @@ class BreakingUpgrade:
         """Ask each recorded run to stop; return whether each ended. One that ended otherwise is not started again."""
         waiting, ended_otherwise = False, []
         for run in state.runs or []:
-            if run.run_id not in self._asked:
-                self._api.stop(run.run_id, REASON)
-                self._asked.add(run.run_id)
+            self._restarts.stop(run, REASON)
             outcome = self._api.outcome(run.run_id)
             if outcome is None:
                 waiting = True
-            elif outcome != RunOutcome.STOPPED:
+            elif self._restarts.ended_otherwise(run, outcome):
                 ended_otherwise.append(run)
-                self._log(f"{run.task_key}: ended {outcome or 'with no outcome'} while stopping; not started again")
         if ended_otherwise:
             state.runs = [r for r in state.runs or [] if r not in ended_otherwise]
             write_state(self.path, state)
@@ -186,8 +185,7 @@ class BreakingUpgrade:
         for run in state.runs or []:
             if run.run_id in state.restarted:
                 continue
-            refused = self._api.start(run.task_key, run.project)
-            self._log(f"{run.task_key}: not started again: {refused}" if refused else f"{run.task_key}: started again")
+            self._restarts.start_again(run)
             state.restarted.append(run.run_id)
             write_state(self.path, state)
         self._api.set_scheduler(on=state.scheduler_was_on)

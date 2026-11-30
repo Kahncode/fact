@@ -1,5 +1,8 @@
 """
-The API calls a breaking upgrade makes (`fact.cli.breaking`): the scheduler switch, the open runs, stop and start.
+The API calls an upgrade makes: the scheduler switch, the open runs, stop and start, and the cloud upgrade's records.
+
+`fact.cli.breaking` uses the first; `fact.cli.cloud_upgrade` also reads the runs on older versions and records what
+it did with each (`GET /upgrade/runs`).
 
 Each call is one attempt: the supervisor's loop must not wait on an API that restarts, so a failure raises
 `UpgradeApiError` and the upgrade tries again at its next check.
@@ -31,13 +34,50 @@ class OpenRun:
     project: str
 
 
+@dataclass(frozen=True)
+class Restart:
+    """The cloud upgrade's record of a run it asked to stop."""
+
+    cause: str  # `long_wait` or `drain_limit`
+    stop_at: datetime  # the API's time: the stop limit counts from it
+    forced_at: datetime | None
+
+
+@dataclass(frozen=True)
+class UpgradeRun:
+    """A run on an older version than the API's, or one the cloud upgrade stopped and has not restarted yet."""
+
+    run: OpenRun
+    status: str
+    outcome: str | None
+    factory_sha: str  # the 12 characters of its build id
+    superseded_at: datetime | None  # when its version stopped being current
+    long_wait: bool  # waiting on a person or a usage reset: it holds no slot and asks for none
+    restart: Restart | None
+
+
+@dataclass(frozen=True)
+class UpgradeRuns:
+    now: datetime  # the API's clock
+    factory_sha: str  # the API's version
+    runs: list[UpgradeRun]
+
+
 class UpgradeApi(Protocol):
     def scheduler_on(self) -> bool: ...
     def set_scheduler(self, *, on: bool) -> None: ...
     def open_runs(self) -> list[OpenRun]: ...
-    def stop(self, run_id: str, reason: str) -> None: ...
+    def stop(self, run_id: str, reason: str, *, force: bool = False) -> None: ...
     def outcome(self, run_id: str) -> str | None: ...
-    def start(self, task_key: str, project: str) -> str | None: ...
+    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None: ...
+
+
+class CloudUpgradeApi(UpgradeApi, Protocol):
+    def upgrade_runs(self) -> UpgradeRuns: ...
+    def record_restart(self, run_id: str, cause: str) -> None: ...
+    def update_restart(
+        self, run_id: str, *, forced: bool = False, done: bool = False, note: str | None = None
+    ) -> None: ...
 
 
 class HttpUpgradeApi:
@@ -90,9 +130,10 @@ class HttpUpgradeApi:
             until = datetime.fromisoformat(page[-1]["created_at"]) + timedelta(microseconds=1)
             params["until"] = until.isoformat()
 
-    def stop(self, run_id: str, reason: str) -> None:
-        """Ask the run to stop; one already ended (409) needs nothing more."""
-        response = self._call("POST", f"/runs/{quote(run_id, safe='')}/stop", json={"reason": reason})
+    def stop(self, run_id: str, reason: str, *, force: bool = False) -> None:
+        """Ask the run to stop (with `force`, terminate it); one already ended (409) needs nothing more."""
+        body = {"reason": reason, "force": force}
+        response = self._call("POST", f"/runs/{quote(run_id, safe='')}/stop", json=body)
         if response.is_error and response.status_code != HTTP_CONFLICT:
             msg = f"stopping {run_id} answered {response.status_code}: {response.text[:300]}"
             raise UpgradeApiError(msg)
@@ -102,17 +143,55 @@ class HttpUpgradeApi:
         run = self._json("GET", f"/runs/{quote(run_id, safe='')}")
         return (run["outcome"] or "") if run["status"] == RunStatus.FINISHED else None
 
-    def start(self, task_key: str, project: str) -> str | None:
+    def start(self, task_key: str, project: str, *, handoff: bool = True) -> str | None:
         """
-        Start the task as a person would (`POST /runs/start` with `override_deps`); return why it was refused (409), or None.
+        Start the task as a person would (`POST /runs/start` with `override_deps`); return why it was refused (4xx), or None.
 
-        A refused start is not retried: the task already has a run (started before a crash), or was closed meanwhile.
+        A refused start is not retried: the task already has a run (started before a crash), was closed meanwhile, or
+        cannot start (its project's config is broken, its project is gone). A server error raises: tried again later.
+        Without `handoff`, the new run gets no handoff note (after a forced stop).
         """
-        body = {"task_key": task_key, "project": project, "override_deps": True}
+        body = {"task_key": task_key, "project": project, "override_deps": True, "handoff": handoff}
         response = self._call("POST", "/runs/start", json=body)
-        if response.status_code == HTTP_CONFLICT:
+        if response.is_client_error:
             return response.text[:300]
         if response.is_error:
             msg = f"starting {task_key} answered {response.status_code}: {response.text[:300]}"
             raise UpgradeApiError(msg)
         return None
+
+    def upgrade_runs(self) -> UpgradeRuns:
+        body = self._json("GET", "/upgrade/runs")
+        return UpgradeRuns(_time(body["now"]), body["factory_sha"], [_upgrade_run(r) for r in body["runs"]])
+
+    def record_restart(self, run_id: str, cause: str) -> None:
+        self._json("POST", f"/upgrade/runs/{quote(run_id, safe='')}/restart", json={"cause": cause})
+
+    def update_restart(self, run_id: str, *, forced: bool = False, done: bool = False, note: str | None = None) -> None:
+        body = {"forced": forced, "done": done, "note": note}
+        self._json("PATCH", f"/upgrade/runs/{quote(run_id, safe='')}/restart", json=body)
+
+
+def _time(value: str) -> datetime:
+    return datetime.fromisoformat(value)
+
+
+def _upgrade_run(row: dict[str, Any]) -> UpgradeRun:
+    restart = row["restart"]
+    return UpgradeRun(
+        run=OpenRun(row["run_id"], row["task_key"], row["project"]),
+        status=row["status"],
+        outcome=row["outcome"],
+        factory_sha=row["factory_sha"],
+        superseded_at=None if row["superseded_at"] is None else _time(row["superseded_at"]),
+        long_wait=bool(row["long_wait"]),
+        restart=(
+            None
+            if restart is None
+            else Restart(
+                restart["cause"],
+                _time(restart["stop_at"]),
+                None if restart["forced_at"] is None else _time(restart["forced_at"]),
+            )
+        ),
+    )

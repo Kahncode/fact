@@ -11,6 +11,7 @@ As everywhere in pydantic-settings, a real environment variable wins over the sa
 
 import os
 import re
+from datetime import timedelta
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
@@ -92,6 +93,20 @@ class WorkerSettings(_Section):
     keep_awake: bool = True  # Windows: keep the machine awake while a run is queued, running or waiting
     # how often the worker asks each project's home for a new `.fact/` version, and stops drained versions' workers
     config_poll_seconds: float = 30.0
+
+
+class UpgradeSettings(_Section):
+    """How `fact runner` and `fact control` follow the API's version (`docs/spec/19-cloud.md`, Upgrades)."""
+
+    # the factory repository versions are fetched from, where the follower has no git checkout (the control worker's
+    # image); a runner fetches from its own checkout's `origin`
+    repository: str = "https://github.com/Kahncode/fact.git"
+    poll_seconds: float = Field(default=60.0, gt=0)  # how often the follower reads `GET /api/v1/version`
+    # the control worker's cloud upgrade (`fact.cli.cloud_upgrade`): a run still open on a version this long after it
+    # stopped being current is stopped and its task started again on the current one
+    drain_limit: timedelta = Field(default=timedelta(hours=2), gt=timedelta(0))
+    # a run asked to stop by the upgrade and not `stopped` this long after is terminated, and its task started again
+    stop_limit: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
 
 
 class SupabaseSettings(_Section):
@@ -228,6 +243,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once

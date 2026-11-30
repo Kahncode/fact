@@ -1158,6 +1158,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/upgrade/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Upgrade Runs
+         * @description Return the open runs pinned to an older version than the API's, and the runs stopped but not restarted yet.
+         */
+        get: operations["list_upgrade_runs_api_v1_upgrade_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upgrade/runs/{run_id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Restart
+         * @description Record that the upgrade asks the run to stop, to start its task again; a repeat returns the first record.
+         */
+        post: operations["record_restart_api_v1_upgrade_runs__run_id__restart_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Restart
+         * @description Record that the run was terminated (`forced`) or that its task started again or will not (`done`).
+         */
+        patch: operations["update_restart_api_v1_upgrade_runs__run_id__restart_patch"];
+        trace?: never;
+    };
     "/api/v1/usage": {
         parameters: {
             query?: never;
@@ -1191,6 +1235,26 @@ export interface paths {
          * @description Record the windows a run saw for `account`; windows it did not mention keep their last state.
          */
         put: operations["report_usage_api_v1_usage__account__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version
+         * @description Return the API's fact version and factory SHA, and every version with open runs, oldest first.
+         */
+        get: operations["get_version_api_v1_version_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1771,6 +1835,22 @@ export interface components {
             stage_id: string;
         };
         /**
+         * OpenVersionOut
+         * @description A factory version with open runs.
+         */
+        OpenVersionOut: {
+            /** Fact Version */
+            fact_version: string | null;
+            /** Factory Sha */
+            factory_sha: string;
+            /** Open Runs */
+            open_runs: number;
+            /** Pinned */
+            pinned: components["schemas"]["PinnedOut"][];
+            /** Superseded At */
+            superseded_at: string | null;
+        };
+        /**
          * OutputIn
          * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
          */
@@ -1837,6 +1917,20 @@ export interface components {
             project: string | null;
             /** Sha */
             sha: string;
+        };
+        /**
+         * PinnedOut
+         * @description A project version open runs are pinned to: its build id and the home SHA it was loaded at.
+         */
+        PinnedOut: {
+            /** Build Id */
+            build_id: string;
+            /** Config Version */
+            config_version: string | null;
+            /** Home Sha */
+            home_sha: string | null;
+            /** Project */
+            project: string;
         };
         /** PlannedRequest */
         PlannedRequest: {
@@ -2159,6 +2253,48 @@ export interface components {
          * @enum {string}
          */
         ResolvedFilter: "false" | "true" | "all";
+        /** RestartIn */
+        RestartIn: {
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "long_wait" | "drain_limit";
+        };
+        /** RestartOut */
+        RestartOut: {
+            /**
+             * Cause
+             * @enum {string}
+             */
+            cause: "long_wait" | "drain_limit";
+            /** Done At */
+            done_at: string | null;
+            /** Forced At */
+            forced_at: string | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Stop At
+             * Format: date-time
+             */
+            stop_at: string;
+        };
+        /** RestartUpdate */
+        RestartUpdate: {
+            /**
+             * Done
+             * @default false
+             */
+            done: boolean;
+            /**
+             * Forced
+             * @default false
+             */
+            forced: boolean;
+            /** Note */
+            note?: string | null;
+        };
         /** RunCreate */
         RunCreate: {
             /** Complexity */
@@ -2423,6 +2559,11 @@ export interface components {
         };
         /** RunStart */
         RunStart: {
+            /**
+             * Handoff
+             * @default true
+             */
+            handoff: boolean;
             /**
              * Override Deps
              * @default false
@@ -3020,6 +3161,38 @@ export interface components {
             /** Tasks Url */
             tasks_url: string | null;
         };
+        /** UpgradeRunOut */
+        UpgradeRunOut: {
+            /** Factory Sha */
+            factory_sha: string;
+            /** Long Wait */
+            long_wait: boolean;
+            /** Outcome */
+            outcome: string | null;
+            /** Project */
+            project: string;
+            restart: components["schemas"]["RestartOut"] | null;
+            /** Run Id */
+            run_id: string;
+            /** Status */
+            status: string;
+            /** Superseded At */
+            superseded_at: string | null;
+            /** Task Key */
+            task_key: string;
+        };
+        /** UpgradeRunsOut */
+        UpgradeRunsOut: {
+            /** Factory Sha */
+            factory_sha: string;
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Runs */
+            runs: components["schemas"]["UpgradeRunOut"][];
+        };
         /** UsageReport */
         UsageReport: {
             /** Windows */
@@ -3037,6 +3210,15 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Fact Version */
+            fact_version: string;
+            /** Factory Sha */
+            factory_sha: string;
+            /** Open */
+            open: components["schemas"]["OpenVersionOut"][];
         };
         /**
          * VersionState
@@ -5208,6 +5390,96 @@ export interface operations {
             };
         };
     };
+    list_upgrade_runs_api_v1_upgrade_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeRunsOut"];
+                };
+            };
+        };
+    };
+    record_restart_api_v1_upgrade_runs__run_id__restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_restart_api_v1_upgrade_runs__run_id__restart_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestartUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_usage_api_v1_usage_get: {
         parameters: {
             query?: never;
@@ -5259,6 +5531,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_v1_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
                 };
             };
         };

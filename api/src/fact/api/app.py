@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fact.api.auth import authenticator, mount, url_signer
 from fact.api.events import Broker, session_class
+from fact.api.factory_versions import record_current
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
@@ -34,7 +35,9 @@ from fact.api.routers import (
     session,
     stream,
     tasks,
+    upgrades,
     usage,
+    version,
     versions,
 )
 from fact.api.temporal import TemporalConnection
@@ -42,9 +45,11 @@ from fact.api.ui import UI_DIST, serve_ui
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
 from fact.core.db import create_engine, database_url, session_factory
+from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.logging import configure_logging
 from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
+from fact.core.version import VERSION
 from fastapi import FastAPI
 
 
@@ -67,6 +72,9 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
+        app.state.factory_version = (sha := await asyncio.to_thread(factory_sha), VERSION)  # `GET /version`
+        if sha != UNKNOWN:
+            await record_current(app.state.sessions, sha, VERSION)
         try:
             await sync_projects(settings, app.state.sessions)
             yield
@@ -104,6 +112,8 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, usage.router)
     mount(app, pool_tokens.router)
     mount(app, runner_heartbeat.router)
+    mount(app, version.router)
+    mount(app, upgrades.router)
     mount(app, versions.router)
     mount(app, insights.router)
     mount(app, search.router)

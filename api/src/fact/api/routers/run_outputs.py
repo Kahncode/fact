@@ -39,6 +39,11 @@ async def record_output(run_id: str, key: Key, body: OutputIn, session: Session)
     """
     if await session.get(Run, run_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    return OutputOut.model_validate(await save_output(session, run_id, key, body))
+
+
+async def save_output(session: AsyncSession, run_id: str, key: str, body: OutputIn) -> RunOutputRow:
+    """Create the run's output `key` or replace what it says, and commit."""
     row = await _output(session, run_id, key)
     if row is None:
         row = RunOutputRow(run_id=run_id, key=key, **body.model_dump())
@@ -53,13 +58,13 @@ async def record_output(run_id: str, key: Key, body: OutputIn, session: Session)
         else:
             await output_recorded(session, run_id, body.kind, body.state)
             await session.commit()
-            return OutputOut.model_validate(row)
+            return row
     for field, value in body.model_dump().items():
         setattr(row, field, value)
     row.updated_at = utcnow()
     await output_recorded(session, run_id, body.kind, body.state)
     await session.commit()
-    return OutputOut.model_validate(row)
+    return row
 
 
 @router.get("/runs/{run_id}/outputs", dependencies=[USER])

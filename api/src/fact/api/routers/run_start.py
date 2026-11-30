@@ -61,6 +61,9 @@ class RunStart(BaseModel):
     # the scheduler's start (`started_by` `scheduler`; any other is a person's): 409 unless the scheduler may still start
     # it (`scheduler_refusal`)
     scheduled: bool = False
+    # false: the new run gets no handoff note, as after a forced stop (its last run wrote none, and an older run's note
+    # predates the work it pushed)
+    handoff: bool = True
 
 
 class RunStarted(BaseModel):
@@ -209,7 +212,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         await _release(settings, found)
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
-        handoff = await latest_handoff(session, store, run.project_id, run.task_key)
+        handoff = await latest_handoff(session, store, run.project_id, run.task_key) if body.handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         spec = run_input(found, run.id, link, handoff, started_by, webhooks=settings.github_webhooks)
         try:

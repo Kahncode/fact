@@ -41,6 +41,9 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
   Railway has no Docker: a project on the `docker` pool is refused by the hosted control worker
   (`workflow_load_failed`). [None: projects on the `local` pool load; the `docker` pool needs the build left to the
   runners.]
+- **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
+  serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
+  version on its run page; its task starts again on the current version.]
 - **Temporal has no TLS or JWT authorizer yet** (the M5 spike in `19-cloud.md`). [The `temporal` TCP proxy is open to
   whoever knows its address: turn it on only while a runner needs it, step 12.]
 - **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, although the Settings
@@ -222,6 +225,7 @@ Railway's Postgres sets its own (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PG
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated` |
 | `FACT_LOG_LEVEL` | optional, default `INFO` |
+| `FACT_FACTORY_SHA` | `${{RAILWAY_GIT_COMMIT_SHA}}` (a build argument): the image has no `.git`, and `GET /api/v1/version` names this commit, which the control worker and the PC's runner follow |
 
 A UI built without the two `VITE_` values has no Supabase sign-in: its login page asks for the one-time link `fact dev`
 prints, which the hosted API never makes. Change one, then redeploy: it is baked in at build time.
@@ -233,9 +237,15 @@ prints, which the hosted API never makes. Change one, then redeploy: it is baked
 | `FACT_SERVICE_TOKEN` | `${{api.FACT_SERVICE_TOKEN}}` |
 | `FACT_GITHUB_APP_ID` | `${{api.FACT_GITHUB_APP_ID}}` |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | `${{api.FACT_GITHUB_APP_PRIVATE_KEY}}` |
-| `FACT_FACTORY_SHA` | `${{RAILWAY_GIT_COMMIT_SHA}}`: the image has no `.git`, and the factory SHA is half of every build id, which the PC's runner must match (step 12) |
 
-It reaches Temporal and the API on the private network (`fact.production.yaml`) and never the database.
+It reaches Temporal and the API on the private network (`fact.production.yaml`) and never the database. Its image is a
+supervisor (`fact control`) that follows the API's version (`GET /api/v1/version`, every minute): it clones fact from
+`upgrade.repository` into `/data`, syncs each version it serves there with uv and runs its control worker; at its own
+start it serves every older version that still has open runs too. A version bump redeploys only the API. Once the
+new version is current, the control worker stops each run an older version holds in a long wait (a gate, a question,
+a review, a usage pause) and starts its task again on the new one; a run still open on an older version
+`upgrade.drain_limit` (2 h) after that version stopped being current is restarted the same way, and one not stopped
+within `upgrade.stop_limit` (10 min) is terminated and restarted (`fact.cli.cloud_upgrade`). The scheduler stays on.
 
 ### `sync`
 
@@ -309,10 +319,9 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
 1. On the `temporal` service, add the TCP proxy to port `7233` (step 4) and point the `temporal` CNAME at its host
    (step 7). It is open to anyone with the address until Temporal's JWT authorizer lands: remove the proxy whenever no
    runner needs it.
-2. Clone fact into a folder of its own (not the checkout you develop in), at the commit the `control-worker` runs
-   (its deployment's commit in Railway): `git clone https://github.com/Kahncode/fact fact-runner`, `cd fact-runner`,
-   `git lfs pull`, `git checkout <sha>`, `uv sync --locked`. The runner's build ids carry this checkout's SHA: on
-   another commit its queues are not the ones the runs use.
+2. Clone fact into a folder of its own (not the checkout you develop in): `git clone
+   https://github.com/Kahncode/fact fact-runner`, `cd fact-runner`, `uv sync --locked`. Any commit will do: `fact
+   runner` follows the API's version, fetching each version it runs into its own pin under `FACT_DATA_DIR`.
 3. Its `.env` (git-ignored):
 
    | Variable | Value |
@@ -327,8 +336,9 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
 
    It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name.
 4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>`. It prints the API and the
-   Temporal address it uses; Temporal's UI then shows it polling `runner-<pool>`.
-5. On each deploy of a new commit, check the runner out at the new commit and start it again (until runners follow
-   the API's version, `19-cloud.md`, Upgrades).
+   Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner; Temporal's
+   UI then shows it polling `runner-<pool>`.
+5. Nothing to do on a deploy: within a minute of the API running a new version, the runner starts that version next to
+   the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
 
 A first run: **Run now** on a task of the project (its Tasks tab); its run page shows the steps the runner runs.
