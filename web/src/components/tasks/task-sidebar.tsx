@@ -10,6 +10,7 @@ import { TotalCost } from "@/components/tasks/task-totals";
 import { formatDuration } from "@/lib/format";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { optimisticQueue } from "@/lib/optimistic-queue";
+import { isInternalKey } from "@/lib/task-key";
 import { Tooltip } from "@/components/ui/tooltip";
 
 type Detail = Schemas["TaskDetail"];
@@ -220,7 +221,8 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
       </Section>
       <Section term="Type">{task.type}</Section>
       <Section term="Complexity">{task.complexity}</Section>
-      <Relations project={project} task={task} list={list} />
+      {/* an internal task has no tracker, so no parent, sub-issues or dependencies */}
+      {!isInternalKey(task.key) && <Relations project={project} task={task} list={list} />}
     </dl>
   );
 }

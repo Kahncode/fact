@@ -1,4 +1,5 @@
-// Task keys as `fact.core.tasks.parse_key` reads them: `task:M1-02` (a file task) and `gh:owner/repo#12` (an issue).
+// Task keys as `fact.core.tasks.parse_key` reads them: `task:M1-02` (a file task), `gh:owner/repo#12` (an issue) and
+// `fact:<project>/<name>` (an internal task: a scheduled task, whose source is fact itself).
 
 const GITHUB_KEY = /^gh:([A-Za-z0-9-]+\/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([1-9]\d*)$/;
 
@@ -7,6 +8,11 @@ export function shortKey(taskKey: string): string {
   const hash = taskKey.lastIndexOf("#");
   if (hash !== -1) return taskKey.slice(hash);
   return taskKey.slice(taskKey.indexOf(":") + 1);
+}
+
+/** An internal task (`fact:<project>/<name>`): fact is its source, with no task tracker and no relations. */
+export function isInternalKey(taskKey: string): boolean {
+  return taskKey.startsWith("fact:");
 }
 
 /** The repository of an issue's key (`owner/repo`); none for a file task. */
