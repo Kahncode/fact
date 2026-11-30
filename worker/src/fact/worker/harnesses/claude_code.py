@@ -9,12 +9,13 @@ run's volume, so `--resume` still finds them after the container restarted; noth
 import json
 import shutil
 from collections.abc import Iterable, Sequence
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import IO, Any
 
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
-from fact.core.types import Usage
+from fact.core.types import Usage, WorkspaceHandle
 from fact.worker.experiments import run_experiments
+from fact.worker.harnesses import claude_code_sessions as sessions
 from fact.worker.harnesses.base import (
     HarnessError,
     HarnessRequest,
@@ -23,6 +24,7 @@ from fact.worker.harnesses.base import (
     PermissionDenial,
     SessionPart,
 )
+from fact.worker.harnesses.claude_code_sessions import CONFIG_DIR  # noqa: F401 - re-exported
 from fact.worker.harnesses.claude_code_usage import StreamUsage, session_tokens, usage_from
 from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.runners.process import UnsafeBatchArgumentError, check_batch_args
@@ -39,7 +41,6 @@ CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
 # from its payload's `entrypoint`; otherwise it is never set, not even inherited (`process.NOT_INHERITED`).
 ENTRYPOINT_ENV = "CLAUDE_CODE_ENTRYPOINT"
 ENTRYPOINT_EXPERIMENT = "claude_entrypoint"
-CONFIG_DIR = ".claude-config"  # under the workspace root, on the run's volume
 BYPASS = "bypassPermissions"  # permission checks off: only where the container is the boundary
 # the mode when the step sets none: checks on (a classifier decides) on this machine, off in a container
 LOCAL_PERMISSION_MODE = "auto"
@@ -242,8 +243,16 @@ class ClaudeCodeHarness:
                 msg = f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env"
                 raise HarnessError(msg)
             env[OAUTH_TOKEN_ENV] = self._oauth_token
-            env[CONFIG_DIR_ENV] = str(PurePosixPath(request.handle.root) / CONFIG_DIR)
+            env[CONFIG_DIR_ENV] = sessions.container_config_dir(request.handle)
         return {**env, **request.env}
+
+    async def read_session(self, handle: WorkspaceHandle, session_id: str) -> bytes | None:
+        """Return session `session_id`'s file (`claude_code_sessions`), or None when it has none."""
+        return await sessions.read(self._runner, handle, session_id, in_container=self._in_container)
+
+    async def write_session(self, handle: WorkspaceHandle, session_id: str, data: bytes) -> None:
+        """Put session `session_id`'s file back where `--resume` finds it from `handle`'s root."""
+        await sessions.write(self._runner, handle, session_id, data, in_container=self._in_container)
 
     async def run(
         self,

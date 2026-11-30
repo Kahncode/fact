@@ -68,6 +68,7 @@ from fact.core.review_inputs import (
     WaitForAnswerInput,
     WaitForReviewInput,
 )
+from fact.core.session_inputs import SessionFileInput
 from fact.core.types import MergeMethod
 
 __all__ = [
@@ -112,8 +113,10 @@ __all__ = [
     "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
     "REQUEST_REVIEW",
+    "RESTORE_SESSION",
     "REVIEW_POLL",
     "REVIEW_TIMEOUT",
+    "SAVE_SESSION",
     "SCRIPT_STEP",
     "SHELL_STEP",
     "SYNC_BASE",
@@ -169,6 +172,7 @@ __all__ = [
     "RunStartedInput",
     "RunWaitingInput",
     "ScriptStepInput",
+    "SessionFileInput",
     "ShellStepInput",
     "StepNotice",
     "StepOutcomeInput",
@@ -192,6 +196,8 @@ WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`,
 
 PREPARE_WORKSPACE = "prepare_workspace"
 TEARDOWN_WORKSPACE = "teardown_workspace"
+SAVE_SESSION = "save_session"  # an agent session's file to the artifact store, before a long wait's teardown
+RESTORE_SESSION = "restore_session"  # and back into the fresh workspace
 AGENT_STEP = "agent_step"
 SHELL_STEP = "shell_step"
 FACT_DIR_CHANGED = "fact_dir_changed"  # whether a run's change touches `.fact/`, so its checks run `fact.sdk.check`
@@ -293,6 +299,8 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # stale attempt must stop before its retry, which returns its workspace
     PREPARE_WORKSPACE: ActivitySpec("workspace", CONTROL_DURATION, cancellation="wait"),
     TEARDOWN_WORKSPACE: ActivitySpec("workspace", CONTROL_DURATION),
+    SAVE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),  # one file through the runner, then an upload
+    RESTORE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),
     # a stop tears the workspace down only once the session, the check or git has stopped in it
     AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
     SHELL_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),

@@ -17,8 +17,10 @@ const TABS: readonly { label: string; to: string; exact: boolean; icon: IconName
 /** A project's tabs, like a GitHub repository's; Settings sits apart on the right. The active one is circled. */
 export function ProjectTabs({ project }: { project: string }) {
   return (
-    <nav aria-label="Project" className="-ml-3 overflow-x-auto">
-      <ul className="flex min-w-max items-center gap-1 px-1 pt-1 pb-2">
+    // The padding leaves room for the active tab's loop (it overhangs the link by 6 px, plus its stroke), which would
+    // otherwise overflow this scroll container and show scrollbars; the negative margins keep the tabs where they were.
+    <nav aria-label="Project" className="-mt-1 -mr-2 -ml-5 overflow-x-auto">
+      <ul className="flex min-w-max items-center gap-1 px-3 pt-2 pb-2">
         {TABS.map((tab) => (
           <li key={tab.label} className={cn(tab.label === "Settings" && "ml-auto pl-6")}>
             <Link

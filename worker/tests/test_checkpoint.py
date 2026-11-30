@@ -130,6 +130,21 @@ async def test_a_step_that_committed_nothing_records_no_checkpoint(
     assert await _checkpoint_steps(client, handle.run_id) == []
 
 
+async def test_a_clone_with_uncommitted_changes_is_reported_dirty(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list
+) -> None:
+    one, two = (Path(handle.repos[name]) for name in REPOS)
+    (one / "README.md").write_text("edited\n", encoding="utf-8")
+    (two / "new.txt").write_text("untracked\n", encoding="utf-8")
+    push = PushActivities(runner, None, reporter)
+
+    assert await _checkpoint(push, handle, repos) == CheckpointResult(dirty=REPOS)
+
+    _git("checkout", "--", "README.md", cwd=one)
+    (two / "new.txt").unlink()
+    assert await _checkpoint(push, handle, repos) == CheckpointResult()
+
+
 async def test_a_resumed_branch_nobody_committed_to_is_not_pushed_again(
     runner: LocalRunner,
     reporter: StepReporter,

@@ -6,11 +6,13 @@ FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever a
 FAKE_SKIP_STDIN (exit at once without reading stdin), FAKE_LONG_LINE (print a line of that many bytes first).
 
 With CLAUDE_CONFIG_DIR set it keeps a session store there, as Claude Code does: each session id it replays is saved
-under `sessions/`, and `--resume <id>` fails as Claude Code does when that session is not in the store.
+as `projects/<cwd, every character but letters and digits as ->/<id>.jsonl`, and `--resume <id>` fails as Claude Code
+does when that session is not in the store.
 """
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -18,14 +20,14 @@ from pathlib import Path
 
 def _session_store() -> Path | None:
     config = os.environ.get("CLAUDE_CONFIG_DIR")
-    return Path(config) / "sessions" if config else None
+    return Path(config) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(Path.cwd())) if config else None
 
 
 def _resumable(argv: list[str]) -> bool:
     store = _session_store()
     if store is None or "--resume" not in argv:
         return True
-    return (store / argv[argv.index("--resume") + 1]).is_file()
+    return (store / f"{argv[argv.index('--resume') + 1]}.jsonl").is_file()
 
 
 def _save_sessions(lines: list[str]) -> None:
@@ -35,7 +37,7 @@ def _save_sessions(lines: list[str]) -> None:
     store.mkdir(parents=True, exist_ok=True)
     for line in lines:
         if isinstance(sid := json.loads(line).get("session_id"), str):
-            (store / sid).write_text("{}", encoding="utf-8")
+            (store / f"{sid}.jsonl").write_text(f"{line}\n", encoding="utf-8")
 
 
 def main() -> int:

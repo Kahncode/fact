@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { TaskDetail } from "@/components/tasks/task-detail";
+import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -55,6 +56,38 @@ test("a task held for a person is Done from its Needs you card, not with Run now
   expect(within(screen.getByLabelText("About the task")).getByText(/^Held/)).toHaveTextContent(
     "Held: Needs a person · Project paused",
   );
+});
+
+test("a task whose run asks a question is answered on the task's page, as in the inbox", async () => {
+  let answered: unknown;
+  const needs = {
+    notification_id: 3,
+    run_id: "r1",
+    kind: "gate_waiting",
+    title: "gh:acme/app#1 waits for you at gate approve_plan-1",
+    body: "Ship the plan?\n\nApprove or reject it in the inbox.",
+    task_key: "gh:acme/app#1",
+    link: null,
+    gate_id: "approve_plan-1",
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({}))),
+    http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
+      answered = { gate: params.gate_id, ...(await request.json()) };
+      return response(200).json({ run_id: "r1", human_touches: 1 });
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "running", needs }} />);
+
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  expect(card).toHaveTextContent("Ship the plan?");
+  expect(card).not.toHaveTextContent("inbox");
+  fireEvent.change(within(card).getByLabelText("Reply"), { target: { value: "go" } });
+  fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+  await waitFor(() => {
+    expect(answered).toEqual({ gate: "approve_plan-1", decision: "approve", note: "go" });
+  });
 });
 
 test("Mark ready on a task not marked ready calls the API for it", async () => {

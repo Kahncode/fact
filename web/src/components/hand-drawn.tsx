@@ -43,7 +43,9 @@ export function HandCircle({ seed = "", className }: { seed?: string; className?
       viewBox="0 0 100 40"
       preserveAspectRatio="none"
       className={cn(
-        "pointer-events-none absolute -inset-x-1.5 -inset-y-1 overflow-visible",
+        // An explicit size: an absolute <svg> is a replaced element, so insets alone set its width but take its height
+        // from the viewBox's ratio, and a wide label's loop would grow past its box (and the tabs' scroll container).
+        "pointer-events-none absolute -top-1 -left-1.5 h-[calc(100%+0.5rem)] w-[calc(100%+0.75rem)] overflow-visible",
         className,
       )}
       fill="none"

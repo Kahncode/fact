@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import Annotated
 
 from fact.api.auth import USER
-from fact.api.config_lines import config_lines
+from fact.api.config_lines import section_lines
 from fact.api.deps import get_session
 from fact.api.pools import project_pool_load
-from fact.api.project_home import HomeError, project_settings, read_home_config
+from fact.api.project_home import HomeError, project_settings_text, read_home_config
 from fact.api.projects import ref_of, set_repositories
 from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
@@ -100,12 +100,13 @@ async def get_project(name: str, request: Request, session: Session) -> ProjectD
     project = await _project(session, name)
     out = await _out(session, project)
     try:
-        config = await project_settings(request.app.state.settings, ref_of(project))
+        config, text = await project_settings_text(request.app.state.settings, ref_of(project))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
-    lines, _ = await config_lines(request.app.state.settings, ref_of(project))
     pool = await project_pool_load(request.app.state.settings, session, config.runner_pool)
-    return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=lines, pool=pool)
+    return ProjectDetail(
+        **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=section_lines(text), pool=pool
+    )
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)

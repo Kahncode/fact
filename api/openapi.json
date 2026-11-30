@@ -2905,6 +2905,16 @@
             ],
             "title": "Manifest"
           },
+          "needs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskNeeds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "outcome": {
             "anyOf": [
               {
@@ -5119,15 +5129,37 @@
         "type": "object"
       },
       "TaskNeeds": {
-        "description": "What a task held for a person needs: the newest unresolved notification of it or its runs asking for someone.",
+        "description": "What a task or run needs from a person: its newest open inbox item asking for something.\n\nEvery kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's\npage, the step's panel and in the inbox.",
         "properties": {
           "body": {
             "title": "Body",
             "type": "string"
           },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
           },
           "notification_id": {
             "title": "Notification Id",
@@ -5143,6 +5175,17 @@
               }
             ],
             "title": "Run Id"
+          },
+          "task_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
           },
           "title": {
             "title": "Title",

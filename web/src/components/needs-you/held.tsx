@@ -12,12 +12,15 @@ export function HeldCard({
   taskKey,
   runId,
   reason,
+  showRun = true,
 }: {
   project: string;
   taskKey: string;
   /** The run that held it; none when a person or the planner did. */
   runId: string | null | undefined;
   reason: string | undefined;
+  /** Open the last run, unless this is its page. */
+  showRun?: boolean;
 }) {
   const release = useReleaseTask(project);
   const onRelease = () => {
@@ -37,12 +40,19 @@ export function HeldCard({
       reason={`${reason ?? "its last run needs a person"}.`}
       error={release.error?.message}
     >
-      <Button size="sm" asChild>
-        <Link to="/$project/runs/$runId" params={{ project, runId }}>
-          Open the last run
-        </Link>
-      </Button>
-      <Button size="sm" variant="outline" disabled={release.isPending} onClick={onRelease}>
+      {showRun && (
+        <Button size="sm" asChild>
+          <Link to="/$project/runs/$runId" params={{ project, runId }}>
+            Open the last run
+          </Link>
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant={showRun ? "outline" : "default"}
+        disabled={release.isPending}
+        onClick={onRelease}
+      >
         Reschedule
       </Button>
     </NeedsYouCard>

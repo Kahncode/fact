@@ -5,7 +5,8 @@ A `FactWorkflow` owns one `Run` (`FactWorkflow.fact_run`, made the first time an
 subclass holds no framework state and needs no `super().__init__()`. Steps find what they need here themselves:
 
 - the run's input, attempt numbers and stop state;
-- its default workspace, prepared (and set up) the first time a step needs it (`workspace`);
+- its default workspace, prepared (and set up) the first time a step needs it, and again after a long wait tore it
+  down (`workspace`, `fact.sdk.long_waits`);
 - what the change set is made of: the last checks, the PR text and assumptions agents wrote, the PRs pushed;
 - the components (`lifecycle`, `human`, `agents`, ...), the parts of the framework that once were mixins.
 """
@@ -53,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.human import HumanSteps
     from fact.sdk.lifecycle import LifecycleSteps
+    from fact.sdk.long_waits import LongWaitSteps
     from fact.sdk.outcomes import RunEnded
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
@@ -110,6 +112,7 @@ class Run:
         self.classifier = ClassifySteps(self)
         self.base_sync = BaseSyncSteps(self)
         self.checkpoints = CheckpointSteps(self)
+        self.long_waits = LongWaitSteps(self)
         self.wakes = Wakes(self)
 
     def start(self, run_input: RunInput) -> None:
@@ -159,14 +162,16 @@ class Run:
         """
         Return the run's default workspace, preparing it and running each repository's `setup` the first time.
 
-        It lasts as long as the run, so its branches and PR never change. A setup that does not pass ends the run
-        `failed`.
+        Its branches and PR never change. It lasts until the run ends or enters a long wait, which tears it down
+        (`fact.sdk.long_waits`): the next call prepares a fresh one from the pushed task branches, puts back the agent
+        sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `failed`.
         """
         if self.handle is not None and self.set_up:
             return self.handle
         if not self.checked_out:
             self.handle = await self._prepare(checkout=True)
             self.checked_out = True
+            await self.long_waits.restore()
         self.set_up = True
         for repo in self.handle.repos:
             step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
@@ -187,6 +192,8 @@ class Run:
             checkout = any(s.id == SETUP_STAGE for s in type(self.workflow).stage_manifest)
             self.handle = await self._prepare(checkout=checkout)
             self.checked_out = checkout
+            if checkout:
+                await self.long_waits.restore()
         return self.handle
 
     async def _prepare(self, *, checkout: bool) -> WorkspaceHandle:
@@ -199,6 +206,12 @@ class Run:
             sandbox_args=list(cls.sandbox_args),
         )
         return await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
+
+    def forget_workspace(self) -> None:
+        """Forget the workspace a long wait tore down: the next step that needs one prepares and sets it up again."""
+        self.handle = None
+        self.checked_out = False
+        self.set_up = False
 
     async def teardown(self) -> None:
         """Best effort: a workspace left behind only takes disk space."""

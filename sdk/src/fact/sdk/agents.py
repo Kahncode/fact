@@ -76,7 +76,7 @@ class AgentSteps(Component):
         """
         result = await self._resumed(stage_id, prompt, context, None, writes=writes)
         while ask and (question := question_of(result)) is not None:
-            answered = await self.run.asking.ask_person(stage_id, question)
+            answered = await self.run.asking.ask_person(stage_id, question, result.session_id)
             if answered.answer.decision != GateDecision.APPROVE:
                 result = stopped_by(result, question, answered)
                 break
@@ -139,7 +139,8 @@ class AgentSteps(Component):
         try:
             await self.run.human.notify(NotificationKind.USAGE_WAIT, title, key=f"usage_wait:{resume_at:%Y%m%dT%H%M}")
             self.run.raise_if_stopped()  # a stop that cancelled the record above is not delivered again
-            await self.run.slots.release()  # a long wait: the resumed session asks for a slot again
+            # a long wait: the session's file is saved, and the resumed session asks for a slot and a fresh workspace
+            await self.run.long_waits.enter(stage_id, limit_session(result))
             await workflow.sleep(max(resume_at - workflow.now(), timedelta(0)))
         finally:
             self.run.human.note_waiting(None)

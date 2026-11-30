@@ -153,7 +153,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_scheduler_switch.test_off_survives_an_api_restart",
         "test_start_next.test_off_starts_nothing_and_run_next_starts_exactly_one",
     ],
-    ("/api/v1/runs/{run_id}", "GET"): ["test_runs.test_create_and_get_run"],
+    ("/api/v1/runs/{run_id}", "GET"): [
+        "test_runs.test_create_and_get_run",
+        "test_runs.test_the_run_page_gets_what_the_run_needs_from_a_person",
+    ],
     ("/api/v1/runs/{run_id}/slot", "POST"): [
         "test_start_next.test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one_before_any_new_task"
     ],

@@ -20,6 +20,7 @@ from fact.api.run_schemas import (
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
+from fact.api.task_needs import run_needs
 from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Project, Run, Step
@@ -150,6 +151,7 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
         **extras.model_dump(),
         manifest=run.manifest,
         steps=[StepOut.model_validate(s) for s in steps],
+        needs=await run_needs(session, run_id),
     )
 
 

@@ -48,7 +48,7 @@ export function useAddInstruction(runId: string) {
 }
 
 export function useAnswerGate(runId: string) {
-  const refetch = useRefetchRun();
+  const client = useQueryClient();
   return useMutation({
     mutationFn: async ({
       gateId,
@@ -66,6 +66,12 @@ export function useAnswerGate(runId: string) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    onSuccess: refetch,
+    // the run records the answer, which resolves the gate's inbox item and what its task needs
+    onSuccess: () =>
+      Promise.all(
+        ["runs", "tasks", "notifications"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
   });
 }
