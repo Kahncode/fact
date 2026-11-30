@@ -39,6 +39,7 @@ It grants or starts at most one and returns a `NextStart` (what it started or th
 - a hydrate that changed what the scheduler reads of a task (`POST /tasks/{key}/hydrate`, after the response): a merged run frees its dependents at once;
 - a runner's heartbeat (`PUT /runner/heartbeat`, every 30 s: its machine id, per pool its slots and free ones, `paused_until`; table `runner_heartbeats`) that brought its pool's capacity back (no free slot advertised by a connected runner before, some now), `start_ready` for each such pool after the response;
 - the end of each task sync pass (`fact.api.sync.run.sync_and_start`, in the sync process);
+- a scheduled task's fire (`POST /tasks/{key}/fire`, `service`, from the `fire_schedule` factory workflow its Temporal Schedule starts): it sets the row's `due_since` unless already set (fires coalesce), then `start_project_pool` after the response; 404 for anything but a scheduled task's row;
 - resuming a project (`POST /projects/{name}/resume`, `start_ready` for it after the response);
 - `fact scheduler on` (`POST /scheduler/on`, dev only);
 - `fact scheduler run-next` (`POST /scheduler/run-next`): one `start_next` per pool, ignoring only the switch, in every environment.
