@@ -181,6 +181,7 @@ class RunInput(_Model):
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
+    webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
 
 
 class RunOutput(_Model):

@@ -8,7 +8,8 @@ review requesting changes to the workflow; a PR fact merges is seen merged by th
 Every review it returns is added to `handled_reviews`, workflow state that survives worker restarts, so the same
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
 so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
-waits between rounds (`POLL_RETRY`), so no activity is held for the wait.
+waits between rounds (`POLL_RETRY`), so no activity is held for the wait. With webhooks on, a `github_event` signal on
+one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`), and the timer is the 10-minute fallback.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied; `request_review` asks the reviewer to look again;
 `note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
@@ -27,6 +28,7 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
+        FALLBACK_POLL_RETRY,
         POST_COMMENT,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
@@ -39,7 +41,7 @@ with workflow.unsafe.imports_passed_through():
         WaitForReviewInput,
     )
     from fact.core.enums import ChangeSetState, NotificationKind, StepOutcome
-    from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate
+    from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
     from fact.core.types import PRRef, RunResult, limit_text
     from fact.sdk.component import Component
     from fact.sdk.converse import Conversation, comments_text
@@ -111,7 +113,6 @@ class ReviewWaitSteps(Component):
         step_id = await human.record_gate(RECORD_GATE_OPENED, human.opened_input(gate), str)
         if self._review_deadline is None:
             self._review_deadline = workflow.now() + REVIEW_TIMEOUT
-        left = max(self._review_deadline - workflow.now(), MIN_WAIT)
         spec = WaitForReviewInput(
             run_id=self.run.input.run_id,
             prs=list(prs),
@@ -119,7 +120,9 @@ class ReviewWaitSteps(Component):
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
         )
         try:
-            events = await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
+            events = await self.run.wakes.race(
+                [wake_target(pr.repo, pr.number) for pr in prs], lambda: self._poll(spec)
+            )
         except ActivityError as exc:
             await self._end_review(gate, step_id, GateDecision.REJECT, f"waiting failed: {exc.cause or exc}")
             raise
@@ -129,6 +132,18 @@ class ReviewWaitSteps(Component):
         note = ", ".join(f"{e.pr.url}: {e.kind}" for e in events)
         await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
         return events
+
+    async def _poll(self, spec: WaitForReviewInput) -> list[ReviewEvent]:
+        """
+        Poll until something happened, within what is left of the run's 30 days: the `wait_for_review` activity.
+
+        Its retry timer polls every 60 s, or with webhooks on every 10 minutes (`FALLBACK_POLL_RETRY`): a webhook
+        delivery wakes the wait first (`fact.sdk.wakes`), which cancels this and polls again at once.
+        """
+        assert self._review_deadline is not None  # noqa: S101 - set by `wait_for_review` before it polls
+        left = max(self._review_deadline - workflow.now(), MIN_WAIT)
+        retry = FALLBACK_POLL_RETRY if self.run.input.webhooks else None
+        return await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left, retry=retry)
 
     async def review_reply(
         self, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"

@@ -4983,6 +4983,29 @@
         "title": "VersionsOut",
         "type": "object"
       },
+      "WebhookAck": {
+        "properties": {
+          "delivery": {
+            "title": "Delivery",
+            "type": "string"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery",
+          "event",
+          "duplicate"
+        ],
+        "title": "WebhookAck",
+        "type": "object"
+      },
       "WindowIn": {
         "properties": {
           "name": {
@@ -5577,6 +5600,57 @@
           }
         },
         "summary": "Reachable Repositories"
+      }
+    },
+    "/api/v1/github/webhook": {
+      "post": {
+        "description": "Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.",
+        "operationId": "github_webhook_api_v1_github_webhook_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-github-event",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "X-Github-Event",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-github-delivery",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "X-Github-Delivery",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Github Webhook"
       }
     },
     "/api/v1/insights": {

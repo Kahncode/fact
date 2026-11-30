@@ -208,13 +208,10 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
         handoff = await latest_handoff(session, store, run.project_id, run.task_key)
+        link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
+        spec = run_input(found, run.id, link, handoff, started_by, webhooks=settings.github_webhooks)
         try:
-            await client.start_workflow(
-                wf_type,
-                run_input(found, run.id, temporal_link(settings, run.workflow_id), handoff, StartedBy(run.started_by)),
-                id=run.workflow_id,
-                task_queue=workflow_queue(found.ref.name),
-            )
+            await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
         except WorkflowAlreadyStartedError:
             await _mark_start_failed(session, run)  # the id is taken in Temporal only: keep it used, take the next
             continue

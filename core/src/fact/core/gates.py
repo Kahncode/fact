@@ -1,5 +1,7 @@
 """
-What a person sends a running workflow, and what it tells them: gates, steering and the status query.
+What a person sends a running workflow, and what it tells them: gates, steering, the status query, and `github_event`.
+
+`github_event` is the signal a webhook delivery sends a run waiting on GitHub.
 
 The handler names are the contract: the API and the CLI call them by name, so they never import `fact.sdk`.
 """
@@ -14,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 ANSWER_GATE = "answer_gate"  # update: `GateAnswer` in, nothing out; refused if the gate is not open
 STATUS = "status"  # query: `WorkflowStatus`
 STEER = "steer"  # signal: extra instructions (str) for the next agent session
+GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
@@ -56,3 +59,16 @@ class WorkflowStatus(_Model):
     waiting: str | None = None  # why the run waits without a gate, such as `usage limit until <time>`
     outcomes: list[StageOutcome] = Field(default_factory=list)  # every step that ended, in order
     instructions: list[str] = Field(default_factory=list)  # steering queued for the next agent session, oldest first
+
+
+class GitHubEvent(_Model):
+    """A webhook delivery about a PR or issue, sent to the runs waiting on it; GitHub stays the state, read at once."""
+
+    repo: str  # `owner/name`
+    number: int  # the PR's or the issue's
+    event: str = ""  # GitHub's event name, such as `pull_request_review`, for the log
+
+
+def wake_target(repo: str, number: int) -> str:
+    """Return the key a wait and a `GitHubEvent` agree on: the PR or issue, its repository case-insensitive."""
+    return f"{repo.lower()}#{number}"

@@ -1,7 +1,9 @@
 """
 `wait_for_answer`: wait until a maintainer answers a run's question on its issue, by a comment mentioning the App.
 
-Every `poll_interval_s` it reads the issue's comments. Only comments by a person (no bot, fact's own question among
+Every `poll_interval_s` (the input's `poll_s` when set: 10 minutes with webhooks on, as a delivery wakes the wait
+first) it reads the issue's comments, with the run's ETags kept across calls (`fact.worker.poll_cache`), so an
+unchanged thread costs no rate limit. Only comments by a person (no bot, fact's own question among
 them), made since the question was asked, not handled yet and mentioning the App (`@<slug>`, case-insensitive) count;
 any other comment is ignored and wakes nothing. Of those, a comment by anyone without write access on the repository
 (`fact.worker.reviews.Maintainers`) gets one fixed reply (`fact.worker.outsiders`) and is otherwise ignored; once a poll
@@ -18,6 +20,7 @@ from fact.core.activity_contract import WAIT_FOR_ANSWER, Comment, WaitForAnswerI
 from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.worker.outsiders import Action, reply_once
+from fact.worker.poll_cache import PollCache
 from fact.worker.reviews import Maintainers, by_person, login_of, mentions, paged
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -47,6 +50,7 @@ class AnswerWaitActivities:
     def __init__(self, github: GitHubApp | None, poll_interval_s: float = POLL_INTERVAL_S) -> None:
         self._github = github
         self._poll_s = poll_interval_s
+        self._etags: PollCache[str, ETagCache] = PollCache(lambda _: ETagCache())  # by run: a woken wait starts again
 
     @activity.defn(name=WAIT_FOR_ANSWER)
     async def wait_for_answer(self, spec: WaitForAnswerInput) -> list[Comment]:
@@ -55,13 +59,14 @@ class AnswerWaitActivities:
         if github is None:
             raise ApplicationError(NO_APP, non_retryable=True)
         lookup = Maintainers(spec.repo)  # one per call
-        etags = ETagCache()  # unchanged comments cost no rate limit
+        etags = self._etags.get(spec.run_id)  # unchanged comments cost no rate limit
+        interval = self._poll_s if spec.poll_s is None else spec.poll_s
         with bind_run(spec.run_id):
             while True:
                 if found := await self._poll(github, spec, lookup, etags):
                     log.info("question_answered", repo=spec.repo, issue=spec.number, comments=[c.id for c in found])
                     return found
-                await asyncio.sleep(self._poll_s)
+                await asyncio.sleep(interval)
 
     @staticmethod
     async def _poll(

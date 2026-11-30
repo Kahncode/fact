@@ -3,7 +3,8 @@ Asking on the task, a component of the run: a blocked agent's question goes to a
 
 An agent session that answers `blocked` with a `question` opens a `needs_human` gate: the question is posted on the
 issue (`gate_opened`, which adds `fact:needs-human`), saying to answer by mentioning the App (`@<slug>`). While the
-gate is open, `wait_for_answer` polls the issue (every 60 s, heartbeating) for maintainers' comments mentioning the App
+gate is open, `wait_for_answer` polls the issue (every 60 s, heartbeating; with webhooks on every 10 minutes, and at
+once when a `github_event` on the issue wakes it, `fact.sdk.wakes`) for maintainers' comments mentioning the App
 since the question; each time new ones arrive, an `answer` session (`converse`, prompt `answer`) reads the question and
 every such comment since and decides: `continue` answers the gate (approve, `fact:needs-human` removed) and the blocked
 session is resumed with its `instructions` and the thread; `ask` posts its `reply` and waits again; `stop` answers the
@@ -24,9 +25,16 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import APP_SLUG, WAIT_FOR_ANSWER, AppSlugInput, Comment, WaitForAnswerInput
+    from fact.core.activity_contract import (
+        APP_SLUG,
+        FALLBACK_POLL,
+        WAIT_FOR_ANSWER,
+        AppSlugInput,
+        Comment,
+        WaitForAnswerInput,
+    )
     from fact.core.enums import StepOutcome
-    from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate
+    from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.component import Component
     from fact.sdk.converse import comments_text
@@ -107,7 +115,12 @@ class AskSteps(Component):
         context = f"## The question\n\nA session of this run was blocked and asked on the issue:\n\n{_quote(question)}"
         while not self.run.human.gate_answered(gate.gate_id):
             spec = WaitForAnswerInput(
-                run_id=self.run.input.run_id, repo=repo, number=number, since=gate.opened_at, handled=handled
+                run_id=self.run.input.run_id,
+                repo=repo,
+                number=number,
+                since=gate.opened_at,
+                handled=handled,
+                poll_s=FALLBACK_POLL.total_seconds() if self.run.input.webhooks else None,
             )
             new = await self._wait_or_answered(gate.gate_id, spec)
             if new is None:  # answered through `answer_gate`, or the issue cannot be watched
@@ -134,7 +147,10 @@ class AskSteps(Component):
 
     async def _wait_or_answered(self, gate_id: str, spec: WaitForAnswerInput) -> list[Comment] | None:
         """Wait for new mentioning comments, or for the gate's answer, which wins: then None (the wait cancelled)."""
-        comments = asyncio.ensure_future(self.run.activity(WAIT_FOR_ANSWER, spec, list[Comment]))
+        target = [wake_target(spec.repo, spec.number)]  # a comment on the issue wakes the poll (`fact.sdk.wakes`)
+        comments = asyncio.ensure_future(
+            self.run.wakes.race(target, lambda: self.run.activity(WAIT_FOR_ANSWER, spec, list[Comment]))
+        )
         answered = asyncio.ensure_future(workflow.wait_condition(lambda: self.run.human.gate_answered(gate_id)))
         try:
             await asyncio.wait([comments, answered], return_when=asyncio.FIRST_COMPLETED)
