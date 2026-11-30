@@ -1,0 +1,147 @@
+# enable-template
+#
+# The `temporal` service's server config (`docs/spec/19-cloud.md`, How a runner connects; `docs/deploy.md`): Temporal's
+# stock server reads it as a Go template (the first line), so every secret and address comes from a Railway variable.
+#
+# - The public frontend (7233, behind Railway's TCP proxy at `temporal.sofact.dev`) serves TLS with the certificate in
+#   `TEMPORAL_TLS_FRONTEND_CERT_DATA`/`_KEY_DATA` (base64 PEM, issued by fact's private CA, which clients pin) and runs
+#   Temporal's default JWT claim mapper and authorizer, keys from the JWKS at `TEMPORAL_JWKS_URL`. A call without a valid
+#   JWT is refused.
+# - The internal frontend (7236) is for callers on Railway's private network only: the server's own worker service,
+#   `start.sh` creating the namespace, and the factory's services (`api`, `control-worker`, `temporal-ui`). It has no
+#   TLS and no authorizer: never put a proxy or domain on it.
+# - `DB=sqlite` keeps everything in memory, to try this config on a PC (`scripts/temporal_jwt_check.py`'s docstring).
+log:
+    stdout: true
+    level: {{ default "info" (env "LOG_LEVEL") }}
+
+persistence:
+    numHistoryShards: {{ default "4" (env "NUM_HISTORY_SHARDS") }}
+    defaultStore: default
+    visibilityStore: visibility
+    {{- $db := default "postgres12" (env "DB") }}
+    datastores:
+    {{- if eq $db "postgres12" "postgres12_pgx" }}
+        default:
+            sql:
+                pluginName: {{ $db }}
+                databaseName: {{ default "temporal" (env "DBNAME") | quote }}
+                connectAddr: {{ printf "%s:%s" (env "POSTGRES_SEEDS") (default "5432" (env "DB_PORT")) | quote }}
+                connectProtocol: tcp
+                user: {{ env "POSTGRES_USER" | quote }}
+                password: {{ env "POSTGRES_PWD" | quote }}
+                maxConns: 20
+                maxIdleConns: 20
+                maxConnLifetime: 1h
+        visibility:
+            sql:
+                pluginName: {{ $db }}
+                databaseName: {{ default "temporal_visibility" (env "VISIBILITY_DBNAME") | quote }}
+                connectAddr: {{ printf "%s:%s" (env "POSTGRES_SEEDS") (default "5432" (env "DB_PORT")) | quote }}
+                connectProtocol: tcp
+                user: {{ env "POSTGRES_USER" | quote }}
+                password: {{ env "POSTGRES_PWD" | quote }}
+                maxConns: 10
+                maxIdleConns: 10
+                maxConnLifetime: 1h
+    {{- else if eq $db "sqlite" }}
+        default:
+            sql:
+                pluginName: sqlite
+                databaseName: temporal
+                connectAddr: localhost
+                connectProtocol: tcp
+                connectAttributes:
+                    mode: memory
+                    cache: private
+                    setup: true
+                maxConns: 1
+                maxIdleConns: 1
+        visibility:
+            sql:
+                pluginName: sqlite
+                databaseName: temporal_visibility
+                connectAddr: localhost
+                connectProtocol: tcp
+                connectAttributes:
+                    mode: memory
+                    cache: private
+                    setup: true
+                maxConns: 1
+                maxIdleConns: 1
+    {{- else }}
+        {{- fail "DB must be postgres12, postgres12_pgx or sqlite" }}
+    {{- end }}
+
+global:
+    membership:
+        maxJoinDuration: 30s
+        broadcastAddress: {{ default "127.0.0.1" (env "TEMPORAL_BROADCAST_ADDRESS") | quote }}
+    tls:
+        # The certificate is read at start: a new one takes a redeploy. Warn in the log 30 days before it expires.
+        expirationChecks:
+            warningWindow: 720h
+            errorWindow: 168h
+            checkInterval: 24h
+        {{- if not (and (env "TEMPORAL_TLS_FRONTEND_CERT_DATA") (env "TEMPORAL_TLS_FRONTEND_KEY_DATA")) }}
+        {{- fail "TEMPORAL_TLS_FRONTEND_CERT_DATA and TEMPORAL_TLS_FRONTEND_KEY_DATA must be set" }}
+        {{- end }}
+        frontend:
+            server:
+                requireClientAuth: false
+                certData: {{ env "TEMPORAL_TLS_FRONTEND_CERT_DATA" | quote }}
+                keyData: {{ env "TEMPORAL_TLS_FRONTEND_KEY_DATA" | quote }}
+    authorization:
+        claimMapper: default
+        authorizer: default
+        permissionsClaimName: permissions
+        jwtKeyProvider:
+            keySourceURIs:
+                - {{ default "file:///etc/temporal/jwks.json" (env "TEMPORAL_JWKS_URL") | quote }}
+            refreshInterval: 1m
+
+{{- $bind := default "127.0.0.1" (env "BIND_ON_IP") }}
+services:
+    frontend:
+        rpc:
+            grpcPort: 7233
+            membershipPort: 6933
+            bindOnIP: {{ $bind | quote }}
+            httpPort: 7243
+    internal-frontend:
+        rpc:
+            grpcPort: 7236
+            membershipPort: 6936
+            bindOnIP: {{ $bind | quote }}
+            httpPort: 7246
+    matching:
+        rpc:
+            grpcPort: 7235
+            membershipPort: 6935
+            bindOnIP: {{ $bind | quote }}
+    history:
+        rpc:
+            grpcPort: 7234
+            membershipPort: 6934
+            bindOnIP: {{ $bind | quote }}
+    worker:
+        rpc:
+            grpcPort: 7239
+            membershipPort: 6939
+            bindOnIP: {{ $bind | quote }}
+
+clusterMetadata:
+    enableGlobalNamespace: false
+    failoverVersionIncrement: 10
+    masterClusterName: active
+    currentClusterName: active
+    clusterInformation:
+        active:
+            enabled: true
+            initialFailoverVersion: 1
+            rpcName: frontend
+            rpcAddress: 127.0.0.1:7233
+            httpAddress: 127.0.0.1:7243
+
+dcRedirectionPolicy:
+    policy: noop

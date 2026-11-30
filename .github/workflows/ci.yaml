@@ -121,5 +121,7 @@ jobs:
           python-version: "3.15"
       - run: docker build --file docker/api.Dockerfile --build-arg FACT_FACTORY_SHA=${{ github.sha }} --tag fact-api:ci .
       - run: docker build --file docker/control-worker.Dockerfile --tag fact-control-worker:ci .
+      # the Temporal server with fact's authorizer; its build runs the authorizer's Go tests
+      - run: docker build --file docker/temporal.Dockerfile --tag fact-temporal:ci .
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5

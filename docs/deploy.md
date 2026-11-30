@@ -16,7 +16,7 @@ order. The first deploy is done by hand; CI deploying version bumps comes later 
 | `temporal-ui` | `docker/temporal-ui.Dockerfile` | `railway/temporal-ui.toml` | `temporal-admin.sofact.dev` (Cloudflare Access; only while needed, Not built yet) |
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
-Temporal and the API on Railway's private network (`temporal.railway.internal:7233`, `api.railway.internal:8000`),
+Temporal and the API on Railway's private network (`temporal.railway.internal:7236`, Temporal's internal frontend, and `api.railway.internal:8000`),
 webhooks on, the runner pools `local` and `docker`, and no project imported from `fact.yaml`. Secrets are
 never in a file: they are the Railway service variables listed in step 6. A real environment variable overrides the
 YAML (`FACT_*`, `__` for nesting, `fact.yaml`'s header).
@@ -44,8 +44,9 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
 - **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
   serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
   version on its run page; its task starts again on the current version.]
-- **Temporal has no TLS or JWT authorizer yet** (the M5 spike in `19-cloud.md`). [The `temporal` TCP proxy is open to
-  whoever knows its address: turn it on only while a runner needs it, step 12.]
+- **fact issues no Temporal JWT yet and `fact runner` has no TLS** (#111): the `temporal` service checks both on its
+  public frontend (`deploy/temporal/README.md`), so the PC's runner cannot connect through `temporal.sofact.dev`.
+  [Step 12 waits for #111; turn the TCP proxy on only to run `scripts/temporal_jwt_check.py`.]
 - **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, and it reads projects and GitHub tokens with factory credentials. [The PC's runner uses the service
   token and the GitHub App's key from its `.env`, step 12.]
 - **Temporal's UI does not check who is asking**: Cloudflare Access guards only the requests that go through
@@ -54,6 +55,36 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
   not hold yet. The fix is a Cloudflare Tunnel to `temporal-ui` on the private network with no Railway domain, or a
   check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [Give `temporal-ui` its custom domain only while
   an admin needs it, step 4, and remove it under **Settings > Networking** afterwards; without one it is private.]
+
+### Upgrading a deployment made before fact's Temporal build (#105)
+
+A deployment whose `temporal` service still runs `temporalio/auto-setup:1.27.2` changes all at once when the commit
+with `deploy/temporal/` deploys: `temporal` becomes Temporal 1.32.2 with TLS and the JWT authorizer, `api` and
+`control-worker` move to its internal frontend `:7236`, and `fact runner` on the PC is cut off (Not built yet, above).
+Do these **before merging** (or before deploying any later commit), in order, or Temporal, and the factory with it, stays
+down:
+
+1. **Make the certificate and set the new variables** on `temporal` (`deploy/temporal/README.md`):
+   `TEMPORAL_TLS_FRONTEND_CERT_DATA`, `TEMPORAL_TLS_FRONTEND_KEY_DATA` and `TEMPORAL_JWKS` (what
+   `scripts/temporal_jwt_check.py jwks` prints, until #111 serves the API's JWKS). The new server refuses to start
+   without the certificate. The old image ignores them, so the redeploy Railway makes when they change is harmless.
+2. **Drain Temporal**: on the Runs page, wait until no run is open, or stop the open ones on their run pages. The
+   new server starts on an empty Temporal database (next step), so a run still open there would be lost.
+3. **Empty `temporal-db`**: Temporal supports upgrading one minor version at a time, since a release can run data
+   migrations the next one expects to be done, and 1.27 to 1.32 skips four. This deploy does not step through them:
+   it starts from an empty database. Remove the `temporal` service's deployment (**Deployments > Remove**) so nothing
+   holds a connection, then on `temporal-db` (**Data > Query**, or `psql` with its public URL) run
+   `DROP DATABASE temporal;` and `DROP DATABASE temporal_visibility;`. Its backups keep the old data.
+4. **Merge.** `temporal` starts on the new image: `start.py` creates both databases, their 1.32 schemas and the
+   `default` namespace. The scheduled tasks' Schedules come back at the next task-sync pass (`sync`, hourly), and
+   their missed fires are not replayed.
+5. **Point `temporal-ui` at the internal frontend**: set its `TEMPORAL_ADDRESS` to `temporal.railway.internal:7236`
+   (step 6). Do it after the merge: before it, 7236 does not exist.
+6. Check the control plane (step 11), then the public frontend from the PC
+   (`deploy/temporal/README.md`, Checking it from the PC).
+
+From then on, take Temporal's server one minor version at a time (`deploy/temporal/server/go.mod` and the
+`admin-tools` tag in `docker/temporal.Dockerfile` together), deploying each before the next.
 
 ## 1. Before you start
 
@@ -136,8 +167,9 @@ Supabase's built-in email is rate-limited and for testing only, so its emails go
    `main`). In each service from the repository, turn on **Wait for CI** so a red `main` never deploys.
 2. **temporal-db**: **New > Database > PostgreSQL**, named `temporal-db`. Turn its backups on (**Backups**, daily).
    Nothing but `temporal` uses it, and it holds every run in flight.
-3. **temporal**: **New > GitHub repo**, named `temporal`; **Settings > Config-as-code**: `railway/temporal.toml`. Set
-   its variables (step 6). No public domain. Under **Settings > Networking**, add a **TCP proxy** to port `7233` only
+3. **temporal**: **New > GitHub repo**, named `temporal`; **Settings > Config-as-code**: `railway/temporal.toml` (the
+   image builds Temporal with fact's authorizer, so not the stock `temporalio/server`). Make its certificate and set its
+   variables first (`deploy/temporal/README.md`): it refuses to start without them. No public domain. Under **Settings > Networking**, add a **TCP proxy** to port `7233` only
    when you reach step 12, and note its `<host>:<port>`.
 4. **temporal-ui**: from the repository, named `temporal-ui`, config `railway/temporal-ui.toml`, its variables;
    **Networking > Custom domain** `temporal-admin.sofact.dev`, target port `8080`, only while an admin needs the UI:
@@ -184,23 +216,14 @@ Railway's Postgres sets its own (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PG
 
 ### `temporal`
 
-| Variable | Value |
-| --- | --- |
-| `DB` | `postgres12` |
-| `DB_PORT` | `${{temporal-db.PGPORT}}` |
-| `POSTGRES_SEEDS` | `${{temporal-db.PGHOST}}` (its private host) |
-| `POSTGRES_USER` | `${{temporal-db.PGUSER}}` |
-| `POSTGRES_PWD` | `${{temporal-db.PGPASSWORD}}` |
-| `DEFAULT_NAMESPACE` | `default` |
-| `DEFAULT_NAMESPACE_RETENTION` | `14d` (closed workflows are deleted after it, `19-cloud.md`) |
-| `BIND_ON_IP` | `::` (Railway's private network is IPv6) |
-| `TEMPORAL_BROADCAST_ADDRESS` | `::1` (one node) |
+The database, the namespace, the frontend certificate and the JWKS: the table in `deploy/temporal/README.md`, which also
+says how to make the certificate.
 
 ### `temporal-ui`
 
 | Variable | Value |
 | --- | --- |
-| `TEMPORAL_ADDRESS` | `temporal.railway.internal:7233` |
+| `TEMPORAL_ADDRESS` | `temporal.railway.internal:7236` (the internal frontend) |
 | `TEMPORAL_UI_PORT` | `8080` |
 
 ### `api`
@@ -322,8 +345,8 @@ The runner runs every workspace activity (clones, checks, agent sessions) on you
 only: the API over HTTPS, and Temporal over the TCP proxy.
 
 1. On the `temporal` service, add the TCP proxy to port `7233` (step 4) and point the `temporal` CNAME at its host
-   (step 7). It is open to anyone with the address until Temporal's JWT authorizer lands: remove the proxy whenever no
-   runner needs it.
+   (step 7). It serves TLS and refuses a call without a valid JWT (`deploy/temporal/README.md`, which checks it); until
+   #111 the runner has neither (Not built yet, above).
 2. Clone fact into a folder of its own (not the checkout you develop in): `git clone
    https://github.com/Kahncode/fact fact-runner`, `cd fact-runner`, `uv sync --locked`. Any commit will do: `fact
    runner` follows the API's version, fetching each version it runs into its own pin under `FACT_DATA_DIR`.

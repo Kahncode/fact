@@ -1,17 +1,22 @@
 import type { Task } from "@/api/task-queries";
 import { RelativeTime } from "@/components/relative-time";
 import { Tooltip } from "@/components/ui/tooltip";
+import { describeCron } from "@/lib/cron";
 
 // A scheduled task's schedule (`TaskOut.schedule`), as the Scheduled view and the task's page show it: its cron (always
 // UTC) and its next fire, read from its Temporal Schedule or, when Temporal could not be read, computed from the cron.
 
 export type Schedule = NonNullable<Task["schedule"]>;
 
-/** The cron in a monospace face, saying it is UTC. */
+/** The cron in a monospace face, saying it is UTC, with its plain English reading below. */
 export function Cron({ cron }: { cron: string }) {
+  const description = describeCron(cron);
   return (
-    <span className="font-mono text-xs whitespace-nowrap">
-      {cron} <span className="text-muted-foreground">UTC</span>
+    <span className="inline-flex flex-col">
+      <span className="font-mono text-xs whitespace-nowrap">
+        {cron} <span className="text-muted-foreground">UTC</span>
+      </span>
+      {description && <span className="text-xs text-muted-foreground">{description}</span>}
     </span>
   );
 }

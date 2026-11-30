@@ -3,7 +3,7 @@
 # Railway service variables (FACT_DATABASE_URL, FACT_SERVICE_TOKEN, FACT_SESSION_SECRET, the GitHub App's key, ...).
 data_dir: /data # the images' data folder; on `api` a Railway volume (artifacts, step logs), elsewhere ephemeral
 temporal:
-  address: temporal.railway.internal:7233 # Railway's private network
+  address: temporal.railway.internal:7236 # the internal frontend, on Railway's private network (deploy/temporal/config.yaml)
   namespace: default
   ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access
   retention_days: 14
