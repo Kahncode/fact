@@ -1,0 +1,100 @@
+"""
+The factory versions, for `GET /api/v1/version`: the API's own, and every older one still holding open runs.
+
+The API records its version at start (`record_current`): a factory SHA it has not run before becomes current, and the
+one current until then stops being current now (`FactoryVersion.superseded_at`, which the drain limit counts from,
+`docs/spec/19-cloud.md`, Upgrades). The control worker and every runner read the API's version every minute and run
+it next to theirs (`fact.cli.api_follow`); at start they also serve each version listed here with open runs, found
+from those runs' build ids (`Run.worker_version`, `<factory SHA[:12]>+<config version>`), with the project versions
+the runs are pinned to, so a worker on an empty disk serves them again until they end.
+"""
+
+from datetime import datetime
+
+from fact.core.enums import RunStatus
+from fact.core.generations import SHORT_SHA
+from fact.core.models import Project, Run, utcnow
+from fact.core.version_models import FactoryVersion
+from pydantic import BaseModel
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+OPEN = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)
+
+
+class PinnedOut(BaseModel):
+    """A project version open runs are pinned to: its build id and the home SHA it was loaded at."""
+
+    project: str
+    build_id: str  # `<factory SHA[:12]>+<config version>`, the runs' `worker_version`
+    home_sha: str | None
+    config_version: str | None
+
+
+class OpenVersionOut(BaseModel):
+    """A factory version with open runs."""
+
+    factory_sha: str  # the whole SHA when the API ran it, else the 12 characters the runs' build ids carry
+    fact_version: str | None  # None when the API never ran it (a version from before it recorded them)
+    superseded_at: datetime | None  # when it stopped being current; None while current or unknown
+    open_runs: int
+    pinned: list[PinnedOut]
+
+
+class VersionOut(BaseModel):
+    fact_version: str  # the API's `fact.core.version.VERSION`
+    factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
+    open: list[OpenVersionOut]  # every version with open runs, oldest first, the API's own included when it has some
+
+
+async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha: str, fact_version: str) -> None:
+    """Make `factory_sha` the current version; the one current until now stops being current now."""
+    async with sessions() as session, session.begin():
+        if await session.get(FactoryVersion, factory_sha) is not None:
+            return  # a restart of the same version (or a rollback to one it ran): its record stays as it was
+        now = utcnow()
+        await session.execute(
+            update(FactoryVersion).where(FactoryVersion.superseded_at.is_(None)).values(superseded_at=now)
+        )
+        session.add(FactoryVersion(factory_sha=factory_sha, fact_version=fact_version, current_at=now))
+
+
+async def version(session: AsyncSession, factory_sha: str, fact_version: str) -> VersionOut:
+    """Return the API's version and every version with open runs, with the project versions they are pinned to."""
+    rows = (
+        await session.execute(
+            select(Project.name, Run.worker_version, Run.home_sha, Run.config_version)
+            .join(Project, Project.id == Run.project_id)
+            .where(Run.status.in_(OPEN), Run.worker_version.is_not(None))
+        )
+    ).all()
+    known = {v.factory_sha[:SHORT_SHA]: v for v in (await session.scalars(select(FactoryVersion))).all()}
+    grouped: dict[str, tuple[int, dict[tuple[str, str], PinnedOut]]] = {}
+    for project, build_id, home_sha, config_version in rows:
+        short = build_id.partition("+")[0]
+        count, pinned = grouped.get(short, (0, {}))
+        pin = PinnedOut(project=project, build_id=build_id, home_sha=home_sha, config_version=config_version)
+        pinned.setdefault((project, build_id), pin)
+        grouped[short] = (count + 1, pinned)
+    found = [_open(short, known.get(short), count, list(pinned.values())) for short, (count, pinned) in grouped.items()]
+    found.sort(key=_age)
+    return VersionOut(fact_version=fact_version, factory_sha=factory_sha, open=found)
+
+
+def _age(found: OpenVersionOut) -> tuple[int, str, str]:
+    """Oldest first: the versions the API never recorded, then those superseded, by when, then the current one."""
+    rank = 0 if found.fact_version is None else 1 if found.superseded_at is not None else 2
+    return rank, found.superseded_at.isoformat() if found.superseded_at else "", found.factory_sha
+
+
+def _open(short: str, known: FactoryVersion | None, count: int, pinned: list[PinnedOut]) -> OpenVersionOut:
+    pinned = sorted(pinned, key=lambda p: (p.project, p.build_id))
+    if known is None:
+        return OpenVersionOut(factory_sha=short, fact_version=None, superseded_at=None, open_runs=count, pinned=pinned)
+    return OpenVersionOut(
+        factory_sha=known.factory_sha,
+        fact_version=known.fact_version,
+        superseded_at=known.superseded_at,
+        open_runs=count,
+        pinned=pinned,
+    )

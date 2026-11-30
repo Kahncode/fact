@@ -1,0 +1,46 @@
+"""`GET /version`: the API's version, and every version with open runs and the project versions they are pinned to."""
+
+from http import HTTPStatus
+
+from fact.api.factory_versions import record_current
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+OLD, NEW = "a" * 40, "b" * 40
+UNRECORDED = "c" * 12  # a version the API never ran, known only from its runs' build ids
+HOME, CONFIG, NEXT_CONFIG = "d" * 40, "e" * 40, "f" * 40
+
+
+async def _run(client: AsyncClient, workflow_id: str, build_id: str, status: str) -> None:
+    body = {"workflow_id": workflow_id, "project": "fact", "task_key": "M1-03", "workflow_type": "standard"}
+    run = (await client.post("/api/v1/runs", json=body)).json()
+    update = {"status": status, "worker_version": build_id, "home_sha": HOME, "config_version": build_id[13:]}
+    response = await client.patch(f"/api/v1/runs/{run['id']}", json=update)
+    assert response.status_code == HTTPStatus.OK
+
+
+async def test_version_names_the_apis_and_every_version_with_open_runs_oldest_first(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await record_current(app.state.sessions, OLD, "0.1.0")
+    await record_current(app.state.sessions, NEW, "0.2.0")  # OLD stops being current now
+    await record_current(app.state.sessions, NEW, "0.2.0")  # a restart of the same version changes nothing
+    app.state.factory_version = (NEW, "0.2.0")
+    await _run(client, "old-1", f"{OLD[:12]}+{CONFIG}", "waiting")
+    await _run(client, "old-2", f"{OLD[:12]}+{NEXT_CONFIG}", "running")
+    await _run(client, "old-3", f"{OLD[:12]}+{CONFIG}", "finished")  # ended: holds nothing
+    await _run(client, "new-1", f"{NEW[:12]}+{CONFIG}", "running")
+    await _run(client, "stray", f"{UNRECORDED}+{CONFIG}", "waiting")
+
+    body = (await client.get("/api/v1/version")).json()
+
+    assert (body["fact_version"], body["factory_sha"]) == ("0.2.0", NEW)
+    stray, old, new = body["open"]
+    assert (stray["factory_sha"], stray["fact_version"], stray["superseded_at"]) == (UNRECORDED, None, None)
+    assert (old["factory_sha"], old["fact_version"], old["open_runs"]) == (OLD, "0.1.0", 2)
+    assert old["superseded_at"] is not None  # the drain limit counts from it
+    assert [(p["build_id"], p["home_sha"], p["config_version"]) for p in old["pinned"]] == [
+        (f"{OLD[:12]}+{CONFIG}", HOME, CONFIG),
+        (f"{OLD[:12]}+{NEXT_CONFIG}", HOME, NEXT_CONFIG),
+    ]
+    assert (new["factory_sha"], new["superseded_at"]) == (NEW, None)

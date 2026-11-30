@@ -94,6 +94,15 @@ class WorkerSettings(_Section):
     config_poll_seconds: float = 30.0
 
 
+class UpgradeSettings(_Section):
+    """How `fact runner` and `fact control` follow the API's version (`docs/spec/19-cloud.md`, Upgrades)."""
+
+    # the factory repository versions are fetched from, where the follower has no git checkout (the control worker's
+    # image); a runner fetches from its own checkout's `origin`
+    repository: str = "https://github.com/Kahncode/fact.git"
+    poll_seconds: float = Field(default=60.0, gt=0)  # how often the follower reads `GET /api/v1/version`
+
+
 class SupabaseSettings(_Section):
     """Supabase Auth, the hosted UI's sign-in (`docs/deploy.md`); None: no Supabase sessions (local dev needs none)."""
 
@@ -228,6 +237,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once

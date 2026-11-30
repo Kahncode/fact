@@ -27,6 +27,10 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     FACT_ENV=production
+# The commit the image is built from (the image has no `.git`): `GET /api/v1/version` names it, and the control worker
+# and the runners follow it. Railway: FACT_FACTORY_SHA=${{RAILWAY_GIT_COMMIT_SHA}}.
+ARG FACT_FACTORY_SHA=""
+ENV FACT_FACTORY_SHA=$FACT_FACTORY_SHA
 WORKDIR /app
 # Dependencies first, from the lock alone, so a code change reuses this layer
 COPY pyproject.toml uv.lock .python-version ./

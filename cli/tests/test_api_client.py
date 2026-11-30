@@ -27,6 +27,7 @@ def test_fact_has_only_the_machine_commands() -> None:
         "dev",
         "use",
         "runner",
+        "control",
         "shutdown",
         "cleanup",
         "reset",
