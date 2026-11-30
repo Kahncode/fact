@@ -164,15 +164,18 @@ class Checker:
             writer, task_queue=self.queue, workflows=[CheckWorkflow], workflow_runner=UnsandboxedWorkflowRunner()
         )
         activities = Worker(runner, task_queue=runner_queue, activities=[check_activity])
-        async with control, activities:
-            handle = await self.start(writer, runner_queue)
-            try:
-                result = await asyncio.wait_for(handle.result(), timeout=ACTIVITY_TIMEOUT.total_seconds() + 15)
-            except TimeoutError:
-                await handle.terminate("the activity did not run")
-                self.report(what, ok=False, detail="timed out: was the worker JWT refused its polls?")
-            else:
-                self.report(what, ok=result == "ran on the runner", detail=result)
+        try:
+            async with control, activities:
+                handle = await self.start(writer, runner_queue)
+                try:
+                    result = await asyncio.wait_for(handle.result(), timeout=ACTIVITY_TIMEOUT.total_seconds() + 15)
+                except TimeoutError:
+                    await handle.terminate("the activity did not run")
+                    self.report(what, ok=False, detail="timed out: was the worker JWT refused its polls?")
+                else:
+                    self.report(what, ok=result == "ran on the runner", detail=result)
+        except Exception as exc:  # noqa: BLE001 - a worker refused at start (namespace check, first poll) is a FAIL
+            self.report(what, ok=False, detail=f"a worker failed: {str(exc).split(', details')[0]}")
 
 
 def main(argv: list[str] | None = None) -> int:

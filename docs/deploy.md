@@ -56,6 +56,36 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
   check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [Give `temporal-ui` its custom domain only while
   an admin needs it, step 4, and remove it under **Settings > Networking** afterwards; without one it is private.]
 
+### Upgrading a deployment made before fact's Temporal build (#105)
+
+A deployment whose `temporal` service still runs `temporalio/auto-setup:1.27.2` changes all at once when the commit
+with `deploy/temporal/` deploys: `temporal` becomes Temporal 1.32.2 with TLS and the JWT authorizer, `api` and
+`control-worker` move to its internal frontend `:7236`, and `fact runner` on the PC is cut off (Not built yet, above).
+Do these **before merging** (or before deploying any later commit), in order, or Temporal, and the factory with it, stays
+down:
+
+1. **Make the certificate and set the new variables** on `temporal` (`deploy/temporal/README.md`):
+   `TEMPORAL_TLS_FRONTEND_CERT_DATA`, `TEMPORAL_TLS_FRONTEND_KEY_DATA` and `TEMPORAL_JWKS` (what
+   `scripts/temporal_jwt_check.py jwks` prints, until #111 serves the API's JWKS). The new server refuses to start
+   without the certificate. The old image ignores them, so the redeploy Railway makes when they change is harmless.
+2. **Drain Temporal**: on the Runs page, wait until no run is open, or stop the open ones on their run pages. The
+   new server starts on an empty Temporal database (next step), so a run still open there would be lost.
+3. **Empty `temporal-db`**: Temporal supports upgrading one minor version at a time, since a release can run data
+   migrations the next one expects to be done, and 1.27 to 1.32 skips four. This deploy does not step through them:
+   it starts from an empty database. Remove the `temporal` service's deployment (**Deployments > Remove**) so nothing
+   holds a connection, then on `temporal-db` (**Data > Query**, or `psql` with its public URL) run
+   `DROP DATABASE temporal;` and `DROP DATABASE temporal_visibility;`. Its backups keep the old data.
+4. **Merge.** `temporal` starts on the new image: `start.py` creates both databases, their 1.32 schemas and the
+   `default` namespace. The scheduled tasks' Schedules come back at the next task-sync pass (`sync`, hourly), and
+   their missed fires are not replayed.
+5. **Point `temporal-ui` at the internal frontend**: set its `TEMPORAL_ADDRESS` to `temporal.railway.internal:7236`
+   (step 6). Do it after the merge: before it, 7236 does not exist.
+6. Check the control plane (step 11), then the public frontend from the PC
+   (`deploy/temporal/README.md`, Checking it from the PC).
+
+From then on, take Temporal's server one minor version at a time (`deploy/temporal/server/go.mod` and the
+`admin-tools` tag in `docker/temporal.Dockerfile` together), deploying each before the next.
+
 ## 1. Before you start
 
 - Accounts: Railway (a plan with cron jobs, volumes and TCP proxies), Supabase (Pro: backups and the session pooler),
