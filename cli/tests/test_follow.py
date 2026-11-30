@@ -11,7 +11,7 @@ from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes
 from fact.core import generations
 from fact.core.settings import ProjectRef, Settings
-from follow_fakes import HOME, NEW, NEWER, OLD, Clock, Remote, make_workers
+from follow_fakes import HOME, NEW, NEWER, OLD, Clock, Remote, make_workers, worker_specs
 from follow_fakes import started as _started
 
 
@@ -74,7 +74,7 @@ def test_main_moving_pins_it_and_starts_its_generation_next_to_the_old_one(
     newest = generations.newest(workers.directory)
     assert newest is not None
     assert newest.factory == NEW
-    assert changes == Changes([ChildSpec("api", [NEW]), ChildSpec(f"worker-{newest.id}", [NEW, newest.id])])
+    assert changes == Changes([ChildSpec("api", [NEW]), *worker_specs(NEW, newest.id)])
     old = generations.all_generations(workers.directory)[0]
     assert old.factory == OLD  # kept: it serves its runs until they end
 
@@ -133,5 +133,5 @@ def test_with_on_version_only_a_new_fact_version_at_main_pins_it(
     newest = generations.newest(workers.directory)
     assert newest is not None
     assert newest.factory == NEW
-    assert changes == Changes([ChildSpec("api", [NEW]), ChildSpec(f"worker-{newest.id}", [NEW, newest.id])])
+    assert changes == Changes([ChildSpec("api", [NEW]), *worker_specs(NEW, newest.id)])
     assert lines == ["main moved to fact 0.3.0 (pinned 0.2.1): pinning it"]

@@ -1,18 +1,22 @@
 """
-The Temporal workers of one project version: its workflow worker and the activity workers of the same build.
+The Temporal workers of one project version in this process, by its role, all of the version's build.
 
-Each version (`loader.ProjectWorkflows`) gets a runner for the runner pool it names (`local`: the process's
-`LocalRunner` on that pool, `docker`: one with the version's images) and every factory activity (`factory_activities`),
-put on the queue of its spec's zone (`activity_workers.py`; the workspace ones on the pool's `runner-<pool>`), all
-under the version's deployment version (`deployments.py`). So the worker polls the queues of the pools its projects use.
+The control worker (`VersionWorkers.machine` None) runs each version's workflow worker and its control activities. A
+runner (`Machine`: its id and its slots per pool) runs the workspace activities of the versions on the pools it
+serves: a runner for the pool the version names (`local`: the process's `LocalRunner`, `docker`: one with the
+version's images) whose handles name the machine's queue `runner-<pool>-<machine id>`, every workspace activity on
+that queue and `prepare_workspace` on the pool's `runner-<pool>` too, polled while a slot is free
+(`activity_workers.py`). Every worker joins the version's deployment version (`deployments.py`).
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
+from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.github import GitHubApp
+from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activities.agent import AgentActivities
@@ -42,6 +46,7 @@ from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.registry import ApiRegistry
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
+from fact.worker.slots import Slots
 from temporalio.client import Client
 from temporalio.worker import Worker
 
@@ -57,13 +62,20 @@ def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
     )
 
 
+log = get_logger(__name__)
+
+
 def project_runner(
-    settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: GitHubApp | None
+    settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: GitHubApp | None, machine: str
 ) -> Runner:
-    """Return the runner of a project version on its pool's queue: `local` as the process's runner, `docker` with images."""
-    if project.pool.kind == "docker":
-        return DockerRunner(settings, project.sandbox_images, project.pool, remote_url=local.remote_url, github=github)
-    return local.on_pool(project.pool.name)
+    """Return the runner of a project version on `machine`: `local` as the process's runner, `docker` with images."""
+    pool = project.pool
+    if pool.kind == "docker":
+        queue = machine_queue(pool.name, machine)
+        return DockerRunner(
+            settings, project.sandbox_images, pool, remote_url=local.remote_url, github=github, task_queue=queue
+        )
+    return local.on_pool(pool.name, machine)
 
 
 def _control_activities(
@@ -75,21 +87,24 @@ def _control_activities(
     return ControlActivities(settings.api_url, http, home_sha=project.home_sha, config_version=project.config_version)
 
 
-def factory_activities(
+def factory_activities(  # noqa: PLR0913 - what one version's activities are built from
     settings: Settings,
     http: httpx.AsyncClient,
     runner: Runner,
     github: GitHubApp | None,
     project: ProjectWorkflows | None = None,
+    *,
+    slots: Slots | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
 
-    `project` is that version: its `default_sandbox` serves a workflow naming no sandbox.
+    `project` is that version: its `default_sandbox` serves a workflow naming no sandbox. `slots`: the runner's on the
+    version's pool, which `prepare_workspace` claims and `teardown_workspace` frees.
     """
     default_sandbox = project.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
-    workspace = WorkspaceActivities(runner, reporter, default_sandbox)
+    workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     token = settings.claude_code_oauth_token
     harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
     agent = AgentActivities({harness.name: harness}, reporter, runner)
@@ -138,32 +153,54 @@ def factory_activities(
     ]
 
 
-def _project_workers(
-    client: Client,
-    project: ProjectWorkflows,
-    activities: list[Activity],
-    runner: Runner,
-) -> list[Worker]:
-    workers = activity_workers(client, project, activities, workspace_queue=runner.task_queue)
-    return [*workers, workflow_worker(client, project)]
+@dataclass(frozen=True)
+class Machine:
+    """A runner: its machine id and its slots on each pool it serves (a pool it does not serve is not in `slots`)."""
+
+    id: str
+    slots: Mapping[str, Slots]
 
 
 @dataclass(frozen=True)
 class VersionWorkers:
-    """What every version's workers share in this process: the Temporal client, the API client, the GitHub App."""
+    """
+    What every version's workers share in this process: the Temporal client, the API client, the GitHub App.
+
+    `machine` None: the control worker; else the runner it is.
+    """
 
     client: Client
     settings: Settings
     http: httpx.AsyncClient
     local: LocalRunner
     github: GitHubApp | None
+    machine: Machine | None = None
+
+    def _workers(self, project: ProjectWorkflows) -> list[Worker]:
+        if self.machine is None:
+            activities = factory_activities(self.settings, self.http, self.local, self.github, project)
+            return [*activity_workers(self.client, project, activities), workflow_worker(self.client, project)]
+        pool = project.pool.name
+        slots = self.machine.slots.get(pool)
+        if slots is None:
+            log.info("pool_not_served", project=project.project, version=project.version, pool=pool)
+            return []
+        runner = project_runner(self.settings, project, self.local, self.github, self.machine.id)
+        activities = factory_activities(self.settings, self.http, runner, self.github, project, slots=slots)
+        return activity_workers(
+            self.client,
+            project,
+            activities,
+            control=False,
+            workspace_queue=runner.task_queue,
+            pool_queue=runner_queue(pool),
+            slots=slots,
+        )
 
     @asynccontextmanager
     async def run(self, project: ProjectWorkflows) -> AsyncIterator[None]:
-        """Run one project version's workflow worker and its activity workers until the context exits."""
-        project_run = project_runner(self.settings, project, self.local, self.github)
-        activities = factory_activities(self.settings, self.http, project_run, self.github, project)
+        """Run the workers of one project version this process's role runs until the context exits."""
         async with AsyncExitStack() as stack:
-            for worker in _project_workers(self.client, project, activities, project_run):
+            for worker in self._workers(project):
                 await stack.enter_async_context(worker)
             yield

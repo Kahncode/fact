@@ -11,7 +11,7 @@ import pytest
 from docker_env import needs_docker
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fact.worker import sandboxes
-from fact.worker.generation import Refused, load_projects
+from fact.worker.generation import Refused, load_projects, serve
 from fact.worker.loader import load_project
 from fact.worker.runners import LocalRunner
 from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, DockerUnavailableError, image_tag
@@ -172,15 +172,19 @@ async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_p
     assert "failed to build" in refused[0].error
 
 
-async def test_a_missing_sandbox_folder_refuses_the_version(settings: Settings, home: Home, project: str) -> None:
+async def test_the_control_worker_refuses_a_version_whose_sandbox_does_not_build(
+    settings: Settings, home: Home, project: str
+) -> None:
+    """The control worker makes versions current, so it checks the images too: a version it served would stall."""
     sha = home.push(_sandbox_files(names=("tiny",)))  # no `base`, the pool's default
     runner = LocalRunner(settings, remote_url=lambda _: _url(home))
-    refused: list[Refused] = []
     refs = [ProjectRef(name=project, home="acme/home")]
 
-    assert await load_projects(settings, runner, "f" * 40, refs, refused=refused) == []
-    assert "sandbox 'base' has no folder .fact/sandboxes/base/" in refused[0].error
-    assert (refused[0].home_sha, refused[0].sandbox) == (sha, "base")  # the refusal's dedupe key
+    served = await serve(settings, runner, None, refs)  # the control worker's start
+
+    assert served.projects == []
+    assert "sandbox 'base' has no folder .fact/sandboxes/base/" in served.refused[0].error
+    assert (served.refused[0].home_sha, served.refused[0].sandbox) == (sha, "base")  # the refusal's dedupe key
 
 
 async def test_docker_unavailable_stops_the_worker(

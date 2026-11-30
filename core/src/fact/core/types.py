@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
+from fact.core.pools import DEFAULT_POOL
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -68,7 +69,7 @@ class WorkspaceSpec(_Model):
 class WorkspaceHandle(_Model):
     run_id: str
     root: str
-    task_queue: str  # the queue of the runner holding the workspace: every step on it is sent there
+    task_queue: str  # its runner machine's `runner-<pool>-<machine id>`: every step on the workspace is sent there
     repos: dict[str, str] = Field(default_factory=dict)  # full name -> worktree path
     # full name -> the branch checked out, which is the requested one or `<branch>-<n>` when another workspace holds it
     branches: dict[str, str] = Field(default_factory=dict)
@@ -179,6 +180,7 @@ class RunInput(_Model):
     review_spec_ambiguous: bool = True  # the project's `classify.review_spec_ambiguous`
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
+    runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
 
 

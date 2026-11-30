@@ -1,5 +1,5 @@
 """
-The `fact` command: run the factory (`dev`, `use`) and operate the machine it runs on.
+The `fact` command: run the factory (`dev`, `use`, `runner`) and operate the machine it runs on.
 
 Everything a person does with tasks and runs is in the UI over the API (`docs/spec/16-decisions.md`, The UI is the product);
 the CLI keeps only what works on the machine `fact dev` runs on: its processes, its data directory, its versions and the
@@ -10,11 +10,12 @@ from importlib.metadata import version
 from typing import Annotated
 
 import typer
-from fact.cli import cleanup, dev, reset, scheduler, shutdown, use, versions
+from fact.cli import cleanup, dev, reset, runner, scheduler, shutdown, use, versions
 
 app = typer.Typer(name="fact", no_args_is_help=True, help="fact: turn tasks into reviewed GitHub PRs.")
 app.command("dev")(dev.dev)
 app.command("use")(use.use)
+app.command("runner")(runner.runner)
 app.command("shutdown")(shutdown.shutdown)
 app.command("cleanup")(cleanup.cleanup)
 app.command("reset")(reset.reset)

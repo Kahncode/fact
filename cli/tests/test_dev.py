@@ -27,14 +27,15 @@ def ui_sources(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 
 
 def test_build_commands(settings: Settings, tmp_path: Path) -> None:
-    temporal, api, worker = dev_commands.build_commands(settings, "/bin/temporal", environ={})
+    temporal, api, control, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
 
     assert temporal.argv[0] == "/bin/temporal"
     assert temporal.argv[temporal.argv.index("--db-filename") + 1] == str(tmp_path / "data" / "temporal.db")
     assert temporal.argv[temporal.argv.index("--port") + 1] == "7300"  # from settings.temporal.address
     assert api.argv[-2:] == ["-m", "fact.api"]
-    assert worker.argv[-2:] == ["-m", "fact.worker"]
-    assert worker.wait_for == ("localhost", 7300)  # the worker starts once Temporal listens
+    assert (control.name, control.argv[-4:]) == ("worker-control", ["-m", "fact.worker", "--role", "control"])
+    assert (runner.name, runner.argv[-4:]) == ("worker-runner", ["-m", "fact.worker", "--role", "runner"])
+    assert control.wait_for == runner.wait_for == ("localhost", 7300)  # the workers start once Temporal listens
 
 
 def test_dev_fails_without_temporal(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
@@ -98,17 +99,34 @@ def test_temporal_endpoint_rejects_missing_port() -> None:
 
 def test_build_commands_from_pinned(settings: Settings, tmp_path: Path) -> None:
     checkout = tmp_path / "pinned" / "abc"
+    (checkout / dev_commands.RUNNER_ROLE).parent.mkdir(parents=True)
+    (checkout / dev_commands.RUNNER_ROLE).touch()
     generation = Generation(id="2-abcabcabcabc", factory="abc")
-    worker = dev_commands.worker_command(settings, checkout, generation, environ={})
-    temporal, api, _ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=[worker])
+    workers = dev_commands.worker_commands(settings, checkout, generation, environ={})
+    temporal, api, *_ = dev_commands.build_commands(settings, "temporal", checkout, environ={}, workers=workers)
 
     python = str(dev.venv_python(checkout))
     assert api.argv == [python, "-m", "fact.api"]
-    assert worker.argv == [python, "-m", "fact.worker", "--generation", "2-abcabcabcabc"]
-    assert worker.name == "worker-2-abcabcabcabc"
-    assert api.env == worker.env == {}  # the checkout reads its own fact.yaml and .env
-    assert api.build == worker.build == "abc"
+    assert [(w.name, w.argv) for w in workers] == [
+        (
+            f"worker-2-abcabcabcabc-{role}",
+            [python, "-m", "fact.worker", "--role", role, "--generation", "2-abcabcabcabc"],
+        )
+        for role in ("control", "runner")
+    ]
+    assert all(w.env == {} and w.build == "abc" for w in workers)  # the checkout reads its own fact.yaml and .env
+    assert (api.env, api.build) == ({}, "abc")
     assert temporal.env == {}
+
+
+def test_a_pin_from_before_the_split_runs_its_one_worker(settings: Settings, tmp_path: Path) -> None:
+    checkout = tmp_path / "pinned" / "old"  # an older generation still draining its runs
+    generation = Generation(id="1-000000000000", factory="old")
+
+    [worker] = dev_commands.worker_commands(settings, checkout, generation, environ={})
+
+    assert worker.name == "worker-1-000000000000"
+    assert worker.argv == [str(dev.venv_python(checkout)), "-m", "fact.worker", "--generation", generation.id]
 
 
 def test_dev_pinned_without_pin_fails(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
@@ -129,6 +147,8 @@ def _pinned(settings: Settings, sha: str) -> Path:
     (checkout / "pyproject.toml").write_text("", encoding="utf-8")
     dev.venv_python(checkout).parent.mkdir(parents=True)
     dev.venv_python(checkout).write_text("", encoding="utf-8")
+    (checkout / dev_commands.RUNNER_ROLE).parent.mkdir(parents=True)
+    (checkout / dev_commands.RUNNER_ROLE).touch()
     (settings.pinned_dir / "current").write_text(f"{sha}\n", encoding="utf-8")
     return checkout
 
@@ -155,8 +175,9 @@ def test_dev_pinned_runs_current_pin(
     generation = generations.newest(generations.generations_dir(settings.data_dir))
     assert generation is not None
     assert generation.factory == sha  # the pin's first start records its generation
-    assert started[2][-2:] == ["--generation", generation.id]
-    assert len(started) == 3  # noqa: PLR2004 (Temporal, the API, the worker: the UI dev server is not the supervisor's)
+    assert started[2][-4:] == ["--role", "control", "--generation", generation.id]
+    assert started[3][-4:] == ["--role", "runner", "--generation", generation.id]
+    assert len(started) == 4  # noqa: PLR2004 - Temporal, the API, the two workers (not the UI dev server)
     assert ui_sources == [dev.REPO_ROOT]  # the launcher runs it, from its own repository
 
 
@@ -179,10 +200,10 @@ def test_children_start_without_the_venv_activation(settings: Settings, tmp_path
     other = tmp_path / "tools"
     environ = {"VIRTUAL_ENV": str(venv), "PATH": os.pathsep.join([str(scripts), str(other)])}
 
-    temporal, api, worker = dev_commands.build_commands(settings, "temporal", environ=environ)
+    temporal, api, control, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
 
-    assert api.env["PATH"] == worker.env["PATH"] == str(other)
-    assert api.unset == worker.unset == dev_commands.VENV_VARS
+    assert api.env["PATH"] == control.env["PATH"] == runner.env["PATH"] == str(other)
+    assert api.unset == control.unset == runner.unset == dev_commands.VENV_VARS
     assert temporal.unset == ()
 
 

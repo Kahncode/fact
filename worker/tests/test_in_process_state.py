@@ -22,7 +22,7 @@ CONTAINERS = frozenset(
 
 # `<path from the repository root>::<name>`: why keeping it in memory is safe
 ALLOWED: dict[str, str] = {
-    "worker/src/fact/worker/__main__.py::_background": (
+    "worker/src/fact/worker/process.py::_background": (
         "references to the worker process's own background tasks (the stop-file watch), so they are not garbage"
         " collected while they run; no run's state is in it"
     ),

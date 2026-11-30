@@ -50,7 +50,7 @@ class DockerRunner:
     the local runner's, beside where its folder would be (nothing of the run is written there).
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the options are keyword-only
         self,
         settings: Settings,
         images: Mapping[str, str],
@@ -58,13 +58,14 @@ class DockerRunner:
         *,
         remote_url: Callable[[str], str] = github_url,
         github: GitHubApp | None = None,
+        task_queue: str | None = None,
     ) -> None:
         self._settings = settings
         self._images = dict(images)
         self._pool = pool
         self.remote_url = remote_url
         self._github = github
-        self.task_queue = runner_queue(pool.name)
+        self.task_queue = task_queue or runner_queue(pool.name)  # its machine's queue on the pool, when given
 
     def capabilities(self) -> RunnerCapabilities:
         return RunnerCapabilities(name=PROFILE, isolation="container", runs_as_user=False, supports_resume=True)

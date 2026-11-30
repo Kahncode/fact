@@ -26,7 +26,7 @@ from fact.cli.dev_commands import (
     plain_env,
     python_argv,
     temporal_endpoint,
-    worker_command,
+    worker_commands,
 )
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
 from fact.cli.follow import Follower, On
@@ -98,7 +98,7 @@ def generations(settings: Settings, log: Callable[[str], None]) -> Generations:
 
     return Generations(
         settings,
-        worker_spec=lambda checkout, generation: worker_command(settings, checkout, generation),
+        worker_spec=lambda checkout, generation: worker_commands(settings, checkout, generation),
         api_spec=lambda checkout: api_command(settings, checkout),
         in_use=in_use,
         ready=pin_ready,
