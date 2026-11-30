@@ -1,8 +1,9 @@
 """`plan`: priority, depth then id per project, fewest active runs first, within the pools' caps; `depths`."""
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from fact.core.scheduler import PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, plan
+from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, SlotRequest, plan, queue
 from fact.core.tasks.files import FileTaskSource
 from fact.core.types import Priority
 
@@ -21,11 +22,11 @@ def _task(
     )
 
 
-def _ready(tasks: list[ReadyTask], **projects: tuple[int, int]) -> ReadyTasks:
-    """Each project `(active, cap)` on a pool of its own, named after it."""
+def _ready(tasks: list[ReadyTask], requests: tuple[SlotRequest, ...] = (), **projects: tuple[int, int]) -> ReadyTasks:
+    """Each project `(slots held, cap)` on a pool of its own, named after it, its runs holding a slot each."""
     loads = [ProjectLoad(project=p, pool=p, active=a) for p, (a, _) in projects.items()]
-    pools = [PoolLoad(pool=p, kind="local", max_concurrent_runs=m, active=a) for p, (a, m) in projects.items()]
-    return ReadyTasks(tasks=tasks, projects=loads, pools=pools)
+    pools = [PoolLoad(pool=p, kind="local", max_concurrent_runs=m, active=a, slots=a) for p, (a, m) in projects.items()]
+    return ReadyTasks(tasks=tasks, projects=loads, pools=pools, requests=list(requests))
 
 
 def plan_starts(ready: ReadyTasks) -> list[ReadyTask]:
@@ -52,7 +53,7 @@ def test_priority_orders_before_depth_and_id() -> None:
     assert _ids(plan_starts(_ready(tasks, a=(0, 10)))) == ["M3-09", "M1-02", "M1-01"]
 
 
-def test_pool_cap_counts_active_runs() -> None:
+def test_pool_cap_counts_runs_holding_a_slot() -> None:
     tasks = [_task("M1-01"), _task("M1-02"), _task("M1-03")]
     assert _ids(plan_starts(_ready(tasks, a=(0, 2)))) == ["M1-01", "M1-02"]
     assert _ids(plan_starts(_ready(tasks, a=(1, 2)))) == ["M1-01"]
@@ -68,7 +69,7 @@ def test_a_full_pool_leaves_other_projects_free() -> None:
 def test_projects_on_one_pool_share_its_cap_fewest_active_first() -> None:
     tasks = [_task(f"M1-0{n}", project=p) for p in ("a", "b") for n in (1, 2, 3)]
     loads = [ProjectLoad(project="a", pool="p", active=1), ProjectLoad(project="b", pool="p", active=0)]
-    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=4, active=1)]
+    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=4, active=1, slots=1)]
     planned = plan(ReadyTasks(tasks=tasks, projects=loads, pools=pools))
     # b (0 active) first, then a and b tied at 1 (by name), then the pool's cap of 4 holds the rest
     assert [(p.task.project, p.task.task_id) for p in planned if p.hold is None] == [
@@ -77,6 +78,18 @@ def test_projects_on_one_pool_share_its_cap_fewest_active_first() -> None:
         ("b", "M1-02"),
     ]
     assert {p.detail for p in planned if p.hold == "cap"} == {"runner pool p max_concurrent_runs 4 reached"}
+
+
+def test_runs_asking_for_a_slot_take_the_free_slots_first_oldest_first() -> None:
+    asked = datetime(2026, 11, 30, tzinfo=UTC)
+    newer = SlotRequest(run_id="r2", project="a", task_key="task:M0-02", asked_at=asked + timedelta(minutes=1))
+    older = SlotRequest(run_id="r1", project="a", task_key="task:M0-01", asked_at=asked)
+    # three runs hold nothing (waiting), one holds a slot of three: two are free
+    requests, tasks = queue(_ready([_task("M1-01")], (newer, older), a=(1, 3)), usage_full="five_hour full")
+    assert [(r.request.run_id, r.hold) for r in requests] == [("r1", None), ("r2", None)]  # the usage gate: not theirs
+    assert [t.hold for t in tasks] == [Hold.CAP]
+    requests, _ = queue(_ready([], (newer, older), a=(2, 3)))
+    assert [(r.request.run_id, r.hold) for r in requests] == [("r1", None), ("r2", Hold.CAP)]
 
 
 def test_unknown_project_gets_nothing() -> None:

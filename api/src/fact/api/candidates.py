@@ -16,7 +16,7 @@ stale: `start_next` re-reads each before starting it.
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
 from fact.api.pools import Member, loads, members
-from fact.api.run_counts import active_by_project, run_histories
+from fact.api.run_counts import active_by_project, held_by_project, run_histories, slot_requests
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask
 from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, RunRecord, run_history_hold, start_order
@@ -108,8 +108,9 @@ async def still_ready(settings: Settings, session: AsyncSession, member: Member,
 
 
 async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
-    """Every project's ready tasks with their holds, and each pool's active runs against its cap: the preview's input."""
+    """Every project's ready tasks with their holds, each pool's slots held against its cap, the runs asking for one."""
     active, found = await active_by_project(session), await members(settings, session)
     tasks = [t for member in found for t in await pool_tasks(settings, session, member)]
-    pools, projects = loads(settings, found, active)
-    return ReadyTasks(tasks=tasks, projects=projects, pools=pools)
+    pools, projects = loads(settings, found, active, await held_by_project(session))
+    requests = await slot_requests(session, [m.project for m in found])
+    return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)

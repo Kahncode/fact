@@ -612,6 +612,7 @@
         "rework": "async def (self, context: str) -> Review | None",
         "sandbox": "attribute: ClassVar[str | None]",
         "sandbox_args": "attribute: ClassVar[tuple[str, ...]]",
+        "slot_granted": "def (self) -> None",
         "stage_manifest": "attribute: ClassVar[tuple[ManifestStage, ...]]",
         "status": "def (self) -> WorkflowStatus",
         "steer": "def (self, text: str) -> None",
@@ -728,5 +729,5 @@
       "passed": 0
     }
   },
-  "version": "0.6.1"
+  "version": "0.6.2"
 }

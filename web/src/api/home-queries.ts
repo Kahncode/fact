@@ -39,7 +39,10 @@ export function activeRunsQuery(project: string | undefined) {
   });
 }
 
-/** The ready tasks in the order the scheduler would start them, and why each waits (every project's). */
+/**
+ * What the scheduler serves next (every project's): the runs asking for a slot, oldest first, which it serves before
+ * any new task, then the ready tasks in the order it would start them, and why each waits.
+ */
 export const upNextQuery = queryOptions({
   queryKey: ["tasks", "up-next"],
   queryFn: async () => {
@@ -47,6 +50,6 @@ export const upNextQuery = queryOptions({
     if (!response.ok || !data) {
       throw new Error(`could not load what is up next: ${String(response.status)}`);
     }
-    return data.tasks ?? [];
+    return { requests: data.requests ?? [], tasks: data.tasks ?? [] };
   },
 });

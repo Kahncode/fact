@@ -104,6 +104,7 @@ class AskSteps(Component):
         thread: list[Comment] = []
         if issue and slug:
             thread = await self._watch_issue(gate, issue, question)
+        await self.run.slots.release()  # a long wait: the resumed session asks for a slot again
         await workflow.wait_condition(lambda: self.run.human.gate_answered(gate.gate_id))
         return Answered(answer=await self.run.human.close_gate(gate, step_id), thread=thread)
 
@@ -114,6 +115,7 @@ class AskSteps(Component):
         thread: list[Comment] = []
         context = f"## The question\n\nA session of this run was blocked and asked on the issue:\n\n{_quote(question)}"
         while not self.run.human.gate_answered(gate.gate_id):
+            await self.run.slots.release()  # the `answer` session below asks for one again
             spec = WaitForAnswerInput(
                 run_id=self.run.input.run_id,
                 repo=repo,

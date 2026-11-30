@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 ANSWER_GATE = "answer_gate"  # update: `GateAnswer` in, nothing out; refused if the gate is not open
 STATUS = "status"  # query: `WorkflowStatus`
 STEER = "steer"  # signal: extra instructions (str) for the next agent session
+SLOT_GRANTED = "slot_granted"  # signal, no argument: `start_next` gave the run asking for a slot one of its pool's
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
 
 NOTE_MAX_CHARS = 4000
