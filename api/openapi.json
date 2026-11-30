@@ -1,6 +1,13 @@
 {
   "components": {
     "schemas": {
+      "Access": {
+        "enum": [
+          "read",
+          "write"
+        ],
+        "type": "string"
+      },
       "ActiveRuns": {
         "properties": {
           "active": {
@@ -631,6 +638,81 @@
           }
         },
         "title": "GitHubAccess",
+        "type": "object"
+      },
+      "GitHubIdentityOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "GitHubIdentityOut",
+        "type": "object"
+      },
+      "GitHubTokenIn": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "repositories": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "access",
+          "repositories"
+        ],
+        "title": "GitHubTokenIn",
+        "type": "object"
+      },
+      "GitHubTokenOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "object"
+          },
+          "repositories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Repositories",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at",
+          "repositories",
+          "permissions"
+        ],
+        "title": "GitHubTokenOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -5983,6 +6065,25 @@
         "title": "TaskTotals",
         "type": "object"
       },
+      "TemporalTokenOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "TemporalTokenOut",
+        "type": "object"
+      },
       "TokenTotals": {
         "description": "Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).\n\nUncached input is the prompt tokens neither read from nor written to the cache; cache read counts the cached\nprompt again on every turn; cache write is new input the harness cached; output is what the model wrote.",
         "properties": {
@@ -8710,6 +8811,25 @@
         "summary": "Get Workflow Insights"
       }
     },
+    "/api/v1/runner/github-identity": {
+      "get": {
+        "description": "Return the App's bot user, the author of the runner's commits.",
+        "operationId": "github_identity_api_v1_runner_github_identity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubIdentityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Github Identity"
+      }
+    },
     "/api/v1/runner/heartbeat": {
       "put": {
         "description": "Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.",
@@ -8747,6 +8867,75 @@
           }
         },
         "summary": "Runner Heartbeat"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-token": {
+      "post": {
+        "description": "Mint a token reaching only the named repositories of the run, with `read` or `write` permissions.",
+        "operationId": "github_token_api_v1_runner_runs__run_id__github_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Github Token"
+      }
+    },
+    "/api/v1/runner/temporal-token": {
+      "post": {
+        "description": "Issue a `<namespace>:worker` Temporal JWT to the runner asking.",
+        "operationId": "temporal_token_api_v1_runner_temporal_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporalTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Temporal Token"
       }
     },
     "/api/v1/runs": {
@@ -10023,6 +10212,27 @@
           }
         },
         "summary": "Set Internal Labels"
+      }
+    },
+    "/api/v1/temporal/jwks": {
+      "get": {
+        "description": "Return the public keys Temporal JWTs are signed with (none while the API has no key).",
+        "operationId": "temporal_jwks_api_v1_temporal_jwks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Temporal Jwks Api V1 Temporal Jwks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Temporal Jwks"
       }
     },
     "/api/v1/upgrade/runs": {

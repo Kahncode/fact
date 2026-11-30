@@ -1,19 +1,36 @@
 """The worker's clients: Temporal, and the HTTP client every call to the factory API goes through."""
 
+from pathlib import Path
+
 import httpx
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.local_auth import auth_headers
-from fact.core.settings import Settings
+from fact.core.settings import Settings, TemporalSettings
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.service import TLSConfig
 
 
-async def connect(settings: Settings) -> Client:
-    """Connect using the address and namespace from settings, with the Pydantic data converter."""
+def tls_config(temporal: TemporalSettings) -> TLSConfig | bool:
+    """Return the TLS the settings ask for: off, or on trusting only `ca_cert` (fact's CA) when given."""
+    if not temporal.tls:
+        return False
+    ca = Path(temporal.ca_cert).expanduser().read_bytes() if temporal.ca_cert is not None else None
+    return TLSConfig(server_root_ca_cert=ca, domain=temporal.server_name)
+
+
+async def connect(settings: Settings, api_key: str | None = None) -> Client:
+    """
+    Connect using the address, namespace and TLS from settings, with the Pydantic data converter.
+
+    `api_key`: a Temporal JWT, sent as a Bearer token on every call (a runner's, `fact.worker.temporal_jwt`).
+    """
     return await Client.connect(
         settings.temporal.address,
         namespace=settings.temporal.namespace,
         data_converter=pydantic_data_converter,
+        tls=tls_config(settings.temporal),
+        api_key=api_key,
     )
 
 

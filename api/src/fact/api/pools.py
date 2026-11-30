@@ -49,7 +49,7 @@ class Member:
     paused: bool = False  # the scheduler starts none of its tasks
 
 
-async def _config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
+async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
     """Read the project's config: from its checkout each time, from its home at most once per `HOME_TTL`."""
     if project_path(ref) is not None:
         return await project_settings(settings, ref)
@@ -75,7 +75,7 @@ async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = Fal
     When it cannot be read, the project stays on the pool it last named (on none if never read), its tasks held.
     """
     try:
-        config = await _config(settings, ref)
+        config = await project_config(settings, ref)
     except HomeError as exc:
         log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))
         return Member(ref.name, _last_pool.get(ref.name, UNKNOWN), f"cannot read its settings: {exc}", paused)

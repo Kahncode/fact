@@ -44,11 +44,12 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
 - **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
   serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
   version on its run page; its task starts again on the current version.]
-- **fact issues no Temporal JWT yet and `fact runner` has no TLS** (#111): the `temporal` service checks both on its
-  public frontend (`deploy/temporal/README.md`), so the PC's runner cannot connect through `temporal.sofact.dev`.
-  [Step 12 waits for #111; turn the TCP proxy on only to run `scripts/temporal_jwt_check.py`.]
-- **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, and it reads projects and GitHub tokens with factory credentials. [The PC's runner uses the service
-  token and the GitHub App's key from its `.env`, step 12.]
+- **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, and it reads projects
+  and asks for its Temporal JWT and GitHub tokens with the factory's credential. [The PC's runner uses the service
+  token from its `.env`, step 12; it holds no GitHub App key.]
+- **fact's authorizer allows a worker JWT only to poll and complete activities**: a runner's other Temporal calls
+  (reading a version's drainage, describing a run when a slot frees) are refused through the public frontend, so a
+  runner there serves runs but logs those refusals. [None yet: the authorizer's list grows with them.]
 - **Temporal's UI does not check who is asking**: Cloudflare Access guards only the requests that go through
   Cloudflare. Railway's edge routes by Host and SNI, so a request sent straight to it for `temporal-admin.sofact.dev`
   reaches the UI without signing in, and the UI can terminate or reset runs; `19-cloud.md`'s "Neither is public" does
@@ -65,8 +66,8 @@ Do these **before merging** (or before deploying any later commit), in order, or
 down:
 
 1. **Make the certificate and set the new variables** on `temporal` (`deploy/temporal/README.md`):
-   `TEMPORAL_TLS_FRONTEND_CERT_DATA`, `TEMPORAL_TLS_FRONTEND_KEY_DATA` and `TEMPORAL_JWKS` (what
-   `scripts/temporal_jwt_check.py jwks` prints, until #111 serves the API's JWKS). The new server refuses to start
+   `TEMPORAL_TLS_FRONTEND_CERT_DATA`, `TEMPORAL_TLS_FRONTEND_KEY_DATA` and `TEMPORAL_JWKS_URL`
+   (`http://api.railway.internal:8000/api/v1/temporal/jwks`, the API's JWKS, step 6). The new server refuses to start
    without the certificate. The old image ignores them, so the redeploy Railway makes when they change is harmless.
 2. **Drain Temporal**: on the Runs page, wait until no run is open, or stop the open ones on their run pages. The
    new server starts on an empty Temporal database (next step), so a run still open there would be lost.
@@ -97,6 +98,12 @@ From then on, take Temporal's server one minor version at a time (`deploy/tempor
   - the **service token**, `FACT_SERVICE_TOKEN`: the `service` credential the control worker and the task sync send
     to the API (`fact.api.auth`); anyone holding it can do what they do, so never put it in the UI or a log;
   - the **webhook secret**, `FACT_GITHUB_WEBHOOK_SECRET`: signs the GitHub App's deliveries.
+- Generate the **Temporal JWT key**, `FACT_TEMPORAL_JWT_KEY`, the RSA key the API signs runners' Temporal JWTs with
+  (its public half is the JWKS Temporal trusts, `GET /api/v1/temporal/jwks`): `uv run python -c "from
+  cryptography.hazmat.primitives import serialization as s; from cryptography.hazmat.primitives.asymmetric import rsa;
+  print(rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(s.Encoding.PEM,
+  s.PrivateFormat.PKCS8, s.NoEncryption()).decode())"`. Replacing it is a redeploy of `api`: runners ask for a new JWT
+  within minutes, and Temporal reads the JWKS again.
 - The GitHub App's private key (a `.pem` from the App's settings, **Private keys**) and its App ID.
 
 ## 2. The Supabase project
@@ -238,6 +245,8 @@ says how to make the certificate.
 | `FACT_GITHUB_APP_ID` | the App ID |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | the App's private key: the whole PEM (on several lines, or on one with `\n`) |
 | `FACT_GITHUB_WEBHOOK_SECRET` | the webhook secret (step 1) |
+| `FACT_TEMPORAL_JWT_KEY` | the Temporal JWT key (step 1): the whole PEM (on several lines, or on one with `\n`) |
+| `FACT_TEMPORAL__JWT_LIFETIME` | optional, default `PT10M`: how long a runner's Temporal JWT is valid |
 | `FACT_ARTIFACT_STORE__S3__ENDPOINT_URL` | `https://<ref>.supabase.co/storage/v1/s3` (step 2, Artifacts) |
 | `FACT_ARTIFACT_STORE__S3__REGION` | the project's region, such as `eu-central-1` |
 | `FACT_ARTIFACT_STORE__S3__BUCKET` | `artifacts` |
@@ -345,8 +354,8 @@ The runner runs every workspace activity (clones, checks, agent sessions) on you
 only: the API over HTTPS, and Temporal over the TCP proxy.
 
 1. On the `temporal` service, add the TCP proxy to port `7233` (step 4) and point the `temporal` CNAME at its host
-   (step 7). It serves TLS and refuses a call without a valid JWT (`deploy/temporal/README.md`, which checks it); until
-   #111 the runner has neither (Not built yet, above).
+   (step 7). It serves TLS and refuses a call without a valid JWT (`deploy/temporal/README.md`, which checks it): the
+   runner pins fact's CA and asks the API for a JWT it refreshes before it expires.
 2. Clone fact into a folder of its own (not the checkout you develop in): `git clone
    https://github.com/Kahncode/fact fact-runner`, `cd fact-runner`, `uv sync --locked`. Any commit will do: `fact
    runner` follows the API's version, fetching each version it runs into its own pin under `FACT_DATA_DIR`.
@@ -356,13 +365,16 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | --- | --- |
    | `FACT_API__URL` | `https://app.sofact.dev` |
    | `FACT_TEMPORAL__ADDRESS` | `temporal.sofact.dev:<the TCP proxy's port>` |
+   | `FACT_TEMPORAL__TLS` | `true` |
+   | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
+   | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
+   | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
    | `FACT_SERVICE_TOKEN` | the service token (stopgap until the runner joins with its pool token) |
-   | `FACT_GITHUB_APP_ID` | the App ID |
-   | `FACT_GITHUB_APP_PRIVATE_KEY_PATH` | the App's `.pem` on the PC (stopgap: the API will hand out narrowed tokens) |
    | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token, for the `docker` pool's agent sessions |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
-   It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name.
+   It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name. It
+   needs no GitHub App key: every token its commands need comes from the API, narrowed to the run's repositories.
 4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>`. It prints the API and the
    Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner; Temporal's
    UI then shows it polling `runner-<pool>`.

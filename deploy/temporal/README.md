@@ -30,7 +30,7 @@ the internal frontend (no TLS, no authorizer) for the services on Railway's priv
 | `TEMPORAL_TLS_FRONTEND_CERT_DATA` | the base64 of `temporal.pem` (below) |
 | `TEMPORAL_TLS_FRONTEND_KEY_DATA` | the base64 of `temporal.key` (below) |
 | `TEMPORAL_JWKS` | the JWKS the server trusts, one line of JSON; for the check, what `temporal_jwt_check.py jwks` prints |
-| `TEMPORAL_JWKS_URL` | instead of `TEMPORAL_JWKS`, once fact's API publishes its JWKS (#111) |
+| `TEMPORAL_JWKS_URL` | instead of `TEMPORAL_JWKS`: the API's JWKS, `http://api.railway.internal:8000/api/v1/temporal/jwks` over the private network (`FACT_TEMPORAL_JWT_KEY` on `api`) |
 
 ## The certificate
 

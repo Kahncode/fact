@@ -8,11 +8,11 @@ from pathlib import Path
 
 import httpx
 from fact.core.activity_contract import machine_queue, runner_queue
-from fact.core.github import GitHubApp, GitHubError
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
+from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.workspace_files import (
@@ -66,15 +66,13 @@ def check_run_id(run_id: str) -> None:
         raise RunnerError(msg)
 
 
-async def commit_identity(github: GitHubApp | None, settings: Settings) -> tuple[str, str]:
-    """Return the App's bot user (fact[bot]), or the settings' fallback without the App or when the lookup fails."""
+async def commit_identity(github: RunGitHub | None, settings: Settings) -> tuple[str, str]:
+    """Return the App's bot user (fact[bot]), or the settings' fallback without GitHub or when the lookup fails."""
     if github is not None:
         try:
-            bot = await github.bot_identity()  # cached by the App after the first lookup
-        except (GitHubError, httpx.HTTPError) as exc:
+            return await github.identity()  # read once, then cached
+        except httpx.HTTPError as exc:
             log.warning("bot_identity_unavailable", error=str(exc) or type(exc).__name__)
-        else:
-            return bot.name, bot.email
     return settings.commit_author_name, settings.commit_author_email
 
 
@@ -83,8 +81,10 @@ class LocalRunner:
     Implements `Runner`. `remote_url` maps `owner/repo` to a clone URL; tests point it at a local bare repo.
 
     Each repository is cloned in full into the workspace, so a workspace shares nothing with another: its own
-    `.git`, hooks and config. With a `github` App, clones commit as the App's bot user (fact[bot]); otherwise, or if
-    that lookup fails, as `commit_author_name`/`commit_author_email` from settings.
+    `.git`, hooks and config. With `github` (the runner's, from the API: `fact.worker.run_github`), clones commit as
+    the App's bot user (fact[bot]); otherwise, or if that lookup fails, as `commit_author_name`/`commit_author_email`
+    from settings. It mints no token: clones use the host's git credentials, and the push gets its write token from
+    `PushActivities`.
 
     Its handles name `task_queue`, the queue every step on the workspace is sent to: its machine's on its runner
     pool (`runner-<pool>-<machine id>`; `on_pool` makes the same runner for a pool and machine).
@@ -100,7 +100,7 @@ class LocalRunner:
         self,
         settings: Settings,
         remote_url: Callable[[str], str] = github_url,
-        github: GitHubApp | None = None,
+        github: RunGitHub | None = None,
         factory_root: Path = REPO_ROOT,
         task_queue: str = runner_queue(DEFAULT_POOL),
     ) -> None:

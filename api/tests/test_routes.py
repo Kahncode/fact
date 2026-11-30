@@ -241,6 +241,22 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
         "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",
     ],
+    ("/api/v1/runner/runs/{run_id}/github-token", "POST"): [
+        "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
+        "test_runner_github.test_refused_for_another_pools_run_an_ended_run_and_another_repository",
+        "test_runner_github.test_without_the_app_the_api_says_so",
+    ],
+    ("/api/v1/runner/github-identity", "GET"): [
+        "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
+    ],
+    ("/api/v1/runner/temporal-token", "POST"): [
+        "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",
+        "test_temporal_tokens.test_without_a_key_no_jwt_is_issued",
+    ],
+    ("/api/v1/temporal/jwks", "GET"): [
+        "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",
+        "test_temporal_tokens.test_without_a_key_no_jwt_is_issued",
+    ],
     ("/api/v1/pools", "GET"): ["test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored"],
     ("/api/v1/pools/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",

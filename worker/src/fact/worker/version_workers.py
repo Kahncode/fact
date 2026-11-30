@@ -47,6 +47,7 @@ from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.registry import ApiRegistry
 from fact.worker.reporting import StepReporter
+from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
 from fact.worker.slots import Slots
 from temporalio.client import Client
@@ -68,7 +69,7 @@ log = get_logger(__name__)
 
 
 def project_runner(
-    settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: GitHubApp | None, machine: str
+    settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: RunGitHub | None, machine: str
 ) -> Runner:
     """Return the runner of a project version on `machine`: `local` as the process's runner, `docker` with images."""
     pool = project.pool
@@ -98,13 +99,16 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     *,
     slots: Slots | None = None,
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
+    run_github: RunGitHub | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
 
     `project` is that version: its `default_sandbox` serves a workflow naming no sandbox. `slots`: the runner's on the
     version's pool, which `prepare_workspace` claims and `teardown_workspace` frees. `on_usage`: the runner's
-    `Advertiser.after_step`, which each agent step hands the windows it saw.
+    `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App the control
+    activities use (the control worker's); `run_github` the runner's GitHub through the API, which the push asks its
+    write token of.
     """
     default_sandbox = project.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
@@ -119,7 +123,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
-    push = PushActivities(runner, github, reporter)
+    push = PushActivities(runner, run_github, reporter)
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
@@ -177,9 +181,10 @@ class Machine:
 @dataclass(frozen=True)
 class VersionWorkers:
     """
-    What every version's workers share in this process: the Temporal client, the API client, the GitHub App.
+    What every version's workers share in this process: the Temporal client, the API client, GitHub.
 
-    `machine` None: the control worker; else the runner it is.
+    `machine` None: the control worker, with the GitHub App (`github`); else the runner it is, which holds no App
+    key and asks the API for its runs' tokens (`run_github`).
     """
 
     client: Client
@@ -188,6 +193,7 @@ class VersionWorkers:
     local: LocalRunner
     github: GitHubApp | None
     machine: Machine | None = None
+    run_github: RunGitHub | None = None
 
     def _workers(self, project: ProjectWorkflows) -> list[Worker]:
         if self.machine is None:
@@ -198,9 +204,16 @@ class VersionWorkers:
         if slots is None:
             log.info("pool_not_served", project=project.project, version=project.version, pool=pool)
             return []
-        runner = project_runner(self.settings, project, self.local, self.github, self.machine.id)
+        runner = project_runner(self.settings, project, self.local, self.run_github, self.machine.id)
         activities = factory_activities(
-            self.settings, self.http, runner, self.github, project, slots=slots, on_usage=self.machine.on_usage
+            self.settings,
+            self.http,
+            runner,
+            self.github,
+            project,
+            slots=slots,
+            on_usage=self.machine.on_usage,
+            run_github=self.run_github,
         )
         return activity_workers(
             self.client,

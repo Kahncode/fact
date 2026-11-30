@@ -1,0 +1,97 @@
+"""
+GitHub for runners: a token narrowed to the run's repositories, only for an active run of the caller's pool.
+
+Project `fact` of the test settings names pool `docker` and repository `Kahncode/fact` in its `.fact/project.yaml`.
+"""
+
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+
+import pytest
+from fact.api.auth import pool_tokens
+from fact.core.github import BotIdentity, GitHubAppConfigError, Installation, InstallationToken
+from fact.core.github import app as github_app
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+REPO = "Kahncode/fact"
+TOKEN = "ghs_api_minted_31"  # noqa: S105 - fake
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+class FakeApp:
+    def __init__(self) -> None:
+        self.minted: list[tuple[list[str], dict[str, str]]] = []
+
+    async def repositories_token(self, full_names: list[str], permissions: dict[str, str]) -> InstallationToken:
+        self.minted.append((list(full_names), dict(permissions)))
+        return InstallationToken(TOKEN, T0 + timedelta(hours=1), Installation(7, "Kahncode"))
+
+    async def bot_identity(self) -> BotIdentity:
+        return BotIdentity(slug="fact", name="fact[bot]", email="7+fact[bot]@users.noreply.github.com")
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch) -> FakeApp:
+    app = FakeApp()
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: app)
+    return app
+
+
+async def _runner(app: FastAPI, pool: str) -> dict[str, str]:
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, pool, "test")).token
+    return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
+
+
+async def _run(client: AsyncClient) -> str:
+    body = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "task"}
+    return (await client.post("/api/v1/runs", json=body)).json()["id"]
+
+
+def _url(run_id: str) -> str:
+    return f"/api/v1/runner/runs/{run_id}/github-token"
+
+
+async def test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token(
+    app: FastAPI, client: AsyncClient, fake: FakeApp
+) -> None:
+    run_id, own = await _run(client), await _runner(app, "docker")
+    read = await client.post(_url(run_id), json={"access": "read", "repositories": [REPO]}, headers=own)
+    write = await client.post(_url(run_id), json={"access": "write", "repositories": [REPO]}, headers=own)
+    assert read.status_code == write.status_code == HTTPStatus.OK, read.text
+    assert read.json()["token"] == TOKEN
+    assert fake.minted == [
+        ([REPO], {"contents": "read"}),
+        ([REPO], {"contents": "write", "workflows": "write"}),
+    ]
+    identity = await client.get("/api/v1/runner/github-identity", headers=own)
+    assert identity.json() == {"name": "fact[bot]", "email": "7+fact[bot]@users.noreply.github.com"}
+
+
+async def test_refused_for_another_pools_run_an_ended_run_and_another_repository(
+    app: FastAPI, client: AsyncClient, fake: FakeApp
+) -> None:
+    run_id, own, other = await _run(client), await _runner(app, "docker"), await _runner(app, "local")
+    body = {"access": "write", "repositories": [REPO]}
+    assert (await client.post(_url(run_id), json=body, headers=other)).status_code == HTTPStatus.FORBIDDEN
+    elsewhere = {"access": "read", "repositories": [REPO, "Kahncode/elsewhere"]}
+    assert (await client.post(_url(run_id), json=elsewhere, headers=own)).status_code == HTTPStatus.FORBIDDEN
+    assert (await client.post(_url("nope"), json=body, headers=own)).status_code == HTTPStatus.NOT_FOUND
+    ended = {"status": "finished", "outcome": "succeeded", "ended_at": T0.isoformat()}
+    assert (await client.patch(f"/api/v1/runs/{run_id}", json=ended)).status_code == HTTPStatus.OK
+    assert (await client.post(_url(run_id), json=body, headers=own)).status_code == HTTPStatus.CONFLICT
+    assert fake.minted == []
+
+
+async def test_without_the_app_the_api_says_so(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unconfigured(_settings: object = None) -> None:
+        msg = "GitHub App not configured"
+        raise GitHubAppConfigError(msg)
+
+    monkeypatch.setattr(github_app, "shared_app", unconfigured)
+    run_id, own = await _run(client), await _runner(app, "docker")
+    answer = await client.post(_url(run_id), json={"access": "read", "repositories": [REPO]}, headers=own)
+    assert answer.status_code == HTTPStatus.SERVICE_UNAVAILABLE
