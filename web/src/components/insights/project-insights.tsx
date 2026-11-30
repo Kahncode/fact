@@ -1,13 +1,13 @@
 import type { Schemas } from "@/api/client";
-import { RunsChart } from "@/components/insights/runs-chart";
+import { DayCharts } from "@/components/insights/day-charts";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
 import { formatUsd } from "@/lib/format";
 import { formatCost, formatShare } from "@/lib/insights";
 
 type ProjectInsights = Schemas["ProjectInsights"];
 
-// The project overview (docs/spec/11-ui-and-notifications.md, Insights): the headline numbers and runs per day by
-// outcome. Per-stage numbers are a workflow's (`WorkflowInsightsView`).
+// The project overview (docs/spec/11-ui-and-notifications.md, Insights): the headline numbers across the row, then PRs
+// merged per day and runs per day by outcome. Per-stage numbers are a workflow's (`WorkflowInsightsView`).
 
 function tiles(insights: Schemas["Insights"]): Tile[] {
   const unknown = insights.cost_unknown_steps;
@@ -47,10 +47,9 @@ export function InsightTiles({ insights }: { insights: Schemas["Insights"] }) {
 /** The project overview; per-stage numbers belong to a workflow, in its own dashboard. */
 export function ProjectInsightsView({ insights }: { insights: ProjectInsights }) {
   return (
-    // the numbers beside the chart on a wide window, neither stretched across it
-    <div className="grid items-start gap-6 xl:grid-cols-2">
+    <div className="flex flex-col gap-6">
       <InsightTiles insights={insights} />
-      <RunsChart days={insights.days} />
+      <DayCharts days={insights.days} merged={insights.merged_days} />
     </div>
   );
 }

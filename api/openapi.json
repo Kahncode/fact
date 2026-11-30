@@ -195,6 +195,31 @@
         "title": "CurrentStage",
         "type": "object"
       },
+      "DayMerges": {
+        "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "needed_person": {
+            "default": 0,
+            "title": "Needed Person",
+            "type": "integer"
+          },
+          "no_person": {
+            "default": 0,
+            "title": "No Person",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayMerges",
+        "type": "object"
+      },
       "DayRuns": {
         "description": "The runs created on one UTC day, by how they ended.",
         "properties": {
@@ -587,6 +612,13 @@
             "title": "From",
             "type": "string"
           },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerges"
+            },
+            "title": "Merged Days",
+            "type": "array"
+          },
           "needed_person_share": {
             "anyOf": [
               {
@@ -624,6 +656,7 @@
           "to",
           "runs",
           "days",
+          "merged_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -1701,6 +1734,13 @@
             "title": "From",
             "type": "string"
           },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerges"
+            },
+            "title": "Merged Days",
+            "type": "array"
+          },
           "needed_person_share": {
             "anyOf": [
               {
@@ -1742,6 +1782,7 @@
           "to",
           "runs",
           "days",
+          "merged_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -5005,6 +5046,13 @@
             "title": "Builds",
             "type": "array"
           },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRuns"
+            },
+            "title": "Days",
+            "type": "array"
+          },
           "from": {
             "format": "date-time",
             "title": "From",
@@ -5023,6 +5071,13 @@
               }
             ],
             "title": "Manifest"
+          },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerges"
+            },
+            "title": "Merged Days",
+            "type": "array"
           },
           "project": {
             "title": "Project",
@@ -5055,6 +5110,8 @@
           "project",
           "workflow_type",
           "runs",
+          "days",
+          "merged_days",
           "stages",
           "builds",
           "manifest"

@@ -29,8 +29,12 @@ def _classified(run: str, route: str) -> Step:
     return _step(run, "open_pr", 0, kind="github", outputs={"classification": {"route": route}})
 
 
-def _merged(run: str) -> RunOutputRow:
-    return RunOutputRow(run_id=run, key="change_set", kind="change_set", state="merged", data={})
+def _merged(run: str, day: int = 1, prs: int = 1) -> RunOutputRow:
+    data = {"prs": [{"repo": "example/fact", "number": n} for n in range(prs)]}
+    merged_at = DAY1 + timedelta(days=day - 1, hours=5)
+    return RunOutputRow(
+        run_id=run, key="change_set", kind="change_set", state="merged", data=data, updated_at=merged_at
+    )
 
 
 def _run(name: str, day: int, cost: str = "0", **fields: Any) -> Run:  # noqa: ANN401
@@ -44,7 +48,7 @@ async def seeded(app: FastAPI) -> None:
     """
     Six runs in the window and one before it.
 
-    r1 merged by fact (implement retried), r2 merged after review, r3 failed at checks after a touch, r4 stopped
+    r1 merged by fact (implement retried) with two PRs on day 1, r2 merged after review on day 3, touched, r3 failed at checks after a touch, r4 stopped
     (`plan` workflow), r5 still running with a finished agent step that reported no cost, r6 (`plan` workflow)
     succeeded after a question answered on the task, with no touch.
     """
@@ -53,7 +57,16 @@ async def seeded(app: FastAPI) -> None:
         runs = [
             _run("r0", 0, "9", outcome="succeeded", worker_version="b0"),
             _run("r1", 1, "1.5", outcome="succeeded", worker_version="b1", manifest=MANIFEST_OLD, fact_version="0.5.1"),
-            _run("r2", 1, "2", outcome="succeeded", worker_version="b1", fact_version="0.5.2", home_sha="h2"),
+            _run(
+                "r2",
+                1,
+                "2",
+                outcome="succeeded",
+                worker_version="b1",
+                fact_version="0.5.2",
+                home_sha="h2",
+                human_touches=1,
+            ),
             _run("r3", 2, "1", outcome="failed", worker_version="b2", human_touches=1),
             _run("r4", 2, outcome="stopped", workflow_type="plan", human_touches=1),
             _run("r5", 3, status="running", worker_version="b2", manifest=MANIFEST_NEW, cost_unknown_steps=1),
@@ -69,10 +82,10 @@ async def seeded(app: FastAPI) -> None:
                 _step("r1", "implement", 100, "1"),
                 _step("r1", "implement", 60, "0.5", attempt=2, hour=1),
                 _classified("r1", "auto_merge"),
-                _merged("r1"),
+                _merged("r1", prs=2),
                 _step("r2", "implement", 200, "2"),
                 _classified("r2", "human_review"),
-                _merged("r2"),
+                _merged("r2", day=3),
                 _step("r3", "implement", 50, "1"),
                 _step("r3", "checks", 30, kind="shell", outcome="failed_checks", hour=1),
                 _step("r5", "plan", 10, harness="claude"),
@@ -117,6 +130,33 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     # of the two merged, fact merged r1
     assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
     assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
+    assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+
+
+def _merges(body: dict[str, Any]) -> list[tuple[str, int, int]]:
+    return [(d["day"], d["no_person"], d["needed_person"]) for d in body["merged_days"]]
+
+
+async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app: FastAPI, client: AsyncClient) -> None:
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        # created before the window, merged in it after waiting for a review; another merged after the window
+        session.add_all([_run(name, 0, project_id=project, outcome="succeeded") for name in ("early", "late", "gate")])
+        await session.flush()
+        session.add_all(
+            [
+                _step("early", "wait_for_review", 60, kind="gate", status="running", outcome=None),
+                _merged("early", day=2),
+                _merged("late", day=4),
+                _step("gate", "approve_plan", 60, kind="gate"),
+                _merged("gate", day=1),
+            ]
+        )
+        await session.commit()
+
+    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+
+    assert _merges(body) == [("2026-01-01", 0, 1), ("2026-01-02", 0, 1), ("2026-01-03", 0, 0)]
 
 
 @pytest.mark.usefixtures("seeded")
@@ -134,6 +174,8 @@ async def test_workflow_insights_add_builds_and_latest_manifest(client: AsyncCli
     versions = [(b["fact_version"], b["home_sha"]) for b in body["builds"]]
     assert versions == [("0.5.2", "h2"), (None, None)]
     assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
+    assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
+    assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
 
 
 @pytest.mark.usefixtures("seeded")

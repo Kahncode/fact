@@ -1208,6 +1208,27 @@ export interface components {
             status: string;
         };
         /**
+         * DayMerges
+         * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
+         */
+        DayMerges: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Needed Person
+             * @default 0
+             */
+            needed_person: number;
+            /**
+             * No Person
+             * @default 0
+             */
+            no_person: number;
+        };
+        /**
          * DayRuns
          * @description The runs created on one UTC day, by how they ended.
          */
@@ -1374,6 +1395,8 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Runs */
@@ -1768,6 +1791,8 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Project */
@@ -2816,6 +2841,8 @@ export interface components {
         WorkflowInsights: {
             /** Builds */
             builds: components["schemas"]["BuildInsight"][];
+            /** Days */
+            days: components["schemas"]["DayRuns"][];
             /**
              * From
              * Format: date-time
@@ -2823,6 +2850,8 @@ export interface components {
             from: string;
             /** Manifest */
             manifest: components["schemas"]["ManifestStage"][] | null;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Project */
             project: string;
             /** Runs */

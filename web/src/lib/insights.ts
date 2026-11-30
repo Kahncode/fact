@@ -2,9 +2,10 @@ import type { Schemas } from "@/api/client";
 import { formatDuration, formatUsd } from "@/lib/format";
 
 // The Insights tab's model (docs/spec/11-ui-and-notifications.md, Insights): the time range and the view in the URL
-// (`?range=7d&workflow=standard`), the run buckets of the runs-per-day chart, and the numbers each stage shows.
+// (`?range=7d&workflow=standard`), the buckets of the runs-per-day and PRs-merged-per-day charts, and the numbers each stage shows.
 
 type DayRuns = Schemas["DayRuns"];
+type DayMerges = Schemas["DayMerges"];
 type StageInsight = Schemas["StageInsight"];
 
 export const RANGES = ["7d", "30d", "90d"] as const;
@@ -43,7 +44,18 @@ export function rangeStart(range: Range, now: Date): Date {
   return start;
 }
 
-/** The chart's buckets, bottom of the stack first; each colour is at its own lightness (`--chart-*`). */
+/** One stacked bucket of a per-day chart: a count field of its days, named and coloured (`--chart-*`). */
+export interface Bucket<K extends string> {
+  key: K;
+  label: string;
+  fill: string;
+  swatch: string;
+}
+
+/** A per-day chart's day: its UTC date and a count per bucket. */
+export type Day<K extends string> = { day: string } & Record<K, number>;
+
+/** How runs ended, bottom of the stack first; each colour is at its own lightness. */
 export const BUCKETS = [
   {
     key: "merged_by_fact",
@@ -59,15 +71,26 @@ export const BUCKETS = [
   },
   { key: "other", label: "Other", fill: "fill-chart-other", swatch: "bg-chart-other" },
   { key: "failed", label: "Failed", fill: "fill-chart-failed", swatch: "bg-chart-failed" },
-] as const satisfies readonly {
-  key: keyof Omit<DayRuns, "day">;
-  label: string;
-  fill: string;
-  swatch: string;
-}[];
+] as const satisfies readonly Bucket<keyof Omit<DayRuns, "day">>[];
 
-export function dayTotal(day: DayRuns): number {
-  return BUCKETS.reduce((sum, bucket) => sum + day[bucket.key], 0);
+/** Merged PRs by whether a person acted on their run first, in the colours of the runs' merged buckets. */
+export const MERGE_BUCKETS = [
+  {
+    key: "no_person",
+    label: "No person",
+    fill: "fill-chart-merged-by-fact",
+    swatch: "bg-chart-merged-by-fact",
+  },
+  {
+    key: "needed_person",
+    label: "Needed a person",
+    fill: "fill-chart-merged-after-review",
+    swatch: "bg-chart-merged-after-review",
+  },
+] as const satisfies readonly Bucket<keyof Omit<DayMerges, "day">>[];
+
+export function dayTotal<K extends string>(day: Day<K>, buckets: readonly Bucket<K>[]): number {
+  return buckets.reduce((sum, bucket) => sum + day[bucket.key], 0);
 }
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
