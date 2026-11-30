@@ -1,0 +1,8 @@
+# The `temporal-ui` service (`docs/deploy.md`): Temporal's web UI on port 8080, `temporal-admin.sofact.dev` behind
+# Cloudflare Access.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "docker/temporal-ui.Dockerfile"
+
+[deploy]
+restartPolicyType = "ALWAYS"

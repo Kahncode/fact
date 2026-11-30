@@ -1,0 +1,34 @@
+# The hosted factory's overlay (FACT_ENV=production): the control plane on Railway, the factory DB on Supabase
+# (`docs/spec/19-cloud.md`, setup in `docs/deploy.md`). It is read on top of fact.yaml; secrets never go here, they are
+# Railway service variables (FACT_DATABASE_URL, FACT_SERVICE_TOKEN, FACT_SESSION_SECRET, the GitHub App's key, ...).
+data_dir: /data # the images' data folder; on `api` a Railway volume (artifacts, step logs), elsewhere ephemeral
+temporal:
+  address: temporal.railway.internal:7233 # Railway's private network
+  namespace: default
+  ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access
+  retention_days: 14
+api:
+  host: "::" # Railway's private network is IPv6; "::" takes IPv4 too
+  port: 8000
+  url: http://api.railway.internal:8000 # how the control worker and the task sync reach the API
+# Webhooks keep the mirror current and wake runs; the polls slow to a fallback (`docs/deploy.md`, GitHub webhooks)
+github_webhooks: true
+# The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
+task_sync:
+  max_seconds: 3300
+# Runner pools, served by `fact runner` on the PC (M5). The names match fact.yaml's, so a project's `runner_pool`
+# means the same locally and hosted.
+pools:
+  - name: local # a plain clone on the runner's machine
+    kind: local
+    max_concurrent_runs: 2
+  - name: docker # one hardened container per run on the runner's machine (Docker Desktop)
+    kind: docker
+    max_concurrent_runs: 3
+    memory: 8g
+    cpus: 4
+    pids: 4096
+worker:
+  keep_awake: false # no Windows machine in the cloud
+# The project registry is in the database: nothing is imported from fact.yaml's deprecated list
+projects: []

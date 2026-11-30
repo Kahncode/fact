@@ -19,6 +19,7 @@ from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import AppEnv, Settings
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 
 PUBLIC_PATHS = {"/health"}
 MANY = 50  # fewer: the enumeration missed routes
@@ -136,9 +137,18 @@ async def test_an_expired_sign_in_code_is_refused(app: FastAPI, anonymous: Async
 
 async def test_outside_dev_the_local_token_and_sign_in_do_not_exist(settings: Settings) -> None:
     ensure_local_token(settings)
-    prod = create_app(settings.model_copy(update={"env": AppEnv.PROD}))
+    prod = create_app(settings.model_copy(update={"env": AppEnv.PRODUCTION}))
     async with prod.router.lifespan_context(prod):
         transport = ASGITransport(app=prod, raise_app_exceptions=False)
         async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(settings)) as c:
             assert (await c.get("/api/v1/projects")).status_code == HTTPStatus.UNAUTHORIZED
             assert (await c.post("/api/v1/auth/local/codes")).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_outside_dev_the_service_token_is_a_service_credential(settings: Settings) -> None:
+    hosted = settings.model_copy(update={"env": AppEnv.PRODUCTION, "service_token": SecretStr("s" * 40)})
+    prod = create_app(hosted)
+    async with prod.router.lifespan_context(prod):
+        transport = ASGITransport(app=prod, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(hosted)) as c:
+            assert (await c.get("/api/v1/projects")).status_code == HTTPStatus.OK

@@ -116,8 +116,13 @@ async def _git(args: list[str], cwd: Path) -> str:
     return "\n".join(lines).strip()
 
 
+FACTORY_SHA_VAR = "FACT_FACTORY_SHA"  # the SHA an image was built from, which has no `.git` (`docs/deploy.md`)
+
+
 async def factory_sha(root: Path = REPO_ROOT) -> str:
-    """Return the factory checkout's HEAD SHA, or `unknown` when it is not a git checkout."""
+    """Return `FACT_FACTORY_SHA` when set, else the factory checkout's HEAD SHA, or `unknown` when it is neither."""
+    if _SHA.match(pinned := os.environ.get(FACTORY_SHA_VAR, "").strip()):
+        return pinned
     code, lines = await run_git(["rev-parse", "--verify", "HEAD"], root)
     sha = lines[0].strip() if code == 0 and lines else ""
     if not _SHA.match(sha):

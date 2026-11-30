@@ -107,3 +107,19 @@ jobs:
             web/playwright-report/
             web/test-results/
           retention-days: 7
+
+  images:
+    # The Railway images (docs/deploy.md) build, and the api image migrates and serves /health and the UI on SQLite
+    runs-on: ubuntu-latest
+    steps:
+      # the UI's brand images are in git LFS (.gitattributes): check their files out, not their pointers
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - run: docker build --file docker/api.Dockerfile --tag fact-api:ci .
+      - run: docker build --file docker/control-worker.Dockerfile --build-arg FACT_FACTORY_SHA=${{ github.sha }} --tag fact-control-worker:ci .
+      - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
+        timeout-minutes: 5

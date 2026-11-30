@@ -1,0 +1,10 @@
+# The `sync` cron service (`docs/deploy.md`): one task sync pass every hour, from the `api` image. A pass stops itself
+# after 55 minutes (`task_sync.max_seconds` in fact.production.yaml), so two never overlap.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "docker/api.Dockerfile"
+
+[deploy]
+startCommand = "python -m fact.api.sync"
+cronSchedule = "0 * * * *"
+restartPolicyType = "NEVER"

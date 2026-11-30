@@ -101,7 +101,7 @@ def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession]
     Return the API's providers.
 
     In `local`, `test` and `dev`, the local one, whose token also signs the session cookies; elsewhere
-    `session_secret` signs them. With `supabase.url`, a Supabase JWT can be exchanged for one. Pool tokens are
+    `session_secret` signs them. `service_token`, when set, is a `service` credential in every environment. With `supabase.url`, a Supabase JWT can be exchanged for one. Pool tokens are
     looked up in `sessions`' database.
     """
     auth = Authenticator(supabase=supabase_verifier(settings.supabase), pool_sessions=sessions)
@@ -111,6 +111,8 @@ def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession]
         auth.sessions = SessionSigner(token)
     elif settings.session_secret is not None:
         auth.sessions = SessionSigner(settings.session_secret.get_secret_value())
+    if settings.service_token is not None:  # hosted internal callers: the control worker, the task sync
+        auth.add_token(settings.service_token.get_secret_value(), AuthClass.SERVICE)
     if auth.supabase is not None and auth.sessions is None:
         msg = "supabase.url is set but FACT_SESSION_SECRET is not: it signs the session cookie"
         raise AuthConfigError(msg)

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.settings import (
+    REPO_ROOT,
     AppEnv,
     ProjectRef,
     Settings,
@@ -35,6 +36,24 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 )
 def test_api_url_maps_wildcard_hosts_to_loopback(host: str, url: str) -> None:
     assert Settings(api={"host": host, "port": 9000}).api_url == url
+
+
+def test_api_url_is_the_configured_url_when_set() -> None:
+    assert Settings(api={"host": "::", "url": "https://app.example/"}).api_url == "https://app.example"
+
+
+def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FACT_CONFIG", str(REPO_ROOT / "fact.yaml"))
+    monkeypatch.setenv("FACT_ENV", "production")
+    s = Settings()
+    assert s.env is AppEnv.PRODUCTION
+    assert not s.is_dev_environment()
+    assert s.data_dir == Path("/data")
+    assert s.api_url == "http://api.railway.internal:8000"
+    assert s.temporal.address == "temporal.railway.internal:7233"
+    assert s.github_webhooks
+    assert {p.name: p.kind for p in s.pools} == {"local": "local", "docker": "docker"}
+    assert s.projects == []  # fact.yaml's deprecated list is not imported hosted
 
 
 def test_yaml_loading(tmp_path: Path) -> None:

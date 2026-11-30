@@ -241,7 +241,7 @@ async def test_token_never_logged_or_in_repr(
     root, httpx_log = logging.getLogger(), logging.getLogger("httpx")
     handlers, level, httpx_level = root.handlers[:], root.level, httpx_log.level
     try:
-        configure_logging("prod", "DEBUG")
+        configure_logging("production", "DEBUG")
         httpx_log.setLevel(logging.DEBUG)
         token = await gh.installation_token("Kahncode/fact")
         await gh.bot_identity()
@@ -271,6 +271,21 @@ def test_from_settings(tmp_path: Path, rsa_key: tuple[str, rsa.RSAPublicKey]) ->
 
     assert gh.app_id == str(APP_ID)
     assert gh.api_url == "https://ghe.test"
+    assert jwt.decode(gh.app_jwt(), rsa_key[1], algorithms=["RS256"])["iss"] == str(APP_ID)
+
+
+def test_from_settings_reads_the_key_from_a_variable_escaped_on_one_line(
+    tmp_path: Path, rsa_key: tuple[str, rsa.RSAPublicKey]
+) -> None:
+    one_line = rsa_key[0].strip().replace("\n", "\\n")  # as pasted into a Railway variable
+    settings = Settings(
+        github_app_id=str(APP_ID),
+        github_app_private_key=one_line,
+        github_app_private_key_path=tmp_path / "missing.pem",  # the variable wins
+    )
+
+    gh = GitHubApp.from_settings(settings)
+
     assert jwt.decode(gh.app_jwt(), rsa_key[1], algorithms=["RS256"])["iss"] == str(APP_ID)
 
 
