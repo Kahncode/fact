@@ -51,9 +51,11 @@ export function useOpened(
     answer.reset();
     onSelect(item.id);
   };
+  const gateId = opened ? gateOf(opened) : undefined;
+  // an open gate: what Approve and Reject answer
+  const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null);
   const decide = (decision: Decision) => {
-    const gateId = opened ? gateOf(opened) : undefined;
-    if (!opened?.run_id || !gateId || opened.resolved_at !== null) {
+    if (!opened?.run_id || !gateId || !decidable) {
       return;
     }
     const closePane = () => {
@@ -69,6 +71,7 @@ export function useOpened(
     setNote,
     open,
     decide,
+    decidable,
     answering: answer.isPending,
     error,
   };

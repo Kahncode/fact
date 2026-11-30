@@ -19,6 +19,7 @@ import { ErrorState, Loading } from "@/components/states";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/use-now";
+import { useRemember } from "@/lib/recent";
 
 type Run = Schemas["RunDetail"];
 
@@ -103,6 +104,17 @@ function RunBody({
 }) {
   const now = useNow();
   const live = useQuery(liveStatusQuery(run.id, run.status !== "finished"));
+  useRemember(
+    project
+      ? {
+          kind: "run",
+          project,
+          id: run.id,
+          taskKey: run.task_key,
+          taskTitle: run.task_title ?? undefined,
+        }
+      : undefined,
+  );
   const selected = run.steps.find((candidate) => candidate.id === step);
   // the last step opened stays in the panel while it closes
   const [lastStep, setLastStep] = useState(step);

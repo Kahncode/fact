@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { searchQuery } from "@/api/queries";
+import { projectsQuery, searchQuery } from "@/api/queries";
 import { useStartAnyRun } from "@/api/task-queries";
 import { commandItems, type Command, type CommandItem } from "@/lib/commands";
+import { usePageActionList } from "@/lib/page-actions";
+import { useRecent } from "@/lib/recent";
 import { EVERYWHERE, useShortcuts } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +46,10 @@ function useRunCommand(onError: (message: string) => void) {
       void navigate(command.target);
       return;
     }
+    if (command.kind === "do") {
+      command.run();
+      return;
+    }
     start.mutate(command, {
       onSuccess: (started) =>
         void navigate({
@@ -57,18 +63,34 @@ function useRunCommand(onError: (message: string) => void) {
   };
 }
 
-/** The box's state: its text, whether its list is open, the highlighted item, and the keys that move and choose. */
-function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
+/** What the box lists for `text`: the search's results for that text alone, the recent items, the page's actions. */
+function useItems(text: string, open: boolean) {
   const { project } = useParams({ strict: false });
-  const [text, setText] = useState("");
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [error, setError] = useState<string>();
   const settled = useSettled(text);
   const found = useQuery(searchQuery(settled));
   // Only the results for the text as it is now: Enter must never choose from an earlier text's results.
   const current = settled === text && text.trim() !== "";
-  const items = commandItems(text, project, current ? found.data : undefined);
+  const recent = useRecent();
+  const actions = usePageActionList();
+  // Outside a project, every project's pages are listed once there is text.
+  const projects = useQuery({ ...projectsQuery, enabled: open && !project && text.trim() !== "" });
+  const items = commandItems(text, {
+    project,
+    projects: (projects.data ?? []).map((known) => known.name),
+    recent,
+    actions,
+    found: current ? found.data : undefined,
+  });
+  return { items, settled, found };
+}
+
+/** The box's state: its text, whether its list is open, the highlighted item, and the keys that move and choose. */
+function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [error, setError] = useState<string>();
+  const { items, settled, found } = useItems(text, open);
   const at = Math.min(active, items.length - 1);
   const runCommand = useRunCommand(setError);
 
@@ -119,8 +141,9 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
 }
 
 /**
- * The header's search and command box (docs/spec/11-ui-and-notifications.md, Pages and URLs): finds projects, tasks
- * and runs, and lists actions. Arrow keys move through the list, Enter runs the highlighted item, Escape leaves.
+ * The header's search and command box (docs/spec/11-ui-and-notifications.md, Keyboard and search): finds projects,
+ * tasks, runs and pages, lists the recent tasks and runs before any text, and the open page's actions. Arrow keys move
+ * through the list, Enter runs the highlighted item, Escape leaves.
  */
 export function CommandBox() {
   const input = useRef<HTMLInputElement>(null);
@@ -231,11 +254,25 @@ function CommandList({
           {index > 0 && items[index - 1]?.group === item.group && (
             <span className="w-16 shrink-0" />
           )}
-          <span className={cn("min-w-0 truncate", item.group !== "Actions" && "font-mono")}>
+          <span
+            className={cn(
+              "min-w-0 shrink-0 truncate",
+              (item.group === "Tasks" || item.group === "Runs" || item.group === "Recent") &&
+                "max-w-[45%] font-mono",
+              item.done && "text-muted-foreground",
+            )}
+          >
             {item.label}
           </span>
           {item.detail && (
-            <span className="min-w-0 truncate text-xs text-muted-foreground">{item.detail}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {item.detail}
+            </span>
+          )}
+          {(item.project ?? item.meta) && (
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+              {[item.project, item.meta].filter(Boolean).join(" · ")}
+            </span>
           )}
         </li>
       ))}

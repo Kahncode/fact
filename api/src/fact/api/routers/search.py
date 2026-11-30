@@ -1,23 +1,37 @@
 """
 The header's search box over HTTP: `GET /search?q=` finds projects, tasks and runs (`11-ui-and-notifications.md`).
 
-One database read, fast enough for each key press: projects by name, tasks from the task mirror by key or title (its
-open full rows, so a task the sync has not read yet is not found), runs by id, task key or task title. Each match is
-case-insensitive and anywhere in the field. Transcripts are not searched.
+Keyboard and search there says what it is for.
+
+One database read per kind, plain SQL that SQLite and Postgres both run, fast enough for each key press; never a live
+tracker read, and no transcript, body or comment is searched.
+
+- Projects by name, anywhere in it.
+- Tasks, from the task mirror's full rows (a task the sync has not read yet is not found), open and closed: by key
+  (anywhere in it), by issue number (`123` or `#123`: the key ends with `#123`, in any project), or by every word of the
+  text in the title, in any order. Ranked: the exact key or number first, then a title starting with the text, then the
+  other matches; within each, open before closed, then the most recently updated.
+- Runs by id prefix, or by their task: its key (anywhere in it; a number matches the issue number only) or every word
+  in its mirrored title; newest first.
+
+Each match is case-insensitive.
 """
 
+import re
 from datetime import datetime
 from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.deps import get_session
-from fact.api.run_rows import ORDER
+from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
+from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Project, Run
-from fact.core.tasks.github_fields import READY_LABEL
+from fact.core.tasks import is_issue
+from fact.core.tasks.views import TaskState, open_state
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
@@ -26,6 +40,8 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 SEARCH_DEFAULT = 5
 SEARCH_MAX = 20
+
+_NUMBER = re.compile(r"#?(\d+)")
 
 
 class SearchProject(BaseModel):
@@ -36,6 +52,9 @@ class SearchTask(BaseModel):
     key: str
     title: str
     project: str
+    # the task's state as the Tasks page decides it from the mirror (a not-ready ancestor blocks it) (`closed` for a closed task)
+    state: TaskState
+    updated_at: datetime | None  # the tracker's, as last mirrored
     # marked ready, waiting on nothing and no run going: what Run now needs, as the mirror has it
     can_start: bool
 
@@ -56,8 +75,28 @@ class SearchResults(BaseModel):
     runs: list[SearchRun]
 
 
+def _lower(column: ColumnElement[str]) -> ColumnElement[str]:
+    return func.lower(column)
+
+
 def _has(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
-    return func.lower(column).contains(text.lower(), autoescape=True)
+    return _lower(column).contains(text.lower(), autoescape=True)
+
+
+def _number(text: str) -> str | None:
+    """Read the issue number `text` names (`123`, `#123`), else None."""
+    match = _NUMBER.fullmatch(text)
+    return match.group(1) if match else None
+
+
+def _is_number(key: ColumnElement[str], number: str | None) -> ColumnElement[bool]:
+    """Match the task key of issue `number` (`gh:owner/repo#123`), in any repository."""
+    return key.endswith(f"#{number}", autoescape=True) if number else false()
+
+
+def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
+    """Match every word of `text` somewhere in the column, in any order."""
+    return and_(*(_has(column, word) for word in text.split()))
 
 
 async def _projects(session: AsyncSession, text: str, limit: int) -> list[SearchProject]:
@@ -65,46 +104,82 @@ async def _projects(session: AsyncSession, text: str, limit: int) -> list[Search
     return [SearchProject(name=name) for name in (await session.scalars(query)).all()]
 
 
+async def _with_ancestors(session: AsyncSession, found: list[MirroredTask]) -> Rows:
+    """Load the found rows and every ancestor row the mirror has, by lower-cased key: what `not_ready_ancestor` reads."""
+    rows: Rows = {t.key.lower(): t for t in found}
+    wanted = {t.parent.lower() for t in found if t.parent}
+    for _ in range(MAX_ANCESTORS):
+        wanted -= rows.keys()
+        if not wanted:
+            break
+        parents = (await session.scalars(select(MirroredTask).where(func.lower(MirroredTask.key).in_(wanted)))).all()
+        rows |= {p.key.lower(): p for p in parents}
+        wanted = {p.parent.lower() for p in parents if p.parent}
+    return rows
+
+
+def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
+    gated = not_ready_ancestor(row, rows) if is_issue(row.key) else None
+    state = open_state(
+        closed=row.state == "closed",
+        needs_human=has_label(row, NEEDS_HUMAN),
+        running=row.key.lower() in running,
+        ready=is_ready(row),
+        blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
+    )
+    return SearchTask(
+        key=row.key,
+        title=row.title,
+        project=row.project or "",
+        state=state,
+        updated_at=row.updated_at,
+        can_start=state == TaskState.ready,
+    )
+
+
 async def _tasks(session: AsyncSession, text: str, limit: int) -> list[SearchTask]:
-    exact = func.lower(MirroredTask.key) == text.lower()
+    number = _number(text)
+    exact = or_(_lower(MirroredTask.key) == text.lower(), _is_number(MirroredTask.key, number))
+    rank = case((exact, 0), (_lower(MirroredTask.title).startswith(text.lower(), autoescape=True), 1), else_=2)
     query = (
         select(MirroredTask)
         .where(
             MirroredTask.minimal.is_(False),
             MirroredTask.project.is_not(None),
-            or_(MirroredTask.state.is_(None), MirroredTask.state != "closed"),
-            or_(_has(MirroredTask.key, text), _has(MirroredTask.title, text)),
+            or_(exact, _has(MirroredTask.key, text), _has_words(MirroredTask.title, text)),
         )
-        .order_by(exact.desc(), MirroredTask.key)
+        .order_by(
+            rank,
+            case((MirroredTask.state == "closed", 1), else_=0),
+            MirroredTask.updated_at.desc().nulls_last(),
+            MirroredTask.key,
+        )
         .limit(limit)
     )
-    found = (await session.scalars(query)).all()
+    found = list((await session.scalars(query)).all())
     active = select(func.lower(Run.task_key)).where(
         Run.status.in_(ACTIVE_STATUSES), func.lower(Run.task_key).in_([t.key.lower() for t in found])
     )
     running = set((await session.scalars(active)).all())
-    return [
-        SearchTask(
-            key=t.key,
-            title=t.title,
-            project=t.project or "",
-            can_start=(
-                READY_LABEL.lower() in (label.lower() for label in t.labels)
-                and not t.waiting_on
-                and t.key.lower() not in running
-            ),
-        )
-        for t in found
-    ]
+    rows = await _with_ancestors(session, found)
+    return [_task_view(t, rows, running) for t in found]
 
 
 async def _runs(session: AsyncSession, text: str, limit: int) -> list[SearchRun]:
+    number = _number(text)
+    by_key = _is_number(Run.task_key, number) if number else _has(Run.task_key, text)
     query = (
         select(Run, Project.name, MirroredTask.title)
         .join(Project, Project.id == Run.project_id)
         .outerjoin(MirroredTask, MirroredTask.id == Run.task_id)
-        .where(or_(_has(Run.id, text), _has(Run.task_key, text), _has(MirroredTask.title, text)))
-        .order_by(*ORDER)
+        .where(
+            or_(
+                _lower(Run.id).startswith(text.lower(), autoescape=True),
+                by_key,
+                _has_words(MirroredTask.title, text),
+            )
+        )
+        .order_by(Run.created_at.desc(), Run.id)
         .limit(limit)
     )
     return [
@@ -124,10 +199,16 @@ async def _runs(session: AsyncSession, text: str, limit: int) -> list[SearchRun]
 @router.get("/search")
 async def search(
     session: Session,
-    q: Annotated[str, Query(max_length=200, description="Case-insensitive, anywhere in the field")] = "",
+    q: Annotated[
+        str, Query(max_length=200, description="Case-insensitive: a key, an issue number (`123`, `#123`), title words")
+    ] = "",
     limit: Annotated[int, Query(ge=1, le=SEARCH_MAX, description="At most this many of each kind")] = SEARCH_DEFAULT,
 ) -> SearchResults:
-    """Find projects by name, open tasks by key or title, and runs by id, task key or task title; nothing for no text."""
+    """
+    Find projects, tasks and runs; nothing for no text.
+
+    Projects by name, tasks (open and closed, ranked) by key, issue number or title words, runs by id prefix or task.
+    """
     text = q.strip()
     if not text:
         return SearchResults(projects=[], tasks=[], runs=[])

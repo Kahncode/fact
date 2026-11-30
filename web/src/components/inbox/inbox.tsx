@@ -7,6 +7,7 @@ import {
   projectsQuery,
   type NotificationQuery,
 } from "@/api/queries";
+import type { Decision } from "@/components/inbox/actions";
 import { InboxRowView } from "@/components/inbox/inbox-row";
 import { ItemPane } from "@/components/inbox/item-pane";
 import {
@@ -21,6 +22,7 @@ import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Segmented } from "@/components/ui/segmented";
+import { usePageActions } from "@/lib/page-actions";
 
 // The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item. One view
 // filtered by scope, a project's or every one: what needs you (every open item but the held tasks), the held tasks,
@@ -108,6 +110,7 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
     item.open(each);
   };
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
+  useInboxPageActions(item);
   useOpenFirst(order, selected, onSelect);
   const projects = useQuery(projectsQuery);
   const projectName =
@@ -153,6 +156,31 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The header's command box answers the opened item's gate as its buttons and keys do. */
+function useInboxPageActions(item: ReturnType<typeof useOpened>) {
+  const decide = (answer: Decision) => () => {
+    item.decide(answer);
+  };
+  usePageActions(
+    item.decidable && !item.answering
+      ? [
+          {
+            id: "inbox:approve",
+            label: "Approve",
+            detail: item.opened?.title,
+            run: decide("approve"),
+          },
+          {
+            id: "inbox:reject",
+            label: "Reject",
+            detail: item.opened?.title,
+            run: decide("reject"),
+          },
+        ]
+      : [],
   );
 }
 
