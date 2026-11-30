@@ -46,8 +46,7 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
   version on its run page; its task starts again on the current version.]
 - **Temporal has no TLS or JWT authorizer yet** (the M5 spike in `19-cloud.md`). [The `temporal` TCP proxy is open to
   whoever knows its address: turn it on only while a runner needs it, step 12.]
-- **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, although the Settings
-  page prints them, and it reads projects and GitHub tokens with factory credentials. [The PC's runner uses the service
+- **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, and it reads projects and GitHub tokens with factory credentials. [The PC's runner uses the service
   token and the GitHub App's key from its `.env`, step 12.]
 - **Temporal's UI does not check who is asking**: Cloudflare Access guards only the requests that go through
   Cloudflare. Railway's edge routes by Host and SNI, so a request sent straight to it for `temporal-admin.sofact.dev`
@@ -298,10 +297,16 @@ tab, **Sync labels** creates fact's labels on its task repository.
 
 ## 10. The first pool token
 
-On the factory's **Settings** page (`https://app.sofact.dev/settings`), **Runners**: create a token for the pool the
-project runs on, named after the machine (`pc`). It is shown once, with a `fact runner` command: keep it in your
-password manager. Revoke it there if it leaks. Today's `fact runner` cannot use it yet (Not built yet, above): step 12
-joins with the service token meanwhile, and the token is what the runner will join with once it can.
+Skip this step for now: nothing uses a pool token yet (Not built yet, above), and step 12 joins with the service token.
+Once runners join with one, create it through the API (there is no page for it): its route is a `user` route, so the
+service token is accepted. For the pool the project runs on, named after the machine (`pc`):
+
+```
+uv run python -c "import httpx, os; print(httpx.post('https://app.sofact.dev/api/v1/pools/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
+```
+
+The answer's `token` is shown only this once: keep it in your password manager. `GET /api/v1/pools` lists each pool's
+tokens; if one leaks, `DELETE /api/v1/pools/<pool>/tokens/<id>` revokes it.
 
 ## 11. Check the control plane
 

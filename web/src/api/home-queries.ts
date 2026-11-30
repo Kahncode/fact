@@ -4,8 +4,8 @@ import { api } from "@/api/client";
 import { rangeStart } from "@/lib/insights";
 
 // Home's reads (docs/spec/11-ui-and-notifications.md, Home) beside the ones it shares with other pages. The keys start
-// with the kind of row they show, so the stream's hints refetch them (`@/lib/live-updates`): the scheduler's preview
-// under `tasks`, as a run starting or ending changes what is up next.
+// with the kind of row they show, so the stream's hints refetch them (`@/lib/live-updates`): the finished tasks
+// under `tasks`, as a run ending changes them.
 
 const ACTIVE_LIMIT = 20;
 
@@ -40,16 +40,21 @@ export function activeRunsQuery(project: string | undefined) {
 }
 
 /**
- * What the scheduler serves next (every project's): the runs asking for a slot, oldest first, which it serves before
- * any new task, then the ready tasks in the order it would start them, and why each waits.
+ * The project's tasks its tracker closed since `since` (completed or not planned), each with its totals over its runs;
+ * newest first. `since` is a day's start, so the key holds through the day.
  */
-export const upNextQuery = queryOptions({
-  queryKey: ["tasks", "up-next"],
-  queryFn: async () => {
-    const { data, response } = await api.GET("/api/v1/scheduler/preview");
-    if (!response.ok || !data) {
-      throw new Error(`could not load what is up next: ${String(response.status)}`);
-    }
-    return { requests: data.requests ?? [], tasks: data.tasks ?? [] };
-  },
-});
+export function finishedTasksQuery(project: string, since: Date) {
+  const closedSince = since.toISOString();
+  return queryOptions({
+    queryKey: ["tasks", project, "finished", closedSince],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/tasks", {
+        params: { path: { project }, query: { scope: "closed", closed_since: closedSince } },
+      });
+      if (error) {
+        throw new Error(`could not load the finished tasks of ${project}`, { cause: error });
+      }
+      return data;
+    },
+  });
+}

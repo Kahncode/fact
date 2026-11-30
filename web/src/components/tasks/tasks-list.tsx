@@ -5,17 +5,19 @@ import { tasksQuery, type Task } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { taskColumns, type Joined } from "@/components/tasks/task-columns";
+import { indexTasks, taskColumns, type Joined } from "@/components/tasks/task-columns";
+import type { TaskIndex } from "@/components/tasks/task-status";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
-import { HOLD_LABELS, HOLD_ORDER, taskHold } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
+import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 
 // The Tasks tab's Queue view (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the whole queue, what
 // comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
 // task mirror), each placed in the queue by the API from the scheduler's own preview: running now, next up in start
-// order, held (grouped by what holds the task itself), and the planned tasks not marked ready, folded. A whole row
-// opens fact's page of the task.
+// order, held (one table, a heading row per what holds the task itself), and the planned tasks not marked ready,
+// folded. A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact) is
+// said once, in a banner, not on each row.
 
 function Group({
   title,
@@ -48,21 +50,25 @@ function Table({
   label,
   project,
   tasks,
+  index,
   position = false,
-  why = false,
   joined,
+  grouped = false,
 }: {
   label: string;
   project: string;
   tasks: readonly Task[];
+  index: TaskIndex;
   position?: boolean;
-  why?: boolean;
   joined?: Joined | undefined;
+  /** Held tasks: a heading row per what holds them. */
+  grouped?: boolean;
 }) {
   return (
     <DataTable
       label={label}
-      columns={taskColumns(project, { position, why, joined })}
+      columns={taskColumns(project, { position, joined, index })}
+      {...(grouped && { group: heldGroup, groups: HELD_GROUPS })}
       rows={tasks}
       rowKey={(task) => task.key}
       rowProps={(task) => {
@@ -79,27 +85,31 @@ function Table({
   );
 }
 
-function Held({ project, tasks }: { project: string; tasks: readonly Task[] }) {
-  const groups = [...HOLD_ORDER, null].flatMap((hold) => {
-    const held = tasks.filter((task) => taskHold(task) === hold);
-    return held.length > 0 ? [{ hold, held }] : [];
-  });
+function Held({
+  project,
+  tasks,
+  index,
+}: {
+  project: string;
+  tasks: readonly Task[];
+  index: TaskIndex;
+}) {
   return (
     <Group title="Held" icon="held" count={tasks.length}>
-      {groups.map(({ hold, held }) => {
-        const title = hold ? HOLD_LABELS[hold] : "Not offered by the scheduler";
-        return (
-          <div key={hold ?? "none"} className="flex flex-col gap-1">
-            <h3 className="font-sans text-sm font-medium text-muted-foreground">{title}</h3>
-            <Table label={`Held: ${title}`} project={project} tasks={held} why />
-          </div>
-        );
-      })}
+      <Table label="Held" project={project} tasks={tasks} index={index} grouped />
     </Group>
   );
 }
 
-function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] }) {
+function NotReady({
+  project,
+  tasks,
+  index,
+}: {
+  project: string;
+  tasks: readonly Task[];
+  index: TaskIndex;
+}) {
   return (
     <details className="group flex flex-col gap-2">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-heading text-lg font-semibold">
@@ -109,7 +119,7 @@ function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] 
         <span className="text-sm font-normal text-sage-ink group-open:hidden">Show</span>
       </summary>
       <div className="mt-2">
-        <Table label="Planned" project={project} tasks={tasks} />
+        <Table label="Planned" project={project} tasks={tasks} index={index} />
       </div>
     </details>
   );
@@ -118,28 +128,28 @@ function NotReady({ project, tasks }: { project: string; tasks: readonly Task[] 
 const OPTIMISTIC_NOTE =
   "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
-/** Why nothing in Next up starts now, when something project-wide holds it: its project paused, or no runner free. */
-function whyNothingStarts(all: readonly Task[]): string | undefined {
-  if (all.some((task) => task.hold === "paused")) {
-    return "The project is paused: nothing starts until it resumes.";
-  }
-  const runners = all.find((task) => task.queue === "next" && task.hold === "runners");
-  if (runners) {
-    return `Nothing starts until a runner has a free slot${runners.hold_detail ? `: ${runners.hold_detail}` : "."}`;
-  }
-  return undefined;
+/** Says once what holds every task of the project: a fact version that cannot run it (a paused one has its own). */
+function IncompatibleBanner({ tasks }: { tasks: readonly Task[] }) {
+  if (!tasks.some((task) => task.hold === "incompatible")) return null;
+  return (
+    <p role="status" className="rounded-md border bg-status-failed/10 px-3 py-2 text-sm">
+      This version of fact cannot run the project: the fact range its{" "}
+      <code>.fact/project.yaml</code> declares leaves it out. Its tasks wait until a fact version in
+      that range runs it.
+    </p>
+  );
 }
 
 function NextUp({
   project,
   next,
   joined,
-  note,
+  index,
 }: {
   project: string;
   next: readonly Task[];
   joined: Joined;
-  note: string | undefined;
+  index: TaskIndex;
 }) {
   const later = [...joined.values()].map((entry) => entry.task);
   const extra = later.length > 0 && (
@@ -154,12 +164,12 @@ function NextUp({
   );
   return (
     <Group title="Next up" icon="queue" count={next.length} extra={extra}>
-      {note && <p className="text-sm text-muted-foreground">{note}</p>}
       {next.length + later.length > 0 ? (
         <Table
           label="Next up"
           project={project}
           tasks={[...next, ...later]}
+          index={index}
           position
           joined={joined}
         />
@@ -175,20 +185,22 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
     () => new Map(optimisticQueue(tasks).map((entry) => [entry.task.key.toLowerCase(), entry])),
     [tasks],
   );
+  const index = useMemo(() => indexTasks(tasks), [tasks]);
   const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
   const [running, next, notReady] = [of("running"), of("next"), of("not_ready")];
   // a task that joins the queue shows there, not again among the held
   const held = of("held").filter((task) => !joined.has(task.key.toLowerCase()));
   return (
     <>
+      <IncompatibleBanner tasks={tasks} />
       {running.length > 0 && (
         <Group title="Running now" icon="runs" count={running.length}>
-          <Table label="Running now" project={project} tasks={running} />
+          <Table label="Running now" project={project} tasks={running} index={index} />
         </Group>
       )}
-      <NextUp project={project} next={next} joined={joined} note={whyNothingStarts(tasks)} />
-      {held.length > 0 && <Held project={project} tasks={held} />}
-      {notReady.length > 0 && <NotReady project={project} tasks={notReady} />}
+      <NextUp project={project} next={next} joined={joined} index={index} />
+      {held.length > 0 && <Held project={project} tasks={held} index={index} />}
+      {notReady.length > 0 && <NotReady project={project} tasks={notReady} index={index} />}
     </>
   );
 }

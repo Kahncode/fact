@@ -32,7 +32,8 @@ class RunFilter(BaseModel):
     status: str | None = None  # a `RunStatus`
     outcome: RunOutcome | None = None
     started_by: StartedBy | None = None
-    workflow_type: str | None = None
+    # one value or several (`?workflow_type=a&workflow_type=b`), matching any; `str` keeps the published type
+    workflow_type: str | list[str] | None = None
     task_key: str | None = None  # one task's runs
     workflow_id: str | None = None
     since: datetime | None = None  # created at or after
@@ -50,13 +51,15 @@ def filtered(query: Select[Any], scope: RunFilter) -> Select[Any]:
         Run.status: scope.status,
         Run.outcome: scope.outcome,
         Run.started_by: scope.started_by,
-        Run.workflow_type: scope.workflow_type,
         Run.task_key: scope.task_key,
         Run.workflow_id: scope.workflow_id,
     }
     for column, value in equal.items():
         if value is not None:
             query = query.where(column == value)
+    if scope.workflow_type is not None:
+        types = [scope.workflow_type] if isinstance(scope.workflow_type, str) else scope.workflow_type
+        query = query.where(Run.workflow_type.in_(types))
     if scope.since is not None:
         query = query.where(Run.created_at >= _utc(scope.since))
     if scope.until is not None:

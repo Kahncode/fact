@@ -21,7 +21,7 @@ from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 
-PUBLIC_PATHS = {"/health"}
+PUBLIC_PATHS = {"/health", "/api/v1/version"}
 MANY = 50  # fewer: the enumeration missed routes
 OTHER_CLASSES = {AuthClass.USER: ["runner"], AuthClass.RUNNER: ["cookie"], AuthClass.SERVICE: ["cookie", "runner"]}
 
@@ -36,7 +36,7 @@ def app_routes(app: FastAPI) -> Iterator[tuple[str, str, list[AuthClass]]]:
                     yield method, ctx.path, route_classes(ctx.dependencies)
 
 
-def test_every_route_declares_one_class_and_only_health_is_public(settings: Settings) -> None:
+def test_every_route_declares_one_class_and_only_health_and_version_are_public(settings: Settings) -> None:
     routes = list(app_routes(create_app(settings)))
     assert len(routes) > MANY, "the routes were not found: FastAPI may have changed how it exposes them"
     unclassed = [(method, path, classes) for method, path, classes in routes if len(classes) != 1]
@@ -120,6 +120,8 @@ async def test_the_sign_in_code_works_once_then_the_cookie_signs_in(
     assert "samesite=strict" in cookie
     assert "secure" not in cookie  # on localhost only
     assert (await anonymous.get("/api/v1/notifications/count")).status_code == HTTPStatus.OK
+    nobody = {"auth_class": "user", "name": None, "email": None, "avatar_url": None, "provider": None}
+    assert (await anonymous.get("/api/v1/auth/session")).json() == nobody  # a local session has no account
     anonymous.cookies.clear()
     assert (await anonymous.get(path)).status_code == HTTPStatus.UNAUTHORIZED  # used
     transport = ASGITransport(app=app, raise_app_exceptions=False)

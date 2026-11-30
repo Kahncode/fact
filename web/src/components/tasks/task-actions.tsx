@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { canMarkReady, runNowBlocker, useMarkReady, useStartRun } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
+import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 
@@ -70,7 +71,11 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
           </Button>
         )}
       </div>
-      {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+      {hint && (
+        <span className="text-sm text-muted-foreground">
+          <LinkifiedText text={hint} project={project} />
+        </span>
+      )}
       {error && (
         <p role="alert" className="text-sm text-status-failed">
           {error.message}

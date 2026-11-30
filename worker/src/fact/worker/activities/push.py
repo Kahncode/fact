@@ -56,7 +56,8 @@ class PushActivities:
         if worktree is None:
             msg = f"repository {spec.repo!r} is not in the workspace"
             raise ApplicationError(msg, non_retryable=True)
-        async with self._reporter.step(spec.run_id, PUSH_STAGE, StepKind.SHELL, spec.attempt) as step:
+        inputs = {"repo": spec.repo, "branch": spec.branch}
+        async with self._reporter.step(spec.run_id, PUSH_STAGE, StepKind.SHELL, spec.attempt, inputs=inputs) as step:
             git = WorkspaceGit(self._runner, spec.handle, worktree)
             try:
                 sha = await push_branch(

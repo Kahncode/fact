@@ -3,7 +3,6 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { Page } from "@/components/page";
 import { AppShell } from "@/components/shell/app-shell";
 import { Empty } from "@/components/states";
-import { FactorySettingsPage } from "@/routes/factory-settings";
 import { HomePage, ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
@@ -84,13 +83,6 @@ const runsRoute = createRoute({
       />
     );
   },
-});
-
-// The factory's settings (runner pools and their tokens); a project's own are its Settings tab.
-const factorySettingsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings",
-  component: FactorySettingsPage,
 });
 
 const projectRoute = createRoute({
@@ -228,7 +220,6 @@ const routeTree = rootRoute.addChildren([
   projectsRoute,
   newProjectRoute,
   runsRoute,
-  factorySettingsRoute,
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

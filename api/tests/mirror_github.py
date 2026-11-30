@@ -26,6 +26,10 @@ _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{
 _START = datetime(2026, 11, 1, tzinfo=UTC)
 
 
+def _iso(minutes: int) -> str:
+    return (_START + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 @dataclass
 class Fake:
     title: str
@@ -34,6 +38,7 @@ class Fake:
     reason: str | None = None
     body: str = ""
     updated: int = 0  # minutes after `_START`
+    closed: int | None = None  # when it was closed, in minutes after `_START`
     parent: int | None = None
     blocked_by: list[int] = field(default_factory=list)
 
@@ -68,7 +73,8 @@ class MirrorGitHub:
             "state": f.state,
             "state_reason": f.reason,
             "labels": [{"name": name} for name in f.labels],
-            "updated_at": (_START + timedelta(minutes=f.updated)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "updated_at": _iso(f.updated),
+            "closed_at": None if f.closed is None else _iso(f.closed),
             "repository_url": f"https://gh.test/repos/{REPO}",
             "html_url": f"https://github.test/{REPO}/issues/{n}",
         }
@@ -170,7 +176,8 @@ class MirrorGitHub:
             **(self._ref(n) or {}),
             "title": f.title,
             "body": f.body,
-            "updatedAt": (_START + timedelta(minutes=f.updated)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "updatedAt": _iso(f.updated),
+            "closedAt": None if f.closed is None else _iso(f.closed),
             "labels": {"nodes": [{"name": name} for name in f.labels]},
             "parent": self._ref(f.parent) if f.parent else None,
             "subIssues": {"nodes": [self._ref(c) for c in subs]},

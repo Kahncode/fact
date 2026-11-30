@@ -95,6 +95,7 @@ class ShellActivities:
     async def _run_check(self, spec: ShellStepInput, step: StepContext) -> None:
         worktree = self._worktree(spec)
         commands = await self._commands(spec, worktree)
+        await step.record_inputs({"check": spec.check, "repo": spec.repo, "commands": commands})
         step.log(f"{spec.check} in {spec.repo}: {len(commands)} command(s)")
         deadline = time.monotonic() + spec.timeout_s
         for argv in commands:

@@ -7,7 +7,6 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { shortKey } from "@/lib/task-key";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -206,6 +205,6 @@ export function runNowBlocker(
   if (canRunNow(task)) return undefined;
   if (task.state === "closed") return "The task is closed";
   if (task.state === "needs_human") return "Needs you first: Done or Reschedule above";
-  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.map(shortKey).join(", ")}`;
+  if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.join(", ")}`;
   return "Mark the task ready first";
 }
