@@ -43,6 +43,9 @@ def _run(name: str, day: int, cost: str = "0", **fields: Any) -> Run:  # noqa: A
     return Run(id=name, workflow_id=name, created_at=created, cost_usd=Decimal(cost), **values)
 
 
+R1_TOKENS = {"tokens_in": 1000, "tokens_out": 100, "cache_read_tokens": 600, "cache_write_tokens": 300}
+
+
 @pytest.fixture
 async def seeded(app: FastAPI) -> None:
     """
@@ -79,7 +82,7 @@ async def seeded(app: FastAPI) -> None:
         session.add_all(
             [
                 _step("r0", "implement", 999, "9"),
-                _step("r1", "implement", 100, "1"),
+                _step("r1", "implement", 100, "1", model="sonnet", **R1_TOKENS),
                 _step("r1", "implement", 60, "0.5", attempt=2, hour=1),
                 _classified("r1", "auto_merge"),
                 _merged("r1", prs=2),
@@ -88,8 +91,18 @@ async def seeded(app: FastAPI) -> None:
                 _merged("r2", day=3),
                 _step("r3", "implement", 50, "1"),
                 _step("r3", "checks", 30, kind="shell", outcome="failed_checks", hour=1),
-                _step("r5", "plan", 10, harness="claude"),
-                _step("r5", "implement", 0, status="running", outcome=None, ended_at=None, harness="claude", hour=1),
+                _step("r5", "plan", 10, harness="claude", tokens_in=50, tokens_out=5),
+                _step(
+                    "r5",
+                    "implement",
+                    0,
+                    status="running",
+                    outcome=None,
+                    ended_at=None,
+                    harness="claude",
+                    hour=1,
+                    tokens_in=999,  # not finished: not counted
+                ),
                 _step("r6", "needs_human", 600, kind="gate", wait_seconds=600),
             ]
         )
@@ -131,6 +144,31 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
     assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
     assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+
+
+def _tokens(found: dict[str, Any]) -> tuple[int, ...]:
+    return tuple(found["tokens"][k] for k in ("uncached_input", "cache_read", "cache_write", "output"))
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_tokens_and_cost_per_harness_and_model(client: AsyncClient) -> None:
+    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    # r1's first implement (sonnet) and r5's plan, which reported no cost; r5's running step is not counted
+    assert _tokens(body) == (100 + 50, 600, 300, 100 + 5)
+    models = [
+        (m["harness"], m["model"], m["steps"], _tokens(m), Decimal(m["cost_usd"]), m["cost_unknown_steps"])
+        for m in body["models"]
+    ]
+    assert models == [
+        ("claude", None, 4, (50, 0, 0, 5), Decimal("3.5"), 1),
+        ("claude", "sonnet", 1, (100, 600, 300, 100), Decimal(1), 0),
+    ]
+    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)).json()
+    assert _tokens(workflow) == _tokens(body)  # every step with tokens is a `task` run's
+    assert [(s["stage_id"], _tokens(s)) for s in workflow["stages"]][::3] == [
+        ("implement", (100, 600, 300, 100)),
+        ("plan", (50, 0, 0, 5)),
+    ]
 
 
 def _merges(body: dict[str, Any]) -> list[tuple[str, int, int]]:

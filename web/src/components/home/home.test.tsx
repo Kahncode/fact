@@ -37,6 +37,8 @@ const WEEK: Schemas["Insights"] = {
   needed_person_share: 0.5,
   auto_merged_share: 1,
   stages: [],
+  tokens: { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
+  models: [],
 };
 
 const CLOSED = task({

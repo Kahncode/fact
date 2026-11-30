@@ -793,6 +793,13 @@
             "title": "Merged Days",
             "type": "array"
           },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            },
+            "title": "Models",
+            "type": "array"
+          },
           "needed_person_share": {
             "anyOf": [
               {
@@ -823,6 +830,9 @@
             "format": "date-time",
             "title": "To",
             "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenTotals"
           }
         },
         "required": [
@@ -839,7 +849,9 @@
           "cost_per_task_usd",
           "needed_person_share",
           "auto_merged_share",
-          "stages"
+          "stages",
+          "tokens",
+          "models"
         ],
         "title": "Insights",
         "type": "object"
@@ -1134,6 +1146,58 @@
           "relations_synced_at"
         ],
         "title": "MirroredTaskOut",
+        "type": "object"
+      },
+      "ModelUsage": {
+        "description": "The finished steps of one harness and model over the window's runs.",
+        "properties": {
+          "cost_unknown_steps": {
+            "title": "Cost Unknown Steps",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenTotals"
+          }
+        },
+        "required": [
+          "harness",
+          "model",
+          "steps",
+          "tokens",
+          "cost_usd",
+          "cost_unknown_steps"
+        ],
+        "title": "ModelUsage",
         "type": "object"
       },
       "NextStart": {
@@ -2106,6 +2170,13 @@
             "title": "Merged Days",
             "type": "array"
           },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            },
+            "title": "Models",
+            "type": "array"
+          },
           "needed_person_share": {
             "anyOf": [
               {
@@ -2140,6 +2211,9 @@
             "format": "date-time",
             "title": "To",
             "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenTotals"
           }
         },
         "required": [
@@ -2157,6 +2231,8 @@
           "needed_person_share",
           "auto_merged_share",
           "stages",
+          "tokens",
+          "models",
           "project"
         ],
         "title": "ProjectInsights",
@@ -4336,6 +4412,9 @@
           "stage_id": {
             "title": "Stage Id",
             "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenTotals"
           }
         },
         "required": [
@@ -4349,7 +4428,8 @@
           "cost_per_run_usd",
           "machine_seconds",
           "machine_seconds_per_run",
-          "failed_runs"
+          "failed_runs",
+          "tokens"
         ],
         "title": "StageInsight",
         "type": "object"
@@ -5699,6 +5779,33 @@
         "title": "TaskTotals",
         "type": "object"
       },
+      "TokenTotals": {
+        "description": "Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).\n\nUncached input is the prompt tokens neither read from nor written to the cache; cache read counts the cached\nprompt again on every turn; cache write is new input the harness cached; output is what the model wrote.",
+        "properties": {
+          "cache_read": {
+            "default": 0,
+            "title": "Cache Read",
+            "type": "integer"
+          },
+          "cache_write": {
+            "default": 0,
+            "title": "Cache Write",
+            "type": "integer"
+          },
+          "output": {
+            "default": 0,
+            "title": "Output",
+            "type": "integer"
+          },
+          "uncached_input": {
+            "default": 0,
+            "title": "Uncached Input",
+            "type": "integer"
+          }
+        },
+        "title": "TokenTotals",
+        "type": "object"
+      },
       "Touched": {
         "properties": {
           "human_touches": {
@@ -6161,6 +6268,13 @@
             "title": "Merged Days",
             "type": "array"
           },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            },
+            "title": "Models",
+            "type": "array"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -6181,6 +6295,9 @@
             "title": "To",
             "type": "string"
           },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenTotals"
+          },
           "workflow_type": {
             "title": "Workflow Type",
             "type": "string"
@@ -6195,6 +6312,8 @@
           "days",
           "merged_days",
           "stages",
+          "tokens",
+          "models",
           "builds",
           "manifest"
         ],

@@ -21,6 +21,7 @@ function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageInsight"
     machine_seconds: 1800,
     machine_seconds_per_run: 450,
     failed_runs: 1,
+    tokens: { uncached_input: 1200, cache_read: 50000, cache_write: 8000, output: 3000 },
     ...fields,
   };
 }
@@ -38,7 +39,29 @@ const STAGES = [
     machine_seconds: 300,
     machine_seconds_per_run: 100,
     failed_runs: 2,
+    tokens: { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
   }),
+];
+
+const TOKENS = { uncached_input: 1500, cache_read: 900000, cache_write: 120000, output: 45000 };
+
+const MODELS: Schemas["ModelUsage"][] = [
+  {
+    harness: "claude-code",
+    model: "claude-sonnet-5-5",
+    steps: 5,
+    tokens: { uncached_input: 1000, cache_read: 800000, cache_write: 100000, output: 40000 },
+    cost_usd: "10.40",
+    cost_unknown_steps: 0,
+  },
+  {
+    harness: "claude-code",
+    model: null,
+    steps: 2,
+    tokens: { uncached_input: 500, cache_read: 100000, cache_write: 20000, output: 5000 },
+    cost_usd: "2.00",
+    cost_unknown_steps: 2,
+  },
 ];
 
 const PROJECT: Schemas["ProjectInsights"] = {
@@ -73,6 +96,8 @@ const PROJECT: Schemas["ProjectInsights"] = {
   needed_person_share: 0.5,
   auto_merged_share: 2 / 3,
   stages: STAGES,
+  tokens: TOKENS,
+  models: MODELS,
 };
 
 const WORKFLOW: Schemas["WorkflowInsights"] = {
@@ -84,6 +109,8 @@ const WORKFLOW: Schemas["WorkflowInsights"] = {
   days: [{ day: "2026-11-27", merged_by_fact: 1, merged_after_review: 0, failed: 0, other: 4 }],
   merged_days: [{ day: "2026-11-27", no_person: 0, needed_person: 3 }],
   stages: STAGES,
+  tokens: TOKENS,
+  models: MODELS,
   builds: [
     {
       worker_version: "3f2a9c41d0be+8e1d4b7a20c9",
@@ -172,6 +199,17 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
       .map((item) => item.textContent),
   ).toEqual(["Opened6", "Resolved3", "Outstanding now3"]);
   expect(screen.queryByRole("table", { name: "Stages" })).toBeNull(); // per stage is a workflow's
+
+  const rows = within(
+    screen.getByRole("table", { name: "Tokens per harness and model" }),
+  ).getAllByRole("row");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "Harness / modelStepsUncached inputCache readCache writeOutputTotal known costNo cost reported",
+    "claude-code / claude-sonnet-5-551,000800,000100,00040,000$10.40—",
+    "claude-code (default model)2500100,00020,0005,000$2.002 steps",
+    // the window's tokens; no step's cost is counted as $0
+    "Total71,500900,000120,00045,000$12.402 steps",
+  ]);
 });
 
 test("a workflow's dashboard puts each stage's numbers on the graph and in a sortable table", async () => {
@@ -202,7 +240,7 @@ test("a workflow's dashboard puts each stage's numbers on the graph and in a sor
   const stages = screen.getByRole("table", { name: "Stages" });
   const checks = within(stages).getByRole("row", { name: /^Checks/ });
   expect(checks).toHaveTextContent(
-    /^Checks\s*3\s*5\s*2\s*\$0\.00\s*\$0\.00\s*5m 00s\s*1m 40s\s*2 \(67%\)$/,
+    /^Checks\s*3\s*5\s*2\s*\$0\.00\s*\$0\.00\s*5m 00s\s*1m 40s\s*0\s*0\s*0\s*0\s*2 \(67%\)$/,
   );
   const names = () =>
     within(stages)
@@ -213,6 +251,11 @@ test("a workflow's dashboard puts each stage's numbers on the graph and in a sor
   expect(names()).toEqual(["Checks", "Implement"]); // ascending
   fireEvent.click(within(stages).getByRole("button", { name: "Total machine time" }));
   expect(names()).toEqual(["Implement", "Checks"]); // descending
+  // each stage's tokens, beside its cost and time
+  expect(within(stages).getByRole("row", { name: /^Implement/ })).toHaveTextContent(
+    /7m 30s\s*1,200\s*50,000\s*8,000\s*3,000/,
+  );
+  expect(screen.getByRole("table", { name: "Tokens per harness and model" })).toBeInTheDocument();
 });
 
 test("each version shows its fact version and its hashes shortened", async () => {
