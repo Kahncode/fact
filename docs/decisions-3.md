@@ -443,10 +443,18 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 
 **Limits:** nothing sets `due_since` yet, and a scheduled task is ready only while it is set, so none starts until firing is built; a start would also need the body of a `prompt` schedule read from `.fact/prompts/`. The task's page reads an internal task from its row, with no cron or next fire yet.
 
+### [2026-12-01 20:00] A scheduled task's run consumes its fire in the commit that records it
+
+**What:** #280. `start_task` finds a `fact:` key by its mirror row (`fact.api.run_start.find_internal`), runs the workflow its schedule file names (`FoundTask.workflow`, bypassing `select_workflow`) with its `body`, or the raw text of `.fact/prompts/<prompt>.md` read from the checkout or the home's default branch, as the task body. `_reserve` sets the row's `due_since` to null in the same commit that inserts the run, for the scheduler and Run now; `_mark_start_failed` restores it when the start never reached Temporal. `scheduler_refusal` refuses a scheduled start of a task not due.
+
+**Why:** `docs/spec/12-integrations.md`, Scheduled tasks (Due, Runs): fires coalesce, and the run that starts while the task is due consumes the fire. Clearing it with the run's insert means a crash between the two can neither lose the fire nor start it twice; giving it back after a failed start keeps a Temporal outage from dropping a fire.
+
+**Limits:** the prompt file is read from the checkout's working tree when there is one, as the schedule files are, not from `origin/<default>`. Its text is passed raw, not rendered as a prompt template. The fire is given back on any failed start, a timeout included; a timed-out start that did reach Temporal then runs while its fire is due again, so a later `start_next` could start it once more before the run marks its row running (the window issues already have).
+
 ### [2026-12-01 21:00] Scheduled tasks fire through Temporal Schedules and one unversioned factory workflow
 
 **What:** #281 (0f7d1d9, 1a64011). Each task sync pass given a Temporal connection keeps one Temporal Schedule per scheduled task row (`fact-schedule-<project>-<name>`, cron in UTC, `fact.api.schedule_firing.sync_schedules`), deleting every `fact-schedule-*` Schedule without a row. Each starts `fire_schedule` on the `factory` queue, whose one control activity `fire_scheduled_task` posts `POST /api/v1/tasks/{key}/fire` (`service`): it sets `due_since` unless already set and calls `start_project_pool`. The control worker that makes its versions current serves the `factory` queue unversioned (`fact.worker.factory_worker`) and stops once a newer generation is recorded (`serve_while_current`, `still_newest` each config round). `fact reset` deletes the Schedules first.
 
 **Why:** no timers in the API (`docs/spec/16-decisions.md`): Temporal owns the clock, and the API still decides what starts, so Temporal never starts a project workflow itself and fires coalesce on the row. The workflow is unversioned so no upgrade drains it, and only the current control worker polls it so two builds never share its tasks. A Schedule counts as in step when its note (key, cron and `SCHEDULE_FORMAT`) matches, so raising `SCHEDULE_FORMAT` with any change to the action or spec rewrites existing Schedules.
 
-**Limits:** the id format can collide when names contain `-` (project `a` + task `b-c`, project `a-b` + task `c`): the second row is logged `schedule_id_collision` and skipped, so that task does not fire. Temporal out of reach skips reconciliation for the pass. Starting a scheduled task (its candidates and body) is the next issue.
+**Limits:** the id format can collide when names contain `-` (project `a` + task `b-c`, project `a-b` + task `c`): the second row is logged `schedule_id_collision` and skipped, so that task does not fire. Temporal out of reach skips reconciliation for the pass.
