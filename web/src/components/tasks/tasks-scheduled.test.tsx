@@ -88,11 +88,11 @@ test("the Scheduled view, between Queue and All tasks, lists each scheduled task
   expect(rows.map((row) => row.dataset.task)).toEqual([NIGHTLY.key, WEEKLY.key]); // soonest fire first
 
   const [nightly, weekly] = rows as [HTMLElement, HTMLElement];
-  expect(nightly).toHaveTextContent("0 3 * * * UTC");
+  expect(nightly).toHaveTextContent("0 3 * * * UTCAt 03:00");
   expect(nightly).toHaveTextContent("in 2 hours");
   expect(within(nightly).getByRole("link", { name: "Succeeded" })).toBeInTheDocument();
   expect(nightly).toHaveTextContent(/None$/);
-  expect(weekly).toHaveTextContent("0 6 * * 1 UTC");
+  expect(weekly).toHaveTextContent("0 6 * * 1 UTCAt 06:00, only on Monday");
   expect(weekly).toHaveTextContent("in 3 days(from the cron)");
   expect(within(weekly).getByRole("link", { name: "Stopped" })).toBeInTheDocument();
   expect(weekly).toHaveTextContent(/Needs yourun stopped$/);

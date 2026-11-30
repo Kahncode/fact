@@ -180,13 +180,14 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
 
   const facts = await screen.findByLabelText("Schedule");
   expect(facts).toHaveTextContent(
-    "Cron0 3 * * * UTCNext firein 5 hoursFile.fact/schedules/nightly.yaml",
+    "Cron0 3 * * * UTCAt 03:00Next firein 5 hoursFile.fact/schedules/nightly.yaml",
   );
   expect(within(facts).getByRole("link", { name: ".fact/schedules/nightly.yaml" })).toHaveAttribute(
     "href",
     scheduled.schedule?.file_url,
   );
   expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+  expect(within(screen.getByLabelText("About the task")).queryByText("Parent")).toBeNull(); // no tracker relations
 
   fireEvent.click(screen.getByRole("button", { name: "Run now" }));
 

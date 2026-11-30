@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
+import { isInternalKey } from "@/lib/task-key";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -86,7 +87,8 @@ function fromMirror(task: Task): TaskDetail {
 
 /**
  * One task, shown at once from fact's copy (the mirror's list, read as well if it is not in the cache) while the live
- * read from its tracker is on its way (`isPlaceholderData`); it updates in place when that arrives.
+ * read from its tracker is on its way (`isPlaceholderData`); it updates in place when that arrives. An internal task
+ * has no tracker: its page is read from fact alone, with no placeholder.
  */
 export function useTask(project: string, key: string) {
   const client = useQueryClient();
@@ -94,6 +96,7 @@ export function useTask(project: string, key: string) {
   return useQuery({
     ...taskQuery(project, key),
     placeholderData: () => {
+      if (isInternalKey(key)) return undefined;
       const found = mirrored(client, project, key);
       return found && fromMirror(found);
     },
