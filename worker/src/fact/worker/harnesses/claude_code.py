@@ -25,9 +25,9 @@ from fact.worker.harnesses.base import (
 )
 from fact.worker.harnesses.claude_code_usage import StreamUsage, session_tokens, usage_from
 from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
+from fact.worker.runners.process import UnsafeBatchArgumentError, check_batch_args
 
 _STDERR_TAIL = 4096
-_CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
 # Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
 _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 # Self-timers and outside triggers wake a session after it gave its answer, and a part ending in plain text then
@@ -192,13 +192,12 @@ class ClaudeCodeHarness:
 
     @staticmethod
     def _check_batch_args(argv: list[str]) -> None:
-        """Reject cmd.exe metacharacters: a `.cmd`/`.bat` re-parses `&|<>^%` and quotes that Python does not escape."""
-        if Path(argv[0]).suffix.lower() not in {".cmd", ".bat"}:
-            return
-        for arg in argv[1:]:
-            if any(c in _CMD_SPECIAL for c in arg):
-                msg = f"argument {arg!r} is unsafe for {Path(argv[0]).name}; install the native claude binary"
-                raise HarnessError(msg)
+        """Reject cmd.exe metacharacters for a `.cmd`/`.bat` here, with the fix, before `spawn` would refuse them."""
+        try:
+            check_batch_args(argv)
+        except UnsafeBatchArgumentError as exc:
+            msg = f"{exc}; install the native claude binary"
+            raise HarnessError(msg) from exc
 
     def permission_mode(self, request: HarnessRequest) -> str:
         """Return the step's mode, else the pool's; `HarnessError` for `bypassPermissions` outside a container."""

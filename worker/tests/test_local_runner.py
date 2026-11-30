@@ -1,6 +1,7 @@
 """LocalRunner against a local bare repository standing in for GitHub."""
 
 import asyncio
+import os
 import subprocess
 import sys
 import time
@@ -10,6 +11,7 @@ import pytest
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import ExecExit, ExecLine, LocalRunner, RunnerError
+from fact.worker.runners.process import UnsafeBatchArgumentError, resolve
 
 FULL_NAME = "acme/widget"
 TIMEOUT_SLACK = 30
@@ -258,3 +260,52 @@ async def test_a_workspace_left_behind_keeps_its_unpushed_commits(runner: LocalR
     assert _git("rev-parse", "HEAD", cwd=clone) == head
     for handle in (left, other):
         await runner.teardown(handle)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="CreateProcess adds only .exe to a bare name on Windows")
+async def test_runs_a_cmd_shim_found_on_the_commands_path(runner: LocalRunner, tmp_path: Path) -> None:
+    bin_dir = tmp_path / "shims"
+    bin_dir.mkdir()
+    (bin_dir / "fact-shim.cmd").write_text("@echo shim %1\r\n", encoding="utf-8")
+    handle = await runner.prepare(_spec())
+
+    lines, done = await _collect(runner.exec(handle, ["fact-shim", "ran"], env={"PATH": str(bin_dir)}))
+
+    assert lines == ["shim ran"]  # bin_dir is on the step's PATH only, not the worker's
+    assert done.exit_code == 0
+    await runner.teardown(handle)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows runs a .cmd through cmd.exe")
+async def test_a_cmd_shim_refuses_an_argument_cmd_exe_would_reparse(runner: LocalRunner, tmp_path: Path) -> None:
+    bin_dir = tmp_path / "shims"
+    bin_dir.mkdir()
+    (bin_dir / "fact-shim.cmd").write_text("@echo shim %1\r\n", encoding="utf-8")
+    handle = await runner.prepare(_spec())
+
+    with pytest.raises(UnsafeBatchArgumentError):  # an OSError: a shell step then exits 127
+        await _collect(runner.exec(handle, ["fact-shim", "a&calc"], env={"PATH": str(bin_dir)}))
+    await runner.teardown(handle)
+
+
+def _tool(folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    tool = folder / ("fact-tool.cmd" if sys.platform == "win32" else "fact-tool")
+    tool.write_text("", encoding="utf-8")
+    tool.chmod(0o755)
+    return tool
+
+
+def test_a_bare_name_is_looked_up_on_the_commands_path_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tool = _tool(tmp_path / "bin")
+    cwd = tmp_path / "cwd"
+    local = _tool(cwd / "node_modules" / ".bin")
+    _tool(tmp_path / "worker")
+    monkeypatch.chdir(tmp_path / "worker")  # the worker's own folder is never searched
+
+    assert Path(resolve("fact-tool", {"PATH": str(tmp_path / "bin")}, cwd)) == tool
+    # a relative entry is the command's folder's, and wins over a later absolute one
+    path = f"node_modules{os.sep}.bin{os.pathsep}{tmp_path / 'bin'}"
+    assert Path(resolve("fact-tool", {"PATH": path}, cwd)) == local
+    assert resolve("fact-tool", {"PATH": str(tmp_path / "empty")}, cwd) == "fact-tool"  # the OS error names it
+    assert resolve("./fact-tool", {"PATH": str(tmp_path / "bin")}, cwd) == "./fact-tool"

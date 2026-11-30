@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -58,6 +59,44 @@ async def kill_tree(proc: asyncio.subprocess.Process) -> None:
         proc.kill()
 
 
+# cmd.exe re-parses these in the arguments of a `.cmd`/`.bat`, and `list2cmdline` does not escape them
+CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
+BATCH_SUFFIXES = frozenset({".cmd", ".bat"})
+
+
+class UnsafeBatchArgumentError(OSError):
+    """A `.cmd`/`.bat` would get an argument cmd.exe re-parses: refused rather than escaped (see docs/decisions.md)."""
+
+
+def resolve(argv0: str, env: Mapping[str, str], cwd: Path) -> str:
+    """
+    Return `argv0` found on the `PATH` of `env`, or unchanged when it holds a directory part or nothing matches.
+
+    Windows `CreateProcess` adds only `.exe` to a bare name, so a `.cmd` or `.bat` shim (`pnpm`, `npm`) is found
+    only by this lookup, which tries every `PATHEXT` extension. Each entry is searched on its own, a relative one
+    under `cwd` (the command's folder, not the worker's), and the worker's own folder is never searched. A name found
+    nowhere is passed on as it is, so the OS error says what is missing.
+    """
+    if Path(argv0).name != argv0:
+        return argv0
+    path = next((v for k, v in env.items() if k.upper() == "PATH"), None) if _IS_WINDOWS else env.get("PATH")
+    for entry in (path or "").split(os.pathsep):
+        # a name with a folder part: `which` checks just that folder, with PATHEXT, and never the current directory
+        if entry and (found := shutil.which(os.path.join(cwd, entry, argv0))) is not None:  # noqa: PTH118
+            return found
+    return argv0
+
+
+def check_batch_args(argv: Sequence[str]) -> None:
+    """Raise `UnsafeBatchArgumentError` when `argv[0]` is a `.cmd`/`.bat` and an argument holds a cmd.exe metacharacter."""
+    if Path(argv[0]).suffix.lower() not in BATCH_SUFFIXES:
+        return
+    for arg in argv[1:]:
+        if any(c in CMD_SPECIAL for c in arg):
+            msg = f"argument {arg!r} is unsafe for {Path(argv[0]).name}: cmd.exe would re-parse it"
+            raise UnsafeBatchArgumentError(msg)
+
+
 async def spawn(
     argv: Sequence[str],
     cwd: Path,
@@ -69,14 +108,23 @@ async def spawn(
     """
     Start `argv` in its own process group so the tree can be killed.
 
+    On Windows a bare `argv[0]` is looked up on the `PATH` of `env` (see `resolve`); elsewhere `exec` does that
+    itself after moving to `cwd`. A `.cmd`/`.bat` runs through cmd.exe, so an argument it would re-parse raises
+    `UnsafeBatchArgumentError`, an `OSError`: the command does not start.
+
     By default stdin is closed and stderr is merged into stdout; `pipe_stdin` and `merge_stderr=False` give separate
     pipes instead.
     """
     group: dict[str, Any] = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if _IS_WINDOWS else {"start_new_session": True}
     )
+    executable = argv[0]
+    if _IS_WINDOWS:
+        executable = resolve(executable, env, cwd)
+        check_batch_args([executable, *argv[1:]])
     return await asyncio.create_subprocess_exec(
-        *argv,
+        executable,
+        *argv[1:],
         cwd=cwd,
         env=dict(env),
         stdin=asyncio.subprocess.PIPE if pipe_stdin else subprocess.DEVNULL,
