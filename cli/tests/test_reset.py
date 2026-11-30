@@ -95,3 +95,29 @@ def test_reset_refuses_while_fact_dev_runs(data: Path, source: Path) -> None:  #
     assert result.exit_code == 1
     assert "already running" in result.output
     assert (data / "fact.db").is_file()
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_reset_deletes_the_scheduled_tasks_temporal_schedules(
+    data: Path, source: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool  # noqa: ARG001
+) -> None:
+    schedules = ["fact-schedule-acme-nightly", "fact-schedule-acme-weekly"]
+    deleted: list[str] = []
+    monkeypatch.setattr("fact.cli.temporal_admin.fact_schedules", lambda _settings: schedules)
+    monkeypatch.setattr("fact.cli.temporal_admin.delete_schedule", lambda _settings, s: deleted.append(s))
+
+    result = CliRunner().invoke(app, ["reset", "--dry-run" if dry_run else "--yes"])
+
+    assert result.exit_code == 0, result.output
+    verb = "would remove" if dry_run else "removed"
+    for schedule_id in schedules:
+        assert f"{verb} Temporal Schedule {schedule_id}" in result.output
+    assert deleted == ([] if dry_run else schedules)
+
+
+def test_reset_says_when_temporal_cannot_be_reached(data: Path, source: Path) -> None:  # noqa: ARG001
+    result = CliRunner().invoke(app, ["reset", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "fact-schedule-*" in result.output
+    assert "Temporal is off in tests" in result.output

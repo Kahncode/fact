@@ -8,9 +8,13 @@ response (`start_project_pool`): a merged run frees its dependents at once.
 
 `POST /tasks/{key}/labels` writes an internal task's labels (`fact:<project>/<name>`) on its row, its truth: the
 worker's `report_status` reports an internal task's events through it.
+
+`POST /tasks/{key}/fire` marks a scheduled task due (`due_since`; one already due stays as it is: fires coalesce) and
+fills its project's pool after the response. `fire_schedule`, the factory workflow its Temporal Schedule starts, calls
+it (`fact.api.schedule_firing`).
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx
@@ -119,3 +123,24 @@ async def set_internal_labels(key: str, body: LabelsChange, session: Session) ->
     await internal_source(session).set_labels(row.key, body.add, body.remove)
     await session.commit()
     return MirroredTaskOut.model_validate(row)
+
+
+class Fired(BaseModel):
+    key: str
+    due_since: datetime  # the fire not consumed yet: this one, or an earlier one it coalesced with
+    coalesced: bool  # the task was already due: this fire changed nothing
+
+
+@router.post("/tasks/{key:path}/fire")
+async def fire_scheduled_task(key: str, request: Request, session: Session, background: BackgroundTasks) -> Fired:
+    """Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task."""
+    row = await mirror_store.find(session, key) if is_internal(key) else None
+    if row is None or row.cron is None or row.project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No scheduled task {key}")
+    project = row.project
+    fired = Fired(key=row.key, due_since=row.due_since or datetime.now(UTC), coalesced=row.due_since is not None)
+    if not fired.coalesced:
+        row.due_since = fired.due_since
+        await session.commit()
+    background.add_task(start_project_pool, request.app.state, project)
+    return fired
