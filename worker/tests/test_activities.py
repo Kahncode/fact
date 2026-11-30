@@ -136,9 +136,15 @@ async def test_failing_check_stops_and_keeps_output(
     assert "never runs" not in log
 
 
-async def test_missing_program_is_failed_check(shell: ShellActivities, run_id: str, handle: WorkspaceHandle) -> None:
+async def test_missing_program_is_failed_check(
+    shell: ShellActivities, client: AsyncClient, run_id: str, handle: WorkspaceHandle
+) -> None:
     result = await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "build"))
     assert result.outcome == "failed_checks"
+    assert "exited with 127" in result.summary
+    assert result.log_ref is not None
+    log = (await client.get(f"/api/v1/artifacts/{result.log_ref}")).text
+    assert "[Errno 2]" in log or "[WinError 2]" in log  # the OS error says what was missing
 
 
 async def test_branch_repo_yaml_applies(shell: ShellActivities, run_id: str, handle: WorkspaceHandle) -> None:
