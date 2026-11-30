@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fact.sdk.base import FactWorkflow
@@ -237,3 +237,23 @@ async def test_a_worker_that_only_drains_never_loads_a_new_version() -> None:
     await versions.check()
 
     assert world.current == version(OLD_SHA).version
+
+
+async def test_the_factory_project_is_never_polled() -> None:
+    world = World(head=NEW_SHA)
+    heads: list[str] = []
+    ops = world.ops()
+
+    async def head(home: str) -> str:
+        heads.append(home)
+        return NEW_SHA
+
+    factory = ProjectWorkflows("factory", "o/fact", FACTORY, Path(), version_id(FACTORY, "t" * 40), (FactWorkflow,))
+    versions = ConfigVersions(replace(ops, head=head), watch=lambda: True)
+    await versions.start([factory], [], {"factory": "o/fact"})
+    world.registry = {"factory": "o/fact"}
+
+    await versions.check()
+
+    assert heads == []  # its new version comes only with a new generation
+    assert world.loads == []

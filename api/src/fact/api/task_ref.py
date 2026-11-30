@@ -17,9 +17,10 @@ from pathlib import Path
 
 import httpx
 from fact.api.project_home import HomeError, project_settings, project_workflows
+from fact.core.factory_project import is_factory
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
-from fact.core.project_config import ProjectConfig, load_project_config
+from fact.core.project_config import ProjectConfig, for_project, load_project_config
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import TaskSource, dependency_key, source_for
 from fact.core.types import Task
@@ -108,7 +109,7 @@ async def project_files(settings: Settings, ref: ProjectRef) -> tuple[ProjectCon
             return await project_settings(settings, ref), await project_workflows(settings, ref)
         except HomeError as exc:
             raise TaskReadError(str(exc)) from exc
-    config = await asyncio.to_thread(load_project_config, path)
+    config = for_project(ref.name, await asyncio.to_thread(load_project_config, path), settings)
     return config, await asyncio.to_thread(load_workflow_configs, path)
 
 
@@ -129,7 +130,8 @@ async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[Pr
         return
     with tempfile.TemporaryDirectory(prefix="fact-tasks-") as tmp:
         root = Path(tmp)
-        if path is not None and config.task_source.kind == "files":  # git is blocking
+        # the factory project has no task files (its tasks are internal) and no repository to snapshot
+        if path is not None and config.task_source.kind == "files" and not is_factory(ref.name):  # git is blocking
             await asyncio.to_thread(_snapshot, path, default_branch(ref, config), config.task_source.path, root)
         try:
             yield ProjectTasks(config, source_for(config, settings, root), workflows)

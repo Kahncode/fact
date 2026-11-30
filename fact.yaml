@@ -44,6 +44,10 @@ pools:
     memory: 8g
     cpus: 4
     pids: 4096
+# The factory project (`factory`, its .fact/ in factory/ here): the work fact does for itself, such as onboarding a
+# project. Its runs execute on this pool, which `pools` must define.
+factory:
+  runner_pool: docker
 worker:
   keep_awake: true # Windows: no sleep while a run is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project

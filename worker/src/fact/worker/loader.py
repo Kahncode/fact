@@ -37,6 +37,7 @@ from fact.core.project_config import (
     SANDBOX_NAME,
     ConfigError,
     ProjectConfig,
+    for_project,
     incompatible,
     load_project_config,
     project_pool,
@@ -264,17 +265,27 @@ async def load_project(  # noqa: PLR0913
         sha = await default_branch_sha(url, pinned_dir)
     try:
         checkout = await pinned_checkout(url, pinned_dir, project, sha)
-        config = project_config_of(checkout)
-        if config is not None and (reason := incompatible(config)):
-            raise IncompatibleProjectError(reason)
-        pool = _pool(config, settings or get_settings())
-        default_sandbox = config.default_sandbox if config is not None else None
         config_version = await config_version_of(checkout, sha)
-        workflows = checked_workflows(project, checkout, sha, config)
-        images = await _sandbox_images(project, checkout, default_sandbox, workflows) if pool.kind == "docker" else {}
+        return await load_checkout(project, home, checkout, (sha, config_version, factory), settings)
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
+
+
+async def load_checkout(
+    project: str, home: str, checkout: Path, shas: tuple[str, str, str], settings: Settings | None
+) -> ProjectWorkflows:
+    """Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA); build its sandboxes."""
+    sha, config_version, factory = shas
+    config = project_config_of(checkout)
+    if config is not None:
+        config = for_project(project, config, settings or get_settings())
+        if reason := incompatible(config):
+            raise IncompatibleProjectError(reason)
+    pool = _pool(config, settings or get_settings())
+    default_sandbox = config.default_sandbox if config is not None else None
+    workflows = checked_workflows(project, checkout, sha, config)
+    images = await _sandbox_images(project, checkout, default_sandbox, workflows) if pool.kind == "docker" else {}
     names = [cls.__name__ for cls in workflows]
     log.info(
         "project_workflows_loaded",

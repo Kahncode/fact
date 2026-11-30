@@ -8,11 +8,12 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.api.app import create_app
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project
-from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from run_start_env import Connection, FailingClient
@@ -88,7 +89,7 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
         "max_concurrent_runs": 2,
         "active": 0,
         "slots": 0,
-        "projects": [PROJECT],
+        "projects": [PROJECT, FACTORY_PROJECT],  # the factory project's pool: `factory.runner_pool`, local here
         "runners": [],
         "hold": "no runner of pool local is connected",
     }
@@ -135,7 +136,15 @@ async def test_creating_a_project_fails_clearly_and_registers_nothing(
 
     assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert error in answer.json()["detail"]
-    assert (await client.get("/api/v1/projects")).json() == []
+    assert [p["name"] for p in (await client.get("/api/v1/projects")).json()] == [FACTORY_PROJECT]
+
+
+@pytest.mark.usefixtures("github")
+async def test_the_factory_project_name_is_refused(client: AsyncClient) -> None:
+    answer = await client.post("/api/v1/projects", json={"name": FACTORY_PROJECT, "home": HOME})
+
+    assert answer.status_code == HTTPStatus.CONFLICT
+    assert "reserved" in answer.json()["detail"]
 
 
 @pytest.mark.usefixtures("github")
@@ -163,7 +172,10 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
                 headers = auth_headers(settings)
                 async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
                     names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
-        assert [(r.name, r.home_repo, r.path) for r in rows] == [(PROJECT, HOME, checkout.as_posix())]
-        assert names == [PROJECT]
+        assert [(r.name, r.home_repo, r.path) for r in rows] == [
+            (PROJECT, HOME, checkout.as_posix()),
+            (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix()),  # registered by the API itself
+        ]
+        assert names == [PROJECT, FACTORY_PROJECT]
         assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
     reset_settings()

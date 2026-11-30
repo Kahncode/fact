@@ -21,6 +21,7 @@ from fact.core.project_config import (
     PROJECT_FILE,
     ConfigError,
     ProjectConfig,
+    for_project,
     parse_config,
     parse_project_config,
 )
@@ -94,7 +95,7 @@ async def project_settings_text(
     path = project_path(ref)
     if path is None:
         text = await _home_text(settings, ref.home, app)
-        return _parse_home(text, ref.home), text
+        return for_project(ref.name, _parse_home(text, ref.home), settings), text
     file = path / FACT_DIR / PROJECT_FILE
     try:
         text = await asyncio.to_thread(file.read_text, "utf-8")
@@ -102,7 +103,7 @@ async def project_settings_text(
         msg = f"{file}: cannot read file: {exc}"
         raise HomeError(msg) from exc
     try:
-        return parse_project_config(text, str(file)), text
+        return for_project(ref.name, parse_project_config(text, str(file)), settings), text
     except ConfigError as exc:
         raise HomeError(str(exc)) from exc
 

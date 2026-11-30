@@ -5,10 +5,15 @@ Which projects exist is data (`docs/spec/16-decisions.md`, Configuration as code
 `POST /api/v1/projects` (`fact.api.project_home` checks its home first) and read from here by every reader, never
 from `fact.yaml`. At start the API imports the projects `fact.yaml` still lists, once each (a project already
 registered under that name is left as it is), with a deprecation warning.
+
+The factory project (`factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
+pointing at the `factory/` folder of the checkout the API runs from; each start points it there again, so a pinned
+API names its own pin. `POST /api/v1/projects` refuses the name.
 """
 
 from pathlib import Path
 
+from fact.core.factory_project import FACTORY_PROJECT, factory_ref
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.project_config import ConfigError, RepositoryConfig, load_project_config
@@ -90,6 +95,18 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
     return added
 
 
+async def _register_factory(session: AsyncSession, settings: Settings) -> bool:
+    """Register the factory project when missing, else point it at this checkout; True when it was added."""
+    ref = factory_ref(settings)
+    path = ref.path.as_posix() if ref.path else None
+    project = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
+    if project is None:
+        session.add(Project(name=ref.name, home_repo=ref.home, path=path))
+        return True
+    project.home_repo, project.path = ref.home, path
+    return False
+
+
 async def _refresh_repositories(session: AsyncSession) -> None:
     """Read each project's repositories from its local checkout; one without a readable config keeps its rows."""
     for project in await session.scalars(select(Project)):
@@ -108,6 +125,8 @@ async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSe
     """At start: import the projects `fact.yaml` still lists (once each), then refresh every project's repositories."""
     async with sessions() as session, session.begin():
         added = await _import_listed(session, settings)
+        if await _register_factory(session, settings) and FACTORY_PROJECT not in added:
+            added.append(FACTORY_PROJECT)
         await session.flush()
         await _refresh_repositories(session)
     log.info("projects_synced", imported=added)

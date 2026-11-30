@@ -184,8 +184,8 @@ def config_names_problems(config: ProjectConfig, workflows: Sequence[type[FactWo
     problems = [
         Problem(f"{FACT_DIR}/{WORKFLOWS}", f"workflow {n!r} is defined twice") for n in set(names) if names.count(n) > 1
     ]
-    default = config.workflows.default
-    if default not in names:
+    default = config.default_workflow
+    if default is not None and default not in names:
         problems.append(
             Problem(
                 f"{FACT_DIR}/{PROJECT_FILE}", f"workflows.default names workflow {default!r}, which no workflow defines"

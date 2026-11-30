@@ -11,6 +11,7 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
   stages such as `classify`) and every repository file a `Script` names in its command exists;
 - the step declarations are valid, and `workflows.default` in `.fact/project.yaml` names a workflow that exists;
+- the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and
@@ -25,6 +26,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from fact.core.factory_project import is_factory
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
@@ -85,7 +87,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     config, problems = config_problems(fact_dir, version)
     problems += repo_config_problems(fact_dir)
     problems += static_problems(fact_dir)
-    if not workflow_files(fact_dir):
+    if not workflow_files(fact_dir) and not (config is not None and is_factory(config.name)):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
     workflows, failed = import_workflows(fact_dir)
     problems += failed + workflow_problems(workflows, fact_dir)

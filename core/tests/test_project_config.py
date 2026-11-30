@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.pools import RunnerPoolSettings
-from fact.core.project_config import ConfigError, load_project_config, load_repo_config, project_pool
+from fact.core.project_config import ConfigError, for_project, load_project_config, load_repo_config, project_pool
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import Route
 from pydantic import ValidationError
@@ -17,6 +17,23 @@ def _write(root: Path, name: str, text: str) -> Path:
 def test_committed_config_files_validate() -> None:
     project_pool(load_project_config(REPO_ROOT), Settings())  # its pool is one the committed fact.yaml defines
     load_repo_config(REPO_ROOT)
+
+
+def test_the_factory_project_needs_no_repository_nor_workflow_and_runs_on_the_factory_pool() -> None:
+    config = load_project_config(REPO_ROOT / "factory")  # the shipped `factory/.fact/project.yaml`
+    settings = Settings()
+
+    assert (config.repositories, config.default_workflow) == ([], None)
+    assert for_project("factory", config, settings).runner_pool == settings.factory.runner_pool == "docker"
+    project_pool(for_project("factory", config, settings), settings)  # a pool the committed fact.yaml defines
+
+
+def test_any_other_project_still_needs_its_repositories_and_default_workflow(tmp_path: Path) -> None:
+    _write(tmp_path, "project.yaml", 'name: acme\nfact: "~0.1"\n')
+    with pytest.raises(ConfigError) as exc:
+        load_project_config(tmp_path)
+    assert "repositories" in str(exc.value)
+    assert "workflows" in str(exc.value)
 
 
 def test_project_missing_name(tmp_path: Path) -> None:

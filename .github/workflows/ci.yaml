@@ -37,6 +37,8 @@ jobs:
       - run: uv run lint-imports
       # fact's own workflows against this checkout's SDK; projects use .github/actions/check (fact `main` via uvx)
       - run: uv run python -m fact.sdk.check .fact
+      # the factory project's, which ships here and is loaded from the factory's pin
+      - run: uv run python -m fact.sdk.check factory/.fact
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml); this caps anything it misses,
       # which otherwise runs until GitHub's 6 h job limit. The full suite takes about 5 min.
       - run: uv run pytest

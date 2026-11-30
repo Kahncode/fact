@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
 from fact.sdk import check
 
@@ -224,3 +225,7 @@ def test_a_wrong_schedule_fails_naming_its_file(tmp_path: Path, fields: str, fou
     (problem,) = check.check(fact_dir)
     assert problem.where == ".fact/schedules/weekly.yaml"
     assert found in problem.message
+
+
+def test_the_shipped_factory_project_passes_with_no_workflow_file() -> None:
+    assert check.check(REPO_ROOT / "factory" / ".fact") == []

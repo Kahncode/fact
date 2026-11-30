@@ -14,10 +14,10 @@ const SETTINGS = {
   require_plan_approval: false,
 };
 
-function project(paused: boolean): Schemas["ProjectDetail"] {
+function project(paused: boolean, name = "acme"): Schemas["ProjectDetail"] {
   return {
     id: 1,
-    name: "acme",
+    name,
     home_repo: "acme/home",
     path: null,
     repositories: [
@@ -69,10 +69,10 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
   ],
 };
 
-function serve(state: { paused: boolean; calls: string[] }) {
+function serve(state: { paused: boolean; calls: string[] }, name = "acme") {
   server.use(
     http.get("/api/v1/projects/{project}", ({ response }) =>
-      response(200).json(project(state.paused)),
+      response(200).json(project(state.paused, name)),
     ),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
       response(200).json(WORKFLOWS),
@@ -132,6 +132,17 @@ test("the header edits the project file on GitHub; each pencil shows its section
   );
   const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
+});
+
+test("the factory project's settings are read-only: no edit action and no danger zone", async () => {
+  serve({ paused: false, calls: [] }, "factory");
+  renderWithQuery(<SettingsPage project="factory" />);
+
+  expect(await screen.findByLabelText("Plan approval")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /on GitHub/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "AI edit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pause project" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 });
 
 test("merging and classify rules show under the workflow's change set, not the project", async () => {
