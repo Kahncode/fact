@@ -1,5 +1,6 @@
 """Shared fixtures for the API tests."""
 
+import shutil
 import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -8,9 +9,11 @@ import pytest
 from fact.api.app import create_app
 from fact.api.pools import forget_configs
 from fact.core.local_auth import auth_headers
+from fact.core.migrate import upgrade
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import URL
 
 # Test modules import shared helpers (such as `task_repo`) by name; `--import-mode=importlib` adds no path.
 if str(Path(__file__).parent) not in sys.path:
@@ -48,8 +51,18 @@ def _database(migrated_postgres: str | None, monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch.setenv(DATABASE_VAR, migrated_postgres)
 
 
+@pytest.fixture(scope="session")
+def sqlite_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Migrate a SQLite factory DB to head once per session: on a slow disk a migration takes seconds per test."""
+    path = tmp_path_factory.mktemp("sqlite-template") / "fact.db"
+    upgrade(URL.create("sqlite+aiosqlite", database=path.as_posix()))
+    return path
+
+
 @pytest.fixture
-def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+def settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, migrated_postgres: str | None, sqlite_template: Path
+) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
@@ -61,7 +74,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
-    yield Settings()
+    settings = Settings()
+    if migrated_postgres is None:  # SQLite: start from a copy of the template, so the app's upgrade is a no-op
+        settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(sqlite_template, settings.db_path)
+    yield settings
     reset_settings()
 
 
