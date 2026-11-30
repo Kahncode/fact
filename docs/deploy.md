@@ -71,6 +71,26 @@ The UI, at build time (`pnpm build` in `web/`; both are public values):
 A UI built without them has no Supabase sign-in: its login page asks for the one-time link `fact dev` prints, as in
 local dev, which needs no Supabase at all.
 
+## Artifacts: Supabase Storage
+
+Hosted, logs and transcripts are kept in Supabase Storage through its S3 API (`docs/spec/19-cloud.md`, Credentials
+stay where they belong). Runners never get these keys: they upload and download through presigned URLs the API issues
+for their own runs.
+
+1. In the Supabase dashboard, **Storage > New bucket**: `artifacts`, private.
+2. **Storage > Settings > S3 Connection**: copy the endpoint and region, and create an **S3 access key**.
+3. Set, on the API only:
+
+| Variable | Value |
+| --- | --- |
+| `FACT_ARTIFACT_STORE__S3__ENDPOINT_URL` | `https://<ref>.supabase.co/storage/v1/s3` |
+| `FACT_ARTIFACT_STORE__S3__REGION` | the project's region, such as `eu-central-1` |
+| `FACT_ARTIFACT_STORE__S3__BUCKET` | `artifacts` |
+| `FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID` | the access key id |
+| `FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY` | its secret |
+
+Without them the API keeps artifacts in `<data_dir>/artifacts`, as `fact dev` does. Existing artifacts are not moved.
+
 ## GitHub webhooks
 
 Hosted, the GitHub App's deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`,

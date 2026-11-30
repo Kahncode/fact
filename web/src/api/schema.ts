@@ -4,6 +4,29 @@
  */
 
 export interface paths {
+    "/api/v1/artifact-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Presign Artifact
+         * @description Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.
+         *
+         *     Another pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:
+         *     the URL is its own credential.
+         */
+        post: operations["presign_artifact_api_v1_artifact_urls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts/{key}": {
         parameters: {
             query?: never;
@@ -315,6 +338,30 @@ export interface paths {
         post?: never;
         /** Revoke Pool Token */
         delete: operations["revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/presigned/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Presigned
+         * @description Return the artifact the URL names; 404 when it does not exist.
+         */
+        get: operations["get_presigned_api_v1_presigned__key__get"];
+        /**
+         * Put Presigned
+         * @description Store the body as the artifact the URL names, replacing it whole.
+         */
+        put: operations["put_presigned_api_v1_presigned__key__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1206,10 +1253,41 @@ export interface components {
             size: number;
         };
         /**
+         * ArtifactUrl
+         * @description A presigned URL: send `method` to `url` with no credential of your own, until `expires_at`.
+         */
+        ArtifactUrl: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "GET" | "PUT";
+            /** Url */
+            url: string;
+        };
+        /**
+         * ArtifactUrlRequest
+         * @description The artifact a runner reads (`GET`) or writes (`PUT`): a key under `runs/<run id>/` of its own pool's runs.
+         */
+        ArtifactUrlRequest: {
+            /** Key */
+            key: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "GET" | "PUT";
+        };
+        /**
          * AuthClass
          * @enum {string}
          */
-        AuthClass: "user" | "runner" | "service" | "webhook" | "public";
+        AuthClass: "user" | "runner" | "service" | "webhook" | "presigned" | "public";
         /**
          * BuildInsight
          * @description One build (`worker_version`) that ran the workflow; None for runs that recorded none.
@@ -1251,10 +1329,57 @@ export interface components {
             type: components["schemas"]["ChangeType"];
         };
         /**
+         * ChangeSetSettings
+         * @description One `ChangeSet` step of a workflow, as its declaration sets it; None: set by code the page cannot read.
+         */
+        ChangeSetSettings: {
+            /**
+             * Auto Merge
+             * @default true
+             */
+            auto_merge: boolean | null;
+            /**
+             * @default {
+             *       "always_review_paths": [],
+             *       "api_paths": [],
+             *       "review_spec_ambiguous": true,
+             *       "schema_paths": []
+             *     }
+             */
+            classify: components["schemas"]["ClassifyRules"] | null;
+            /**
+             * Merge Method
+             * @default squash
+             */
+            merge_method: string | null;
+            /** Step */
+            step: string;
+        };
+        /**
          * ChangeType
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project";
+        /**
+         * ClassifyRules
+         * @description A `ChangeSet`'s classify rules.
+         *
+         *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
+         *     ambiguous spec forces a review.
+         */
+        ClassifyRules: {
+            /** Always Review Paths */
+            always_review_paths?: string[];
+            /** Api Paths */
+            api_paths?: string[];
+            /**
+             * Review Spec Ambiguous
+             * @default true
+             */
+            review_spec_ambiguous: boolean;
+            /** Schema Paths */
+            schema_paths?: string[];
+        };
         /**
          * CurrentStage
          * @description Where an active run is: the stage of its latest step not finished, else of its latest step.
@@ -3015,6 +3140,11 @@ export interface components {
         };
         /** WorkflowOut */
         WorkflowOut: {
+            /**
+             * Change Sets
+             * @default []
+             */
+            change_sets: components["schemas"]["ChangeSetSettings"][];
             /** Complexities */
             complexities: string[];
             lines?: components["schemas"]["LineRange"] | null;
@@ -3063,6 +3193,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    presign_artifact_api_v1_artifact_urls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactUrlRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactUrl"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_artifact_api_v1_artifacts__key__get: {
         parameters: {
             query?: never;
@@ -3649,6 +3812,66 @@ export interface operations {
             path: {
                 pool: string;
                 token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_presigned_api_v1_presigned__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_presigned_api_v1_presigned__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
             };
             cookie?: never;
         };

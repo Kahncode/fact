@@ -20,13 +20,13 @@ from fact.core.activity_contract import (
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from fact.worker.loader import sandbox_runner
-from standard_harness import STANDARD, FakeActivities, agent_sessions, finished, run_standard
-from standard_inputs import PR, run_input
+from standard_harness import FakeActivities, agent_sessions, finished, run_standard
+from standard_inputs import PR
+from standard_variants import Reviewed
 from temporalio.client import WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Replayer
 
-REVIEWED = run_input().model_copy(update={"auto_merge": False, "merge_method": "rebase"})
 COMMENT = Comment(
     id=55, kind="review_comment", author="octo", body="Rename this", created_at=datetime(2026, 11, 27, tzinfo=UTC)
 )
@@ -42,11 +42,9 @@ def _names(fakes: FakeActivities) -> list[str]:
     return [n for n, _ in fakes.calls]
 
 
-async def test_an_approval_waits_for_ci_on_its_head_and_merges_with_the_project_method_though_auto_merge_is_off() -> (
-    None
-):
+async def test_an_approval_waits_for_ci_on_its_head_and_merges_with_the_steps_method_though_auto_merge_is_off() -> None:
     fakes = FakeActivities(review_script=["approved"])
-    result, _ = await run_standard(fakes, "run-approved", REVIEWED)
+    result, _ = await run_standard(fakes, "run-approved", workflow_cls=Reviewed)
 
     assert (result.outcome, finished(fakes)) == (RunOutcome.SUCCEEDED, RunOutcome.SUCCEEDED)
     (merged,) = fakes.of(MERGE_CHANGE_SET)
@@ -60,7 +58,7 @@ async def test_an_approval_holds_through_a_ci_fix_and_base_merges_and_the_merge_
     fakes = FakeActivities(
         review_script=["approved"], ci_failures_after_approval=1, merge_script=["out_of_date", "out_of_date"]
     )
-    result, _ = await run_standard(fakes, "run-approved-fixed", REVIEWED)
+    result, _ = await run_standard(fakes, "run-approved-fixed", workflow_cls=Reviewed)
 
     assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
     names = _names(fakes)
@@ -77,7 +75,7 @@ async def test_an_approved_pr_still_out_of_date_after_its_base_merges_ends_the_r
     fakes = FakeActivities(  # 3 conflicts CI saw and 2 merges refused out of date share one budget of 5
         review_script=["approved"], ci_conflicts_after_approval=3, merge_script=["out_of_date"] * 3
     )
-    result, _ = await run_standard(fakes, "run-approved-stale", REVIEWED)
+    result, _ = await run_standard(fakes, "run-approved-stale", workflow_cls=Reviewed)
 
     assert (result.outcome, [pr.number for pr in result.prs]) == (RunOutcome.NEEDS_HUMAN, [PR.number])
     assert len(fakes.of(SYNC_BASE)) == 5  # `max_approved_syncs`  # noqa: PLR2004
@@ -86,7 +84,7 @@ async def test_an_approved_pr_still_out_of_date_after_its_base_merges_ends_the_r
 @pytest.mark.parametrize("kind", ["approved", "changes_requested"])
 async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(kind: str) -> None:
     fakes = FakeActivities(review_script=[kind], foreign_head=True)
-    result, _ = await run_standard(fakes, f"run-foreign-{kind}", REVIEWED)
+    result, _ = await run_standard(fakes, f"run-foreign-{kind}", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert not fakes.of(MERGE_CHANGE_SET)
@@ -95,7 +93,7 @@ async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(
 
 async def test_a_push_landing_between_fact_s_push_and_its_read_of_the_pr_is_foreign() -> None:
     fakes = FakeActivities(review_script=["approved"], read_head="theirs")
-    result, _ = await run_standard(fakes, "run-foreign-read", REVIEWED)
+    result, _ = await run_standard(fakes, "run-foreign-read", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert not fakes.of(MERGE_CHANGE_SET)
@@ -103,7 +101,7 @@ async def test_a_push_landing_between_fact_s_push_and_its_read_of_the_pr_is_fore
 
 async def test_an_approved_pr_github_refuses_to_merge_tells_a_person_and_waits() -> None:
     fakes = FakeActivities(review_script=["approved", "closed"], merges=False)
-    result, _ = await run_standard(fakes, "run-approved-refused", REVIEWED)
+    result, _ = await run_standard(fakes, "run-approved-refused", workflow_cls=Reviewed)
 
     assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "closed")
     keys = [n.dedupe_key for n in fakes.of(NOTIFY)]
@@ -113,7 +111,7 @@ async def test_an_approved_pr_github_refuses_to_merge_tells_a_person_and_waits()
 async def test_changes_requested_get_one_reply_round_then_a_new_review_request() -> None:
     fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT])
     fakes.review_reply = [_reply("reply")]
-    result, _ = await run_standard(fakes, "run-reply", REVIEWED)
+    result, _ = await run_standard(fakes, "run-reply", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.SUCCEEDED
     replies = [s for s in agent_sessions(fakes) if s[2] == "review_reply"]
@@ -131,7 +129,7 @@ async def test_changes_requested_get_one_reply_round_then_a_new_review_request()
 async def test_implement_runs_the_chain_again_on_the_same_pr_without_classifying() -> None:
     fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT])
     fakes.review_reply = [_reply("implement", "Rename `widget` to `gadget`.")]
-    result, history = await run_standard(fakes, "run-rework", REVIEWED)
+    result, history = await run_standard(fakes, "run-rework", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.SUCCEEDED
     names = _names(fakes)
@@ -148,7 +146,7 @@ async def test_implement_runs_the_chain_again_on_the_same_pr_without_classifying
     assert len(fakes.of(OPEN_CHANGE_SET)) == 2  # pushed to the same PR  # noqa: PLR2004
 
     replayed = WorkflowHistory.from_json("run-rework", history.to_json())
-    replayer = Replayer(workflows=[STANDARD], data_converter=pydantic_data_converter, workflow_runner=sandbox_runner())
+    replayer = Replayer(workflows=[Reviewed], data_converter=pydantic_data_converter, workflow_runner=sandbox_runner())
     await replayer.replay_workflow(replayed)
 
 
@@ -156,7 +154,7 @@ async def test_a_blocked_review_reply_ends_the_run_needs_human_with_its_pr() -> 
     blocked = StepResult(outcome=StepOutcome.NEEDS_HUMAN, summary="would change a merged repository")
     fakes = FakeActivities(review_script=["changes_requested"])
     fakes.review_reply = [blocked]
-    result, _ = await run_standard(fakes, "run-reply-blocked", REVIEWED)
+    result, _ = await run_standard(fakes, "run-reply-blocked", workflow_cls=Reviewed)
 
     assert (result.outcome, result.prs) == (RunOutcome.NEEDS_HUMAN, [PR])
     assert not fakes.of(POST_REPLIES)

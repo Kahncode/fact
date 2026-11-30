@@ -24,9 +24,14 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
 - `open` (`push_and_open`): push the branch and open or update the PRs with the description.
 - `ci_fix` (an `Agent`, by default stage `fix_ci`, or a callable): one fix session with the failing jobs as its
   context; it returns whether the fix passed. At most `max_ci_fixes` per CI loop.
-- `merge` (`merge_directly`): merge the PRs, each only at the head CI passed on (the head-SHA guard).
+- `merge` (`merge_directly`): merge the PRs with the step's `merge_method`, each only at the head CI passed on (the
+  head-SHA guard).
 
-`on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` in a project whose
+How it merges and classifies are the step's own arguments: `merge_method` (`squash`, `merge` or `rebase`, default
+`squash`), `auto_merge` (default on: fact merges a change set routed `auto_merge` itself) and `classify`
+(`ClassifyRules`: the path globs `classify_signals` matches, and whether an ambiguous spec forces a review).
+
+`on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` when the step's
 `auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. `on_green="merge_all"` classifies too but merges
 any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
 owner with the reasons, to review after the merge. A review asking for
@@ -49,8 +54,9 @@ with workflow.unsafe.imports_passed_through():
         MergeResult,
         PRDescription,
     )
+    from fact.core.classification import ClassifyRules
     from fact.core.enums import StepKind
-    from fact.core.types import PRRef, RunOutput
+    from fact.core.types import MergeMethod, PRRef, RunOutput
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
     from fact.sdk.change_set import first_repo
     from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
@@ -125,9 +131,9 @@ async def fix_ci_with_agent(change_set: ChangeSet, run: Run, context: str) -> bo
     return (await fix.session(run, context, pr_text=False)).passed
 
 
-async def merge_directly(change_set: ChangeSet, run: Run, prs: list[PRRef]) -> MergeResult:  # noqa: ARG001
-    """Merge the PRs with the project's `merge_method`, each only at its pushed head (the default `merge` slot)."""
-    return await run.pull_requests.merge_change_set(prs, run.input.merge_method)
+async def merge_directly(change_set: ChangeSet, run: Run, prs: list[PRRef]) -> MergeResult:
+    """Merge the PRs with the step's `merge_method`, each only at its pushed head (the default `merge` slot)."""
+    return await run.pull_requests.merge_change_set(prs, change_set.merge_method)
 
 
 class ChangeSet(Step):
@@ -146,6 +152,9 @@ class ChangeSet(Step):
         rework: Stage | None = None,
         max_base_syncs: int = MAX_BASE_SYNCS,
         max_approved_syncs: int = MAX_APPROVED_SYNCS,
+        merge_method: MergeMethod = "squash",
+        auto_merge: bool = True,
+        classify: ClassifyRules | None = None,
         describe: DescribeSlot | None = None,
         open: OpenSlot | None = None,  # noqa: A002 - the slot's name
         merge: MergeSlot | None = None,
@@ -157,6 +166,9 @@ class ChangeSet(Step):
         self.rework = rework
         self.max_base_syncs = max_base_syncs
         self.max_approved_syncs = max_approved_syncs
+        self.merge_method: MergeMethod = merge_method
+        self.auto_merge = auto_merge
+        self.classify = classify or ClassifyRules()
         self.describe_script = describe if isinstance(describe, Script) else None
         if isinstance(describe, Script):
             self.describe_slot: DescribeFn = describe_with_script(describe)

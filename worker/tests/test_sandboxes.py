@@ -34,7 +34,7 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.6"
+fact: "~0.7"
 repositories: [{full_name: acme/home, role: app}]
 workflows: {default: boxed}
 runner_pool: docker

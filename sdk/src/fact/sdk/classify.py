@@ -6,7 +6,8 @@ and security, `fact.sdk.classification.decide` combines them, and `label_change_
 `fact:needs-review` on each PR and a `## Review` section in its description; that step's outputs hold the
 classification. Signals that cannot be read, or a session with no valid answer, route to `human_review`.
 `route_to_review` relabels a change set `fact:needs-review` when fact does not merge it after all (auto-merge off for
-the project, or GitHub refused the merge), adding why to its reasons.
+the step, or GitHub refused the merge), adding why to its reasons. The rules (`ClassifyRules`, the `ChangeSet` step's
+`classify`) give `classify_signals` its globs and say whether an ambiguous spec forces a review.
 
 `ClassifySteps` uses the run's `input`, `workspace`, `assumptions`, `spec_ambiguous`, `change_set`, `agents.session`,
 `next_attempt`, `human.note_outcome` and `activity`.
@@ -24,7 +25,7 @@ with workflow.unsafe.imports_passed_through():
         ClassifySignalsInput,
         LabelChangeSetInput,
     )
-    from fact.core.classification import Classification, ClassifySignal
+    from fact.core.classification import Classification, ClassifyRules, ClassifySignal
     from fact.core.enums import StepOutcome
     from fact.core.types import PRRef
     from fact.sdk.classification import ClassifyAnswer, classify_context, decide, parse_classify
@@ -41,11 +42,13 @@ class ClassifySteps(Component):
         prs: Sequence[PRRef],
         review: Review | None = None,
         *,
+        rules: ClassifyRules | None = None,
         prompt: str = "classify",
         stage_id: str = CLASSIFY_STAGE,
     ) -> Classification:
         """Classify the open change set from the rules' signals and one read-only session, then label its PRs."""
-        signals, problems = await self._classify_signals()
+        rules = rules or ClassifyRules()
+        signals, problems = await self._classify_signals(rules)
         run = self.run
         context = classify_context(review, signals, run.assumptions, spec_ambiguous=run.spec_ambiguous)
         answer: ClassifyAnswer | str
@@ -53,7 +56,7 @@ class ClassifySteps(Component):
             answer = parse_classify(await run.agents.session(stage_id, prompt, context, pr_text=False, ask=False))
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             answer = f"the classify session failed: {exc.cause or exc}"
-        forced = run.spec_ambiguous and run.input.review_spec_ambiguous  # else only the session weighs it
+        forced = run.spec_ambiguous and rules.review_spec_ambiguous  # else only the session weighs it
         classification = decide(signals, answer, spec_ambiguous=forced, problems=problems)
         workflow.logger.info("classified %s: %s", classification.route, "; ".join(classification.reasons))
         await self.label_change_set(prs, classification)
@@ -68,10 +71,18 @@ class ClassifySteps(Component):
         await self.label_change_set(prs, review)
         return review
 
-    async def _classify_signals(self) -> tuple[list[ClassifySignal], list[str]]:
+    async def _classify_signals(self, rules: ClassifyRules) -> tuple[list[ClassifySignal], list[str]]:
         run = self.run.input
         handle = await self.run.workspace()
-        spec = ClassifySignalsInput(run_id=run.run_id, project=run.project, task_key=run.task.key, handle=handle)
+        spec = ClassifySignalsInput(
+            run_id=run.run_id,
+            project=run.project,
+            task_key=run.task.key,
+            handle=handle,
+            schema_paths=rules.schema_paths,
+            api_paths=rules.api_paths,
+            always_review_paths=rules.always_review_paths,
+        )
         try:
             return await self.run.activity(CLASSIFY_SIGNALS, spec, list[ClassifySignal]), []
         except ActivityError as exc:

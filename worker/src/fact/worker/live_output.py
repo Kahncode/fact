@@ -1,83 +1,88 @@
 """
-Live step output: while a step runs, its new log and transcript bytes reach the artifact store about once a second.
+Live step output: while a step runs, its log and transcript reach the artifact store about once a second.
 
-`LiveOutput.run` tails local files and appends what is new to their artifacts (`PATCH /artifacts/<key>?offset=N`,
-idempotent at an offset already written). It is best effort: a failed send is tried again on the next tick, and the
-upload at step end stays the final reconcile, so a lost chunk never changes the file the step leaves. Before its first
-append each artifact is emptied (`PUT` of no bytes): a retried activity attempt writes the same keys, and the bytes an
-earlier try left must not be kept as a prefix of this one's.
+`LiveOutput.run` uploads each local file whole, through a presigned URL (`fact.worker.presigned`), each time it grew:
+S3 has no append, and a whole file replaces what an earlier try of a retried activity left, so readers never see
+another try's bytes as a prefix of this one's. Its first upload goes at once, even of an empty file, which empties
+the artifact. A larger file is sent less often (at most `LIVE_RATE` bytes a second on average), so a long transcript
+costs no more bandwidth than a short one. It is best effort: a failed send is tried again on the next tick, and the
+upload at step end stays the final reconcile.
 """
 
 import asyncio
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
 from fact.core.logging import get_logger
+from fact.worker import presigned
 
 log = get_logger(__name__)
 
-LIVE_INTERVAL = 1.0  # seconds between sends
-LIVE_CHUNK = 1024 * 1024  # bytes per request, under the API's limit
-CONFLICT = 409
+LIVE_INTERVAL = 1.0  # seconds between looks
+LIVE_RATE = 512 * 1024  # bytes a second a file's uploads average at most
+URL_REUSE = 60.0  # seconds a presigned URL is used before asking for a new one (they live longer)
 
 
-def _read(path: Path, offset: int) -> bytes:
+def _size(path: Path) -> int:
     try:
-        with path.open("rb") as f:
-            f.seek(offset)
-            return f.read(LIVE_CHUNK)
+        return path.stat().st_size
     except FileNotFoundError:
-        return b""
+        return 0
 
 
 class LiveOutput:
-    """Appends the new bytes of each local file (artifact key to path) to its artifact, every `interval` seconds."""
+    """Uploads each local file (artifact key to path) whole, each time it grew, every `interval` seconds at most."""
 
-    def __init__(self, http: httpx.AsyncClient, artifacts_url: str, files: dict[str, Path], interval: float) -> None:
-        self._http, self._url, self._files, self._interval = http, artifacts_url.rstrip("/"), files, interval
-        self._sent = dict.fromkeys(files, 0)  # bytes of each file the artifact holds
-        self._unreset = set(files)  # artifacts not emptied yet: nothing is appended to them until they are
+    def __init__(  # noqa: PLR0913
+        self,
+        http: httpx.AsyncClient,
+        api_base: str,
+        files: dict[str, Path],
+        interval: float,
+        *,
+        rate: float = LIVE_RATE,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._http, self._api, self._files, self._interval = http, api_base.rstrip("/"), files, interval
+        self._rate, self._clock = rate, clock
+        self._sent = dict.fromkeys(files, -1)  # bytes the artifact holds; -1 until the first upload emptied it
+        self._due = dict.fromkeys(files, 0.0)  # when the next upload of each file may go
+        self._urls: dict[str, tuple[str, float]] = {}  # key -> (presigned PUT, when it was issued)
 
     async def run(self) -> None:
-        """Send until cancelled; the first send (the resets) goes at once."""
+        """Send until cancelled; the first send goes at once."""
         while True:
             await self.flush()
             await asyncio.sleep(self._interval)
 
     async def flush(self) -> None:
-        """Send what each file gained since the last send."""
+        """Upload each file that grew since its last upload, once its turn has come."""
         for key, path in self._files.items():
-            await self._send_new(key, path)
+            size = _size(path)
+            if size != self._sent[key] and self._clock() >= self._due[key] and await self._put(key, path, size):
+                self._sent[key] = size
+                self._due[key] = self._clock() + size / self._rate
 
-    async def _reset(self, key: str) -> bool:
-        """Empty the artifact once, so an earlier try's bytes never stay under this one's; False to try next tick."""
-        if key in self._unreset:
-            try:
-                response = await self._http.put(f"{self._url}/{key}", content=b"")
-            except (httpx.HTTPError, OSError) as exc:
-                log.debug("live_output_failed", key=key, error=str(exc) or type(exc).__name__)
-                return False
-            if response.is_error:
-                log.debug("live_output_failed", key=key, status=response.status_code)
-                return False
-            self._unreset.discard(key)
+    async def _put(self, key: str, path: Path, size: int) -> bool:
+        try:
+            url = await self._url(key)
+            response = await self._http.send(presigned.storage_request(self._http, "PUT", url, path, size))
+        except (httpx.HTTPError, OSError, KeyError, ValueError) as exc:
+            log.debug("live_output_failed", key=key, error=str(exc) or type(exc).__name__)
+            self._urls.pop(key, None)
+            return False
+        if response.is_error:
+            log.debug("live_output_failed", key=key, status=response.status_code)
+            self._urls.pop(key, None)  # expired or refused: ask for a new one next time
+            return False
         return True
 
-    async def _send_new(self, key: str, path: Path) -> None:
-        if not await self._reset(key):
-            return
-        while chunk := _read(path, offset := self._sent[key]):
-            try:
-                response = await self._http.patch(f"{self._url}/{key}", params={"offset": offset}, content=chunk)
-            except (httpx.HTTPError, OSError) as exc:
-                log.debug("live_output_failed", key=key, error=str(exc) or type(exc).__name__)
-                return
-            if response.status_code == CONFLICT:  # the artifact holds less than we sent: resend from its end
-                self._sent[key] = min(int(response.json()["size"]), offset)
-                if self._sent[key] == offset:
-                    return
-                continue
-            if response.is_error:
-                log.debug("live_output_failed", key=key, status=response.status_code)
-                return
-            self._sent[key] = offset + len(chunk)
+    async def _url(self, key: str) -> str:
+        cached = self._urls.get(key)
+        if cached is not None and self._clock() - cached[1] < URL_REUSE:
+            return cached[0]
+        url = await presigned.presign(self._http, self._api, key, "PUT")
+        self._urls[key] = (url, self._clock())
+        return url

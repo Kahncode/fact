@@ -39,7 +39,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.6'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.7'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -55,12 +55,18 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.6'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.7'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
-def test_merge_method_is_checked(tmp_path: Path) -> None:
-    _write(tmp_path, "project.yaml", BASE + "merge_method: fast-forward\n")
-    with pytest.raises(ConfigError, match="merge_method"):
+@pytest.mark.parametrize(
+    ("setting", "line"),
+    [("merge_method", "merge_method: squash"), ("auto_merge", "auto_merge: true"), ("classify", "classify: {}")],
+)
+def test_merge_and_classify_settings_are_refused_as_the_change_set_steps(
+    tmp_path: Path, setting: str, line: str
+) -> None:
+    _write(tmp_path, "project.yaml", BASE + line + "\n")
+    with pytest.raises(ConfigError, match=rf"{setting}: Extra inputs are not permitted"):
         load_project_config(tmp_path)
 
 

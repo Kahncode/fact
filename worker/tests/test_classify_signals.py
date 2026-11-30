@@ -21,7 +21,7 @@ from temporalio.exceptions import ApplicationError
 REPO = "acme/widget"
 KEY = "task:M1-99"
 PROJECT_FILE = """name: acme
-fact: "~0.6"
+fact: "~0.7"
 repositories:
   - full_name: acme/widget
     role: app
@@ -30,11 +30,12 @@ task_source:
   path: tasks
 workflows:
   default: standard
-classify:
-  schema_paths: [core/migrations/**]
-  api_paths: [api/openapi.json]
-  always_review_paths: [.fact/**, .github/**]
 """
+GLOBS = {
+    "schema_paths": ["core/migrations/**"],
+    "api_paths": ["api/openapi.json"],
+    "always_review_paths": [".fact/**", ".github/**"],
+}
 TASK_FILE = "---\nid: M1-99\ntitle: Add a widget\nstatus: {status}\ndepends_on: []\n---\n\n## Goal\n\nA widget.\n"
 SNAPSHOT = {"openapi": "3.1.0", "paths": {"/runs": {"get": {"summary": "List runs"}}}}
 
@@ -87,11 +88,11 @@ def _commit(repo: Path, files: dict[str, str]) -> None:
     _git("commit", "-q", "-m", "change", cwd=repo)
 
 
-async def _classify(project: Path, worktree: Path) -> list[ClassifySignal]:
+async def _classify(project: Path, worktree: Path, globs: dict[str, list[str]] = GLOBS) -> list[ClassifySignal]:
     settings = Settings()
     registry = StaticRegistry([ProjectRef(name="acme", home=REPO, path=project)])
     handle = WorkspaceHandle(run_id="r1", root=str(worktree.parent), task_queue="sandbox", repos={REPO: str(worktree)})
-    spec = ClassifySignalsInput(run_id="r1", project="acme", task_key=KEY, handle=handle)
+    spec = ClassifySignalsInput(run_id="r1", project="acme", task_key=KEY, handle=handle, **globs)
     return await ClassifyActivities(LocalRunner(settings), settings, registry).classify_signals(spec)
 
 
@@ -136,9 +137,9 @@ async def test_a_github_change_always_needs_review(project: Path, worktree: Path
     assert _named(await _classify(project, worktree)) == {"always_review": [".github/workflows/ci.yaml"]}
 
 
-async def test_rules_come_from_the_project_not_the_branch(project: Path, worktree: Path) -> None:
-    _commit(worktree, {".fact/project.yaml": PROJECT_FILE.replace(".fact/**, .github/**", "")})
-    assert _named(await _classify(project, worktree)) == {"always_review": [".fact/project.yaml"]}
+async def test_the_globs_are_the_inputs_alone(project: Path, worktree: Path) -> None:
+    _commit(worktree, {".github/workflows/ci.yaml": "on: push\n", "core/migrations/0042_add.py": "# migration\n"})
+    assert await _classify(project, worktree, globs={}) == []
 
 
 async def test_a_closed_task(project: Path, worktree: Path) -> None:

@@ -69,7 +69,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
-        "test_stream.test_output_replays_from_offset_follows_appends_and_ends_with_the_step",
+        "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
         "test_stream.test_output_of_an_unknown_step_is_404",
     ],
     ("/api/v1/search", "GET"): [
@@ -180,6 +180,16 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/stop", "POST"): [
         "test_stop.test_stop_cancels_the_workflow_with_the_reason",
         "test_stop.test_stop_refuses_a_finished_or_unknown_run",
+    ],
+    ("/api/v1/artifact-urls", "POST"): [
+        "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone",
+        "test_artifact_urls.test_no_url_is_issued_for_another_pools_run_or_outside_runs",
+    ],
+    ("/api/v1/presigned/{key:path}", "PUT"): [
+        "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
+    ],
+    ("/api/v1/presigned/{key:path}", "GET"): [
+        "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
     ],
     ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
     ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],

@@ -4,17 +4,22 @@ Root test setup: shared by every package's tests.
 With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create databases), `migrated_postgres` and
 `empty_postgres` give each test a fresh database of its own, dropped after it; the core and API tests put it in
 `FACT_DATABASE_URL` (their conftests), so they run on Postgres. Unset, both are None and the tests run on SQLite.
+`local_s3` is an S3 server on localhost (moto) with an empty bucket, for the S3 artifact store.
 """
 
 import asyncio
 import os
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import asyncpg
+import boto3
 import pytest
 from fact.core.db import render
 from fact.core.migrate import upgrade
+from fact.core.settings import S3Settings
+from moto.server import ThreadedMotoServer
+from pydantic import SecretStr
 from sqlalchemy import URL, make_url
 
 # Tests read this checkout's fact.yaml, never one a developer's shell points `FACT_CONFIG` at: an outside file
@@ -97,3 +102,28 @@ def postgres_only() -> None:
     """Skip a test of Postgres's own mechanics (the advisory lock) on SQLite."""
     if postgres_server() is None:
         pytest.skip(f"Postgres only: set {TEST_DATABASE_VAR}")
+
+
+@pytest.fixture(scope="module")
+def _s3_server() -> Iterator[str]:
+    server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
+    server.start()
+    host, port = server.get_host_and_port()
+    yield f"http://{host}:{port}"
+    server.stop()
+
+
+@pytest.fixture
+def local_s3(_s3_server: str) -> S3Settings:
+    """Give the settings of an S3 store on localhost, with a fresh empty bucket of its own."""
+    s3 = S3Settings(
+        endpoint_url=_s3_server,
+        bucket=f"artifacts-{uuid.uuid4().hex[:12]}",
+        access_key_id="test-key",
+        secret_access_key=SecretStr("test-secret"),
+    )
+    credentials = {"aws_access_key_id": s3.access_key_id, "aws_secret_access_key": "test-secret"}
+    boto3.client("s3", endpoint_url=s3.endpoint_url, region_name=s3.region, **credentials).create_bucket(
+        Bucket=s3.bucket
+    )
+    return s3

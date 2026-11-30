@@ -2,7 +2,8 @@
 What classify decides for a change set, and what it decides from (`06-workflow-authoring.md`, Classify).
 
 `classify_signals` raises `ClassifySignal`s with no LLM; a read-only agent session rates risk, door and security; the
-workflow combines them into a `Classification`, which labels the PRs and fills their `## Review` section.
+workflow combines them into a `Classification`, which labels the PRs and fills their `## Review` section. What it
+decides by is the `ChangeSet` step's `classify` argument, a `ClassifyRules`.
 """
 
 from typing import Literal
@@ -18,6 +19,22 @@ ReviewRoute = Literal["auto_merge", "human_review"]
 
 class _Model(BaseModel):
     model_config = ConfigDict(frozen=True)
+
+
+class ClassifyRules(_Model):
+    """
+    A `ChangeSet`'s classify rules.
+
+    Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
+    ambiguous spec forces a review.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_paths: list[str] = Field(default_factory=list)  # database schema: migrations, models
+    api_paths: list[str] = Field(default_factory=list)  # the published API surface, such as an OpenAPI snapshot
+    always_review_paths: list[str] = Field(default_factory=list)  # never merged without a person: `.github/**`
+    review_spec_ambiguous: bool = True  # a change whose implementation found the spec ambiguous needs a person
 
 
 class ChangedPath(_Model):

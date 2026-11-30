@@ -14,8 +14,8 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
 - **Merge all, review after**: with `on_green="merge_all"`, a change set classify routed `human_review` is merged as an
   auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
   the reasons, so they review it after the fact.
-- **Merge or wait**: with `on_green="merge"`, a change set classified `auto_merge` in a project whose `auto_merge` is
-  on is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
+- **Merge or wait**: with `on_green="merge"`, a change set classified `auto_merge` by a step whose `auto_merge` is on
+  is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
   requesting changes gets a `review_reply` session, whose `implement` runs the workflow's `rework` and loops CI again,
   then review is asked again.
@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 CIOutcome = Literal["passed", "conflict", "needs_human"]
 MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
-AUTO_MERGE_OFF = "auto-merge is off for this project"
+AUTO_MERGE_OFF = "auto-merge is off for this workflow"
 MERGE_REFUSED = "GitHub refused the merge (such as branch protection requiring an approval, or CI not green)"
 
 
@@ -72,7 +72,7 @@ class ChangeSetFlow:
         await run.tasks.report("prs_opened", prs=prs)
         await self.ci_loop(prs)
         if self.step.on_green != "wait":
-            await self.merge_or_review(await run.classifier.classify(run.prs, self.review))
+            await self.merge_or_review(await run.classifier.classify(run.prs, self.review, rules=self.step.classify))
         else:
             await self.until_closed(list(run.prs), reasons=())
         return run.outputs[CHANGE_SET_KEY]
@@ -160,7 +160,7 @@ class ChangeSetFlow:
         after: list[str] | None = None  # `merge_all`: why classify asked for a review, told once the PRs merged
         if classification.route == "human_review" and self.step.on_green == "merge_all":
             after, classification = classification.reasons, classification.model_copy(update={"route": "auto_merge"})
-        if classification.route == "auto_merge" and not run.input.auto_merge:
+        if classification.route == "auto_merge" and not self.step.auto_merge:
             classification = await run.classifier.route_to_review(prs, classification, AUTO_MERGE_OFF)
         while classification.route == "auto_merge":
             merged = await self.step.merge_slot(self.step, run, prs)
@@ -176,7 +176,7 @@ class ChangeSetFlow:
             await self.take_base()
             await self.ci_loop(list(run.prs))
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
-                classification = await run.classifier.classify(run.prs, self.review)
+                classification = await run.classifier.classify(run.prs, self.review, rules=self.step.classify)
             prs = list(run.prs)
         await self.until_closed(prs, reasons=classification.reasons)
 

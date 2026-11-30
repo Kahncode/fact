@@ -18,7 +18,7 @@ from temporalio.exceptions import ApplicationError
 KEY = "task:M1-99"
 PR = PRRef(repo="acme/widget", number=3, url="https://github.com/acme/widget/pull/3", head_sha="abc")
 PROJECT_FILE = """name: acme
-fact: "~0.6"
+fact: "~0.7"
 repositories:
   - full_name: acme/widget
     role: app

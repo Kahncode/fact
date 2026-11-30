@@ -7,6 +7,7 @@ and its runner names its machine in `X-Fact-Machine-Id` on every call. A Supabas
 """
 
 import hmac
+import secrets
 from dataclasses import dataclass, field
 
 from fact.api.auth import pool_tokens
@@ -14,6 +15,7 @@ from fact.api.auth.classes import AuthClass
 from fact.api.auth.session import COOKIE, SessionSigner
 from fact.api.auth.supabase import SupabaseVerifier, supabase_verifier
 from fact.core.local_auth import ensure_local_token
+from fact.core.presign import URLSigner
 from fact.core.settings import Settings
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -113,3 +115,17 @@ def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession]
         msg = "supabase.url is set but FACT_SESSION_SECRET is not: it signs the session cookie"
         raise AuthConfigError(msg)
     return auth
+
+
+def url_signer(settings: Settings) -> URLSigner:
+    """
+    Sign the local artifact store's presigned URLs with the API's secret.
+
+    That is `fact dev`'s token in dev, else `session_secret`, else a key of this process (its URLs then end with it,
+    and the runner asks again).
+    """
+    if settings.is_dev_environment():
+        return URLSigner(ensure_local_token(settings))
+    if settings.session_secret is not None:
+        return URLSigner(settings.session_secret.get_secret_value())
+    return URLSigner(secrets.token_hex(32))

@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fact.api.auth import authenticator, mount
+from fact.api.auth import authenticator, mount, url_signer
 from fact.api.events import Broker, session_class
 from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
@@ -19,6 +19,7 @@ from fact.api.routers import (
     notifications,
     onboarding,
     pool_tokens,
+    presigned,
     project_settings,
     project_tasks,
     project_tracker,
@@ -40,9 +41,9 @@ from fact.api.temporal import TemporalConnection
 from fact.api.ui import UI_DIST, serve_ui
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
-from fact.core.artifacts import LocalArtifactStore
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.logging import configure_logging
+from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
 from fastapi import FastAPI
 
@@ -63,7 +64,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.broker = Broker()
         app.state.sessions = session_factory(engine, session_class(app.state.broker))
         app.state.auth = authenticator(settings, app.state.sessions)
-        app.state.artifacts = LocalArtifactStore(settings.artifacts_dir)
+        app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
         try:
@@ -92,6 +93,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, run_outputs.router)
     mount(app, human.router)
     mount(app, artifacts.router)
+    mount(app, presigned.router)
     mount(app, notifications.router)
     mount(app, scheduler.router)
     if settings.is_dev_environment():

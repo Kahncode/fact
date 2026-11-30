@@ -64,15 +64,6 @@ class WorkflowsConfig(_Model):
     default: str
 
 
-class ClassifyConfig(_Model):
-    """Path globs (repository-relative, `**` spans folders) whose change raises a classify signal with no LLM."""
-
-    schema_paths: list[str] = []  # database schema: migrations, models
-    api_paths: list[str] = []  # the published API surface, such as an OpenAPI snapshot
-    always_review_paths: list[str] = []  # never merged without a person, such as `.fact/**` and `.github/**`
-    review_spec_ambiguous: bool = True  # a change whose implementation found the spec ambiguous needs a person
-
-
 class ProjectConfig(_Model):
     name: str
     fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
@@ -85,9 +76,6 @@ class ProjectConfig(_Model):
     merge_policy: Literal["human"] = "human"
     require_plan_approval: bool = True
     workflows: WorkflowsConfig
-    classify: ClassifyConfig = ClassifyConfig()
-    auto_merge: bool = True  # merge a change set classified `auto_merge` once CI is green
-    merge_method: Literal["squash", "merge", "rebase"] = "squash"
     # harness and model of every agent step no workflow file stage sets (`fact.worker.routing`)
     defaults: Route = DEFAULT_ROUTE
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits

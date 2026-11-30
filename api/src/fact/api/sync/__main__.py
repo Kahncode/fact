@@ -5,17 +5,18 @@ import asyncio
 import sys
 
 import httpx
+from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start
 from fact.api.temporal import TemporalConnection
-from fact.core.artifacts import LocalArtifactStore
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
 from fact.core.local_auth import auth_headers
 from fact.core.logging import configure_logging, get_logger
+from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.datastructures import State
@@ -36,7 +37,7 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
     state = State()
     state.settings = settings
     state.sessions = session_factory(engine, session_class(forwarder))
-    state.artifacts = LocalArtifactStore(settings.artifacts_dir)
+    state.artifacts = open_store(settings, url_signer(settings))
     state.temporal = TemporalConnection(settings)
     return state
 

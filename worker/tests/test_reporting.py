@@ -180,5 +180,21 @@ async def test_a_retried_attempt_replaces_the_live_bytes_an_earlier_try_left(
     await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n{"type": "ass')
     local = tmp_path / "transcript.jsonl"
     local.write_bytes(b'{"type": "system", "try": 2}\n')
-    await LiveOutput(client, f"{BASE}/api/v1/artifacts", {key: local}, interval=1).flush()
+    await LiveOutput(client, f"{BASE}/api/v1", {key: local}, interval=1).flush()
+    assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()
+
+
+async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, tmp_path: Path) -> None:
+    """Each upload is the whole file, so a file of n bytes waits n / rate seconds before its next one."""
+    key, now = "runs/r/implement/1/output.log", [0.0]
+    local = tmp_path / "output.log"
+    local.write_bytes(b"x" * 100)
+    live = LiveOutput(client, f"{BASE}/api/v1", {key: local}, interval=1, rate=10, clock=lambda: now[0])
+    await live.flush()
+    local.write_bytes(b"x" * 200)
+    now[0] = 9.0  # 100 bytes at 10 a second: not before 10 s
+    await live.flush()
+    assert len((await client.get(f"/api/v1/artifacts/{key}")).content) == 100  # noqa: PLR2004
+    now[0] = 10.0
+    await live.flush()
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()

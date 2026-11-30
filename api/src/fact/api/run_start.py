@@ -1,5 +1,6 @@
 """Start a run: find the task's project, read the task from its default branch, and build the workflow input."""
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from urllib.parse import quote
@@ -73,7 +74,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     for run_id, outcome in (await session.execute(query)).all():
         if outcome != RunOutcome.STOPPED:
             return None
-        if store.exists(key := handoff_key(run_id)):
+        if await asyncio.to_thread(store.exists, key := handoff_key(run_id)):
             return key
     return None
 
@@ -190,9 +191,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         run_url=run_url,
         require_plan_approval=found.config.require_plan_approval if approval is None else approval,
         handoff_ref=handoff_ref,
-        auto_merge=found.config.auto_merge,
-        merge_method=found.config.merge_method,
-        review_spec_ambiguous=found.config.classify.review_spec_ambiguous,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
         runner_pool=found.config.runner_pool,

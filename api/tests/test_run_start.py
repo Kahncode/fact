@@ -60,7 +60,7 @@ def test_plan_approval_from_task_else_project(project: bool, task: bool | None, 
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.6",
+            "fact": "~0.7",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "require_plan_approval": project,
             "workflows": {"default": "standard"},
@@ -74,15 +74,13 @@ def test_plan_approval_from_task_else_project(project: bool, task: bool | None, 
     assert run_input(found, "run-1").require_plan_approval is expected
 
 
-def test_merge_policy_routing_and_step_limits_come_from_the_project() -> None:
+def test_routing_and_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.6",
+            "fact": "~0.7",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
-            "auto_merge": False,
-            "merge_method": "rebase",
             "defaults": {"harness": "claude-code", "model": "haiku"},
             "step_defaults": {"agent": {"max_turns": 7}},
         }
@@ -91,7 +89,6 @@ def test_merge_policy_routing_and_step_limits_come_from_the_project() -> None:
         ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(Task(key="task:M1-01", id="M1-01", title="t"), [])
     )
     run = run_input(found, "run-1")
-    assert (run.auto_merge, run.merge_method) == (False, "rebase")
     assert (run.defaults, run.step_defaults) == (config.defaults, config.step_defaults)
 
 
@@ -99,7 +96,7 @@ def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.6",
+            "fact": "~0.7",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
@@ -228,7 +225,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.6",
+            "fact": "~0.7",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

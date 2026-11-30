@@ -195,7 +195,7 @@ class PostCostCommentInput(_Input):
 class MergeChangeSetInput(_Input):
     run_id: str
     prs: list[PRRef]  # merged in this order, each only at its `head_sha`
-    method: MergeMethod = "squash"
+    method: MergeMethod = "squash"  # the `ChangeSet` step's `merge_method`
 
 
 class FactDirChangedInput(_Input):
@@ -344,6 +344,10 @@ class ClassifySignalsInput(_Input):
     """The change set to classify: each repository's branch against the merge base with its default branch."""
 
     run_id: str
-    project: str  # the project whose `.fact/project.yaml` (in its registered checkout) holds the globs and source
+    project: str  # the project whose `.fact/project.yaml` (in its registered checkout) holds the task source
     task_key: str
     handle: WorkspaceHandle
+    # the `ChangeSet` step's `classify` globs (`fact.core.classification.ClassifyRules`)
+    schema_paths: list[str] = Field(default_factory=list)
+    api_paths: list[str] = Field(default_factory=list)
+    always_review_paths: list[str] = Field(default_factory=list)

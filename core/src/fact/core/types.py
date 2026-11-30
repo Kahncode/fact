@@ -175,9 +175,6 @@ class RunInput(_Model):
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
     require_plan_approval: bool = False  # open an `approve_plan` gate before any work (task, else project setting)
     handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
-    auto_merge: bool = True  # the project's `auto_merge`: fact merges a change set classified `auto_merge`
-    merge_method: MergeMethod = "squash"  # the project's `merge_method`
-    review_spec_ambiguous: bool = True  # the project's `classify.review_spec_ambiguous`
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace

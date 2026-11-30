@@ -225,7 +225,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nfact: '~0.6'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        f"name: widget\nfact: '~0.7'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
         "defaults:\n  harness: fake\n  model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
@@ -376,16 +376,15 @@ async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:
 async def test_the_transcript_is_readable_while_the_step_runs(env: Env) -> None:
     expected = "".join(json.dumps(m) + "\n" for m in MESSAGES)
     key = f"runs/{env.handle.run_id}/implement/1/transcript.jsonl"
-    sent = asyncio.Event()  # set once a live append brought the artifact to the whole transcript
+    sent = asyncio.Event()  # set once a live upload sent the whole transcript
     real = env.client._transport  # noqa: SLF001
 
     class Watch(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
             response = await real.handle_async_request(request)
-            if request.method == "PATCH" and request.url.path.endswith(key):
-                await response.aread()
-                if response.json().get("size") == len(expected.encode()):
-                    sent.set()
+            whole = request.headers.get("content-length") == str(len(expected.encode()))
+            if request.method == "PUT" and request.url.path.endswith(key) and whole and response.is_success:
+                sent.set()
             return response
 
     harness = FakeHarness(delay=30)
