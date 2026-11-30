@@ -19,6 +19,7 @@ import {
   MessageSquareWarning,
   Pause,
   Pencil,
+  PencilSparkles,
   Search,
   Settings,
   ShieldCheck,
@@ -38,6 +39,7 @@ export const Icons = {
   home: House,
   inbox: MessageSquareDot,
   tasks: SquareCheck,
+  planned: PencilSparkles, // a task planned, not yet marked ready
   runs: CirclePlay,
   insights: ChartNoAxesCombined,
   settings: Settings,

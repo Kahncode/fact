@@ -79,7 +79,7 @@ test("the queue lists what starts next in order, then what would join it, then w
     expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*Readyafter#4/), // once #4 is done
   ]);
   expect(rows[2]).toHaveAttribute("data-optimistic", "true");
-  expect(screen.getByRole("table", { name: "Planned" })).not.toBeVisible(); // folded
+  expect(screen.getByRole("table", { name: "Planned" })).toBeVisible();
 });
 
 test("held tasks share one table, a heading row per hold, each waited-on task a short link with its status", async () => {
