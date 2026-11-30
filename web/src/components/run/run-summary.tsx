@@ -1,22 +1,34 @@
-import type { ReactNode } from "react";
+import { createContext, use, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { RelativeTime } from "@/components/relative-time";
 import { formatDuration } from "@/lib/format";
 import { CopyButton } from "@/components/ui/copy-button";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
-// The run's details under its header (which shows its outcome, duration, cost and outputs): who started it and how,
-// the workflow and its build, when, its machine time and human wait, its tokens, and its id. Harness and model are
-// per step, in the step's side panel.
+// The run's details (its header shows its outcome, duration, cost and outputs; its usage table its tokens): who
+// started it and how, the workflow and its build, when, its machine time and human wait, and its id. Harness and model
+// are per step. In the page's flow, under its main column, as a grid; `beside`, from 1860 px (room for them right of
+// the 1280 px page, which keeps its width), in the window's right margin as a sidebar like the task page's: sections
+// separated by thin rules. The run page passes `beside` only while no step is open, as the step's panel takes that room.
 
-const tokens = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const Beside = createContext(false);
 
 function Item({ term, children }: { term: string; children: ReactNode }) {
+  const beside = use(Beside);
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
+    <div
+      className={cn(
+        "flex flex-col gap-0.5",
+        beside &&
+          "min-[1860px]:border-b min-[1860px]:py-3 min-[1860px]:first:pt-0 min-[1860px]:last:border-b-0",
+      )}
+    >
+      <dt className={cn("text-xs text-muted-foreground", beside && "min-[1860px]:font-semibold")}>
+        {term}
+      </dt>
       <dd className="text-sm">{children}</dd>
     </div>
   );
@@ -28,19 +40,6 @@ function RunId({ id }: { id: string }) {
       <code className="text-xs">{id}</code>
       <CopyButton text={id} label="Copy run id" className="p-0.5" />
     </span>
-  );
-}
-
-function Tokens({ run }: { run: Run }) {
-  const unknown = run.cost_unknown_steps;
-  return (
-    <>
-      {tokens.format(run.tokens_in)} in · {tokens.format(run.tokens_out)} out
-      <span className="block text-xs text-muted-foreground">
-        {tokens.format(run.cache_read_tokens)} cache read
-        {unknown > 0 && ` · ${String(unknown)} step(s) reported no cost`}
-      </span>
-    </>
   );
 }
 
@@ -56,34 +55,37 @@ function Build({ run }: { run: Run }) {
   );
 }
 
-export function RunSummary({ run }: { run: Run }) {
+export function RunSummary({ run, beside = false }: { run: Run; beside?: boolean }) {
   return (
-    <dl
-      aria-label="Run summary"
-      className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-6 gap-y-3"
-    >
-      <Item term="Started by">
-        {run.started_by} · {run.trigger}
-      </Item>
-      <Item term="Workflow and build">
-        <Build run={run} />
-      </Item>
-      <Item term="Started">
-        {run.started_at ? <RelativeTime value={run.started_at} /> : "Not yet"}
-      </Item>
-      <Item term="Ended">{run.ended_at ? <RelativeTime value={run.ended_at} /> : "—"}</Item>
-      <Item term="Total machine time">
-        <span className="font-mono">{formatDuration(run.machine_seconds)}</span>
-        <span className="block text-xs text-muted-foreground">
-          human wait {formatDuration(run.human_wait_seconds)}
-        </span>
-      </Item>
-      <Item term="Tokens">
-        <Tokens run={run} />
-      </Item>
-      <Item term="Run id">
-        <RunId id={run.id} />
-      </Item>
-    </dl>
+    <Beside value={beside}>
+      <dl
+        aria-label="Run summary"
+        className={cn(
+          "grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-6 gap-y-3",
+          beside &&
+            "min-[1860px]:absolute min-[1860px]:top-0 min-[1860px]:left-full min-[1860px]:ml-10 min-[1860px]:flex min-[1860px]:w-64 min-[1860px]:flex-col min-[1860px]:gap-0",
+        )}
+      >
+        <Item term="Started by">
+          {run.started_by} · {run.trigger}
+        </Item>
+        <Item term="Workflow and build">
+          <Build run={run} />
+        </Item>
+        <Item term="Started">
+          {run.started_at ? <RelativeTime value={run.started_at} /> : "Not yet"}
+        </Item>
+        <Item term="Ended">{run.ended_at ? <RelativeTime value={run.ended_at} /> : "—"}</Item>
+        <Item term="Total machine time">
+          <span className="font-mono">{formatDuration(run.machine_seconds)}</span>
+          <span className="block text-xs text-muted-foreground">
+            human wait {formatDuration(run.human_wait_seconds)}
+          </span>
+        </Item>
+        <Item term="Run id">
+          <RunId id={run.id} />
+        </Item>
+      </dl>
+    </Beside>
   );
 }

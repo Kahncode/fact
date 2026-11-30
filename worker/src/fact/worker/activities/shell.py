@@ -22,7 +22,7 @@ from fact.core.project_config import (
     parse_project_config,
     parse_repo_config,
 )
-from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.workspace_git import WorkspaceGit
@@ -38,6 +38,22 @@ NL = "\n"
 
 def _tail_bytes(text: str, max_bytes: int) -> str:
     return text.encode("utf-8")[-max_bytes:].decode("utf-8", errors="ignore")
+
+
+class _Tail:
+    """A command's last `TAIL_LINES` lines, and the size of its whole output in bytes."""
+
+    def __init__(self) -> None:
+        self.lines: deque[str] = deque(maxlen=TAIL_LINES)
+        self.total = 0
+
+    def append(self, line: str) -> None:
+        self.total += len(line.encode("utf-8")) + (1 if self.total else 0)
+        self.lines.append(line)
+
+    def text(self) -> str:
+        """Return the output's end for the fix session, with a notice when it is not the whole output."""
+        return cut_text(NL.join(self.lines), TAIL_BYTES, tail=True, whole="in the step's log", total=self.total)
 
 
 class ShellActivities:
@@ -100,12 +116,12 @@ class ShellActivities:
         deadline = time.monotonic() + spec.timeout_s
         for argv in commands:
             step.log(f"$ {' '.join(argv)}")
-            tail: deque[str] = deque(maxlen=TAIL_LINES)
+            tail = _Tail()
             code, timed_out = await self._exec(spec, argv, worktree, deadline, step, tail)
             if code != 0:
                 reason = "timed out" if timed_out else f"exited with {code}"
                 step.log(f"command {reason}")
-                text = _tail_bytes(NL.join(tail), TAIL_BYTES)
+                text = tail.text()
                 outputs = {"command": argv, "exit_code": code, "failure_output": text}
                 header = f"`{' '.join(argv)}` {reason}" + NL
                 header = limit_text(header, SUMMARY_MAX_BYTES // 2)
@@ -143,7 +159,7 @@ class ShellActivities:
         worktree: str,
         deadline: float,
         step: StepContext,
-        tail: deque[str],
+        tail: _Tail,
     ) -> tuple[int, bool]:
         remaining = max(deadline - time.monotonic(), 0.0)
         code, timed_out = -1, False

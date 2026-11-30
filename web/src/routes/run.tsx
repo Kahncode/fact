@@ -13,7 +13,7 @@ import { RunSummary } from "@/components/run/run-summary";
 import { StepLayout } from "@/components/run/step-layout";
 import { StepPanel } from "@/components/run/step-panel";
 import { StepsTable } from "@/components/run/steps-table";
-import { UsageTables } from "@/components/run/usage-tables";
+import { UsageSection } from "@/components/run/usage-tables";
 import { PAGE_CLASSES } from "@/lib/page";
 import { ErrorState, Loading } from "@/components/states";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
@@ -24,10 +24,11 @@ import { useRemember } from "@/lib/recent";
 type Run = Schemas["RunDetail"];
 
 // The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
-// and outputs first, then the actions, the graph, the steps table and their usage, the details, and lower the folded
-// classification. The selected step attempt is in the URL (`?step=<id>`), so a link opens its panel; with a step open
-// the page splits across the whole window (`StepLayout`). Closing it (its button, Escape, or a click on its node or
-// row again) brings the page back to its usual width.
+// and outputs first, then the actions, the graph, the steps table and their usage, the details (in the window's right
+// margin when it has room and no step is open), and lower the folded classification. The selected step attempt is in
+// the URL (`?step=<id>`), so a link opens its panel; with a step open the page splits across the whole window
+// (`StepLayout`). Closing it (its button, Escape, or a click on its node or row again) brings the page back to its
+// usual width.
 
 const FIELDS = "input, textarea, select, [contenteditable=true]";
 
@@ -63,7 +64,7 @@ function MainColumn({
   onSelect: (step: Schemas["StepOut"]) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-6">
+    <div className="relative flex min-w-0 flex-1 flex-col gap-6">
       <RunGraph
         manifest={run.manifest}
         run={run}
@@ -77,13 +78,8 @@ function MainColumn({
         </h2>
         <StepsTable run={run} now={now} selected={selected?.id} onSelect={onSelect} />
       </section>
-      <section aria-labelledby="run-usage" className="flex flex-col gap-2">
-        <h2 id="run-usage" className="text-lg font-semibold">
-          Usage
-        </h2>
-        <UsageTables run={run} onSelect={onSelect} />
-      </section>
-      <RunSummary run={run} />
+      <UsageSection run={run} onSelect={onSelect} />
+      <RunSummary run={run} beside={selected === undefined} />
       {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
       <ClassificationSection run={run} />
       <PreviousRuns run={run} project={project} now={now} />

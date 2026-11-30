@@ -550,7 +550,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List the project's tasks from the task mirror, each with its place in the queue and its latest run.
+         * @description List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page.
          */
         get: operations["list_tasks_api_v1_projects__project__tasks_get"];
         put?: never;
@@ -4695,10 +4695,16 @@ export interface operations {
                 type?: string | null;
                 complexity?: string | null;
                 priority?: string | null;
+                /** @description One of its labels, case-insensitive */
+                label?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
                 /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
                 closed_since?: string | null;
+                /** @description At most this many tasks, from `offset` */
+                limit?: number | null;
+                /** @description The tasks to skip, with `limit` */
+                offset?: number;
             };
             header?: never;
             path: {

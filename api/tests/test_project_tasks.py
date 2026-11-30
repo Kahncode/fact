@@ -140,6 +140,23 @@ async def test_closed_since_lists_the_tasks_closed_in_the_window(
     assert await closed("2026-11-02T00:00:00Z") == []
 
 
+async def test_closed_tasks_come_newest_closed_first_in_pages(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    github.issues[2].closed = 60
+    github.add(8, READY, "area:ui", state="closed", reason="completed", closed=600)
+    github.add(9, READY, state="closed", reason="completed", closed=300)
+    await _mirror(app, github)
+
+    async def ids(**params: str | int) -> list[str]:
+        return [t["id"] for t in (await client.get(TASKS, params={"scope": "closed", **params})).json()]
+
+    assert await ids() == ["8", "9", "2"]
+    assert await ids(limit=2) == ["8", "9"]
+    assert await ids(limit=2, offset=2) == ["2"]
+    assert await ids(label="AREA:UI") == ["8"]
+
+
 async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: AsyncClient) -> None:
     first = await _add_run(client, 1, "gh:acme/app#1", status="finished", outcome="failed")
     second = await _add_run(client, 2, "gh:acme/app#1")

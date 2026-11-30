@@ -52,25 +52,33 @@ export function CopyButton({
 }
 
 /**
- * A block with its copy button on its top right, in a column of its own beside the content, so a scrollbar of the
- * content (`children`, which scrolls itself and has no background of its own) never runs under it.
+ * A block with its copy button on its top right. The box scrolls itself (`scroll` caps its height) and the button sits
+ * inside it, floated and sticky: the text wraps around it, it stays in view as the content scrolls, and it is always
+ * left of the scrollbar. `children` must not scroll vertically themselves.
  */
 export function CopyBox({
   text,
   label,
   className,
+  scroll,
   children,
 }: {
   text: string | (() => string);
   label?: string | undefined;
   /** The box's background, border and rounding. */
   className?: string;
+  /** The box's maximum height, such as `max-h-[60vh]`; it scrolls past it. */
+  scroll?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex min-w-0 items-start", className)}>
-      <div className="min-w-0 flex-1 self-stretch">{children}</div>
-      <CopyButton text={text} label={label} className="m-0.5 shrink-0" />
+    <div className={cn("min-w-0", scroll && ["overflow-y-auto", scroll], className)}>
+      <CopyButton
+        text={text}
+        label={label}
+        className="sticky top-0 z-10 float-right m-0.5 bg-inherit"
+      />
+      {children}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from fact.core.activity_contract import CheckResult
-from fact.core.types import PRRef, StepResult, limit_text
+from fact.core.types import PRRef, StepResult, cut_text
 
 CONTEXT_MAX_BYTES = 32 * 1024  # failure context handed to a fix session
 
@@ -18,7 +18,7 @@ def failure_context(failures: Sequence[tuple[CheckResult, StepResult]]) -> str:
             parts.append(f"### {check.name}: `{argv}` exited with {code}\n\n```\n{output}\n```")
         else:
             parts.append(f"### {check.name}: {check.outcome}\n\n{step.summary}")
-    return limit_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
 
 
 def ci_failure_context(failed: Sequence[tuple[PRRef, StepResult]]) -> str:
@@ -33,4 +33,4 @@ def ci_failure_context(failed: Sequence[tuple[PRRef, StepResult]]) -> str:
             name, conclusion, url, tail = (job.get(k, "") for k in ("name", "conclusion", "url", "log_tail"))
             where = f"{pr.repo}#{pr.number} at {pr.head_sha[:12]}"
             parts.append(f"### {name}: {conclusion} on {where}\n\n{url}\n\nEnd of the log:\n\n```\n{tail}\n```")
-    return limit_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)

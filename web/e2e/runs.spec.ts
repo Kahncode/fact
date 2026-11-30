@@ -25,7 +25,7 @@ test("the runs list filtered to failed runs shows only those, and the filter sta
 
 test("every project's runs are at /runs", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "All runs" }).click();
+  await page.getByRole("link", { name: /^Running/ }).click();
   await expect(page).toHaveURL(/\/runs$/);
   await expect(page.getByRole("table", { name: "Runs" }).getByRole("row")).toHaveCount(7);
 });

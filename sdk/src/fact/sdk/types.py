@@ -25,6 +25,7 @@ from fact.core.types import (
     WorkspaceHandle,
     WorkspaceSpec,
     change_set_output,
+    cut_text,
     limit_text,
 )
 
@@ -68,5 +69,6 @@ __all__ = [
     "WorkspaceHandle",
     "WorkspaceSpec",
     "change_set_output",
+    "cut_text",
     "limit_text",
 ]

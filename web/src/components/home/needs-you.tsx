@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { projectsQuery } from "@/api/queries";
 import { needsYouRows, useOpenNotifications } from "@/components/home/home-data";
+import { ProjectChip } from "@/components/home/home-row";
+import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
 import { askOf, KIND_DOT, type InboxRow, type Notification } from "@/components/inbox/model";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { RelativeTime } from "@/components/relative-time";
@@ -12,10 +14,11 @@ import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // Home's Needs you (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task, as the
-// inbox groups it. A row opens that item in the inbox, where its card holds the action; the row has no button of its
-// own. What needs nobody (a usage-limit wait, a finished run's notice) is not here (`home-data.ts`).
+// inbox groups it, the first few (`HOME_SHOWN`). A row opens that item in the inbox, where its card holds the action;
+// the row has no button of its own. The heading opens the inbox. What needs nobody (a usage-limit wait, a finished
+// run's notice) is not here (`home-data.ts`).
 
-/** Where a row opens: its item in its project's inbox, or in the inbox Home shows for an item of no project. */
+/** Where a row opens: its item in the project's inbox on a project's home, else in yours (`/inbox`). */
 function ItemLink({
   item,
   project,
@@ -37,11 +40,13 @@ function ItemLink({
       {children}
     </Link>
   ) : (
-    <Link to="/" search={{ item: item.id }} className={className}>
+    <Link to="/inbox" search={{ item: item.id }} className={className}>
       {children}
     </Link>
   );
 }
+
+const URGENT = new Set(["urgent", "high"]);
 
 function Row({
   row,
@@ -63,8 +68,8 @@ function Row({
     <li>
       <ItemLink
         item={item}
-        project={project}
-        className="flex min-w-0 items-start gap-3 px-3 py-2 hover:bg-paper-sunken/50"
+        project={across ? undefined : project}
+        className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-paper-sunken/50"
       >
         <span
           aria-hidden="true"
@@ -74,22 +79,40 @@ function Row({
           )}
         />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn("truncate text-sm text-ink", unread && "font-semibold")}>
+          <span
+            className={cn("truncate text-sm text-ink", unread ? "font-semibold" : "font-medium")}
+          >
             {title}
           </span>
           <span className="truncate text-xs text-muted-foreground">{askOf(item)}</span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
-          <span className="flex gap-2">
-            {across && project && <span>{project}</span>}
-            {row.taskKey && <span className="font-mono">{shortKey(row.taskKey)}</span>}
-            {priority && <span className="font-mono">{priority}</span>}
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs">
+            {across && project && <ProjectChip name={project} />}
+            {row.taskKey && (
+              <span className="font-mono text-sage-ink">{shortKey(row.taskKey)}</span>
+            )}
           </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
+          {priority && (
+            <span
+              className={cn(
+                "font-mono",
+                URGENT.has(priority) && "font-semibold text-status-failed",
+              )}
+            >
+              {priority}
+            </span>
+          )}
           <RelativeTime value={item.created_at} />
         </span>
       </ItemLink>
     </li>
   );
+}
+
+/** Where the heading leads: the project's inbox, or yours across projects. */
+function inboxLink(project: string | undefined): LinkProps {
+  return project ? { to: "/$project/inbox", params: { project } } : { to: "/inbox" };
 }
 
 /** Needs you, of `project` or, without it, of every project (each row then names its project). */
@@ -99,39 +122,39 @@ export function NeedsYou({ project }: { project?: string | undefined }) {
   const names = new Map(projects.data?.map((known) => [known.id, known.name]));
   const rows = needsYouRows(list.data ?? []);
   const taskOf = useInboxTasks(rows);
+  const link = inboxLink(project);
   return (
-    <section aria-labelledby="home-needs-you" className="flex flex-col gap-3">
-      <h2 id="home-needs-you" className="text-lg font-semibold">
-        Needs you{" "}
-        <span className="font-mono text-base font-bold">{list.data ? rows.length : "–"}</span>
-      </h2>
+    <HomeSection id="home-needs-you" title="Needs you" count={list.data && rows.length} link={link}>
       {list.isPending && <Loading label="Loading what needs you…" />}
       {list.isError && (
         <ErrorState message="Could not load what needs you." onRetry={() => void list.refetch()} />
       )}
       {list.data && rows.length === 0 && (
-        <p className="text-muted-foreground">Nothing needs you.</p>
+        <p className="text-sm text-muted-foreground">Nothing needs you.</p>
       )}
       {rows.length > 0 && (
-        <ul aria-label="Needs you" className="flex flex-col rounded-md border bg-card py-1">
-          {rows.map((row) => {
-            const item = row.items[0];
-            const task = taskOf(row);
-            const owner =
-              project ?? (item?.project_id == null ? undefined : names.get(item.project_id));
-            return (
-              <Row
-                key={row.key}
-                row={row}
-                title={[task?.title, row.taskKey].find(Boolean) ?? item?.title ?? ""}
-                priority={task ? (task.effective_priority ?? task.priority) : undefined}
-                project={owner}
-                across={!project}
-              />
-            );
-          })}
-        </ul>
+        <div className="flex grow flex-col rounded-md border bg-card p-1">
+          <ul aria-label="Needs you" className="flex flex-col">
+            {rows.slice(0, HOME_SHOWN).map((row) => {
+              const item = row.items[0];
+              const task = taskOf(row);
+              const owner =
+                project ?? (item?.project_id == null ? undefined : names.get(item.project_id));
+              return (
+                <Row
+                  key={row.key}
+                  row={row}
+                  title={[task?.title, row.taskKey].find(Boolean) ?? item?.title ?? ""}
+                  priority={task ? (task.effective_priority ?? task.priority) : undefined}
+                  project={owner}
+                  across={!project}
+                />
+              );
+            })}
+          </ul>
+          <More hidden={rows.length - HOME_SHOWN} link={link} />
+        </div>
       )}
-    </section>
+    </HomeSection>
   );
 }

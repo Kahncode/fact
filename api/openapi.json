@@ -8045,7 +8045,7 @@
     },
     "/api/v1/projects/{project}/tasks": {
       "get": {
-        "description": "List the project's tasks from the task mirror, each with its place in the queue and its latest run.",
+        "description": "List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page.",
         "operationId": "list_tasks_api_v1_projects__project__tasks_get",
         "parameters": [
           {
@@ -8139,6 +8139,24 @@
             }
           },
           {
+            "description": "One of its labels, case-insensitive",
+            "in": "query",
+            "name": "label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of its labels, case-insensitive",
+              "title": "Label"
+            }
+          },
+          {
             "description": "Case-insensitive, in the key or the title",
             "in": "query",
             "name": "text",
@@ -8173,6 +8191,39 @@
               ],
               "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
               "title": "Closed Since"
+            }
+          },
+          {
+            "description": "At most this many tasks, from `offset`",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "At most this many tasks, from `offset`",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "The tasks to skip, with `limit`",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "The tasks to skip, with `limit`",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           }
         ],

@@ -35,7 +35,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
     from fact.sdk.component import Component
     from fact.sdk.converse import comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES
@@ -72,7 +72,7 @@ def resume_context(question: str, answered: Answered) -> str:
     ]
     if answered.thread:
         parts.append(f"### The thread\n\n{comments_text(answered.thread)}")
-    return limit_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
 
 
 def stopped_by(result: StepResult, question: str, answered: Answered) -> StepResult:
@@ -151,7 +151,7 @@ class AskSteps(Component):
             handled = list(dict.fromkeys([*handled, *(c.id for c in conversation.comments)]))
             if conversation.answer is not None and conversation.decision != "ask":
                 decision = GateDecision.APPROVE if conversation.decision == "continue" else GateDecision.REJECT
-                note = conversation.answer.instructions[:NOTE_MAX_CHARS]
+                note = cut_text(conversation.answer.instructions, NOTE_MAX_CHARS)
                 self.run.human.answer_own_gate(GateAnswer(gate_id=gate.gate_id, decision=decision, note=note))
         return thread
 

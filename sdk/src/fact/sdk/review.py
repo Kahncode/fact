@@ -8,7 +8,7 @@ that passed but whose answer does not parse is `failed_error`, like a session th
 from typing import Literal
 
 from fact.core.activity_contract import CriterionResult
-from fact.core.types import limit_text
+from fact.core.types import cut_text
 from fact.sdk.failures import CONTEXT_MAX_BYTES
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -64,4 +64,4 @@ def review_context(review: Review) -> str:
     if findings:
         lines = [f"{i}. **{f.severity}** {_where(f)}{f.message}" for i, f in enumerate(findings, 1)]
         parts.append("### Findings (low ones are optional)\n\n" + "\n".join(lines))
-    return limit_text("\n\n".join(parts), CONTEXT_MAX_BYTES)
+    return cut_text("\n\n".join(parts), CONTEXT_MAX_BYTES)

@@ -1,4 +1,4 @@
-from fact.core.types import limit_text
+from fact.core.types import CUT_MARKER, cut_text, limit_text
 
 
 def test_limit_text_short_unchanged() -> None:
@@ -24,3 +24,24 @@ def test_limit_text_cuts_on_character_boundary() -> None:
 def test_limit_text_non_positive() -> None:
     assert limit_text("abc", 0) == ""
     assert limit_text("abc", -1) == ""
+
+
+LIMIT = 500
+
+
+def test_cut_text_leaves_text_within_the_limit_alone() -> None:
+    assert cut_text("hello", 10) == "hello"
+
+
+def test_cut_text_says_what_it_cut_within_the_limit() -> None:
+    text = "é" * 1000  # 2,000 bytes
+    head = cut_text(text, LIMIT)
+    assert len(head.encode()) <= LIMIT
+    assert head.startswith("é")
+    assert f"{CUT_MARKER}: its end is cut," in head
+    assert "of 2000 bytes kept, the limit is 500]" in head
+    tail = cut_text(text, LIMIT, tail=True, whole="in the step's log", total=9000)
+    assert len(tail.encode()) <= LIMIT
+    assert tail.startswith(f"{CUT_MARKER}: its start is cut,")
+    assert "of 9000 bytes kept, the limit is 500; the whole text is in the step's log]" in tail
+    assert tail.endswith("é")

@@ -8,7 +8,7 @@ import type { Column } from "@/lib/table";
 
 type Run = Schemas["RunRow"];
 
-// The columns of a table of runs (`DataTable`): the Runs page and Home's "Running now". The whole row opens the run's
+// The columns of a table of runs (`DataTable`): the Runs page. The whole row opens the run's
 // page; its status (the dot, then the stage it is at, or how it ended) is the row link; the task column is the task's
 // own link, its PRs theirs.
 

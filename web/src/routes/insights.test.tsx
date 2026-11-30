@@ -186,18 +186,34 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
       .map((item) => item.textContent),
   ).toEqual(["Merged by fact2", "Merged after review1", "Other1", "Failed3"]);
   expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
-  const cost = screen.getByRole("list", { name: "Cost per day legend" });
+  // an unknown cost is never 0: the total says so, and the legend names the rings marking those days
+  const cost = within(screen.getByLabelText("Cost per day figures"));
+  expect(cost.getAllByRole("definition").map((value) => value.textContent)).toEqual([
+    "$12.40+2 steps reported no cost",
+    "$4.13", // the average over the 3 days
+    "$8.40",
+  ]);
+  expect(cost.getAllByRole("term").map((label) => label.textContent)).toEqual([
+    "Over 3 days",
+    "Average per day",
+    "Peak, Nov 27",
+  ]);
   expect(
-    within(cost)
+    within(screen.getByRole("list", { name: "Cost per day legend" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Known cost$12.40+", "Reported no cost2 steps"]);
-  const actions = screen.getByRole("list", { name: "Human actions per day legend" });
-  expect(
-    within(actions)
-      .getAllByRole("listitem")
-      .map((item) => item.textContent),
-  ).toEqual(["Opened6", "Resolved3", "Outstanding now3"]);
+  ).toEqual(["Daily cost", "7-day average", "Steps reported no cost"]);
+  const actions = within(screen.getByLabelText("Human actions per day figures"));
+  expect(actions.getAllByRole("definition").map((value) => value.textContent)).toEqual([
+    "3",
+    "6",
+    "3",
+  ]);
+  expect(actions.getAllByRole("term").map((label) => label.textContent)).toEqual([
+    "Waiting on you now",
+    "Opened",
+    "Resolved",
+  ]);
   expect(screen.queryByRole("table", { name: "Stages" })).toBeNull(); // per stage is a workflow's
 
   const rows = within(

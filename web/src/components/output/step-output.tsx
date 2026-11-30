@@ -26,7 +26,7 @@ const LABELS: Record<Tab, string> = {
   transcript: "Transcript",
   log: "Log",
   files: "Files edited",
-  answer: "Answer",
+  answer: "Output",
 };
 
 function downloadUrl(key: string): string {
@@ -37,13 +37,11 @@ function Tabs({
   tabs,
   shown,
   onSelect,
-  labels = LABELS,
   children,
 }: {
   tabs: Tab[];
   shown: Tab;
   onSelect: (tab: Tab) => void;
-  labels?: Record<Tab, string>;
   children: ReactNode;
 }) {
   return (
@@ -63,11 +61,11 @@ function Tabs({
               shown === name && "bg-paper-sunken font-semibold",
             )}
           >
-            {labels[name]}
+            {LABELS[name]}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={labels[shown]} className="flex min-h-0 flex-1 flex-col">
+      <div role="tabpanel" aria-label={LABELS[shown]} className="flex min-h-0 flex-1 flex-col">
         {children}
       </div>
     </section>
@@ -147,8 +145,6 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   );
 }
 
-const PLAIN_LABELS: Record<Tab, string> = { ...LABELS, answer: "Outputs" };
-
 /** Any other step: its inputs, its log and the outputs it recorded. */
 function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   const [tab, setTab] = useState<Tab>("log");
@@ -160,7 +156,7 @@ function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   ]);
   const shown = tabs.includes(tab) ? tab : "log";
   return (
-    <Tabs tabs={tabs} shown={shown} onSelect={setTab} labels={PLAIN_LABELS}>
+    <Tabs tabs={tabs} shown={shown} onSelect={setTab}>
       {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "log" && <Log step={step} />}
       {shown === "answer" && outputs && (

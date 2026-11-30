@@ -169,7 +169,7 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
 async def list_tasks(
     project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
 ) -> list[TaskOut]:
-    """List the project's tasks from the task mirror, each with its place in the queue and its latest run."""
+    """List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page."""
     await _known(session, project)
     running = await _running(session, project)
     views = await project_queue(request.app.state, session, project, running, filters.states)
@@ -186,7 +186,7 @@ async def list_tasks(
         )
         for v in views
     )
-    return [t for t in tasks if filters.matches(t)]
+    return filters.page(list(tasks))
 
 
 async def _hydrated(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> None:
