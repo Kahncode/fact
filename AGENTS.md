@@ -38,7 +38,7 @@ fact/
 │   (each package: src/fact/<name>/ and tests/)
 ├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py); scripts/tests/ tests the .claude/hooks scripts
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
-├── .fact/                 fact's own project config, workflows and prompts
+├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── docs/spec/             design, one file per section (start at README.md)
 ├── tasks/                 backlog.md, and the file tasks left from the M0–M2 bootstrap
 ├── .github/workflows/     CI (ci.yaml)
@@ -237,6 +237,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 - It must run on Windows, macOS and Linux: use `pathlib`, no shell-specific syntax, and run subprocesses with argument lists, not shell strings.
 - Line endings follow the platform: LF in the repository, CRLF in a Windows checkout (`* text=auto` in `.gitattributes`, git's `core.autocrlf`); Prettier (`endOfLine: auto`), black and ruff keep each file's, so formatting changes no line ending. A file `git status` lists with an empty `git diff` is a line-ending artefact, not a change: never commit it or work around it.
 - Business logic lives in Python, explicit in code: no stored procedures, triggers or logic hidden in SQL.
+- URLs are namespaced, never reserved (UI routes and API paths alike): a path level holds either fixed words or one parameter, never both, so every user- or tracker-chosen name (project, task key, run id) sits under a fixed word naming its kind (`/projects/<name>`, `runs/<id>`). Never add a route beside a parameter at the same level, and never answer a collision with a reserved-name list (`docs/spec/16-decisions.md`).
 - Plain, mainstream code over clever abstractions: plain SQLAlchemy 2 async ORM, plain FastAPI routers, Pydantic v2 models. Don't build frameworks.
 - Temporal workflow code is deterministic: no I/O, clock or randomness in workflows. All side effects go in activities.
 - Runs must survive a worker or process restart. Never keep state a run's correctness or coordination depends on in process memory (no per-run lock dicts like `defaultdict(asyncio.Lock)`, no in-memory registries keyed by run, no assuming a retry lands on the same process). Keep it in Temporal, the database, the artifact store or on disk (git's state in the worktree); coordinate with heartbeats and heartbeat timeouts, `WAIT_CANCELLED`, idempotent activities that resume partial work, and the external system's own locks (git `index.lock`). A process-local cache is fine only if losing it changes nothing but speed.
