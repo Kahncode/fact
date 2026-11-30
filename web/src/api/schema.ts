@@ -1040,7 +1040,9 @@ export interface paths {
         };
         /**
          * Search
-         * @description Find projects by name, open tasks by key or title, and runs by id, task key or task title; nothing for no text.
+         * @description Find projects, tasks and runs; nothing for no text.
+         *
+         *     Projects by name, tasks (open and closed, ranked) by key, issue number or title words, runs by id prefix or task.
          */
         get: operations["search_api_v1_search_get"];
         put?: never;
@@ -2833,8 +2835,11 @@ export interface components {
             key: string;
             /** Project */
             project: string;
+            state: components["schemas"]["TaskState"];
             /** Title */
             title: string;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** SessionOut */
         SessionOut: {
@@ -5413,7 +5418,7 @@ export interface operations {
     search_api_v1_search_get: {
         parameters: {
             query?: {
-                /** @description Case-insensitive, anywhere in the field */
+                /** @description Case-insensitive: a key, an issue number (`123`, `#123`), title words */
                 q?: string;
                 /** @description At most this many of each kind */
                 limit?: number;

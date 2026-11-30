@@ -1,5 +1,6 @@
 """`GET /api/v1/search`: the header's search box finds projects, open tasks and runs."""
 
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any
 
@@ -27,19 +28,36 @@ async def _mirror(app: FastAPI, *tasks: MirroredTask) -> None:
         await session.commit()
 
 
-async def test_finds_open_tasks_by_key_or_title_and_says_which_can_start(client: AsyncClient, app: FastAPI) -> None:
+async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_closed(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    def day(n: int) -> datetime:
+        return datetime(2026, 11, n, tzinfo=UTC)
+
     await _mirror(
         app,
         MirroredTask(key="gh:acme/app#12", project="fact", title="Search box", state="open", labels=["fact:ready"]),
-        MirroredTask(key="gh:acme/app#120", project="fact", title="Other", state="open", labels=["fact:planned"]),
-        MirroredTask(key="gh:acme/app#121", project="fact", title="Done", state="closed", labels=["fact:ready"]),
-        MirroredTask(key="gh:acme/app#122", minimal=True, state="open"),
+        MirroredTask(key="gh:acme/app#120", project="fact", title="Box search", state="open", updated_at=day(3)),
+        MirroredTask(key="gh:acme/app#121", project="fact", title="Search the box", state="closed", updated_at=day(9)),
+        MirroredTask(key="gh:acme/app#122", project="fact", title="Old box search", state="open", updated_at=day(1)),
+        MirroredTask(key="gh:other/lib#12", project="remote", title="Elsewhere", state="closed"),
+        MirroredTask(key="gh:acme/app#123", minimal=True, state="open"),
     )
     await _run(client, "gh:acme/app#120")
 
-    by_key = (await _search(client, "GH:ACME/APP#12"))["tasks"]
-    assert [(t["key"], t["can_start"]) for t in by_key] == [("gh:acme/app#12", True), ("gh:acme/app#120", False)]
-    assert [t["key"] for t in (await _search(client, "search b"))["tasks"]] == ["gh:acme/app#12"]
+    # a number finds that issue in every project, first; the other keys holding it after
+    by_number = [(t["key"], t["state"]) for t in (await _search(client, "#12"))["tasks"]]
+    assert by_number[:2] == [("gh:acme/app#12", "ready"), ("gh:other/lib#12", "closed")]
+    assert [t["key"] for t in (await _search(client, "12"))["tasks"]][:2] == ["gh:acme/app#12", "gh:other/lib#12"]
+
+    # title words in any order: title prefix first, then the others open before closed, newest update first
+    found = (await _search(client, "box SEARCH"))["tasks"]
+    assert [(t["key"], t["state"], t["can_start"]) for t in found] == [
+        ("gh:acme/app#120", "running", False),
+        ("gh:acme/app#122", "planned", False),
+        ("gh:acme/app#12", "ready", True),
+        ("gh:acme/app#121", "closed", False),
+    ]
 
 
 async def test_finds_runs_by_id_task_key_or_task_title(client: AsyncClient, app: FastAPI) -> None:

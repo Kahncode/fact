@@ -4211,15 +4211,32 @@
             "title": "Project",
             "type": "string"
           },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "required": [
           "key",
           "title",
           "project",
+          "state",
+          "updated_at",
           "can_start"
         ],
         "title": "SearchTask",
@@ -9362,17 +9379,17 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "Find projects by name, open tasks by key or title, and runs by id, task key or task title; nothing for no text.",
+        "description": "Find projects, tasks and runs; nothing for no text.\n\nProjects by name, tasks (open and closed, ranked) by key, issue number or title words, runs by id prefix or task.",
         "operationId": "search_api_v1_search_get",
         "parameters": [
           {
-            "description": "Case-insensitive, anywhere in the field",
+            "description": "Case-insensitive: a key, an issue number (`123`, `#123`), title words",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
               "default": "",
-              "description": "Case-insensitive, anywhere in the field",
+              "description": "Case-insensitive: a key, an issue number (`123`, `#123`), title words",
               "maxLength": 200,
               "title": "Q",
               "type": "string"

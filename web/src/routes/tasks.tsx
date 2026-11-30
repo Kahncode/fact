@@ -10,6 +10,7 @@ import { useRowKeys } from "@/lib/row-keys";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
+import { useRemember } from "@/lib/recent";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { FinishedTasks } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
@@ -89,6 +90,8 @@ export function TasksPage({
 /** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). */
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
+  const known = task.data;
+  useRemember(known && { kind: "task", project, key: known.key, title: known.title });
   return (
     // One task: its main column and sidebar together, centred, never stretched apart on a wide window.
     <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>

@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
+import { usePageActions, type PageAction } from "@/lib/page-actions";
 
 type TaskDetail = Schemas["TaskDetail"];
 
@@ -20,6 +21,27 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
   const going = task.runs.find((run) => run.status !== "finished");
   const error = start.error ?? ready.error;
   const hint = going ? undefined : runNowBlocker(task);
+  const runNow = () => {
+    start.mutate(task.key, {
+      onSuccess: (started) =>
+        void navigate({
+          to: "/$project/runs/$runId",
+          params: { project, runId: started.run_id },
+        }),
+    });
+  };
+  const markReady = () => {
+    ready.mutate(task.key);
+  };
+  // The header's command box offers the same actions, while the buttons below are on.
+  const actions: PageAction[] = [];
+  if (!going && hint === undefined && !start.isPending) {
+    actions.push({ id: "task:run-now", label: "Run now", detail: task.key, run: runNow });
+  }
+  if (canMarkReady(task) && !ready.isPending) {
+    actions.push({ id: "task:mark-ready", label: "Mark ready", detail: task.key, run: markReady });
+  }
+  usePageActions(actions);
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">
@@ -34,31 +56,14 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
           <Tooltip content={hint}>
             {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
             <TooltipTarget>
-              <Button
-                disabled={hint !== undefined || start.isPending}
-                onClick={() => {
-                  start.mutate(task.key, {
-                    onSuccess: (started) =>
-                      void navigate({
-                        to: "/$project/runs/$runId",
-                        params: { project, runId: started.run_id },
-                      }),
-                  });
-                }}
-              >
+              <Button disabled={hint !== undefined || start.isPending} onClick={runNow}>
                 Run now
               </Button>
             </TooltipTarget>
           </Tooltip>
         )}
         {canMarkReady(task) && (
-          <Button
-            variant="outline"
-            disabled={ready.isPending}
-            onClick={() => {
-              ready.mutate(task.key);
-            }}
-          >
+          <Button variant="outline" disabled={ready.isPending} onClick={markReady}>
             Mark ready
           </Button>
         )}
