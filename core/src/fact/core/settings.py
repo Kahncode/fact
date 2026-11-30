@@ -55,6 +55,15 @@ class TemporalSettings(_Section):
     namespace: str = "default"
     ui_url: str = "http://localhost:8233"  # Temporal Web UI, for run links
     retention_days: int = Field(default=30, ge=1)  # `fact dev` sets it on the namespace: closed histories go after it
+    # A runner on another machine reaches the public frontend (`docs/spec/19-cloud.md`, How a runner connects): over
+    # TLS, trusting only `ca_cert` (fact's own CA; None: the system's roots), checked against `server_name` (None: the
+    # address's host), with a Temporal JWT it asks the API for (`jwt`) and refreshes before it expires
+    tls: bool = False
+    ca_cert: Path | None = None
+    server_name: str | None = None
+    jwt: bool = False
+    # how long a Temporal JWT the API issues is valid (the API's setting)
+    jwt_lifetime: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
 
 
 class ApiSettings(_Section):
@@ -236,6 +245,9 @@ class Settings(BaseSettings):
     # The `service` credential of internal callers outside dev (the control worker, the task sync): the API accepts it
     # and every client sends it (`fact.core.local_auth.auth_headers`); `FACT_SERVICE_TOKEN`. Locally the local token is it
     service_token: SecretStr | None = None
+    # The RSA key (PEM) the API signs runners' Temporal JWTs with and publishes the public half of
+    # (`GET /api/v1/temporal/jwks`); a secret, `FACT_TEMPORAL_JWT_KEY`. None: the API issues none
+    temporal_jwt_key: SecretStr | None = None
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)

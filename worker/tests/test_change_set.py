@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from change_set_github import BOT_ID, FULL_NAME, PR_NUMBER, WRITE_TOKEN, FakeGitHub, private_key
+from change_set_github import BOT_ID, FULL_NAME, PR_NUMBER, WRITE_TOKEN, AppRunGitHub, FakeGitHub, private_key
 from fact.core.activity_contract import PushBranchInput
 from fact.core.github import GitHubApp
 from fact.core.settings import Settings
@@ -20,6 +20,7 @@ from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.git_push import auth_header
 from fact.worker.pr_body import FOOTER_MARKER
 from fact.worker.reporting import StepReporter
+from fact.worker.run_github import ApiGitHub
 from fact.worker.runners import LocalRunner
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
@@ -140,11 +141,11 @@ async def test_pushes_then_creates_then_reuses_pr(  # noqa: PLR0913, PLR0917
     fake: FakeGitHub,
     tmp_path: Path,
 ) -> None:
-    worktree = await _prepare(settings, remote, reporter, run_id, github=github)
+    worktree = await _prepare(settings, remote, reporter, run_id, github=AppRunGitHub(github))
     assert _git("config", "user.name", cwd=worktree) == "fact[bot]"
     assert _git("config", "user.email", cwd=worktree) == f"{BOT_ID}+fact[bot]@users.noreply.github.com"
     _commit(worktree, "one.txt")
-    push = PushActivities(runner, github, reporter)
+    push = PushActivities(runner, AppRunGitHub(github), reporter)
     activities = ChangeSetActivities(github, reporter)
 
     pushed = await _push(push, run_id, worktree)
@@ -190,7 +191,7 @@ async def test_push_refuses_the_default_or_another_branch(  # noqa: PLR0913, PLR
     _commit(worktree, "bad.txt")
 
     with pytest.raises(ApplicationError) as info:
-        await _push(PushActivities(runner, github, reporter), run_id, worktree, branch=branch)
+        await _push(PushActivities(runner, AppRunGitHub(github), reporter), run_id, worktree, branch=branch)
     assert info.value.non_retryable
     assert _git("for-each-ref", "--format=%(refname)", cwd=remote) == "refs/heads/main"
     assert _git("rev-parse", "refs/heads/main", cwd=remote) != _git("rev-parse", "HEAD", cwd=worktree)
@@ -208,11 +209,11 @@ async def test_without_github_app_is_non_retryable(
 
 
 async def test_bot_lookup_failure_falls_back_to_settings(
-    settings: Settings, remote: Path, reporter: StepReporter, run_id: str, key: str
+    settings: Settings, remote: Path, reporter: StepReporter, run_id: str
 ) -> None:
-    down = httpx.MockTransport(lambda _r: httpx.Response(503, json={"message": "unavailable"}))
-    broken = GitHubApp(1, key, api_url="https://gh.test", transport=down)
-    worktree = await _prepare(settings, remote, reporter, run_id, github=broken)
+    down = httpx.MockTransport(lambda _r: httpx.Response(503, json={"detail": "unavailable"}))
+    async with httpx.AsyncClient(transport=down) as api:
+        worktree = await _prepare(settings, remote, reporter, run_id, github=ApiGitHub(api, "http://api.test"))
     assert _git("config", "user.name", cwd=worktree) == settings.commit_author_name
 
 
@@ -229,7 +230,7 @@ async def test_a_pr_github_cannot_open_is_non_retryable(  # noqa: PLR0913, PLR09
 ) -> None:
     worktree = await _prepare(settings, remote, reporter, run_id)
     if problem == "rejected":
-        await _push(PushActivities(runner, github, reporter), run_id, worktree)
+        await _push(PushActivities(runner, AppRunGitHub(github), reporter), run_id, worktree)
         fake.reject_create = True
     with pytest.raises(ApplicationError) as info:
         await ActivityEnvironment().run(ChangeSetActivities(github, reporter).open_change_set, _input(run_id, worktree))
@@ -247,9 +248,9 @@ async def test_restart_after_a_stop_reuses_the_branch_and_the_pr(  # noqa: PLR09
     fake: FakeGitHub,
     client: httpx.AsyncClient,
 ) -> None:
-    push = PushActivities(runner, github, reporter)
+    push = PushActivities(runner, AppRunGitHub(github), reporter)
     activities = ChangeSetActivities(github, reporter)
-    stopped = await _prepare(settings, remote, reporter, run_id, github=github)
+    stopped = await _prepare(settings, remote, reporter, run_id, github=AppRunGitHub(github))
     _commit(stopped, "one.txt")
     await _push(push, run_id, stopped)
     (pr,) = await ActivityEnvironment().run(activities.open_change_set, _input(run_id, stopped))
@@ -257,7 +258,7 @@ async def test_restart_after_a_stop_reuses_the_branch_and_the_pr(  # noqa: PLR09
 
     body = {"workflow_id": "wf-2", "project": "fact", "task_key": "task:M1-11", "workflow_type": "standard"}
     restart = (await client.post("/api/v1/run-records", json=body)).json()["id"]
-    worktree = await _prepare(settings, remote, reporter, restart, github=github)
+    worktree = await _prepare(settings, remote, reporter, restart, github=AppRunGitHub(github))
     assert _git("rev-parse", "--abbrev-ref", "HEAD", cwd=worktree) == BRANCH  # free again, not a suffixed branch
     assert _git("rev-parse", "HEAD", cwd=worktree) == pr.head_sha  # starts from what the stopped run pushed
     _commit(worktree, "two.txt")

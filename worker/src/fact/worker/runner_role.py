@@ -12,6 +12,10 @@ while its harness account is inside its usage reserve, and reports the account's
 versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
 it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
 runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit naming it.
+
+It holds no GitHub App key: every token its commands need, and the identity its clones commit as, come from the API
+for its runs (`run_github.py`). With `temporal.jwt` on it connects to Temporal with a JWT the API issues and replaces
+it before it expires (`temporal_jwt.py`), over TLS with `temporal.tls`.
 """
 
 import asyncio
@@ -20,6 +24,7 @@ import socket
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 
+import httpx
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
@@ -30,10 +35,12 @@ from fact.worker.config_versions import ConfigVersions
 from fact.worker.generation import serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import factory_sha
-from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
+from fact.worker.process import HTTP_TIMEOUT_S, stop_task, version_ops
 from fact.worker.registry import ApiRegistry
+from fact.worker.run_github import api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
+from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.version_workers import Machine, VersionWorkers
 from temporalio.client import Client
 
@@ -83,6 +90,18 @@ async def wait_started(settings: Settings, generation: str) -> None:
         await asyncio.sleep(START_POLL_S)
 
 
+async def _connect(settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack) -> Client:
+    """Connect to Temporal; with `temporal.jwt`, with a JWT from the API, kept fresh until the stack closes."""
+    if not settings.temporal.jwt:
+        return await connect(settings)
+    jwts = TemporalJwts(http, settings.api_url)
+    first = await jwts.issue()
+    client = await connect(settings, api_key=first.token)
+    refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, first))
+    stack.push_async_callback(stop_task, refreshing)
+    return client
+
+
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     options = options or RunnerOptions()
     settings = get_settings()
@@ -90,11 +109,11 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     log = get_logger("fact.worker")
     if generation is not None:
         await wait_started(settings, generation)
-    client = await connect(settings)
-    github = github_app(settings)
-    local = LocalRunner(settings, github=github)
-    machine_ = machine(settings, client, options, generation)
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+        client = await _connect(settings, http, stack)
+        machine_ = machine(settings, client, options, generation)
+        run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
+        local = LocalRunner(settings, github=run_github)
         account = Account(settings.claude, usage_reader(settings))
         for slots in machine_.slots.values():
             slots.paused = account.pauser()  # inside its reserve the runner polls for no new run
@@ -105,7 +124,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
-        workers = VersionWorkers(client, settings, http, local, github, machine_)
+        workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)
         versions = ConfigVersions(
             version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)
         )

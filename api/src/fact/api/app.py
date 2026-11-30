@@ -29,6 +29,7 @@ from fact.api.routers import (
     run_outputs,
     run_slots,
     run_start,
+    runner_github,
     runner_heartbeat,
     runs,
     scheduler,
@@ -36,12 +37,14 @@ from fact.api.routers import (
     session,
     stream,
     tasks,
+    temporal_tokens,
     upgrades,
     usage,
     version,
     versions,
 )
 from fact.api.temporal import TemporalConnection
+from fact.api.temporal_jwt import jwt_signer
 from fact.api.ui import UI_DIST, serve_ui
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
@@ -72,6 +75,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.auth = authenticator(settings, app.state.sessions)
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
+        app.state.temporal_jwt = jwt_signer(settings)  # runners' Temporal JWTs (`fact.api.temporal_jwt`)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
         app.state.factory_version = (sha := await asyncio.to_thread(factory_sha), VERSION)  # `GET /version`
         if sha != UNKNOWN:
@@ -113,6 +117,8 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, usage.router)
     mount(app, pool_tokens.router)
     mount(app, runner_heartbeat.router)
+    mount(app, runner_github.router)
+    mount(app, temporal_tokens.router)
     mount(app, version.router)
     mount(app, upgrades.router)
     mount(app, versions.router)

@@ -1,0 +1,105 @@
+"""
+GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong): the App's key stays with the API.
+
+`POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
+runner names, each one of the run's project (`repositories` in its `.fact/project.yaml`), with `read` or `write`
+permissions (`fact.core.github.run_access`). It is granted only for an active run (409 once it has ended) of the
+caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`). `GET /api/v1/runner/github-identity`
+(`runner`) is the App's bot user, which the runner's clones commit as. 503 while the API has no GitHub App.
+"""
+
+from datetime import datetime
+from http import HTTPStatus
+from typing import Annotated
+
+from fact.api.auth import RUNNER
+from fact.api.auth.scope import require_run_pool
+from fact.api.deps import get_session
+from fact.api.pools import project_config
+from fact.api.project_home import HomeError
+from fact.api.projects import ref_of
+from fact.core.enums import RunStatus
+from fact.core.github import GitHubAppConfigError, GitHubError
+from fact.core.github import app as github_app
+from fact.core.github.run_access import PERMISSIONS, Access
+from fact.core.logging import get_logger
+from fact.core.models import Project, Run
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1", dependencies=[RUNNER])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+MAX_REPOSITORIES = 50
+log = get_logger(__name__)
+
+
+class GitHubTokenIn(BaseModel):
+    access: Access  # `read`: every command; `write`: the push alone
+    repositories: list[str] = Field(min_length=1, max_length=MAX_REPOSITORIES)  # `owner/repo`, the run's
+
+
+class GitHubTokenOut(BaseModel):
+    token: str
+    expires_at: datetime
+    repositories: list[str]
+    permissions: dict[str, str]
+
+
+class GitHubIdentityOut(BaseModel):
+    name: str  # `<slug>[bot]`
+    email: str  # its noreply address
+
+
+def _app(request: Request) -> github_app.GitHubApp:
+    try:
+        return github_app.shared_app(request.app.state.settings)
+    except GitHubAppConfigError as exc:
+        raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, str(exc)) from exc
+
+
+async def _run_repositories(request: Request, session: AsyncSession, run_id: str) -> set[str]:
+    """Return the repositories of an active run of the caller's pool, lowercased; refuse any other run."""
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    await require_run_pool(request, session, run)
+    if run.status == RunStatus.FINISHED:
+        raise HTTPException(HTTPStatus.CONFLICT, f"run {run_id} has ended: it gets no GitHub token")
+    project = await session.get(Project, run.project_id)
+    if project is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
+    try:
+        config = await project_config(request.app.state.settings, ref_of(project))
+    except HomeError as exc:
+        raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
+    return {repo.full_name.lower() for repo in config.repositories}
+
+
+@router.post("/runner/runs/{run_id}/github-token")
+async def github_token(run_id: str, body: GitHubTokenIn, request: Request, session: Session) -> GitHubTokenOut:
+    """Mint a token reaching only the named repositories of the run, with `read` or `write` permissions."""
+    allowed = await _run_repositories(request, session, run_id)
+    if outside := sorted(name for name in body.repositories if name.lower() not in allowed):
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"not a repository of the run's project: {', '.join(outside)}")
+    app = _app(request)
+    permissions = PERMISSIONS[body.access]
+    try:
+        token = await app.repositories_token(body.repositories, permissions)
+    except GitHubError as exc:
+        log.warning("runner_github_token_failed", run_id=run_id, error=str(exc))
+        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the token: {exc}") from exc
+    return GitHubTokenOut(
+        token=token.token, expires_at=token.expires_at, repositories=body.repositories, permissions=permissions
+    )
+
+
+@router.get("/runner/github-identity")
+async def github_identity(request: Request) -> GitHubIdentityOut:
+    """Return the App's bot user, the author of the runner's commits."""
+    try:
+        bot = await _app(request).bot_identity()
+    except GitHubError as exc:
+        raise HTTPException(HTTPStatus.BAD_GATEWAY, f"cannot read the App's bot user: {exc}") from exc
+    return GitHubIdentityOut(name=bot.name, email=bot.email)

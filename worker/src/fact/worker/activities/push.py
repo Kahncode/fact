@@ -13,7 +13,7 @@ wait keeps a workspace whose teardown would lose them.
 
 The commands run through `Runner.exec` (`git_push.push_branch`), so with the `docker` pool the push happens inside the
 run's container. It is the only command of a run given a write installation token (`contents` and `workflows`), limited to the run's
-repositories, in its environment alone. `open_change_set` then opens or updates the PR from what GitHub holds.
+repositories, asked of the API for the run (`fact.worker.run_github`), in its environment alone. `open_change_set` then opens or updates the PR from what GitHub holds.
 """
 
 from dataclasses import dataclass
@@ -26,10 +26,10 @@ from fact.core.activity_contract import (
     PushBranchInput,
 )
 from fact.core.enums import StepKind, StepOutcome
-from fact.core.github import GitHubApp
 from fact.core.types import RepoCheckout
 from fact.worker.git_push import PushError, PushRefusedError, PushRejectedError, push_branch
 from fact.worker.reporting import StepContext, StepReporter
+from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
 from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
@@ -37,14 +37,12 @@ from temporalio.exceptions import ApplicationError
 
 PUSH_STAGE = "push"
 CHECKPOINT_STAGE = "checkpoint"
-# `workflows` too: GitHub refuses an App token's push touching `.github/workflows/` without it.
-WRITE_PERMISSIONS = {"contents": "write", "workflows": "write"}
 
 
 class PushActivities:
-    """Without a `github` App the push gets no token: only a remote needing none (a local bare repository) takes it."""
+    """Without `github` the push gets no token: only a remote needing none (a local bare repository) takes it."""
 
-    def __init__(self, runner: Runner, github: GitHubApp | None, reporter: StepReporter) -> None:
+    def __init__(self, runner: Runner, github: RunGitHub | None, reporter: StepReporter) -> None:
         self._runner = runner
         self._github = github
         self._reporter = reporter
@@ -64,7 +62,7 @@ class PushActivities:
                     git,
                     spec.branch,
                     default_branch=spec.default_branch,
-                    token=await self._write_token(list(spec.handle.repos)),
+                    token=await self._write_token(spec.run_id, list(spec.handle.repos)),
                     log=step.log,
                 )
             except PushRefusedError as exc:  # a bug or a tampered clone, not worth a retry
@@ -95,7 +93,7 @@ class PushActivities:
         return code != 0 or any(line.strip() for line in lines)
 
     async def _push_all(self, spec: CheckpointInput, branches: list[_Branch], step: StepContext) -> CheckpointResult:
-        token = await self._write_token(list(spec.handle.repos))
+        token = await self._write_token(spec.run_id, list(spec.handle.repos))
         pushed: dict[str, str] = {}
         for branch in branches:
             step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
@@ -135,10 +133,10 @@ class PushActivities:
         on_default = await git.ok("merge-base", "--is-ancestor", head, f"refs/remotes/origin/{repo.default_branch}")
         return _Branch(repo=repo, name=name, git=git, head=head, remote=remote, on_default=on_default)
 
-    async def _write_token(self, full_names: list[str]) -> str | None:
+    async def _write_token(self, run_id: str, full_names: list[str]) -> str | None:
         if self._github is None:
             return None
-        return (await self._github.repositories_token(full_names, WRITE_PERMISSIONS)).token
+        return await self._github.token(run_id, full_names, "write")
 
 
 @dataclass(frozen=True)

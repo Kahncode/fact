@@ -3,18 +3,15 @@
 import subprocess
 import uuid
 from collections.abc import AsyncIterator, Iterator
-from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 
 import httpx
 import pytest
 import structlog
-from change_set_github import READ_TOKEN, FakeGitHub, private_key
+from change_set_github import READ_TOKEN, AppRunGitHub, FakeGitHub, private_key
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core.activity_contract import OpenChangeSetInput, PushBranchInput
-from fact.core.github import BotIdentity, GitHubApp
+from fact.core.github.run_access import Access
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
@@ -66,24 +63,18 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     _run("docker", "image", "rm", "--force", tag, check=False)
 
 
-@dataclass
-class _Token:
-    token: str
-    expires_at: datetime
-
-
 class FakeApp:
-    """The two `GitHubApp` calls the runner makes, with the scopes it asked for recorded."""
+    """The runner's GitHub (`RunGitHub`), with the run, repositories and access it asked for recorded."""
 
     def __init__(self) -> None:
-        self.asked: list[tuple[list[str], dict[str, str]]] = []
+        self.asked: list[tuple[str, list[str], Access]] = []
 
-    async def repositories_token(self, full_names: list[str], permissions: dict[str, str]) -> _Token:
-        self.asked.append((list(full_names), dict(permissions)))
-        return _Token(TOKEN, datetime.now(UTC))
+    async def token(self, run_id: str, repositories: list[str], access: Access) -> str:
+        self.asked.append((run_id, list(repositories), access))
+        return TOKEN
 
-    async def bot_identity(self) -> BotIdentity:
-        return BotIdentity(slug="fact", name="fact[bot]", email="1+fact[bot]@users.noreply.github.com")
+    async def identity(self) -> tuple[str, str]:
+        return "fact[bot]", "1+fact[bot]@users.noreply.github.com"
 
 
 @pytest.fixture
@@ -107,7 +98,7 @@ def runner(settings: Settings, image: str, fake_app: FakeApp) -> DockerRunner:
         {"tiny": image},
         pool,
         remote_url=lambda _name: "file:///srv/remote.git",
-        github=cast("GitHubApp", fake_app),
+        github=fake_app,
     )
 
 
@@ -152,9 +143,9 @@ async def test_prepare_exec_teardown(runner: DockerRunner, run_id: str, fake_app
 
     assert handle.repos == {FULL_NAME: "/workspace/widget"}
     assert out.splitlines() == ["/workspace/widget", "hello", "fact/task-146", TOKEN]
-    assert fake_app.asked[-1] == ([FULL_NAME], {"contents": "read"})
+    assert fake_app.asked[-1] == (run_id, [FULL_NAME], "read")
     # one each for the clone and the LFS-smudging checkout, not one for all of prepare
-    assert fake_app.asked[:prepare_tokens] == [([FULL_NAME], {"contents": "read"})] * len(["clone", "checkout"])
+    assert fake_app.asked[:prepare_tokens] == [(run_id, [FULL_NAME], "read")] * len(["clone", "checkout"])
     assert "fact/task-146" in workspace_md
     assert "fact[bot]" in config
     assert any(e["event"] == "workspace_ready" for e in logs)
@@ -232,7 +223,7 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
     github = fake.app(private_key())
     pool = RunnerPoolSettings(name="docker", kind="docker", memory="512m", cpus=1, pids=256)
     runner = DockerRunner(
-        settings, {"tiny": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", github=github
+        settings, {"tiny": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", github=AppRunGitHub(github)
     )
     reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
     handle = await runner.prepare(_spec(api_run_id))
@@ -241,7 +232,7 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
     branch = handle.branches[FULL_NAME]
 
     push = PushBranchInput(run_id=api_run_id, handle=handle, repo=FULL_NAME, branch=branch, default_branch="main")
-    pushed = await ActivityEnvironment().run(PushActivities(runner, github, reporter).push_branch, push)
+    pushed = await ActivityEnvironment().run(PushActivities(runner, AppRunGitHub(github), reporter).push_branch, push)
     task = Task(key="gh:acme/widget#146", id="146", title="Push from the sandbox")
     change_set = OpenChangeSetInput(run_id=api_run_id, task=task, handle=handle, branch=branch, title="t", body="b")
     (pr,) = await ActivityEnvironment().run(ChangeSetActivities(github, reporter).open_change_set, change_set)

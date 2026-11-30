@@ -21,7 +21,7 @@ from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 
-PUBLIC_PATHS = {"/health", "/api/v1/version"}
+PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
 MANY = 50  # fewer: the enumeration missed routes
 OTHER_CLASSES = {AuthClass.USER: ["runner"], AuthClass.RUNNER: ["cookie"], AuthClass.SERVICE: ["cookie", "runner"]}
 
@@ -36,7 +36,7 @@ def app_routes(app: FastAPI) -> Iterator[tuple[str, str, list[AuthClass]]]:
                     yield method, ctx.path, route_classes(ctx.dependencies)
 
 
-def test_every_route_declares_one_class_and_only_health_and_version_are_public(settings: Settings) -> None:
+def test_every_route_declares_one_class_and_only_health_version_and_the_jwks_are_public(settings: Settings) -> None:
     routes = list(app_routes(create_app(settings)))
     assert len(routes) > MANY, "the routes were not found: FastAPI may have changed how it exposes them"
     unclassed = [(method, path, classes) for method, path, classes in routes if len(classes) != 1]

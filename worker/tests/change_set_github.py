@@ -1,13 +1,14 @@
 """A stateful fake of the GitHub API for the push and PR steps: tokens, the repository, its branches and its PRs."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.core.github import GitHubApp
+from fact.core.github.run_access import PERMISSIONS, Access
 
 FULL_NAME = "acme/widget"
 READ_TOKEN = "ghs_changeset_read_41"  # noqa: S105 - fake
@@ -22,6 +23,20 @@ def private_key() -> str:
     return key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     ).decode()
+
+
+@dataclass
+class AppRunGitHub:
+    """A runner's GitHub (`fact.worker.run_github.RunGitHub`) minting from an App, as the API does for it."""
+
+    app: GitHubApp
+
+    async def token(self, run_id: str, repositories: Sequence[str], access: Access) -> str:  # noqa: ARG002
+        return (await self.app.repositories_token(repositories, PERMISSIONS[access])).token
+
+    async def identity(self) -> tuple[str, str]:
+        bot = await self.app.bot_identity()
+        return bot.name, bot.email
 
 
 @dataclass

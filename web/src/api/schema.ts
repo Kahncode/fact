@@ -684,6 +684,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/github-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Github Identity
+         * @description Return the App's bot user, the author of the runner's commits.
+         */
+        get: operations["github_identity_api_v1_runner_github_identity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/heartbeat": {
         parameters: {
             query?: never;
@@ -698,6 +718,46 @@ export interface paths {
          */
         put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/github-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Token
+         * @description Mint a token reaching only the named repositories of the run, with `read` or `write` permissions.
+         */
+        post: operations["github_token_api_v1_runner_runs__run_id__github_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/temporal-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Temporal Token
+         * @description Issue a `<namespace>:worker` Temporal JWT to the runner asking.
+         */
+        post: operations["temporal_token_api_v1_runner_temporal_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1201,6 +1261,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/temporal/jwks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Temporal Jwks
+         * @description Return the public keys Temporal JWTs are signed with (none while the API has no key).
+         */
+        get: operations["temporal_jwks_api_v1_temporal_jwks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/upgrade/runs": {
         parameters: {
             query?: never;
@@ -1346,6 +1426,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        Access: "read" | "write";
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -1674,6 +1756,35 @@ export interface components {
              * @default []
              */
             repositories: components["schemas"]["RepositoryAccess"][];
+        };
+        /** GitHubIdentityOut */
+        GitHubIdentityOut: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+        };
+        /** GitHubTokenIn */
+        GitHubTokenIn: {
+            access: components["schemas"]["Access"];
+            /** Repositories */
+            repositories: string[];
+        };
+        /** GitHubTokenOut */
+        GitHubTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Permissions */
+            permissions: {
+                [key: string]: string;
+            };
+            /** Repositories */
+            repositories: string[];
+            /** Token */
+            token: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3467,6 +3578,16 @@ export interface components {
              */
             runs: number;
         };
+        /** TemporalTokenOut */
+        TemporalTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
         /**
          * TokenTotals
          * @description Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).
@@ -4975,6 +5096,26 @@ export interface operations {
             };
         };
     };
+    github_identity_api_v1_runner_github_identity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubIdentityOut"];
+                };
+            };
+        };
+    };
     runner_heartbeat_api_v1_runner_heartbeat_put: {
         parameters: {
             query?: never;
@@ -5004,6 +5145,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_token_api_v1_runner_runs__run_id__github_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    temporal_token_api_v1_runner_temporal_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemporalTokenOut"];
                 };
             };
         };
@@ -5799,6 +5995,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    temporal_jwks_api_v1_temporal_jwks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

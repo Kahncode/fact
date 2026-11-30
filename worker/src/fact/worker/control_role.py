@@ -39,7 +39,7 @@ async def run_control(generation: str | None = None) -> None:
     client = await connect(settings)
     log = get_logger("fact.worker")
     github = github_app(settings)
-    local = LocalRunner(settings, github=github)  # its clone URLs only: the control worker prepares no workspace
+    local = LocalRunner(settings)  # its clone URLs only: the control worker prepares no workspace
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
