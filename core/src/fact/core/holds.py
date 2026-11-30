@@ -4,7 +4,8 @@ A task held for a person: the `fact:needs-human` label, and the words that say w
 An issue the scheduler will not start for a reason only a person can lift carries `fact:needs-human` (kept with
 `fact:ready`). Run ends that hold the task add it (`fact.core.tasks.events`), and so does the run end at which a
 task reaches `concurrency.max_failed_runs` failed runs in a row (`fact.api.failure_cap`); each also sends one
-`task_held` notification. A person releases it by removing the label, or with Run now on the task's page in the UI, which removes it first.
+`task_held` notification. A person releases it with Reschedule (or Done, for a task only a person can do) on its Needs
+you card in the UI, or by removing the label; a file task has no label, and Run now on its page starts it again.
 
 Plain strings only, so workflow code (`fact.sdk`) can import this module.
 """
@@ -26,14 +27,21 @@ def failure_cap_reason(failed: int) -> str:
 
 
 def release_hint(task_key: str) -> str:
-    """How a person releases the task: remove the label (issues only) or start it with Run now in the UI."""
-    run = f"start it with Run now on its page in the Tasks tab ({task_key})"
-    return f"remove the `{NEEDS_HUMAN}` label, or {run}" if task_key.startswith("gh:") else run
+    """How a person releases the task, in the UI's words: Reschedule on its Needs you card (issues), else Run now."""
+    if task_key.startswith("gh:"):
+        return "Reschedule it from its Needs you card in fact (your inbox, or the task's page)"
+    return f"start it with Run now on its page in the Tasks tab ({task_key})"
 
 
 def held_text(task_key: str, reason: str) -> str:
-    """Say why the task is held and how to release it: the comment and the notification body."""
-    return f"The scheduler will not start this task again: {reason}. To release it, {release_hint(task_key)}."
+    """Say why the task is held and what a person does about it: the comment and the notification body."""
+    if not task_key.startswith("gh:"):
+        return f"**Needs you:** {reason}. fact will not start this task again: {release_hint(task_key)}."
+    return (
+        f"**Needs you:** {reason}. fact will not start this task again until you act: open its last run, then choose"
+        f" **Reschedule** on its Needs you card in fact (your inbox, or the task's page)."
+        f" Removing the `{NEEDS_HUMAN}` label does the same."
+    )
 
 
 def held_title(task_key: str, reason: str) -> str:

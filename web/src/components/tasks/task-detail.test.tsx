@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -35,16 +35,23 @@ const HELD: Schemas["TaskDetail"] = {
   runs: [],
 };
 
-test("a task held for a person says why Run now cannot start it, and its sidebar names the person's hold", async () => {
+test("a task held for a person is Done from its Needs you card, not with Run now", async () => {
+  let released: string | undefined;
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/release", ({ params, response }) => {
+      released = params.key;
+      return response(200).json({ ...HELD, state: "ready", labels: ["fact:ready"] });
+    }),
   );
   renderWithRouter(<TaskDetail project="acme" task={HELD} />);
 
-  const callout = await screen.findByRole("region", { name: "Needs you" });
-  expect(callout).toHaveTextContent("Run now cannot start it yet: waits on #2.");
-  expect(callout).not.toHaveTextContent("start it with Run now");
+  const card = await screen.findByRole("region", { name: "Needs you" });
   expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
+  fireEvent.click(within(card).getByRole("button", { name: "Done" }));
+  await waitFor(() => {
+    expect(released).toBe("gh:acme/app#1");
+  });
   expect(within(screen.getByLabelText("About the task")).getByText(/^Held/)).toHaveTextContent(
     "Held: Needs a person · Project paused",
   );

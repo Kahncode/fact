@@ -109,7 +109,8 @@ function Asked(props: PaneProps) {
   const gate = gateOf(item);
   const open = item.resolved_at === null;
   const at = stageOf(item, run);
-  const message = item.kind === "prs_ready" ? "" : messageOf(item);
+  // a review's reasons and a hold's are in their own parts below
+  const message = item.kind === "prs_ready" || item.kind === "task_held" ? "" : messageOf(item);
   return (
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

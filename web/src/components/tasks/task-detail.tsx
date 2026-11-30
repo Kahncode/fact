@@ -2,16 +2,15 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { runNowBlocker } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { PullRequestLink } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
 import { Markdown } from "@/components/markdown";
+import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { Priority, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
-import { taskHold } from "@/lib/holds";
 import { openPullRequests } from "@/lib/pull-requests";
 import { useNow } from "@/lib/use-now";
 
@@ -22,53 +21,6 @@ type Detail = Schemas["TaskDetail"];
 // main column (what it needs from a person, its open PR, its description shown whole as the tracker has it, never
 // parsed, and every run of it) beside a sidebar of what fact controls or what is explicit. Everything else, editing
 // included, happens in the task tracker.
-
-/** How a person releases the hold, by what can start it now: Run now only when it is on. */
-function releaseText(task: Detail, blocker: string | undefined): string {
-  const label = task.labels.some((l) => l.toLowerCase() === "fact:needs-human");
-  if (blocker) {
-    return label
-      ? "It carries fact:needs-human: remove the label in the task tracker to release it."
-      : "It waits for a person.";
-  }
-  return label
-    ? "It carries fact:needs-human: remove the label in the task tracker, or start it with Run now."
-    : "Start it with Run now.";
-}
-
-/** What the task needs from a person, from what fact knows: the open question of its latest run, or why it is held. */
-function NeedsCallout({ project, task }: { project: string; task: Detail }) {
-  const held = task.state === "needs_human" || taskHold(task) === "needs_human";
-  if (!task.needs && !held) return null;
-  const runId = task.needs?.run_id;
-  const going = task.runs.some((run) => run.status !== "finished");
-  const blocker = going ? undefined : runNowBlocker(task);
-  return (
-    <section
-      aria-label="Needs you"
-      className="flex flex-col gap-1 rounded-md border border-status-waiting/60 bg-status-waiting/10 px-4 py-3 text-sm wrap-anywhere"
-    >
-      <h2 className="flex items-center gap-2 font-sans text-base font-semibold">
-        <Icon name="gate" />
-        {task.needs?.title ?? "This task waits for a person"}
-      </h2>
-      {task.needs?.body && <p className="reading whitespace-pre-wrap">{task.needs.body}</p>}
-      {!task.needs && <p className="reading">{releaseText(task, blocker)}</p>}
-      {blocker && (
-        <p className="reading font-medium">Run now cannot start it yet: {blocker.toLowerCase()}.</p>
-      )}
-      {runId && (
-        <Link
-          to="/$project/runs/$runId"
-          params={{ project, runId }}
-          className="self-start text-sage-ink hover:underline"
-        >
-          Open the run
-        </Link>
-      )}
-    </section>
-  );
-}
 
 function Dot() {
   return (
@@ -207,7 +159,7 @@ export function TaskDetail({
       {/* The main column, then the sidebar at its right from 1280 px (under it below). */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">
-          {!placeholder && <NeedsCallout project={project} task={task} />}
+          {!placeholder && <TaskNeedsYou project={project} task={task} />}
           <OpenPullRequests task={task} />
           <Description task={task} placeholder={placeholder} />
           <section aria-label="Runs" className="flex flex-col gap-2">
