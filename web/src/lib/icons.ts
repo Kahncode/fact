@@ -12,7 +12,9 @@ import {
   GitPullRequestArrow,
   House,
   Info,
+  Keyboard,
   ListOrdered,
+  LogOut,
   MessageSquareDot,
   MessageSquareWarning,
   Pause,
@@ -23,6 +25,7 @@ import {
   SquareCheck,
   Terminal,
   Timer,
+  User,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -58,6 +61,9 @@ export const Icons = {
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
   copied: Check,
   close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
+  shortcuts: Keyboard,
+  signOut: LogOut,
+  user: User, // a session without an account: local `fact dev`
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;

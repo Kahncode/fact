@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { artifactTextQuery, taskRunsQuery } from "@/api/run-queries";
+import { LinkifiedText } from "@/components/linkified-text";
 import { ErrorState } from "@/components/states";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { apiDate } from "@/lib/format";
@@ -25,7 +26,7 @@ export function HandoffNote({ noteRef }: { noteRef: string }) {
       )}
       {note.data !== undefined && (
         <pre className="max-h-96 reading overflow-auto rounded-md border bg-card p-3 text-sm whitespace-pre-wrap">
-          {note.data}
+          <LinkifiedText text={note.data} />
         </pre>
       )}
     </section>

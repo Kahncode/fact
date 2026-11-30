@@ -5,6 +5,8 @@ import type { Schemas } from "@/api/client";
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
 import { Priority, TaskStateBadge } from "@/components/tasks/task-bits";
+import { TotalCost } from "@/components/tasks/task-totals";
+import { formatDuration } from "@/lib/format";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { optimisticQueue } from "@/lib/optimistic-queue";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -13,7 +15,7 @@ type Detail = Schemas["TaskDetail"];
 
 // A task page's sidebar, like a GitHub pull request's: sections separated by thin rules, each under a small muted
 // heading, with only what fact controls or what is explicit (its state and place in the queue, fact's labels and
-// fields, its relations); everything else is in the task tracker.
+// fields, its runs added up, its relations); everything else is in the task tracker.
 
 function same(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
@@ -155,6 +157,31 @@ function Relations({
   );
 }
 
+/** Every run of the task added up: how many, their machine time (and human wait), their cost. */
+function Totals({ totals }: { totals: Detail["totals"] }) {
+  if (!totals?.runs) return <span className="text-muted-foreground">Never run</span>;
+  return (
+    <dl aria-label="Run totals" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+      <dt className="text-muted-foreground">Runs</dt>
+      <dd className="font-mono">{totals.runs}</dd>
+      <dt className="text-muted-foreground">Machine time</dt>
+      <dd>
+        <span className="font-mono">{formatDuration(totals.machine_seconds)}</span>
+        {totals.human_wait_seconds > 0 && (
+          <span className="text-xs text-muted-foreground">
+            {" "}
+            · human wait {formatDuration(totals.human_wait_seconds)}
+          </span>
+        )}
+      </dd>
+      <dt className="text-muted-foreground">Cost</dt>
+      <dd>
+        <TotalCost totals={totals} />
+      </dd>
+    </dl>
+  );
+}
+
 export function TaskSidebar({ project, task }: { project: string; task: Detail }) {
   // the project's list: what this task blocks, and where it would join the queue
   const list = useQuery(tasksQuery(project)).data;
@@ -165,6 +192,9 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
           <TaskStateBadge state={task.state} />
           <QueuePlace project={project} task={task} list={list} />
         </div>
+      </Section>
+      <Section term="All runs">
+        <Totals totals={task.totals} />
       </Section>
       <Section term="Labels">
         {task.labels.length === 0 ? (

@@ -1,0 +1,125 @@
+import { Link } from "@tanstack/react-router";
+
+import type { Task } from "@/api/task-queries";
+import { PullRequestLink, TaskLink } from "@/components/links";
+import { Tooltip } from "@/components/ui/tooltip";
+import { taskStatus, waitKeyLabel, type StatusDetail, type TaskStatus } from "@/lib/task-status";
+import { cn } from "@/lib/utils";
+
+// The Status cell of the Tasks page's tables (`@/lib/task-status` writes it): its words with a dot, linking to the run
+// while one goes, over a detail line of links or a number. The tasks it waits on are short task links, each with a dot
+// for that task's own status.
+
+/** The project's tasks by lower-cased key: what a waited-on task's dot reads its status from. */
+export type TaskIndex = ReadonlyMap<string, Task>;
+
+function Dot({ tone, small = false }: { tone: string; small?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("shrink-0 rounded-full", small ? "size-2" : "size-2.5", tone)}
+    />
+  );
+}
+
+function WaitedOn({
+  project,
+  taskKey,
+  own,
+  index,
+}: {
+  project: string;
+  taskKey: string;
+  own: string;
+  index: TaskIndex | undefined;
+}) {
+  const known = index?.get(taskKey.toLowerCase());
+  const status = known ? taskStatus(known) : undefined;
+  const words = status?.label ?? "Not in this project's open tasks";
+  return (
+    <span data-waits-on={taskKey} className="inline-flex items-center gap-1">
+      <Tooltip content={words}>
+        <span tabIndex={0} aria-label={words} className="inline-flex">
+          <Dot tone={status?.tone ?? "bg-status-queued"} small />
+        </span>
+      </Tooltip>
+      <TaskLink project={project} taskKey={taskKey} label={waitKeyLabel(taskKey, own)} />
+    </span>
+  );
+}
+
+function Detail({
+  detail,
+  project,
+  own,
+  index,
+}: {
+  detail: StatusDetail;
+  project: string;
+  own: string;
+  index: TaskIndex | undefined;
+}) {
+  switch (detail.kind) {
+    case "text":
+      return <span>{detail.text}</span>;
+    case "pr":
+      return <PullRequestLink pr={detail.pr} />;
+    case "position":
+      return <span className="font-mono">#{detail.position} in queue</span>;
+    case "after":
+    case "keys":
+      return (
+        <span className="flex flex-wrap items-center gap-x-2">
+          {detail.kind === "after" && "after"}
+          {detail.keys.map((key) => (
+            <WaitedOn key={key} project={project} taskKey={key} own={own} index={index} />
+          ))}
+        </span>
+      );
+  }
+}
+
+function Words({ status, project }: { status: TaskStatus; project: string }) {
+  const words = (
+    <>
+      <Dot tone={status.tone} />
+      {status.label}
+    </>
+  );
+  const look = "inline-flex items-center gap-1.5 whitespace-nowrap";
+  if (!status.runId) return <span className={look}>{words}</span>;
+  return (
+    <Link
+      to="/$project/runs/$runId"
+      params={{ project, runId: status.runId }}
+      className={cn(look, "hover:underline")}
+    >
+      {words}
+    </Link>
+  );
+}
+
+/** A task's status: its words, and the detail line when there is one. */
+export function TaskStatusCell({
+  project,
+  task,
+  after,
+  index,
+}: {
+  project: string;
+  task: Task;
+  after?: readonly string[] | undefined;
+  index?: TaskIndex | undefined;
+}) {
+  const status = taskStatus(task, after);
+  return (
+    <div className="flex flex-col gap-0.5 text-sm">
+      <Words status={status} project={project} />
+      {status.detail && (
+        <span className="pl-4 text-xs text-muted-foreground">
+          <Detail detail={status.detail} project={project} own={task.key} index={index} />
+        </span>
+      )}
+    </div>
+  );
+}

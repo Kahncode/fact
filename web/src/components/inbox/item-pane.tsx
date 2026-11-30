@@ -13,7 +13,9 @@ import {
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { TaskContext } from "@/components/inbox/task-context";
+import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
+import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
 import { cn } from "@/lib/utils";
 
@@ -68,8 +70,14 @@ function Asked(props: PaneProps) {
           · <RelativeTime value={item.created_at} />
         </span>
       </p>
-      <h2 className="reading text-lg leading-snug wrap-anywhere">{item.title}</h2>
-      {message && <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">{message}</p>}
+      <h2 className="reading text-lg leading-snug wrap-anywhere">
+        <LinkifiedText text={item.title} />
+      </h2>
+      {message && (
+        <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">
+          <LinkifiedText text={message} />
+        </p>
+      )}
       {asks && (
         <NeedsYou
           need={needOf(item)}
@@ -110,10 +118,12 @@ export function ItemPane(props: PaneProps) {
       style={{ height }}
       className="flex min-h-60 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
     >
-      <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
-        <Asked {...props} />
-        {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
-      </div>
+      <TaskTextScopeContext value={scopeOf(project, taskKey)}>
+        <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
+          <Asked {...props} />
+          {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
+        </div>
+      </TaskTextScopeContext>
     </aside>
   );
 }

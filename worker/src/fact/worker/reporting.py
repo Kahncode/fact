@@ -71,6 +71,11 @@ class StepContext:
         await self._reporter.upload(key, path)
         return key
 
+    async def record_inputs(self, inputs: dict[str, Any]) -> None:
+        """Record what this attempt received on its row (`steps.inputs`), now; best effort."""
+        if self.step_id is not None:
+            await self._reporter.send_inputs(self.step_id, inputs)
+
     async def attach_transcript(self, path: Path) -> str | None:
         """Upload the agent transcript and record it as the step's `transcript_ref`; None if the upload failed."""
         key = step_key(self.run_id, self.stage_id, self.attempt, TRANSCRIPT_NAME)
@@ -146,9 +151,12 @@ class StepReporter:
         *,
         name: str | None = None,
         started_at: datetime | None = None,
+        inputs: dict[str, Any] | None = None,
     ) -> AsyncIterator[StepContext]:
         """
         Report one step attempt; `started_at` when it started before this activity (a wait over several polls).
+
+        `inputs`, known before the body runs, are recorded at once (`StepContext.record_inputs` for those found later).
 
         Raising in the body gives `failed_error` and re-raises; a body that never calls
         `finish` also ends as `failed_error`, since silence is not a pass.
@@ -161,6 +169,8 @@ class StepReporter:
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
         ctx.step_id = await self._create_step(run_id, stage_id, kind, attempt, harness, model, started, name=name)
+        if inputs is not None:
+            await ctx.record_inputs(inputs)
         if ctx.step_id is not None:
             ctx.live = asyncio.create_task(self._live(ctx).run())
         try:
@@ -253,6 +263,9 @@ class StepReporter:
         if transcript_ref is not None:
             body["transcript_ref"] = transcript_ref
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
+
+    async def send_inputs(self, step_id: str, inputs: dict[str, Any]) -> None:
+        await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json={"inputs": inputs})
 
     async def report_usage(self, account: str, usage: ClaudeUsage) -> bool:
         """Record the subscription usage windows a run saw (`PUT /usage/<account>`); False if the API refused."""

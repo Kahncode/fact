@@ -1,20 +1,20 @@
 import { getRouteApi } from "@tanstack/react-router";
 
-import { HomeView } from "@/components/home/home";
+import { ProjectHomeView, UserHomeView } from "@/components/home/home";
 import { Inbox } from "@/components/inbox/inbox";
 import { Page } from "@/components/page";
 
 const route = getRouteApi("/");
 
-// Home at `/`, across projects (docs/spec/11-ui-and-notifications.md, Home). An item opened from its inbox widget or
-// from a desktop notification that belongs to no project (`?item=<id>`) opens here, in the inbox of every project.
+// Home at `/`, across projects (docs/spec/11-ui-and-notifications.md, Home). An item opened from its Needs you list
+// or from a desktop notification that belongs to no project (`?item=<id>`) opens here, in the inbox of every project.
 export function HomePage() {
   const { item } = route.useSearch();
   const navigate = route.useNavigate();
   return (
     <Page title="Home">
       {item === undefined ? (
-        <HomeView />
+        <UserHomeView />
       ) : (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl">Inbox</h2>
@@ -38,7 +38,7 @@ export function HomePage() {
 export function ProjectHomePage({ project }: { project: string }) {
   return (
     <Page title="Home">
-      <HomeView project={project} />
+      <ProjectHomeView project={project} />
     </Page>
   );
 }

@@ -1,8 +1,8 @@
 // An agent step's transcript (Claude Code's `stream-json`, one message per line of `transcript.jsonl`) as what the
 // Step output view shows (docs/spec/11-ui-and-notifications.md, Pages, refined: Step output): per agent, its
 // messages in full, the tool activity between two messages folded into one work row, each subagent one line, and
-// the final answer. A subagent's messages carry the id of the tool call that started it (`parent_tool_use_id`), so
-// agents nest to any depth.
+// the final answer (shown in its own tab). A subagent's messages carry the id of the tool call that started it
+// (`parent_tool_use_id`), so agents nest to any depth.
 
 export type Message = Record<string, unknown>;
 
@@ -29,8 +29,7 @@ export interface Answer {
 export type Item =
   | { kind: "text"; key: string; role: "agent" | "user"; text: string }
   | { kind: "work"; key: string; calls: ToolCall[] }
-  | { kind: "subagent"; key: string; agent: Agent }
-  | { kind: "answer"; key: string; answer: Answer };
+  | { kind: "subagent"; key: string; agent: Agent };
 
 export interface Agent {
   /** The tool call that started it; "" for the step's own session. */
@@ -39,6 +38,9 @@ export interface Agent {
   task: string;
   call: ToolCall | undefined;
   items: Item[];
+  /** The step's session only: its final answer, and the folder it ran in (the workspace). */
+  answer?: Answer | undefined;
+  cwd?: string | undefined;
 }
 
 export const SUBAGENT_TOOLS = new Set(["Agent", "Task"]);
@@ -132,7 +134,9 @@ class Builder {
 
   add(message: Message) {
     const agent = this.agent(str(message.parent_tool_use_id) ?? "");
-    if (message.type === "assistant") this.assistant(agent, message);
+    if (message.type === "system" && message.subtype === "init" && agent === this.main)
+      this.main.cwd ??= str(message.cwd);
+    else if (message.type === "assistant") this.assistant(agent, message);
     else if (message.type === "user") this.user(agent, message);
     else if (message.type === "result" && agent === this.main) {
       // a session woken again ends each part with a result: keep the last one with an answer, else the last
@@ -142,8 +146,7 @@ class Builder {
   }
 
   build(): Agent {
-    if (this.answer)
-      this.main.items.push({ kind: "answer", key: "answer", answer: toAnswer(this.answer) });
+    if (this.answer) this.main.answer = toAnswer(this.answer);
     return this.main;
   }
 

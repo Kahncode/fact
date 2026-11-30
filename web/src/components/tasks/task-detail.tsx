@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
-import { PullRequestLink } from "@/components/links";
+import { PullRequestLink, TaskLink } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
@@ -83,7 +83,13 @@ function Header({ project, task, note }: { project: string; task: Detail; note: 
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h1 className="text-3xl font-semibold wrap-anywhere">
           {task.title || task.key}{" "}
-          <span className="font-mono text-xl font-normal text-muted-foreground">{task.key}</span>
+          <TaskLink
+            project={project}
+            taskKey={task.key}
+            url={task.url}
+            inline
+            className="align-middle text-xl font-normal"
+          />
         </h1>
         <Meta project={project} task={task} />
         {note}

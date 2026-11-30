@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
+import { WorkflowFilter } from "@/components/runs/workflow-filter";
 import { Button } from "@/components/ui/button";
 import { RUN_OUTCOMES, RUN_STATUSES, STARTED_BY, type RunsSearch } from "@/lib/runs-search";
 
@@ -47,43 +48,6 @@ function Choice<T extends string>({
   );
 }
 
-/** The workflow is free text: applied on Enter or when the field loses focus, not at each key. */
-function WorkflowField({
-  value,
-  onChange,
-}: {
-  value: string | undefined;
-  onChange: (value: string | undefined) => void;
-}) {
-  const [draft, setDraft] = useState(value ?? "");
-  const [shown, setShown] = useState(value);
-  if (shown !== value) {
-    setShown(value);
-    setDraft(value ?? "");
-  }
-  const apply = () => {
-    const next = draft.trim() || undefined;
-    if (next !== value) onChange(next);
-  };
-  return (
-    <Field label="Workflow">
-      <input
-        type="search"
-        className={`${fieldClass} w-36`}
-        placeholder="Any"
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-        }}
-        onBlur={apply}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") apply();
-        }}
-      />
-    </Field>
-  );
-}
-
 function DayField({
   label,
   value,
@@ -110,9 +74,12 @@ function DayField({
 /** The Runs page's filters; each change replaces the filters (the page goes back to the first). */
 export function RunsFilters({
   filters,
+  workflows,
   onChange,
 }: {
   filters: Filters;
+  /** The workflow names to choose from. */
+  workflows: readonly string[];
   onChange: (filters: Filters) => void;
 }) {
   const set = <K extends keyof Filters>(key: K) => {
@@ -148,7 +115,12 @@ export function RunsFilters({
         options={STARTED_BY}
         onChange={set("started_by")}
       />
-      <WorkflowField value={filters.workflow} onChange={set("workflow")} />
+      <WorkflowFilter
+        options={workflows}
+        value={filters.workflow}
+        fieldClass={fieldClass}
+        onChange={set("workflow")}
+      />
       <DayField label="From" value={filters.from} onChange={set("from")} />
       <DayField label="To" value={filters.to} onChange={set("to")} />
       {active && (

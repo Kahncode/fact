@@ -50,6 +50,23 @@ class ModelUsage(BaseModel):
     cost_unknown_steps: int  # steps that reported no cost
 
 
+class DayCost(BaseModel):
+    """The cost reported by the steps that ended on one UTC day, whenever their run was created."""
+
+    day: date
+    cost_usd: Decimal = Decimal(0)  # known costs only
+    cost_unknown_steps: int = 0  # steps that ran an agent and reported no cost: unknown, never 0
+
+
+class DayActions(BaseModel):
+    """The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day."""
+
+    day: date
+    opened: int = 0  # created that day
+    resolved: int = 0  # resolved that day, whenever created
+    outstanding: int = 0  # still open at the end of the day (at `to` for the window's last day)
+
+
 class StageInsight(BaseModel):
     """How one stage behaved over the window's runs; cost and time count finished steps only."""
 
@@ -80,6 +97,8 @@ class Insights(InsightsWindow):
     runs: int
     days: list[DayRuns]
     merged_days: list[DayMerges]  # PRs by the day they merged, whenever their run was created
+    cost_days: list[DayCost]  # cost by the day each step ended, whenever its run was created
+    action_days: list[DayActions]  # human actions opened, resolved and outstanding per day
     tasks_done: int  # tasks with a run that succeeded and whose change set, if any, merged
     cost_usd: Decimal  # known costs only
     cost_unknown_steps: int

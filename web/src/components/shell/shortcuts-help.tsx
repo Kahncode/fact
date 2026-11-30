@@ -2,17 +2,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useShortcuts } from "@/components/shell/use-shortcuts";
 import { CloseButton } from "@/components/ui/close-button";
-import { SHORTCUTS } from "@/lib/shortcuts";
+import { OPEN_HELP, SHORTCUTS } from "@/lib/shortcuts";
 
-/** The shortcuts that work on every page, and the help `?` opens. */
+/** The shortcuts that work on every page, and the help `?` (or `openShortcutsHelp`) opens. */
 export function Shortcuts({ project }: { project: string | undefined }) {
   const [help, setHelp] = useState(false);
   const close = useCallback(() => {
     setHelp(false);
   }, []);
-  useShortcuts(project, () => {
+  const open = useCallback(() => {
     setHelp(true);
-  });
+  }, []);
+  useShortcuts(project, open);
+  useEffect(() => {
+    window.addEventListener(OPEN_HELP, open);
+    return () => {
+      window.removeEventListener(OPEN_HELP, open);
+    };
+  }, [open]);
   return help ? <ShortcutsHelp onClose={close} /> : null;
 }
 

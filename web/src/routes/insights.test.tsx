@@ -79,6 +79,16 @@ const PROJECT: Schemas["ProjectInsights"] = {
     { day: "2026-11-28", no_person: 1, needed_person: 1 },
     { day: "2026-11-29", no_person: 0, needed_person: 0 },
   ],
+  cost_days: [
+    { day: "2026-11-27", cost_usd: "8.40", cost_unknown_steps: 0 },
+    { day: "2026-11-28", cost_usd: "4.00", cost_unknown_steps: 2 },
+    { day: "2026-11-29", cost_usd: "0", cost_unknown_steps: 0 },
+  ],
+  action_days: [
+    { day: "2026-11-27", opened: 3, resolved: 1, outstanding: 2 },
+    { day: "2026-11-28", opened: 1, resolved: 2, outstanding: 1 },
+    { day: "2026-11-29", opened: 2, resolved: 0, outstanding: 3 },
+  ],
   tasks_done: 3,
   cost_usd: "12.40",
   cost_unknown_steps: 2,
@@ -148,7 +158,7 @@ function tile(name: string) {
   return within(screen.getByRole("group", { name }));
 }
 
-test("the project overview shows the seeded totals, PRs merged and runs per day", async () => {
+test("the project overview shows the seeded totals, PRs merged, runs, cost and human actions per day", async () => {
   serve();
   renderWithQuery(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
 
@@ -176,6 +186,18 @@ test("the project overview shows the seeded totals, PRs merged and runs per day"
       .map((item) => item.textContent),
   ).toEqual(["Merged by fact2", "Merged after review1", "Other1", "Failed3"]);
   expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
+  const cost = screen.getByRole("list", { name: "Cost per day legend" });
+  expect(
+    within(cost)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Known cost$12.40+", "Reported no cost2 steps"]);
+  const actions = screen.getByRole("list", { name: "Human actions per day legend" });
+  expect(
+    within(actions)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Opened6", "Resolved3", "Outstanding now3"]);
   expect(screen.queryByRole("table", { name: "Stages" })).toBeNull(); // per stage is a workflow's
 
   const rows = within(

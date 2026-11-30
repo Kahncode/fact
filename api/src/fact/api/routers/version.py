@@ -1,14 +1,14 @@
-"""`GET /version` (`runner`: a pool token or the service token): the API's version, for the workers following it."""
+"""`GET /version` (`public`, like `/health`; read-only): the API's version, for the workers following it and the UI's version line."""
 
 from typing import Annotated
 
-from fact.api.auth import RUNNER
+from fact.api.auth import PUBLIC
 from fact.api.deps import get_session
 from fact.api.factory_versions import VersionOut, version
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[RUNNER])
+router = APIRouter(prefix="/api/v1", dependencies=[PUBLIC])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

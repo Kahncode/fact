@@ -72,6 +72,13 @@ async def test_each_filter_narrows_the_list(client: AsyncClient, params: dict[st
     assert await _ids(client, **params) == expected
 
 
+async def test_several_workflow_types_match_any_of_them(client: AsyncClient) -> None:
+    for name, workflow_type in (("a", "task"), ("b", "plan"), ("c", "review")):
+        await _run(client, name, workflow_type=workflow_type)
+
+    assert sorted(await _ids(client, workflow_type=["task", "plan"])) == ["a", "b"]
+
+
 @pytest.mark.usefixtures("runs")
 async def test_active_runs_come_first_then_the_newest(client: AsyncClient) -> None:
     assert await _ids(client) == ["b", "d", "c", "a"]

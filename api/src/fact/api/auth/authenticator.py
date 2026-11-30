@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from fact.api.auth import pool_tokens
 from fact.api.auth.classes import AuthClass
-from fact.api.auth.session import COOKIE, SessionSigner
+from fact.api.auth.session import COOKIE, Identity, SessionSigner
 from fact.api.auth.supabase import SupabaseVerifier, supabase_verifier
 from fact.core.local_auth import ensure_local_token
 from fact.core.presign import URLSigner
@@ -33,6 +33,7 @@ class Caller:
     cookie: bool = False
     pool: str | None = None  # a pool token's pool: the only pool whose runs it reaches (None: any)
     machine_id: str | None = None  # the runner's machine, with a pool token
+    identity: Identity | None = None  # who signed in, with the session cookie (all None for a local sign-in)
 
 
 class BadCredentialError(Exception):
@@ -87,9 +88,10 @@ class Authenticator:
         cookie = request.cookies.get(COOKIE)
         if cookie is None:
             return None
-        if self.sessions is None or not self.sessions.valid(cookie):
+        identity = None if self.sessions is None else self.sessions.read(cookie)
+        if identity is None:
             raise BadCredentialError
-        return Caller(AuthClass.USER, cookie=True)
+        return Caller(AuthClass.USER, cookie=True, identity=identity)
 
 
 class AuthConfigError(Exception):

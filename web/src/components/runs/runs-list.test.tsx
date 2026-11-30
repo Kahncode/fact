@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { sse } from "msw";
 import { useState } from "react";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
 import { RunsList } from "@/components/runs/runs-list";
 import { useLiveUpdates } from "@/lib/live-updates";
@@ -9,6 +9,25 @@ import type { RunsSearch } from "@/lib/runs-search";
 import { runRow } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+
+function workflow(name: string) {
+  return {
+    name,
+    path: `.fact/workflows/${name}.yaml`,
+    types: [],
+    complexities: [],
+    stages: [],
+    change_sets: [],
+  };
+}
+
+beforeEach(() => {
+  server.use(
+    http.get("/api/v1/projects/{name}/workflows", ({ response }) =>
+      response(200).json({ workflows: ["deploy", "plan", "standard"].map(workflow) }),
+    ),
+  );
+});
 
 // The page as a route shows it: the search (the URL) held by the caller, which the filters replace.
 function Harness() {
@@ -58,6 +77,36 @@ test("a filter goes into the search and the query, back on the first page", asyn
     "0",
   ]);
   expect(screen.queryByText("task:running")).not.toBeInTheDocument();
+});
+
+test("checking several workflows asks for all of them in one query", async () => {
+  const asked: string[][] = [];
+  server.use(
+    http.get("/api/v1/runs", ({ request, response }) => {
+      const types = new URL(request.url).searchParams.getAll("workflow_type");
+      asked.push(types);
+      const rows =
+        types.length === 2
+          ? [
+              runRow({ id: "s", task_key: "task:standard" }),
+              runRow({ id: "p", task_key: "task:plan" }),
+            ]
+          : [runRow({ id: "a", task_key: "task:any" })];
+      return response(200).json(rows);
+    }),
+  );
+
+  renderWithRouter(<Harness />);
+  await screen.findByText("task:any");
+  const filters = screen.getByRole("search", { name: "Filter runs" });
+  fireEvent.click(within(filters).getByRole("button", { name: "Workflow" }));
+  fireEvent.click(within(filters).getByRole("checkbox", { name: "standard" }));
+  fireEvent.click(within(filters).getByRole("checkbox", { name: "plan" }));
+
+  expect(await screen.findByText("task:plan")).toBeInTheDocument();
+  expect(screen.getByTestId("search")).toHaveTextContent('{"workflow":["plan","standard"]}');
+  expect(asked.at(-1)).toEqual(["plan", "standard"]);
+  expect(asked).not.toContainEqual(["plan"]);
 });
 
 test("a run change on the stream refreshes its row", async () => {

@@ -55,3 +55,11 @@ export function goTarget(key: GoKey, project: string | undefined) {
   const pages = { h: "/", i: "/", t: "/projects", r: "/runs" } as const;
   return { to: pages[key] };
 }
+
+/** The window event that opens the shortcuts help, as `?` does (`Shortcuts` listens for it). */
+export const OPEN_HELP = "fact:shortcuts-help";
+
+/** Open the shortcuts help from anywhere: the user menu's Keyboard shortcuts. */
+export function openShortcutsHelp() {
+  window.dispatchEvent(new Event(OPEN_HELP));
+}
