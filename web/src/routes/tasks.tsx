@@ -57,7 +57,7 @@ export function TasksPage({
   const rows = useRef<HTMLDivElement>(null);
   useRowKeys("Tasks", rows);
   return (
-    <Page title="Tasks" actions={view !== "queue" && <OpenInTracker project={project} />}>
+    <Page title="Tasks" actions={<OpenInTracker project={project} />}>
       <div ref={rows} className="flex flex-col gap-6">
         <Segmented
           label="View"
