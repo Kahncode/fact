@@ -204,6 +204,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_usage.test_newer_report_wins_and_unmentioned_windows_stay",
     ],
     ("/api/v1/usage", "GET"): ["test_usage.test_report_then_list"],
+    ("/api/v1/pools", "GET"): ["test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored"],
+    ("/api/v1/pools/{pool}/tokens", "POST"): [
+        "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
+    ],
+    ("/api/v1/pools/{pool}/tokens/{token_id}", "DELETE"): [
+        "test_pool_tokens.test_a_used_token_records_when_and_a_revoked_one_is_refused",
+    ],
     ("/api/v1/versions", "GET"): [
         "test_versions.test_versions_lists_generations_workers_drainage_open_runs_and_stray_pins",
         "test_versions.test_versions_with_nothing_pinned",

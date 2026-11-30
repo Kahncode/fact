@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useShortcuts } from "@/components/shell/use-shortcuts";
-import { Button } from "@/components/ui/button";
+import { CloseButton } from "@/components/ui/close-button";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
 /** The shortcuts that work on every page, and the help `?` opens. */
@@ -50,9 +50,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           <h2 id="shortcuts-title" className="font-heading text-lg">
             Keyboard shortcuts
           </h2>
-          <Button ref={closeButton} variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
+          <CloseButton ref={closeButton} label="Close" onClick={onClose} className="-mr-2" />
         </div>
         {SHORTCUTS.map((section) => (
           <section key={section.title} className="mb-4 last:mb-0">

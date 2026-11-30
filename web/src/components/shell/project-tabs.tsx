@@ -31,7 +31,7 @@ export function ProjectTabs({ project }: { project: string }) {
                 <>
                   <Icon name={tab.icon} className={isActive ? "text-sage-ink" : undefined} />
                   {tab.label}
-                  {isActive && <HandCircle className="text-sage" />}
+                  {isActive && <HandCircle seed={tab.label} className="text-sage" />}
                 </>
               )}
             </Link>

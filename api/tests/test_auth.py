@@ -1,7 +1,7 @@
 """
 Auth on every route: each declares one class, and none answers without a valid credential of a class it accepts.
 
-The local provider's token is `service`; a runner token stands in for the pool tokens to come (#108).
+The local provider's token is `service`; a pool token is `runner`.
 """
 
 import re
@@ -11,7 +11,7 @@ from http import HTTPStatus
 
 import pytest
 from fact.api.app import create_app
-from fact.api.auth import PUBLIC, USER, AuthClass, UnclassedRouteError, mount
+from fact.api.auth import PUBLIC, USER, AuthClass, UnclassedRouteError, mount, pool_tokens
 from fact.api.auth.guard import route_classes
 from fact.api.auth.session import COOKIE
 from fact.api.auth.sign_in import CODE_LIFETIME, create_code
@@ -20,7 +20,6 @@ from fact.core.settings import AppEnv, Settings
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 
-RUNNER_TOKEN = "runner-token-for-tests"  # noqa: S105  # pragma: allowlist secret
 PUBLIC_PATHS = {"/health"}
 MANY = 50  # fewer: the enumeration missed routes
 OTHER_CLASSES = {AuthClass.USER: ["runner"], AuthClass.RUNNER: ["cookie"], AuthClass.SERVICE: ["cookie", "runner"]}
@@ -66,7 +65,8 @@ def test_a_router_with_a_route_without_a_class_is_not_mounted() -> None:
 
 @pytest.fixture
 async def anonymous(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    app.state.auth.add_token(RUNNER_TOKEN, AuthClass.RUNNER)
+    async with app.state.sessions() as session:
+        app.state.runner_token = (await pool_tokens.create(session, "local", "tests")).token
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://localhost") as c:
         yield c
@@ -75,7 +75,7 @@ async def anonymous(app: FastAPI) -> AsyncIterator[AsyncClient]:
 def _credentials(app: FastAPI, kind: str) -> dict[str, str]:
     """Return the headers of one credential, all valid: a cookie write comes from the API's own origin."""
     if kind == "runner":
-        return {"Authorization": f"Bearer {RUNNER_TOKEN}"}
+        return {"Authorization": f"Bearer {app.state.runner_token}", "X-Fact-Machine-Id": "machine-1"}
     if kind == "cookie":
         return {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}", "Origin": "http://localhost"}
     return {"Authorization": "Bearer not-the-token"} if kind == "wrong" else {}

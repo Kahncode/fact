@@ -56,3 +56,20 @@ test("a task held for a person is Done from its Needs you card, not with Run now
     "Held: Needs a person · Project paused",
   );
 });
+
+test("Mark ready on a task not marked ready calls the API for it", async () => {
+  const ready: string[] = [];
+  const planned: Schemas["TaskDetail"] = { ...HELD, state: "planned", labels: [], blocked_by: [] };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
+      ready.push(params.key);
+      return response(200).json({ ...planned, state: "ready", labels: ["fact:ready"] });
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={planned} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mark ready" }));
+
+  await expect.poll(() => ready).toEqual(["gh:acme/app#1"]);
+});

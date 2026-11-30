@@ -5,7 +5,6 @@ import type { Task } from "@/api/task-queries";
 import { RelativeTime } from "@/components/relative-time";
 import { TaskLink } from "@/components/links";
 import { StatusBadge } from "@/components/runs/run-bits";
-import { OUTCOME_LABELS } from "@/lib/run-status";
 import { STATE_LABELS } from "@/lib/tasks-search";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -43,7 +42,6 @@ export function TaskRunLink({
   project: string;
   run: Pick<Schemas["TaskRun"], "id" | "status" | "outcome" | "created_at">;
 }) {
-  const ended = run.outcome ? (OUTCOME_LABELS[run.outcome] ?? run.outcome) : undefined;
   return (
     <Link
       to="/$project/runs/$runId"
@@ -51,7 +49,6 @@ export function TaskRunLink({
       className="inline-flex flex-wrap items-center gap-2 text-sm hover:underline"
     >
       <StatusBadge run={run} />
-      {ended && <span>{ended}</span>}
       <span className="text-muted-foreground">
         <RelativeTime value={run.created_at} />
       </span>

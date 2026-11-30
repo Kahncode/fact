@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { OUTCOME_LABELS, runTone } from "@/lib/run-status";
+import { runState, runTone } from "@/lib/run-status";
 import { waitReason } from "@/lib/run-wait";
 import { cn } from "@/lib/utils";
 
@@ -55,12 +55,11 @@ function Figure({
 
 function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
   const reason = waitReason(run, live);
-  const outcome = run.outcome ? (OUTCOME_LABELS[run.outcome] ?? run.outcome) : null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1 font-medium">
         <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", runTone(run))} />
-        {outcome ?? run.status}
+        {runState(run)}
       </span>
       {reason && (
         <span role="status" className="rounded-md bg-status-waiting/20 px-2 py-1 text-sm">

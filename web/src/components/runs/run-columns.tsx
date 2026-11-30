@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { PullRequestLinks, TaskLink } from "@/components/links";
 import { RelativeTime } from "@/components/relative-time";
-import { RunCost, RunLink, StatusBadge } from "@/components/runs/run-bits";
+import { RunCost, RunDot, RunLink } from "@/components/runs/run-bits";
 import { stageOrOutcome } from "@/lib/run-status";
 import { apiDate, elapsedSeconds, formatDuration } from "@/lib/format";
 import type { Column } from "@/lib/table";
@@ -9,7 +9,8 @@ import type { Column } from "@/lib/table";
 type Run = Schemas["RunRow"];
 
 // The columns of a table of runs (`DataTable`): the Runs page and Home's "Running now". The whole row opens the run's
-// page (its "stage or outcome" is the row link); the task column is the task's own link, its PRs theirs.
+// page; its status (the dot, then the stage it is at, or how it ended) is the row link; the task column is the task's
+// own link, its PRs theirs.
 
 export interface RunColumnsOptions {
   /** The run's project by its id: its link targets, and (across projects) the line under the task. */
@@ -24,9 +25,13 @@ export function runColumns({ projectOf, across, now }: RunColumnsOptions): Colum
     {
       id: "status",
       header: "Status",
-      cell: (run) => <StatusBadge run={run} />,
-      sort: (run) => run.status,
-      className: "whitespace-nowrap",
+      cell: (run) => (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <RunDot run={run} />
+          <RunLink run={run} project={projectOf(run)} />
+        </span>
+      ),
+      sort: (run) => `${run.status}:${stageOrOutcome(run)}`,
     },
     {
       id: "task",
@@ -39,18 +44,6 @@ export function runColumns({ projectOf, across, now }: RunColumnsOptions): Colum
         </div>
       ),
       sort: (run) => run.task_key,
-    },
-    {
-      id: "stage",
-      header: "Stage or outcome",
-      cell: (run) => <RunLink run={run} project={projectOf(run)} />,
-      sort: stageOrOutcome,
-    },
-    {
-      id: "started_by",
-      header: "Started by",
-      cell: (run) => run.started_by,
-      sort: (run) => run.started_by,
     },
     {
       id: "started",

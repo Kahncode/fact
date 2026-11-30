@@ -70,8 +70,8 @@ type PR = Schemas["RunPR"];
 
 const PR_LOOKS = {
   open: { icon: "pr", tone: "text-pr-open", word: "open" },
-  merged: { icon: "merged", tone: "text-pr-merged", word: "merged" },
-  closed: { icon: "prClosed", tone: "text-pr-closed", word: "closed" },
+  merged: { icon: "pr", tone: "text-pr-merged", word: "merged" },
+  closed: { icon: "pr", tone: "text-pr-closed", word: "closed" },
 } as const;
 
 /** `fact:needs-review` reads "needs review". */

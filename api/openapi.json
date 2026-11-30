@@ -1448,6 +1448,81 @@
         "title": "PoolLoad",
         "type": "object"
       },
+      "PoolTokenCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PoolTokenCreate",
+        "type": "object"
+      },
+      "PoolTokenCreated": {
+        "description": "The new token's record, and the token itself: shown this once, never again.",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/PoolTokenOut"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "token"
+        ],
+        "title": "PoolTokenCreated",
+        "type": "object"
+      },
+      "PoolTokenOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pool",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PoolTokenOut",
+        "type": "object"
+      },
       "ProjectCreate": {
         "properties": {
           "home": {
@@ -3165,6 +3240,39 @@
           }
         },
         "title": "RunUpdate",
+        "type": "object"
+      },
+      "RunnerPoolOut": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/PoolTokenOut"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "tokens"
+        ],
+        "title": "RunnerPoolOut",
         "type": "object"
       },
       "RunsHeld": {
@@ -5856,6 +5964,118 @@
           }
         },
         "summary": "Unresolve"
+      }
+    },
+    "/api/v1/pools": {
+      "get": {
+        "operationId": "list_pools_api_v1_pools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunnerPoolOut"
+                  },
+                  "title": "Response List Pools Api V1 Pools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pools"
+      }
+    },
+    "/api/v1/pools/{pool}/tokens": {
+      "post": {
+        "operationId": "create_pool_token_api_v1_pools__pool__tokens_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoolTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolTokenCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Pool Token"
+      }
+    },
+    "/api/v1/pools/{pool}/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Pool Token"
       }
     },
     "/api/v1/projects": {
