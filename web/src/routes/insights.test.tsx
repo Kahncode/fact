@@ -51,6 +51,11 @@ const PROJECT: Schemas["ProjectInsights"] = {
     { day: "2026-11-28", merged_by_fact: 0, merged_after_review: 1, failed: 2, other: 0 },
     { day: "2026-11-29", merged_by_fact: 0, merged_after_review: 0, failed: 0, other: 1 },
   ],
+  merged_days: [
+    { day: "2026-11-27", no_person: 2, needed_person: 0 },
+    { day: "2026-11-28", no_person: 1, needed_person: 1 },
+    { day: "2026-11-29", no_person: 0, needed_person: 0 },
+  ],
   tasks_done: 3,
   cost_usd: "12.40",
   cost_unknown_steps: 2,
@@ -66,13 +71,15 @@ const WORKFLOW: Schemas["WorkflowInsights"] = {
   project: "acme",
   workflow_type: "standard",
   runs: 5,
+  days: [{ day: "2026-11-27", merged_by_fact: 1, merged_after_review: 0, failed: 0, other: 4 }],
+  merged_days: [{ day: "2026-11-27", no_person: 0, needed_person: 3 }],
   stages: STAGES,
   builds: [
     {
       worker_version: "3f2a9c41d0be+8e1d4b7a20c9",
       fact_version: "0.5.2",
-      config_version: "8e1d4b7a20c9",
-      home_sha: "c41d0be93f2a",
+      config_version: "8e1d4b7a20c9", // pragma: allowlist secret (a config version, not a secret)
+      home_sha: "c41d0be93f2a", // pragma: allowlist secret (a commit SHA)
       runs: 4,
       finished: 4,
       succeeded: 3,
@@ -113,7 +120,7 @@ function tile(name: string) {
   return within(screen.getByRole("group", { name }));
 }
 
-test("the project overview shows the seeded totals and runs per day", async () => {
+test("the project overview shows the seeded totals, PRs merged and runs per day", async () => {
   serve();
   renderWithQuery(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
 
@@ -125,7 +132,16 @@ test("the project overview shows the seeded totals and runs per day", async () =
   expect(tile("Needed a person").getByText("50%")).toBeInTheDocument();
   expect(tile("Auto-merged").getByText("67%")).toBeInTheDocument();
 
-  const legend = screen.getByRole("list", { name: "Legend" });
+  const merges = screen.getByRole("list", { name: "PRs merged per day legend" });
+  expect(
+    within(merges)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["No person3", "Needed a person1"]);
+  expect(
+    screen.getByRole("img", { name: "PRs merged per day: 4 PRs over 3 days" }),
+  ).toBeInTheDocument();
+  const legend = screen.getByRole("list", { name: "Runs per day legend" });
   expect(
     within(legend)
       .getAllByRole("listitem")
@@ -154,6 +170,11 @@ test("a workflow's dashboard puts each stage's numbers on the graph and in a sor
     screen.getByRole("button", { name: "Checks, $0.00 · 5m 00s, 5 attempts · 67% failed" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Checks loops back to Implement" })).toBeInTheDocument();
+  // the workflow's own per-day charts
+  expect(
+    screen.getByRole("img", { name: "PRs merged per day: 3 PRs over 1 days" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Runs per day: 5 runs over 1 days" })).toBeInTheDocument();
 
   const stages = screen.getByRole("table", { name: "Stages" });
   const checks = within(stages).getByRole("row", { name: /^Checks/ });

@@ -13,6 +13,10 @@ test("a project's Home shows its banner, inbox, numbers and running runs", async
   await expect(page.getByRole("heading", { name: /^Waiting on you/ })).toBeVisible();
   await expect(page.getByRole("group", { name: "Runs" })).toContainText("6");
   await expect(page.getByRole("img", { name: /^Runs per day: 6 runs over 7 days/ })).toBeVisible();
+  // the seeded change set is still open: nothing merged
+  await expect(
+    page.getByRole("img", { name: /^PRs merged per day: 0 PRs over 7 days/ }),
+  ).toBeVisible();
   await expect(page.getByRole("table", { name: "Running now" })).toContainText("task:seed-running");
   await expect(page.getByRole("heading", { name: "Up next" })).toBeVisible();
 });

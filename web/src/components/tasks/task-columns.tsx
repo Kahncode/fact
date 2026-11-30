@@ -1,5 +1,4 @@
 import type { Task } from "@/api/task-queries";
-import { TaskActions } from "@/components/tasks/task-actions";
 import {
   After,
   Priority,
@@ -14,7 +13,8 @@ import type { Column } from "@/lib/table";
 import { priorityRank } from "@/lib/tasks-search";
 
 // The columns of the Tasks page's tables (`DataTable`): the whole row opens fact's page of the task (its key is the
-// row link); its tracker icon, its last run and its actions work on their own.
+// row link); its tracker icon and its last run work on their own. Starting a run or
+// marking the task ready is on the task's page.
 
 /** The tasks a queue's table shows after Next up, by lower-cased key (`@/lib/optimistic-queue`). */
 export type Joined = ReadonlyMap<string, Optimistic<Task>>;
@@ -69,11 +69,6 @@ export function taskColumns(
           <span className="text-muted-foreground">—</span>
         ),
       sort: (task) => (task.last_run ? apiDate(task.last_run.created_at).getTime() : null),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: (task) => <TaskActions project={project} task={task} />,
     },
   ];
   if (why) {

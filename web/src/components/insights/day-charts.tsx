@@ -1,12 +1,11 @@
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { BUCKETS, dayTotal } from "@/lib/insights";
+import { BUCKETS, MERGE_BUCKETS, dayTotal, type Bucket, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
-type DayRuns = Schemas["DayRuns"];
-
-// Runs per day by how they ended (docs/spec/11-ui-and-notifications.md, Insights): stacked bars, one per UTC day,
+// Per-day charts (docs/spec/11-ui-and-notifications.md, Insights): runs per day by how they ended, and PRs merged per
+// day by whether a person acted first. Stacked bars, one per UTC day,
 // following the dataviz rules: the buckets' colours differ in lightness (`--chart-*`), a 2px surface gap between
 // segments, 4px rounded tops anchored to the baseline, a recessive grid, a legend naming every bucket with its
 // total, and a tooltip with each day's numbers.
@@ -27,8 +26,8 @@ function dayLabel(day: string): string {
 }
 
 /** The y axis' top: the busiest day rounded up to an even number, so the middle gridline is whole. */
-function axisTop(days: readonly DayRuns[]): number {
-  const busiest = Math.max(0, ...days.map(dayTotal));
+function axisTop<K extends string>(days: readonly Day<K>[], buckets: readonly Bucket<K>[]): number {
+  const busiest = Math.max(0, ...days.map((day) => dayTotal(day, buckets)));
   return Math.max(2, busiest + (busiest % 2));
 }
 
@@ -46,8 +45,8 @@ function topRounded(x: number, y: number, width: number, height: number): string
 }
 
 /** Each shown segment's bucket, top and height, from the baseline up. */
-function segments(day: DayRuns, top: number) {
-  const shown = BUCKETS.filter((bucket) => day[bucket.key] > 0);
+function segments<K extends string>(day: Day<K>, buckets: readonly Bucket<K>[], top: number) {
+  const shown = buckets.filter((bucket) => day[bucket.key] > 0);
   const heights = shown.map((bucket) => (day[bucket.key] / top) * HEIGHT);
   return shown.map((bucket, index) => {
     const below = heights.slice(0, index).reduce((sum, height) => sum + height, 0);
@@ -56,10 +55,29 @@ function segments(day: DayRuns, top: number) {
   });
 }
 
-function Bar({ day, x, width, top }: { day: DayRuns; x: number; width: number; top: number }) {
+interface Chart<K extends string> {
+  title: string;
+  id: string;
+  unit: string; // what a bar counts, plural: "runs", "PRs"
+  buckets: readonly Bucket<K>[];
+}
+
+function Bar<K extends string>({
+  chart,
+  day,
+  x,
+  width,
+  top,
+}: {
+  chart: Chart<K>;
+  day: Day<K>;
+  x: number;
+  width: number;
+  top: number;
+}) {
   return (
     <>
-      {segments(day, top).map(({ bucket, y, height, last }, index) => {
+      {segments(day, chart.buckets, top).map(({ bucket, y, height, last }, index) => {
         const drawn = Math.max(1, height - (index > 0 ? GAP : 0)); // the gap sits under each segment above the first
         return last ? (
           <path key={bucket.key} d={topRounded(x, y, width, drawn)} className={bucket.fill} />
@@ -72,7 +90,17 @@ function Bar({ day, x, width, top }: { day: DayRuns; x: number; width: number; t
 }
 
 /** Beside the hovered day's column, on the side with more room, so it never covers the bar it describes. */
-function Tooltip({ day, index, count }: { day: DayRuns; index: number; count: number }) {
+function Tooltip<K extends string>({
+  chart,
+  day,
+  index,
+  count,
+}: {
+  chart: Chart<K>;
+  day: Day<K>;
+  index: number;
+  count: number;
+}) {
   const right = index < count / 2;
   const edge = `${String(((right ? index + 1 : index) / count) * 100)}%`;
   return (
@@ -82,7 +110,7 @@ function Tooltip({ day, index, count }: { day: DayRuns; index: number; count: nu
       className="pointer-events-none absolute top-0 z-10 mx-1 w-max rounded-md border bg-popover px-3 py-2 text-xs shadow-sm"
     >
       <p className="mb-1 font-medium">{dayLabel(day.day)}</p>
-      {BUCKETS.map((bucket) => (
+      {chart.buckets.map((bucket) => (
         <p key={bucket.key} className="flex items-center gap-2">
           <span aria-hidden="true" className={cn("size-2.5 rounded-sm", bucket.swatch)} />
           <span className="text-muted-foreground">{bucket.label}</span>
@@ -93,10 +121,10 @@ function Tooltip({ day, index, count }: { day: DayRuns; index: number; count: nu
   );
 }
 
-function Legend({ days }: { days: readonly DayRuns[] }) {
+function Legend<K extends string>({ chart, days }: { chart: Chart<K>; days: readonly Day<K>[] }) {
   return (
-    <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      {BUCKETS.map((bucket) => (
+    <ul aria-label={`${chart.title} legend`} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {chart.buckets.map((bucket) => (
         <li key={bucket.key} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={cn("size-3 rounded-sm", bucket.swatch)} />
           {bucket.label}
@@ -141,15 +169,29 @@ function Gridlines() {
   );
 }
 
-function Bars({ days, onHover }: { days: readonly DayRuns[]; onHover: (index: number) => void }) {
-  const top = axisTop(days);
+function Bars<K extends string>({
+  chart,
+  days,
+  onHover,
+}: {
+  chart: Chart<K>;
+  days: readonly Day<K>[];
+  onHover: (index: number) => void;
+}) {
+  const top = axisTop(days, chart.buckets);
   const slot = WIDTH / Math.max(1, days.length);
   const width = Math.max(2, Math.min(slot * 0.7, 32));
   return (
     <>
       {days.map((day, index) => (
         <g key={day.day}>
-          <Bar day={day} x={index * slot + (slot - width) / 2} width={width} top={top} />
+          <Bar
+            chart={chart}
+            day={day}
+            x={index * slot + (slot - width) / 2}
+            width={width}
+            top={top}
+          />
           {/* The hit target is the day's whole column, wider and taller than its bar. */}
           <rect
             x={index * slot}
@@ -167,19 +209,19 @@ function Bars({ days, onHover }: { days: readonly DayRuns[]; onHover: (index: nu
   );
 }
 
-function Plot({ days }: { days: readonly DayRuns[] }) {
+function Plot<K extends string>({ chart, days }: { chart: Chart<K>; days: readonly Day<K>[] }) {
   const [hovered, setHovered] = useState<number | null>(null);
-  const total = days.reduce((sum, day) => sum + dayTotal(day), 0);
+  const total = days.reduce((sum, day) => sum + dayTotal(day, chart.buckets), 0);
   const hoveredDay = hovered === null ? undefined : days[hovered];
   const first = days[0];
   const last = days.at(-1);
   return (
     <div className="flex gap-2">
-      <YAxis top={axisTop(days)} />
+      <YAxis top={axisTop(days, chart.buckets)} />
       <div className="relative min-w-0 flex-1">
         <svg
           role="img"
-          aria-label={`Runs per day: ${String(total)} runs over ${String(days.length)} days`}
+          aria-label={`${chart.title}: ${String(total)} ${chart.unit} over ${String(days.length)} days`}
           viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
           className="h-44 w-full overflow-visible"
           preserveAspectRatio="none"
@@ -188,10 +230,10 @@ function Plot({ days }: { days: readonly DayRuns[] }) {
           }}
         >
           <Gridlines />
-          <Bars days={days} onHover={setHovered} />
+          <Bars chart={chart} days={days} onHover={setHovered} />
         </svg>
         {hoveredDay && hovered !== null && (
-          <Tooltip day={hoveredDay} index={hovered} count={days.length} />
+          <Tooltip chart={chart} day={hoveredDay} index={hovered} count={days.length} />
         )}
         <div aria-hidden="true" className="mt-1 flex justify-between text-xs text-muted-foreground">
           <span>{first && dayLabel(first.day)}</span>
@@ -202,14 +244,38 @@ function Plot({ days }: { days: readonly DayRuns[] }) {
   );
 }
 
-export function RunsChart({ days }: { days: readonly DayRuns[] }) {
+function DayChart<K extends string>({ chart, days }: { chart: Chart<K>; days: readonly Day<K>[] }) {
   return (
-    <section aria-labelledby="runs-per-day" className="flex flex-col gap-3">
-      <h2 id="runs-per-day" className="text-lg font-semibold">
-        Runs per day
+    <section aria-labelledby={chart.id} className="flex min-w-0 flex-col gap-3">
+      <h2 id={chart.id} className="text-lg font-semibold">
+        {chart.title}
       </h2>
-      <Legend days={days} />
-      <Plot days={days} />
+      <Legend chart={chart} days={days} />
+      <Plot chart={chart} days={days} />
     </section>
+  );
+}
+
+const RUNS = { title: "Runs per day", id: "runs-per-day", unit: "runs", buckets: BUCKETS };
+const MERGES = {
+  title: "PRs merged per day",
+  id: "prs-merged-per-day",
+  unit: "PRs",
+  buckets: MERGE_BUCKETS,
+};
+
+/** PRs merged per day beside runs per day, side by side on a wide window. */
+export function DayCharts({
+  days,
+  merged,
+}: {
+  days: readonly Schemas["DayRuns"][];
+  merged: readonly Schemas["DayMerges"][];
+}) {
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-2">
+      <DayChart chart={MERGES} days={merged} />
+      <DayChart chart={RUNS} days={days} />
+    </div>
   );
 }

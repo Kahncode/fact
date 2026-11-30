@@ -117,7 +117,7 @@ async def test_a_task_held_outside_fact_gets_one_task_held_until_released(
 
     inbox = (await client.get("/api/v1/notifications")).json()
     assert [(n["kind"], n["run_id"], n["task_key"], n["body"]) for n in inbox] == [
-        ("task_held", None, TASK, "It carries fact:needs-human in the task tracker.")
+        ("task_held", None, TASK, "Do what the task says, then mark it Done.")
     ]
     github.issues[1].labels.remove(NEEDS_HUMAN)
     await client.post(HYDRATE)

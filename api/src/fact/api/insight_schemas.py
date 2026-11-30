@@ -17,6 +17,14 @@ class DayRuns(BaseModel):
     other: int = 0  # anything else, runs still going included
 
 
+class DayMerges(BaseModel):
+    """The PRs merged on one UTC day, by whether a person acted on their run before the merge."""
+
+    day: date
+    no_person: int = 0  # no gate answered, no instruction or stop, no wait for a review
+    needed_person: int = 0
+
+
 class StageInsight(BaseModel):
     """How one stage behaved over the window's runs; cost and time count finished steps only."""
 
@@ -45,6 +53,7 @@ class Insights(InsightsWindow):
 
     runs: int
     days: list[DayRuns]
+    merged_days: list[DayMerges]  # PRs by the day they merged, whenever their run was created
     tasks_done: int  # tasks with a run that succeeded and whose change set, if any, merged
     cost_usd: Decimal  # known costs only
     cost_unknown_steps: int
@@ -80,6 +89,8 @@ class WorkflowInsights(InsightsWindow):
     project: str
     workflow_type: str
     runs: int
+    days: list[DayRuns]
+    merged_days: list[DayMerges]
     stages: list[StageInsight]
     builds: list[BuildInsight]  # most runs first
     manifest: list[ManifestStage] | None  # of the newest run of the workflow that recorded one, in or out of the window

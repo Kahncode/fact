@@ -1,0 +1,50 @@
+import { Link } from "@tanstack/react-router";
+
+import { useReleaseTask } from "@/api/task-queries";
+import { NeedsYouCard } from "@/components/needs-you/card";
+import { Button } from "@/components/ui/button";
+
+// A held task's card (it carries `fact:needs-human`): a task only a person can do is Done once they did it; a task its
+// runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`).
+
+export function HeldCard({
+  project,
+  taskKey,
+  runId,
+  reason,
+}: {
+  project: string;
+  taskKey: string;
+  /** The run that held it; none when a person or the planner did. */
+  runId: string | null | undefined;
+  reason: string | undefined;
+}) {
+  const release = useReleaseTask(project);
+  const onRelease = () => {
+    release.mutate(taskKey);
+  };
+  if (!runId) {
+    return (
+      <NeedsYouCard reason="do what the task says below." error={release.error?.message}>
+        <Button size="sm" disabled={release.isPending} onClick={onRelease}>
+          Done
+        </Button>
+      </NeedsYouCard>
+    );
+  }
+  return (
+    <NeedsYouCard
+      reason={`${reason ?? "its last run needs a person"}.`}
+      error={release.error?.message}
+    >
+      <Button size="sm" asChild>
+        <Link to="/$project/runs/$runId" params={{ project, runId }}>
+          Open the last run
+        </Link>
+      </Button>
+      <Button size="sm" variant="outline" disabled={release.isPending} onClick={onRelease}>
+        Reschedule
+      </Button>
+    </NeedsYouCard>
+  );
+}

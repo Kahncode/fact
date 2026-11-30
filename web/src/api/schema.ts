@@ -249,6 +249,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pools */
+        get: operations["list_pools_api_v1_pools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pools/{pool}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Pool Token */
+        post: operations["create_pool_token_api_v1_pools__pool__tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pools/{pool}/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Pool Token */
+        delete: operations["revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -479,6 +530,29 @@ export interface paths {
          *     A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Task
+         * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
+         *
+         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no
+         *     label to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.
+         */
+        post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1134,6 +1208,27 @@ export interface components {
             status: string;
         };
         /**
+         * DayMerges
+         * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
+         */
+        DayMerges: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Needed Person
+             * @default 0
+             */
+            needed_person: number;
+            /**
+             * No Person
+             * @default 0
+             */
+            no_person: number;
+        };
+        /**
          * DayRuns
          * @description The runs created on one UTC day, by how they ended.
          */
@@ -1305,6 +1400,8 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Runs */
@@ -1604,6 +1701,36 @@ export interface components {
             /** Projects */
             projects?: string[];
         };
+        /** PoolTokenCreate */
+        PoolTokenCreate: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * PoolTokenCreated
+         * @description The new token's record, and the token itself: shown this once, never again.
+         */
+        PoolTokenCreated: {
+            record: components["schemas"]["PoolTokenOut"];
+            /** Token */
+            token: string;
+        };
+        /** PoolTokenOut */
+        PoolTokenOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Pool */
+            pool: string;
+        };
         /** ProjectCreate */
         ProjectCreate: {
             /** Home */
@@ -1669,6 +1796,8 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Project */
@@ -2150,6 +2279,15 @@ export interface components {
             /** Worker Version */
             worker_version?: string | null;
         };
+        /** RunnerPoolOut */
+        RunnerPoolOut: {
+            /** Kind */
+            kind: string | null;
+            /** Name */
+            name: string;
+            /** Tokens */
+            tokens: components["schemas"]["PoolTokenOut"][];
+        };
         /**
          * RunsHeld
          * @description Why the scheduler starts no new run of a project now (the Home banners); runs already going continue.
@@ -2511,6 +2649,8 @@ export interface components {
             body: string;
             /** Kind */
             kind: string;
+            /** Notification Id */
+            notification_id: number;
             /** Run Id */
             run_id: string | null;
             /** Title */
@@ -2720,6 +2860,8 @@ export interface components {
         WorkflowInsights: {
             /** Builds */
             builds: components["schemas"]["BuildInsight"][];
+            /** Days */
+            days: components["schemas"]["DayRuns"][];
             /**
              * From
              * Format: date-time
@@ -2727,6 +2869,8 @@ export interface components {
             from: string;
             /** Manifest */
             manifest: components["schemas"]["ManifestStage"][] | null;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Project */
             project: string;
             /** Runs */
@@ -3283,6 +3427,91 @@ export interface operations {
             };
         };
     };
+    list_pools_api_v1_pools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerPoolOut"][];
+                };
+            };
+        };
+    };
+    create_pool_token_api_v1_pools__pool__tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolTokenCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool: string;
+                token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_api_v1_projects_get: {
         parameters: {
             query?: never;
@@ -3664,6 +3893,38 @@ export interface operations {
         };
     };
     mark_ready_api_v1_projects__project__tasks__key__ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_task_api_v1_projects__project__tasks__key__release_post: {
         parameters: {
             query?: never;
             header?: never;

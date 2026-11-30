@@ -12,7 +12,8 @@ import { useWindowWidth } from "@/lib/use-window-width";
 import { cn } from "@/lib/utils";
 
 // The run page with a step open (docs/spec/11-ui-and-notifications.md, Run graph): from 1280 px a split view across
-// the whole window, the page on the left and the step's panel on the right, as tall as the window below the header
+// the whole window, the page on the left (centred in its room, as wide as it is without the panel at most) and the
+// step's panel on the right, sliding open and closed, as tall as the window below the header
 // and resizable with its drag handle (480 px to 75% of the window, about half by default, remembered in this
 // browser); below 1280 px the panel is a sheet over the page from the right.
 
@@ -21,6 +22,7 @@ const MIN_PX = 480;
 const MAX_SHARE = 0.75;
 const STEP_PX = 32; // an arrow key on the handle
 const WIDTH_KEY = "fact:step-panel-width";
+const CLOSE_MS = 220; // the closing animation (`--animate-panel-close`)
 
 function stored(): number | undefined {
   try {
@@ -110,7 +112,7 @@ function Handle({
   );
 }
 
-function Split({ main, panel }: { main: ReactNode; panel: ReactNode }) {
+function Split({ main, panel, closing }: { main: ReactNode; panel: ReactNode; closing: boolean }) {
   const windowWidth = useWindowWidth();
   const [wanted, setWanted] = useState(() => stored() ?? windowWidth / 2);
   const width = clamp(wanted, windowWidth);
@@ -118,50 +120,84 @@ function Split({ main, panel }: { main: ReactNode; panel: ReactNode }) {
   return (
     <div ref={ref} className="flex w-full items-start">
       <div className="min-w-0 flex-1">{main}</div>
+      {/* it opens by growing from the right while the page makes room, and closes by shrinking back, its content laid
+          out at its full width throughout */}
       <div
-        className="sticky top-0 flex shrink-0"
+        className={cn(
+          "sticky top-0 flex shrink-0 justify-end overflow-hidden",
+          closing ? "motion-safe:animate-panel-close" : "motion-safe:animate-panel-open",
+        )}
         style={{ width: `${String(width)}px`, height: `calc(100dvh - ${String(offset)}px)` }}
       >
-        <Handle
-          width={width}
-          windowWidth={windowWidth}
-          onWidth={(next, save) => {
-            const bounded = clamp(next, windowWidth);
-            setWanted(bounded);
-            if (save) store(bounded);
-          }}
-        />
-        <div className="@container min-w-0 flex-1 border-l bg-card">{panel}</div>
+        <div className="flex h-full shrink-0" style={{ width: `${String(width)}px` }}>
+          <Handle
+            width={width}
+            windowWidth={windowWidth}
+            onWidth={(next, save) => {
+              const bounded = clamp(next, windowWidth);
+              setWanted(bounded);
+              if (save) store(bounded);
+            }}
+          />
+          <div className="@container min-w-0 flex-1 border-l bg-card">{panel}</div>
+        </div>
       </div>
     </div>
   );
 }
 
-/** The page alone (capped like every page), or with a step open: split from 1280 px, a sheet over it below. */
+/** Whether the panel is shown: while open, and for `CLOSE_MS` after it closed (closing, its animation playing). */
+function usePresence(open: boolean): { present: boolean; closing: boolean } {
+  const [present, setPresent] = useState(open);
+  if (open && !present) setPresent(true);
+  const closing = !open && present;
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(() => {
+      setPresent(false);
+    }, CLOSE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [closing]);
+  return { present, closing };
+}
+
+/**
+ * The page alone, or with a step open: split from 1280 px, a sheet over it below. The page keeps the same centred
+ * width either way, so it only gives room to the panel as it opens and takes it back as it closes.
+ */
 export function StepLayout({
   main,
   panel,
+  open,
   className,
 }: {
   /** The page's content. */
   main: ReactNode;
-  /** The open step's panel, if any. */
+  /** The step's panel: the open one, or the one closing (the last open), if any. */
   panel: ReactNode;
+  /** A step is open; when it turns false the panel closes, animated. */
+  open: boolean;
   /** The classes of the page's `main`, its width aside. */
   className: string;
 }) {
   const windowWidth = useWindowWidth();
-  const capped = <main className={cn(className, PAGE_CLASSES.wide)}>{main}</main>;
-  if (!panel) return capped;
-  if (windowWidth >= SPLIT_PX) {
-    return (
-      <Split main={<main className={cn(className, "px-4 sm:px-6")}>{main}</main>} panel={panel} />
-    );
-  }
+  const { present, closing } = usePresence(open);
+  const page = <main className={cn(className, PAGE_CLASSES.wide)}>{main}</main>;
+  if (!present || !panel) return page;
+  if (windowWidth >= SPLIT_PX) return <Split main={page} panel={panel} closing={closing} />;
   return (
     <>
-      {capped}
-      <div className="@container fixed inset-y-0 right-0 z-40 w-full max-w-[40rem] border-l bg-card shadow-xl">
+      {page}
+      <div
+        className={cn(
+          "@container fixed inset-y-0 right-0 z-40 w-full max-w-[40rem] border-l bg-card shadow-xl",
+          closing
+            ? "motion-safe:animate-out motion-safe:duration-200 motion-safe:fill-mode-forwards motion-safe:slide-out-to-right"
+            : "motion-safe:animate-in motion-safe:duration-300 motion-safe:slide-in-from-right",
+        )}
+      >
         {panel}
       </div>
     </>

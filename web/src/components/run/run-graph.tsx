@@ -1,26 +1,18 @@
 import "@xyflow/react/dist/base.css";
 
-import {
-  MarkerType,
-  Position,
-  ReactFlow,
-  useReactFlow,
-  useViewportStore,
-  type Edge,
-  type NodeHandle,
-} from "@xyflow/react";
-import { useEffect, useRef, useState } from "react";
+import { MarkerType, Position, ReactFlow, type Edge, type NodeHandle } from "@xyflow/react";
+import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { ViewControls } from "@/components/run/graph-controls";
+import { Viewport } from "@/components/run/graph-viewport";
 import {
   GraphBackground,
-  LoopEdge,
-  RoutedEdge,
+  PathEdge,
   StageNodeView,
   type StageNode,
 } from "@/components/run/graph-parts";
 import { layoutGraph, type Placed, type Size } from "@/lib/graph-layout";
+import { useElementWidth } from "@/lib/use-element-width";
 import { buildGraph, type Graph } from "@/lib/run-graph";
 
 type Run = Schemas["RunDetail"];
@@ -39,7 +31,8 @@ type Stage = Schemas["ManifestStage"];
 const SIZE = { width: 176, height: 64 };
 const ANNOTATED_SIZE = { width: 216, height: 84 }; // room for a line such as "10 attempts · 100% failed"
 const NODE_TYPES = { stage: StageNodeView };
-const EDGE_TYPES = { routed: RoutedEdge, loop: LoopEdge };
+const EDGE_TYPES = { routed: PathEdge, loop: PathEdge }; // one drawing; `loop` names the back edges
+const MAX_HEIGHT = 560;
 const UNTAKEN = { stroke: "var(--graph-untaken)", strokeWidth: 1.25, strokeDasharray: "5 4" };
 const TAKEN = { stroke: "var(--graph-taken)", strokeWidth: 2.4 };
 
@@ -64,7 +57,7 @@ function flowEdges(graph: Graph, placed: Placed): Edge[] {
       sourceHandle: edge.back ? "loop-out" : "out",
       targetHandle: edge.back ? "loop-in" : "in",
       type: edge.back ? "loop" : "routed",
-      data: edge.back ? { top: placed.arcs.get(key) } : { points: placed.routes.get(key) },
+      data: { path: placed.paths.get(key) },
       ...(edge.taken && { className: "taken" }),
       style,
       markerEnd: { type: MarkerType.ArrowClosed, color: style.stroke, width: 16, height: 16 },
@@ -74,46 +67,6 @@ function flowEdges(graph: Graph, placed: Placed): Edge[] {
         : `${label(edge.source)} to ${label(edge.target)}`,
     };
   });
-}
-
-/** Centre on the cursor (panning only) whenever it moves while following, and the controls. */
-function Viewport({
-  cursor,
-  follow,
-  still,
-  onFollow,
-  followable,
-}: {
-  cursor: { x: number; y: number } | undefined;
-  follow: boolean;
-  still: boolean;
-  onFollow: (follow: boolean) => void;
-  /** A run moves: it can be followed; the workflow alone cannot. */
-  followable: boolean;
-}) {
-  const flow = useReactFlow();
-  const width = useViewportStore((state) => state.width);
-  const placed = useRef(false);
-  const center = (animate: boolean) => {
-    if (!cursor || width === 0) return;
-    void flow.setCenter(cursor.x, cursor.y, { zoom: flow.getZoom(), duration: animate ? 300 : 0 });
-  };
-  useEffect(() => {
-    if (!follow || still || !cursor || width === 0) return;
-    center(placed.current);
-    placed.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- centre only when the cursor, the pane or Follow change
-  }, [cursor?.x, cursor?.y, follow, still, width]);
-  return (
-    <ViewControls
-      follow={follow}
-      followable={followable}
-      onCenter={() => {
-        center(true);
-      }}
-      onFollow={onFollow}
-    />
-  );
 }
 
 interface Options {
@@ -163,20 +116,41 @@ function flowNodes(graph: Graph, placed: Placed, size: Size, options: Options): 
   }));
 }
 
-/** Where the view centres: a run's cursor stage, or the workflow alone's middle (Insights). */
-function viewCenter(graph: Graph, placed: Placed, size: Size, followsRun: boolean) {
-  if (!followsRun) return { x: placed.width / 2, y: placed.height / 2 };
-  const at = graph.cursor ? placed.positions.get(graph.cursor) : undefined;
-  return at && { x: at.x + size.width / 2, y: at.y + size.height / 2 };
+/**
+ * Where the view centres on a stage: on it, but across on the graph's middle while the rows fit the canvas (they are
+ * wrapped to), so following the run or picking a stage only moves the view between rows.
+ */
+function centreOn(placed: Placed, size: Size, available: number, stage: string | undefined) {
+  const at = stage ? placed.positions.get(stage) : undefined;
+  if (!at) return undefined;
+  const x = placed.width <= available ? placed.width / 2 : at.x + size.width / 2;
+  return { x, y: at.y + size.height / 2 };
 }
+
+/** Where the view centres: a run's cursor stage, or the workflow alone's middle (Insights). */
+function viewCenter(
+  graph: Graph,
+  placed: Placed,
+  size: Size,
+  available: number,
+  followsRun: boolean,
+) {
+  if (!followsRun) return { x: placed.width / 2, y: placed.height / 2 };
+  return centreOn(placed, size, available, graph.cursor);
+}
+
+const MARGIN = 32; // around the graph, inside the canvas
 
 function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: Options }) {
   const [follow, setFollow] = useState(true);
   const [hovered, setHovered] = useState(false);
-  const placed = layoutGraph(graph, size);
-  const height = Math.min(Math.max(placed.height + 120, 200), 440);
+  const [ref, available] = useElementWidth();
+  const inner = available - 2 * MARGIN;
+  const placed = layoutGraph(graph, size, available > 0 ? inner : undefined);
+  const height = Math.min(Math.max(placed.height + 2 * MARGIN + 56, 200), MAX_HEIGHT);
   return (
     <section
+      ref={ref}
       aria-label={options.annotations ? "Workflow graph" : "Run graph"}
       onPointerEnter={() => {
         setHovered(true);
@@ -192,7 +166,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         edges={flowEdges(graph, placed)}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        defaultViewport={{ x: 16, y: 16, zoom: 1 }}
+        defaultViewport={{ x: MARGIN, y: MARGIN + 56, zoom: 1 }}
         minZoom={0.3}
         maxZoom={1.75}
         onMoveStart={(event) => {
@@ -215,7 +189,8 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
       >
         <GraphBackground />
         <Viewport
-          cursor={viewCenter(graph, placed, size, Boolean(options.run))}
+          cursor={viewCenter(graph, placed, size, inner, Boolean(options.run))}
+          focus={centreOn(placed, size, inner, options.selected?.stage_id)}
           follow={follow}
           still={hovered}
           onFollow={setFollow}

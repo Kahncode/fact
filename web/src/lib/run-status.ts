@@ -26,6 +26,18 @@ interface Stated {
   outcome: string | null;
 }
 
+const ACTIVE_LABELS: Record<string, string> = {
+  queued: "Queued",
+  running: "Running",
+  waiting: "Waiting",
+};
+
+/** One word for where a run stands: queued, running or waiting while it goes, else how it ended. */
+export function runState({ status, outcome }: Stated): string {
+  if (status !== "finished") return ACTIVE_LABELS[status] ?? status;
+  return outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "Ended";
+}
+
 /** The background class of a run's status dot. */
 export function runTone({ status, outcome }: Stated): string {
   if (status === "queued") return "bg-status-queued";
@@ -50,7 +62,7 @@ export function stepTone({ status, outcome }: Stated): string {
 
 /** "Passed", "Checks failed", or the status while it is not finished. */
 export function stepState({ status, outcome }: Stated): string {
-  if (status !== "finished" || !outcome) return status;
+  if (status !== "finished" || !outcome) return ACTIVE_LABELS[status] ?? status;
   return STEP_OUTCOME_LABELS[outcome] ?? outcome;
 }
 

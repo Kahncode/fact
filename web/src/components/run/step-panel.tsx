@@ -4,7 +4,8 @@ import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
 import { GateAnswer } from "@/components/run/gate-answer";
 import { RelativeTime } from "@/components/relative-time";
-import { Button } from "@/components/ui/button";
+import { CloseButton } from "@/components/ui/close-button";
+import { CornerCopy } from "@/components/ui/copy-button";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepState, stepTone } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
@@ -89,9 +90,12 @@ function Outputs({ step }: { step: Step }) {
   return (
     <section aria-label="Outputs" className="flex flex-col gap-1">
       <h3 className="text-base font-semibold">Outputs</h3>
-      <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 text-xs">
-        {JSON.stringify(step.outputs, null, 2)}
-      </pre>
+      <div className="relative">
+        <pre className="max-h-64 overflow-auto rounded-md bg-paper-sunken p-2 pr-8 text-xs">
+          {JSON.stringify(step.outputs, null, 2)}
+        </pre>
+        <CornerCopy text={JSON.stringify(step.outputs, null, 2)} label="Copy outputs" />
+      </div>
     </section>
   );
 }
@@ -197,9 +201,7 @@ export function StepPanel({
     <aside aria-label={`Step ${label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex shrink-0 items-start justify-between gap-2">
         <h2 className="text-xl font-semibold">{label}</h2>
-        <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close the step panel">
-          Close
-        </Button>
+        <CloseButton label="Close the step panel" onClick={onClose} className="-mt-1 -mr-1" />
       </div>
       <Tabs attempts={attempts} step={step} onSelect={onSelect} />
       <div
