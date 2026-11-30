@@ -1,5 +1,8 @@
+import { useState } from "react";
+
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
+import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import {
@@ -19,7 +22,7 @@ type Step = Schemas["StepOut"];
 
 // The run's usage (docs/spec/11-ui-and-notifications.md, Run detail): everything the PR's cost comment shows, from the
 // same computation (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total
-// row, then the same totals per harness and model. A cost the harness did not report is unknown, never $0; the total
+// row, or (a toggle, shown when the run used more than one) the same totals per harness and model. A cost the harness did not report is unknown, never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.
 
 const count = new Intl.NumberFormat("en-US");
@@ -172,36 +175,52 @@ function stepRows(run: Pick<Run, "steps" | "manifest">): StepRow[] {
     });
 }
 
-export function UsageTables({
+type View = "step" | "route";
+
+const VIEWS = [
+  { id: "step", label: "Per step" },
+  { id: "route", label: "Per harness / model" },
+] as const;
+
+/** The run's Usage section: its heading, then the table per step, or per harness and model when chosen. */
+export function UsageSection({
   run,
   onSelect,
 }: {
   run: Pick<Run, "steps" | "manifest">;
   onSelect: (step: Step) => void;
 }) {
+  const [view, setView] = useState<View>("step");
   const rows = stepRows(run);
-  if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No step has reported usage yet.</p>;
-  }
   const routes = [...byRoute(rows.map((row) => row.usage)).entries()].map(([name, group]) => ({
     id: name,
     usage: total(group),
   }));
+  // with one harness and model its table is the total row again
+  const shown = routes.length > 1 ? view : "step";
   return (
-    <div className="flex flex-col gap-4">
-      <DataTable
-        label="Usage per step"
-        columns={stepColumns(onSelect)}
-        rows={rows}
-        rowKey={(row) => row.id}
-        footer={{ id: "total", label: "Total", usage: total(rows.map((row) => row.usage)) }}
-        linked
-        minWidth="min-w-[72rem]"
-      />
-      <section aria-labelledby="run-usage-models" className="flex flex-col gap-2">
-        <h3 id="run-usage-models" className="text-base font-semibold">
-          Per harness and model
-        </h3>
+    <section aria-labelledby="run-usage" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="run-usage" className="text-lg font-semibold">
+          Usage
+        </h2>
+        {routes.length > 1 && (
+          <Segmented label="Usage view" segments={VIEWS} value={view} onChange={setView} />
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No step has reported usage yet.</p>
+      ) : shown === "step" ? (
+        <DataTable
+          label="Usage per step"
+          columns={stepColumns(onSelect)}
+          rows={rows}
+          rowKey={(row) => row.id}
+          footer={{ id: "total", label: "Total", usage: total(rows.map((row) => row.usage)) }}
+          linked
+          minWidth="min-w-[72rem]"
+        />
+      ) : (
         <DataTable
           label="Usage per harness and model"
           columns={ROUTE_COLUMNS}
@@ -209,7 +228,7 @@ export function UsageTables({
           rowKey={(row) => row.id}
           minWidth="min-w-[60rem]"
         />
-      </section>
-    </div>
+      )}
+    </section>
   );
 }

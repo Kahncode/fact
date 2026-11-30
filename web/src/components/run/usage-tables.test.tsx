@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { UsageTables } from "@/components/run/usage-tables";
+import { UsageSection } from "@/components/run/usage-tables";
 import { step } from "@/test/fixtures";
 import CASE from "@/test/usage-case.json";
 
@@ -21,10 +21,10 @@ function texts(name: string): string[] {
     .map((row) => row.textContent);
 }
 
-test("one row per step with usage, a total, and the totals per harness and model", () => {
+test("one row per step with usage and a total, or the totals per harness and model", () => {
   const opened: Schemas["StepOut"][] = [];
   render(
-    <UsageTables
+    <UsageSection
       run={{ steps: STEPS, manifest: MANIFEST }}
       onSelect={(chosen) => {
         opened.push(chosen);
@@ -39,16 +39,28 @@ test("one row per step with usage, a total, and the totals per harness and model
     "fix_ci1claude-code / claude-sonnet-5-5running——————unknown",
     "Total4 steps15m 30s54110,00027,000140,00023,00011,000$1.48 + 2 unknown",
   ]);
+  fireEvent.click(screen.getByRole("button", { name: "review (cut short)" }));
+  expect(opened.map((chosen) => chosen.stage_id)).toEqual(["review"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Per harness / model" }));
+  expect(screen.queryByRole("table", { name: "Usage per step" })).not.toBeInTheDocument();
   expect(texts("Usage per harness and model")).toEqual([
     "claude-code / claude-sonnet-5-5314m 30s49110,00025,000100,00015,0009,000$1.48 + 1 unknown",
     "claude-code / claude-opus-5-511m 00s530,0002,00040,0008,0002,000$0.00 + 1 unknown",
   ]);
+});
 
-  fireEvent.click(screen.getByRole("button", { name: "review (cut short)" }));
-  expect(opened.map((chosen) => chosen.stage_id)).toEqual(["review"]);
+test("with one harness and model there is no per-model view", () => {
+  render(
+    <UsageSection
+      run={{ steps: STEPS.slice(0, 2), manifest: MANIFEST }}
+      onSelect={() => undefined}
+    />,
+  );
+  expect(screen.queryByRole("group", { name: "Usage view" })).not.toBeInTheDocument();
 });
 
 test("a run with no usage yet says so", () => {
-  render(<UsageTables run={{ steps: [step({})], manifest: null }} onSelect={() => undefined} />);
+  render(<UsageSection run={{ steps: [step({})], manifest: null }} onSelect={() => undefined} />);
   expect(screen.getByText("No step has reported usage yet.")).toBeInTheDocument();
 });
