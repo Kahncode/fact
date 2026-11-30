@@ -289,6 +289,83 @@
     ],
     "type": "object"
   },
+  "schedule_yaml": {
+    "additionalProperties": false,
+    "properties": {
+      "body": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "complexity": {
+        "default": "standard",
+        "enum": [
+          "trivial",
+          "standard",
+          "complex"
+        ],
+        "type": "string"
+      },
+      "cron": {
+        "type": "string"
+      },
+      "enabled": {
+        "default": true,
+        "type": "boolean"
+      },
+      "priority": {
+        "default": "low",
+        "enum": [
+          "urgent",
+          "high",
+          "medium",
+          "low"
+        ],
+        "type": "string"
+      },
+      "prompt": {
+        "anyOf": [
+          {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": {
+        "default": "chore",
+        "enum": [
+          "feature",
+          "chore",
+          "bug"
+        ],
+        "type": "string"
+      },
+      "workflow": {
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "cron",
+      "workflow"
+    ],
+    "type": "object"
+  },
   "sdk": {
     "Agent": {
       "kind": "class",
@@ -710,5 +787,5 @@
       "passed": 0
     }
   },
-  "version": "0.7.1"
+  "version": "0.7.2"
 }

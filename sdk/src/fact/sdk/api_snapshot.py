@@ -2,8 +2,9 @@
 The SDK API snapshot (`sdk/api-snapshot.json`): what fact promises projects, and the version check against it.
 
 The snapshot holds fact's version and what a project's `.fact/` depends on: every public `fact.sdk` name (`__all__`)
-with its signature and, for a class, its public members' signatures (for an enum, its values); and the JSON schema of `.fact/project.yaml`
-(its prose descriptions left out); and the step protocol of project `Script` steps (`fact.core.step_protocol`).
+with its signature and, for a class, its public members' signatures (for an enum, its values); the JSON schemas of
+`.fact/project.yaml` and of a schedule file, `.fact/schedules/<name>.yaml` (their prose descriptions left out); and the
+step protocol of project `Script` steps (`fact.core.step_protocol`).
 
 `check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
 the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
@@ -23,6 +24,7 @@ from typing import Any
 
 from fact.core import schema_diff, step_protocol
 from fact.core.project_config import ProjectConfig
+from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
 
 SNAPSHOT_PATH = Path(__file__).resolve().parents[3] / "api-snapshot.json"
@@ -118,6 +120,7 @@ def live_snapshot(version: str = VERSION) -> dict[str, Json]:
         VERSION_KEY: version,
         "sdk": sdk_api(),
         "project_yaml": _without_prose(ProjectConfig.model_json_schema()),
+        "schedule_yaml": _without_prose(ScheduleConfig.model_json_schema()),
         "step_protocol": _without_prose(step_protocol.contract()),
     }
 
