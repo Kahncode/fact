@@ -75,7 +75,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     "needs a person, no run",
     held({ task_hold: "needs_human" }),
     "Needs you",
-    { kind: "text", text: "a task for a person" },
+    { kind: "text", text: "a task for a human" },
   ],
   [
     "needs a person, run stopped",

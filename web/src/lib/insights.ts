@@ -59,13 +59,13 @@ export type Day<K extends string> = { day: string } & Record<K, number>;
 export const BUCKETS = [
   {
     key: "merged_by_fact",
-    label: "Merged by fact",
+    label: "Auto-Merged",
     fill: "fill-chart-merged-by-fact",
     swatch: "bg-chart-merged-by-fact",
   },
   {
     key: "merged_after_review",
-    label: "Merged after review",
+    label: "Human Review",
     fill: "fill-chart-merged-after-review",
     swatch: "bg-chart-merged-after-review",
   },
@@ -77,13 +77,13 @@ export const BUCKETS = [
 export const MERGE_BUCKETS = [
   {
     key: "no_person",
-    label: "No person",
+    label: "No Human Action",
     fill: "fill-chart-merged-by-fact",
     swatch: "bg-chart-merged-by-fact",
   },
   {
     key: "needed_person",
-    label: "Needed a person",
+    label: "Human Actions",
     fill: "fill-chart-merged-after-review",
     swatch: "bg-chart-merged-after-review",
   },

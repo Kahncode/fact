@@ -30,12 +30,12 @@ function tiles(insights: Schemas["Insights"]): Tile[] {
       ...(insights.cost_per_task_usd === null && { note: "No task done" }),
     },
     {
-      label: "Needed a person",
+      label: "Needed Human",
       value: formatShare(insights.needed_person_share),
       note: "of finished runs",
     },
     {
-      label: "Auto-merged",
+      label: "Auto-Merged",
       value: formatShare(insights.auto_merged_share),
       note: "of merged change sets",
     },

@@ -26,6 +26,6 @@ WORKSPACE_STAGES = (
     Stage("Checkpoint", StepKind.SHELL, id=CHECKPOINT_STAGE),  # recorded by the `checkpoint` activity, when it pushes
 )
 ASKING_STAGES = (
-    Stage("Ask a person", StepKind.GATE, id=QUESTION_KIND),
+    Stage("Ask Human", StepKind.GATE, id=QUESTION_KIND),
     Stage("Read the answer", StepKind.AGENT, id=ANSWER_STAGE),
 )

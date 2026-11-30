@@ -1,5 +1,6 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { LoaderCircle } from "lucide-react";
 import type * as React from "react";
 
 import { cn } from "@/lib/utils";
@@ -31,18 +32,42 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * A button. `pending` is its action in flight: the button is disabled, busy, and shows a spinner before its label
+ * until the action settles, so a click always answers at once. Every button that calls the API passes it.
+ */
 function Button({
   className,
   variant,
   size,
   asChild = false,
+  pending = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    pending?: boolean;
   }) {
-  const Comp = asChild ? Slot : "button";
-  return <Comp className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  if (asChild) {
+    return (
+      <Slot className={cn(buttonVariants({ variant, size, className }))} {...props}>
+        {children}
+      </Slot>
+    );
+  }
+  return (
+    <button
+      className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled === true || pending}
+      aria-busy={pending || undefined}
+      {...props}
+    >
+      {pending && <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />}
+      {children}
+    </button>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- shadcn/ui exports the variants with the component

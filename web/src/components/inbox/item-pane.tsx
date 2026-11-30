@@ -26,7 +26,7 @@ export interface PaneProps {
   note: string;
   onNote: (note: string) => void;
   onDecide: (decision: Decision) => void;
-  answering: boolean;
+  answering: Decision | undefined;
   error: string | undefined;
 }
 

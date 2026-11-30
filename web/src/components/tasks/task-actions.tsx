@@ -61,14 +61,14 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
           <Tooltip content={hint}>
             {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
             <TooltipTarget>
-              <Button disabled={hint !== undefined || start.isPending} onClick={runNow}>
+              <Button disabled={hint !== undefined} pending={start.isPending} onClick={runNow}>
                 Run now
               </Button>
             </TooltipTarget>
           </Tooltip>
         )}
         {canMarkReady(task) && (
-          <Button variant="outline" disabled={ready.isPending} onClick={markReady}>
+          <Button variant="outline" pending={ready.isPending} onClick={markReady}>
             Mark ready
           </Button>
         )}
@@ -81,7 +81,7 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
           </Button>
         )}
       </div>
-      {hint && (
+      {hint && task.state !== "needs_human" && (
         <span className="text-sm text-muted-foreground">
           <LinkifiedText text={hint} project={project} />
         </span>

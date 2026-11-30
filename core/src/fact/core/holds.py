@@ -16,7 +16,7 @@ NEEDS_HUMAN = "fact:needs-human"
 # why each run end the scheduler does not retry holds its task
 HELD_ENDS: dict[str, str] = {
     "stopped": "its run was stopped",
-    "needs_human": "its run needs a person",
+    "needs_human": "its run needs a human",
     "pr_opened": "its run ended with a PR open for review",
     "closed": "its PR was closed without merging",
     "nothing_to_do": "its run found nothing to do",

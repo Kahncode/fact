@@ -73,7 +73,8 @@ function ActionForm({
           type="submit"
           variant={destructive ? "destructive" : "default"}
           size="sm"
-          disabled={!text.trim() || pending}
+          disabled={!text.trim()}
+          pending={pending}
         >
           {submitLabel}
         </Button>

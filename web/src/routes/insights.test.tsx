@@ -167,15 +167,15 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   expect(tile("Total cost").getByText("$12.40+")).toBeInTheDocument();
   expect(tile("Total cost").getByText("2 steps reported no cost")).toBeInTheDocument();
   expect(tile("Avg cost per task").getByText("$4.13")).toBeInTheDocument();
-  expect(tile("Needed a person").getByText("50%")).toBeInTheDocument();
-  expect(tile("Auto-merged").getByText("67%")).toBeInTheDocument();
+  expect(tile("Needed Human").getByText("50%")).toBeInTheDocument();
+  expect(tile("Auto-Merged").getByText("67%")).toBeInTheDocument();
 
   const merges = screen.getByRole("list", { name: "PRs merged per day legend" });
   expect(
     within(merges)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["No person3", "Needed a person1"]);
+  ).toEqual(["No Human Action3", "Human Actions1"]);
   expect(
     screen.getByRole("img", { name: "PRs merged per day: 4 PRs over 3 days" }),
   ).toBeInTheDocument();
@@ -184,7 +184,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
     within(legend)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Merged by fact2", "Merged after review1", "Other1", "Failed3"]);
+  ).toEqual(["Auto-Merged2", "Human Review1", "Other1", "Failed3"]);
   expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
   // an unknown cost is never 0: the total says so, and the legend names the rings marking those days
   const cost = within(screen.getByLabelText("Cost per day figures"));

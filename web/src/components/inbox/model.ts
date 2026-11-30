@@ -106,7 +106,7 @@ export function askOf(item: Notification): string {
   const body = lead(item.body);
   switch (item.kind) {
     case "gate_waiting":
-      return body && body !== ASK_AT_GATE ? `The agent asks: ${body}` : "Waits for a person";
+      return body && body !== ASK_AT_GATE ? `The agent asks: ${body}` : "Waits for a human";
     case "prs_ready": {
       const number = item.link ? PR_NUMBER.exec(item.link)?.[1] : undefined;
       return number ? `PR #${number} waits for your review` : "Its PRs wait for your review";

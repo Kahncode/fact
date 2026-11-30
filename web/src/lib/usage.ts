@@ -139,7 +139,7 @@ export function byRoute<T extends Usage>(steps: readonly T[]): Map<string, T[]> 
  * What each column of the usage tables means, from the cost comment's footnote: shown once, on the column's header.
  */
 export const USAGE_HINTS = {
-  duration: "Wall time, including time spent waiting on a person.",
+  duration: "Wall time, including time spent waiting on a human.",
   turns: "The model calls of the whole session, including the parts Claude Code woke again.",
   peakContext:
     "The largest single turn's input (uncached input, cache read and cache write). A total shows the largest step's, not a sum.",

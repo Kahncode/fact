@@ -83,7 +83,7 @@ class ScriptActivities:
         if timed_out:
             step.finish(StepOutcome.FAILED_ERROR, _summary(f"timed out after {spec.timeout_s:.0f} s", tail), outputs)
         elif code == NEEDS_HUMAN_EXIT:
-            step.finish(StepOutcome.NEEDS_HUMAN, _summary("needs a person (exit code 2)", tail), outputs)
+            step.finish(StepOutcome.NEEDS_HUMAN, _summary("needs a human (exit code 2)", tail), outputs)
         elif code != 0:
             step.finish(StepOutcome.FAILED_ERROR, _summary(f"exited with {code}", tail), outputs)
         elif events.errors:

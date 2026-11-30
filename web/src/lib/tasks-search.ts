@@ -23,7 +23,7 @@ export const STATE_LABELS: Record<TaskState, string> = {
   running: "running",
   blocked: "blocked",
   planned: "planned",
-  needs_human: "needs a person",
+  needs_human: "needs human",
   closed: "closed",
 };
 

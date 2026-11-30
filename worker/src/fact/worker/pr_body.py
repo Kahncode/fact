@@ -120,7 +120,7 @@ def _review(classification: Classification | None) -> str:
         return ""
     c = classification
     if c.route == "auto_merge":
-        verdict = f"**Auto-merge** (`{AUTO_MERGE_LABEL}`): no signal asks for a person's review."
+        verdict = f"**Auto-merge** (`{AUTO_MERGE_LABEL}`): no signal asks for a human's review."
     else:
         why = "\n".join(f"- {' '.join(r.split())}" for r in c.reasons)
         verdict = f"**Needs review** (`{NEEDS_REVIEW_LABEL}`):\n\n{why}"
