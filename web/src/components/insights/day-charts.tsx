@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { HEIGHT, WIDTH, dayLabel, topRounded } from "@/lib/day-chart";
 import { BUCKETS, MERGE_BUCKETS, dayTotal, type Bucket, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
@@ -10,38 +11,12 @@ import { cn } from "@/lib/utils";
 // segments, 4px rounded tops anchored to the baseline, a recessive grid, a legend naming every bucket with its
 // total, and a tooltip with each day's numbers.
 
-const WIDTH = 720;
-const HEIGHT = 176; // the SVG is `h-44`: stretched only sideways
 const GAP = 2;
-const RADIUS = 4;
-
-const dayFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-function dayLabel(day: string): string {
-  return dayFormat.format(new Date(`${day}T00:00:00Z`));
-}
 
 /** The y axis' top: the busiest day rounded up to an even number, so the middle gridline is whole. */
 function axisTop<K extends string>(days: readonly Day<K>[], buckets: readonly Bucket<K>[]): number {
   const busiest = Math.max(0, ...days.map((day) => dayTotal(day, buckets)));
   return Math.max(2, busiest + (busiest % 2));
-}
-
-function topRounded(x: number, y: number, width: number, height: number): string {
-  const r = Math.min(RADIUS, width / 2, height);
-  return [
-    `M ${String(x)} ${String(y + height)}`,
-    `V ${String(y + r)}`,
-    `Q ${String(x)} ${String(y)} ${String(x + r)} ${String(y)}`,
-    `H ${String(x + width - r)}`,
-    `Q ${String(x + width)} ${String(y)} ${String(x + width)} ${String(y + r)}`,
-    `V ${String(y + height)}`,
-    "Z",
-  ].join(" ");
 }
 
 /** Each shown segment's bucket, top and height, from the baseline up. */
@@ -150,7 +125,7 @@ function YAxis({ top }: { top: number }) {
   );
 }
 
-function Gridlines() {
+export function Gridlines() {
   return (
     <>
       {[0, 0.5, 1].map((share) => (

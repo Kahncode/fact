@@ -1457,6 +1457,53 @@ export interface components {
             status: string;
         };
         /**
+         * DayActions
+         * @description The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day.
+         */
+        DayActions: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Opened
+             * @default 0
+             */
+            opened: number;
+            /**
+             * Outstanding
+             * @default 0
+             */
+            outstanding: number;
+            /**
+             * Resolved
+             * @default 0
+             */
+            resolved: number;
+        };
+        /**
+         * DayCost
+         * @description The cost reported by the steps that ended on one UTC day, whenever their run was created.
+         */
+        DayCost: {
+            /**
+             * Cost Unknown Steps
+             * @default 0
+             */
+            cost_unknown_steps: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /**
          * DayMerges
          * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
          */
@@ -1610,8 +1657,12 @@ export interface components {
          * @description The numbers of every project's runs together (Home at `/`).
          */
         Insights: {
+            /** Action Days */
+            action_days: components["schemas"]["DayActions"][];
             /** Auto Merged Share */
             auto_merged_share: number | null;
+            /** Cost Days */
+            cost_days: components["schemas"]["DayCost"][];
             /** Cost Per Task Usd */
             cost_per_task_usd: string | null;
             /** Cost Unknown Steps */
@@ -2069,8 +2120,12 @@ export interface components {
         };
         /** ProjectInsights */
         ProjectInsights: {
+            /** Action Days */
+            action_days: components["schemas"]["DayActions"][];
             /** Auto Merged Share */
             auto_merged_share: number | null;
+            /** Cost Days */
+            cost_days: components["schemas"]["DayCost"][];
             /** Cost Per Task Usd */
             cost_per_task_usd: string | null;
             /** Cost Unknown Steps */
@@ -2624,6 +2679,12 @@ export interface components {
             /** Worker Version */
             worker_version?: string | null;
         };
+        /**
+         * RunWait
+         * @description What a run going on waits for.
+         * @enum {string}
+         */
+        RunWait: "gate" | "review" | "ci" | "usage_limit";
         /** RunnerHeartbeatIn */
         RunnerHeartbeatIn: {
             /** Machine Id */
@@ -2755,6 +2816,14 @@ export interface components {
         /** SessionOut */
         SessionOut: {
             auth_class: components["schemas"]["AuthClass"];
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Provider */
+            provider?: string | null;
         };
         /** SignInCodeOut */
         SignInCodeOut: {
@@ -2881,6 +2950,10 @@ export interface components {
             harness: string | null;
             /** Id */
             id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: unknown;
+            } | null;
             /** Kind */
             kind: string;
             /** Log Ref */
@@ -2940,6 +3013,10 @@ export interface components {
             cost_usd?: number | string | null;
             /** Ended At */
             ended_at?: string | null;
+            /** Inputs */
+            inputs?: {
+                [key: string]: unknown;
+            } | null;
             /** Log Ref */
             log_ref?: string | null;
             outcome?: components["schemas"]["StepOutcome"] | null;
@@ -3001,12 +3078,23 @@ export interface components {
             blocked_by: string[];
             /** Body */
             body: string;
+            /** Close Reason */
+            close_reason?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
             /** Complexity */
             complexity: string;
             /** Depends On */
             depends_on: string[];
             /** Effective Priority */
             effective_priority?: string | null;
+            /**
+             * Failed Runs
+             * @default 0
+             */
+            failed_runs: number;
+            /** Gated By */
+            gated_by?: string | null;
             hold?: components["schemas"]["Hold"] | null;
             /**
              * Hold Detail
@@ -3020,6 +3108,8 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            /** Max Failed Runs */
+            max_failed_runs?: number | null;
             needs?: components["schemas"]["TaskNeeds"] | null;
             /** Parent */
             parent: string | null;
@@ -3041,10 +3131,13 @@ export interface components {
             task_hold_detail: string;
             /** Title */
             title: string;
+            totals?: components["schemas"]["TaskTotals"] | null;
             /** Type */
             type: string;
             /** Url */
             url: string | null;
+            /** Waiting On */
+            waiting_on?: string[];
         };
         /**
          * TaskNeeds
@@ -3079,17 +3172,31 @@ export interface components {
          *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
          *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
          *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
-         *     preview; None (and "") where the mirror does not have the task.
+         *     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
+         *     None in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are
+         *     the structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`
+         *     stay for API readers.
          */
         TaskOut: {
             /** Blocked By */
             blocked_by: string[];
+            /** Close Reason */
+            close_reason?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
             /** Complexity */
             complexity: string;
             /** Depends On */
             depends_on: string[];
             /** Effective Priority */
             effective_priority?: string | null;
+            /**
+             * Failed Runs
+             * @default 0
+             */
+            failed_runs: number;
+            /** Gated By */
+            gated_by?: string | null;
             hold?: components["schemas"]["Hold"] | null;
             /**
              * Hold Detail
@@ -3103,6 +3210,8 @@ export interface components {
             /** Labels */
             labels: string[];
             last_run?: components["schemas"]["TaskRun"] | null;
+            /** Max Failed Runs */
+            max_failed_runs?: number | null;
             /** Parent */
             parent: string | null;
             /** Position */
@@ -3121,10 +3230,13 @@ export interface components {
             task_hold_detail: string;
             /** Title */
             title: string;
+            totals?: components["schemas"]["TaskTotals"] | null;
             /** Type */
             type: string;
             /** Url */
             url: string | null;
+            /** Waiting On */
+            waiting_on?: string[];
         };
         /**
          * TaskQueue
@@ -3147,14 +3259,49 @@ export interface components {
             outcome: string | null;
             /** Prs */
             prs?: components["schemas"]["RunPR"][];
+            /** Resume At */
+            resume_at?: string | null;
+            stage?: components["schemas"]["CurrentStage"] | null;
             /** Status */
             status: string;
+            waiting_for?: components["schemas"]["RunWait"] | null;
         };
         /**
          * TaskState
          * @enum {string}
          */
         TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        /**
+         * TaskTotals
+         * @description Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.
+         */
+        TaskTotals: {
+            /**
+             * Cost Unknown Steps
+             * @default 0
+             */
+            cost_unknown_steps: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Human Wait Seconds
+             * @default 0
+             */
+            human_wait_seconds: number;
+            /**
+             * Machine Seconds
+             * @default 0
+             */
+            machine_seconds: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+        };
         /** Touched */
         Touched: {
             /** Human Touches */
@@ -4406,6 +4553,8 @@ export interface operations {
                 priority?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
+                /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
+                closed_since?: string | null;
             };
             header?: never;
             path: {
@@ -4645,7 +4794,7 @@ export interface operations {
                 status?: string | null;
                 outcome?: components["schemas"]["RunOutcome"] | null;
                 started_by?: components["schemas"]["StartedBy"] | null;
-                workflow_type?: string | null;
+                workflow_type?: string | string[] | null;
                 task_key?: string | null;
                 workflow_id?: string | null;
                 since?: string | null;

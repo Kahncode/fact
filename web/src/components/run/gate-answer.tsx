@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { waitsOnNeed } from "@/components/needs-you/need";
 import { RunNeedsYou } from "@/components/needs-you/run-needs";
+import { LinkifiedText } from "@/components/linkified-text";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -38,7 +39,11 @@ export function GateStep({
       {decision && (
         <p>
           Answered <strong>{decision}</strong>
-          {text(step.outputs?.note) && `: ${text(step.outputs?.note)}`}
+          {text(step.outputs?.note) && (
+            <>
+              : <LinkifiedText text={text(step.outputs?.note)} />
+            </>
+          )}
         </p>
       )}
     </section>

@@ -157,6 +157,7 @@ export function StepsTable({
         className: step.id === selected ? "bg-paper-sunken" : undefined,
       })}
       linked
+      rowKeys="Run"
       minWidth="min-w-[44rem]"
     />
   );

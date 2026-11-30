@@ -28,6 +28,7 @@ const HELD: Schemas["TaskDetail"] = {
   position: null,
   hold: "paused",
   hold_detail: "project acme is paused",
+  failed_runs: 0,
   task_hold: "needs_human",
   task_hold_detail: "",
   body: "",
@@ -105,4 +106,22 @@ test("Mark ready on a task not marked ready calls the API for it", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Mark ready" }));
 
   await expect.poll(() => ready).toEqual(["gh:acme/app#1"]);
+});
+
+test("the sidebar adds up every run of the task, its unknown costs counted apart", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  const totals = {
+    runs: 3,
+    machine_seconds: 185,
+    human_wait_seconds: 0,
+    cost_usd: "2.5",
+    cost_unknown_steps: 2,
+  };
+  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "closed", totals }} />);
+
+  expect(await screen.findByLabelText("Run totals")).toHaveTextContent(
+    "Runs3Machine time3m 05sCost$2.50 +2 unknown",
+  );
 });

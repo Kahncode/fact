@@ -22,6 +22,8 @@ tracker. The mirror keeps every issue carrying a `fact:*` label and the ready fi
 listed. A file task's complexity is not mirrored: it reads `standard`.
 """
 
+from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
@@ -60,6 +62,8 @@ class QueuePlace(BaseModel):
     hold_detail: str = ""
     task_hold: Hold | None = None  # the task's own hold, whatever holds its project: what to show for the task
     task_hold_detail: str = ""
+    failed_runs: int = 0  # failed runs in a row, toward the failure cap (`concurrency.max_failed_runs`)
+    max_failed_runs: int | None = None  # the failure cap
 
 
 class MirroredView(BaseModel):
@@ -70,6 +74,9 @@ class MirroredView(BaseModel):
     title: str
     state: str
     blocked_by: list[str]
+    waiting_on: list[str]  # its dependencies not done (the mirror's `waiting_on`), part of `blocked_by`
+    gated_by: str | None  # its nearest ancestor not marked ready, part of `blocked_by`
+    close_reason: str | None  # a closed task's: `completed`, `not_planned`, `duplicate`
     labels: list[str]
     type: str
     complexity: str
@@ -80,21 +87,23 @@ class MirroredView(BaseModel):
     sub_issues: list[str]
     url: str | None
     place: QueuePlace | None  # None for a closed task
+    closed_at: datetime | None = None  # when its tracker closed it (None for a file task)
 
 
 def _open_subs(row: MirroredTask, rows: Rows) -> list[str]:
     return [k for k in row.sub_issues or [] if (sub := rows.get(k.lower())) is None or sub.state != "closed"]
 
 
-def _place(row: MirroredTask, *, running: bool, planned: dict[str, tuple[int | None, PlannedTask]]) -> QueuePlace:
+def _place(row: MirroredTask, *, running: bool, planned: Planned) -> QueuePlace:
     if running:
         return QueuePlace(queue=TaskQueue.running)
-    found = planned.get(row.key.lower())
+    found = planned.tasks.get(row.key.lower())
     if found is not None:
         position, entry = found
         own = entry.task.task_hold
         holds = {"hold": entry.hold, "hold_detail": entry.detail, "task_hold": own}
-        holds["task_hold_detail"] = hold_detail(entry.task, own)
+        holds |= {"task_hold_detail": hold_detail(entry.task, own), "failed_runs": entry.task.failed_runs}
+        holds["max_failed_runs"] = planned.max_failed_runs
         if entry.hold in _WAITING_TURN:
             return QueuePlace(queue=TaskQueue.next, position=position, **holds)
         return QueuePlace(queue=TaskQueue.held, **holds)
@@ -104,9 +113,7 @@ def _place(row: MirroredTask, *, running: bool, planned: dict[str, tuple[int | N
     return QueuePlace(queue=TaskQueue.held, hold_detail=_PARENT_WITHOUT_WORK if parent else _NOT_OFFERED)
 
 
-def view_of(
-    row: MirroredTask, rows: Rows, *, running: bool, planned: dict[str, tuple[int | None, PlannedTask]]
-) -> MirroredView:
+def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -> MirroredView:
     """Show the row as the Tasks page does, its state decided as the task source decides it."""
     labels = list(row.labels or [])
     gated = not_ready_ancestor(row, rows) if is_issue(row.key) else None
@@ -124,6 +131,9 @@ def view_of(
         title=row.title,
         state=state,
         blocked_by=blocked_by,
+        waiting_on=list(row.waiting_on or []),
+        gated_by=gated,
+        close_reason=row.close_reason if row.state == "closed" else None,
         labels=labels,
         type=row.work_type or task_type(labels),
         complexity=complexity(labels),
@@ -134,7 +144,16 @@ def view_of(
         sub_issues=_open_subs(row, rows),
         url=task_url(row.key),
         place=None if row.state == "closed" else _place(row, running=running, planned=planned),
+        closed_at=row.closed_at if row.state == "closed" else None,
     )
+
+
+@dataclass(frozen=True)
+class Planned:
+    """The scheduler's preview of a project's tasks, by lower-cased key, and the failure cap they count toward."""
+
+    tasks: dict[str, tuple[int | None, PlannedTask]]
+    max_failed_runs: int
 
 
 def _planned(tasks: list[PlannedTask], project: str) -> dict[str, tuple[int | None, PlannedTask]]:
@@ -165,7 +184,8 @@ async def project_queue(
 ) -> list[MirroredView]:
     """Every task of the project in the mirror in `states`, with its place in the queue, in the page's order."""
     rows = await load(session)
-    planned = _planned((await preview(state)).tasks, project)
+    cap = state.settings.concurrency.max_failed_runs
+    planned = Planned(_planned((await preview(state)).tasks, project), cap)
     active = {k.lower() for k in running}
     views = [
         view_of(row, rows, running=row.key.lower() in active, planned=planned)

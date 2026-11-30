@@ -64,7 +64,8 @@ class WorkspaceActivities:
             raise
 
     async def _prepare(self, spec: WorkspaceSpec, attempt: int) -> WorkspaceHandle:
-        async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepKind.SHELL, attempt) as step:
+        inputs = {"task_key": spec.task_key, "repos": [r.full_name for r in spec.repos]}
+        async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepKind.SHELL, attempt, inputs=inputs) as step:
             step.log(f"preparing workspace for {spec.task_key}: {', '.join(r.full_name for r in spec.repos)}")
             handle = await self._runner.prepare(spec)  # a stale attempt is cancelled at its next heartbeat
             for repo in spec.repos:

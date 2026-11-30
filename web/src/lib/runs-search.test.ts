@@ -9,9 +9,9 @@ test("a hand-edited URL keeps only valid filters", () => {
       outcome: "bogus",
       page: 0,
       from: "2026-13-45",
-      workflow: 2,
+      workflow: [2, "standard", " ", 2],
     }),
-  ).toEqual({ status: "running", workflow: "2" });
+  ).toEqual({ status: "running", workflow: ["2", "standard"] });
 });
 
 test("the days run from local midnight to the end of the last day; a page asks one row more", () => {

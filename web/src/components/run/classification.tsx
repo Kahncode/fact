@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { LinkifiedText } from "@/components/linkified-text";
 
 type Run = Schemas["RunDetail"];
 
@@ -59,19 +60,31 @@ function Verdict({ classification }: { classification: Classification }) {
       <dt className="text-muted-foreground">Risk</dt>
       <dd>
         {classification.risk ?? "unknown"}
-        {classification.risk_reason && ` · ${classification.risk_reason}`}
+        {classification.risk_reason && (
+          <>
+            {" · "}
+            <LinkifiedText text={classification.risk_reason} />
+          </>
+        )}
       </dd>
       <dt className="text-muted-foreground">Door</dt>
       <dd>
         {classification.door ? (DOORS[classification.door] ?? classification.door) : "unknown"}
-        {classification.door_reason && ` · ${classification.door_reason}`}
+        {classification.door_reason && (
+          <>
+            {" · "}
+            <LinkifiedText text={classification.door_reason} />
+          </>
+        )}
       </dd>
       <dt className="text-muted-foreground">Signals</dt>
       <dd>{signals.length > 0 ? signals.join(", ") : "none"}</dd>
       {reasons.length > 0 && (
         <>
           <dt className="text-muted-foreground">Why a review</dt>
-          <dd>{reasons.join("; ")}</dd>
+          <dd>
+            <LinkifiedText text={reasons.join("; ")} />
+          </dd>
         </>
       )}
     </dl>
@@ -94,7 +107,9 @@ export function ClassificationSection({ run }: { run: Run }) {
             <h3 className="font-semibold">Assumptions</h3>
             <ul className="list-disc pl-5">
               {assumed.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>
+                  <LinkifiedText text={item} />
+                </li>
               ))}
             </ul>
           </div>

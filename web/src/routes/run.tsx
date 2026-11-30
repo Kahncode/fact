@@ -15,6 +15,7 @@ import { StepPanel } from "@/components/run/step-panel";
 import { StepsTable } from "@/components/run/steps-table";
 import { PAGE_CLASSES } from "@/lib/page";
 import { ErrorState, Loading } from "@/components/states";
+import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/use-now";
 
@@ -160,5 +161,9 @@ export function RunPage({
       </main>
     );
   }
-  return <RunBody run={run.data} project={project} step={step} onStepChange={onStepChange} />;
+  return (
+    <TaskTextScopeContext value={scopeOf(project, run.data.task_key)}>
+      <RunBody run={run.data} project={project} step={step} onStepChange={onStepChange} />
+    </TaskTextScopeContext>
+  );
 }

@@ -46,6 +46,13 @@ export function runColumns({ projectOf, across, now }: RunColumnsOptions): Colum
       sort: (run) => run.task_key,
     },
     {
+      id: "workflow",
+      header: "Workflow",
+      cell: (run) => run.workflow_type,
+      sort: (run) => run.workflow_type,
+      className: "whitespace-nowrap",
+    },
+    {
       id: "started",
       header: "Started",
       cell: (run) => <RelativeTime value={run.started_at ?? run.created_at} />,

@@ -76,7 +76,7 @@ class _Step:
 
 class _Reporter:
     @asynccontextmanager
-    async def step(self, *_: object) -> AsyncIterator[_Step]:
+    async def step(self, *_: object, **__: object) -> AsyncIterator[_Step]:
         yield _Step()
 
 

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import { trackerQuery } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
@@ -17,16 +18,27 @@ import {
 import { useSettled } from "@/lib/use-settled";
 import { cn } from "@/lib/utils";
 
-// All tasks' search and filters over fact's own fields and labels, applied in the page as the list is fact's copy;
-// a notice under the search sends the same search to the task tracker for everything else.
+// All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own
+// fields and labels, applied in the page as the list is fact's copy; a notice under it sends the same search to the
+// task tracker for everything else.
 
-/** A compact filter dropdown, as GitHub's issue list has them: its name while it filters nothing. */
+const fieldClass = "h-8 rounded-md border bg-card px-2 text-sm";
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {label}
+      {children}
+    </label>
+  );
+}
+
 function Choice<T extends string>({
   label,
   value,
   options,
   names,
-  any = label,
+  any = "Any",
   onChange,
 }: {
   label: string;
@@ -38,80 +50,74 @@ function Choice<T extends string>({
   onChange: (value: T | undefined) => void;
 }) {
   return (
-    <select
-      aria-label={label}
-      value={value ?? ""}
-      onChange={(event) => {
-        onChange(options.find((option) => option === event.target.value));
-      }}
-      className={cn(
-        "field-sizing-content h-7 max-w-48 rounded-md border-0 bg-transparent pr-1 pl-2 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-        value ? "font-medium text-ink" : "text-ink-muted",
-      )}
-    >
-      <option value="">{any}</option>
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {names?.[option] ?? option}
-        </option>
-      ))}
-    </select>
+    <Field label={label}>
+      <select
+        className={fieldClass}
+        value={value ?? ""}
+        onChange={(event) => {
+          onChange(options.find((option) => option === event.target.value));
+        }}
+      >
+        <option value="">{any}</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {names?.[option] ?? option}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
 
-/** The search box over the list. */
-export function TasksSearchBox({
+/** Open or closed tasks, each with its count. */
+function OpenClosed({
   search,
+  counts,
   onChange,
 }: {
   search: TasksSearch;
+  counts: { open: number; closed: number } | undefined;
   onChange: (search: TasksSearch) => void;
 }) {
-  return (
-    <form
-      role="search"
-      aria-label="Search tasks"
-      className="flex items-center gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
+  const option = (label: string, count: number | undefined, closed: boolean) => (
+    <button
+      type="button"
+      aria-pressed={Boolean(search.closed) === closed}
+      onClick={() => {
+        onChange(
+          closed ? { ...search, closed: true, state: undefined } : { ...search, closed: undefined },
+        );
       }}
-    >
-      <label className="relative flex min-w-0 flex-1 items-center">
-        <span className="sr-only">Search</span>
-        <Icon name="search" className="pointer-events-none absolute left-2.5 text-ink-muted" />
-        <input
-          type="search"
-          className="h-9 w-full rounded-md border bg-card pr-3 pl-8 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-          placeholder="Search by key or title"
-          value={search.text ?? ""}
-          onChange={(event) => {
-            onChange({ ...search, text: event.target.value || undefined });
-          }}
-        />
-      </label>
-      {hasFilters(search) && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            onChange({ view: search.view, closed: search.closed, sort: search.sort });
-          }}
-        >
-          Clear filters
-        </Button>
+      className={cn(
+        "px-2.5 text-sm first:rounded-l-md last:rounded-r-md",
+        Boolean(search.closed) === closed
+          ? "bg-paper-sunken font-medium text-ink"
+          : "text-ink-muted hover:text-ink",
       )}
-    </form>
+    >
+      {count ?? "–"} {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <span>Show</span>
+      <div role="group" aria-label="Open or closed" className="flex h-8 rounded-md border bg-card">
+        {option("Open", counts?.open, false)}
+        {option("Closed", counts?.closed, true)}
+      </div>
+    </div>
   );
 }
 
-/** The filter dropdowns at the right of the list's header; `labels` are the fact labels the tasks carry. */
-export function TasksFilterMenus({
+/** The toolbar over the table; `labels` are the labels the tasks carry, for the Label filter. */
+export function TasksToolbar({
   search,
+  counts,
   labels,
   onChange,
 }: {
   search: TasksSearch;
+  counts: { open: number; closed: number } | undefined;
   labels: readonly string[];
   onChange: (search: TasksSearch) => void;
 }) {
@@ -121,7 +127,26 @@ export function TasksFilterMenus({
     };
   };
   return (
-    <div role="group" aria-label="Filter tasks" className="flex flex-wrap items-center gap-1">
+    <form
+      role="search"
+      aria-label="Filter tasks"
+      className="flex flex-wrap items-end gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+      }}
+    >
+      <Field label="Search">
+        <input
+          type="search"
+          className={cn(fieldClass, "w-56")}
+          placeholder="Key or title"
+          value={search.text ?? ""}
+          onChange={(event) => {
+            onChange({ ...search, text: event.target.value || undefined });
+          }}
+        />
+      </Field>
+      <OpenClosed search={search} counts={counts} onChange={onChange} />
       {!search.closed && (
         <Choice
           label="State"
@@ -146,18 +171,26 @@ export function TasksFilterMenus({
         onChange={set("priority")}
       />
       <Choice
-        label="Sort"
-        any={`Sort: ${SORT_LABELS.priority}`}
+        label="Order"
+        any={SORT_LABELS.priority}
         value={search.sort}
         options={TASK_SORTS}
-        names={{
-          newest: `Sort: ${SORT_LABELS.newest}`,
-          oldest: `Sort: ${SORT_LABELS.oldest}`,
-          title: `Sort: ${SORT_LABELS.title}`,
-        }}
+        names={SORT_LABELS}
         onChange={set("sort")}
       />
-    </div>
+      {hasFilters(search) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            onChange({ view: search.view, closed: search.closed, sort: search.sort });
+          }}
+        >
+          Clear filters
+        </Button>
+      )}
+    </form>
   );
 }
 
@@ -169,7 +202,7 @@ export function SearchNotice({ project, search }: { project: string; search: Tas
   return (
     <p
       role="note"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-dashed bg-paper-raised px-3 py-1.5 text-xs text-muted-foreground"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
     >
       <span>Searching fact&apos;s copy of the tasks it knows (those with a fact label).</span>
       {url && (

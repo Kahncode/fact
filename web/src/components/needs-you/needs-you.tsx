@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { projectsQuery, runQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
+import { LinkifiedText } from "@/components/linkified-text";
 import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
@@ -86,7 +87,9 @@ function Reasons({ body }: { body: string }) {
   return (
     <ul aria-label="Why a review" className="list-disc pl-5">
       {reasons.map((why) => (
-        <li key={why}>{why}</li>
+        <li key={why}>
+          <LinkifiedText text={why} />
+        </li>
       ))}
     </ul>
   );

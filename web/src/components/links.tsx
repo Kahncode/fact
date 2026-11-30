@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
-import { shortKey } from "@/lib/task-key";
+import { shortKey, trackerUrl } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -29,7 +29,9 @@ export function TrackerIcon({ url, taskKey }: { url: string; taskKey: string }) 
 
 /**
  * A task: its key linking to its page in fact (plain text while the project is unknown), and the tracker icon when it
- * has a page in its tracker. `row` makes the key the link a table row follows; `short` shows only its id (`#12`).
+ * has a page in its tracker (`url`, else the one its key names: an issue's). `row` makes the key the link a table row
+ * follows; `short` shows only its id (`#12`); `label` shows the key as a text wrote it; `inline` sits in running text,
+ * at its size.
  */
 export function TaskLink({
   project,
@@ -37,6 +39,8 @@ export function TaskLink({
   url,
   row = false,
   short = false,
+  label,
+  inline = false,
   className,
 }: {
   project: string | undefined;
@@ -44,9 +48,13 @@ export function TaskLink({
   url?: string | null | undefined;
   row?: boolean;
   short?: boolean;
+  label?: string | undefined;
+  inline?: boolean;
   className?: string;
 }) {
-  const label = short ? shortKey(taskKey) : taskKey;
+  const text = label ?? (short ? shortKey(taskKey) : taskKey);
+  const tracker = url ?? trackerUrl(taskKey);
+  const size = inline ? "text-[0.95em]" : "truncate text-sm";
   return (
     <span className={cn("inline-flex max-w-full min-w-0 items-center gap-0.5", className)}>
       {project ? (
@@ -54,14 +62,14 @@ export function TaskLink({
           data-row-link={row || undefined}
           to="/$project/tasks/$key"
           params={{ project, key: taskKey }}
-          className="truncate font-mono text-sm text-sage-ink hover:underline"
+          className={cn("font-mono text-sage-ink hover:underline", size)}
         >
-          {label}
+          {text}
         </Link>
       ) : (
-        <code className="truncate text-sm">{label}</code>
+        <code className={size}>{text}</code>
       )}
-      {url && <TrackerIcon url={url} taskKey={taskKey} />}
+      {tracker && <TrackerIcon url={tracker} taskKey={taskKey} />}
     </span>
   );
 }

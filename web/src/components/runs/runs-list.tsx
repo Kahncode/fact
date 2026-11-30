@@ -1,30 +1,14 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
 import { projectsQuery } from "@/api/queries";
 import { DataTable } from "@/components/data-table";
 import { runColumns } from "@/components/runs/run-columns";
 import { RunsFilters } from "@/components/runs/runs-filters";
+import { useRuns, useWorkflowNames } from "@/components/runs/use-runs";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
+import type { RunsSearch } from "@/lib/runs-search";
 import { useNow } from "@/lib/use-now";
-
-/** One page of runs, in progress first; the key starts with `runs`, so the stream's run and step hints refetch it. */
-function useRuns(search: RunsSearch, project: string | undefined) {
-  const query = runsQuery(search, project);
-  return useQuery({
-    queryKey: ["runs", "list", query],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs", { params: { query } });
-      if (error) {
-        throw new Error("could not load the runs", { cause: error });
-      }
-      return { rows: data.slice(0, PAGE_SIZE), more: data.length > PAGE_SIZE };
-    },
-    placeholderData: keepPreviousData,
-  });
-}
 
 /** Project names by id, for the runs across projects. */
 function useProjectNames(enabled: boolean) {
@@ -85,11 +69,12 @@ export function RunsList({
 }) {
   const runs = useRuns(search, project);
   const names = useProjectNames(!project);
+  const workflows = useWorkflowNames(project);
   const now = useNow();
   const { page = 1, ...filters } = search;
   return (
     <div className="flex flex-col gap-4">
-      <RunsFilters filters={filters} onChange={onSearchChange} />
+      <RunsFilters filters={filters} workflows={workflows} onChange={onSearchChange} />
       {runs.isPending && <Loading label="Loading runs…" />}
       {runs.isError && (
         <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
@@ -107,7 +92,8 @@ export function RunsList({
           rowKey={(run) => run.id}
           rowProps={(run) => ({ "data-run": run.id })}
           linked
-          minWidth="min-w-[56rem]"
+          rowKeys="Runs"
+          minWidth="min-w-[62rem]"
         />
       )}
       {runs.data && (
