@@ -2,14 +2,18 @@
 
 import asyncio
 import os
+import secrets
 import shutil
 import sys
 import tempfile
 from collections.abc import AsyncIterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import BinaryIO, Protocol, runtime_checkable
+from typing import BinaryIO, Literal, Protocol, runtime_checkable
 
+from fact.core.presign import URLSigner
+
+PresignMethod = Literal["GET", "PUT"]
 TMP_DIR = ".tmp"
 _WINDOWS_LOCK_OFFSET = 2**31 - 2  # Windows locks byte ranges (32-bit offsets): one byte far past any log
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -52,11 +56,19 @@ class AppendOffsetError(ValueError):
 
 @runtime_checkable
 class ArtifactStore(Protocol):
-    """Backend-neutral interface; an S3 backend can implement it later."""
+    """
+    Backend-neutral interface: the local folder (`LocalArtifactStore`) or Supabase Storage (`S3ArtifactStore`).
+
+    Every call but `put_stream` blocks: call it from async code through `asyncio.to_thread`. `presign` returns a URL
+    that allows one method on one key for `expires_in` seconds with no other credential: what a runner uploads and
+    downloads through (`19-cloud.md`, Credentials stay where they belong). The local store's is a path on the API.
+    """
 
     def put_bytes(self, key: str, data: bytes) -> None: ...
 
     def put_file(self, key: str, path: Path) -> None: ...
+
+    async def put_stream(self, key: str, chunks: AsyncIterable[bytes]) -> None: ...
 
     def open(self, key: str) -> BinaryIO: ...
 
@@ -64,7 +76,9 @@ class ArtifactStore(Protocol):
 
     def size(self, key: str) -> int: ...
 
-    def append(self, key: str, offset: int, data: bytes) -> int: ...
+    def read(self, key: str, offset: int, length: int) -> bytes: ...
+
+    def presign(self, method: PresignMethod, key: str, expires_in: int) -> str: ...
 
 
 def step_key(run_id: str, stage_id: str, attempt: int, name: str) -> str:
@@ -111,10 +125,11 @@ def validate_key(key: str) -> str:
 
 
 class LocalArtifactStore:
-    """Stores artifacts as files under `root`."""
+    """Stores artifacts as files under `root`; its presigned URLs are the API's, signed by `signer`."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, signer: URLSigner | None = None) -> None:
         self.root = root.resolve()
+        self.signer = signer or URLSigner(secrets.token_hex(32))
 
     def path_for(self, key: str) -> Path:
         """Filesystem path of a key; it is always inside the root."""
@@ -164,6 +179,20 @@ class LocalArtifactStore:
         """Bytes the artifact holds now; 0 when it does not exist yet."""
         path = self.path_for(key)
         return path.stat().st_size if path.is_file() else 0
+
+    def read(self, key: str, offset: int, length: int) -> bytes:
+        """Up to `length` bytes from `offset`; empty past the end or when the artifact does not exist."""
+        try:
+            with self.path_for(key).open("rb") as f:
+                f.seek(offset)
+                return f.read(length)
+        except FileNotFoundError:
+            return b""
+
+    def presign(self, method: PresignMethod, key: str, expires_in: int) -> str:
+        """Return the API path (`/api/v1/presigned/<key>?...`) allowing `method` on `key`."""
+        validate_key(key)
+        return self.signer.url(method, key, expires_in)
 
     def append(self, key: str, offset: int, data: bytes) -> int:
         """

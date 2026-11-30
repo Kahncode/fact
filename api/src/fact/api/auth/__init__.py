@@ -1,10 +1,11 @@
 """Auth on every route (`docs/spec/19-cloud.md`, Auth): classes, credentials, the route guard and local sign-in."""
 
-from fact.api.auth.authenticator import Authenticator, authenticator
+from fact.api.auth.authenticator import Authenticator, authenticator, url_signer
 from fact.api.auth.classes import AuthClass
-from fact.api.auth.guard import PUBLIC, RUNNER, SERVICE, USER, WEBHOOK, Requires, UnclassedRouteError, mount
+from fact.api.auth.guard import PRESIGNED, PUBLIC, RUNNER, SERVICE, USER, WEBHOOK, Requires, UnclassedRouteError, mount
 
 __all__ = [
+    "PRESIGNED",
     "PUBLIC",
     "RUNNER",
     "SERVICE",
@@ -16,4 +17,5 @@ __all__ = [
     "UnclassedRouteError",
     "authenticator",
     "mount",
+    "url_signer",
 ]

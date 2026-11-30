@@ -27,7 +27,7 @@ from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
-from fact.core.artifacts import LocalArtifactStore
+from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
@@ -196,7 +196,7 @@ async def start_run(body: RunStart, request: Request, session: Session) -> RunSt
 async def start_task(state: State, body: RunStart, session: AsyncSession) -> RunStarted:
     """`POST /runs/start` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
     settings: Settings = state.settings
-    store: LocalArtifactStore = state.artifacts
+    store: ArtifactStore = state.artifacts
     found = await _find(settings, session, body)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)

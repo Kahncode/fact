@@ -5,6 +5,8 @@ Its task's title and tracker link, its link in Temporal's UI, its change set's P
 left. Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).
 """
 
+import asyncio
+
 from fact.api.run_rows import classification_labels, prs_of
 from fact.api.run_schemas import OutputOut, RunPR
 from fact.api.run_start import temporal_link
@@ -38,5 +40,5 @@ async def run_extras(
         task_url=task_url(run.task_key),
         temporal_url=temporal_link(settings, run.workflow_id),
         prs=prs_of(outputs, label),
-        handoff_ref=note if store.exists(note) else None,
+        handoff_ref=note if await asyncio.to_thread(store.exists, note) else None,
     )
