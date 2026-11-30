@@ -7,9 +7,7 @@ import {
   Coins,
   DiagramFlowHorizontal,
   ExternalLink,
-  GitMerge,
   GitPullRequestArrow,
-  GitPullRequestClosed,
   House,
   Info,
   ListOrdered,
@@ -43,9 +41,7 @@ export const Icons = {
   cost: Coins,
   time: Timer,
   gate: MessageSquareWarning, // needs you: a message asking for action; the inbox (and header) holds them
-  pr: GitPullRequestArrow,
-  merged: GitMerge,
-  prClosed: GitPullRequestClosed,
+  pr: GitPullRequestArrow, // every PR, whatever its state: the state is its colour
   agent: BotMessageSquare,
   script: Terminal,
   checks: ShieldCheck,
