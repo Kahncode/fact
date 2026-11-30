@@ -1,17 +1,15 @@
 import { useState } from "react";
 
-import { Markdown } from "@/components/markdown";
 import {
   FieldList,
   FieldsSwitch,
   JsonBlock,
   type FieldsView,
 } from "@/components/output/fields-view";
-import { CopyBox } from "@/components/ui/copy-button";
-import type { StepInput, StepInputs } from "@/lib/step-input";
+import type { StepInputs } from "@/lib/step-input";
 
-// The Inputs tab of a step's output: the structured inputs on its row (Fields or JSON, as the Answer card shows its
-// answer), then an agent step's prompt as Markdown or a Script step's input file as JSON (`useStepInputs`).
+// The Inputs tab of a step's output: the structured inputs on its row, whole (Fields or JSON, as the Answer card shows
+// its answer), then a Script step's input file when too large for the row (`useStepInputs`).
 
 function parsed(text: string): unknown {
   try {
@@ -35,25 +33,17 @@ function Fields({ fields }: { fields: Record<string, unknown> }) {
   );
 }
 
-function File({ file }: { file: StepInput }) {
-  const json = file.format === "json" ? parsed(file.text) : undefined;
+function File({ text }: { text: string }) {
+  const json = parsed(text);
   if (json !== undefined) return <JsonBlock value={json} label="Copy input" />;
-  if (file.format === "markdown")
-    return (
-      <section aria-label="Prompt">
-        <CopyBox text={file.text} label="Copy prompt">
-          <Markdown text={file.text} />
-        </CopyBox>
-      </section>
-    );
-  return <pre className="font-mono text-xs break-words whitespace-pre-wrap">{file.text}</pre>;
+  return <pre className="font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>;
 }
 
 export function InputsView({ inputs }: { inputs: StepInputs }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto rounded-md border bg-paper-raised p-3">
       {inputs.fields && <Fields fields={inputs.fields} />}
-      {inputs.file && <File file={inputs.file} />}
+      {inputs.file !== undefined && <File text={inputs.file} />}
     </div>
   );
 }

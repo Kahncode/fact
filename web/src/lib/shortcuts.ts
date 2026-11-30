@@ -180,8 +180,8 @@ export function sheetSections(
 export type GoKey = "h" | "i" | "t" | "r" | "n" | "s";
 
 /**
- * Where `g <key>` goes: the project's page inside a project; outside one, the page across projects (Home holds the
- * inbox and the week's numbers; there are no tasks across projects, so `g t` lists the projects; there is no factory
+ * Where `g <key>` goes: the project's page inside a project; outside one, the page across projects (your inbox, Home
+ * with the week's numbers; there are no tasks across projects, so `g t` lists the projects; there is no factory
  * Settings page, so `g s` is a project's only and leads Home outside one).
  */
 export function goTarget(key: GoKey, project: string | undefined) {
@@ -196,7 +196,7 @@ export function goTarget(key: GoKey, project: string | undefined) {
     } as const;
     return { to: tabs[key], params: { project } };
   }
-  const pages = { h: "/", i: "/", t: "/projects", r: "/runs", n: "/", s: "/" } as const;
+  const pages = { h: "/", i: "/inbox", t: "/projects", r: "/runs", n: "/", s: "/" } as const;
   return { to: pages[key] };
 }
 

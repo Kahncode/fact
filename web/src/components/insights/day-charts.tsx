@@ -125,7 +125,7 @@ function YAxis({ top }: { top: number }) {
   );
 }
 
-export function Gridlines() {
+function Gridlines() {
   return (
     <>
       {[0, 0.5, 1].map((share) => (

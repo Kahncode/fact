@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // Home against the seeded API (`scripts/seeded_api.py`): `demo` is paused and has six runs, two failed, of which
 // `task:seed-running` is still running.
 
-test("a project's Home shows its banner, what needs you, its flow and its numbers", async ({
+test("a project's Home shows its banner, what needs you, its queue and its numbers", async ({
   page,
 }) => {
   await page.goto("/demo");
@@ -20,8 +20,9 @@ test("a project's Home shows its banner, what needs you, its flow and its number
     page.getByRole("img", { name: /^PRs merged per day: 0 PRs over 7 days/ }),
   ).toBeVisible();
   await expect(page.getByRole("list", { name: "Running" })).toContainText("seed-running");
+  await expect(page.getByRole("heading", { name: /^Queue/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Next up/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Finished/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Recently finished/ })).toBeVisible();
 });
 
 test("Home at / shows your projects, each a link to it, then your inbox across projects", async ({

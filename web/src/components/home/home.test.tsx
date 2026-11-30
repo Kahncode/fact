@@ -95,7 +95,7 @@ function activity(name: string, fields: Partial<Schemas["ProjectActivity"]>) {
   return { ...ACTIVITY, project: name, merged_days: days, ...fields };
 }
 
-/** Seed the API; return the `closed_since` of every Finished request and the project of every inbox list, in order. */
+/** Seed the API; return the query of every Finished request and the project of every inbox list, in order. */
 function seed(): { finished: string[]; inbox: (string | null)[] } {
   const finished: string[] = [];
   const inbox: (string | null)[] = [];
@@ -139,7 +139,7 @@ function seed(): { finished: string[]; inbox: (string | null)[] } {
     ),
     http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
       if (query.get("scope") !== "closed") return response(200).json(OPEN);
-      finished.push(`${params.project} ${query.get("closed_since") ?? ""}`);
+      finished.push(`${params.project} limit=${query.get("limit") ?? ""}`);
       return response(200).json(params.project === "acme" ? [CLOSED] : []);
     }),
   );
@@ -173,7 +173,7 @@ test("the user home: project cards lead to their project, those needing you firs
   expect(inbox.at(-1)).toBe("shop");
 });
 
-test("a project's Flow: what runs and what it does, what is up next in order, and what is held", async () => {
+test("a project's Queue: what runs and what it does, what is up next in order, and what is held", async () => {
   seed();
 
   renderWithRouter(<ProjectHomeView project="acme" />);
@@ -185,7 +185,7 @@ test("a project's Flow: what runs and what it does, what is up next in order, an
       .map((row) => row.textContent),
   ).toEqual([
     expect.stringMatching(/^Paused task#2.*Paused on usage limit/),
-    expect.stringMatching(/^Asks#1.*Waiting for you/), // a project's Flow lists the tasks waiting on you too
+    expect.stringMatching(/^Asks#1.*Waiting for you/), // a project's Queue lists the tasks waiting on you too
   ]);
 
   const next = await screen.findByRole("list", { name: "Next up" });
@@ -203,4 +203,19 @@ test("a project's Flow: what runs and what it does, what is up next in order, an
     "Held 2:1 needs a person1 waits on a dependency",
   );
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
+  // a project's week adds its cost and human actions per day, which the user home leaves to each project
+  expect(screen.getByRole("heading", { name: "Cost per day" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Human actions per day" })).toBeInTheDocument();
+
+  // each heading opens the page that lists it all
+  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/acme/inbox");
+  expect(screen.getByRole("link", { name: /^Queue/ })).toHaveAttribute("href", "/acme/tasks");
+  expect(await screen.findByRole("link", { name: /^Recently finished/ })).toHaveAttribute(
+    "href",
+    "/acme/tasks?view=finished",
+  );
+  expect(screen.getByRole("link", { name: /^Last 7 days/ })).toHaveAttribute(
+    "href",
+    "/acme/insights?range=7d",
+  );
 });

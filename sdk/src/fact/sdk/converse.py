@@ -28,7 +28,7 @@ with workflow.unsafe.imports_passed_through():
         Reply,
     )
     from fact.core.enums import StepOutcome
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
     from fact.sdk.component import Component
     from fact.sdk.failures import CONTEXT_MAX_BYTES
 
@@ -132,7 +132,7 @@ class ConverseSteps(Component):
         comments = await self.run.activity(COLLECT_COMMENTS, spec, list[Comment])
         brief = "\n\n".join(p for p in (context, f"## Comments\n\n{comments_text(comments)}") if p)
         step = await self.run.agents.session(
-            stage_id, prompt, limit_text(brief, CONTEXT_MAX_BYTES), pr_text=False, ask=False
+            stage_id, prompt, cut_text(brief, CONTEXT_MAX_BYTES), pr_text=False, ask=False
         )
         step, answer = parse_conversation(step, decisions)
         if answer is not None and (replies := answer.to_post(comments)):

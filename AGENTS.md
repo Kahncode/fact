@@ -241,6 +241,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 - Plain, mainstream code over clever abstractions: plain SQLAlchemy 2 async ORM, plain FastAPI routers, Pydantic v2 models. Don't build frameworks.
 - Temporal workflow code is deterministic: no I/O, clock or randomness in workflows. All side effects go in activities.
 - Runs must survive a worker or process restart. Never keep state a run's correctness or coordination depends on in process memory (no per-run lock dicts like `defaultdict(asyncio.Lock)`, no in-memory registries keyed by run, no assuming a retry lands on the same process). Keep it in Temporal, the database, the artifact store or on disk (git's state in the worktree); coordinate with heartbeats and heartbeat timeouts, `WAIT_CANCELLED`, idempotent activities that resume partial work, and the external system's own locks (git `index.lock`). A process-local cache is fine only if losing it changes nothing but speed.
+- **Never truncate inputs silently (hard rule).** What a step or an agent is given is stored and shown whole. Where a limit is unavoidable (a Temporal payload, an external API), cut with `fact.core.types.cut_text`, whose notice the agent reads and the agent step records as a warning, or fail the step with an error (a PR body over GitHub's limit): never `[:n]` or `limit_text` on an input.
 - Never put logs, transcripts or diffs in Temporal payloads. Store them in the artifact store and pass references.
 - Secrets live only in `.env` (git-ignored). Never commit keys or tokens.
 

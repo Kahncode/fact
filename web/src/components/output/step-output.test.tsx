@@ -1,12 +1,11 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
 import { renderWithQuery } from "@/test/render";
 import { serveOutput } from "@/test/output";
-import { http, server } from "@/test/server";
+import { server } from "@/test/server";
 import transcript from "@/test/transcript.jsonl?raw";
 
 // A recorded `stream-json` transcript: the agent reads code, then asks a `reviewer` subagent, which asks an
@@ -88,11 +87,6 @@ function showTranscript(edits = false) {
   server.use(
     serveOutput("transcript", [text.slice(0, middle), text.slice(middle)]).handler,
     serveOutput("log", []).handler,
-    http.untyped.get("/api/v1/artifacts/*", ({ request }) =>
-      request.url.endsWith("prompt.md")
-        ? HttpResponse.text("# Implement\n\nMake the widget return 1.")
-        : new HttpResponse(null, { status: 404 }),
-    ),
   );
   renderWithQuery(<StepOutput step={STEP} />);
 }
@@ -150,19 +144,15 @@ test("a subagent opens its transcript beside its parent's, and a breadcrumb walk
   expect(screen.getByRole("list", { name: "Transcript" })).toBeInTheDocument();
 });
 
-test("the tabs run from the step's prompt to its answer, the answer a card with its tokens and cost", async () => {
+test("the tabs run from the step's transcript to its output, the answer a card with its tokens and cost", async () => {
   showTranscript();
 
-  await screen.findByRole("tab", { name: "Inputs" });
-  expect(tabNames()).toEqual(["Inputs", "Transcript", "Log", "Answer"]); // no edits: no Files edited
+  await screen.findByRole("tab", { name: "Transcript" });
+  expect(tabNames()).toEqual(["Transcript", "Log", "Output"]); // no inputs recorded, no edits
   expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
   expect(screen.queryByRole("region", { name: "Answer" })).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("tab", { name: "Inputs" }));
-  expect(screen.getByRole("heading", { name: "Implement" })).toBeInTheDocument();
-  expect(screen.getByText("Make the widget return 1.")).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("tab", { name: "Answer" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Output" }));
   const answer = screen.getByRole("region", { name: "Answer" });
   expect(answer).toHaveTextContent("done");
   expect(answer).toHaveTextContent("Made the widget return 1, covered by test_widget.");
@@ -187,31 +177,22 @@ test("files edited lists each file with its lines, and a file opens its call in 
   expect(within(calls).getByText("Edit: /workspace/src/widget.py")).toBeInTheDocument();
 });
 
-test("the Inputs tab shows the step's recorded inputs as fields or JSON, then the prompt they name", async () => {
+test("the Inputs tab shows the step's recorded inputs as fields or JSON, not the prompt they fill", async () => {
   const inputs = {
     harness: "claude-code",
     prompt: "implement",
     context: { task_title: "Add a widget" },
     prompt_artifact: "runs/r1/implement/1/the-prompt.md",
   };
-  server.use(
-    serveOutput("transcript", []).handler,
-    serveOutput("log", []).handler,
-    http.untyped.get("/api/v1/artifacts/*", ({ request }) =>
-      request.url.endsWith("the-prompt.md")
-        ? HttpResponse.text("# Implement\n\nMake the widget return 1.")
-        : new HttpResponse(null, { status: 404 }),
-    ),
-  );
+  server.use(serveOutput("transcript", []).handler, serveOutput("log", []).handler);
   renderWithQuery(<StepOutput step={{ ...STEP, inputs }} />);
 
   fireEvent.click(await screen.findByRole("tab", { name: "Inputs" }));
   const fields = screen.getByRole("region", { name: "Input fields" });
   expect(within(fields).getByText("claude-code")).toBeInTheDocument();
   expect(within(fields).getByText("Add a widget")).toBeInTheDocument(); // a nested value, as a field of its own
-  expect(within(fields).queryByText("prompt_artifact")).not.toBeInTheDocument(); // shown below, as the prompt
-  const prompt = await screen.findByRole("region", { name: "Prompt" });
-  expect(within(prompt).getByRole("heading", { name: "Implement" })).toBeInTheDocument();
+  expect(within(fields).queryByText("prompt_artifact")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Prompt" })).not.toBeInTheDocument();
 
   fireEvent.click(within(fields).getByRole("button", { name: "JSON" }));
   expect(within(fields).getByText(/"task_title": "Add a widget"/)).toBeInTheDocument();

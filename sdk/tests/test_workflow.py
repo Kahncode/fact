@@ -1,4 +1,5 @@
 import pytest
+from fact.core.types import CUT_MARKER
 from fact.sdk import Agent, Checks, Stage, StageGroup, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
@@ -98,9 +99,11 @@ def test_failure_context_shows_command_and_output() -> None:
         assert shown in text
 
 
-def test_failure_context_is_capped() -> None:
+def test_failure_context_is_capped_and_says_so() -> None:
     huge = _failed("test", {"command": ["pytest"], "exit_code": 1, "failure_output": "x" * (2 * CONTEXT_MAX_BYTES)})
-    assert len(failure_context([huge]).encode()) == CONTEXT_MAX_BYTES
+    text = failure_context([huge])
+    assert len(text.encode()) <= CONTEXT_MAX_BYTES
+    assert CUT_MARKER in text  # the fix session, and the step's warning, see the cut
 
 
 def test_ci_failure_context_shows_each_failed_job() -> None:

@@ -1,28 +1,24 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import type { Schemas } from "@/api/client";
-import { finishedTasksQuery } from "@/api/home-queries";
-import { projectsQuery } from "@/api/queries";
-import { followRowLink } from "@/components/data-table";
-import { RangeSwitch } from "@/components/insights/range-switch";
-import { TaskLink } from "@/components/links";
+import { finishedPagesQuery, type FinishedFilters } from "@/api/finished-queries";
+import { DataTable } from "@/components/data-table";
 import { RelativeTime } from "@/components/relative-time";
-import { ErrorState, Loading } from "@/components/states";
-import { Tooltip } from "@/components/ui/tooltip";
-import {
-  FINISHED_WINDOWS,
-  ROW,
-  WINDOW_LABELS,
-  windowStart,
-  type FinishedWindow,
-} from "@/lib/finished";
-import { apiDate, formatDuration, formatUsd } from "@/lib/format";
+import { Empty, ErrorState, Loading } from "@/components/states";
+import { Priority, TaskCell } from "@/components/tasks/task-bits";
+import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
+import { RunTotalsCell } from "@/components/tasks/task-totals";
+import { Button } from "@/components/ui/button";
+import type { Column } from "@/lib/table";
+import type { TasksSearch } from "@/lib/tasks-search";
+import { useSettled } from "@/lib/use-settled";
 
-// Finished (docs/spec/11-ui-and-notifications.md, Home): the tasks their tracker closed in a window (today, the last 3
-// or 7 UTC days, today included), of one project or every one, newest first. Each row says how it closed (merged,
-// completed, not planned) and what its runs took: machine time, never wall time, and the known cost ("+?" when some
-// agent step's is unknown).
+// Finished (docs/spec/11-ui-and-notifications.md, Home; Tasks, Finished): the tasks their tracker closed, newest closed
+// first, in a table like the Tasks page's: the task, its project across projects, how it closed (merged, completed,
+// not planned), its priority, its runs' totals (machine time, never wall time, and the known cost) and when it closed.
+// The Tasks page's Finished view searches and filters them in the API and loads the next page as you scroll; Home shows
+// the few closed last (`HomeFinished`).
 
 type Task = Schemas["TaskOut"];
 
@@ -38,107 +34,147 @@ function outcome(task: Task): string {
   return task.close_reason ? (REASONS[task.close_reason] ?? task.close_reason) : "Closed";
 }
 
-interface Finished {
+export interface Finished {
   project: string;
   task: Task;
 }
 
-function closedAt(task: Task): number {
-  return task.closed_at ? apiDate(task.closed_at).getTime() : 0;
+/** Its columns, in the API's order (newest closed first): a page loaded is not the whole list, so none sorts. */
+function columns(across: boolean): Column<Finished>[] {
+  const project: Column<Finished> = {
+    id: "project",
+    header: "Project",
+    cell: (entry) => <span className="text-muted-foreground">{entry.project}</span>,
+  };
+  return [
+    {
+      id: "task",
+      header: "Task",
+      cell: (entry) => <TaskCell project={entry.project} task={entry.task} />,
+    },
+    ...(across ? [project] : []),
+    {
+      id: "outcome",
+      header: "Outcome",
+      cell: (entry) => <span className="whitespace-nowrap">{outcome(entry.task)}</span>,
+    },
+    { id: "priority", header: "Priority", cell: (entry) => <Priority task={entry.task} /> },
+    { id: "runs", header: "Runs", cell: (entry) => <RunTotalsCell totals={entry.task.totals} /> },
+    {
+      id: "closed",
+      header: "Closed",
+      cell: (entry) =>
+        entry.task.closed_at && (
+          <span className="whitespace-nowrap text-muted-foreground">
+            <RelativeTime value={entry.task.closed_at} />
+          </span>
+        ),
+    },
+  ];
 }
 
-function Row({ entry, across }: { entry: Finished; across: boolean }) {
-  const { task, project } = entry;
-  const totals = task.totals;
+/** The finished tasks' table; `across` adds the Project column. */
+export function FinishedTable({ rows, across }: { rows: readonly Finished[]; across: boolean }) {
   return (
-    <li onClick={followRowLink} className={ROW}>
-      <TaskLink project={project} taskKey={task.key} url={task.url} short row />
-      <span className="min-w-0 flex-1 truncate">{task.title || task.key}</span>
-      {across && <span className="text-xs text-muted-foreground">{project}</span>}
-      <span className="text-xs">{outcome(task)}</span>
-      {totals && totals.runs > 0 && (
-        <Tooltip content="Machine time and cost of its runs">
-          <span tabIndex={0} className="font-mono text-xs whitespace-nowrap text-muted-foreground">
-            {formatDuration(totals.machine_seconds)} · {formatUsd(totals.cost_usd)}
-            {totals.cost_unknown_steps > 0 && "+?"}
-          </span>
-        </Tooltip>
-      )}
-      {task.closed_at && (
-        <span className="text-xs whitespace-nowrap text-muted-foreground">
-          <RelativeTime value={task.closed_at} />
-        </span>
-      )}
-    </li>
+    <DataTable
+      label="Finished"
+      columns={columns(across)}
+      rows={rows}
+      rowKey={(entry) => `${entry.project}:${entry.task.key}`}
+      rowProps={(entry) => ({ "data-task": entry.task.key })}
+      linked
+      minWidth="min-w-[48rem]"
+    />
   );
 }
 
-function useFinished(projects: readonly string[], since: Date) {
-  return useQueries({
-    queries: projects.map((project) => finishedTasksQuery(project, since)),
-    combine: (lists) => ({
-      pending: lists.some((list) => list.isPending),
-      error: lists.some((list) => list.isError),
-      refetch: () => {
-        for (const list of lists) void list.refetch();
+function filtersOf(search: TasksSearch): FinishedFilters {
+  const { text, label, type, complexity, priority } = search;
+  const filters = { text, label, type, complexity, priority };
+  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
+}
+
+/** Calls `onVisible` whenever the returned element scrolls into view (a list's end, to load its next page). */
+function useWhenVisible(onVisible: () => void) {
+  const target = useRef<HTMLDivElement>(null);
+  const latest = useRef(onVisible);
+  useEffect(() => {
+    latest.current = onVisible;
+  });
+  useEffect(() => {
+    const element = target.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) latest.current();
       },
-      rows: lists
-        .flatMap((list, index) =>
-          (list.data ?? []).map((task) => ({ project: projects[index] ?? "", task })),
-        )
-        .sort((a, b) => closedAt(b.task) - closedAt(a.task)),
-    }),
+      { rootMargin: "400px" },
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return target;
+}
+
+/** One row per task: a task closing while you scroll moves the pages by one, repeating a task on the next. */
+function unique(tasks: readonly Task[]): Task[] {
+  const seen = new Set<string>();
+  return tasks.filter((task) => {
+    if (seen.has(task.key)) return false;
+    seen.add(task.key);
+    return true;
   });
 }
 
-/**
- * The tasks finished in the window, of `project` or, without it, of every project (each row then names its project).
- * The window is the caller's when it passes `window` and `onWindowChange`, else the list keeps its own (today first).
- */
-export function FinishedTasks({
+/** The Tasks page's Finished view: search and filters (in the URL), then every closed task, a page at a time. */
+export function FinishedView({
   project,
-  window: shown,
-  onWindowChange,
+  search,
+  onSearchChange,
 }: {
-  project?: string | undefined;
-  window?: FinishedWindow | undefined;
-  onWindowChange?: ((window: FinishedWindow) => void) | undefined;
+  project: string;
+  search: TasksSearch;
+  onSearchChange: (search: TasksSearch) => void;
 }) {
-  const [own, setOwn] = useState<FinishedWindow>("1d");
-  const window = shown ?? own;
-  const projects = useQuery({ ...projectsQuery, enabled: !project });
-  const names = project ? [project] : (projects.data ?? []).map((known) => known.name);
-  const finished = useFinished(names, windowStart(window, new Date()));
+  const settled = JSON.parse(useSettled(JSON.stringify(filtersOf(search)))) as FinishedFilters;
+  const pages = useInfiniteQuery(finishedPagesQuery(project, settled));
+  const tasks = unique(pages.data?.pages.flat() ?? []);
+  const labels = new Set([...tasks.flatMap((task) => task.labels), search.label ?? []].flat());
+  const more = () => {
+    if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
+  };
+  const end = useWhenVisible(more);
   return (
-    <section aria-labelledby="finished-tasks" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="finished-tasks" className="text-lg font-semibold">
-          Finished <span className="font-mono text-base font-bold">{finished.rows.length}</span>
-        </h2>
-        <RangeSwitch
-          label="Finished in"
-          options={FINISHED_WINDOWS}
-          labels={WINDOW_LABELS}
-          value={window}
-          onChange={onWindowChange ?? setOwn}
+    <div className="flex flex-col gap-3">
+      <TasksToolbar
+        search={search}
+        counts={undefined}
+        labels={[...labels].sort()}
+        onChange={onSearchChange}
+        finished
+      />
+      <SearchNotice project={project} search={search} />
+      {pages.isPending && <Loading label="Loading the finished tasks…" />}
+      {pages.isError && !pages.data && (
+        <ErrorState
+          message="Could not load the finished tasks."
+          onRetry={() => void pages.refetch()}
         />
+      )}
+      {pages.data && tasks.length === 0 && <Empty title="No finished task matches" />}
+      {tasks.length > 0 && (
+        <FinishedTable rows={tasks.map((task) => ({ project, task }))} across={false} />
+      )}
+      <div ref={end} className="flex justify-center">
+        {pages.isFetchingNextPage && <Loading label="Loading more…" />}
+        {pages.hasNextPage && !pages.isFetchingNextPage && (
+          <Button variant="ghost" size="sm" onClick={more}>
+            Load more
+          </Button>
+        )}
       </div>
-      {(finished.pending || (!project && projects.isPending)) && (
-        <Loading label="Loading the finished tasks…" />
-      )}
-      {finished.error && (
-        <ErrorState message="Could not load the finished tasks." onRetry={finished.refetch} />
-      )}
-      {!finished.pending && !finished.error && finished.rows.length === 0 && (
-        <p className="text-muted-foreground">No task finished in this window.</p>
-      )}
-      {finished.rows.length > 0 && (
-        <ul aria-label="Finished" className="flex flex-col rounded-md border bg-card py-1">
-          {finished.rows.map((entry) => (
-            <Row key={`${entry.project}:${entry.task.key}`} entry={entry} across={!project} />
-          ))}
-        </ul>
-      )}
-    </section>
+    </div>
   );
 }
