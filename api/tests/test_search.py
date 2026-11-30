@@ -60,6 +60,38 @@ async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_clo
     ]
 
 
+async def test_a_sub_issue_under_a_parent_not_ready_is_blocked_as_on_the_tasks_page(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    await _mirror(
+        app,
+        MirroredTask(key="gh:acme/app#1", project="fact", title="Epic", state="open", labels=["fact:ready"]),
+        MirroredTask(key="gh:acme/app#2", project="fact", title="Part", state="open", parent="gh:acme/app#1"),
+        MirroredTask(
+            key="gh:acme/app#3",
+            project="fact",
+            title="Leaf",
+            state="open",
+            labels=["fact:ready"],
+            parent="gh:acme/app#2",
+        ),
+        MirroredTask(
+            key="gh:acme/app#4",
+            project="fact",
+            title="Twig",
+            state="open",
+            labels=["fact:ready"],
+            parent="gh:acme/app#1",
+        ),
+    )
+
+    # #3's parent #2 lacks fact:ready, so the gate blocks it; #4's whole chain is ready
+    found = {t["key"]: (t["state"], t["can_start"]) for t in (await _search(client, "#3"))["tasks"]}
+    assert found["gh:acme/app#3"] == ("blocked", False)
+    found = {t["key"]: (t["state"], t["can_start"]) for t in (await _search(client, "#4"))["tasks"]}
+    assert found["gh:acme/app#4"] == ("ready", True)
+
+
 async def test_finds_runs_by_id_task_key_or_task_title(client: AsyncClient, app: FastAPI) -> None:
     run_id = await _run(client, "task:M1-02", project="remote")
     other = await _run(client, "task:M1-03")

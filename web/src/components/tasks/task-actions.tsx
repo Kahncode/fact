@@ -13,13 +13,12 @@ type TaskDetail = Schemas["TaskDetail"];
 // A task page's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the Tasks page's rows have
 // none, so a run starts only where the task is in view.
 
-/** A task page's actions, at the right of its header: Run now (Go to the run while one is going), Mark ready, Open in task tracker. */
-export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
+/** Run now and Mark ready, which the page's buttons and the header's command box share. */
+function useTaskPageActions(project: string, task: TaskDetail) {
   const navigate = useNavigate();
   const start = useStartRun(project);
   const ready = useMarkReady(project);
   const going = task.runs.find((run) => run.status !== "finished");
-  const error = start.error ?? ready.error;
   const hint = going ? undefined : runNowBlocker(task);
   const runNow = () => {
     start.mutate(task.key, {
@@ -42,6 +41,12 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
     actions.push({ id: "task:mark-ready", label: "Mark ready", detail: task.key, run: markReady });
   }
   usePageActions(actions);
+  return { start, ready, going, hint, runNow, markReady, error: start.error ?? ready.error };
+}
+
+/** A task page's actions, at the right of its header: Run now (Go to the run while one is going), Mark ready, Open in task tracker. */
+export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
+  const { start, ready, going, hint, runNow, markReady, error } = useTaskPageActions(project, task);
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">

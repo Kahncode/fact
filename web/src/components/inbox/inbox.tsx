@@ -7,6 +7,7 @@ import {
   projectsQuery,
   type NotificationQuery,
 } from "@/api/queries";
+import type { Decision } from "@/components/inbox/actions";
 import { InboxRowView } from "@/components/inbox/inbox-row";
 import { ItemPane } from "@/components/inbox/item-pane";
 import {
@@ -109,29 +110,7 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
     item.open(each);
   };
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
-  // The header's command box answers the opened item's gate as its buttons and keys do.
-  usePageActions(
-    item.decidable && !item.answering
-      ? [
-          {
-            id: "inbox:approve",
-            label: "Approve",
-            detail: item.opened?.title,
-            run: () => {
-              item.decide("approve");
-            },
-          },
-          {
-            id: "inbox:reject",
-            label: "Reject",
-            detail: item.opened?.title,
-            run: () => {
-              item.decide("reject");
-            },
-          },
-        ]
-      : [],
-  );
+  useInboxPageActions(item);
   useOpenFirst(order, selected, onSelect);
   const projects = useQuery(projectsQuery);
   const projectName =
@@ -177,6 +156,31 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The header's command box answers the opened item's gate as its buttons and keys do. */
+function useInboxPageActions(item: ReturnType<typeof useOpened>) {
+  const decide = (answer: Decision) => () => {
+    item.decide(answer);
+  };
+  usePageActions(
+    item.decidable && !item.answering
+      ? [
+          {
+            id: "inbox:approve",
+            label: "Approve",
+            detail: item.opened?.title,
+            run: decide("approve"),
+          },
+          {
+            id: "inbox:reject",
+            label: "Reject",
+            detail: item.opened?.title,
+            run: decide("reject"),
+          },
+        ]
+      : [],
   );
 }
 

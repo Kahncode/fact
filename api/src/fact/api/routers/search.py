@@ -23,10 +23,11 @@ from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.deps import get_session
-from fact.api.mirror.compute import has_label, is_ready
+from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Project, Run
+from fact.core.tasks import is_issue
 from fact.core.tasks.views import TaskState, open_state
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -51,7 +52,7 @@ class SearchTask(BaseModel):
     key: str
     title: str
     project: str
-    # the task's state as the Tasks page decides it from the mirror's row (`closed` for a closed task)
+    # the task's state as the Tasks page decides it from the mirror (a not-ready ancestor blocks it) (`closed` for a closed task)
     state: TaskState
     updated_at: datetime | None  # the tracker's, as last mirrored
     # marked ready, waiting on nothing and no run going: what Run now needs, as the mirror has it
@@ -103,13 +104,28 @@ async def _projects(session: AsyncSession, text: str, limit: int) -> list[Search
     return [SearchProject(name=name) for name in (await session.scalars(query)).all()]
 
 
-def _task_view(row: MirroredTask, running: set[str]) -> SearchTask:
+async def _with_ancestors(session: AsyncSession, found: list[MirroredTask]) -> Rows:
+    """Load the found rows and every ancestor row the mirror has, by lower-cased key: what `not_ready_ancestor` reads."""
+    rows: Rows = {t.key.lower(): t for t in found}
+    wanted = {t.parent.lower() for t in found if t.parent}
+    for _ in range(MAX_ANCESTORS):
+        wanted -= rows.keys()
+        if not wanted:
+            break
+        parents = (await session.scalars(select(MirroredTask).where(func.lower(MirroredTask.key).in_(wanted)))).all()
+        rows |= {p.key.lower(): p for p in parents}
+        wanted = {p.parent.lower() for p in parents if p.parent}
+    return rows
+
+
+def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
+    gated = not_ready_ancestor(row, rows) if is_issue(row.key) else None
     state = open_state(
         closed=row.state == "closed",
         needs_human=has_label(row, NEEDS_HUMAN),
         running=row.key.lower() in running,
         ready=is_ready(row),
-        blocked_by=row.waiting_on or [],
+        blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
     )
     return SearchTask(
         key=row.key,
@@ -140,12 +156,13 @@ async def _tasks(session: AsyncSession, text: str, limit: int) -> list[SearchTas
         )
         .limit(limit)
     )
-    found = (await session.scalars(query)).all()
+    found = list((await session.scalars(query)).all())
     active = select(func.lower(Run.task_key)).where(
         Run.status.in_(ACTIVE_STATUSES), func.lower(Run.task_key).in_([t.key.lower() for t in found])
     )
     running = set((await session.scalars(active)).all())
-    return [_task_view(t, running) for t in found]
+    rows = await _with_ancestors(session, found)
+    return [_task_view(t, rows, running) for t in found]
 
 
 async def _runs(session: AsyncSession, text: str, limit: int) -> list[SearchRun]:
