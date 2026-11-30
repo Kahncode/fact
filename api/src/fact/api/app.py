@@ -12,6 +12,7 @@ from fact.api.projects import sync_projects
 from fact.api.routers import (
     artifacts,
     auth,
+    github_webhook,
     health,
     human,
     insights,
@@ -44,6 +45,33 @@ from fact.core.logging import configure_logging
 from fact.core.settings import Settings, get_settings
 from fastapi import FastAPI
 
+# Mounted in this order, the dev-only scheduler switch between the two
+ROUTERS = (
+    health.router,
+    projects.router,
+    project_settings.router,
+    onboarding.router,
+    run_start.router,
+    runs.router,
+    run_outputs.router,
+    human.router,
+    artifacts.router,
+    notifications.router,
+    scheduler.router,
+)
+LATER_ROUTERS = (
+    tasks.router,
+    project_tasks.router,
+    project_tracker.router,
+    usage.router,
+    versions.router,
+    insights.router,
+    search.router,
+    stream.router,
+    github_webhook.router,
+    session.router,
+)
+
 
 def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> FastAPI:
     """Return the API, which also serves the built UI in `ui_dist` (`web/dist`) when there is one."""
@@ -75,28 +103,12 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(Exception, unhandled_exception_handler)
-    mount(app, health.router)
-    mount(app, projects.router)
-    mount(app, project_settings.router)
-    mount(app, onboarding.router)
-    mount(app, run_start.router)
-    mount(app, runs.router)
-    mount(app, run_outputs.router)
-    mount(app, human.router)
-    mount(app, artifacts.router)
-    mount(app, notifications.router)
-    mount(app, scheduler.router)
+    for router in ROUTERS:
+        mount(app, router)
     if settings.is_dev_environment():
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
-    mount(app, tasks.router)
-    mount(app, project_tasks.router)
-    mount(app, project_tracker.router)
-    mount(app, usage.router)
-    mount(app, versions.router)
-    mount(app, insights.router)
-    mount(app, search.router)
-    mount(app, stream.router)
-    mount(app, session.router)
+    for router in LATER_ROUTERS:
+        mount(app, router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in
     serve_ui(app, ui_dist)

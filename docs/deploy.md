@@ -1,7 +1,7 @@
 # Deploying fact
 
 How to set up a hosted factory (`docs/spec/19-cloud.md`). The deployment is put together by hand for now; each part
-gets its section here as it is built. Today this covers sign-in.
+gets its section here as it is built. Today this covers sign-in and GitHub's webhooks.
 
 ## Sign-in: Supabase Auth
 
@@ -70,3 +70,24 @@ The UI, at build time (`pnpm build` in `web/`; both are public values):
 
 A UI built without them has no Supabase sign-in: its login page asks for the one-time link `fact dev` prints, as in
 local dev, which needs no Supabase at all.
+
+## GitHub webhooks
+
+Hosted, the GitHub App's deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`,
+Webhooks); GitHub stays the state, and the task sync and the runs' polls stay as slow fallbacks.
+
+1. In the App's settings (**Settings > Developer settings > GitHub Apps > the App > General**), turn **Webhook** on:
+   URL `https://<host>/api/v1/github/webhook`, a long random **Secret**
+   (`python -c "import secrets; print(secrets.token_urlsafe(32))"`), and keep the events of
+   `docs/spec/12-integrations.md` (GitHub App) subscribed.
+2. Set, on the API and on the control worker (both read `github_webhooks`: the API to accept deliveries, the runs it
+   starts to poll at the fallback intervals):
+
+| Variable | Value |
+| --- | --- |
+| `FACT_GITHUB_WEBHOOKS` | `true` |
+| `FACT_GITHUB_WEBHOOK_SECRET` | the App's webhook secret (the API only); a delivery whose signature does not match is refused (401) |
+
+While `FACT_GITHUB_WEBHOOKS` is off (local dev), the route refuses every delivery and runs poll as before. GitHub does
+not redeliver a failed delivery by itself: **Advanced > Recent Deliveries** in the App's settings redelivers one, and a
+repeated delivery id does nothing.
