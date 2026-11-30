@@ -16,18 +16,20 @@ import httpx
 import pytest
 from fact.core.activity_contract import PREPARE_WORKSPACE, PUSH_BRANCH, TEARDOWN_WORKSPACE
 from fact.core.activity_inputs import PushBranchInput
-from fact.core.github import BotIdentity, Installation, InstallationToken
+from fact.core.github import BotIdentity, GitHubAppConfigError, Installation, InstallationToken
 from fact.core.github import app as github_app
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activity_workers import by_zone
-from fact.worker.run_github import ApiGitHub
+from fact.worker.run_github import ApiGitHub, api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.version_workers import factory_activities
 from standard_env import OPTIONS
 from temporal_env import time_skipping_env
 from temporalio import workflow
+from temporalio.client import WorkflowHandle
 from temporalio.common import RetryPolicy
+from temporalio.exceptions import ApplicationError
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 REPO = "Kahncode/fact"  # the test project's repository (`.fact/project.yaml`)
@@ -105,7 +107,36 @@ async def test_a_runner_without_the_app_key_runs_and_no_token_reaches_temporal(
     assert settings.github_app_private_key is None
     app = FakeApp()
     monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: app)  # the API's App, not the runner's
-    run_github = ApiGitHub(client, "http://test")
+    run_github = await api_github(client, "http://test")
+    assert isinstance(run_github, ApiGitHub)
+    handle, sha = await _run_workspace(settings, client, run_id, remote, run_github)
+
+    assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == sha
+    assert app.minted == [([REPO], {"contents": "write", "workflows": "write"})]  # the push's token, from the API
+    history = _history_text((await handle.fetch_history()).to_json_dict())
+    assert BRANCH in history  # the search reads the payloads: the push's input names the branch
+    assert TOKEN not in history
+
+
+async def test_a_runner_pushes_without_a_token_when_the_api_has_no_app(
+    settings: Settings, client: httpx.AsyncClient, run_id: str, remote: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_app(_settings: object = None) -> object:
+        msg = "no GitHub App configured"
+        raise GitHubAppConfigError(msg)
+
+    monkeypatch.setattr(github_app, "shared_app", no_app)
+    run_github = await api_github(client, "http://test")
+    assert run_github is None
+    _handle, sha = await _run_workspace(settings, client, run_id, remote, run_github)
+
+    assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == sha
+
+
+async def _run_workspace(
+    settings: Settings, client: httpx.AsyncClient, run_id: str, remote: Path, run_github: ApiGitHub | None
+) -> tuple[WorkflowHandle[TokenRun, str], str]:
+    """Prepare, push and tear down the run's workspace on the runner's activities; the workflow and the commit pushed."""
     runner = LocalRunner(settings, remote_url=lambda _name: remote.as_uri(), github=run_github).on_pool("docker", "m1")
     activities = by_zone(factory_activities(settings, client, runner, None, run_github=run_github))["workspace"]
     env = await time_skipping_env()
@@ -125,9 +156,24 @@ async def test_a_runner_without_the_app_key_runs_and_no_token_reaches_temporal(
     async with worker:
         handle = await env.client.start_workflow(TokenRun.run, spec, id=f"tokens-{uuid.uuid4()}", task_queue=QUEUE)
         sha = await handle.result()
+    return handle, sha
 
-    assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == sha
-    assert app.minted == [([REPO], {"contents": "write", "workflows": "write"})]  # the push's token, from the API
-    history = _history_text((await handle.fetch_history()).to_json_dict())
-    assert BRANCH in history  # the search reads the payloads: the push's input names the branch
-    assert TOKEN not in history
+
+@pytest.mark.parametrize("status", [403, 409])
+async def test_a_refused_token_is_not_retried(status: int) -> None:
+    def refuse(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json={"detail": "refused"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as http:
+        with pytest.raises(ApplicationError) as raised:
+            await ApiGitHub(http, "http://api.test").token("run-1", [REPO], "write")
+    assert raised.value.non_retryable
+
+
+async def test_another_failure_is_left_to_the_retry_policy() -> None:
+    def unavailable(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(502, json={"detail": "GitHub is down"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(unavailable)) as http:
+        with pytest.raises(httpx.HTTPStatusError):
+            await ApiGitHub(http, "http://api.test").token("run-1", [REPO], "write")

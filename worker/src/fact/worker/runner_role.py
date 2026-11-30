@@ -37,7 +37,7 @@ from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import factory_sha
 from fact.worker.process import HTTP_TIMEOUT_S, stop_task, version_ops
 from fact.worker.registry import ApiRegistry
-from fact.worker.run_github import ApiGitHub
+from fact.worker.run_github import api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
@@ -112,7 +112,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         client = await _connect(settings, http, stack)
         machine_ = machine(settings, client, options, generation)
-        run_github = ApiGitHub(http, settings.api_url)
+        run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
         local = LocalRunner(settings, github=run_github)
         account = Account(settings.claude, usage_reader(settings))
         for slots in machine_.slots.values():
