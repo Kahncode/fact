@@ -28,12 +28,14 @@ def _setup_disk(settings: Settings) -> None:
     (settings.pinned_dir / "factory" / f".trash-{STRAY}").mkdir()  # not a pin
     (settings.pinned_dir / "projects" / "fact" / HOME).mkdir(parents=True)
     (settings.pinned_dir / "current").write_text(f"{NEW}\n", encoding="utf-8")
-    me = psutil.Process()  # the old generation's worker, alive; the new one's record names a dead start time
+    me = psutil.Process()  # the old generation's workers, alive; the new one's records name a dead start time
     run = settings.data_dir / "run"
     for generation, started in ((OLD_GEN, me.create_time()), (NEW_GEN, me.create_time() - 100)):
-        record = {"role": "worker", "build": generation.factory, "pid": me.pid, "started": started}
-        record |= {"port": None, "command": ["python"]}
-        (run / f"worker-{generation.id}.json").write_text(json.dumps(record), encoding="utf-8")
+        for role in ("control", "runner"):
+            name = f"worker-{generation.id}-{role}"
+            record = {"role": name, "build": generation.factory, "pid": me.pid, "started": started}
+            record |= {"port": None, "command": ["python"]}
+            (run / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
 
 
 async def _open_run(client: AsyncClient, workflow_id: str, version: str, status: str) -> None:
@@ -65,6 +67,12 @@ async def test_versions_lists_generations_workers_drainage_open_runs_and_stray_p
     assert (new["id"], new["current"], new["worker_running"], new["open_runs"]) == (NEW_GEN.id, True, False, 0)
     assert new["projects"][0]["state"] == "current"
     assert (old["id"], old["current"], old["worker_running"], old["open_runs"]) == (OLD_GEN.id, False, True, 1)
+    assert old["worker_pid"] == psutil.Process().pid
+    assert old["workers"] == [
+        {"name": f"worker-{OLD_GEN.id}-{role}", "role": role, "running": True, "pid": psutil.Process().pid}
+        for role in ("control", "runner")
+    ]
+    assert [w["running"] for w in new["workers"]] == [False, False]
     assert old["projects"] == [
         {"project": "fact", "home_sha": HOME, "version_id": old_version, "state": "draining", "open_runs": 1}
     ]

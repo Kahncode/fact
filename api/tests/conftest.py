@@ -52,7 +52,9 @@ def _database(migrated_postgres: str | None, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.fixture
-def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+def settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, migrated_postgres: str | None, sqlite_template: Path
+) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
@@ -64,7 +66,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
-    yield Settings()
+    settings = Settings()
+    if migrated_postgres is None:  # SQLite: start from a copy of the template, so the app's upgrade is a no-op
+        settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(sqlite_template, settings.db_path)
+    yield settings
     reset_settings()
 
 

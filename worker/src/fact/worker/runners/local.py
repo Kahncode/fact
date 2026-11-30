@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 
 import httpx
-from fact.core.activity_contract import runner_queue
+from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.github import GitHubApp, GitHubError
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL
@@ -86,8 +86,8 @@ class LocalRunner:
     `.git`, hooks and config. With a `github` App, clones commit as the App's bot user (fact[bot]); otherwise, or if
     that lookup fails, as `commit_author_name`/`commit_author_email` from settings.
 
-    Its handles name `task_queue`, the queue every step on the workspace is sent to: its runner pool's
-    (`runner-<pool>`, the default pool's unless given; `on_pool` makes the same runner for another pool).
+    Its handles name `task_queue`, the queue every step on the workspace is sent to: its machine's on its runner
+    pool (`runner-<pool>-<machine id>`; `on_pool` makes the same runner for a pool and machine).
 
     `factory_root` is the checkout of the factory that is running; `prepare` refuses a workspace inside it or inside
     `pinned_dir`, so an agent never edits the code it runs on.
@@ -110,11 +110,10 @@ class LocalRunner:
         self._github = github
         self._factory_root = factory_root
 
-    def on_pool(self, pool: str) -> LocalRunner:
-        """Return the same runner for runner pool `pool`: its handles name `runner-<pool>`."""
-        return LocalRunner(
-            self._settings, self.remote_url, self._github, self._factory_root, task_queue=runner_queue(pool)
-        )
+    def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
+        """Return the same runner for runner pool `pool`: its handles name `runner-<pool>-<machine>` (or `runner-<pool>`)."""
+        queue = runner_queue(pool) if machine is None else machine_queue(pool, machine)
+        return LocalRunner(self._settings, self.remote_url, self._github, self._factory_root, task_queue=queue)
 
     def _handle(
         self, run_id: str, root: Path, repos: dict[str, str], branches: dict[str, str] | None = None

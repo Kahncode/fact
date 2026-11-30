@@ -222,7 +222,15 @@ class Run:
         self.raise_if_stopped()
         if needs_slot(name):
             await self.slots.acquire()
-        return await call_activity(name, arg, result_type, handle=self.handle, max_duration=max_duration, retry=retry)
+        return await call_activity(
+            name,
+            arg,
+            result_type,
+            handle=self.handle,
+            pool=self.input.runner_pool,
+            max_duration=max_duration,
+            retry=retry,
+        )
 
     async def record(self, name: str, arg: BookkeepingInput) -> None:
         """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""

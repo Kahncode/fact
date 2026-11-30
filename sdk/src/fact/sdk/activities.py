@@ -3,7 +3,8 @@ The one place `fact.sdk` schedules an activity: from its `ActivitySpec` in `fact
 
 Every step helper goes through `call_activity` (through `FactWorkflow._activity`), so no workflow or helper sets a
 queue, timeout, heartbeat, retry or cancellation type by hand. A `workspace` activity goes to the queue its
-`WorkspaceHandle` names; a `control` one to the control queue. The heartbeat timeout is the framework's: the worker
+`WorkspaceHandle` names (the runner machine that prepared it), and `prepare_workspace` before the run has a handle to its
+pool's `runner-<pool>`, where any runner with a free slot takes it; a `control` one to the control queue. The heartbeat timeout is the framework's: the worker
 heartbeats every running activity.
 """
 
@@ -16,9 +17,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
         CONTROL_QUEUE,
         HEARTBEAT_TIMEOUT,
+        PREPARE_WORKSPACE,
         ActivitySpec,
         Cancellation,
         Retry,
+        runner_queue,
         spec_for,
     )
     from fact.core.types import WorkspaceHandle
@@ -37,22 +40,29 @@ def retry_policy(retry: Retry) -> RetryPolicy:
     )
 
 
-def task_queue(name: str, spec: ActivitySpec, handle: WorkspaceHandle | None) -> str:
-    """Return the control queue, or for a `workspace` activity the queue of the runner holding the workspace."""
+def task_queue(name: str, spec: ActivitySpec, handle: WorkspaceHandle | None, pool: str | None = None) -> str:
+    """
+    Return the control queue, or for a `workspace` activity the queue of the runner machine holding the workspace.
+
+    Without a handle, `prepare_workspace` goes to `pool`'s queue: the runner that takes it returns its machine's.
+    """
     if spec.zone == "control":
         return CONTROL_QUEUE
+    if handle is None and name == PREPARE_WORKSPACE and pool is not None:
+        return runner_queue(pool)
     if handle is None:
         msg = f"{name} runs on the workspace: call `prepare` first"
         raise RuntimeError(msg)
     return handle.task_queue
 
 
-async def call_activity[T](  # noqa: PLR0913 - the activity, its argument, and the spec's overrides
+async def call_activity[T](  # noqa: PLR0913 - the options are keyword-only
     name: str,
     arg: object,
     result_type: type[T],
     *,
     handle: WorkspaceHandle | None,
+    pool: str | None = None,
     max_duration: timedelta | None = None,
     retry: Retry | None = None,
 ) -> T:
@@ -71,7 +81,7 @@ async def call_activity[T](  # noqa: PLR0913 - the activity, its argument, and t
         name,
         arg,
         result_type=result_type,
-        task_queue=task_queue(name, spec, handle),
+        task_queue=task_queue(name, spec, handle, pool),
         start_to_close_timeout=spec.attempt_duration or duration,
         schedule_to_close_timeout=duration if retry.maximum_attempts == 0 else None,
         heartbeat_timeout=HEARTBEAT_TIMEOUT,

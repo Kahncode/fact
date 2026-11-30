@@ -2,26 +2,28 @@
 The activity workers of one project version: each activity on the queue of its zone, heartbeating, versioned.
 
 Every registered activity needs an `ActivitySpec` in `fact.core.activity_contract` (`by_zone` raises otherwise). A
-`control` activity runs on the control queue; a `workspace` one on the queue the runner's handles name. Both workers
-join the project's worker deployment version (`deployments.py`), so a run pinned to that version runs its activities
-on workers of the same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor` and
-`ExperimentsInterceptor`.
+`control` activity runs on the control queue (the control worker's); a `workspace` one on the queue of the runner
+machine its run's handle names (`runner-<pool>-<machine id>`), and `prepare_workspace` also on its pool's queue
+(`runner-<pool>`), which the runner polls only while it has a free slot (`slots.py`). Every worker joins the project's
+worker deployment version (`deployments.py`), so a run pinned to that version runs its activities on workers of the
+same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor` and `ExperimentsInterceptor`.
 
-The queues only route work; they cap nothing. How many runs go at once is the runner pool's `max_concurrent_runs`,
-which the scheduler and `POST /runs/start` enforce, and each run's workspace steps run one after another.
+How many runs go at once is the runner pool's `max_concurrent_runs`, which the scheduler and `POST /runs/start`
+enforce; how many workspaces one runner holds, its slots. Each run's workspace steps run one after another.
 """
 
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from fact.core.activity_contract import CONTROL_QUEUE, Zone, spec_for
+from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE, Zone, spec_for
 from fact.worker.deployments import deployment_config
 from fact.worker.experiments import ExperimentsInterceptor
 from fact.worker.heartbeats import HeartbeatInterceptor
 from fact.worker.loader import ProjectWorkflows
+from fact.worker.slots import SlotGate, Slots
 from temporalio import activity
 from temporalio.client import Client
-from temporalio.worker import Worker
+from temporalio.worker import FixedSizeSlotSupplier, Worker, WorkerTuner
 
 type Activity = Callable[..., Any]
 
@@ -39,22 +41,46 @@ def by_zone(activities: Sequence[Activity]) -> dict[Zone, list[Activity]]:
     return zones
 
 
-def activity_workers(
+def pool_tuner(slots: Slots) -> WorkerTuner:
+    """Poll the pool's queue only while the runner has a free slot (`slots.SlotGate`)."""
+    fixed = FixedSizeSlotSupplier(1)  # the worker runs activities only: these are never used
+    return WorkerTuner.create_composite(
+        workflow_supplier=fixed,
+        activity_supplier=SlotGate(slots),
+        local_activity_supplier=fixed,
+        nexus_supplier=fixed,
+    )
+
+
+def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     client: Client,
     project: ProjectWorkflows,
     activities: Sequence[Activity],
     *,
-    workspace_queue: str,
+    control: bool = True,
+    workspace_queue: str | None = None,
+    pool_queue: str | None = None,
+    slots: Slots | None = None,
 ) -> list[Worker]:
-    """Return the control and workspace workers of `project`'s version; `workspace_queue` is the runner's queue."""
+    """
+    Return the activity workers of `project`'s version, each joining its deployment version.
+
+    `control`: the control activities on the control queue (the control worker's). `workspace_queue`: every workspace
+    activity on the runner machine's queue; `pool_queue`: `prepare_workspace` alone on its pool's queue, polled only
+    while `slots` has one free (the runner's).
+    """
     zones = by_zone(activities)
     common: dict[str, Any] = {
         "deployment_config": deployment_config(project),
         "interceptors": [HeartbeatInterceptor(), ExperimentsInterceptor()],
     }
-    queues: dict[Zone, str] = {"control": CONTROL_QUEUE, "workspace": workspace_queue}
-    return [
-        Worker(client, activities=fns, task_queue=queues[zone], **common)
-        for zone, fns in zones.items()
-        if fns  # a worker needs at least one activity
-    ]
+    workers: list[Worker] = []
+    if control and zones["control"]:
+        workers.append(Worker(client, activities=zones["control"], task_queue=CONTROL_QUEUE, **common))
+    if workspace_queue is not None and zones["workspace"]:
+        workers.append(Worker(client, activities=zones["workspace"], task_queue=workspace_queue, **common))
+    prepare = [fn for fn in zones["workspace"] if activity_name(fn) == PREPARE_WORKSPACE]
+    if pool_queue is not None and prepare:
+        tuner = {} if slots is None else {"tuner": pool_tuner(slots)}
+        workers.append(Worker(client, activities=prepare, task_queue=pool_queue, **common, **tuner))
+    return workers

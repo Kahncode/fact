@@ -16,13 +16,10 @@ A generation also serves the versions its worker replaced while running and reco
 (`config_versions.py`): each is loaded at its home SHA, never made current, and served until no run is pinned to it.
 """
 
-import hashlib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-import httpx
 from fact.core import generations
-from fact.core.enums import NotificationKind
 from fact.core.generations import Generation
 from fact.core.logging import get_logger
 from fact.core.settings import ProjectRef, Settings
@@ -73,6 +70,16 @@ def _check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows)
         raise DuplicateVersionError(msg)
 
 
+async def _load(
+    settings: Settings, runner: LocalRunner, factory: str, what: tuple[str, str, str | None]
+) -> ProjectWorkflows:
+    """Load (project, home, SHA or None for its head), its sandbox images built."""
+    project, home, sha = what
+    return await load_project(
+        project, home, runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
+    )
+
+
 async def load_projects(  # noqa: PLR0913 - options are keyword-only
     settings: Settings,
     runner: LocalRunner,
@@ -95,9 +102,7 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     for ref in (r for r in refs if not only_pinned or r.name in pins):
         sha = pins.get(ref.name)
         try:
-            project = await load_project(
-                ref.name, ref.home, runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
-            )
+            project = await _load(settings, runner, factory, (ref.name, ref.home, sha))
         except (WorkflowLoadError, RunnerError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
@@ -113,8 +118,22 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     return loaded
 
 
-async def serve(settings: Settings, runner: LocalRunner, generation_id: str | None, refs: list[ProjectRef]) -> Served:
-    """Load the registered projects to serve: at their heads without a generation, else at its home SHAs."""
+async def serve(
+    settings: Settings,
+    runner: LocalRunner,
+    generation_id: str | None,
+    refs: list[ProjectRef],
+    *,
+    records: bool = True,
+) -> Served:
+    """
+    Load the registered projects to serve: at their heads without a generation, else at its home SHAs.
+
+    Both roles build (or find) the sandbox images of a `docker` version, so the control worker refuses one whose
+    images do not build, or a host without Docker, before it makes anything current. The control worker (`records`)
+    records the home SHAs a generation's first start loads; a runner records nothing: it starts once the control
+    worker is through its start (`wait_started`), so both load the same SHAs and the runner finds the images built.
+    """
     factory = await factory_sha()
     refused: list[Refused] = []
     if generation_id is None:
@@ -131,10 +150,10 @@ async def serve(settings: Settings, runner: LocalRunner, generation_id: str | No
         for ref in refs:
             if ref.name not in generation.projects:
                 log.info("project_not_in_generation", project=ref.name, generation=generation.id)
-    projects = await load_projects(
-        settings, runner, factory, refs, generation.projects, only_pinned=not current, refused=refused
-    )
-    _record(directory, generation, projects, refused if current else None)
+    pins = generation.projects
+    projects = await load_projects(settings, runner, factory, refs, pins, only_pinned=not current, refused=refused)
+    if records:
+        _record(directory, generation, projects, refused if current else None)
     homes = {ref.name: ref.home for ref in refs}
     draining = await _load_draining(settings, runner, factory, generation, projects, homes=homes)
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
@@ -157,9 +176,7 @@ async def _load_draining(  # noqa: PLR0913
             if project not in homes:
                 continue
             try:
-                version = await load_project(
-                    project, homes[project], runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
-                )
+                version = await _load(settings, runner, factory, (project, homes[project], sha))
             except (WorkflowLoadError, RunnerError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
                 continue
@@ -259,28 +276,3 @@ async def make_current(client: Client, served: Served) -> None:
         return
     for project in served.projects:
         await set_current_version(client, project)  # failing here beats runs that never start
-
-
-def _refusal_key(item: Refused) -> str:
-    """Key a refusal by its version, not its message: a failed build's output differs at every attempt."""
-    if item.home_sha is None:  # refused before its SHA was known (the home unreachable): the message is all there is
-        return f"version_refused:{item.project}:{hashlib.sha256(item.error.encode()).hexdigest()[:16]}"
-    return f"version_refused:{item.project}:{item.home_sha}:{item.sandbox or ''}"
-
-
-async def notify_refused(http: httpx.AsyncClient, api_url: str, refused: list[Refused]) -> None:
-    """Best effort: one `error` notification per refused version (and sandbox), so a restart does not repeat it."""
-    for item in refused:
-        key = _refusal_key(item)
-        body = {
-            "kind": NotificationKind.ERROR.value,
-            "project": item.project,
-            "title": f"Project {item.project}: the worker refused its version"[:300],
-            "body": item.error,
-            "dedupe_key": key,
-        }
-        try:
-            response = await http.post(f"{api_url.rstrip('/')}/api/v1/notifications", json=body)
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            log.warning("refusal_not_notified", project=item.project, error=str(exc))

@@ -195,6 +195,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         review_spec_ambiguous=found.config.classify.review_spec_ambiguous,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
+        runner_pool=found.config.runner_pool,
         webhooks=webhooks,
     )
 
