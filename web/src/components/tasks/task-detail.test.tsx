@@ -7,7 +7,7 @@ import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Held for a person in a paused project, and waiting on #2: the scheduler reports the project's hold first.
+// Held for a human in a paused project, and waiting on #2: the scheduler reports the project's hold first.
 const HELD: Schemas["TaskDetail"] = {
   key: "gh:acme/app#1",
   id: "1",
@@ -37,12 +37,17 @@ const HELD: Schemas["TaskDetail"] = {
   runs: [],
 };
 
-test("a task held for a person is Done from its Needs you card, not with Run now", async () => {
+test("a task held for a human is Done from its Needs you card, not with Run now", async () => {
   let released: string | undefined;
+  let answer: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
-    http.post("/api/v1/projects/{project}/tasks/{key}/release", ({ params, response }) => {
+    http.post("/api/v1/projects/{project}/tasks/{key}/release", async ({ params, response }) => {
       released = params.key;
+      await answered;
       return response(200).json({ ...HELD, state: "ready", labels: ["fact:ready"] });
     }),
   );
@@ -50,12 +55,22 @@ test("a task held for a person is Done from its Needs you card, not with Run now
 
   const card = await screen.findByRole("region", { name: "Needs you" });
   expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
-  fireEvent.click(within(card).getByRole("button", { name: "Done" }));
+  // the hint is Run now's tooltip only, never a line under it
+  expect(screen.queryByText(/requires your input/)).not.toBeInTheDocument();
+  const done = within(card).getByRole("button", { name: "Done" });
+  fireEvent.click(done);
+  // the click answers at once: Done is busy until the release settles
   await waitFor(() => {
     expect(released).toBe("gh:acme/app#1");
   });
+  expect(done).toHaveAttribute("aria-busy", "true");
+  expect(done).toBeDisabled();
+  answer();
+  await waitFor(() => {
+    expect(done).not.toHaveAttribute("aria-busy");
+  });
   expect(within(screen.getByLabelText("About the task")).getByText(/^Held/)).toHaveTextContent(
-    "Held: Needs a person · Project paused",
+    "Held: Needs Human · Project paused",
   );
 });
 

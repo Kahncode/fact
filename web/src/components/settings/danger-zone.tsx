@@ -42,7 +42,7 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
         </div>
         <Button
           variant="outline"
-          disabled={toggle.isPending}
+          pending={toggle.isPending}
           onClick={() => {
             toggle.mutate(!paused);
           }}

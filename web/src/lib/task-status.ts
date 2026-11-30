@@ -74,14 +74,14 @@ export function runStatus(run: TaskRun): TaskStatus {
 /** Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. */
 function needsYouDetail(task: Task): StatusDetail {
   const run = task.last_run;
-  if (!run) return { kind: "text", text: "a task for a person" };
+  if (!run) return { kind: "text", text: "a task for a human" };
   if (run.outcome === "failed" && task.failed_runs > 1) {
     return { kind: "text", text: `failed ${String(task.failed_runs)} times in a row` };
   }
   const prClosed = run.prs?.some((pr) => pr.state === "closed");
   const ended: Record<string, string> = {
     stopped: "run stopped",
-    needs_human: "run needs a person",
+    needs_human: "run needs a human",
     failed: "run failed",
     nothing_to_do: "nothing to do",
     succeeded: prClosed ? "PR closed" : "PR not merged",

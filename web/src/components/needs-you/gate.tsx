@@ -14,7 +14,8 @@ export interface GateControls {
   note: string;
   onNote: (note: string) => void;
   onDecide: (decision: Decision) => void;
-  answering: boolean;
+  /** The decision being sent, until it settles; none while nothing is. */
+  answering: Decision | undefined;
   error?: string | undefined;
   /** Show the inbox's keys on the buttons. */
   shortcuts?: boolean;
@@ -53,14 +54,21 @@ export function GateCard({ question, controls }: { question: string; controls: G
   );
   return (
     <NeedsYouCard reason="the agent asks a question." body={body} error={error}>
-      <Button type="submit" form={form} size="sm" disabled={answering}>
+      <Button
+        type="submit"
+        form={form}
+        size="sm"
+        disabled={answering !== undefined}
+        pending={answering === "approve"}
+      >
         Approve {shortcuts && <kbd className="text-xs opacity-70">a</kbd>}
       </Button>
       <Button
         type="button"
         size="sm"
         variant="outline"
-        disabled={answering}
+        disabled={answering !== undefined}
+        pending={answering === "reject"}
         onClick={() => {
           onDecide("reject");
         }}
@@ -89,7 +97,7 @@ export function OwnGate({
     onDecide: (decision) => {
       answer.mutate({ gateId, decision, note: note.trim() });
     },
-    answering: answer.isPending || answer.isSuccess,
+    answering: answer.isPending || answer.isSuccess ? answer.variables.decision : undefined,
     error: answer.error?.message,
   };
   return <GateCard question={question} controls={controls} />;

@@ -129,7 +129,12 @@ function Register({
         />
         Start paused: the scheduler starts none of its tasks until you resume it in Settings
       </label>
-      <Button type="submit" className="self-start" disabled={register.isPending || !name.trim()}>
+      <Button
+        type="submit"
+        className="self-start"
+        disabled={!name.trim()}
+        pending={register.isPending}
+      >
         Register project
       </Button>
       {register.isError && (

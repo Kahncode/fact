@@ -28,7 +28,7 @@ FACT_LABELS: tuple[Label, ...] = (
     Label("fact:running", "1D76DB", "A fact run is in progress"),
     Label("fact:needs-human", "D93F0B", "A fact run is waiting on you"),
     Label(AUTO_MERGE_LABEL, "0E8A16", "fact classified this PR safe to merge without a review"),
-    Label(NEEDS_REVIEW_LABEL, "D93F0B", "fact classified this PR as needing a person's review"),
+    Label(NEEDS_REVIEW_LABEL, "D93F0B", "fact classified this PR as needing a human's review"),
     Label("type:incident", "B60205", "Incident: something is broken in production"),
     Label("type:bug", "D73A4A", "Something is not working"),
     Label("type:feature", "A2EEEF", "New behaviour"),

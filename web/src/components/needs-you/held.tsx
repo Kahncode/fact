@@ -4,7 +4,7 @@ import { useReleaseTask } from "@/api/task-queries";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { Button } from "@/components/ui/button";
 
-// A held task's card (it carries `fact:needs-human`): a task only a person can do is Done once they did it; a task its
+// A held task's card (it carries `fact:needs-human`): a task only a human can do is Done once they did it; a task its
 // runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`).
 
 export function HeldCard({
@@ -16,7 +16,7 @@ export function HeldCard({
 }: {
   project: string;
   taskKey: string;
-  /** The run that held it; none when a person or the planner did. */
+  /** The run that held it; none when a human or the planner did. */
   runId: string | null | undefined;
   reason: string | undefined;
   /** Open the last run, unless this is its page. */
@@ -29,7 +29,7 @@ export function HeldCard({
   if (!runId) {
     return (
       <NeedsYouCard reason="do what the task says below." error={release.error?.message}>
-        <Button size="sm" disabled={release.isPending} onClick={onRelease}>
+        <Button size="sm" pending={release.isPending} onClick={onRelease}>
           Done
         </Button>
       </NeedsYouCard>
@@ -37,7 +37,7 @@ export function HeldCard({
   }
   return (
     <NeedsYouCard
-      reason={`${reason ?? "its last run needs a person"}.`}
+      reason={`${reason ?? "its last run needs a human"}.`}
       error={release.error?.message}
     >
       {showRun && (
@@ -50,7 +50,7 @@ export function HeldCard({
       <Button
         size="sm"
         variant={showRun ? "outline" : "default"}
-        disabled={release.isPending}
+        pending={release.isPending}
         onClick={onRelease}
       >
         Reschedule

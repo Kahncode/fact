@@ -207,7 +207,7 @@ export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">):
 export function runNowBlocker(task: RunNowFields): string | undefined {
   if (canRunNow(task)) return undefined;
   if (task.state === "closed") return "The task is closed";
-  if (task.state === "needs_human") return "Needs you first: Done or Reschedule above";
+  if (task.state === "needs_human") return "This task requires your input before it can be run";
   if (task.blocked_by.length > 0) return `Waits on ${task.blocked_by.join(", ")}`;
   return "Mark the task ready first";
 }

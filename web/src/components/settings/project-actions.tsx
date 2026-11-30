@@ -44,7 +44,7 @@ export function CheckAccess({ project }: { project: string }) {
       <Button
         variant="outline"
         className="self-start"
-        disabled={check.isPending}
+        pending={check.isPending}
         onClick={() => {
           check.mutate();
         }}
@@ -74,7 +74,7 @@ export function SyncLabels({ project }: { project: string }) {
       <Button
         variant="outline"
         className="self-start"
-        disabled={sync.isPending}
+        pending={sync.isPending}
         onClick={() => {
           sync.mutate();
         }}

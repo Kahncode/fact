@@ -26,7 +26,7 @@ WRITTEN_OUT = [
     ("resolve_conflicts", "Resolve conflicts", AGENT, "sync_base"),
     ("wait_for_review", "Wait for review", GATE, None),
     ("review_reply", "Reply to review", AGENT, "implement"),
-    ("needs_human", "Ask a person", GATE, None),
+    ("needs_human", "Ask Human", GATE, None),
     ("answer", "Read the answer", AGENT, None),
 ]
 

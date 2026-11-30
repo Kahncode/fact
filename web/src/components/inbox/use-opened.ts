@@ -72,7 +72,7 @@ export function useOpened(
     open,
     decide,
     decidable,
-    answering: answer.isPending,
+    answering: answer.isPending ? answer.variables.decision : undefined,
     error,
   };
 }
