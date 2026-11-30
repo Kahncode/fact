@@ -1160,6 +1160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{key}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Internal Labels
+         * @description Add and remove labels on an internal task's row (its source is the factory); 404 when it has no row.
+         */
+        post: operations["set_internal_labels_api_v1_tasks__key__labels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/upgrade/runs": {
         parameters: {
             query?: never;
@@ -1721,6 +1741,13 @@ export interface components {
             labels: components["schemas"]["LabelOut"][];
             /** Repo */
             repo: string;
+        };
+        /** LabelsChange */
+        LabelsChange: {
+            /** Add */
+            add?: string[];
+            /** Remove */
+            remove?: string[];
         };
         /**
          * LineRange
@@ -5597,6 +5624,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hydrated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_internal_labels_api_v1_tasks__key__labels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredTaskOut"];
                 };
             };
             /** @description Validation Error */

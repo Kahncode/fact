@@ -136,7 +136,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         close_reason=row.close_reason if row.state == "closed" else None,
         labels=labels,
         type=row.work_type or task_type(labels),
-        complexity=complexity(labels),
+        complexity=row.complexity or complexity(labels),
         priority=row.priority,
         effective_priority=row.effective_priority,
         depends_on=list(row.depends_on or []),

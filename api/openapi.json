@@ -923,6 +923,26 @@
         "title": "LabelSync",
         "type": "object"
       },
+      "LabelsChange": {
+        "properties": {
+          "add": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Add",
+            "type": "array"
+          },
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Remove",
+            "type": "array"
+          }
+        },
+        "title": "LabelsChange",
+        "type": "object"
+      },
       "LineRange": {
         "description": "Lines of a file, from 1, both included.",
         "properties": {
@@ -9672,6 +9692,56 @@
           }
         },
         "summary": "Hydrate Task"
+      }
+    },
+    "/api/v1/tasks/{key}/labels": {
+      "post": {
+        "description": "Add and remove labels on an internal task's row (its source is the factory); 404 when it has no row.",
+        "operationId": "set_internal_labels_api_v1_tasks__key__labels_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MirroredTaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Internal Labels"
       }
     },
     "/api/v1/upgrade/runs": {

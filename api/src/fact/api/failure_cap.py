@@ -15,7 +15,8 @@ import httpx
 from fact.api.mirror import store as mirror_store
 from fact.api.projects import registered_ref
 from fact.api.run_counts import run_histories
-from fact.api.task_ref import TaskReadError, project_tasks
+from fact.api.task_ref import TaskReadError
+from fact.api.task_sources import key_source
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind
 from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
@@ -24,7 +25,7 @@ from fact.core.models import Notification, Run
 from fact.core.project_config import ConfigError
 from fact.core.scheduler import Hold, ReadyTask, run_history_hold
 from fact.core.settings import ProjectRef, Settings
-from fact.core.tasks import is_issue
+from fact.core.tasks import is_labelled
 from fact.core.tasks.events import hold
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -52,7 +53,7 @@ async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[Re
 
     A labelled issue shows NEEDS_HUMAN instead, so FAILURE_CAP on an issue means the label is not there.
     """
-    capped = [t for t in tasks if t.task_hold == Hold.FAILURE_CAP and is_issue(t.task_key)]
+    capped = [t for t in tasks if t.task_hold == Hold.FAILURE_CAP and is_labelled(t.task_key)]
     done = await held_runs(session, (t.last_run_id for t in capped))
     return [_release(t) if t in capped and t.last_run_id in done else t for t in tasks]
 
@@ -66,10 +67,10 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
     settings: Settings, session: AsyncSession, ref: ProjectRef, task_key: str, last: str, failed: int
 ) -> None:
     reason = failure_cap_reason(failed)
-    async with project_tasks(settings, ref) as tasks:
-        if tasks is None:
+    async with key_source(settings, session, ref, task_key) as source:
+        if source is None:
             return
-        await hold(tasks.source, task_key, held_text(task_key, reason))
+        await hold(source, task_key, held_text(task_key, reason))
     row = await mirror_store.find(session, task_key)
     if row is not None and NEEDS_HUMAN.lower() not in (n.lower() for n in row.labels):
         row.labels = [*row.labels, NEEDS_HUMAN]  # written through: the mirror holds it at once
@@ -90,9 +91,9 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
 
 
 async def hold_failure_capped(settings: Settings, session: AsyncSession, project: str, task_key: str) -> bool:
-    """Hold the issue if its last runs reached the failure cap and this streak is not held yet; best effort."""
+    """Hold the issue (or internal task) if its last runs reached the failure cap and this streak is not held yet; best effort."""
     ref = await registered_ref(session, project)
-    if ref is None or not is_issue(task_key):
+    if ref is None or not is_labelled(task_key):
         return False
     history = (await run_histories(session, project, task_key)).get((project, task_key), [])
     _, failed, capped = run_history_hold(history, settings.concurrency.max_failed_runs, labelled=True)

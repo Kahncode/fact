@@ -7,7 +7,9 @@ ones too, each with its place in the queue (the scheduler's preview). A task's p
 list catches up; it adds the task's place in the queue and what it needs from a person (`fact.api.task_needs`). A task
 is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
-into the mirror (best effort), as every write-back does. Keys go in the path with their `#` sent as `%23`.
+into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
+read and released on its mirror row, its source (`fact.api.mirror.internal`), and is never marked ready: its schedule
+makes it due. Keys go in the path with their `#` sent as `%23`.
 """
 
 from collections.abc import AsyncIterator
@@ -17,12 +19,14 @@ from typing import Annotated
 
 from fact.api.auth import USER
 from fact.api.deps import get_session
+from fact.api.mirror.internal import read_internal, release_internal
 from fact.api.projects import registered_ref
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_rows import prs_of
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.scheduler import start_project_pool
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
@@ -35,7 +39,7 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
-from fact.core.tasks import TaskSource, TaskState, TaskView, is_issue, parse_key
+from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
@@ -127,6 +131,8 @@ async def _read(source: TaskSource, project: str, key: str, running: set[str]) -
 async def _view(request: Request, session: AsyncSession, project: str, key: str) -> TaskView:
     _check_key(key)
     running = await _running(session, project)
+    if is_internal(key):
+        return await read_internal(session, project, key, running)
     async with _source(request.app.state.settings, session, project) as source:
         return await _read(source, project, key, running)
 
@@ -246,6 +252,10 @@ async def release_task(
     """
     _check_key(key)
     running = await _running(session, project)
+    if is_internal(key):  # its row is its truth: written there, no hydrate
+        await release_internal(session, project, key)
+        background.add_task(start_project_pool, request.app.state, project)
+        return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running, "start it with Run now")
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
@@ -256,6 +266,9 @@ async def release_task(
 
 async def _open_issue(source: TaskSource, project: str, key: str, running: set[str], file_task: str) -> TaskView:
     """Read the task a label write goes to: an open issue (a file task is 422, with what to do instead; closed, 409)."""
+    if is_internal(key):
+        detail = f"{key} is an internal task: its schedule makes it ready, and only fact writes its labels"
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     view = await _read(source, project, key, running)
     if not is_issue(view.task.key):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{view.task.key} is a file task: {file_task}")

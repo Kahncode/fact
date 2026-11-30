@@ -1,0 +1,118 @@
+"""
+The internal task source: tasks whose source is the factory itself, keyed `fact:<project>/<name>` (`12-integrations.md`).
+
+A scheduled task (`.fact/schedules/<name>.yaml`) is one. Its row in the task mirror is its truth, not a cache, so the
+only write-back that does anything is its labels (`fact:needs-human`, the hold), which `InternalTasks` writes on the
+row: in the API on the database, in the worker through the API. There is no tracker to comment on, no status, no
+context section and no PR links; an internal task is never closed, so `close` does nothing too (a `merged` end leaves
+it open and free) and it is closed only once its row is gone. `fact:running` is retired and never written here.
+"""
+
+from collections.abc import Collection
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from fact.core.holds import NEEDS_HUMAN
+from fact.core.logging import get_logger
+from fact.core.tasks.base import TaskStatus
+from fact.core.tasks.views import TaskView, is_running, open_state
+from fact.core.types import PRRef, Task
+
+log = get_logger(__name__)
+
+RUNNING = "fact:running"  # `fact.core.tasks.events.RUNNING`, which imports this package
+
+
+@dataclass(frozen=True)
+class InternalTask:
+    """An internal task as its row has it: the task, its labels and whether it may run (a scheduled task: due)."""
+
+    task: Task
+    labels: tuple[str, ...] = ()
+    ready: bool = False
+
+
+class InternalTasks(Protocol):
+    """Where internal tasks live: the task mirror's rows."""
+
+    async def read(self, key: str) -> InternalTask | None:
+        """Return the task, or None when it has no row."""
+        ...
+
+    async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
+        """Add and remove labels on the task's row (case-insensitively); a task without a row changes nothing."""
+        ...
+
+
+class InternalTaskSource:
+    """`TaskSource` over `InternalTasks`: reads the row and writes its labels; every other write-back does nothing."""
+
+    def __init__(self, tasks: InternalTasks) -> None:
+        self._tasks = tasks
+
+    async def not_ready_ancestor(self, key: str) -> str | None:
+        """None: internal tasks have no parents."""
+        del key
+        return None
+
+    async def get(self, key: str) -> Task | None:
+        found = await self._tasks.read(key)
+        return found.task if found else None
+
+    async def deps_done(self, task: Task) -> bool:
+        """Return True: an internal task has no dependencies."""
+        del task
+        return True
+
+    async def list_open(self, running: Collection[str] = ()) -> list[TaskView]:
+        """Return nothing: internal tasks are listed from the task mirror, never through their source."""
+        del running
+        return []
+
+    async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
+        found = await self._tasks.read(key)
+        if found is None:
+            return None
+        needs_human = any(n.lower() == NEEDS_HUMAN for n in found.labels)
+        state = open_state(
+            closed=False,
+            needs_human=needs_human,
+            running=is_running(key, running),
+            ready=found.ready,
+            blocked_by=(),
+        )
+        return TaskView(task=found.task, state=state, labels=found.labels)
+
+    async def is_closed(self, key: str) -> bool:
+        """Tell whether the row is gone (its file deleted or disabled): an internal task is never closed otherwise."""
+        return await self._tasks.read(key) is None
+
+    async def comment(self, key: str, text: str) -> None:
+        del text
+        log.info("task_write_back_skipped", source="internal", action="comment", task_key=key)
+
+    async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
+        kept = [n for n in add if n.lower() != RUNNING]
+        dropped = [n for n in remove if n.lower() != RUNNING]
+        if kept or dropped:
+            await self._tasks.set_labels(key, kept, dropped)
+
+    async def write_context(self, key: str, section: str) -> None:
+        del section
+        log.info("task_write_back_skipped", source="internal", action="write_context", task_key=key)
+
+    async def advance_status(self, key: str, status: TaskStatus) -> None:
+        log.info("task_write_back_skipped", source="internal", action="advance_status", task_key=key, status=status)
+
+    async def link_prs(self, key: str, prs: list[PRRef]) -> None:
+        log.info("task_write_back_skipped", source="internal", action="link_prs", task_key=key, prs=len(prs))
+
+    async def close(self, key: str) -> None:
+        """Do nothing: a scheduled task is never closed, so a `merged` end leaves it open and free for its next fire."""
+        log.info("task_write_back_skipped", source="internal", action="close", task_key=key)
+
+    def mark_done(self, worktree: Path, key: str) -> str | None:
+        """None: nothing in the change records an internal task's completion."""
+        del worktree, key
+        return None

@@ -13,7 +13,8 @@ from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
 from fact.api.slots import clear
-from fact.api.task_ref import TaskReadError, project_tasks
+from fact.api.task_ref import TaskReadError
+from fact.api.task_sources import key_source
 from fact.core.activity_contract import ReportStatusInput
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, RunOutcome, RunStatus
 from fact.core.holds import HELD_ENDS, held_text, held_title
@@ -84,10 +85,11 @@ async def hold_stopped(settings: Settings, session: AsyncSession, run: Run, note
         detail=detail,
     )
     try:
-        async with project_tasks(settings, ref) as tasks:
-            if tasks is None:
+        async with key_source(settings, session, ref, run.task_key) as source:
+            if source is None:
                 return f"project {ref.name} has file tasks and no local checkout: its task source cannot be reached"
-            await report(tasks.source, spec)
+            await report(source, spec)
+        await session.commit()  # an internal task's label is written on its mirror row
     except (ConfigError, TaskReadError) as exc:
         log.warning("run_force_stop_hold_failed", run_id=run.id, error=str(exc))
         return str(exc)

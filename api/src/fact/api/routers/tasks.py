@@ -5,6 +5,9 @@ The worker calls it after each write-back (`report_status`), so what fact wrote 
 returns; the worker never touches the database. `key` is a `gh:` key, its `#` sent as `%23`. A hydrate that changed what
 the scheduler reads of a task (its state, labels, what it waits on, its priority) fills its project's pool after the
 response (`start_project_pool`): a merged run frees its dependents at once.
+
+`POST /tasks/{key}/labels` writes an internal task's labels (`fact:<project>/<name>`) on its row, its truth: the
+worker's `report_status` reports an internal task's events through it.
 """
 
 from datetime import datetime
@@ -13,6 +16,8 @@ from typing import Annotated
 import httpx
 from fact.api.auth import SERVICE
 from fact.api.deps import get_session
+from fact.api.mirror import store as mirror_store
+from fact.api.mirror.internal import internal_source
 from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
@@ -20,9 +25,9 @@ from fact.api.scheduler import start_project_pool
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.models import MirroredTask
-from fact.core.tasks import is_issue, parse_key
+from fact.core.tasks import is_internal, is_issue, parse_key
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[SERVICE])
@@ -92,3 +97,25 @@ async def refresh_mirror(
     if refreshed.changed is not None:
         background.add_task(start_project_pool, request.app.state, refreshed.changed)
     return _out(refreshed.row)
+
+
+class LabelsChange(BaseModel):
+    add: list[str] = Field(default_factory=list)
+    remove: list[str] = Field(default_factory=list)
+
+
+@router.post("/tasks/{key:path}/labels")
+async def set_internal_labels(key: str, body: LabelsChange, session: Session) -> MirroredTaskOut:
+    """Add and remove labels on an internal task's row (its source is the factory); 404 when it has no row."""
+    try:
+        parse_key(key)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if not is_internal(key):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{key} is not an internal task: write its tracker")
+    row = await mirror_store.find(session, key)
+    if row is None or row.minimal:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Task {key} is not in the mirror")
+    await internal_source(session).set_labels(row.key, body.add, body.remove)
+    await session.commit()
+    return MirroredTaskOut.model_validate(row)

@@ -5,6 +5,10 @@ The source is the one the project's `.fact/project.yaml` names, read from the pr
 project registry, `fact.worker.registry`), else from the checkout of the version this worker serves (`checkouts`).
 Reporting is bookkeeping: a project with neither, or whose source cannot be written yet, is skipped with a log line.
 
+An internal task (`fact:<project>/<name>`, a scheduled task) has no tracker: its source is its row in the task mirror,
+so its labels are written through the API (`POST /api/v1/tasks/{key}/labels`, `ApiInternalTasks`) and its other
+write-backs do nothing (`fact.core.tasks.internal`).
+
 Write-through: once GitHub took an issue's write-backs, the activity asks the API to hydrate the task
 (`POST /api/v1/tasks/{key}/hydrate`), so the task mirror has what fact wrote when the activity returns; the worker
 never touches the database. A failed hydrate only logs: the task sync catches up.
@@ -21,7 +25,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
-from fact.core.tasks import TaskSource, is_issue, source_for
+from fact.core.tasks import InternalTask, InternalTaskSource, TaskSource, is_internal, is_issue, source_for
 from fact.core.tasks.events import report
 from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
 from temporalio import activity
@@ -37,6 +41,30 @@ def _permanent(exc: GitHubError) -> bool:
 
 
 API_PREFIX = "/api/v1"
+
+
+def _task_url(settings: Settings, key: str, action: str) -> str:
+    return f"{settings.api_url.rstrip('/')}{API_PREFIX}/tasks/{quote(key, safe=':/')}/{action}"
+
+
+class ApiInternalTasks:
+    """`InternalTasks` through the API: the worker writes an internal task's labels, and never reads it."""
+
+    def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
+        self._http = http
+        self._settings = settings
+
+    async def read(self, key: str) -> InternalTask | None:
+        msg = f"the worker only reports {key}'s events: read it from the API"
+        raise NotImplementedError(msg)
+
+    async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
+        url = _task_url(self._settings, key, "labels")
+        response = await self._http.post(url, json={"add": add, "remove": remove})
+        if response.status_code == 404:  # noqa: PLR2004 - its file went meanwhile: nothing to hold
+            log.info("internal_task_gone", task_key=key)
+            return
+        response.raise_for_status()
 
 
 class TaskStatusActivities:
@@ -59,8 +87,7 @@ class TaskStatusActivities:
         """Ask the API to re-read the task into the mirror; best effort."""
         if self._http is None or not is_issue(key):
             return
-        settings = self._settings or get_settings()
-        url = f"{settings.api_url.rstrip('/')}{API_PREFIX}/tasks/{quote(key, safe=':/')}/hydrate"
+        url = _task_url(self._settings or get_settings(), key, "hydrate")
         try:
             response = await self._http.post(url)
         except httpx.HTTPError as exc:
@@ -69,8 +96,10 @@ class TaskStatusActivities:
         if response.is_error:
             log.warning("task_hydrate_failed", task_key=key, status=response.status_code, error=response.text[:300])
 
-    async def _source(self, project: str) -> TaskSource | None:
+    async def _source(self, project: str, key: str) -> TaskSource | None:
         settings = self._settings or get_settings()
+        if is_internal(key):  # its row is its source: written through the API
+            return InternalTaskSource(ApiInternalTasks(self._http, settings)) if self._http is not None else None
         ref = await self._registry.get(project)
         local = project_path(ref) if ref else None
         path = local or self._checkouts.get(project)
@@ -91,7 +120,7 @@ class TaskStatusActivities:
     @activity.defn(name=REPORT_STATUS)
     async def report_status(self, spec: ReportStatusInput) -> None:
         with bind_run(spec.run_id):
-            source = await self._source(spec.project)
+            source = await self._source(spec.project, spec.task_key)
             if source is None:
                 log.info("report_status_skipped", project=spec.project, task_key=spec.task_key, task_event=spec.event)
                 return

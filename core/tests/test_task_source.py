@@ -58,6 +58,7 @@ def _config(kind: str = "files") -> ProjectConfig:
         ("task:M1-02", TaskKey(kind="task", id="M1-02")),
         ("gh:acme/app#12", TaskKey(kind="gh", id="12", repo="acme/app")),
         ("gh:Kahn-code/my.repo_x#7", TaskKey(kind="gh", id="7", repo="Kahn-code/my.repo_x")),
+        ("fact:acme/nightly-deps", TaskKey(kind="fact", id="nightly-deps", project="acme")),
     ],
 )
 def test_parse_key(key: str, parsed: TaskKey) -> None:
@@ -84,6 +85,10 @@ def test_github_key_number() -> None:
         "gh:acme/..#1",
         "gh:acme/.#1",
         "lin:APP-1",
+        "fact:acme",
+        "fact:acme/",
+        "fact:acme/../x",
+        "fact:acme/a/b",
     ],
 )
 def test_parse_key_rejects(key: str) -> None:
@@ -94,6 +99,13 @@ def test_parse_key_rejects(key: str) -> None:
 def test_branch_name() -> None:
     assert branch_name("task:M1-02") == "fact/task-m1-02"
     assert branch_name("gh:acme/app#12") == "fact/gh-12"
+
+
+def test_an_internal_task_gets_a_fresh_branch_per_run() -> None:
+    assert branch_name("fact:acme/Nightly", 3) == "fact/fact-acme-nightly-3"
+    assert branch_name("fact:acme/Nightly", 2) != branch_name("fact:acme/Nightly", 3)
+    with pytest.raises(ValueError, match="run number"):
+        branch_name("fact:acme/Nightly")
 
 
 def test_dependency_key() -> None:

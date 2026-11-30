@@ -1,7 +1,6 @@
 """Start a run: find the task's project, read the task from its default branch, and build the workflow input."""
 
 import asyncio
-import re
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -13,14 +12,13 @@ from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError, ProjectConfig
 from fact.core.settings import ProjectRef, Settings
-from fact.core.tasks import branch_name
+from fact.core.tasks import branch_name, is_internal, safe_key
 from fact.core.types import RepoCheckout, RunInput
 from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
-_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 class StartError(Exception):
@@ -40,13 +38,13 @@ class FoundTask:
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)  # the project's workflow files, by name
 
 
-def safe_key(task_key: str) -> str:
-    """`task:M1-02` becomes `task-M1-02`: only characters safe in a workflow id and a URL."""
-    return _UNSAFE.sub("-", task_key).strip("-")
-
-
 def workflow_id(task_key: str, n: int) -> str:
     return f"run-{safe_key(task_key)}-{n}"
+
+
+def run_number(wf_id: str) -> int:
+    """Return the `n` of `run-<key>-<n>`."""
+    return int(wf_id.rsplit("-", 1)[1])
 
 
 async def next_run_number(session: AsyncSession, task_key: str) -> int:
@@ -61,6 +59,8 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     """
     Key of the newest handoff note left by the task's last runs, if they were stopped; else None.
 
+    An internal task (a scheduled task) gets none: each of its runs is new work, on a fresh branch.
+
     Runs that never started (a failed start) are skipped; the first other run back that was not stopped ends the
     search, so a merged or failed run in between means the note is stale. A stopped run with no note (its plan was
     rejected, or writing the note failed) is passed over for the older stopped run's note.
@@ -71,6 +71,8 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
         .where(Run.started_at.is_not(None))
         .order_by(Run.created_at.desc(), Run.id.desc())
     )
+    if is_internal(task_key):
+        return None
     for run_id, outcome in (await session.execute(query)).all():
         if outcome != RunOutcome.STOPPED:
             return None
@@ -170,10 +172,13 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     started_by: StartedBy = StartedBy.PERSON,
     *,
     webhooks: bool = False,
+    number: int | None = None,
 ) -> RunInput:
+    """Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which an internal task's branch needs."""
     task = found.check.task
+    branch = branch_name(task.key, number)
     repos = [
-        RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch_name(task.key), role=r.role)
+        RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)
         for r in sorted(found.config.repositories, key=lambda r: r.merge_order)
     ]
     home = next((r.full_name for r in repos if r.full_name.lower() == found.ref.home.lower()), None)
