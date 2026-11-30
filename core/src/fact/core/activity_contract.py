@@ -82,6 +82,8 @@ __all__ = [
     "CONTROL_QUEUE",
     "DESCRIBE_CHANGE_SET",
     "FACT_DIR_CHANGED",
+    "FALLBACK_POLL",
+    "FALLBACK_POLL_RETRY",
     "HEARTBEAT_INTERVAL",
     "HEARTBEAT_TIMEOUT",
     "INFRA_RETRY",
@@ -252,6 +254,10 @@ REVIEW_POLL = timedelta(seconds=60)  # between two rounds of `wait_for_review`
 # timer waits for the next poll on the server, holding no worker slot and adding nothing to the run's history
 POLL_RETRY = Retry(maximum_attempts=0, initial_interval=REVIEW_POLL, maximum_interval=REVIEW_POLL)
 NOTHING_YET = "NothingYet"  # the error type of a poll that found nothing yet
+# With webhooks on, a `github_event` signal wakes the waits, and their polls are only a fallback for a lost delivery
+# (`19-cloud.md`, Webhooks): reviews and answers every 10 minutes, CI every 60 s (`fact.sdk.pull_requests`)
+FALLBACK_POLL = timedelta(minutes=10)
+FALLBACK_POLL_RETRY = Retry(maximum_attempts=0, initial_interval=FALLBACK_POLL, maximum_interval=FALLBACK_POLL)
 
 
 @dataclass(frozen=True)

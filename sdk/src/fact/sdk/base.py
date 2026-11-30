@@ -18,7 +18,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.experiments import RunExperiments
-    from fact.core.gates import ANSWER_GATE, STATUS, STEER, GateAnswer, WorkflowStatus
+    from fact.core.gates import ANSWER_GATE, GITHUB_EVENT, STATUS, STEER, GateAnswer, GitHubEvent, WorkflowStatus
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
@@ -94,6 +94,11 @@ class FactWorkflow:
     def steer(self, text: str) -> None:
         """Queue instructions for the next agent session; a running session is never interrupted."""
         self.fact_run.human.steer(text)
+
+    @workflow.signal(name=GITHUB_EVENT)
+    def github_event(self, event: GitHubEvent) -> None:
+        """Wake a wait on the event's PR or issue (a webhook delivery): it reads GitHub now (`fact.sdk.wakes`)."""
+        self.fact_run.wakes.note(event)
 
     async def rework(self, context: str) -> Review | None:
         """

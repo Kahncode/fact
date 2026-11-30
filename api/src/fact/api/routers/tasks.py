@@ -13,8 +13,7 @@ from typing import Annotated
 import httpx
 from fact.api.auth import SERVICE
 from fact.api.deps import get_session
-from fact.api.mirror import store as mirror_store
-from fact.api.mirror.hydrate import hydrate
+from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
 from fact.api.scheduler import start_project_pool
@@ -24,13 +23,11 @@ from fact.core.models import MirroredTask
 from fact.core.tasks import is_issue, parse_key
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[SERVICE])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-HYDRATE_ATTEMPTS = 2  # a second read when the sync inserted the same new row at the same moment
 
 
 class MirroredTaskOut(BaseModel):
@@ -65,13 +62,6 @@ def _out(row: MirroredTask | None) -> MirroredTaskOut | None:
     return MirroredTaskOut.model_validate(row) if row is not None else None
 
 
-def _seen(row: MirroredTask | None) -> tuple[object, ...] | None:
-    """Return what `start_next` reads of a row: a change to it may start work."""
-    if row is None:
-        return None
-    return row.project, row.state, sorted(row.labels or []), list(row.waiting_on or []), row.effective_priority
-
-
 @router.post("/tasks/{key:path}/hydrate")
 async def hydrate_task(key: str, request: Request, session: Session, background: BackgroundTasks) -> Hydrated:
     """Re-read the task and its relations from GitHub and write it to the mirror (deleted when GitHub has none)."""
@@ -95,22 +85,10 @@ async def refresh_mirror(
     """
     settings = request.app.state.settings
     app, synced = github_app.shared_app(settings), await synced_repos(settings, await registered(session))
-    before = await mirror_store.find(session, key)
-    seen, project = _seen(before), before.project if before else None
-    task = None
-    for attempt in range(HYDRATE_ATTEMPTS):
-        try:
-            task = _out(await hydrate(session, app, synced, key))
-            await session.commit()
-            break
-        except (GitHubError, httpx.HTTPError) as exc:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
-        except IntegrityError:  # the sync made the same new row meanwhile: read it again over that row
-            await session.rollback()
-            if attempt == HYDRATE_ATTEMPTS - 1:
-                raise
-    after = await mirror_store.find(session, key)
-    project = project or (after.project if after else None)
-    if project is not None and _seen(after) != seen:
-        background.add_task(start_project_pool, request.app.state, project)
-    return task
+    try:
+        refreshed = await rehydrate(session, app, synced, key)
+    except (GitHubError, httpx.HTTPError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot read {key} from GitHub: {exc}") from exc
+    if refreshed.changed is not None:
+        background.add_task(start_project_pool, request.app.state, refreshed.changed)
+    return _out(refreshed.row)

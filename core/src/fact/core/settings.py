@@ -184,6 +184,11 @@ class Settings(BaseSettings):
     github_app_id: str | None = None  # App ID or Client ID; both are accepted as the JWT issuer
     github_app_private_key_path: Path | None = None  # PEM file, kept outside any repository
     github_api_url: str = "https://api.github.com"
+    # Hosted: the App's webhook is on (`POST /api/v1/github/webhook`): deliveries refresh the task mirror and wake
+    # waiting runs, so a run's polls slow to a fallback (`19-cloud.md`, Webhooks). Off: every wait polls as before.
+    github_webhooks: bool = False
+    # The App's webhook secret, which signs each delivery (`X-Hub-Signature-256`); `FACT_GITHUB_WEBHOOK_SECRET` in `.env`
+    github_webhook_secret: SecretStr | None = None
     # Claude Code's long-lived login for agent sessions in a container (`claude setup-token`), read from `.env` under
     # its own name; only the agent command of a `docker` pool run receives it
     claude_code_oauth_token: SecretStr | None = Field(

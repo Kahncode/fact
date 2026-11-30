@@ -105,6 +105,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Webhook
+         * @description Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.
+         */
+        post: operations["github_webhook_api_v1_github_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insights": {
         parameters: {
             query?: never;
@@ -2806,6 +2826,15 @@ export interface components {
             /** Unused Pins */
             unused_pins: components["schemas"]["PinOut"][];
         };
+        /** WebhookAck */
+        WebhookAck: {
+            /** Delivery */
+            delivery: string;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Event */
+            event: string;
+        };
         /** WindowIn */
         WindowIn: {
             /** Name */
@@ -3141,6 +3170,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReachableRepositories"];
+                };
+            };
+        };
+    };
+    github_webhook_api_v1_github_webhook_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-github-event": string;
+                "x-github-delivery": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

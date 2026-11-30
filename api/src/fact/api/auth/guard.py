@@ -6,6 +6,7 @@ Deny by default: every route declares exactly one class, as a dependency.
 A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`), on the route or
 on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not
 accept (`ACCEPTS`) answers 403, and so does a write the session cookie authenticates without the API's own `Origin`.
+A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.webhook`): without a valid one, 401.
 """
 
 from collections.abc import Iterable
@@ -14,6 +15,7 @@ from http import HTTPStatus
 from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
 from fact.api.auth.classes import ACCEPTS, AuthClass
 from fact.api.auth.session import SAFE_METHODS, same_origin
+from fact.api.auth.webhook import signed
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
@@ -34,6 +36,10 @@ class Requires:
 
     async def __call__(self, request: Request) -> None:
         if self.auth_class is AuthClass.PUBLIC:
+            return
+        if self.auth_class is AuthClass.WEBHOOK:  # the body's signature is the credential, never a token or cookie
+            if not await signed(request.app.state.settings, request):
+                raise unauthorized(INVALID)
             return
         try:
             caller = await request.app.state.auth.identify(request)

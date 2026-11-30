@@ -179,6 +179,7 @@ class RunInput(_Model):
     review_spec_ambiguous: bool = True  # the project's `classify.review_spec_ambiguous`
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
+    webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
 
 
 class RunOutput(_Model):
