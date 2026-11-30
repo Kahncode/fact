@@ -32,26 +32,27 @@ CHECKPOINT_STAGE = "checkpoint"
 
 
 class CheckpointSteps(Component):
-    async def checkpoint(self) -> None:
+    async def checkpoint(self) -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
-        Shielded: a stop arriving meanwhile waits for the push, then goes on. A foreign push ends the run.
+        Return whether every commit is pushed now (no workspace counts), so the workspace may go. Shielded: a stop
+        arriving meanwhile waits for the push, then goes on. A foreign push ends the run.
         """
         if self.run.handle is None or not self.run.checked_out:
-            return
+            return True
         pushing = asyncio.create_task(self._push())
         try:
-            await asyncio.shield(pushing)
+            return await asyncio.shield(pushing)
         except asyncio.CancelledError:
             await pushing  # finish the push, then let the stop go on
             raise
 
-    async def _push(self) -> None:
+    async def _push(self) -> bool:
         run = self.run
         handle = run.handle
         if handle is None:
-            return
+            return True
         attempt = run.attempts(CHECKPOINT_STAGE) + 1  # claimed only once a step is recorded
         spec = CheckpointInput(
             run_id=run.input.run_id,
@@ -65,7 +66,7 @@ class CheckpointSteps(Component):
         except ActivityError as exc:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)  # its step, if it got one, recorded the error
             workflow.logger.warning("checkpoint failed for run %s; the run goes on: %s", spec.run_id, exc.cause or exc)
-            return
+            return False
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
         if result.recorded:
@@ -81,3 +82,4 @@ class CheckpointSteps(Component):
         if result.foreign is not None:
             msg = f"a checkpoint found a push this run did not make: {result.foreign}"
             raise needs_human(msg)
+        return result.warning is None

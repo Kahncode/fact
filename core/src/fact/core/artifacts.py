@@ -100,6 +100,11 @@ def handoff_key(run_id: str) -> str:
     return key
 
 
+def session_key(run_id: str, session_id: str) -> str:
+    """Key `runs/<run>/sessions/<session>.jsonl` of an agent session's file, kept while its run waits torn down."""
+    return validate_key(f"runs/{run_id}/sessions/{session_id}.jsonl")
+
+
 def validate_key(key: str) -> str:
     """Return the key if it is a safe relative POSIX-style path, else raise `InvalidArtifactKeyError`."""
     if not key or "\x00" in key:

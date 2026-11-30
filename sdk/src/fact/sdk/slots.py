@@ -24,6 +24,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
         PREPARE_WORKSPACE,
         RECORD_RUN_SLOT,
+        SAVE_SESSION,
         TEARDOWN_WORKSPACE,
         RunSlotInput,
         spec_for,
@@ -37,8 +38,12 @@ WAITING_FOR_SLOT = "waiting for a free slot of its runner pool"
 
 
 def needs_slot(name: str) -> bool:
-    """Whether activity `name` is compute: it runs in the run's runner (its teardown aside), or prepares it."""
-    if name == TEARDOWN_WORKSPACE:
+    """
+    Whether activity `name` is compute: it runs in the run's runner, or prepares it.
+
+    Leaving the runner is not: the teardown, and saving a session before a long wait's teardown (`fact.sdk.long_waits`).
+    """
+    if name in {TEARDOWN_WORKSPACE, SAVE_SESSION}:
         return False
     return name == PREPARE_WORKSPACE or spec_for(name).zone == "workspace"
 

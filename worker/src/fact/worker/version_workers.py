@@ -35,6 +35,7 @@ from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
+from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
 from fact.worker.activities.task_done import TaskDoneActivities
 from fact.worker.activities.task_status import TaskStatusActivities
@@ -108,6 +109,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     token = settings.claude_code_oauth_token
     harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
     agent = AgentActivities({harness.name: harness}, reporter, runner)
+    sessions = SessionActivities({harness.name: harness}, reporter)
     change_set = ChangeSetActivities(github, reporter)
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
@@ -126,6 +128,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,
         agent.agent_step,
+        sessions.save_session,
+        sessions.restore_session,
         DescribeActivities(runner).describe_change_set,
         change_set.open_change_set,
         change_set.label_change_set,

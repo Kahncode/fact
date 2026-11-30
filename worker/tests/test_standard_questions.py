@@ -11,9 +11,14 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     COLLECT_COMMENTS,
     POST_REPLIES,
+    PREPARE_WORKSPACE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
+    RECORD_RUN_SLOT,
     REPORT_STATUS,
+    RESTORE_SESSION,
+    SAVE_SESSION,
+    TEARDOWN_WORKSPACE,
     WAIT_FOR_ANSWER,
     Comment,
 )
@@ -74,6 +79,38 @@ async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread
     assert "Use the v2 API." in resumed.context
     assert "v2, please" in resumed.context  # the thread
     assert fakes.of(POST_REPLIES) == []
+
+
+async def test_a_question_holds_no_workspace_and_the_answer_resumes_the_session_restored_from_the_store() -> None:
+    thread = [_mention(41, "v2, please")]
+    fakes = FakeActivities(
+        implement_script=[blocked(QUESTION)],
+        issue_answers=[thread],
+        comments=thread,
+        answers=[answer("continue", instructions="Use the v2 API.")],
+        gate_decisions=None,
+    )
+    result, _ = await run_standard(fakes, "run-ask-teardown", issue_run_input())
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    watched = {PREPARE_WORKSPACE, SAVE_SESSION, TEARDOWN_WORKSPACE, RESTORE_SESSION, RECORD_RUN_SLOT, AGENT_STEP}
+    calls = [(n, spec) for n, spec in fakes.calls if n in watched]
+    asked = next(i for i, (n, spec) in enumerate(calls) if n == AGENT_STEP and spec.prompt_name == "implement")
+    resumed = next(i for i, (n, spec) in enumerate(calls) if n == AGENT_STEP and spec.resume_session_id == "s-1")
+    names = [n if n != AGENT_STEP else spec.prompt_name for n, spec in calls[asked : resumed + 1]]
+    assert names == [
+        "implement",  # asks, in session s-1
+        RECORD_RUN_SLOT,  # gives the slot back,
+        SAVE_SESSION,  # saves s-1 and tears the workspace down: the question's wait holds nothing
+        TEARDOWN_WORKSPACE,
+        RECORD_RUN_SLOT,  # the `answer` session asks for a slot like any work, in a fresh workspace with s-1
+        PREPARE_WORKSPACE,
+        RESTORE_SESSION,
+        "answer",  # it answers the gate: s-1 resumes at once, in its workspace
+        "implement",
+    ]
+    (restored,) = fakes.of(RESTORE_SESSION)
+    assert (restored.session_id, restored.key) == ("s-1", "runs/run-1/sessions/s-1.jsonl")
 
 
 async def test_ask_posts_its_reply_and_waits_again_then_stop_ends_the_run() -> None:

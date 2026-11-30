@@ -1,0 +1,91 @@
+"""
+Long waits, a component of the run: a run waiting on a person or a usage reset holds no slot and no workspace.
+
+A long wait (a gate, an agent's question, a review, a usage pause) may last weeks, so before it the run gives its slot
+back (`fact.sdk.slots`), then checkpoints its branch and tears its sandbox and workspace down (`enter`;
+`10-observability.md`, Run queue). When the wait is inside an agent session (a question, a usage pause), the session's
+file goes to the artifact store first (`save_session`). The next step that needs a workspace prepares a fresh one from
+the remote task branch and runs setup again (`Run.workspace`), and the sessions saved are put back in it (`restore`),
+so `--resume` keeps the agent's context. Waiting for CI is not a long wait: it keeps both.
+
+Nothing is lost to the teardown but what no commit holds: a workspace whose commits a checkpoint could not push, or
+whose session could not be saved, is kept through the wait (a warning in the workflow's log). A stop during the wait
+needs no workspace: the handoff note names the commits pushed.
+
+`LongWaitSteps` uses the run's `input`, `handle`, `slots.release`, `checkpoints.checkpoint`, `activity` and
+`teardown`.
+"""
+
+from typing import TYPE_CHECKING
+
+from temporalio import workflow
+from temporalio.exceptions import ActivityError
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import RESTORE_SESSION, SAVE_SESSION, SessionFileInput
+    from fact.core.artifacts import session_key
+    from fact.core.types import WorkspaceHandle
+    from fact.sdk.component import Component
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
+
+class LongWaitSteps(Component):
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        self.saved: dict[str, str] = {}  # session id -> the stage that ran it: saved, not yet put back in a workspace
+
+    async def enter(self, stage_id: str | None = None, session: str | None = None) -> None:
+        """
+        Before a long wait: give the slot back, checkpoint, save `session` (run by `stage_id`), tear the workspace down.
+
+        Nothing but the slot without a workspace. A checkpoint or a save that fails keeps the workspace.
+        """
+        run = self.run
+        await run.slots.release()
+        if run.handle is None:
+            return
+        if not await run.checkpoints.checkpoint():
+            workflow.logger.warning("keeping the workspace through the wait: a checkpoint did not push every commit")
+            return
+        if stage_id and session and not await self._save(run.handle, stage_id, session):
+            workflow.logger.warning("keeping the workspace through the wait: session %s was not saved", session)
+            return
+        await run.teardown()
+        run.forget_workspace()
+
+    async def _save(self, handle: WorkspaceHandle, stage_id: str, session: str) -> bool:
+        """Save the session's file; False when it failed. A workspace without it has nothing to resume either."""
+        try:
+            saved = await self.run.activity(SAVE_SESSION, self._spec(handle, stage_id, session), bool)
+        except ActivityError as exc:
+            workflow.logger.warning("saving session %s failed: %s", session, exc.cause or exc)
+            return False
+        if saved:
+            self.saved[session] = stage_id
+        return True
+
+    async def restore(self) -> None:
+        """Put every saved session back in the run's fresh workspace; one that fails is logged (its resume fails)."""
+        handle = self.run.handle
+        if handle is None:
+            return
+        for session, stage_id in list(self.saved.items()):
+            try:
+                await self.run.activity(RESTORE_SESSION, self._spec(handle, stage_id, session), type(None))
+            except ActivityError as exc:
+                workflow.logger.warning("restoring session %s failed: %s", session, exc.cause or exc)
+            del self.saved[session]
+
+    def _spec(self, handle: WorkspaceHandle, stage_id: str, session: str) -> SessionFileInput:
+        run = self.run.input
+        return SessionFileInput(
+            run_id=run.run_id,
+            handle=handle,
+            stage_id=stage_id,
+            session_id=session,
+            key=session_key(run.run_id, session),
+            defaults=run.defaults,
+            stages=run.stages,
+        )
