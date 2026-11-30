@@ -5,6 +5,8 @@ import {
   CircleCheck,
   CircleX,
   Coins,
+  Copy,
+  Check,
   DiagramFlowHorizontal,
   ExternalLink,
   GitPullRequestArrow,
@@ -53,6 +55,8 @@ export const Icons = {
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
   info: Info,
   search: Search,
+  copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
+  copied: Check,
   close: X, // closes a panel or a dialog: always the icon alone (`CloseButton`)
 } as const satisfies Record<string, LucideIcon>;
 

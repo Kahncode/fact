@@ -1,5 +1,6 @@
 """Shared fixtures for the API tests."""
 
+import shutil
 import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -7,7 +8,9 @@ from pathlib import Path
 import pytest
 from fact.api.app import create_app
 from fact.api.pools import forget_configs
+from fact.core.db import database_url
 from fact.core.local_auth import auth_headers
+from fact.core.migrate import upgrade
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -75,8 +78,19 @@ class NoTemporal:
         raise RuntimeError(msg)
 
 
+@pytest.fixture(scope="session")
+def sqlite_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Migrate a SQLite database to head once, for `app` to copy: a migration costs seconds a test."""
+    path = tmp_path_factory.mktemp("sqlite-template") / "fact.db"
+    upgrade(f"sqlite+aiosqlite:///{path.as_posix()}")
+    return path
+
+
 @pytest.fixture
-async def app(settings: Settings) -> AsyncIterator[FastAPI]:
+async def app(settings: Settings, sqlite_template: Path) -> AsyncIterator[FastAPI]:
+    if database_url(settings).get_backend_name() == "sqlite" and not settings.db_path.exists():
+        settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(sqlite_template, settings.db_path)  # at head: the start's migration finds nothing to do
     application = create_app(settings)
     async with application.router.lifespan_context(application):
         # A run ending starts the next task in the background: it must not reach a real Temporal.

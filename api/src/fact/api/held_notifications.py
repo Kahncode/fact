@@ -19,7 +19,7 @@ from fact.core.models import MirroredTask, Notification, Project, Run
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-BODY = f"It carries {NEEDS_HUMAN} in the task tracker."
+BODY = "Do what the task says, then mark it Done."
 
 
 def is_held(row: MirroredTask) -> bool:

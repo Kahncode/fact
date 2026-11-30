@@ -6,8 +6,8 @@ from typing import Any
 
 import httpx
 import pytest
+from fact.api.mirror import refresh
 from fact.api.mirror.compute import load
-from fact.api.routers import tasks
 from fact.core.activity_contract import ReportStatusInput
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
@@ -75,7 +75,7 @@ async def test_a_label_report_status_adds_is_in_the_mirror_when_it_returns(
 async def test_hydrate_reads_again_when_the_sync_inserted_the_same_row_meanwhile(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real, calls = tasks.hydrate, []
+    real, calls = refresh.hydrate, []
 
     async def racing(*args: Any, **kw: Any) -> Any:  # noqa: ANN401
         calls.append(1)
@@ -84,7 +84,7 @@ async def test_hydrate_reads_again_when_the_sync_inserted_the_same_row_meanwhile
             raise IntegrityError(statement, {}, Exception("UNIQUE constraint failed: tasks.key"))
         return await real(*args, **kw)
 
-    monkeypatch.setattr(tasks, "hydrate", racing)
+    monkeypatch.setattr(refresh, "hydrate", racing)
 
     response = await client.post(HYDRATE)
 
@@ -117,7 +117,7 @@ async def test_a_task_held_outside_fact_gets_one_task_held_until_released(
 
     inbox = (await client.get("/api/v1/notifications")).json()
     assert [(n["kind"], n["run_id"], n["task_key"], n["body"]) for n in inbox] == [
-        ("task_held", None, TASK, "It carries fact:needs-human in the task tracker.")
+        ("task_held", None, TASK, "Do what the task says, then mark it Done.")
     ]
     github.issues[1].labels.remove(NEEDS_HUMAN)
     await client.post(HYDRATE)

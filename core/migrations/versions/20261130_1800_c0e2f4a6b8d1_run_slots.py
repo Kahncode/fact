@@ -5,8 +5,8 @@ Additive: a column with a server default (false; the API sets it at each start) 
 at the upgrade (any status but finished) holds its slot: it stays on its pinned old build, which never records one, and
 must still count against its pool's `max_concurrent_runs` until it ends.
 
-Revision ID: b9d1f3a5c7e9
-Revises: a8c0e2f4b6d8
+Revision ID: c0e2f4a6b8d1
+Revises: b9d1f3a5c7e9
 Create Date: 2026-11-30 18:00:00.000000
 """
 
@@ -15,8 +15,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "b9d1f3a5c7e9"  # pragma: allowlist secret
-down_revision: str | None = "a8c0e2f4b6d8"  # pragma: allowlist secret
+revision: str = "c0e2f4a6b8d1"  # pragma: allowlist secret
+down_revision: str | None = "b9d1f3a5c7e9"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

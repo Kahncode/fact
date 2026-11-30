@@ -60,6 +60,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_a_checked_home_registers_paused_under_its_configured_name",
     ],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
+    ("/api/v1/github/webhook", "POST"): [
+        "test_github_webhook.test_a_bad_signature_is_refused_and_a_repeated_delivery_does_nothing",
+        "test_github_webhook.test_labelling_an_issue_ready_mirrors_it_and_starts_it_without_a_sync_pass",
+        "test_github_webhook.test_a_sub_issues_delivery_updates_both_issues_relations",
+        "test_github_webhook.test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr",
+        "test_github_webhook.test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled",
+    ],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
         "test_stream.test_output_replays_from_offset_follows_appends_and_ends_with_the_step",
@@ -108,6 +115,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
+        "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification"
     ],
     ("/api/v1/projects/{project}/tracker", "GET"): [
         "test_project_tasks.test_tracker_links_search_the_tracker_with_the_pages_filters"

@@ -605,6 +605,7 @@
         "experiments": "property -> RunExperiments",
         "fact_run": "attribute: cached_property",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
+        "github_event": "def (self, event: GitHubEvent) -> None",
         "input": "property -> RunInput",
         "manifest": "classmethod () -> list[dict[str, Any]]",
         "prs": "property -> list[PRRef]",
@@ -728,5 +729,5 @@
       "passed": 0
     }
   },
-  "version": "0.6.1"
+  "version": "0.6.2"
 }

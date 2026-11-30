@@ -29,4 +29,4 @@ async def task_needs(session: AsyncSession, task_key: str, run_ids: list[str]) -
     found = await session.scalar(query)
     if found is None:
         return None
-    return TaskNeeds(run_id=found.run_id, kind=found.kind, title=found.title, body=found.body)
+    return TaskNeeds(notification_id=found.id, run_id=found.run_id, kind=found.kind, title=found.title, body=found.body)

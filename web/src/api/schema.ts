@@ -105,6 +105,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Webhook
+         * @description Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.
+         */
+        post: operations["github_webhook_api_v1_github_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insights": {
         parameters: {
             query?: never;
@@ -530,6 +550,29 @@ export interface paths {
          *     A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Task
+         * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
+         *
+         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no
+         *     label to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.
+         */
+        post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1205,6 +1248,27 @@ export interface components {
             status: string;
         };
         /**
+         * DayMerges
+         * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
+         */
+        DayMerges: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Needed Person
+             * @default 0
+             */
+            needed_person: number;
+            /**
+             * No Person
+             * @default 0
+             */
+            no_person: number;
+        };
+        /**
          * DayRuns
          * @description The runs created on one UTC day, by how they ended.
          */
@@ -1371,6 +1435,8 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Runs */
@@ -1782,6 +1848,8 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Needed Person Share */
             needed_person_share: number | null;
             /** Project */
@@ -2666,6 +2734,8 @@ export interface components {
             body: string;
             /** Kind */
             kind: string;
+            /** Notification Id */
+            notification_id: number;
             /** Run Id */
             run_id: string | null;
             /** Title */
@@ -2826,6 +2896,15 @@ export interface components {
             /** Unused Pins */
             unused_pins: components["schemas"]["PinOut"][];
         };
+        /** WebhookAck */
+        WebhookAck: {
+            /** Delivery */
+            delivery: string;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Event */
+            event: string;
+        };
         /** WindowIn */
         WindowIn: {
             /** Name */
@@ -2861,6 +2940,8 @@ export interface components {
         WorkflowInsights: {
             /** Builds */
             builds: components["schemas"]["BuildInsight"][];
+            /** Days */
+            days: components["schemas"]["DayRuns"][];
             /**
              * From
              * Format: date-time
@@ -2868,6 +2949,8 @@ export interface components {
             from: string;
             /** Manifest */
             manifest: components["schemas"]["ManifestStage"][] | null;
+            /** Merged Days */
+            merged_days: components["schemas"]["DayMerges"][];
             /** Project */
             project: string;
             /** Runs */
@@ -3157,6 +3240,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReachableRepositories"];
+                };
+            };
+        };
+    };
+    github_webhook_api_v1_github_webhook_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-github-event": string;
+                "x-github-delivery": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3890,6 +4005,38 @@ export interface operations {
         };
     };
     mark_ready_api_v1_projects__project__tasks__key__ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_task_api_v1_projects__project__tasks__key__release_post: {
         parameters: {
             query?: never;
             header?: never;

@@ -42,3 +42,10 @@ export function taskHold(task: Pick<Held, "hold" | "task_hold">): Hold | null {
 export function taskHoldDetail(task: Held): string {
   return task.task_hold ? task.task_hold_detail : task.hold_detail;
 }
+
+const HELD = /is held: (.+)$/;
+
+/** Why a `task_held` notification holds its task, from its title ("<task> is held: <why>"); none for a run-less one. */
+export function heldReason(title: string): string | undefined {
+  return HELD.exec(title)?.[1];
+}

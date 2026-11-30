@@ -88,4 +88,4 @@ async def test_every_held_task_without_one_gets_its_task_held(client: AsyncClien
 
     assert needs_of_planned is not None
     assert (needs_of_planned.run_id, needs_of_planned.kind) == (None, "task_held")
-    assert needs_of_planned.body == "It carries fact:needs-human in the task tracker."
+    assert needs_of_planned.body == "Do what the task says, then mark it Done."

@@ -9,12 +9,12 @@ import { InboxWidget } from "@/components/home/inbox-widget";
 import { RunningNow } from "@/components/home/running-now";
 import { UpNext } from "@/components/home/up-next";
 import { InsightTiles } from "@/components/insights/project-insights";
-import { RunsChart } from "@/components/insights/runs-chart";
+import { DayCharts } from "@/components/insights/day-charts";
 import { ErrorState, Loading } from "@/components/states";
 
 // Home (docs/spec/11-ui-and-notifications.md, Home): what needs you and how the factory is doing, for one project or,
 // without `project`, across projects. In order: the banners of what holds new runs, the inbox, the numbers of the
-// last 7 days and the runs per day; lower, what is running and what is up next.
+// last 7 days, the PRs merged and the runs per day; lower, what is running and what is up next.
 
 function Week({ insights }: { insights: UseQueryResult<Schemas["Insights"]> }) {
   if (insights.isPending) return <Loading label="Loading the numbers…" />;
@@ -24,14 +24,14 @@ function Week({ insights }: { insights: UseQueryResult<Schemas["Insights"]> }) {
     );
   }
   return (
-    <div className="grid items-start gap-6 xl:col-span-2 xl:grid-cols-2">
+    <div className="flex flex-col gap-6 xl:col-span-2">
       <section aria-labelledby="home-week" className="flex flex-col gap-3">
         <h2 id="home-week" className="text-lg font-semibold">
           Last 7 days
         </h2>
         <InsightTiles insights={insights.data} />
       </section>
-      <RunsChart days={insights.data.days} />
+      <DayCharts days={insights.data.days} merged={insights.data.merged_days} />
     </div>
   );
 }

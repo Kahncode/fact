@@ -26,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
         OpenChangeSetInput,
         PostCostCommentInput,
         RecordOutputInput,
+        Retry,
         RunFinishedInput,
         RunStartedInput,
         RunWaitingInput,
@@ -58,6 +59,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.slots import SlotSteps, needs_slot
     from fact.sdk.stop import StopSteps
     from fact.sdk.task_status import TaskStatusSteps
+    from fact.sdk.wakes import Wakes
 
 if TYPE_CHECKING:
     from fact.sdk.base import FactWorkflow
@@ -108,6 +110,7 @@ class Run:
         self.classifier = ClassifySteps(self)
         self.base_sync = BaseSyncSteps(self)
         self.checkpoints = CheckpointSteps(self)
+        self.wakes = Wakes(self)
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input
@@ -207,13 +210,19 @@ class Run:
             workflow.logger.warning("teardown failed for run %s: %s", self.handle.run_id, exc.cause or exc)
 
     async def activity[T](
-        self, name: str, arg: object, result_type: type[T], *, max_duration: timedelta | None = None
+        self,
+        name: str,
+        arg: object,
+        result_type: type[T],
+        *,
+        max_duration: timedelta | None = None,
+        retry: Retry | None = None,
     ) -> T:
         """Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped; compute needs a slot."""
         self.raise_if_stopped()
         if needs_slot(name):
             await self.slots.acquire()
-        return await call_activity(name, arg, result_type, handle=self.handle, max_duration=max_duration)
+        return await call_activity(name, arg, result_type, handle=self.handle, max_duration=max_duration, retry=retry)
 
     async def record(self, name: str, arg: BookkeepingInput) -> None:
         """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""

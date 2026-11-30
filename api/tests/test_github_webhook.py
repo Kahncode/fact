@@ -1,0 +1,216 @@
+"""
+`POST /api/v1/github/webhook`: a signed delivery, stored once, refreshes the mirror and starts work, or wakes a run.
+
+Against the fake GitHub of the mirror tests; Temporal is a fake recording the starts and the signals.
+"""
+
+import json
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fact.api.auth.webhook import signature
+from fact.api.mirror import store
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
+from fact.api.usage_gate import UsageGate
+from fact.core.gates import GITHUB_EVENT, GitHubEvent
+from fact.core.github import app as github_app
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.webhook_models import WebhookDelivery
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from issues_env import PROJECT, write_issues_config
+from mirror_github import REPO, FakeApp, MirrorGitHub
+from scheduler_env import FakeTemporal, FakeUsage
+from sqlalchemy import select
+
+SECRET = "webhook-secret-for-tests"  # noqa: S105  # pragma: allowlist secret
+FORGED = "not-the-secret"  # pragma: allowlist secret
+READY = "fact:ready"
+URL = "/api/v1/github/webhook"
+REPOSITORY = {"full_name": REPO}
+
+
+class SignalTemporal(FakeTemporal):
+    """Also records each signal sent: (workflow id, signal name, argument)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.signals: list[tuple[str, str, object]] = []
+        self.down = False  # True: each signal fails, as when Temporal is unreachable
+
+    def get_workflow_handle(self, workflow_id: str) -> _Handle:
+        return _Handle(self, workflow_id)
+
+
+class _Handle:
+    def __init__(self, temporal: SignalTemporal, workflow_id: str) -> None:
+        self.temporal, self.workflow_id = temporal, workflow_id
+
+    async def signal(self, name: str, arg: object) -> None:
+        if self.temporal.down:
+            msg = "Temporal is unreachable"
+            raise RuntimeError(msg)
+        self.temporal.signals.append((self.workflow_id, name, arg))
+
+
+@pytest.fixture
+def github() -> MirrorGitHub:
+    return MirrorGitHub()
+
+
+@pytest.fixture
+def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitHub) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_issues_config(tmp_path)))
+    monkeypatch.setenv("FACT_GITHUB_WEBHOOKS", "true")
+    monkeypatch.setenv("FACT_GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(github))
+    reset_settings()
+    yield Settings()
+    reset_settings()
+
+
+@pytest.fixture
+def temporal(app: FastAPI) -> SignalTemporal:
+    app.state.temporal = SignalTemporal()
+    app.state.scheduler.gate = UsageGate(app.state.settings.claude, fetch=FakeUsage(), environ={})
+    return app.state.temporal
+
+
+@pytest.fixture
+async def github_client(app: FastAPI) -> Iterator[AsyncClient]:
+    """GitHub, which sends no token: only the signature."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+
+
+def _issue(n: int) -> dict[str, Any]:
+    return {"number": n, "repository_url": f"https://api.github.test/repos/{REPO}"}
+
+
+async def _deliver(
+    http: AsyncClient, event: str, delivery: str, payload: dict[str, Any], *, secret: str = SECRET
+) -> Any:  # noqa: ANN401
+    body = json.dumps({"repository": REPOSITORY, **payload}).encode()
+    headers = {
+        "X-GitHub-Event": event,
+        "X-GitHub-Delivery": delivery,
+        "X-Hub-Signature-256": signature(secret, body),
+        "Content-Type": "application/json",
+    }
+    return await http.post(URL, content=body, headers=headers)
+
+
+async def test_a_bad_signature_is_refused_and_a_repeated_delivery_does_nothing(
+    github_client: AsyncClient, github: MirrorGitHub, temporal: SignalTemporal
+) -> None:
+    github.add(1, READY, "type:bug")
+    labeled = {"action": "labeled", "issue": _issue(1), "label": {"name": READY}}
+
+    forged = await _deliver(github_client, "issues", "d-1", labeled, secret=FORGED)
+    assert forged.status_code == HTTPStatus.UNAUTHORIZED
+    assert github.requests == []
+
+    first = await _deliver(github_client, "issues", "d-1", labeled)
+    assert (first.status_code, first.json()["duplicate"]) == (HTTPStatus.ACCEPTED, False)
+    read, started = len(github.requests), list(temporal.started)
+
+    again = await _deliver(github_client, "issues", "d-1", labeled)
+    assert (again.status_code, again.json()["duplicate"]) == (HTTPStatus.ACCEPTED, True)
+    assert (len(github.requests), temporal.started) == (read, started)
+
+
+async def test_deliveries_are_refused_while_webhooks_are_off(app: FastAPI, github_client: AsyncClient) -> None:
+    app.state.settings = app.state.settings.model_copy(update={"github_webhooks": False})
+    response = await _deliver(github_client, "issues", "d-1", {"action": "opened", "issue": _issue(1)})
+    assert response.status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_labelling_an_issue_ready_mirrors_it_and_starts_it_without_a_sync_pass(
+    app: FastAPI, github_client: AsyncClient, github: MirrorGitHub, temporal: SignalTemporal
+) -> None:
+    github.add(1, READY, "type:bug")
+
+    await _deliver(github_client, "issues", "d-1", {"action": "labeled", "issue": _issue(1), "label": {"name": READY}})
+
+    async with app.state.sessions() as session:
+        row = await store.find(session, "gh:acme/app#1")
+    assert row is not None
+    assert (row.project, READY in row.labels) == (PROJECT, True)
+    assert temporal.started == ["run-gh-acme-app-1-1"]
+
+
+async def test_a_sub_issues_delivery_updates_both_issues_relations(
+    app: FastAPI, github_client: AsyncClient, github: MirrorGitHub, temporal: SignalTemporal
+) -> None:
+    github.add(5, "fact:planned")
+    github.add(6, READY)
+    await _deliver(github_client, "issues", "d-1", {"action": "opened", "issue": _issue(5)})
+    github.issues[6].parent = 5
+
+    payload = {"action": "sub_issue_added", "parent_issue": _issue(5), "sub_issue": _issue(6)}
+    await _deliver(github_client, "sub_issues", "d-2", payload)
+
+    async with app.state.sessions() as session:
+        parent, child = await store.find(session, "gh:acme/app#5"), await store.find(session, "gh:acme/app#6")
+    assert parent is not None
+    assert child is not None
+    assert (parent.sub_issues, child.parent) == (["gh:acme/app#6"], "gh:acme/app#5")
+    assert temporal.started == []  # its parent is not ready
+
+
+async def _open_run_on_pr(client: AsyncClient, n: int, status: str) -> None:
+    body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": f"gh:{REPO}#{n}", "workflow_type": "standard"}
+    run = (await client.post("/api/v1/runs", json=body)).json()
+    await client.put(f"/api/v1/runs/{run['id']}/outputs/change_set", json={"kind": "change_set", "data": {"prs": [PR]}})
+    await client.patch(f"/api/v1/runs/{run['id']}", json={"status": status})
+
+
+PR = {"repo": REPO, "number": 40, "url": f"https://github.test/{REPO}/pull/40", "head_sha": "abc"}
+REVIEW = {"action": "submitted", "pull_request": {"number": 40}, "review": {"id": 9, "state": "approved"}}
+
+
+async def test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr(
+    client: AsyncClient, github_client: AsyncClient, temporal: SignalTemporal
+) -> None:
+    for n, status in [(1, "waiting"), (2, "finished")]:
+        await _open_run_on_pr(client, n, status)
+
+    await _deliver(github_client, "pull_request_review", "d-1", REVIEW)
+
+    expected = GitHubEvent(repo=REPO, number=40, event="pull_request_review")
+    assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
+
+
+async def test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled(
+    client: AsyncClient, github_client: AsyncClient, temporal: SignalTemporal
+) -> None:
+    await _open_run_on_pr(client, 1, "waiting")
+    temporal.down = True
+    await _deliver(github_client, "pull_request_review", "d-1", REVIEW)
+    assert temporal.signals == []
+
+    temporal.down = False
+    again = await _deliver(github_client, "pull_request_review", "d-1", REVIEW)  # GitHub's Redeliver: the same id
+
+    assert again.json()["duplicate"] is False
+    expected = GitHubEvent(repo=REPO, number=40, event="pull_request_review")
+    assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
+
+
+async def test_the_sync_pass_prunes_the_deliveries_older_than_their_retention(app: FastAPI) -> None:
+    now = datetime.now(UTC)
+    async with app.state.sessions() as session:
+        session.add(WebhookDelivery(id="old", event="issues", received_at=now - timedelta(days=31)))
+        session.add(WebhookDelivery(id="recent", event="issues", received_at=now - timedelta(days=29)))
+        await session.commit()
+
+    report = await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+
+    async with app.state.sessions() as session:
+        kept = (await session.scalars(select(WebhookDelivery.id))).all()
+    assert (report.pruned_deliveries, kept) == (1, ["recent"])

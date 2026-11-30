@@ -12,6 +12,7 @@ from fact.api.projects import sync_projects
 from fact.api.routers import (
     artifacts,
     auth,
+    github_webhook,
     health,
     human,
     insights,
@@ -106,6 +107,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, insights.router)
     mount(app, search.router)
     mount(app, stream.router)
+    mount(app, github_webhook.router)
     mount(app, session.router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in

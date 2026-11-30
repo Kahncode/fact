@@ -195,6 +195,31 @@
         "title": "CurrentStage",
         "type": "object"
       },
+      "DayMerges": {
+        "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "needed_person": {
+            "default": 0,
+            "title": "Needed Person",
+            "type": "integer"
+          },
+          "no_person": {
+            "default": 0,
+            "title": "No Person",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayMerges",
+        "type": "object"
+      },
       "DayRuns": {
         "description": "The runs created on one UTC day, by how they ended.",
         "properties": {
@@ -587,6 +612,13 @@
             "title": "From",
             "type": "string"
           },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerges"
+            },
+            "title": "Merged Days",
+            "type": "array"
+          },
           "needed_person_share": {
             "anyOf": [
               {
@@ -624,6 +656,7 @@
           "to",
           "runs",
           "days",
+          "merged_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -1740,6 +1773,13 @@
             "title": "From",
             "type": "string"
           },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerges"
+            },
+            "title": "Merged Days",
+            "type": "array"
+          },
           "needed_person_share": {
             "anyOf": [
               {
@@ -1781,6 +1821,7 @@
           "to",
           "runs",
           "days",
+          "merged_days",
           "tasks_done",
           "cost_usd",
           "cost_unknown_steps",
@@ -4554,6 +4595,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "notification_id": {
+            "title": "Notification Id",
+            "type": "integer"
+          },
           "run_id": {
             "anyOf": [
               {
@@ -4571,6 +4616,7 @@
           }
         },
         "required": [
+          "notification_id",
           "run_id",
           "kind",
           "title",
@@ -5041,6 +5087,29 @@
         "title": "VersionsOut",
         "type": "object"
       },
+      "WebhookAck": {
+        "properties": {
+          "delivery": {
+            "title": "Delivery",
+            "type": "string"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery",
+          "event",
+          "duplicate"
+        ],
+        "title": "WebhookAck",
+        "type": "object"
+      },
       "WindowIn": {
         "properties": {
           "name": {
@@ -5112,6 +5181,13 @@
             "title": "Builds",
             "type": "array"
           },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRuns"
+            },
+            "title": "Days",
+            "type": "array"
+          },
           "from": {
             "format": "date-time",
             "title": "From",
@@ -5130,6 +5206,13 @@
               }
             ],
             "title": "Manifest"
+          },
+          "merged_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayMerges"
+            },
+            "title": "Merged Days",
+            "type": "array"
           },
           "project": {
             "title": "Project",
@@ -5162,6 +5245,8 @@
           "project",
           "workflow_type",
           "runs",
+          "days",
+          "merged_days",
           "stages",
           "builds",
           "manifest"
@@ -5583,6 +5668,57 @@
           }
         },
         "summary": "Reachable Repositories"
+      }
+    },
+    "/api/v1/github/webhook": {
+      "post": {
+        "description": "Store a signed delivery once and handle it after the response; a repeated delivery id does nothing.",
+        "operationId": "github_webhook_api_v1_github_webhook_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-github-event",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "X-Github-Event",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-github-delivery",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "X-Github-Delivery",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Github Webhook"
       }
     },
     "/api/v1/insights": {
@@ -6837,6 +6973,55 @@
           }
         },
         "summary": "Mark Ready"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/release": {
+      "post": {
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no\nlabel to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.",
+        "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Task"
       }
     },
     "/api/v1/projects/{project}/tracker": {
