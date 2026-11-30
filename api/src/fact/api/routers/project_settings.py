@@ -16,9 +16,9 @@ from typing import Annotated
 
 import httpx
 from fact.api.auth import USER
-from fact.api.config_lines import config_lines
+from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
-from fact.api.project_home import HomeError, project_settings, project_workflow_sources, project_workflows
+from fact.api.project_home import HomeError, parse_workflows, project_settings, workflow_files
 from fact.api.projects import ref_of
 from fact.api.schemas import LineRange
 from fact.api.workflow_steps import SOURCE_SUFFIX, ChangeSetSettings, workflow_change_sets
@@ -111,17 +111,14 @@ def _workflow_out(name: str, config: WorkflowConfig) -> WorkflowOut:
 async def get_project_workflows(name: str, request: Request, session: Session) -> ProjectWorkflows:
     project = await _project(session, name)
     try:
-        configs = await project_workflows(request.app.state.settings, ref_of(project))
+        files = await workflow_files(request.app.state.settings, ref_of(project))
+        configs = parse_workflows(files)
     except HomeError as exc:
         return ProjectWorkflows(error=str(exc))
-    _, lines = await config_lines(request.app.state.settings, ref_of(project))
-    try:
-        code = workflow_change_sets(await project_workflow_sources(request.app.state.settings, ref_of(project)))
-    except HomeError:
-        code = {}  # the files beside it read: show them without the code's settings
+    code = workflow_change_sets(files.sources)
     workflows = [
         _workflow_out(n, c).model_copy(
-            update={"lines": lines.get(n), "change_sets": code[n].change_sets if n in code else []}
+            update={"lines": whole_file(files.configs[n]), "change_sets": code[n].change_sets if n in code else []}
         )
         for n, c in configs.items()
     ]
