@@ -91,7 +91,7 @@ function Asked(props: PaneProps) {
       )}
       {!asks && item.run_id && project && (
         <Link
-          to="/$project/runs/$runId"
+          to="/projects/$project/runs/$runId"
           params={{ project, runId: item.run_id }}
           className="self-start text-sm text-sage-ink hover:underline"
         >

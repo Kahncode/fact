@@ -22,7 +22,7 @@ function renderAt(path: string) {
       return <Outlet />;
     },
   });
-  const project = createRoute({ getParentRoute: () => root, path: "$project" });
+  const project = createRoute({ getParentRoute: () => root, path: "/projects/$project" });
   const run = createRoute({ getParentRoute: () => project, path: "runs/$runId" });
   const tasks = createRoute({ getParentRoute: () => project, path: "tasks" });
   const router = createRouter({
@@ -51,12 +51,12 @@ test("the stream subscribes to the page's topics and moves with the page", async
     }),
   );
 
-  const router = renderAt("/demo/runs/r1");
+  const router = renderAt("/projects/demo/runs/r1");
   await expect
     .poll(() => streams.map((each) => each.topics))
     .toEqual([["run:r1", "notifications"]]);
 
-  await router.navigate({ to: "/$project/tasks", params: { project: "other" } });
+  await router.navigate({ to: "/projects/$project/tasks", params: { project: "other" } });
 
   await expect
     .poll(() => streams.map((each) => each.topics))

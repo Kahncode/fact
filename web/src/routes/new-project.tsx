@@ -1,7 +1,7 @@
 import { Page } from "@/components/page";
 import { NewProject } from "@/components/projects/new-project";
 
-/** `/projects/new`: onboard a project, then go to its Home (`onRegistered`). */
+/** `/new/project`: onboard a project, then go to its Home (`onRegistered`). */
 export function NewProjectPage({
   onRegistered,
 }: {

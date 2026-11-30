@@ -162,7 +162,7 @@ test("a failed run offers its failed step, no new run and no way to dismiss it",
   const needs = within(pane).getByRole("region", { name: "Needs you" });
   expect(await within(needs).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
     "href",
-    "/demo/runs/r1?step=s2",
+    "/projects/demo/runs/r1?step=s2",
   );
   expect(within(needs).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();

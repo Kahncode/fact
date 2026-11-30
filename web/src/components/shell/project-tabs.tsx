@@ -6,12 +6,12 @@ import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 const TABS: readonly { label: string; to: string; exact: boolean; icon: IconName }[] = [
-  { label: "Home", to: "/$project", exact: true, icon: "home" },
-  { label: "Inbox", to: "/$project/inbox", exact: false, icon: "inbox" },
-  { label: "Tasks", to: "/$project/tasks", exact: false, icon: "tasks" },
-  { label: "Runs", to: "/$project/runs", exact: false, icon: "runs" },
-  { label: "Insights", to: "/$project/insights", exact: false, icon: "insights" },
-  { label: "Settings", to: "/$project/settings", exact: false, icon: "settings" },
+  { label: "Home", to: "/projects/$project", exact: true, icon: "home" },
+  { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox" },
+  { label: "Tasks", to: "/projects/$project/tasks", exact: false, icon: "tasks" },
+  { label: "Runs", to: "/projects/$project/runs", exact: false, icon: "runs" },
+  { label: "Insights", to: "/projects/$project/insights", exact: false, icon: "insights" },
+  { label: "Settings", to: "/projects/$project/settings", exact: false, icon: "settings" },
 ];
 
 /** A project's tabs, like a GitHub repository's; Settings sits apart on the right. The active one is circled. */

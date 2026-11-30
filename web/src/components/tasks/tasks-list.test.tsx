@@ -106,7 +106,7 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
   fireEvent.click(planned);
   await expect
     .poll(() => router.state.location.pathname)
-    .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
+    .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
 });
 
 test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {
@@ -116,7 +116,7 @@ test("a click anywhere in a row opens fact's page of the task, and a row has no 
   fireEvent.click(within(await row("Blocked task")).getByText("feature · standard"));
   await expect
     .poll(() => router.state.location.pathname)
-    .toBe(`/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
+    .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 
   expect(within(await row("Planned task")).queryByRole("button")).toBeNull();
 });

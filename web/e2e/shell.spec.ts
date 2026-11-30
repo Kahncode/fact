@@ -7,17 +7,17 @@ test("the project switcher and the tabs navigate between a project's pages", asy
   await page.getByRole("button", { name: /^Home/ }).click();
   await page.getByRole("menuitem", { name: /^demo/ }).click();
 
-  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page).toHaveURL(/\/projects\/demo$/);
   const tabs = page.getByRole("navigation", { name: "Project" });
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
   for (const [tab, path] of [
-    ["Inbox", "/demo/inbox"],
-    ["Tasks", "/demo/tasks"],
-    ["Runs", "/demo/runs"],
-    ["Insights", "/demo/insights"],
-    ["Settings", "/demo/settings"],
-    ["Home", "/demo"],
+    ["Inbox", "/projects/demo/inbox"],
+    ["Tasks", "/projects/demo/tasks"],
+    ["Runs", "/projects/demo/runs"],
+    ["Insights", "/projects/demo/insights"],
+    ["Settings", "/projects/demo/settings"],
+    ["Home", "/projects/demo"],
   ] as const) {
     await tabs.getByRole("link", { name: tab, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`)); // the Inbox selects its first item
@@ -30,7 +30,7 @@ test("the project switcher and the tabs navigate between a project's pages", asy
 });
 
 test("`/` focuses the search box", async ({ page }) => {
-  await page.goto("/demo");
+  await page.goto("/projects/demo");
   const search = page.getByRole("combobox", { name: "Search" });
   // `keyboard.press` does not wait, so wait for the shell (and the listener it adds) to mount first.
   await expect(search).toBeVisible();
@@ -55,26 +55,26 @@ test("Ctrl+K, a run id and Enter open the run", async ({ page, request }) => {
   await expect(page.getByRole("option", { name: new RegExp(`Runs\\s*${run.id}`) })).toBeVisible();
   await page.keyboard.press("Enter");
 
-  await expect(page).toHaveURL(new RegExp(`/demo/runs/${run.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/demo/runs/${run.id}$`));
 });
 
 test("`g r` goes to the Runs tab, `j` picks its first row and Enter opens it", async ({ page }) => {
-  await page.goto("/demo");
+  await page.goto("/projects/demo");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await page.keyboard.press("g");
   await page.keyboard.press("r");
-  await expect(page).toHaveURL(/\/demo\/runs$/);
+  await expect(page).toHaveURL(/\/projects\/demo\/runs$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Runs");
   await expect(page.locator("[data-row-link]").first()).toBeVisible();
 
   await page.keyboard.press("j");
   await expect(page.locator("[data-row-link]").first()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/demo\/runs\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+$/);
 });
 
 test("`?` opens the shortcuts help", async ({ page }) => {
-  await page.goto("/demo");
+  await page.goto("/projects/demo");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
@@ -95,10 +95,10 @@ test("no page scrolls sideways at phone width", async ({ page }) => {
     "/",
     "/projects",
     "/runs",
-    "/demo",
-    "/demo/inbox",
-    "/demo/runs",
-    "/demo/settings",
+    "/projects/demo",
+    "/projects/demo/inbox",
+    "/projects/demo/runs",
+    "/projects/demo/settings",
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

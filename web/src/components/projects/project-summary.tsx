@@ -70,7 +70,7 @@ function Name({ summary, className }: { summary: ProjectSummary; className?: str
 export function ProjectCard({ summary }: { summary: ProjectSummary }) {
   return (
     <Link
-      to="/$project"
+      to="/projects/$project"
       params={{ project: summary.project.name }}
       className="group flex flex-col gap-2 rounded-md border bg-card px-4 py-3 transition-[border-color,box-shadow] hover:border-sage hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >

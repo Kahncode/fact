@@ -57,7 +57,7 @@ const COLUMNS: Column<ProjectSummary>[] = [
       <div className="flex flex-col">
         <Link
           data-row-link
-          to="/$project"
+          to="/projects/$project"
           params={{ project: project.name }}
           className="font-heading text-base font-semibold hover:underline"
         >

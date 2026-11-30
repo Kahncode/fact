@@ -75,7 +75,7 @@ export function ProjectsPage() {
       title="Projects"
       actions={
         <Button asChild>
-          <Link to="/projects/new">New project</Link>
+          <Link to="/new/project">New project</Link>
         </Button>
       }
     >

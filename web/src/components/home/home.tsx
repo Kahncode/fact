@@ -34,7 +34,7 @@ function Week({
     );
   }
   const link = project
-    ? ({ to: "/$project/insights", params: { project }, search: { range: "7d" } } as const)
+    ? ({ to: "/projects/$project/insights", params: { project }, search: { range: "7d" } } as const)
     : undefined;
   return (
     <div className="flex flex-col gap-6 xl:col-span-2">

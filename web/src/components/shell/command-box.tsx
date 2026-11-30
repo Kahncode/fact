@@ -53,7 +53,7 @@ function useRunCommand(onError: (message: string) => void) {
     start.mutate(command, {
       onSuccess: (started) =>
         void navigate({
-          to: "/$project/runs/$runId",
+          to: "/projects/$project/runs/$runId",
           params: { project: command.project, runId: started.run_id },
         }),
       onError: (error) => {

@@ -24,7 +24,7 @@ export function UnresolvedBadge() {
 
 /**
  * The global inbox entry, like GitHub's notifications icon. Inside a project it opens the project's Inbox tab;
- * elsewhere your inbox across projects.
+ * elsewhere your inbox across projects, on Home (`/`).
  */
 export function NotificationsLink() {
   const { project } = useParams({ strict: false });
@@ -39,11 +39,16 @@ export function NotificationsLink() {
     </>
   );
   return project ? (
-    <Link to="/$project/inbox" params={{ project }} aria-label={label} className={className}>
+    <Link
+      to="/projects/$project/inbox"
+      params={{ project }}
+      aria-label={label}
+      className={className}
+    >
       {content}
     </Link>
   ) : (
-    <Link to="/inbox" aria-label={label} className={className}>
+    <Link to="/" aria-label={label} className={className}>
       {content}
     </Link>
   );

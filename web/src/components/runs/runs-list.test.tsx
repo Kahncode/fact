@@ -179,5 +179,5 @@ test("`j` and `k` move the focused row and Enter opens its run", async () => {
   expect(links[0]).toHaveFocus();
   fireEvent.keyDown(links[0] ?? document.body, { key: "Enter" });
 
-  await expect.poll(() => router.state.location.pathname).toBe("/demo/runs/a");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/demo/runs/a");
 });

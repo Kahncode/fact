@@ -52,7 +52,7 @@ test("every project with its 7 days, found by search and filtered by state", asy
 
   expect(await screen.findByRole("link", { name: "New project" })).toHaveAttribute(
     "href",
-    "/projects/new",
+    "/new/project",
   );
   const shop = (await screen.findByRole("link", { name: "shop" })).closest("tr");
   await within(shop as HTMLElement).findByText("2 · 3");

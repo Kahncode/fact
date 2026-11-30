@@ -133,7 +133,7 @@ function Held({ project, held }: { project: string; held: Map<Hold | "other", nu
       {reasons.map((reason) => (
         <Link
           key={reason}
-          to="/$project/tasks"
+          to="/projects/$project/tasks"
           params={{ project }}
           className="inline-flex items-center gap-1.5 rounded-full bg-paper-sunken px-2 py-px hover:text-sage-ink"
         >
@@ -153,7 +153,7 @@ function Held({ project, held }: { project: string; held: Map<Hold | "other", nu
 export function Queue({ project }: { project: string }) {
   const tasks = useQuery(tasksQuery(project));
   const { runs, rows: running } = useRunning(project);
-  const link = { to: "/$project/tasks", params: { project } } as const;
+  const link = { to: "/projects/$project/tasks", params: { project } } as const;
   const { next, held } = queueOf(tasks.data ?? []);
   const pending = tasks.isPending || runs.isPending;
   return (

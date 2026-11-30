@@ -40,7 +40,11 @@ export function HomeFinished({ project }: { project?: string | undefined }) {
   const names = project ? [project] : (projects.data ?? []).map((known) => known.name);
   const latest = useLatest(names);
   const link = project
-    ? ({ to: "/$project/tasks", params: { project }, search: { view: "finished" } } as const)
+    ? ({
+        to: "/projects/$project/tasks",
+        params: { project },
+        search: { view: "finished" },
+      } as const)
     : undefined;
   return (
     <HomeSection id="home-finished" title="Recently finished" count={null} link={link}>

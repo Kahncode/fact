@@ -44,7 +44,7 @@ export function TaskRunLink({
 }) {
   return (
     <Link
-      to="/$project/runs/$runId"
+      to="/projects/$project/runs/$runId"
       params={{ project, runId: run.id }}
       className="inline-flex flex-wrap items-center gap-2 text-sm hover:underline"
     >

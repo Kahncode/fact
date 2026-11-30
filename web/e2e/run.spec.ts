@@ -6,9 +6,9 @@ import { expect, test } from "@playwright/test";
 test("a run with a loop lists every attempt in its steps table, a row opening its panel", async ({
   page,
 }) => {
-  await page.goto("/demo/runs");
+  await page.goto("/projects/demo/runs");
   await page.getByRole("row").filter({ hasText: "task:seed-loop" }).getByText("Succeeded").click();
-  await expect(page).toHaveURL(/\/demo\/runs\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+$/);
 
   const steps = page.getByRole("table", { name: "Steps" });
   await expect(steps.getByRole("row")).toHaveCount(6); // the header and five attempts
@@ -32,7 +32,7 @@ test("a run with a loop lists every attempt in its steps table, a row opening it
 });
 
 test("clicking a node of the run graph opens its side panel", async ({ page }) => {
-  await page.goto("/demo/runs");
+  await page.goto("/projects/demo/runs");
   await page.getByRole("row").filter({ hasText: "task:seed-loop" }).getByText("Succeeded").click();
 
   const graph = page.getByRole("region", { name: "Run graph" });
@@ -51,7 +51,7 @@ test("an open step splits the page across the window, resizes, and closes on Esc
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto("/demo/runs");
+  await page.goto("/projects/demo/runs");
   await page.getByRole("row").filter({ hasText: "task:seed-loop" }).getByText("Succeeded").click();
   await page
     .getByRole("table", { name: "Steps" })
