@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import { activeRunsQuery } from "@/api/home-queries";
 import { projectsQuery } from "@/api/queries";
@@ -51,6 +52,20 @@ function Row({
   );
 }
 
+/** Every run of `project`, or of every project without it. */
+function AllRunsLink({ project }: { project: string | undefined }) {
+  const style = "text-sm text-sage-ink hover:underline";
+  return project ? (
+    <Link to="/$project/runs" params={{ project }} className={style}>
+      All runs
+    </Link>
+  ) : (
+    <Link to="/runs" className={style}>
+      All runs
+    </Link>
+  );
+}
+
 /**
  * The tasks in flight of `project` or, without it, of every project (each row then names its project, and the tasks
  * waiting on you are left to Needs you). `title` names the list: "In flight" on Home, "Running" in a project's Flow.
@@ -77,12 +92,15 @@ export function InFlightList({
   const Heading = top ? "h2" : "h3";
   return (
     <section aria-labelledby={id} className={cn("flex flex-col", top ? "gap-3" : "gap-2")}>
-      <Heading id={id} className={cn("font-semibold", top ? "text-lg" : "text-base")}>
-        {title}{" "}
-        <span className={cn("font-mono font-bold", top ? "text-base" : "text-sm")}>
-          {runs.data ? rows.length : "–"}
-        </span>
-      </Heading>
+      <div className="flex items-baseline justify-between gap-2">
+        <Heading id={id} className={cn("font-semibold", top ? "text-lg" : "text-base")}>
+          {title}{" "}
+          <span className={cn("font-mono font-bold", top ? "text-base" : "text-sm")}>
+            {runs.data ? rows.length : "–"}
+          </span>
+        </Heading>
+        <AllRunsLink project={project} />
+      </div>
       {runs.isPending && <Loading label="Loading what runs…" />}
       {runs.isError && (
         <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
