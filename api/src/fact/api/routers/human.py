@@ -19,6 +19,7 @@ from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
 from fact.api.scheduler import run_ended
+from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.temporal import temporal_client
 from fact.core.activity_contract import ReportStatusInput
@@ -197,6 +198,7 @@ async def _force_stop(
     run.status = RunStatus.FINISHED
     run.outcome = RunOutcome.STOPPED
     run.ended_at = datetime.now(UTC)
+    clear(run)  # its slot goes to the pool's next start
     await close_running_steps(session, run)
     await run_changed(session, run, was)
     await _notify_held(session, run, temporal_link(settings, run.workflow_id))

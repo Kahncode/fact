@@ -1,0 +1,60 @@
+"""`Standard` and its pool slot: CI keeps it, a review wait gives it back, and the rework waits for a grant."""
+
+from datetime import UTC, datetime
+
+from fact.core.activity_contract import AGENT_STEP, RECORD_RUN_SLOT, WAIT_FOR_CI, WAIT_FOR_REVIEW, Comment
+from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.gates import SLOT_GRANTED
+from fact.core.types import RunResult, StepResult
+from fact.sdk.slots import WAITING_FOR_SLOT
+from gate_harness import until_status
+from standard_env import WORKFLOW_QUEUE
+from standard_harness import FakeActivities, workers
+from standard_inputs import run_input
+from standard_variants import Reviewed
+from temporal_env import terminate_if_running, time_skipping_env
+
+COMMENT = Comment(
+    id=55, kind="review_comment", author="octo", body="Rename", created_at=datetime(2026, 11, 27, tzinfo=UTC)
+)
+REPLY = StepResult(
+    outcome=StepOutcome.PASSED, outputs={"status": "done", "decision": "reply", "replies": [], "instructions": ""}
+)
+
+
+def _prompts(fakes: FakeActivities) -> list[str]:
+    return [s.prompt_name for s in fakes.of(AGENT_STEP)]
+
+
+async def test_a_review_gives_the_slot_back_and_changes_requested_wait_for_a_grant_across_a_worker_restart() -> None:
+    fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT], slot_free=False)
+    fakes.review_reply = [REPLY]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Reviewed, cached=False):
+        handle = await env.client.start_workflow(
+            Reviewed.run, run_input(), id="run-slot", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await until_status(handle, lambda s: s.waiting == WAITING_FOR_SLOT, idle=True)
+        except BaseException:
+            await terminate_if_running(handle)
+            raise
+    try:
+        names = [n for n, _ in fakes.calls]
+        before_review = names[: names.index(WAIT_FOR_REVIEW)]
+        assert WAIT_FOR_CI in before_review
+        assert RECORD_RUN_SLOT not in before_review[: before_review.index(WAIT_FOR_CI) + 1]  # CI keeps the slot
+        assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True]  # given back for review, asked again
+        assert "review_reply" not in _prompts(fakes)  # its session waits for the grant
+
+        await handle.signal(SLOT_GRANTED)  # no worker runs: the grant waits in the workflow's history
+        async with workers(
+            env.client, fakes, Reviewed, cached=False
+        ):  # a new worker replays the run, its request included
+            result = await handle.result()
+    finally:
+        await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert "review_reply" in _prompts(fakes)
+    assert [s.ask for s in fakes.of(RECORD_RUN_SLOT)] == [False, True, False]  # the second review wait gives it back

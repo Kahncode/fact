@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
+from fact.core.activity_contract import PREPARE_WORKSPACE, runner_queue
 from fact.core.types import RunInput, Task, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.base import FactWorkflow
 from fact.worker.activities.workspace import WorkspaceActivities
@@ -53,7 +53,7 @@ async def test_workspace_spec_carries_the_sandbox(workflow_name: str, sandbox: s
     task = Task(key="task:X-1", id="X-1", title="t")
     run_input = RunInput(run_id=f"run-{uuid.uuid4().hex[:8]}", project="acme", task=task)
     async with (
-        Worker(env.client, task_queue=CONTROL_QUEUE, activities=[prepare]),
+        Worker(env.client, task_queue=runner_queue(run_input.runner_pool), activities=[prepare]),
         Worker(
             env.client,
             task_queue=QUEUE,

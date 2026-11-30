@@ -7,6 +7,7 @@ from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.use import factory_checkout
 from fact.core import generations
+from fact.core.generations import WORKER_ROLES as ROLES
 from fact.core.settings import Settings
 
 OLD, NEW, NEWER = "a" * 40, "b" * 40, "e" * 40
@@ -63,11 +64,16 @@ def started(workers: Generations, projects: dict[str, str]) -> generations.Gener
     return newest
 
 
+def worker_specs(checkout_name: str, generation_id: str) -> list[ChildSpec]:
+    """Stand in for a generation's two worker processes: its control worker, then its runner."""
+    return [ChildSpec(f"worker-{generation_id}-{role}", [checkout_name, generation_id, role]) for role in ROLES]
+
+
 def make_workers(settings: Settings, run_dir: Path) -> Generations:
     """Return the generations manager, its first generation of `OLD` up with the project at `HOME`."""
     manager = Generations(
         settings,
-        worker_spec=lambda checkout, g: ChildSpec(f"worker-{g.id}", [checkout.name, g.id]),
+        worker_spec=lambda checkout, g: worker_specs(checkout.name, g.id),
         api_spec=lambda checkout: ChildSpec("api", [checkout.name]),
         in_use=lambda _: set(),
         ready=lambda checkout: checkout.is_dir(),

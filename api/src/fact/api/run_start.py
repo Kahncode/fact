@@ -192,6 +192,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         handoff_ref=handoff_ref,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
+        runner_pool=found.config.runner_pool,
         webhooks=webhooks,
     )
 

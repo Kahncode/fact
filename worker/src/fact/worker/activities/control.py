@@ -6,6 +6,8 @@ Control activities: bookkeeping a workflow needs around its steps.
   and home SHA. Those two come from the project version whose activity workers these are (`activity_workers.py`): a
   run's activities run on its build.
 - `record_run_waiting`: mark the run `waiting` while it sleeps without a gate (a usage limit), then `running` again.
+- `record_run_slot`: give the run's pool slot back before a long wait, or ask for one once it has work again
+  (`POST /runs/{id}/slot`); it returns whether the run holds one now (else the `slot_granted` signal brings it).
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
 - `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
@@ -19,11 +21,13 @@ import httpx
 from fact.core.activity_contract import (
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
+    RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
     RECORD_STEP_OUTCOME,
     RecordOutputInput,
     RunFinishedInput,
+    RunSlotInput,
     RunStartedInput,
     RunWaitingInput,
     StepOutcomeInput,
@@ -84,6 +88,14 @@ class ControlActivities:
             with bind_run(spec.run_id):
                 log.info("run_waiting" if spec.waiting else "run_resumed", reason=spec.reason)
 
+    @activity.defn(name=RECORD_RUN_SLOT)
+    async def record_run_slot(self, spec: RunSlotInput) -> bool:
+        response = await self._send(spec.run_id, "post", f"{self._base}/runs/{spec.run_id}/slot", {"ask": spec.ask})
+        holds = bool(response.json()["holds_slot"])
+        with bind_run(spec.run_id):
+            log.info("run_slot_asked" if spec.ask else "run_slot_released", holds_slot=holds)
+        return holds
+
     @activity.defn(name=RECORD_OUTPUT)
     async def record_output(self, spec: RecordOutputInput) -> None:
         output = spec.output
@@ -104,7 +116,7 @@ class ControlActivities:
         with bind_run(run_id):
             log.info("run_recorded", **{k: str(v) for k, v in body.items()})
 
-    async def _send(self, run_id: str, method: str, url: str, body: dict[str, Any]) -> None:
+    async def _send(self, run_id: str, method: str, url: str, body: dict[str, Any]) -> httpx.Response:
         """Send `body`; a 4xx will not get better on retry, anything else is left to the activity's retry policy."""
         try:
             response = await self._http.request(method, url, json=body)
@@ -114,6 +126,7 @@ class ControlActivities:
                 msg = f"runs API refused the update of run {run_id}: {exc.response.status_code} {exc.response.text}"
                 raise _non_retryable(msg) from exc
             raise
+        return response
 
 
 def _now() -> str:

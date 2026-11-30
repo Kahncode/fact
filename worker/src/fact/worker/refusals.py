@@ -1,5 +1,5 @@
 """
-Take a project's refusals out of the inbox once one of its versions loads (`fact.worker.generation.notify_refused`).
+Notify a project's refused versions (`notify_refused`), and take them out of the inbox once one of its versions loads.
 
 A refused version (its `.fact/` failing the check, a sandbox that does not build, a home out of reach) sends one
 `error` notification keyed `version_refused:<project>:...`. The worker is the only one that knows when the project's
@@ -8,9 +8,12 @@ next version loads and is made current, so it resolves them then, through the AP
 are matched by key, not by the notification's project, so one an older worker sent without its project goes too.
 """
 
+import hashlib
+
 import httpx
 from fact.core.enums import NotificationKind
 from fact.core.logging import get_logger
+from fact.worker.generation import Refused
 
 log = get_logger(__name__)
 
@@ -31,3 +34,28 @@ async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str) 
                 (await http.post(f"{base}/api/v1/notifications/{item['id']}/resolve")).raise_for_status()
     except httpx.HTTPError as exc:
         log.warning("refusals_not_resolved", project=project, error=str(exc))
+
+
+def _refusal_key(item: Refused) -> str:
+    """Key a refusal by its version, not its message: a failed build's output differs at every attempt."""
+    if item.home_sha is None:  # refused before its SHA was known (the home unreachable): the message is all there is
+        return f"version_refused:{item.project}:{hashlib.sha256(item.error.encode()).hexdigest()[:16]}"
+    return f"version_refused:{item.project}:{item.home_sha}:{item.sandbox or ''}"
+
+
+async def notify_refused(http: httpx.AsyncClient, api_url: str, refused: list[Refused]) -> None:
+    """Best effort: one `error` notification per refused version (and sandbox), so a restart does not repeat it."""
+    for item in refused:
+        key = _refusal_key(item)
+        body = {
+            "kind": NotificationKind.ERROR.value,
+            "project": item.project,
+            "title": f"Project {item.project}: the worker refused its version"[:300],
+            "body": item.error,
+            "dedupe_key": key,
+        }
+        try:
+            response = await http.post(f"{api_url.rstrip('/')}/api/v1/notifications", json=body)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            log.warning("refusal_not_notified", project=item.project, error=str(exc))

@@ -19,6 +19,7 @@ from fact.api.run_schemas import (
 )
 from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
+from fact.api.slots import clear
 from fact.core.artifacts import LocalArtifactStore
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Project, Run, Step
@@ -98,7 +99,7 @@ async def update_run(
     run_id: str, body: RunUpdate, request: Request, session: Session, background: BackgroundTasks
 ) -> RunOut:
     """
-    Update the run; once it ends, its pool's next task starts (`run_ended`, after the response).
+    Update the run; once it ends, it gives its slot back and its pool's next start follows (`run_ended`).
 
     The notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).
     """
@@ -108,6 +109,7 @@ async def update_run(
         setattr(run, field, value)
     if run.status == RunStatus.FINISHED:
         await close_running_steps(session, run)
+        clear(run)  # its slot goes to the pool's next start
     await run_changed(session, run, was)
     await session.commit()
     if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:

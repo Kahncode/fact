@@ -35,6 +35,7 @@ from fact.core.activity_inputs import (
     RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
+    RunSlotInput,
     RunStartedInput,
     RunWaitingInput,
     ScriptStepInput,
@@ -105,6 +106,7 @@ __all__ = [
     "RECORD_GATE_OPENED",
     "RECORD_OUTPUT",
     "RECORD_RUN_FINISHED",
+    "RECORD_RUN_SLOT",
     "RECORD_RUN_STARTED",
     "RECORD_RUN_WAITING",
     "RECORD_STEP_OUTCOME",
@@ -163,6 +165,7 @@ __all__ = [
     "ReviewEvent",
     "ReviewEventKind",
     "RunFinishedInput",
+    "RunSlotInput",
     "RunStartedInput",
     "RunWaitingInput",
     "ScriptStepInput",
@@ -176,13 +179,15 @@ __all__ = [
     "WaitForCIInput",
     "WaitForReviewInput",
     "Zone",
+    "machine_queue",
     "runner_queue",
     "spec_for",
     "workflow_queue",
 ]
 
 CONTROL_QUEUE = "control"  # holds the GitHub App and the API; PR, tracker and bookkeeping steps
-RUNNER_QUEUE_PREFIX = "runner-"  # a pool's runners poll `runner-<pool>`: agents, the repository's commands, git
+RUNNER_QUEUE_PREFIX = "runner-"  # a pool's runners poll `runner-<pool>` (`prepare_workspace`) and their machine's
+# `runner-<pool>-<machine id>`: every other workspace activity of a run its machine prepared
 WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`, one worker deployment per project
 
 PREPARE_WORKSPACE = "prepare_workspace"
@@ -204,6 +209,7 @@ SYNC_BASE = "sync_base"
 RECORD_RUN_STARTED = "record_run_started"
 RECORD_RUN_FINISHED = "record_run_finished"
 RECORD_RUN_WAITING = "record_run_waiting"
+RECORD_RUN_SLOT = "record_run_slot"  # give the run's pool slot back, or ask for one (`fact.sdk.slots`)
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"
@@ -230,7 +236,8 @@ AGENT_INTERRUPTED = "AgentInterrupted"
 HEARTBEAT_INTERVAL = timedelta(seconds=30)  # the worker heartbeats every running activity this often
 HEARTBEAT_TIMEOUT = timedelta(minutes=2)  # an attempt not heard from for this long is given up and retried
 
-# `control`: the control queue; `workspace`: the queue the run's `WorkspaceHandle` names (its runner's)
+# `control`: the control queue; `workspace`: the queue the run's `WorkspaceHandle` names (its runner machine's), or
+# for `prepare_workspace` before the run has one, its pool's `runner-<pool>`
 Zone = Literal["control", "workspace"]
 # `wait`: a cancelled activity is awaited until it has stopped, so nothing it does overlaps what comes next;
 # `try`: the workflow goes on at once
@@ -282,8 +289,9 @@ ANSWER_TIMEOUT = timedelta(days=30)  # one wait for comments answering a questio
 _CONTROL = ActivitySpec("control", CONTROL_DURATION)
 
 ACTIVITY_SPECS: dict[str, ActivitySpec] = {
-    # control: no handle exists yet; a stale attempt must stop before its retry, which returns its workspace
-    PREPARE_WORKSPACE: ActivitySpec("control", CONTROL_DURATION, cancellation="wait"),
+    # on the pool's queue (`runner-<pool>`) while the run has no handle, then on the machine's that returned it; a
+    # stale attempt must stop before its retry, which returns its workspace
+    PREPARE_WORKSPACE: ActivitySpec("workspace", CONTROL_DURATION, cancellation="wait"),
     TEARDOWN_WORKSPACE: ActivitySpec("workspace", CONTROL_DURATION),
     # a stop tears the workspace down only once the session, the check or git has stopped in it
     AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
@@ -308,6 +316,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_RUN_STARTED: _CONTROL,
     RECORD_RUN_FINISHED: _CONTROL,
     RECORD_RUN_WAITING: _CONTROL,
+    RECORD_RUN_SLOT: _CONTROL,
     RECORD_GATE_OPENED: _CONTROL,
     RECORD_GATE_ANSWERED: _CONTROL,
     RECORD_OUTPUT: _CONTROL,
@@ -345,3 +354,8 @@ def workflow_queue(project: str) -> str:
 def runner_queue(pool: str) -> str:
     """Task queue of a runner pool's workspace activities: every runner serving the pool polls it."""
     return f"{RUNNER_QUEUE_PREFIX}{pool}"
+
+
+def machine_queue(pool: str, machine: str) -> str:
+    """Task queue of one runner machine of a pool: every workspace activity of the runs it prepared goes there."""
+    return f"{runner_queue(pool)}-{machine}"

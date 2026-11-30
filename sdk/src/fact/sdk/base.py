@@ -18,7 +18,16 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.experiments import RunExperiments
-    from fact.core.gates import ANSWER_GATE, GITHUB_EVENT, STATUS, STEER, GateAnswer, GitHubEvent, WorkflowStatus
+    from fact.core.gates import (
+        ANSWER_GATE,
+        GITHUB_EVENT,
+        SLOT_GRANTED,
+        STATUS,
+        STEER,
+        GateAnswer,
+        GitHubEvent,
+        WorkflowStatus,
+    )
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
@@ -94,6 +103,11 @@ class FactWorkflow:
     def steer(self, text: str) -> None:
         """Queue instructions for the next agent session; a running session is never interrupted."""
         self.fact_run.human.steer(text)
+
+    @workflow.signal(name=SLOT_GRANTED)
+    def slot_granted(self) -> None:
+        """`start_next` gave the run, asking for a slot, one of its pool's (`fact.sdk.slots`)."""
+        self.fact_run.slots.granted()
 
     @workflow.signal(name=GITHUB_EVENT)
     def github_event(self, event: GitHubEvent) -> None:

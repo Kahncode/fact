@@ -1,0 +1,74 @@
+"""
+`python -m fact.worker --role control`: the workflows and the control activities, no workspace.
+
+One workflow worker per served project version on `wf-<project>` (versioned and pinned, `deployments.py`), with the
+version's control activities on the `control` queue (`version_workers.py`). It loads the registered projects (the
+project registry, read from the API, `registry.py`) and builds their sandbox images (a version whose images do not
+build is refused; without Docker, a `docker` version makes it exit before its start), makes their versions current
+(the newest generation only), notifies the versions it refused, and while it runs loads each project's new `.fact/`
+versions beside the old ones and drains the old ones (`config_versions.py`). With `--generation`, it records the
+home SHAs the generation's first start loads, then marks the generation started, which the generation's runner waits
+for. Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler runs in the API now.
+"""
+
+import asyncio
+from contextlib import AsyncExitStack
+
+from fact.core import generations
+from fact.core.activity_contract import CONTROL_QUEUE
+from fact.core.logging import configure_logging, get_logger
+from fact.core.settings import get_settings
+from fact.worker.client import api_http, connect
+from fact.worker.config_versions import ConfigVersions
+from fact.worker.generation import make_current, serve, still_newest
+from fact.worker.loader import factory_sha
+from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
+from fact.worker.refusals import notify_refused, resolve_refusals
+from fact.worker.registry import ApiRegistry
+from fact.worker.runners import LocalRunner
+from fact.worker.scheduler import delete_leftover_schedule
+from fact.worker.version_workers import VersionWorkers
+
+
+async def run_control(generation: str | None = None) -> None:
+    settings = get_settings()
+    configure_logging(settings.env)
+    client = await connect(settings)
+    log = get_logger("fact.worker")
+    github = github_app(settings)
+    local = LocalRunner(settings, github=github)  # its clone URLs only: the control worker prepares no workspace
+    async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+        registry = ApiRegistry(http, settings.api_url)
+        refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
+        served = await serve(settings, local, generation, refs)
+        projects = served.projects
+        # a transient failure is retried (and notified if it lasts) by the config rounds of the worker that watches
+        await notify_refused(
+            http, settings.api_url, [r for r in served.refused if r.incompatible or not served.current]
+        )
+        workers = VersionWorkers(client, settings, http, local, github)
+        versions = ConfigVersions(
+            version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)
+        )
+        stack.push_async_callback(versions.aclose)
+        homes = {ref.name: ref.home for ref in refs}  # each one watched, a refused one included
+        await versions.start(projects, served.draining, homes, served.refused)
+        await make_current(client, served)
+        if served.current:
+            for loaded in projects:
+                await resolve_refusals(http, settings.api_url, loaded.project)
+        if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade
+            generations.mark_started(generations.generations_dir(settings.data_dir), generation)
+        await delete_leftover_schedule(client)
+        queues = [CONTROL_QUEUE, *(p.task_queue for p in projects)]
+        log.info(
+            "worker_started",
+            role="control",
+            generation=generation,
+            current=served.current,
+            queues=queues,
+            address=settings.temporal.address,
+        )
+        watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
+        stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done
+        await asyncio.Event().wait()  # until cancelled: Ctrl-C, Ctrl-Break or the stop file

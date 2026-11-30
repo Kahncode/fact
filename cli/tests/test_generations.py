@@ -1,4 +1,4 @@
-"""`fact dev --pinned` runs one worker per generation that should run, and stops one whose versions are drained."""
+"""`fact dev --pinned` runs a control worker and a runner per generation that should run, and stops drained ones."""
 
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
+from follow_fakes import worker_specs
 
 A, B = "a" * 40, "b" * 40
 HOME = "c" * 40
@@ -58,7 +59,7 @@ def clock() -> Clock:
 def manager(settings: Settings, temporal: Temporal, clock: Clock) -> Generations:
     return Generations(
         settings,
-        worker_spec=lambda checkout, g: ChildSpec(f"worker-{g.id}", [checkout.name, g.id]),
+        worker_spec=lambda checkout, g: worker_specs(checkout.name, g.id),
         api_spec=lambda checkout: ChildSpec("api", [checkout.name]),
         in_use=temporal,
         ready=lambda checkout: checkout.is_dir(),
@@ -82,9 +83,9 @@ def _record_home(settings: Settings, generation: Generation, home: str = HOME) -
 def test_fact_use_starts_a_new_generation_next_to_the_old_one_which_stops_once_drained(
     settings: Settings, manager: Generations, temporal: Temporal, clock: Clock, tmp_path: Path
 ) -> None:
-    [worker_a] = manager.initial(_pin(settings, A), RunDir(tmp_path / "run"))
+    control_a, runner_a = manager.initial(_pin(settings, A), RunDir(tmp_path / "run"))
     gen_a = _record_home(settings, generations.newest(manager.directory))
-    assert worker_a.argv == [A, gen_a.id]
+    assert (control_a.argv, runner_a.argv) == ([A, gen_a.id, "control"], [A, gen_a.id, "runner"])
     assert _tick(manager, clock) is None
 
     _pin(settings, B)  # `fact use main` while `fact dev` runs
@@ -94,12 +95,13 @@ def test_fact_use_starts_a_new_generation_next_to_the_old_one_which_stops_once_d
     assert changes is not None
     gen_b = generations.newest(manager.directory)
     assert gen_b.factory == B
-    assert [s.argv for s in changes.start] == [[B], [B, gen_b.id]]  # the API from B's pin, then B's worker
+    # the API from B's pin, then B's workers
+    assert [s.argv for s in changes.start] == [[B], [B, gen_b.id, "control"], [B, gen_b.id, "runner"]]
     assert changes.stop == ()
 
     assert _tick(manager, clock) is None  # A's run waits for review: DRAINING
     temporal.in_use = set()  # its PR merged and the run ended: DRAINED
-    assert _tick(manager, clock) == Changes(stop=(f"worker-{gen_a.id}",))
+    assert _tick(manager, clock) == Changes(stop=generations.worker_names(gen_a))  # both, as one generation
     assert _tick(manager, clock) is None
 
 
@@ -114,14 +116,14 @@ def test_after_a_reboot_every_generation_with_runs_starts_from_its_own_pin(
     temporal.in_use = None  # Temporal is starting
 
     workers = manager.initial(_pin(settings, B), RunDir(tmp_path / "run"))
-    assert [w.name for w in workers] == [f"worker-{gen_b.id}"]  # the newest, at once
+    assert [w.name for w in workers] == [f"worker-{gen_b.id}-control", f"worker-{gen_b.id}-runner"]  # at once
     assert _tick(manager, clock) is None  # nothing is known yet: nothing starts or stops
 
     temporal.in_use = {*gen_a.versions(), *gen_b.versions()}
     changes = _tick(manager, clock)
 
     assert changes is not None
-    assert [s.argv for s in changes.start] == [[A, gen_a.id]]
+    assert [s.argv for s in changes.start] == [[A, gen_a.id, "control"], [A, gen_a.id, "runner"]]
     assert gen_old.id not in manager.running
     assert generations.newest(directory) == gen_b  # no new generation for a pin already served
 
@@ -144,12 +146,19 @@ def test_a_restarted_fact_dev_adopts_an_older_generations_live_worker(
     _pin(settings, A)
     gen_a = _record_home(settings, generations.create(directory, A))
     run_dir = RunDir(tmp_path / "run")
-    me = psutil.Process()  # stands in for A's worker, still running from the last `fact dev`
-    run_dir.write(f"worker-{gen_a.id}", ProcessRecord("worker", A, me.pid, me.create_time(), None, [A, gen_a.id]))
+    me = psutil.Process()  # stands in for A's control worker, still running from the last `fact dev`
+    name = f"worker-{gen_a.id}-control"
+    run_dir.write(name, ProcessRecord(name, A, me.pid, me.create_time(), None, [A, gen_a.id, "control"]))
 
     workers = manager.initial(_pin(settings, B), run_dir)
 
-    assert [w.argv for w in workers] == [[B, generations.newest(directory).id], [A, gen_a.id]]
+    newest = generations.newest(directory).id
+    assert [w.argv for w in workers] == [
+        [B, newest, "control"],
+        [B, newest, "runner"],
+        [A, gen_a.id, "control"],
+        [A, gen_a.id, "runner"],  # its runner too: the generation's processes go together
+    ]
 
 
 def test_a_generation_whose_worker_fails_to_start_leaves_the_previous_current_and_is_retried(
@@ -163,14 +172,17 @@ def test_a_generation_whose_worker_fails_to_start_leaves_the_previous_current_an
     assert changes is not None
     gen_b = generations.newest(manager.directory)
 
-    assert manager.exited(f"worker-{gen_b.id}", 1) is False  # not started again: it exited before its start
+    assert manager.exited(f"worker-{gen_b.id}-control", 1) is False  # not started again: it exited before its start
+    assert manager.exited(f"worker-{gen_b.id}-runner", 1) is False  # its runner exits with the generation gone
 
     assert generations.newest(manager.directory) == gen_a  # still current
     retry = _tick(manager, clock)
     assert retry is not None
-    assert [s.argv for s in retry.start] == [[B, gen_b.id]]  # the same generation again; the API already runs B
+    # the same generation again; the API already runs B
+    assert [s.argv for s in retry.start] == [[B, gen_b.id, "control"], [B, gen_b.id, "runner"]]
     generations.mark_started(manager.directory, gen_b.id)
-    assert manager.exited(f"worker-{gen_b.id}", 1) is True  # a crash once started: started again
+    assert manager.exited(f"worker-{gen_b.id}-control", 1) is True  # a crash once started: started again
+    assert manager.exited(f"worker-{gen_b.id}-runner", 1) is True
 
 
 def test_a_home_commit_outside_fact_stops_the_older_generations_worker_once_the_newest_started(
@@ -179,13 +191,13 @@ def test_a_home_commit_outside_fact_stops_the_older_generations_worker_once_the_
     checkout = _pin(settings, A)
     manager.initial(checkout, RunDir(tmp_path / "run"))
     older = _record_home(settings, generations.newest(manager.directory))
-    [worker] = manager.add(checkout)  # the follower saw the home move
+    worker, _ = manager.add(checkout)  # the follower saw the home move
     newest = generations.newest(manager.directory)
     same_tree = Generation(newest.id, A, {"acme": "e" * 40}, dict(older.configs))  # another home SHA, same `.fact/`
     generations.write(manager.directory, same_tree)
     temporal.in_use = set(older.versions())  # the shared version is current
 
-    assert worker.argv == [A, newest.id]
+    assert worker.argv == [A, newest.id, "control"]
     assert _tick(manager, clock) is None  # the newest's worker is not through its start yet: the older one stays
     generations.mark_started(manager.directory, newest.id)
-    assert _tick(manager, clock) == Changes(stop=(f"worker-{older.id}",))  # the newest polls the same build id
+    assert _tick(manager, clock) == Changes(stop=generations.worker_names(older))  # the newest polls its build ids

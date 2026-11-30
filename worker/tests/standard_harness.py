@@ -16,6 +16,7 @@ from fact.core.activity_contract import (
     RECORD_GATE_OPENED,
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
+    RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
     RECORD_STEP_OUTCOME,
@@ -33,6 +34,7 @@ from fact.core.activity_contract import (
     RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
+    RunSlotInput,
     RunStartedInput,
     RunWaitingInput,
     ShellStepInput,
@@ -47,7 +49,7 @@ from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.loader import sandbox_runner
 from gate_harness import answer
-from standard_env import OPTIONS, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
+from standard_env import OPTIONS, POOL_QUEUE, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
 from standard_inputs import BRANCH, CLEAN_REVIEW, LEARNED, LOW_RISK, REPLY, run_input
 from standard_pr_fakes import FakePRSteps
 from standard_question_fakes import FakeQuestionSteps
@@ -88,6 +90,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     client: Client | None = None  # set by `started_standard`, to answer gates
     workspaces: str = "/ws"  # where `prepare_workspace` puts the run's folder: a real one for activities that use it
     fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
+    slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
@@ -108,6 +111,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_RUN_WAITING)
     async def record_run_waiting(self, spec: RunWaitingInput) -> None:
         self._call(RECORD_RUN_WAITING, spec)
+
+    @activity.defn(name=RECORD_RUN_SLOT)
+    async def record_run_slot(self, spec: RunSlotInput) -> bool:
+        self._call(RECORD_RUN_SLOT, spec)
+        return spec.ask and self.slot_free
 
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:
@@ -217,15 +225,26 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
 
 @asynccontextmanager
 async def workers(
-    client: Client, fakes: FakeActivities, workflow_cls: type, real: Sequence[Callable[..., Any]] = ()
+    client: Client,
+    fakes: FakeActivities,
+    workflow_cls: type,
+    real: Sequence[Callable[..., Any]] = (),
+    *,
+    cached: bool = True,
 ) -> AsyncIterator[None]:
-    """Run `workflow_cls` on the fakes, and on the `real` activities given instead of them."""
+    """
+    Run `workflow_cls` on the fakes, and on the `real` activities given instead of them.
+
+    Without `cached`, the workflow worker keeps no run in memory: each workflow task replays the run's history, as a
+    restarted worker does, and a test may stop it and start another between two tasks.
+    """
     activities = [
         fakes.record_run_started,
         fakes.record_run_finished,
         fakes.record_output,
         fakes.record_step_outcome,
         fakes.record_run_waiting,
+        fakes.record_run_slot,
         fakes.prepare_workspace,
         fakes.teardown_workspace,
         fakes.mark_task_done,
@@ -266,12 +285,15 @@ async def workers(
             workflow_runner=sandbox_runner(),
             interceptors=[ExperimentsInterceptor()],  # as the worker runs it
             **OPTIONS,
+            **({} if cached else {"max_cached_workflows": 0}),
         )
         await stack.enter_async_context(workflows)
         control = Worker(client, task_queue=CONTROL_QUEUE, activities=zones["control"], **OPTIONS)
         await stack.enter_async_context(control)
         workspace = Worker(client, task_queue=RUNNER_QUEUE, activities=zones["workspace"], **OPTIONS)
         await stack.enter_async_context(workspace)
+        prepare = [fn for fn in zones["workspace"] if activity_name(fn) == PREPARE_WORKSPACE]
+        await stack.enter_async_context(Worker(client, task_queue=POOL_QUEUE, activities=prepare, **OPTIONS))
         yield
 
 

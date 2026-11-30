@@ -1,8 +1,9 @@
 """
-Worker generations: a factory pin with each project's home SHA, served by one worker process each.
+Worker generations: a factory pin with each project's home SHA, served by a control worker and a runner each.
 
 A generation's record is `<data_dir>/run/generations/<id>.json`. `fact dev` creates it, with the factory SHA, when it
-starts a pin's worker for the first time; that worker (`python -m fact.worker --generation <id>`) records each
+starts a pin's workers for the first time; its control worker (`python -m fact.worker --role control --generation
+<id>`) records each
 project's home SHA and config version (the git tree hash of its `.fact/`) once it has loaded it, so the generation
 loads the same SHAs at every later start, and its build ids (`<factory SHA[:12]>+<config version>`) are known. It also
 records the projects it refused as incompatible, which the API holds (`refused_incompatible`). When a project's
@@ -10,8 +11,9 @@ records the projects it refused as incompatible, which the API holds (`refused_i
 old one, which it keeps under `draining` (and serves at every later start) until no run is pinned to it. Ids are
 `<n>-<factory SHA[:12]>`, `n` counting up, so the newest generation is the one with the greatest `n`: only it makes
 its versions current (`docs/spec/14-dogfooding-and-safety.md`, Upgrading while it runs). A new record comes with
-`<id>.starting`, which its worker removes once through its start: a newest generation whose worker exits while it is
-there failed to start, and `fact dev` deletes it so the one before stays current.
+`<id>.starting`, which its control worker removes once through its start (its runner starts serving only then): a
+newest generation whose worker exits while it is there failed to start, and `fact dev` deletes it so the one before
+stays current.
 """
 
 import json
@@ -23,7 +25,8 @@ from fact.core.activity_contract import workflow_queue
 
 GENERATIONS_SUBDIR = Path("run") / "generations"
 STARTING_SUFFIX = ".starting"  # `<id>.starting`: recorded, its worker not through its start yet
-WORKER_PREFIX = "worker-"  # the worker process of generation <id> is recorded as `worker-<id>`
+WORKER_PREFIX = "worker-"  # generation <id>'s worker processes are recorded as `worker-<id>-<role>`
+WORKER_ROLES = ("control", "runner")  # `python -m fact.worker --role`: one process of each per generation
 SHORT_SHA = 12  # the factory part of a version id; the config version stays whole
 _ID = re.compile(r"^(\d+)-([0-9a-f]{12}|unknown)$")
 
@@ -86,9 +89,23 @@ class Generation:
         return set(self.projects.items()) | draining
 
 
-def worker_name(generation: Generation) -> str:
-    """Return the name `fact dev` records the generation's worker process under."""
+def worker_name(generation: Generation, role: str) -> str:
+    """Return the name `fact dev` records the generation's worker process of `role` under."""
+    return f"{WORKER_PREFIX}{generation.id}-{role}"
+
+
+def single_worker_name(generation: Generation) -> str:
+    """Return the name of the one worker process of a generation whose pin predates the control and runner split."""
     return f"{WORKER_PREFIX}{generation.id}"
+
+
+def worker_names(generation: Generation) -> tuple[str, ...]:
+    """
+    Return the names of the generation's worker processes, its control worker's first: one generation, together.
+
+    Last, the one worker of a pin from before the split (`single_worker_name`), which only such a pin records.
+    """
+    return (*(worker_name(generation, role) for role in WORKER_ROLES), single_worker_name(generation))
 
 
 def _number(generation_id: str) -> int:

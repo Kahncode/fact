@@ -16,14 +16,13 @@ from fact.worker.generation import (
     Refused,
     Served,
     make_current,
-    notify_refused,
     record_drained,
     record_replaced,
     serve,
     still_newest,
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
-from fact.worker.refusals import resolve_refusals
+from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.runners import LocalRunner
 
 HELLO = """
