@@ -14,8 +14,11 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   await pane.getByLabel("Reply").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
 
-  // the pane, always beside the list, opens the next item
-  await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0);
+  // the pane, always beside the list, opens the next item once the answer's refetches settle, which outlasts `expect`'s
+  // 5 s while the other scenarios load the one seeded API
+  await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await expect(page.getByRole("button", { name: /Question · / })).toHaveCount(0);
   await expect(filters.getByRole("button", { name: "All 2" })).toBeVisible();
 });

@@ -9,11 +9,12 @@ folder is removed when the server stops. Auth is on as in `fact dev`: the seedin
 token, which `--token-file` copies out for the Playwright scenarios to sign in with (`web/e2e/sign-in.setup.ts`). Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
-running its agent step, whose output a scenario appends to (`seeded_live`), after a history of finished runs over two
+running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
+run in `factory` waiting at `configure` (`seeded_onboarding`), after a history of finished runs over two
 workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
-and accepts a start, whose run stays queued.
+and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`).
 """
 
 import argparse
@@ -35,9 +36,11 @@ from fact.api.app import create_app
 from fact.core.gates import ANSWER_GATE, STATUS, GateAnswer, GateDecision, WorkflowStatus
 from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
 from seeded_history import seed_history
 from seeded_live import seed_live
+from seeded_onboarding import move_on, record_start, seed_onboarding
 
 PROJECT = "demo"
 GATE_ID = "needs_human-1"
@@ -197,6 +200,7 @@ async def seed(settings: Settings) -> None:
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
+        await seed_onboarding(client, app.state.sessions)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
 
 
@@ -222,6 +226,8 @@ class _SeededHandle:
             update = {"status": "finished", "outcome": outcome, "outputs": outputs}
             await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", update)
             await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
+            if answer.decision == GateDecision.APPROVE:
+                await move_on(client, run_id, step["stage_id"])
 
     async def query(self, name: str, **_: object) -> WorkflowStatus:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
@@ -239,7 +245,9 @@ class _SeededClient:
 
     async def start_workflow(self, workflow: str, arg: object, *, id: str, **_: object) -> None:  # noqa: A002
         """Accept a start (Run now), as Temporal would: its run stays `queued`, as no worker picks it up."""
-        del workflow, arg, id
+        del workflow, id
+        if isinstance(arg, RunInput):
+            record_start(lambda: _client(self._app), arg)
 
 
 class SeededTemporal:

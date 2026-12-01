@@ -1,0 +1,44 @@
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api } from "@/api/client";
+import { detailOf } from "@/lib/api-errors";
+
+// An onboarding project's reads and actions (docs/spec/12-integrations.md, Onboarding a project): its task in the
+// factory project with the task's latest run, and Abandon. The key starts with `runs`, so a run or step hint refetches
+// it (`@/lib/live-updates`): Restart's new run shows once started.
+
+export function onboardingQuery(project: string) {
+  return queryOptions({
+    queryKey: ["runs", "onboarding", project],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/onboarding", {
+        params: { path: { project } },
+      });
+      if (error) {
+        throw new Error("could not load the onboarding", { cause: error });
+      }
+      return data;
+    },
+  });
+}
+
+/** Abandon: stop the run if it goes, close the onboarding PR when asked, close the task and delete the project. */
+export function useAbandon(project: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (closePr: boolean) => {
+      const { data, error } = await api.POST("/api/v1/projects/{project}/abandon", {
+        params: { path: { project } },
+        body: { close_pr: closePr },
+      });
+      if (error) throw new Error(detailOf(error, "the API refused"));
+      return data;
+    },
+    onSuccess: () =>
+      Promise.all(
+        ["projects", "runs", "notifications"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}

@@ -94,7 +94,7 @@ function ActionForm({
   );
 }
 
-function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) => void }) {
+export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) => void }) {
   const stop = useStopRun(run.id);
   const [force, setForce] = useState(false);
   const submit = (reason: string) => {
