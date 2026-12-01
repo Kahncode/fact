@@ -25,7 +25,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 ```
 fact/
 ├── AGENTS.md, CLAUDE.md   instructions (CLAUDE.md is the @AGENTS.md shim)
-├── fact.yaml              factory settings (the `fact dev` config); its `projects` list is deprecated, imported once into the DB registry
+├── fact.yaml              factory settings (the `fact dev` config); its `projects` list is deprecated, imported once into the DB registry (dev only)
 ├── fact.production.yaml   the hosted factory's overlay (`FACT_ENV=production`, `docs/deploy.md`)
 ├── .railway/railway.py   the Railway project as Infrastructure as Code: `api`, `control-worker`, `sync`, `temporal`, `temporal-db`
 ├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui

@@ -417,7 +417,11 @@ export interface paths {
         get: operations["get_project_api_v1_projects__project__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Project
+         * @description Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort.
+         */
+        delete: operations["delete_project_api_v1_projects__project__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2333,6 +2337,11 @@ export interface components {
              */
             paused: boolean;
         };
+        /** ProjectDeletion */
+        ProjectDeletion: {
+            /** Name */
+            name: string;
+        };
         /**
          * ProjectDetail
          * @description A project with its project-wide settings, as its `.fact/project.yaml` has them now.
@@ -2346,6 +2355,11 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /**
+             * Open Runs
+             * @default 0
+             */
+            open_runs: number;
             /** Path */
             path?: string | null;
             /**
@@ -2428,6 +2442,11 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /**
+             * Open Runs
+             * @default 0
+             */
+            open_runs: number;
             /** Path */
             path?: string | null;
             /**
@@ -4646,6 +4665,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_api_v1_projects__project__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectDeletion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

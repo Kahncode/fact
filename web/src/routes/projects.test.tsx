@@ -7,7 +7,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 function project(id: number, name: string, paused = false): Schemas["ProjectOut"] {
-  return { id, name, home_repo: `example/${name}`, repositories: [], paused };
+  return { id, name, home_repo: `example/${name}`, repositories: [], paused, open_runs: 0 };
 }
 
 const IDLE = { running: 0, next_up: 0, failed_runs: 0, cost_usd: "0", cost_unknown_steps: 0 };
