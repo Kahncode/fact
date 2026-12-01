@@ -179,8 +179,11 @@ compares it with the commit before the push), once every CI job is green. It app
 `FACT_DEPLOY_SHA` set to the pushed commit (`scripts/railway_deploy.py`), so Railway builds that commit for `api` and
 `sync` (passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once
 the API runs it. A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
-CI. Deploys never overlap (one concurrency group, never cancelled), and a commit older than the one the API runs is
-skipped, so pushes deploy in order. The control worker is not redeployed: it follows the API's version (M5.4).
+CI: once the red job is fixed, re-run the bump's failed jobs (**Re-run failed jobs** on its CI run), as the fix that
+follows keeps the version and deploys nothing. Deploys never overlap (one concurrency group, `railway-production`, with
+`railway-apply`). GitHub keeps one job of the group pending and cancels it when another queues, so whichever job of the
+group runs also deploys the newest version bump whose deploy was cancelled with the rest of its CI green: a cancelled
+deploy is never lost. A commit older than the one the API runs is skipped, so pushes deploy in order. The control worker is not redeployed: it follows the API's version (M5.4).
 `temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by
 hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` Actions secret, a
 project token for `production`.

@@ -153,18 +153,24 @@ jobs:
     needs: [changes, check, postgres, web, images]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest
-    # One deploy at a time, never cancelled; scripts/railway_deploy.py skips a commit older than the one the API runs,
-    # so two pushes whose CI ends out of order still deploy in order
+    # One job of the group at a time. GitHub keeps one pending and cancels it when another queues (a newer push's, or
+    # a `railway-apply`), so scripts/railway_deploy.py also deploys the newest bump whose deploy was cancelled: a
+    # cancelled deploy is picked up by the next job of the group. It skips a commit older than the one the API runs,
+    # so two pushes whose CI ends out of order still deploy in order.
     concurrency:
       group: railway-production
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read  # CI's runs on `main`, for a cancelled deploy
     env:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a project token for `production`
       GITHUB_TOKEN: ${{ github.token }}
     steps:
+      # `main`'s history, to order the pushes
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
@@ -192,11 +198,36 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      actions: read  # the plan artifact
+      actions: read  # the plan artifact, and CI's runs on `main` for a cancelled deploy
       pull-requests: read  # the merged PR the pushed commit came from
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
+      # `main`'s history, to order the pushes
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: railwayapp/config@v1
         with:
           command: apply
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
+      # This job queuing cancels a version bump's pending deploy (the same group): deploy it now, even when the apply
+      # failed, so it is never lost. Nothing to do when no deploy was cancelled.
+      - uses: astral-sh/setup-uv@v6
+        if: ${{ !cancelled() }}
+        with:
+          python-version: "3.15"
+      - if: ${{ !cancelled() }}
+        run: uv sync --locked --group deploy
+      - if: ${{ !cancelled() }}
+        run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 24
+      - if: ${{ !cancelled() }}
+        run: npm install -g @railway/cli
+      - if: ${{ !cancelled() }}
+        run: uv run --group deploy python scripts/railway_deploy.py
+        timeout-minutes: 30
