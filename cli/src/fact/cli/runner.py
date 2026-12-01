@@ -12,8 +12,13 @@ drained (`fact.cli.generations`); the control worker also stops the runs an olde
 those past the drain limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
 `fact runner --no-follow` runs this checkout's runner instead, as one process. A
 runner's slots (`--slots`) default to the pool's `max_concurrent_runs`, its machine id (`--machine-id`) to the host name.
+
+A runner on a machine outside the cloud joins with its pool token alone: `--api <url> --token <pool token>` (or
+`FACT_API__URL` and `FACT_POOL_TOKEN` in its `.env`). Every call it makes, the version follow included, carries the
+token and its machine id (`fact.core.runner_auth`), and each pinned runner it starts gets the same API and token.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -40,10 +45,12 @@ from fact.cli.worker_pins import factory_repo, prepare_version
 from fact.core.factory_sha import FACTORY_SHA_VAR
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
+from fact.core.runner_auth import runner_env, runner_headers
 from fact.core.settings import Settings, get_settings
+from pydantic import SecretStr
 
 
-def runner(
+def runner(  # noqa: PLR0913 - its command-line options
     *,
     pool: Annotated[
         str | None, typer.Option(help="The runner pool to serve (default: every pool of the settings).")
@@ -57,17 +64,40 @@ def runner(
     follow: Annotated[
         bool, typer.Option(help="Run the API's version and each older one with open runs, each from its own pin.")
     ] = True,
+    api: Annotated[
+        str | None, typer.Option(help="The factory API's URL (default: `api.url`, `FACT_API__URL`).")
+    ] = None,
+    token: Annotated[
+        str | None,
+        typer.Option(
+            help="The pool's token, the runner's only credential (default: `FACT_POOL_TOKEN`).", show_default=False
+        ),
+    ] = None,
 ) -> None:
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
-    settings = get_settings()
+    settings = with_credential(get_settings(), api, token)
+    if settings.pool_token is not None and pool is None:
+        typer.echo("error: a runner joining with a pool token serves that token's pool: name it with --pool", err=True)
+        raise typer.Exit(2)
     options: list[str] = []
     for flag, value in (("--pool", pool), ("--slots", slots), ("--machine-id", machine_id)):
         if value is not None:
             options += [flag, str(value)]
     typer.echo(f"fact runner: API {settings.api_url}, Temporal {settings.temporal.address} (Ctrl-C to stop)")
     if not follow:
-        raise typer.Exit(run_until_drained([sys.executable, "-m", "fact.worker", "--role", "runner", *options]))
-    raise typer.Exit(_exit_code(follow_api(settings, "runner", options)))
+        argv = [sys.executable, "-m", "fact.worker", "--role", "runner", *options]
+        raise typer.Exit(run_until_drained(argv, {**os.environ, **runner_env(settings)}))
+    raise typer.Exit(_exit_code(follow_api(settings, "runner", options, machine_id=machine_id)))
+
+
+def with_credential(settings: Settings, api: str | None, token: str | None) -> Settings:
+    """Return the settings with `--api` as `api.url` and `--token` as `pool_token`, each when given."""
+    update: dict[str, object] = {}
+    if api is not None:
+        update["api"] = settings.api.model_copy(update={"url": api})
+    if token is not None:
+        update["pool_token"] = SecretStr(token)
+    return settings.model_copy(update=update) if update else settings
 
 
 def control() -> None:
@@ -81,7 +111,7 @@ def _exit_code(code: int) -> int:
     return 0 if code == INTERRUPTED else code
 
 
-def follow_api(settings: Settings, role: str, options: list[str]) -> int:
+def follow_api(settings: Settings, role: str, options: list[str], *, machine_id: str | None = None) -> int:
     """Run `role`'s worker of each version that should run, following the API's version; return the exit code."""
     uv = shutil.which("uv")
     if uv is None:
@@ -95,23 +125,29 @@ def follow_api(settings: Settings, role: str, options: list[str]) -> int:
         typer.echo(f"error: {exc}; give it a data folder of its own (`FACT_DATA_DIR`)", err=True)
         return 1
     try:
-        return _supervise(settings, role, options, uv)
+        return _supervise(settings, role, options, uv, machine_id)
     finally:
         lock.release()
 
 
-def _supervise(settings: Settings, role: str, options: list[str], uv: str) -> int:
+def pinned_worker(
+    settings: Settings, role: str, options: list[str], checkout: Path, generation: Generation
+) -> list[ChildSpec]:
+    """Return `role`'s worker of a generation, from its pin; a runner joins with this one's API and credential."""
+    child = worker_command(settings, role, checkout, generation)
+    env = {**child.env, **(runner_env(settings) if role == "runner" else {})}
+    # a pin is its own factory SHA: the image's `FACT_FACTORY_SHA` names the image's, not the pin's
+    return [replace(child, argv=[*child.argv, *options], env=env, unset=(*child.unset, FACTORY_SHA_VAR))]
+
+
+def _supervise(settings: Settings, role: str, options: list[str], uv: str, machine_id: str | None) -> int:
     def log(line: str) -> None:
         emit("fact", len("fact"), line)
 
-    def spec(checkout: Path, generation: Generation) -> list[ChildSpec]:
-        child = worker_command(settings, role, checkout, generation)
-        # a pin is its own factory SHA: the image's `FACT_FACTORY_SHA` names the image's, not the pin's
-        return [replace(child, argv=[*child.argv, *options], unset=(*child.unset, FACTORY_SHA_VAR))]
-
+    runner = role == "runner"
     workers = Generations(
         settings,
-        worker_spec=spec,
+        worker_spec=partial(pinned_worker, settings, role, options),
         api_spec=None,  # the API runs elsewhere, and leads
         in_use=lambda versions: drainage.versions_in_use(settings, versions),
         ready=lambda checkout: (checkout / "pyproject.toml").is_file() and venv_python(checkout).exists(),
@@ -123,11 +159,9 @@ def _supervise(settings: Settings, role: str, options: list[str], uv: str) -> in
         typer.echo(f"error: {exc}", err=True)
         return 1
     prepare: Callable[[str], Path] = partial(prepare_version, settings, uv=uv, repo=repo)
-    headers = auth_headers(settings)
+    headers = runner_headers(settings, machine_id) if runner else auth_headers(settings)
     with httpx.Client(base_url=settings.api_url, headers=headers, timeout=HTTP_TIMEOUT_S) as http:
-        follower = ApiFollower(
-            settings, read=reader(http), prepare=prepare, workers=workers, runner=role == "runner", log=log
-        )
+        follower = ApiFollower(settings, read=reader(http), prepare=prepare, workers=workers, runner=runner, log=log)
         run_dir = RunDir(settings.data_dir / "run")
         try:
             specs = follower.start(run_dir)
@@ -142,14 +176,14 @@ def _supervise(settings: Settings, role: str, options: list[str], uv: str) -> in
         return run_all(specs, run_dir, chain(*restarters), workers.exited)
 
 
-def run_until_drained(argv: list[str]) -> int:
+def run_until_drained(argv: list[str], env: dict[str, str] | None = None) -> int:
     """
     Run the runner and wait for it to exit, however many Ctrl-Cs arrive; return its exit code.
 
     The runner gets each Ctrl-C too (the terminal sends it to the whole process group) and drains its workers, so a
     running agent step ends `AGENT_INTERRUPTED`; `subprocess.call` would kill it a moment after the first one.
     """
-    child = subprocess.Popen(argv)  # noqa: S603 - this interpreter, fixed arguments
+    child = subprocess.Popen(argv, env=env)  # noqa: S603 - this interpreter, fixed arguments
     while True:
         try:
             return child.wait()

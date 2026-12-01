@@ -11,16 +11,17 @@ while one is free, and frees it at teardown (`slots.py`). It advertises its free
 while its harness account is inside its usage reserve, and reports the account's usage windows (`capacity.py`). Like the control worker it loads each project's new `.fact/`
 versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
 it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
-runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit naming it.
+its pool's runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit
+naming it.
 
 It holds no GitHub App key: every token its commands need, and the identity its clones commit as, come from the API
-for its runs (`run_github.py`). With `temporal.jwt` on it connects to Temporal with a JWT the API issues and replaces
-it before it expires (`temporal_jwt.py`), over TLS with `temporal.tls`.
+for its runs (`run_github.py`). Every call it makes to the API carries its pool token and machine id with `--token`
+(`fact.core.runner_auth`), else the factory's credential, and goes to `runner` routes only. With `temporal.jwt` on it
+connects to Temporal with a JWT the API issues and replaces it before it expires (`temporal_jwt.py`), over TLS with
+`temporal.tls`.
 """
 
 import asyncio
-import re
-import socket
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 
@@ -28,6 +29,7 @@ import httpx
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
+from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
 from fact.worker.capacity import Account, Advertiser, usage_reader
 from fact.worker.client import api_http, connect
@@ -57,12 +59,6 @@ class RunnerOptions:
     pool: str | None = None  # None: every pool of the factory settings
     slots: int | None = None  # per pool; None: the pool's `max_concurrent_runs`
     machine_id: str | None = None  # None: this host's name
-
-
-def default_machine_id() -> str:
-    """Return this host's name as a queue-name part: lowercase letters, digits and dashes."""
-    name = re.sub(r"[^a-z0-9]+", "-", socket.gethostname().lower()).strip("-")
-    return name or "machine"
 
 
 def machine(settings: Settings, client: Client | None, options: RunnerOptions, generation: str | None) -> Machine:
@@ -107,9 +103,14 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     settings = get_settings()
     configure_logging(settings.env)
     log = get_logger("fact.worker")
+    if settings.pool_token is not None and options.pool is None:  # its token reaches its own pool only
+        msg = "a runner joining with a pool token serves that token's pool: name it with --pool"
+        raise ValueError(msg)
     if generation is not None:
         await wait_started(settings, generation)
-    async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
+    machine_id = options.machine_id or default_machine_id()
+    headers = runner_headers(settings, machine_id)  # its pool token with `--token`, else the factory's credential
+    async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
         client = await _connect(settings, http, stack)
         machine_ = machine(settings, client, options, generation)
         run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
@@ -121,7 +122,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
-        registry = ApiRegistry(http, settings.api_url)
+        registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
         workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)

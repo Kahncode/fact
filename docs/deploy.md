@@ -48,9 +48,6 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
 - **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
   serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
   version on its run page; its task starts again on the current version.]
-- **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, and it reads projects
-  and asks for its Temporal JWT and GitHub tokens with the factory's credential. [The PC's runner uses the service
-  token from its `.env`, step 12; it holds no GitHub App key.]
 - **fact's authorizer allows a worker JWT only to poll and complete activities**: a runner's other Temporal calls
   (reading a version's drainage, describing a run when a slot frees) are refused through the public frontend, so a
   runner there serves runs but logs those refusals. [None yet: the authorizer's list grows with them.]
@@ -331,9 +328,10 @@ tab, **Sync labels** creates fact's labels on its task repository.
 
 ## 10. The first pool token
 
-Skip this step for now: nothing uses a pool token yet (Not built yet, above), and step 12 joins with the service token.
-Once runners join with one, create it through the API (there is no page for it): its route is a `user` route, so the
-service token is accepted. For the pool the project runs on, named after the machine (`pc`):
+The PC's runner (step 12) joins with a pool token, its only credential. Create it through the API (there is no page
+for it): its route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from your password
+manager) in the shell for this one command, never in the runner's `.env`. For the pool the project runs on, named
+after the machine (`pc`):
 
 ```
 uv run python -c "import httpx, os; print(httpx.post('https://app.sofact.dev/api/v1/pools/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
@@ -375,15 +373,19 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
    | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
    | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
-   | `FACT_SERVICE_TOKEN` | the service token (stopgap until the runner joins with its pool token) |
+   | `FACT_POOL_TOKEN` | the pool token from step 10, the runner's only credential (or `fact runner --token`) |
    | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token, for the `docker` pool's agent sessions |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
    It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name. It
-   needs no GitHub App key: every token its commands need comes from the API, narrowed to the run's repositories.
-4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>`. It prints the API and the
-   Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner; Temporal's
-   UI then shows it polling `runner-<pool>`.
+   holds no service token and no GitHub App key: every call it makes to the API carries its pool token and its machine
+   id (`--machine-id`, by default the host name) and reaches only its pool's runs; every token its commands need comes
+   from the API, narrowed to the run's repositories.
+4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
+   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`). It prints the API and
+   the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
+   pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<pool>`. Once its token is
+   revoked the API refuses each of its calls (401): create another (step 10).
 5. Nothing to do on a deploy: within a minute of the API running a new version, the runner starts that version next to
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
 
