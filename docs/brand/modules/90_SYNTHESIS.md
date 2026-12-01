@@ -31,7 +31,7 @@ The emotional side, for the landing page: fact brings back the joy of building. 
 ### 2. Positioning (from Module 20)
 
 > **Positioning statement:**
-> For **engineers, startups and developer shops** who **have handed the typing to agents and now need something to run them**, **fact** is the **open-source software factory** that **turns your development process into code you version, measure and improve, and asks you only for what matters**. Unlike **Warp, Factory and in-house factories**, we **build fact in public with fact itself: you can watch it work right now, no account needed**.
+> For **engineers, startups and developer shops** who **have handed the typing to agents and now need something to run them**, **fact** is an **open-source software factory** that **turns your development process into code you version, measure and improve, and asks you only for what matters**. Unlike **Warp, Factory and in-house factories**, we **build fact in public with fact itself: you can watch it work right now, no account needed**.
 >
 > **White-space the brand owns:**
 >
@@ -40,7 +40,7 @@ The emotional side, for the landing page: fact brings back the joy of building. 
 > - **Candid about risk:** competitors answer security with certificates; fact says it is scary and shows its work.
 > - **Calm:** Warp is playful lowercase tech, Factory is formal enterprise. Nobody is a coffee shop.
 
-**The landing page:** the hero carries the positioning, "The software factory for humans"; the first section under it is the proof, fact building itself in public, with "See it for yourself" (module 20, Q6). Hero CTAs: "See it for yourself" and a way to join the community or the mailing list (not a waitlist; "Sign up" once sofact.dev opens; mechanism and wording open); the proof section's is "Read the code"; every feature section ends with "See it for yourself", deep-linked to that feature in the public instance; "Self-host it" and "Not happy? Fork it." close the page.
+**The landing page:** the hero carries the positioning, "A software factory for humans"; the first section under it is the proof, fact building itself in public, with "See it for yourself" (module 20, Q6). Hero CTAs: "See it for yourself" and a way to join the community or the mailing list (not a waitlist; "Sign up" once sofact.dev opens; mechanism and wording open); the proof section's is "Read the code"; every feature section ends with "See it for yourself", deep-linked to that feature in the public instance; "Self-host it" and "Not happy? Fork it." close the page.
 
 Mechanism (workflows as code, measurement, self-improvement) is table stakes: Warp claims nearly the same words. Mention it; never lead with it.
 
@@ -100,7 +100,7 @@ Operational rules, approved lines and examples: `docs/brand/voice.md`.
 
 ### 6. Narrative assets (from Module 60)
 
-> **Trueline and tagline:** fact is the software factory for humans.
+> **Trueline and tagline:** fact is a software factory for humans.
 >
 > **First proof:** fact builds itself, in public. See it for yourself.
 >

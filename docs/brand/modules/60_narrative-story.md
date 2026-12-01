@@ -73,11 +73,11 @@ Burnt by working with harnesses, unable to take on every project he wanted, and 
 
 ### Trueline
 
-**fact is the software factory for humans.** (Revised after the hero drafts, module 20 Q6. First pick, Q4: "fact is the software factory you can watch build itself", now the first proof rather than the trueline. No "the only": an unverifiable claim may be false in two days.)
+**fact is a software factory for humans.** (Revised after the hero drafts, module 20 Q6. First pick, Q4: "fact is a software factory you can watch build itself", now the first proof rather than the trueline. No "the only": an unverifiable claim may be false in two days.)
 
 Alternatives kept for copy:
 
-- "fact is the software factory you can watch build itself." (the first proof)
+- "fact is a software factory you can watch build itself." (the first proof)
 - "It keeps you in flow and asks you only for what matters."
 - "Turn developers back into architects, in the open."
 

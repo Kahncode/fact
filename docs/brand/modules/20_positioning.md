@@ -83,7 +83,7 @@
 
 > "the fact build itself, I think that maybe that's more, I mean, I don't know if that's the hero. So I'm kind of sending it back to you. We can still have that as one of the first elements on the landing page and one of the first proofs in general, but I don't know if that's the the positioning. But yeah, we can say like, see it for yourself. That's already good, and fact build itself is still a crazy flex."
 
-Decided (Q6): the positioning and tagline are **"The software factory for humans."** "Builds itself" is the first proof, right under the hero, not the positioning. "Laid-back" is dropped. "See it for yourself" stays the main call to action.
+Decided (Q6): the positioning and tagline are **"A software factory for humans."** "Builds itself" is the first proof, right under the hero, not the positioning. "Laid-back" is dropped. "See it for yourself" stays the main call to action.
 
 ### Who is the target client? (role, company type, situation)
 
@@ -144,7 +144,7 @@ For architects and small teams who want to run many projects without babysitting
 
 ### What leads: the human, then the proof
 
-(Revised by Q6.) The hero carries the positioning, "The software factory for humans"; the first section under it is the proof. Originally (Q4) the hero carried the proof: a live, public instance of fact building itself, no account. The landing page is cocky, boasts a few facts, renders parts of the product, and most CTAs say some form of "see it for yourself". Copy does not try to win the argument about customisation; the instance does. Rare: Railway says it builds Railway with Railway, but nobody can open Railway's own dashboard.
+(Revised by Q6.) The hero carries the positioning, "A software factory for humans"; the first section under it is the proof. Originally (Q4) the hero carried the proof: a live, public instance of fact building itself, no account. The landing page is cocky, boasts a few facts, renders parts of the product, and most CTAs say some form of "see it for yourself". Copy does not try to win the argument about customisation; the instance does. Rare: Railway says it builds Railway with Railway, but nobody can open Railway's own dashboard.
 
 Interviewer's caveats on the proof (session 1), with the founder's answers (Q4b): red runs are accepted and part of the honesty, and self-hosting is what hardens fact ("that's why you can have trust in it"); the attack surface is the open source code, not the instance; a guided tour can wait, a read-only public instance (all actions disabled) ships first. "Open source development of the open source project."
 
@@ -154,9 +154,9 @@ Interviewer's caveats on the proof (session 1), with the founder's answers (Q4b)
 
 ### Candidate hooks (not the tagline; to iterate)
 
-Founder's: "The software factory that builds itself." "The laid-back software factory."
+Founder's: "A software factory that builds itself." "The laid-back software factory."
 
-1. "The software factory that builds itself. Watch it."
+1. "A software factory that builds itself. Watch it."
 2. "Watch fact build fact. Then point it at your projects."
 3. "One good architect with a factory beats a team of developers without one."
 

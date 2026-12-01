@@ -19,7 +19,7 @@ The look matches: hand-drawn, muted, polished; a coffee shop, not a tech company
 | **fact** | the product, in the third person, always lowercase | everywhere. fact never says "I". |
 | **we** | the authors and maintainers (one person today) | landing page, docs, blog. The app's status text has no "we". |
 | **you** | the reader, one person, addressed directly | everywhere: "Needs you", "See it for yourself." |
-| **humans** | the role beside the agents | metrics ("PRs that needed a human") and the thesis ("the software factory for humans") |
+| **humans** | the role beside the agents | metrics ("PRs that needed a human") and the thesis ("a software factory for humans") |
 
 We talk to engineers as individuals, one person to another, never to companies or buyers.
 
@@ -28,7 +28,7 @@ We talk to engineers as individuals, one person to another, never to companies o
 ### Landing page, public docs, blog: the hot take
 
 - **Vision first.** Most readers do not know what a software factory is yet. Sell the idea (there is a better way than what you do today), then show fact as one example of it.
-- **The human leads, the proof follows.** The hero says what fact is for: "The software factory for humans." The first section under it is the proof: fact building itself in public, with the way into the public instance. Most calls to action are some form of "see it for yourself". Copy never has to win an argument the instance can win. "Self-host it" and "Not happy? Fork it." belong low on the page, after the features, never in the hero.
+- **The human leads, the proof follows.** The hero says what fact is for: "A software factory for humans." The first section under it is the proof: fact building itself in public, with the way into the public instance. Most calls to action are some form of "see it for yourself". Copy never has to win an argument the instance can win. "Self-host it" and "Not happy? Fork it." belong low on the page, after the features, never in the hero.
 - **Calls to action, by place:** the hero has two, "See it for yourself" (the public instance) and, while sofact.dev sign-ups are closed, a way to stay in touch, such as joining the community or the mailing list (not a waitlist; mechanism and wording open), then "Sign up". The proof section, where we tell you to see it for yourself, has "Read the code" (GitHub). Every feature section ends with "See it for yourself", linking to the page of the public instance that shows that feature (the run page for runs, Insights for metrics, the Inbox for what needs you), so a generated page always points at the live thing it describes.
 - **Cocky about the engineering, honest about the risk.** Hot takes are welcome: "Writing code is a job of the past." Aim them at the job and the industry, never at people.
 - **Jokes that are true.** Dry, a little provocative, self-aware about the risk fact takes. A joke that needs a false claim is cut.
@@ -67,7 +67,7 @@ A boast is a **lab result**: true, specific, checkable, ours. Boast freely:
 
 Write numbers from their source (the repository, the public instance's metrics) at the moment the copy is generated; a number typed into copy goes stale.
 
-Leave out what is not a lab result: multipliers with no source ("3x faster delivery"), and "the only" or "the first" claims, which we cannot verify and may be false in two days.
+Leave out what is not a lab result: multipliers with no source ("3x faster delivery"), and "the only" or "the first" claims, which we cannot verify and may be false in two days. fact is **a** software factory, never **the** software factory: there will be plenty, and fact is one example of the better way.
 
 ## Objections and how we answer them
 
@@ -100,8 +100,8 @@ Use them as they are, or as the measure for new ones:
 - "Sounds scary? It's because it is!"
 - "Not happy? Fork it."
 - "See it for yourself."
-- "The software factory for humans." (the tagline and trueline)
-- "fact builds itself, in public." / "The software factory you can watch build itself." (the first proof, never the headline)
+- "A software factory for humans." (the tagline and trueline)
+- "fact builds itself, in public." / "A software factory you can watch build itself." (the first proof, never the headline)
 - "One good architect with a factory beats a team of developers without one."
 - "Writing code is a job of the past. Engineering isn't."
 - "fact has built 100% of its code itself."

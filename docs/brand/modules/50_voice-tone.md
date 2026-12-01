@@ -17,9 +17,9 @@ Approved lines so far (all sessions):
 - "Sounds scary? It's because it is!"
 - "Not happy? Fork it."
 - "See it for yourself."
-- "The software factory for humans." (tagline candidate)
+- "A software factory for humans." (tagline candidate)
 - "One good architect with a factory beats a team of developers without one." (module 20)
-- "The software factory that builds itself." / "The laid-back software factory." (tagline candidates, module 20)
+- "A software factory that builds itself." / "The laid-back software factory." (tagline candidates, module 20)
 - "fact has built 100% of its code itself."
 - "fact produces great applications because we apply state-of-the-art software engineering practices to it: steering architecture, improving security and controlling the amount of slop."
 
