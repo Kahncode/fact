@@ -14,7 +14,7 @@ API names its own pin. `POST /api/v1/projects` refuses the name.
 
 from pathlib import Path
 
-from fact.core.factory_project import FACTORY_PROJECT, factory_ref
+from fact.core.factory_project import FACTORY_PROJECT, factory_ref, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.project_config import ConfigError, RepositoryConfig, load_project_config
@@ -115,7 +115,7 @@ async def _refresh_repositories(session: AsyncSession) -> None:
         if path is None:
             continue
         try:
-            config = load_project_config(path)
+            config = load_project_config(path, factory=is_factory(project.name))
         except ConfigError as exc:
             log.warning("project_config_unreadable", project=project.name, error=str(exc))
             continue

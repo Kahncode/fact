@@ -27,7 +27,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from fact.core.factory_project import is_factory
+from fact.core.factory_project import factory_root
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
@@ -49,6 +49,7 @@ __all__ = [
     "check",
     "config_names_problems",
     "config_problems",
+    "is_factory_dir",
     "main",
     "repo_config_problems",
     "schedule_problems",
@@ -61,11 +62,16 @@ __all__ = [
 ]
 
 
+def is_factory_dir(fact_dir: Path) -> bool:
+    """Whether `fact_dir` is the factory project's `factory/.fact/` in this fact's own checkout, by where it is."""
+    return fact_dir.resolve() == (factory_root() / FACT_DIR).resolve()
+
+
 def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConfig | None, list[Problem]]:
     """Load `.fact/project.yaml` and check its `fact` range includes `version`; the config, or None, and the problems."""
     where = f"{FACT_DIR}/{PROJECT_FILE}"
     try:
-        config = load_project_config(fact_dir.parent)
+        config = load_project_config(fact_dir.parent, factory=is_factory_dir(fact_dir))
     except ConfigError as exc:
         return None, [Problem(where, str(exc))]
     reason = incompatible(config, version)
@@ -88,7 +94,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     config, problems = config_problems(fact_dir, version)
     problems += repo_config_problems(fact_dir)
     problems += static_problems(fact_dir)
-    if not workflow_files(fact_dir) and not (config is not None and is_factory(config.name)):
+    if not workflow_files(fact_dir) and not is_factory_dir(fact_dir):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
     workflows, failed = import_workflows(fact_dir)
     problems += failed + workflow_problems(workflows, fact_dir)

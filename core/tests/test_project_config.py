@@ -27,16 +27,17 @@ def test_committed_config_files_validate() -> None:
 
 
 def test_the_factory_project_needs_no_repository_nor_workflow_and_runs_on_the_factory_pool() -> None:
-    config = load_project_config(REPO_ROOT / "factory")  # the shipped `factory/.fact/project.yaml`
+    config = load_project_config(REPO_ROOT / "factory", factory=True)  # the shipped `factory/.fact/project.yaml`
     settings = Settings()
 
     assert (config.repositories, config.default_workflow) == ([], None)
-    assert for_project("factory", config, settings).runner_pool == settings.factory.runner_pool == "docker"
+    assert for_project("factory", config, settings).runner_pool == settings.factory.runner_pool
     project_pool(for_project("factory", config, settings), settings)  # a pool the committed fact.yaml defines
 
 
-def test_any_other_project_still_needs_its_repositories_and_default_workflow(tmp_path: Path) -> None:
-    _write(tmp_path, "project.yaml", 'name: acme\nfact: "~0.1"\n')
+@pytest.mark.parametrize("name", ["acme", "factory"])  # a home naming itself `factory` is no factory project
+def test_any_other_project_still_needs_its_repositories_and_default_workflow(tmp_path: Path, name: str) -> None:
+    _write(tmp_path, "project.yaml", f'name: {name}\nfact: "~0.1"\n')
     with pytest.raises(ConfigError) as exc:
         load_project_config(tmp_path)
     assert "repositories" in str(exc.value)

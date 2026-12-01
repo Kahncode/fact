@@ -29,6 +29,7 @@ from pathlib import Path
 from types import ModuleType
 
 from fact.core.activity_contract import workflow_queue
+from fact.core.factory_project import is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
 from fact.core.pins import PROJECTS_SUBDIR, TRASH_PREFIX
@@ -335,7 +336,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images.
     """
     sha, config_version, factory = shas
-    config = project_config_of(checkout)
+    config = project_config_of(checkout, factory=is_factory(project))
     if config is not None:
         config = for_project(project, config, settings or get_settings())
         if reason := incompatible(config):
@@ -372,12 +373,16 @@ def _pool(config: ProjectConfig | None, settings: Settings) -> RunnerPoolSetting
         raise IncompatibleProjectError(str(exc)) from exc
 
 
-def project_config_of(checkout: Path) -> ProjectConfig | None:
-    """Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range)."""
+def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig | None:
+    """
+    Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range).
+
+    `factory`: it is the factory project's, loaded from the pin (`factory_loader`), so read by its relaxed schema.
+    """
     if not (checkout / FACT_DIR / PROJECT_FILE).is_file():
         return None
     try:
-        return load_project_config(checkout)
+        return load_project_config(checkout, factory=factory)
     except ConfigError as exc:
         raise WorkflowLoadError(str(exc)) from exc
 

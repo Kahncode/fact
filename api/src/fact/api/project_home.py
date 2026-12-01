@@ -14,6 +14,7 @@ from pathlib import Path
 
 import httpx
 from fact.api.workflow_steps import SOURCE_SUFFIX
+from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
 from fact.core.project_config import (
@@ -103,7 +104,8 @@ async def project_settings_text(
         msg = f"{file}: cannot read file: {exc}"
         raise HomeError(msg) from exc
     try:
-        return for_project(ref.name, parse_project_config(text, str(file)), settings), text
+        config = parse_project_config(text, str(file), factory=is_factory(ref.name))
+        return for_project(ref.name, config, settings), text
     except ConfigError as exc:
         raise HomeError(str(exc)) from exc
 

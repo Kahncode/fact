@@ -161,7 +161,7 @@ def project_pool(config: ProjectConfig, settings: Settings) -> RunnerPoolSetting
         defined = ", ".join(p.name for p in settings.pools)
         where = (
             "the factory setting factory.runner_pool"
-            if config.name == FACTORY_PROJECT
+            if isinstance(config, FactoryProjectConfig)
             else f"{FACT_DIR}/{PROJECT_FILE}"
         )
         msg = (
@@ -211,17 +211,21 @@ def _parse[T: BaseModel](text: str, path: str, model: type[T]) -> T:
     if not isinstance(raw, dict):
         msg = f"{path}: expected a mapping at the top level"
         raise ConfigError(msg)
-    if model is ProjectConfig and raw.get("name") == FACTORY_PROJECT:
-        model = FactoryProjectConfig
     try:
         return model.model_validate(raw)
     except ValidationError as exc:
         raise ConfigError(_format_errors(path, exc)) from exc
 
 
-def load_project_config(home_path: Path) -> ProjectConfig:
-    """Load `<home_path>/.fact/project.yaml`."""
-    return load_config_file(Path(home_path) / FACT_DIR / PROJECT_FILE, ProjectConfig)
+def load_project_config(home_path: Path, *, factory: bool = False) -> ProjectConfig:
+    """
+    Load `<home_path>/.fact/project.yaml`; with `factory`, as the factory project's (`FactoryProjectConfig`).
+
+    The caller says which by where it loads from (the factory pin's `factory/.fact`, or the registry name), never by
+    the file's own `name`, so a home cannot opt out of the required repositories and default workflow.
+    """
+    model = FactoryProjectConfig if factory else ProjectConfig
+    return load_config_file(Path(home_path) / FACT_DIR / PROJECT_FILE, model)
 
 
 def load_repo_config(repo_path: Path) -> RepoConfig:
@@ -234,9 +238,9 @@ def parse_config[T: BaseModel](text: str, path: str, model: type[T]) -> T:
     return _parse(text, path, model)
 
 
-def parse_project_config(text: str, path: str) -> ProjectConfig:
-    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `path` names it in errors."""
-    return _parse(text, path, ProjectConfig)
+def parse_project_config(text: str, path: str, *, factory: bool = False) -> ProjectConfig:
+    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `factory` as `load_project_config`."""
+    return _parse(text, path, FactoryProjectConfig if factory else ProjectConfig)
 
 
 def parse_repo_config(text: str, path: str) -> RepoConfig:

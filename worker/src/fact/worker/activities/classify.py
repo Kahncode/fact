@@ -21,6 +21,7 @@ from typing import Any
 
 from fact.core.activity_contract import CLASSIFY_SIGNALS, ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal, SignalName
+from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, ProjectConfig, load_project_config
@@ -137,7 +138,7 @@ class ClassifyActivities:
             msg = f"project {name!r} has no checkout to read its repositories and task source from"
             raise _non_retryable(msg)
         try:
-            return await asyncio.to_thread(load_project_config, path)
+            return await asyncio.to_thread(load_project_config, path, factory=is_factory(name))
         except ConfigError as exc:
             raise _non_retryable(str(exc)) from exc
 
