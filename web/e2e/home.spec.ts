@@ -10,7 +10,7 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await expect(page.getByRole("status").filter({ hasText: /^Paused/ })).toContainText(
-    "the scheduler starts none of demo's tasks",
+    "No new tasks start in demo",
   );
   await expect(page.getByRole("heading", { name: /^Inbox/ })).toBeVisible();
   await expect(page.getByRole("group", { name: "Runs" })).toContainText("6");

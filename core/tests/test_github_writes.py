@@ -159,7 +159,7 @@ async def test_a_held_end_adds_needs_human_keeps_ready_and_says_how_to_release(e
     assert writes[-1][:2] == ("POST", f"{ISSUE}/comments")
     body = writes[-1][2]["body"]  # type: ignore[index]
     assert f"ended {event}: no longer wanted" in body
-    assert HELD_ENDS[event] in body
+    assert HELD_ENDS[event][:1].upper() + HELD_ENDS[event][1:] in body  # the sentence starts with a capital
     assert "**Reschedule** on its Needs you card" in body
     assert "Run now" not in body  # a person answers a hold from fact's card, never by starting a run
 

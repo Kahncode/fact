@@ -8,7 +8,7 @@ The glossary and patterns every human-facing text in the app draws from (`web/sr
 - **"you" is the person the app is talking to; "human" is the role.** Statuses, holds, cards and notifications that ask someone to act say **Needs you**, even on a task that is blocked on a person. Metrics and charts, which count what happened whether or not it was you, say **human** ("Needed a human", "No human action").
 - "fact" is lowercase everywhere. fact never says "I" or "we" in the app.
 - American spelling everywhere: UI, code, comments, docs, prompts, tests. Identifiers a library or GitHub defines stay as they are (`CancelledError`, GitHub's `cancelled` conclusion, `aria-labelledby`).
-- Sentence case for labels, headings and columns. Full sentences end in a period. Buttons are verbs, with no article.
+- Sentence case for labels, headings and columns. Anything with a period is a full sentence that starts with a capital: no lowercase fragments after a label or colon ("Needs you. Its run was stopped.", never "Needs you: its run was stopped."). Buttons are verbs, with no article.
 - Dates and times follow the browser's locale (`Intl` with the default locale); the app never pins a format. Server texts that must carry a time say it in UTC ("until 2026-12-01 18:01 UTC").
 
 ## 2. Glossary
@@ -40,21 +40,21 @@ The glossary and patterns every human-facing text in the app draws from (`web/sr
 | Load error | `Could not load the <thing>.` plus **Try again** | Could not load the runs. |
 | Action error | `Could not <verb> the <thing>: <reason>` | Could not delete the project: a run is open |
 | Empty | `No <thing> <state>.` or `Nothing <verb>.` | No task is ready. |
-| Needs you card | `Needs you: <why>.` and the actions | Needs you: the agent has a question. |
+| Needs you card | `Needs you.` then full sentences, then the actions | Needs you. The agent has a question. |
 | Confirmation | what goes, what stays, that it cannot be undone | |
 | Button | verb + object, no article | Run now, Mark ready, Add instruction |
 
 ## 4. Where the Needs you reasons appear, and the call on each
 
-The card reads "Needs you: <reason>" with its actions beside it (`components/needs-you/`). One card, shown in the inbox's opened item, at the top of the task's page, the run's page and the panel of the step that waits.
+The card reads "Needs you." then the sentences below, with its actions beside it (`components/needs-you/`). One card, shown in the inbox's opened item, at the top of the task's page, the run's page and the panel of the step that waits.
 
 | Where | Shown when | Was | Now |
 | --- | --- | --- | --- |
-| `held.tsx`, no run | a task carries `fact:needs-human` and no run held it (a person, or the planner, added it). Buttons: **Done** | do what the task says below. | do what the task says, then choose Done. (the description sits under the card in the inbox and on the task page, so "below" told nothing; the action is now named) |
-| `held.tsx`, with a run | a run's end held the task (stopped, needs a person, PR open or closed, failure cap). Buttons: Open the last run, **Reschedule**. The reason is the server's `HELD_ENDS` text | its last run needs a human. (fallback) | its last run ended and the task is held. The server's reasons stay ("its run was stopped", "its run needs you", "its last 3 runs failed in a row") |
-| `gate.tsx` | the run's agent asked a question; the question is in the card. Buttons: Approve, Reject, with a note | the agent asks a question. | the agent has a question. |
-| `needs-you.tsx`, error | a worker or version problem (`error` item). Button: Open what to fix | fix what it says; it ends by itself once fixed. | fix what the error says. It clears by itself once fixed. |
-| `needs-you.tsx`, review | a change set waits for review. Buttons: the PRs, Open the run | its pull request waits for your review. | unchanged |
+| `held.tsx`, no run | a task carries `fact:needs-human` and no run held it (a person, or the planner, added it). Buttons: **Done** | do what the task says below. | Do what the task says, then choose Done. (the description sits under the card in the inbox and on the task page, so "below" told nothing; the action is now named) |
+| `held.tsx`, with a run | a run's end held the task (stopped, needs a person, PR open or closed, failure cap). Buttons: Open the last run, **Reschedule**. The reason is the server's `HELD_ENDS` text | its last run needs a human. (fallback) | Its last run ended and the task is held. The server's reasons are capitalized and end in a period ("Its run was stopped.", "Its run needs you.", "Its last 3 runs failed in a row."); in a title they stay a clause ("<task> is held: its run was stopped") |
+| `gate.tsx` | the run's agent asked a question; the question is in the card. Buttons: Approve, Reject, with a note | the agent asks a question. | The agent has a question. |
+| `needs-you.tsx`, error | a worker or version problem (`error` item). Button: Open what to fix | fix what it says; it ends by itself once fixed. | Fix what the error says. It clears by itself once fixed. |
+| `needs-you.tsx`, review | a change set waits for review. Buttons: the PRs, Open the run | its pull request waits for your review. | Its pull request waits for your review. |
 | `refusal.tsx` | GitHub refuses the factory a repository. Button: Check access | GitHub refuses the factory one of the project's repositories: check ... | GitHub does not let fact reach one of the project's repositories. Check the GitHub App's access to them. |
 
 ## 5. What changed

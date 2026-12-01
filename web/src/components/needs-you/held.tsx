@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
 // A held task's card (it carries `fact:needs-human`): a task only a human can do is Done once they did it; a task its
@@ -30,7 +31,7 @@ export function HeldCard({
   if (!runId) {
     return (
       <NeedsYouCard
-        reason="do what the task says, then choose Done."
+        reason="Do what the task says, then choose Done."
         error={release.error?.message}
       >
         <Button size="sm" pending={release.isPending} onClick={onRelease}>
@@ -42,7 +43,7 @@ export function HeldCard({
   }
   return (
     <NeedsYouCard
-      reason={`${reason ?? "its last run ended and the task is held"}.`}
+      reason={`${sentence(reason ?? "its last run ended and the task is held")}.`}
       error={release.error?.message}
     >
       {showRun && (

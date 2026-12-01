@@ -71,7 +71,7 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
   const link =
     need.link ?? (known && `https://github.com/${known.home_repo}/tree/${homeBranch(known)}/.fact`);
   return (
-    <NeedsYouCard reason="fix what the error says. It clears by itself once fixed.">
+    <NeedsYouCard reason="Fix what the error says. It clears by itself once fixed.">
       {link && (
         <Button size="sm" asChild className={DANGER}>
           <a href={link} target="_blank" rel="noreferrer">
@@ -111,7 +111,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
 function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
   const runId = need.run_id ?? "";
   return (
-    <NeedsYouCard reason="its pull request waits for your review." body={reasonsList(need.body)}>
+    <NeedsYouCard reason="Its pull request waits for your review." body={reasonsList(need.body)}>
       {(run?.prs ?? []).map((pr) => (
         <Button key={pr.url} size="sm" asChild>
           <a href={pr.url} target="_blank" rel="noreferrer">

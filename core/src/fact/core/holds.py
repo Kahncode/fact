@@ -31,7 +31,7 @@ def failure_cap_reason(failed: int) -> str:
 def held_text(task_key: str, reason: str) -> str:
     """Say why the task is held and what a person does about it: the comment and the notification body."""
     text = (
-        f"**Needs you:** {reason}. fact will not start this task again until you act: open its last run, then choose"
+        f"**Needs you.** {reason[:1].upper()}{reason[1:]}. fact will not start this task again until you act: open its last run, then choose"
         f" **Reschedule** on its Needs you card in fact (your inbox, or the task's page)."
     )
     if task_key.startswith("fact:"):  # an internal task's label is on its row, which no person edits
