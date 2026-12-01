@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(run(args.role, args.generation, options))
     except KeyboardInterrupt, asyncio.CancelledError:
         log.info("worker_stopped", role=args.role)
-    except DockerUnavailableError as exc:  # a project uses the docker pool: neither role serves it
+    except DockerUnavailableError as exc:  # a project uses the docker pool: a runner without Docker cannot serve it
         log.error("docker_unavailable", error=str(exc))  # noqa: TRY400 - the message is enough
         sys.exit(f"fact worker: {exc}")
     except (GenerationGoneError, ValueError) as exc:
