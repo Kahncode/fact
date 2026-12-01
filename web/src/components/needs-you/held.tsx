@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { useReleaseTask } from "@/api/task-queries";
+import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { Button } from "@/components/ui/button";
 
@@ -30,6 +31,7 @@ export function HeldCard({
     return (
       <NeedsYouCard reason="do what the task says below." error={release.error?.message}>
         <Button size="sm" pending={release.isPending} onClick={onRelease}>
+          <Icon name="passed" />
           Done
         </Button>
       </NeedsYouCard>
@@ -43,6 +45,7 @@ export function HeldCard({
       {showRun && (
         <Button size="sm" asChild>
           <Link to="/projects/$project/runs/$runId" params={{ project, runId }}>
+            <Icon name="runs" />
             Open the last run
           </Link>
         </Button>
@@ -53,6 +56,7 @@ export function HeldCard({
         pending={release.isPending}
         onClick={onRelease}
       >
+        <Icon name="retry" />
         Reschedule
       </Button>
     </NeedsYouCard>

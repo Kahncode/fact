@@ -2,6 +2,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
+import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { usePageActions } from "@/lib/page-actions";
@@ -209,9 +210,11 @@ export function RunActions({ run }: { run: Run }) {
       {active && (
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={stop}>
+            <Icon name="stop" />
             Stop
           </Button>
           <Button variant="outline" size="sm" onClick={addInstruction}>
+            <Icon name="instruct" />
             Add instruction
           </Button>
         </div>
