@@ -12,6 +12,7 @@ import {
 import { Icon } from "@/components/icons";
 import { formatDuration } from "@/lib/format";
 import { stepKindIcon } from "@/lib/icons";
+import { StatusDot } from "@/components/ui/status-dot";
 import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 // follows the path the layout drew for it (a forward edge a smooth curve, or through the gutter to the next row; a
 // loop an arc above the stages it spans).
 
-/** Every graph canvas's background: soft dots on raised paper (`--graph-dot`, `--graph-bg`). */
+/** Every graph canvas's background: soft dots on raised paper (`--graph-dot` on `--paper-raised`). */
 export function GraphBackground() {
   return (
     <Background
@@ -27,7 +28,7 @@ export function GraphBackground() {
       gap={12}
       size={1.25}
       color="var(--graph-dot)"
-      bgColor="var(--graph-bg)"
+      bgColor="var(--paper-raised)"
     />
   );
 }
@@ -59,12 +60,7 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
   return (
     <>
       <span className="flex items-center gap-1.5">
-        {node.status && (
-          <span
-            aria-hidden="true"
-            className={cn("size-2.5 shrink-0 rounded-full", NODE_DOTS[node.status])}
-          />
-        )}
+        {node.status && <StatusDot status={NODE_DOTS[node.status]} />}
         <Icon name={stepKindIcon(node.kind)} className="size-3.5 text-ink-muted" />
         <span className="truncate text-sm font-medium">{node.label}</span>
         {node.attempts.length > 1 && (

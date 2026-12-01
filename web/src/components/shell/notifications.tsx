@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 
 import { unresolvedCountQuery } from "@/api/queries";
-import { HandBlob } from "@/components/hand-drawn";
 import { Icon } from "@/components/icons";
+import { CountBadge } from "@/components/ui/count-badge";
 
 /** The unresolved count in a hand-drawn badge; nothing while there is none. */
 export function UnresolvedBadge() {
@@ -12,13 +12,11 @@ export function UnresolvedBadge() {
     return null;
   }
   return (
-    <span
+    <CountBadge
       data-testid="unresolved-badge"
-      className="absolute -top-1.5 -right-2 grid h-5 min-w-5 place-items-center px-1 font-mono text-[11px] leading-none font-bold text-ink"
-    >
-      <HandBlob />
-      <span className="relative">{count.data > 99 ? "99+" : count.data}</span>
-    </span>
+      value={count.data}
+      className="absolute -top-2 -right-2.5"
+    />
   );
 }
 

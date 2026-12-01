@@ -14,6 +14,8 @@ import { ErrorState, Loading } from "@/components/states";
 import { HOLD_LABELS, HOLD_ORDER } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
+import type { Status } from "@/lib/status";
+import { StatusDot } from "@/components/ui/status-dot";
 
 // A project Home's Queue (docs/spec/11-ui-and-notifications.md, Home), one card: what runs (one row per task, with
 // what its run does), what is up next in the scheduler's order (a task waiting only on tasks running or up next is
@@ -116,9 +118,9 @@ function NextRow({ entry, index, project }: { entry: Next; index: number; projec
   );
 }
 
-const HELD_TONE: Partial<Record<Hold | "other", string>> = {
-  needs_human: "bg-status-waiting",
-  failure_cap: "bg-status-failed",
+const HELD_STATUS: Partial<Record<Hold | "other", Status>> = {
+  needs_human: "waiting",
+  failure_cap: "failed",
 };
 
 function Held({ project, held }: { project: string; held: Map<Hold | "other", number> }) {
@@ -137,10 +139,7 @@ function Held({ project, held }: { project: string; held: Map<Hold | "other", nu
           params={{ project }}
           className="inline-flex items-center gap-1.5 rounded-md bg-paper-sunken px-2 py-px hover:text-sage-ink"
         >
-          <span
-            aria-hidden="true"
-            className={cn("size-2 rounded-full", HELD_TONE[reason] ?? "bg-status-queued")}
-          />
+          <StatusDot status={HELD_STATUS[reason] ?? "queued"} size={8} />
           {held.get(reason)}{" "}
           {reason === "other" ? "not offered" : HOLD_LABELS[reason].toLowerCase()}
         </Link>

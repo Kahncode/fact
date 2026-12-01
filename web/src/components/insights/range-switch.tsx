@@ -1,6 +1,6 @@
-import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
 
-// The time range switch above the Insights charts and Home's Finished list: a few small buttons, the chosen one filled.
+// The time range switch above the Insights charts and Home's Finished list: a few filter chips, the chosen one pressed.
 
 export function RangeSwitch<T extends string>({
   options,
@@ -19,17 +19,15 @@ export function RangeSwitch<T extends string>({
   return (
     <div role="group" aria-label={label} className="flex gap-1">
       {options.map((option) => (
-        <Button
+        <FilterChip
           key={option}
-          variant={option === value ? "secondary" : "outline"}
-          size="sm"
-          aria-pressed={option === value}
+          pressed={option === value}
           onClick={() => {
             onChange(option);
           }}
         >
           {labels[option]}
-        </Button>
+        </FilterChip>
       ))}
     </div>
   );

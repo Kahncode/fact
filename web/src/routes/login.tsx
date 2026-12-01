@@ -153,7 +153,7 @@ function SupabaseSignIn({
           }}
           className="h-9 rounded-md border bg-card px-3"
         />
-        <Button type="submit" variant="outline" disabled={working}>
+        <Button type="submit" variant="secondary" disabled={working}>
           <Icon name="mail" />
           Email a sign-in link
         </Button>

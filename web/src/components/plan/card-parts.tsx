@@ -83,11 +83,11 @@ export function CardActions({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={disabled || editDisabled} onClick={onEdit}>
+      <Button size="sm" variant="secondary" disabled={disabled || editDisabled} onClick={onEdit}>
         <Icon name="edit" />
         Edit
       </Button>
-      <Button size="sm" variant="outline" onClick={onAsk}>
+      <Button size="sm" variant="secondary" onClick={onAsk}>
         <Icon name="ai" />
         Ask the planner about this
       </Button>

@@ -4,10 +4,10 @@ import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { apiDate, elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepKindIcon } from "@/lib/icons";
-import { stepState, stepTone } from "@/lib/run-status";
+import { stepState, stepStatus } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
-import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
+import { StatusDot } from "@/components/ui/status-dot";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -79,7 +79,7 @@ function columns(
       header: "Outcome",
       cell: (step) => (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <span aria-hidden="true" className={cn("size-2.5 rounded-full", stepTone(step))} />
+          <StatusDot status={stepStatus(step)} />
           {stepState(step)}
         </span>
       ),

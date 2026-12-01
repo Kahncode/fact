@@ -52,7 +52,7 @@ function External({
   return (
     <Button
       size="sm"
-      variant={primary ? "default" : "outline"}
+      variant={primary ? "default" : "secondary"}
       asChild
       className={primary ? DANGER : undefined}
     >

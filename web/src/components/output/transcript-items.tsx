@@ -12,6 +12,8 @@ import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
 import { agentSeconds, agentStatus, callLabel, workSummary } from "@/lib/work-summary";
 import { cn } from "@/lib/utils";
+import type { Status } from "@/lib/status";
+import { StatusDot } from "@/components/ui/status-dot";
 
 // The rows of a transcript: an agent's message in full, a folded work row, a subagent's one line, the answer card.
 
@@ -97,11 +99,11 @@ export function WorkRow({
   );
 }
 
-const STATUS_TONE = {
-  running: "bg-status-running animate-pulse",
-  failed: "bg-status-failed",
-  done: "bg-status-passed",
-} as const;
+const AGENT_STATUS = {
+  running: "running",
+  failed: "failed",
+  done: "passed",
+} as const satisfies Record<string, Status>;
 
 export function SubagentLine({
   agent,
@@ -125,10 +127,7 @@ export function SubagentLine({
           open && "border-sage bg-paper-sunken",
         )}
       >
-        <span
-          aria-hidden="true"
-          className={cn("size-2 shrink-0 rounded-full", STATUS_TONE[status])}
-        />
+        <StatusDot status={AGENT_STATUS[status]} size={8} pulse={status === "running"} />
         <span className="font-semibold">{agent.name}</span>
         <span className="min-w-0 flex-1 truncate">{agent.task}</span>
         <span className="text-xs text-muted-foreground">{status}</span>

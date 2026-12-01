@@ -111,7 +111,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="shortcuts-title"
-        className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-md border bg-popover p-5 shadow-lg"
+        className="shadow-lg max-h-[80vh] w-full max-w-md overflow-y-auto rounded-md border bg-popover p-5"
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 id="shortcuts-title" className="font-heading text-lg">

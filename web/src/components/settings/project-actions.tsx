@@ -43,7 +43,7 @@ export function CheckAccess({ project }: { project: string }) {
   return (
     <div className="flex flex-col gap-2">
       <Button
-        variant="outline"
+        variant="secondary"
         className="self-start"
         pending={check.isPending}
         onClick={() => {
@@ -76,7 +76,7 @@ export function SyncLabels({ project }: { project: string }) {
   return (
     <div className="flex flex-col gap-2">
       <Button
-        variant="outline"
+        variant="secondary"
         className="self-start"
         pending={sync.isPending}
         onClick={() => {

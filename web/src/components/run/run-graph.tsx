@@ -159,7 +159,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         setHovered(false);
       }}
       style={{ height: `${String(height)}px` }}
-      className="overflow-hidden rounded-md border bg-(--graph-bg)"
+      className="overflow-hidden rounded-md border bg-paper-raised"
     >
       <ReactFlow
         nodes={flowNodes(graph, placed, size, options)}

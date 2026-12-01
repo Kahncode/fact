@@ -18,7 +18,7 @@ export const PROJECT_FILE = ".fact/project.yaml";
 export function SettingsActions({ project }: { project: Project }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button asChild variant="outline" size="sm">
+      <Button asChild variant="secondary" size="sm">
         <a
           href={editOnGitHubUrl(project, PROJECT_FILE)}
           target="_blank"

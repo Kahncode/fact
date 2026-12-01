@@ -68,7 +68,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
       <Button
         type="button"
         size="sm"
-        variant="outline"
+        variant="secondary"
         disabled={answering !== undefined}
         pending={answering === "reject"}
         onClick={() => {

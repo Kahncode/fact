@@ -34,7 +34,7 @@ export function NewTask({ project }: { project: string }) {
       {open && (
         <form
           aria-label="New task"
-          className="absolute right-0 z-20 mt-2 flex w-[min(28rem,90vw)] flex-col gap-2 rounded-md border bg-card p-3 shadow-lg"
+          className="shadow-lg absolute right-0 z-20 mt-2 flex w-[min(28rem,90vw)] flex-col gap-2 rounded-md border bg-card p-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (!message.trim()) return;

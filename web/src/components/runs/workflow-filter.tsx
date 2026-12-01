@@ -77,7 +77,7 @@ export function WorkflowFilter({
         </svg>
       </button>
       {open && (
-        <fieldset className="absolute top-full left-0 z-20 mt-1 flex max-h-72 w-56 max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-md border bg-popover p-1 text-sm text-foreground shadow-md">
+        <fieldset className="shadow-md absolute top-full left-0 z-20 mt-1 flex max-h-72 w-56 max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-md border bg-popover p-1 text-sm text-foreground">
           <legend className="sr-only">Workflows shown</legend>
           {shown.length === 0 && <p className="px-2 py-1.5 text-muted-foreground">No workflows</p>}
           {shown.map((name) => (

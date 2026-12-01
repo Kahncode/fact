@@ -90,7 +90,7 @@ function Choices({
         <Tooltip key={id} content={`Take the recommended answer to ${id}`}>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               onPick(id);
             }}

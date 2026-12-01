@@ -54,7 +54,7 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
           </span>
         </div>
         <Button
-          variant="outline"
+          variant="secondary"
           pending={toggle.isPending}
           onClick={() => {
             toggle.mutate(!paused);
@@ -175,7 +175,7 @@ function DeleteDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
-        className="flex w-full max-w-md flex-col gap-4 rounded-md border bg-popover p-5 shadow-lg"
+        className="shadow-lg flex w-full max-w-md flex-col gap-4 rounded-md border bg-popover p-5"
       >
         <div className="flex items-center justify-between">
           <h2 id={`${id}-title`} className="font-heading text-lg">
@@ -216,7 +216,7 @@ function DeleteDialog({
             <ErrorState message={`Could not delete the project: ${remove.error.message}`} />
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
             <Button
@@ -268,7 +268,7 @@ function DeleteRow({
         </div>
         {busy && !project.paused ? (
           <Button
-            variant="outline"
+            variant="secondary"
             pending={pause.isPending}
             onClick={() => {
               pause.mutate(true);
@@ -280,7 +280,7 @@ function DeleteRow({
           </Button>
         ) : (
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={busy}
             onClick={() => {
               setOpen(true);

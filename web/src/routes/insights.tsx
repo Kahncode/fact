@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
 import {
   DEFAULT_RANGE,
   RANGE_LABELS,
@@ -45,11 +45,9 @@ function Dashboards({
       {choices.map((choice) => {
         const active = choice.workflow === search.workflow;
         return (
-          <Button
+          <FilterChip
             key={choice.label}
-            variant={active ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={active}
+            pressed={active}
             aria-label={choice.workflow ? `Workflow ${choice.workflow}` : choice.label}
             onClick={() => {
               onSearchChange({ ...search, workflow: choice.workflow, version: undefined });
@@ -66,7 +64,7 @@ function Dashboards({
                 {choice.label}
               </>
             )}
-          </Button>
+          </FilterChip>
         );
       })}
     </div>

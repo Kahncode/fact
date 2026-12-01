@@ -49,7 +49,7 @@ function RunLink({
   primary?: boolean;
 }) {
   return (
-    <Button size="sm" variant={primary ? "default" : "outline"} asChild>
+    <Button size="sm" variant={primary ? "default" : "secondary"} asChild>
       <Link
         to="/projects/$project/runs/$runId"
         params={{ project, runId }}

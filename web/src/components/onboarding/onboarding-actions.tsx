@@ -60,7 +60,7 @@ function AbandonForm({
         <Button type="submit" variant="destructive" size="sm" pending={abandon.isPending}>
           Abandon {project}
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+        <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -92,7 +92,7 @@ export function OnboardingActions({
       <div className="flex flex-wrap gap-2">
         {going ? (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => {
               setOpen("stop");
@@ -114,7 +114,7 @@ export function OnboardingActions({
               Restart
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 setOpen("abandon");

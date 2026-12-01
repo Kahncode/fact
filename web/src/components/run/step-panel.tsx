@@ -7,8 +7,9 @@ import { RelativeTime } from "@/components/relative-time";
 import { CloseButton } from "@/components/ui/close-button";
 import { CopyBox } from "@/components/ui/copy-button";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { stepState, stepTone } from "@/lib/run-status";
+import { stepState, stepStatus } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
+import { StatusDot } from "@/components/ui/status-dot";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -45,7 +46,7 @@ function Status({ step, now }: { step: Step; now: Date }) {
     <dl aria-label="Status" className="text-sm">
       <Row term="State">
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn("size-2.5 rounded-full", stepTone(step))} />
+          <StatusDot status={stepStatus(step)} />
           {stepState(step)}
         </span>
       </Row>
@@ -112,7 +113,7 @@ function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) 
   return (
     <details open={open} className="group shrink-0 rounded-md border bg-paper-raised text-sm">
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">
-        <span aria-hidden="true" className={cn("size-2.5 rounded-full", stepTone(step))} />
+        <StatusDot status={stepStatus(step)} />
         <span>{stepState(step)}</span>
         <span className="font-mono text-muted-foreground">{duration(step, now)}</span>
         {cost(step) !== "—" && (

@@ -148,7 +148,7 @@ function SwitcherMenu({
     <div
       role="menu"
       aria-label="Switch project"
-      className="absolute top-full left-0 z-20 mt-1 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-md border bg-popover p-1.5 text-sm shadow-md"
+      className="shadow-md absolute top-full left-0 z-20 mt-1 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-md border bg-popover p-1.5 text-sm"
     >
       <input
         autoFocus

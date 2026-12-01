@@ -55,7 +55,7 @@ function Header({ project, task, note }: { project: string; task: Detail; note: 
       below={note}
       facts={
         <>
-          <StatusChip tone={STATE_TONES[task.state]}>
+          <StatusChip status={STATE_TONES[task.state]}>
             {capitalized(STATE_LABELS[task.state])}
           </StatusChip>
           <Totals totals={task.totals} />

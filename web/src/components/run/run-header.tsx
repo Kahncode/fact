@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { StatusChip } from "@/components/ui/chip";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { runState, runTone } from "@/lib/run-status";
+import { runState, runStatus } from "@/lib/run-status";
 import { waitReason } from "@/lib/run-wait";
 
 type Run = Schemas["RunDetail"];
@@ -42,7 +42,7 @@ function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
   const reason = waitReason(run, live);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <StatusChip tone={runTone(run)}>{runState(run)}</StatusChip>
+      <StatusChip status={runStatus(run)}>{runState(run)}</StatusChip>
       {reason && (
         <span role="status" className="rounded-md bg-status-waiting/20 px-2 py-1 text-sm">
           {reason}

@@ -6,9 +6,9 @@ import { RelativeTime } from "@/components/relative-time";
 import { TaskLink } from "@/components/links";
 import { StatusBadge } from "@/components/runs/run-bits";
 import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
-import { cn } from "@/lib/utils";
 import { Tag } from "@/components/ui/chip";
 import { Tooltip } from "@/components/ui/tooltip";
+import { StatusDot } from "@/components/ui/status-dot";
 
 // Pieces the Tasks page and a task's page share: the state badge, a run of the task, the priority.
 
@@ -17,10 +17,7 @@ type TaskState = Schemas["TaskState"];
 export function TaskStateBadge({ state }: { state: TaskState }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
-      <span
-        aria-hidden="true"
-        className={cn("size-2.5 shrink-0 rounded-full", STATE_TONES[state])}
-      />
+      <StatusDot status={STATE_TONES[state]} />
       {STATE_LABELS[state]}
     </span>
   );

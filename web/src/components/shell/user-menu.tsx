@@ -180,7 +180,7 @@ export function UserMenu() {
           onKeyDown={(event) => {
             moveFocus(event, close);
           }}
-          className="absolute top-full right-0 z-20 mt-2 flex w-66 max-w-[calc(100vw-2rem)] flex-col rounded-md border bg-popover p-1 text-sm shadow-md"
+          className="shadow-md absolute top-full right-0 z-20 mt-2 flex w-66 max-w-[calc(100vw-2rem)] flex-col rounded-md border bg-popover p-1 text-sm"
         >
           <div className="flex items-center gap-2.5 p-2.5">
             <Avatar session={session} size="size-9" />

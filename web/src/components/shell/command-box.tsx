@@ -224,7 +224,7 @@ function CommandList({
       id={id}
       role="listbox"
       aria-label="Results"
-      className="absolute top-full right-0 z-50 mt-1 max-h-96 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border bg-popover py-1 text-sm shadow-md"
+      className="shadow-md absolute top-full right-0 z-50 mt-1 max-h-96 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border bg-popover py-1 text-sm"
     >
       {items.length === 0 && (
         <li className="px-3 py-2 text-muted-foreground">{searching ? "Searching…" : "No match"}</li>

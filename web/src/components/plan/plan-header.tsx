@@ -60,7 +60,7 @@ export function PlanHeader({
         <div className="flex flex-wrap gap-2">
           {going ? (
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={session?.state !== "waiting"}
               pending={finish.isPending}
               onClick={() => {
