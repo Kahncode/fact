@@ -39,7 +39,15 @@ from fact.worker.generation import (
 )
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins
-from fact.worker.refusals import Who, notify_refused, refusal_key, resolve_key, resolve_refusals
+from fact.worker.refusals import (
+    Who,
+    notify_refused,
+    refusal_key,
+    resolve_key,
+    resolve_refusals,
+    sweep_control,
+    sweep_runner,
+)
 from fact.worker.registry import Registry
 from fact.worker.version_workers import Machine, VersionWorkers
 
@@ -115,6 +123,9 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     async def resolve(key: str) -> None:
         await resolve_key(workers.http, settings.api_url, key)
 
+    async def sweep(failing: set[str]) -> None:
+        await sweep_control(workers.http, settings.api_url, failing)
+
     return {
         "make_current": make_current,
         "refused": refused,
@@ -123,6 +134,7 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
         "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
         "forgot": lambda version: record_drained(settings, served.generation, version),
         "resolve": resolve,
+        "sweep": sweep,
     }
 
 
@@ -151,6 +163,10 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
         if who.machine_id and key.startswith(runner_machine_prefix(who.machine_id)):  # its own machine's only
             await resolve_key(workers.http, workers.settings.api_url, key, who)
 
+    async def sweep(failing: set[str]) -> None:
+        if who.machine_id:
+            await sweep_runner(workers.http, workers.settings.api_url, who, failing)
+
     async def drop(project: str) -> None:  # its own pins: the control worker deletes the Temporal deployment
         await asyncio.to_thread(remove_project_pins, workers.settings.pinned_dir, project)
 
@@ -165,6 +181,7 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
         "replaced": lambda *_: None,
         "forgot": lambda _: None,
         "resolve": resolve,
+        "sweep": sweep,
         "key": lambda item: refusal_key(item, who),
     }
 

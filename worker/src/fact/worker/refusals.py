@@ -13,7 +13,9 @@ machine and pool, the home SHA, the sandbox, the file and line), titled by whose
   (`machine_refused:control:<cause>`, `machine_refused:runner:<machine id>:<cause>`, `factory_refused:<cause>:<subject>`),
   so a runner without Docker is one notification however many projects it refuses. The worker that sent one
   resolves it (`resolve_key`) at its next check of that cause that passes (`fact.worker.config_versions`); a runner
-  through `POST /runner/notifications/resolve`, for its own machine only.
+  through `POST /runner/notifications/resolve`, for its own machine only. A process's memory of what it sent dies
+  with it, so after its first config round a worker resolves those a previous one sent that nothing fails on now
+  (`sweep_control`, `sweep_runner`): Docker up after a restart, the upgrade a `fact` range only newer versions satisfy.
 """
 
 import hashlib
@@ -25,6 +27,7 @@ from fact.core.enums import NotificationKind
 from fact.core.logging import get_logger
 from fact.core.refusals import (
     CONTROL,
+    FACTORY_REFUSED,
     VERSION_REFUSED,
     Refusal,
     RefusalClass,
@@ -176,3 +179,22 @@ async def resolve_key(http: httpx.AsyncClient, api_url: str, key: str, who: Who 
             await _resolve_matching(http, api_url, lambda found: found == key)
     except httpx.HTTPError as exc:
         log.warning("refusal_not_resolved", key=key, error=str(exc))
+
+
+async def sweep_control(http: httpx.AsyncClient, api_url: str, failing: set[str]) -> None:
+    """Resolve every open factory problem of the control worker or the factory's settings but those still `failing`."""
+    mine = (FACTORY_REFUSED, machine_key(RefusalWorker.CONTROL, None, ""))
+    await _resolve_matching(http, api_url, lambda key: key.startswith(mine) and key not in failing)
+
+
+async def sweep_runner(http: httpx.AsyncClient, api_url: str, who: Who, failing: set[str]) -> None:
+    """
+    Resolve the runner's own `machine` refusals but those still `failing`, by key (it cannot list notifications).
+
+    Docker's is `fact.worker.docker_watch`'s: resolved at its first `docker info` that passes.
+    """
+    url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
+    for cause in (GIT, FILESYSTEM, LOAD):
+        key = machine_key(who.worker, who.machine_id, cause)
+        if key not in failing:
+            (await http.post(url, json={"dedupe_key": key})).raise_for_status()

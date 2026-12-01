@@ -54,8 +54,17 @@ class Served:
 
 
 def check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) -> None:
-    """Refuse `project` when a loaded one shares its build id: one process polls a queue once per build id."""
-    clash = next((p for p in loaded if p.version == project.version and p.project != project.project), None)
+    """
+    Refuse `project` when a loaded one shares its home (or its build id: one process polls a queue once per build id).
+
+    By home, not only build id: when a shared home's `.fact/` moves, the twin's new build id differs from the served
+    project's old one, and whichever a round checks first would otherwise take the home.
+    """
+
+    def shares(p: ProjectWorkflows) -> bool:
+        return p.project != project.project and (p.version == project.version or p.home.lower() == project.home.lower())
+
+    clash = next((p for p in loaded if shares(p)), None)
     if clash is not None:
         msg = (
             f"projects {clash.project!r} and {project.project!r} share the home {project.home} (build id "

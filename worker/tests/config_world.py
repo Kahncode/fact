@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fact.sdk.base import FactWorkflow
@@ -43,6 +43,7 @@ class World:
     on_disk: set[str] = field(default_factory=set)  # the projects whose pins or record the worker still keeps
     head_failing: list[Exception] = field(default_factory=list)  # what the next head reads raise, one each
     resolved: list[str] = field(default_factory=list)  # the keys resolved
+    swept: list[set[str]] = field(default_factory=list)  # each sweep of a previous process's refusals, its failing keys
 
     def ops(self) -> VersionOps:
         @asynccontextmanager
@@ -56,14 +57,14 @@ class World:
         async def tree(_v: ProjectWorkflows, sha: str) -> str:
             return self.configs.get(sha, "c" + sha[1:])
 
-        async def load(_project: str, _home: str, sha: str) -> ProjectWorkflows:
+        async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
             self.loads.append(sha)
             if self.failing:
                 raise self.failing.pop(0)
             if sha == BROKEN_SHA:
                 msg = "project acme: .fact/ fails fact.sdk.check: workflows/x.py imports temporalio"
                 raise IncompatibleProjectError(msg, home_sha=sha)
-            return version(sha, self.configs.get(sha))
+            return replace(version(sha, self.configs.get(sha), project), home=home)
 
         async def make_current(v: ProjectWorkflows) -> None:
             self.current = v.version
@@ -89,6 +90,7 @@ class World:
             drop=self.drop,
             kept=self.kept,
             resolve=self.resolve,
+            sweep=self.sweep,
         )
 
     async def read_head(self, _home: str) -> str:
@@ -98,6 +100,9 @@ class World:
 
     async def resolve(self, key: str) -> None:
         self.resolved.append(key)
+
+    async def sweep(self, failing: set[str]) -> None:
+        self.swept.append(failing)
 
     async def drop(self, project: str) -> None:
         self.dropped.append(project)

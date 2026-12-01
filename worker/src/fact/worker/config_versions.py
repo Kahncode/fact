@@ -13,13 +13,13 @@ one the worker still keeps on disk (`VersionOps.kept`) without the registry list
 A version that fails to load (or cannot be made current) is refused (`load_errors.Refused`, by where its fix is made):
 the current one stays. What a commit settles (`project`, `factory`) is not tried again before the next commit and is
 notified at once, as is `access`; a `machine` failure is retried every round and notified once it lasts; a factory
-problem is resolved once no project fails on it (`refusal_book.py`). Each round first runs `VersionOps.before_round`
-(a runner's `docker info`). No error ends the watch: a round that fails is logged and the next one runs. A
-home moving back to a draining version makes that one current again. Only the worker that makes its versions current
-watches, and it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so
-older generations only drain and never race on the same clones); a generation's worker records each swap and each
-drained version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions
-again. A new fact version still needs `fact use` and a new generation.
+problem is resolved once no project fails on it, a previous process's after the first round (`refusal_book.py`).
+Each round first runs `VersionOps.before_round` (a runner's `docker info`). No error ends the watch. A home moving
+back to a draining version makes that one current again. Only the worker that makes its versions current watches, and
+it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so older
+generations only drain and never race on the same clones); a generation's worker records each swap and each drained
+version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
+A new fact version still needs `fact use` and a new generation.
 """
 
 import asyncio
@@ -57,6 +57,7 @@ class VersionOps:
     key: Callable[[Refused], str] = refusal_key  # a refusal's notification key (`refusals.refusal_key`)
     resolve: Callable[[str], Awaitable[None]] | None = None  # resolve the refusal keyed so: its cause passes now
     before_round: Callable[[], Awaitable[None]] | None = None  # a check of the machine each round (`docker info`)
+    sweep: Callable[[set[str]], Awaitable[None]] | None = None  # resolve a past process's factory problems, but these
 
 
 class ConfigVersions:
@@ -69,7 +70,7 @@ class ConfigVersions:
         self._homes: dict[str, str] = {}  # project name to its home, for every project watched
         self._workers: dict[str, AsyncExitStack] = {}  # build id to its running workers
         self._seen: dict[str, str] = {}  # project name to the last home SHA settled (loaded, or failing its check)
-        self._refusals = RefusalBook(ops.refused, ops.key, ops.resolve)
+        self._refusals = RefusalBook(ops.refused, ops.key, ops.resolve, ops.sweep)
         self.dropping: set[str] = set()  # deleted projects whose removal is not done yet
         self._watching = True
 
@@ -147,6 +148,7 @@ class ConfigVersions:
                     log.exception("config_check_failed", project=project)
                     failure = RuntimeError(f"cannot load its new version: {exc}")
                     await self._refusals.transient(refused_of(project, failure))
+            await self._refusals.round_done()
         await self._drain()
 
     def _still_watching(self) -> bool:
@@ -233,12 +235,7 @@ class ConfigVersions:
             await self._swap(current, new)
 
     async def _failed(self, item: Refused) -> None:
-        """
-        Refuse a version by its class.
-
-        What a commit settles at once and until the next commit, `access` at once (tried again next round), a
-        `machine` failure once it lasts.
-        """
+        """Refuse a version by class: settled at once till its next commit, `access` at once, `machine` if it lasts."""
         if item.settled and item.home_sha is not None:
             self._seen[item.project or ""] = item.home_sha
             self._refusals.settle(item)

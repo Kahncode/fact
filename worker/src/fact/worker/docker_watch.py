@@ -5,8 +5,9 @@ At start and each config round (`VersionOps.before_round`) the runner runs `dock
 pool. While it fails, the runner holds those pools: it advertises 0 free slots with the reason in its heartbeat
 (`holds`, read by `capacity.Advertiser`; the scheduler shows it as the pool's `PoolLoad.hold`) and its slots poll for
 no run. It sends one `machine` refusal for itself (`machine_refused:runner:<machine id>:docker`, no project), however
-many projects Docker keeps it from loading. Once `docker info` answers, it lifts the hold and resolves the refusal;
-the config round that follows loads the pool's projects it could not load before.
+many projects Docker keeps it from loading. Once `docker info` answers, it lifts the hold and resolves the refusal (at
+its first check that passes too, as a previous process may have sent it, so a restart once Docker is up leaves none
+open); the config round that follows loads the pool's projects it could not load before.
 """
 
 from collections.abc import Awaitable, Callable
@@ -41,6 +42,7 @@ class DockerWatch:
         self._http, self._api_url, self._who, self._pools = http, api_url, who, pools
         self.holds, self._cwd, self._check = holds, cwd, check
         self._refused = False  # its refusal is open
+        self._past = True  # a previous process's may be open: resolved at the first check that passes
 
     @property
     def down(self) -> bool:
@@ -59,8 +61,8 @@ class DockerWatch:
             log.info("docker_available", pools=self._pools)
         for pool in self._pools:
             self.holds.pop(pool, None)
-        if self._refused:
-            self._refused = False
+        if self._refused or self._past:
+            self._refused = self._past = False
             await resolve_key(self._http, self._api_url, self._key(""), self._who)
 
     async def _hold(self, error: str) -> None:
