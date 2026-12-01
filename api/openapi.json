@@ -699,6 +699,11 @@
       },
       "GateAnswerIn": {
         "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
           "decision": {
             "$ref": "#/components/schemas/GateDecision"
           },
@@ -2144,7 +2149,8 @@
         "enum": [
           "change_set",
           "deployment",
-          "tasks"
+          "tasks",
+          "project"
         ],
         "title": "OutputKind",
         "type": "string"

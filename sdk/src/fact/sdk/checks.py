@@ -11,7 +11,9 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
 
 - `run` (`run_checks`): run every check in every repository; return the failures. When the change touches the home
   repository's `.fact/`, it also runs `fact_check` there: `fact.sdk.check` on it (`fact.core.fact_check`). The
-  checks' results are kept for the PR description.
+  checks' results are kept for the PR description. A `Script` given as `script=Script(...)` (its stage the
+  `Checks` stage) is the whole check instead: run in the run's runner, it fails the check unless it passes, so code a
+  repository brings (a `.fact/` not merged yet) is checked in the sandbox, never in a factory process.
 - `fix` (`fix_with_agent`): one fresh session at the `fix` agent's stage, with prompt `fix_prompt` and the failures
   as its context; it returns whether the session passed. A fix whose question a person stopped ends the run
   `needs_human`, and one whose activity failed (timed out, interrupted twice) ends it `failed`. Fixes never write the
@@ -45,6 +47,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.asking import QUESTION_KIND, question_of
     from fact.sdk.failures import failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, step_ended
+    from fact.sdk.script import Script
     from fact.sdk.step_defaults import resolve, timeout_s
     from fact.sdk.steps import Agent, Step, session_failed
 
@@ -100,6 +103,18 @@ async def run_checks(checks: Checks, run: Run) -> list[Failure]:
     return [(r, s) for r, s in results if r.outcome != StepOutcome.PASSED]
 
 
+def run_script(script: Script[Any, Any]) -> RunSlot:
+    """Return a `run` slot running `script` as the check: its step a failure unless it passed."""
+
+    async def run(checks: Checks, run: Run) -> list[Failure]:
+        _, step = await script.step(run, {})
+        result = CheckResult(name=checks.id, outcome=step.outcome, summary=step.summary)
+        run.check_results = [result]
+        return [] if step.outcome == StepOutcome.PASSED else [(result, step)]
+
+    return run
+
+
 async def fix_with_agent(checks: Checks, run: Run, context: str) -> bool:
     """
     Run a fresh session at the `fix` agent's stage with `fix_prompt` (the default `fix` slot); True if it passed.
@@ -151,16 +166,24 @@ class Checks(Step):
         fix_prompt: str = "fix_checks",
         run: RunSlot | None = None,
         on_exhausted: ExhaustedSlot | None = None,
+        script: Script[Any, Any] | None = None,
     ) -> None:
         super().__init__(label, StepKind.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
         self.checks = tuple(checks)
         self.fix = fix
         self.max_fixes = max_fixes
         self.fix_prompt = fix_prompt
-        self.run_slot: RunSlot = run or run_checks
+        self.script = script
+        self.run_slot: RunSlot = run_script(script) if script is not None else run or run_checks
         self.fix_slot: FixSlot = fix if fix is not None and not isinstance(fix, Agent) else fix_with_agent
         self.exhausted_slot: ExhaustedSlot = on_exhausted or ask_a_person
         self.asks = self.exhausted_slot is ask_a_person  # its gate is at stage `needs_human`, in the manifest
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        """Take the attribute's name as the stage's id, and give it to a `Script` in the `run` slot."""
+        super().__set_name__(owner, name)
+        if self.script is not None:
+            self.script.name_if_unnamed(name)
 
     def max_fixes_on(self, run: Run) -> int:
         """Return the fix limit: the workflow file's `max_fixes` for this stage, else the declaration's."""

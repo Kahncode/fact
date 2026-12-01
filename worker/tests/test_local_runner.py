@@ -85,6 +85,28 @@ async def test_resumes_branch_that_exists_remotely(runner: LocalRunner, remote: 
     await runner.teardown(handle)
 
 
+async def test_a_shallow_workspace_holds_only_the_tips_and_resumes_the_task_branch(
+    runner: LocalRunner, remote: Path, tmp_path: Path
+) -> None:
+    pusher = tmp_path / "pusher"
+    _git("clone", str(remote), str(pusher), cwd=tmp_path)
+    _git("config", "user.name", "p", cwd=pusher)
+    _git("config", "user.email", "p@example.com", cwd=pusher)
+    _git("commit", "--allow-empty", "-m", "second", cwd=pusher)
+    _git("push", "origin", "HEAD:main", cwd=pusher)
+    _git("checkout", "-b", "fact/gh-106", cwd=pusher)
+    _git("commit", "--allow-empty", "-m", "wip", cwd=pusher)
+    _git("push", "origin", "fact/gh-106", cwd=pusher)
+
+    handle = await runner.prepare(_spec().model_copy(update={"shallow": True}))
+
+    clone = Path(handle.repos[FULL_NAME])
+    assert _git("rev-parse", "--is-shallow-repository", cwd=clone) == "true"
+    assert _git("log", "--format=%s", cwd=clone) == "wip"  # resumed, its history cut at the tip
+    assert "--skip" in _git("config", "--local", "filter.lfs.smudge", cwd=clone)  # LFS files stay pointers
+    await runner.teardown(handle)
+
+
 async def test_exec_streams_output_and_exit_code(runner: LocalRunner) -> None:
     handle = await runner.prepare(_spec())
     code = "import os,sys; print('hi', flush=True); print('err', file=sys.stderr, flush=True); print(os.environ.get('FACT_X')); sys.exit(3)"

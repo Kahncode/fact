@@ -223,6 +223,7 @@ class Run:
             repos=self.input.repos if checkout else [],
             sandbox=cls.sandbox,  # None: the worker maps it to the pool default of the run's own version
             sandbox_args=list(cls.sandbox_args),
+            shallow=cls.shallow_clone,
         )
         return await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
 

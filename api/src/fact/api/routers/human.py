@@ -8,7 +8,7 @@ Handlers are called by name from `fact.core.gates`; the API never imports `fact.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fact.api.auth import USER
 from fact.api.deps import get_session
@@ -50,6 +50,7 @@ WORKER_TIMEOUT = timedelta(seconds=8)
 class GateAnswerIn(BaseModel):
     decision: GateDecision
     note: str = Field(default="", max_length=NOTE_MAX_CHARS)
+    data: dict[str, Any] = Field(default_factory=dict)  # what the gate asks for, such as onboarding's choices
 
 
 class InstructionIn(BaseModel):
@@ -101,7 +102,7 @@ async def touch(session: AsyncSession, run: Run) -> Touched:
 async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
     """Answer an open gate; 409 with the workflow's message when that gate is not open."""
     run, handle = await run_handle(request, session, run_id)
-    answer = GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note)
+    answer = GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note, data=body.data)
     try:
         await handle.execute_update(ANSWER_GATE, answer, rpc_timeout=WORKER_TIMEOUT)
     except WorkflowUpdateFailedError as exc:

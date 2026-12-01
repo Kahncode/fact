@@ -1,0 +1,103 @@
+"""`python -m fact.sdk.scaffold`: onboarding's template, written where `.fact/` lacks it, passes the check."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+from fact.core.onboarding import OnboardingChoices, RepoChoice, ScaffoldInput
+from fact.sdk import check
+from fact.sdk.scaffold import main, scaffold
+
+SPEC = ScaffoldInput(
+    project="widget",
+    home="acme/widget",
+    choices=OnboardingChoices(
+        repositories=[RepoChoice(full_name="acme/widget-api", role="backend")],
+        task_source="acme/widget",
+        runner_pool="docker",
+        model="opus",
+    ),
+)
+
+
+def _git(clone: Path, *args: str) -> str:
+    argv = ["git", *args]
+    return subprocess.run(argv, cwd=clone, check=True, capture_output=True, text=True).stdout  # noqa: S603
+
+
+def _clone(tmp_path: Path) -> Path:
+    """Return a clone whose `origin/main` holds a README only."""
+    clone = tmp_path / "widget"
+    clone.mkdir()
+    _git(clone, "init", "-q", "-b", "main")
+    _git(clone, "config", "user.email", "t@example.com")
+    _git(clone, "config", "user.name", "t")
+    (clone / "README.md").write_text("# widget\n")
+    _git(clone, "add", ".")
+    _git(clone, "commit", "-q", "-m", "init")
+    _git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return clone
+
+
+def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
+    clone = _clone(tmp_path)
+
+    result = scaffold(clone, SPEC)
+
+    assert _git(clone, "status", "--porcelain") == ""  # committed
+    assert check.check(clone / ".fact") == []
+    config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
+    assert [r["full_name"] for r in config["repositories"]] == ["acme/widget", "acme/widget-api"]
+    assert config["task_source"] == {"kind": "github", "repo": "acme/widget"}
+    assert (config["runner_pool"], config["defaults"]["model"]) == ("docker", "opus")
+    assert ".fact/workflows/standard.py" in result.written
+    assert "+name: widget" in result.diff
+
+
+def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_path: Path) -> None:
+    clone = _clone(tmp_path)
+    (clone / ".fact").mkdir()
+    (clone / ".fact" / "repo.yaml").write_text("test:\n  - [pytest]\n")
+    (clone / ".fact" / "workflows").mkdir()
+    (clone / ".fact" / "workflows" / "own.py").write_text("")
+    _git(clone, "add", ".")
+    _git(clone, "commit", "-q", "-m", "repo.yaml")
+    _git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    first = scaffold(clone, SPEC)
+    _git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")  # merged
+    again = scaffold(clone, SPEC)
+
+    assert first.written == [".fact/project.yaml"]  # its own workflows and repo.yaml stay as they are
+    assert (clone / ".fact" / "repo.yaml").read_text() == "test:\n  - [pytest]\n"
+    assert (again.written, again.changed) == ([], False)
+
+
+def test_choices_answered_again_rewrite_the_project_yaml_a_stopped_run_pushed(tmp_path: Path) -> None:
+    clone = _clone(tmp_path)
+    scaffold(clone, SPEC)  # the stopped run's branch
+    choices = SPEC.choices.model_copy(update={"model": "sonnet"})
+
+    rewritten = scaffold(clone, SPEC.model_copy(update={"choices": choices}))
+
+    assert rewritten.written == [".fact/project.yaml"]  # main has none: the choices are this run's
+    assert yaml.safe_load((clone / ".fact" / "project.yaml").read_text())["defaults"]["model"] == "sonnet"
+    assert _git(clone, "status", "--porcelain") == ""
+
+
+def test_a_failed_git_command_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clone = tmp_path / "not-a-clone"
+    clone.mkdir()
+    spec = tmp_path / "input.json"
+    spec.write_text(json.dumps(SPEC.model_dump(mode="json")))
+    monkeypatch.setenv("FACT_INPUT", str(spec))
+    monkeypatch.setenv("FACT_RESULT", str(tmp_path / "result.json"))
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.chdir(clone)
+
+    assert main() == 1
+    assert "not a git repository" in capsys.readouterr().err.lower()

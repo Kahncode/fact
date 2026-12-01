@@ -89,6 +89,7 @@ class WorkspaceSpec(_Model):
     repos: list[RepoCheckout]
     sandbox: str | None = None  # the workflow's sandbox (`.fact/sandboxes/<name>/`); None: its version's pool default
     sandbox_args: list[str] = Field(default_factory=list)  # the workflow's extra `docker run` arguments
+    shallow: bool = False  # clone each repository shallow and blobless (`--depth 1 --filter=blob:none`)
 
 
 class WorkspaceHandle(_Model):

@@ -16,6 +16,7 @@ from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.workspace_files import (
+    SHALLOW_CLONE,
     WORKSPACE_MD,
     folder,
     make_writable_and_retry,
@@ -188,7 +189,7 @@ class LocalRunner:
             for repo in spec.repos:
                 clone = root / folder(repo.full_name)
                 repos[repo.full_name] = str(clone)
-                branches[repo.full_name] = await self._clone(repo, clone)
+                branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
             write_workspace_md(root, spec, branches)
         except BaseException:
             await self._remove(root)
@@ -196,15 +197,18 @@ class LocalRunner:
         log.info("workspace_ready", run_id=spec.run_id, root=str(root), repos=list(repos), branches=branches)
         return self._handle(spec.run_id, root, repos, branches)
 
-    async def _clone(self, repo: RepoCheckout, clone: Path) -> str:
+    async def _clone(self, repo: RepoCheckout, clone: Path, *, shallow: bool = False) -> str:
         """
         Clone the repository (LFS included) and check out its task branch: from `origin/<branch>` if pushed, else new.
 
         The branch is always the task's own: a task has one active run at a time, and a workspace left behind keeps
-        its unpushed commits in its own clone.
+        its unpushed commits in its own clone. `shallow`: only each branch's tip, its files fetched as they are read, and
+        its LFS files left as pointers.
         """
-        await self._git("clone", "--no-checkout", self.remote_url(repo.full_name), str(clone), cwd=clone.parent)
-        await self._install_lfs(clone)  # before the checkout, which then downloads the LFS files
+        depth = SHALLOW_CLONE if shallow else ()
+        url = self.remote_url(repo.full_name)
+        await self._git("clone", "--no-checkout", *depth, url, str(clone), cwd=clone.parent)
+        await self._install_lfs(clone, skip_smudge=shallow)  # before the checkout, which then downloads the LFS files
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         resumed = await self._git_ok("rev-parse", "--verify", "--quiet", remote_branch, cwd=clone)
         start = f"origin/{repo.branch}" if resumed else f"origin/{repo.default_branch}"
@@ -262,10 +266,11 @@ class LocalRunner:
         if root.exists():  # noqa: ASYNC240 - one stat, instant
             await asyncio.to_thread(shutil.rmtree, root, onexc=make_writable_and_retry)
 
-    async def _install_lfs(self, clone: Path) -> None:
+    async def _install_lfs(self, clone: Path, *, skip_smudge: bool = False) -> None:
         """Set the clone's LFS filters, even where `git lfs install` never ran; fail saying so without git LFS."""
+        skip = ("--skip-smudge",) if skip_smudge else ()  # a light clone downloads no LFS object
         try:
-            await self._git("lfs", "install", "--local", cwd=clone)
+            await self._git("lfs", "install", "--local", *skip, cwd=clone)
         except RunnerError as exc:
             msg = f"git LFS is missing on the worker's host: install it from https://git-lfs.com ({exc})"
             raise RunnerError(msg) from exc

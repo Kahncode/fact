@@ -33,6 +33,7 @@ class OutputKind(StrEnum):
     CHANGE_SET = "change_set"  # the run's PRs, one per repository
     DEPLOYMENT = "deployment"  # something a step deployed, such as a preview, at its `url`
     TASKS = "tasks"  # the tasks a planning run's Apply created and edited in the task source
+    PROJECT = "project"  # the project an onboarding run made active
 
 
 class ChangeSetState(StrEnum):

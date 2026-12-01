@@ -101,6 +101,8 @@ def _scripts(cls: type[FactWorkflow]) -> list[Script[Any, Any]]:
             scripts.append(declaration)
         elif isinstance(declaration, ChangeSet) and declaration.describe_script is not None:
             scripts.append(declaration.describe_script)
+        elif isinstance(declaration, Checks) and declaration.script is not None:
+            scripts.append(declaration.script)
     return scripts
 
 
@@ -133,7 +135,7 @@ def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901 - 
             found.append(f"{d.id}: `output` must be a pydantic model")
         if isinstance(d, Checks):
             found += [f"{d.id}: unknown check {c!r}, one of {sorted(CHECKS)}" for c in d.checks if c not in CHECKS]
-            if not d.checks:
+            if not d.checks and d.script is None:
                 found.append(f"{d.id}: names no check")
             if d.max_fixes < 0:
                 found.append(f"{d.id}: max_fixes must be 0 or more")
