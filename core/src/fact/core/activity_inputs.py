@@ -70,6 +70,12 @@ class AgentStepInput(_Input):
     resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
     handoff_ref: str | None = None  # artifact key of a stopped run's handoff note, `$handoff` in the prompt
     writes: bool = True  # False: a branch head the session moved is a warning on its step (`Agent(writes=False)`)
+    # with `resume_session_id`: `context` is the resumed session's prompt as is (a person's message in an interactive
+    # step), not the resume prompt
+    message: bool = False
+    # properties added to the prompt's answer schema, as its `.schema.json` would (an interactive step's `reply` and
+    # `output`): `{"properties": {...}, "required": [...], "$defs": {...}}`
+    output_schema: dict[str, Any] | None = None
 
 
 class ShellStepInput(_Input):

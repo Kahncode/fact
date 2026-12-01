@@ -1,12 +1,14 @@
 """Deleting a project: everything fact holds of it goes at once, other projects keep theirs, open runs refuse it."""
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
 from fact.api.events import Topic
 from fact.api.project_delete import delete_schedules
 from fact.core.artifacts import STEP_LOGS, run_prefix
+from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.models import (
     MirroredTask,
@@ -32,7 +34,7 @@ async def _delete(client: AsyncClient, project: str, name: str | None = None) ->
 
 
 async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISHED) -> str:
-    """Give `project` a run with a step, an output, two notifications, a mirrored task and its task cursor."""
+    """Give `project` a run with a step, an output, a message, two notifications, a mirrored task and its task cursor."""
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
         key = f"gh:acme/{project}#1"
@@ -43,6 +45,17 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
             [
                 Step(run_id=run.id, stage_id="implement", kind="agent"),
                 RunOutputRow(run_id=run.id, key="change_set", kind="change_set"),
+                TaskMessage(
+                    project_id=project_id,
+                    task_key=key,
+                    run_id=run.id,
+                    key="m1",
+                    author_kind="person",
+                    author="ada",
+                    source="session",
+                    body="hello",
+                    at=datetime.now(UTC),
+                ),
                 Notification(run_id=run.id, project_id=project_id, kind="run_failed", title="t", dedupe_key=run.id),
                 Notification(project_id=project_id, kind="task_held", title="t", dedupe_key=f"{project}:held"),
                 MirroredTask(key=key, project=project, repo=f"acme/{project}", labels=["fact:ready"]),
@@ -67,6 +80,7 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "runs": select(func.count()).select_from(Run).where(Run.project_id == project_id),
             "steps": select(func.count()).where(Step.run_id.in_(runs)),
             "outputs": select(func.count()).where(RunOutputRow.run_id.in_(runs)),
+            "messages": select(func.count()).where(TaskMessage.run_id.in_(runs)),
             "notifications": select(func.count()).where(Notification.project_id == project_id),
             "tasks": select(func.count()).where(MirroredTask.project == project),
             "cursors": select(func.count()).where(TaskCursor.repo == f"acme/{project}"),

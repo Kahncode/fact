@@ -1,0 +1,247 @@
+"""
+The `Interactive` step type: a person and an agent converse, turn by turn, in the run's workspace.
+
+```python
+class Plan(Workflow):
+    plan = Interactive("Plan", prompt="plan", output=Proposal)
+
+    async def steps(self) -> None:
+        proposal = await self.plan(apply=self.create_tasks)  # a Proposal, or None: the last output at Finish
+```
+
+The call runs the opening turn (the prompt, with the call's `context` as `$context`), then waits for the person, who
+acts through the `send_message` update (`fact.core.gates.SessionAction`):
+
+- **Send**: the message joins the task's conversation and the agent's next turn answers it. Every turn resumes the
+  same harness session (`AgentSteps.turn`), as an `agent_step` activity streamed live through its step's transcript.
+  A reply is text (`reply`) and an optional structured `output`, validated against the step's `output` model; the
+  last valid one is the step's current output.
+- **Apply**: the call's `apply` callable runs on the current output; its result joins the conversation, and the agent
+  hears of it with the next message. Apply can be used any number of times.
+- **Finish**: the step ends and returns the last output (None if the agent never gave one).
+
+One action at a time: while a turn or an Apply runs, the update is refused. A turn that fails is said in the
+conversation and the step waits again; the next message resumes the session if it has one. The wait holds no timer and
+no activity, so the step can be left and resumed at any time; its slot and workspace stay held, as any step's.
+Every message (the person's, the agent's replies, what Apply did) is recorded with its author and source through the
+`record_message` control activity, best effort. `InteractiveSteps` uses the run's `agents.turn`, `checkpoints`,
+`stage`, `raise_if_stopped` and `record`.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from pydantic import BaseModel, ValidationError
+from temporalio import workflow
+from temporalio.exceptions import ActivityError, ApplicationError
+
+with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
+    from fact.core.conversation import AuthorKind, MessageSource
+    from fact.core.enums import StepKind, StepOutcome
+    from fact.core.gates import SessionAction, SessionActionKind, SessionState, SessionStatus
+    from fact.core.types import StepResult
+    from fact.sdk.agents import Turn
+    from fact.sdk.component import Component
+    from fact.sdk.steps import Step
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
+type Apply[O: BaseModel] = Callable[[O], Awaitable[object]]
+
+REPLY_PROPERTY = {
+    "type": "string",
+    "description": "Your reply to the person, in markdown: what you found, did or propose, and your questions.",
+}
+OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
+
+
+def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
+    """Return what a turn's answer adds to the prompt's schema: `reply`, and `output` as the step's model."""
+    properties: dict[str, Any] = {"reply": REPLY_PROPERTY}
+    extra: dict[str, Any] = {"properties": properties, "required": ["reply"]}
+    if output is not None:
+        schema = output.model_json_schema()
+        if defs := schema.pop("$defs", None):
+            extra["$defs"] = defs
+        properties["output"] = {**schema, "description": OUTPUT_DESCRIPTION}
+    return extra
+
+
+def applied_text(result: object) -> str:
+    """Say what an Apply did, for the conversation: its text, its model as JSON, or that it is done."""
+    if result is None:
+        return "Applied."
+    if isinstance(result, BaseModel):
+        return result.model_dump_json(indent=2)
+    return str(result)
+
+
+class Interactive[O: BaseModel](Step):
+    """A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it."""
+
+    needs_workspace = True
+
+    def __init__(
+        self, label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True
+    ) -> None:
+        super().__init__(label, StepKind.AGENT)
+        self._prompt = prompt
+        self.output = output
+        self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
+
+    @property
+    def prompt(self) -> str:
+        return self._prompt or self.id
+
+    async def run_on(self, run: Run, context: str = "", *, apply: Apply[O] | None = None) -> O | None:
+        """Converse until the person finishes; return the last output. `apply` is what Apply runs on it."""
+        return await run.interactive.converse(self, context, apply)
+
+
+@dataclass
+class _Session:
+    """The state of the interactive step the run is in."""
+
+    step: Interactive[Any]
+    apply: Apply[Any] | None
+    state: SessionState = SessionState.THINKING
+    turns: int = 0
+    reply: str = ""
+    output: BaseModel | None = None
+    session_id: str | None = None
+    notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
+
+    def status(self) -> SessionStatus:
+        return SessionStatus(
+            stage_id=self.step.id,
+            state=self.state,
+            turns=self.turns,
+            reply=self.reply,
+            output=None if self.output is None else self.output.model_dump(mode="json"),
+            session_id=self.session_id,
+            can_apply=self.apply is not None and self.output is not None,
+        )
+
+
+class InteractiveSteps(Component):
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        self._session: _Session | None = None
+        self._actions: list[SessionAction] = []
+        self._messages = 0  # recorded in this run: each message's key
+
+    async def converse[O: BaseModel](self, step: Interactive[O], context: str, apply: Apply[O] | None) -> O | None:
+        """Run the opening turn, then each action of the person's until Finish; return the last output."""
+        session = _Session(step=step, apply=apply)
+        self._session = session
+        try:
+            await self._turn(session, context)
+            while True:
+                session.state = SessionState.WAITING
+                await workflow.wait_condition(lambda: bool(self._actions))
+                action = self._actions.pop(0)
+                if action.action == SessionActionKind.FINISH:
+                    return session.output  # type: ignore[return-value] - always validated as `step.output`
+                if action.action == SessionActionKind.APPLY:
+                    await self._apply(session)
+                    continue
+                session.state = SessionState.THINKING  # before recording it: no second action meanwhile
+                await self._message(session, AuthorKind.PERSON, action.author or "person", action.text)
+                await self._turn(session, "\n\n".join([*session.notes, action.text]))
+        finally:
+            self._session = None
+
+    def status(self) -> SessionStatus | None:
+        return None if self._session is None else self._session.status()
+
+    def validate(self, action: SessionAction) -> None:
+        """Refuse an action the step cannot take now (the `send_message` validator)."""
+        if (problem := self._refusal(action)) is not None:
+            raise ValueError(problem)
+
+    def act(self, action: SessionAction) -> None:
+        """Queue a validated action; one that another got ahead of is refused."""
+        if (problem := self._refusal(action)) is not None:
+            raise ApplicationError(problem)
+        self._actions.append(action)
+
+    def _refusal(self, action: SessionAction) -> str | None:
+        session = self._session
+        if session is None:
+            return "no interactive step is waiting for you"
+        if session.state != SessionState.WAITING or self._actions:
+            return f"the step is {session.state}: wait for it to finish"
+        if action.action == SessionActionKind.SEND and not action.text.strip():
+            return "the message is blank"
+        if action.action == SessionActionKind.APPLY and session.apply is None:
+            return f"{session.step.id} has nothing to apply"
+        if action.action == SessionActionKind.APPLY and session.output is None:
+            return "there is no output to apply yet"
+        return None
+
+    async def _turn(self, session: _Session, message: str) -> None:
+        """Run one turn (the opening one without a session) and take its reply and output."""
+        step, run = session.step, self.run
+        session.state, session.notes = SessionState.THINKING, []
+        prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
+        turn = Turn(output_schema=turn_schema(step.output), writes=step.writes)
+        try:
+            result = await run.agents.turn(step.id, prompt, message, session.session_id, turn)
+        except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
+            run.raise_if_stopped()
+            result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
+        finally:
+            if step.writes:
+                await run.checkpoints.checkpoint()
+        session.turns += 1
+        session.session_id = result.session_id or session.session_id
+        await self._take(session, result)
+
+    async def _take(self, session: _Session, result: StepResult) -> None:
+        """Record a turn's reply and keep its output if it is valid; a failed turn is said in the conversation."""
+        if result.outcome not in {StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN}:
+            await self._message(session, AuthorKind.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
+            return
+        outputs = result.outputs
+        reply = str(outputs.get("reply") or outputs.get("question") or result.summary)
+        session.reply = reply
+        await self._message(session, AuthorKind.AGENT, session.step.label, reply)
+        model = session.step.output
+        if model is None or outputs.get("output") is None:
+            return
+        try:
+            session.output = model.model_validate(outputs["output"])
+        except ValidationError as exc:
+            note = f"Your last output did not match {model.__name__}, so the one before stands: {exc}"
+            session.notes.append(note)
+            await self._message(session, AuthorKind.FACT, "fact", note)
+
+    async def _apply(self, session: _Session) -> None:
+        """Run the apply callable on the current output; say what it did, to the person and to the agent."""
+        if session.apply is None or session.output is None:  # refused by `_refusal`
+            return
+        session.state = SessionState.APPLYING
+        try:
+            text = applied_text(await session.apply(session.output))
+        except ActivityError as exc:
+            self.run.raise_if_stopped()
+            text = f"Apply failed: {exc.cause or exc}"
+        session.notes.append(f"## The person applied your output\n\n{text}")
+        await self._message(session, AuthorKind.FACT, "fact", text)
+
+    async def _message(self, session: _Session, kind: AuthorKind, author: str, body: str) -> None:
+        self._messages += 1
+        message = RecordMessageInput(
+            run_id=self.run.input.run_id,
+            key=f"m{self._messages}",
+            author_kind=kind,
+            author=author,
+            source=MessageSource.SESSION,
+            body=body,
+            stage_id=session.step.id,
+            at=workflow.now(),
+        )
+        await self.run.record(RECORD_MESSAGE, message)

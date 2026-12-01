@@ -26,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
         CriterionResult,
         OpenChangeSetInput,
         PostCostCommentInput,
+        RecordMessageInput,
         RecordOutputInput,
         Retry,
         RunFinishedInput,
@@ -53,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.human import HumanSteps
+    from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
     from fact.sdk.outcomes import RunEnded
@@ -68,7 +70,13 @@ if TYPE_CHECKING:
 
 SETUP_STAGE = "setup"
 BookkeepingInput = (
-    RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput | RecordOutputInput | StepOutcomeInput
+    RunStartedInput
+    | RunFinishedInput
+    | RunWaitingInput
+    | PostCostCommentInput
+    | RecordOutputInput
+    | StepOutcomeInput
+    | RecordMessageInput
 )
 
 
@@ -107,6 +115,7 @@ class Run:
         self.agents = AgentSteps(self)
         self.asking = AskSteps(self)
         self.conversations = ConverseSteps(self)
+        self.interactive = InteractiveSteps(self)
         self.pull_requests = PullRequestSteps(self)
         self.reviews = ReviewWaitSteps(self)
         self.classifier = ClassifySteps(self)
