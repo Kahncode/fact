@@ -40,3 +40,12 @@ async def test_ready_file_tasks_are_mirrored_and_leave_once_done(app: FastAPI, c
     git(checkout, "push", "origin", "main")
 
     assert set(await _waiting(app)) == {"task:m1-02", "task:m1-03", "task:m2-02"}
+
+
+async def test_a_file_tasks_row_keeps_the_files_body(app: FastAPI) -> None:
+    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+
+    async with app.state.sessions() as session:
+        assert (await load(session))[
+            "task:m1-02"
+        ].body == "## Goal\n\nDo it.\n\n## Acceptance criteria\n\n- [ ] it works"
