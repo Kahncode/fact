@@ -7,7 +7,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from fact.api.mirror import store as mirror_store
 from fact.api.mirror.compute import load
+from fact.api.routers.project_tasks import VIEW_HYDRATE_AFTER
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.github import app as github_app
@@ -182,7 +184,7 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
     assert (await client.get(f"{TASKS}/gh:acme/app%2399")).status_code == 404  # noqa: PLR2004
 
 
-async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrates_it(
+async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrates_it_once_stale(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:
     await _mirror(app, github)
@@ -192,6 +194,17 @@ async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrate
     detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
 
     assert (detail["body"], detail["acceptance_criteria"], detail["state"]) == (BODY, ["it works"], "ready")
+    assert github.requests == []  # synced just now: neither the task source nor a hydrate read GitHub
+
+    async with app.state.sessions() as session:
+        row = await mirror_store.find(session, "gh:acme/app#1")
+        assert row is not None
+        row.synced_at = datetime.now(UTC) - VIEW_HYDRATE_AFTER - timedelta(seconds=1)
+        await session.commit()
+
+    detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
+
+    assert detail["body"] == BODY  # answered from the mirror
     assert github.paths("GET", "/repos/acme/app/issues/1") == []  # the task source never read it
     async with app.state.sessions() as session:  # the hydrate after the response brought the edit in
         assert (await load(session))["gh:acme/app#1"].body == "Edited on GitHub."

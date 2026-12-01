@@ -3,8 +3,8 @@ The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and R
 
 The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
 ones too, each with its place in the queue (the scheduler's preview). A task's page reads the mirror too, its body
-included, so opening it never waits on the tracker, and hydrates the issue after the response (best effort) so the
-next look is current; a task the mirror lacks, or holds without its body yet, is read from the project's task source
+included, so opening it never waits on the tracker, and hydrates the issue after the response (best effort) when its
+row was synced more than a minute ago, so the next look is current; a task the mirror lacks, or holds without its body yet, is read from the project's task source
 (`TaskSource.view`) and hydrated before the answer. It adds the task's place in the queue and what it needs from a
 person (`fact.api.task_needs`). A task is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
@@ -16,6 +16,7 @@ makes it due; both its list row and its page carry its schedule (`fact.api.task_
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import httpx
@@ -57,6 +58,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 log = get_logger(__name__)
+
+# A task's page hydrates its mirrored issue after the response only when the row was synced longer ago than this: the
+# UI refetches the page every few seconds, and each look need not cost a GitHub read and a mirror write.
+VIEW_HYDRATE_AFTER = timedelta(seconds=60)
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
@@ -222,6 +227,12 @@ async def _hydrate_later(state: State, key: str) -> None:
         await start_project_pool(state, refreshed.changed)
 
 
+def _stale(row: MirroredTask) -> bool:
+    """Tell whether the row was synced longer ago than `VIEW_HYDRATE_AFTER` (or never)."""
+    synced = mirror_store.aware(row.synced_at)
+    return synced is None or datetime.now(UTC) - synced >= VIEW_HYDRATE_AFTER
+
+
 async def _mirrored(session: AsyncSession, project: str, key: str) -> MirroredTask | None:
     """Return the task's full row in `project` when it has its body; None when the page must read its source."""
     if is_internal(key):
@@ -239,7 +250,8 @@ async def get_task(
     """
     Show one task with its place in the queue and every run of it.
 
-    A task the mirror holds with its body is shown from the mirror, and an issue is hydrated after the response; any
+    A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
+    `VIEW_HYDRATE_AFTER` is hydrated after the response; any
     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
     source, an issue hydrated before the answer.
     """
@@ -251,7 +263,7 @@ async def get_task(
         criteria = acceptance_criteria(body)
         queue = await project_queue(state, session, project, await _running(session, project), _ALL_STATES)
         out = TaskOut.mirrored(next(v for v in queue if v.key.lower() == task_key.lower()))
-        if is_issue(task_key):
+        if is_issue(task_key) and _stale(row):
             background.add_task(_hydrate_later, state, task_key)
     else:
         view = await _view(request, session, project, key)

@@ -628,7 +628,8 @@ export interface paths {
          * Get Task
          * @description Show one task with its place in the queue and every run of it.
          *
-         *     A task the mirror holds with its body is shown from the mirror, and an issue is hydrated after the response; any
+         *     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
+         *     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
          *     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
          *     source, an issue hydrated before the answer.
          */
