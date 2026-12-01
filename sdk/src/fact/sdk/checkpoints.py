@@ -13,6 +13,12 @@ It also notes the repositories whose clone holds uncommitted changes (`dirty`), 
 Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
 remote branch holding a commit this run did not push, ends the run `needs_human`.
 
+A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow):
+its commits land on each repository's default branch, only under the project's planning paths
+(`RunInput.planning_paths`, from `planning.direct_paths`). A commit outside them fails the checkpoint step before any
+push (`refused`); a rebase conflict pushes nothing and is left in the clone (`conflict`). Both stay on the component
+until the next checkpoint, for the step's next turn to be told; neither ends the run.
+
 `CheckpointSteps` uses the run's `input`, `handle`, `checked_out`, `pushed_heads`, `pushed`, `attempts`,
 `claim_attempt` and `human.note_outcome`.
 """
@@ -34,15 +40,20 @@ CHECKPOINT_STAGE = "checkpoint"
 
 class CheckpointSteps(Component):
     dirty: list[str] | None = None  # the last checkpoint's repositories with uncommitted changes (None: not read)
+    planning: bool = False  # a planning run: land the commits on the default branch, under the planning paths
+    refused: str | None = None  # the last planning checkpoint's commits outside the planning paths, nothing pushed
+    conflict: str | None = None  # the last planning checkpoint's rebase conflict, left for the agent to resolve
 
     async def checkpoint(self) -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
-        Return whether every commit is pushed now (no workspace counts), so the workspace may go. Shielded: a stop
-        arriving meanwhile waits for the push, then goes on. A foreign push ends the run.
+        Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
+        checkpoint that refused or stopped on a conflict did not. Shielded: a stop arriving meanwhile waits for the
+        push, then goes on. A foreign push ends the run.
         """
         self.dirty = None
+        self.refused = self.conflict = None
         if self.run.handle is None or not self.run.checked_out:
             self.dirty = []
             return True
@@ -65,6 +76,8 @@ class CheckpointSteps(Component):
             repos=list(run.input.repos),
             pushed_heads=sorted(run.pushed_heads),
             attempt=attempt,
+            planning=self.planning,
+            planning_paths=list(run.input.planning_paths) if self.planning else [],
         )
         try:  # not `run.activity`: a stopped run checkpoints too
             result = await call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
@@ -73,6 +86,7 @@ class CheckpointSteps(Component):
             workflow.logger.warning("checkpoint failed for run %s; the run goes on: %s", spec.run_id, exc.cause or exc)
             return False
         self.dirty = list(result.dirty)
+        self.refused, self.conflict = result.refused, result.conflict
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
         if result.recorded:
@@ -80,12 +94,13 @@ class CheckpointSteps(Component):
             outcome = StepOutcome.PASSED
             if result.foreign is not None:
                 outcome = StepOutcome.NEEDS_HUMAN
-            elif result.warning is not None:
+            elif result.warning is not None or result.refused is not None or result.conflict is not None:
                 outcome = StepOutcome.FAILED_ERROR
             run.human.note_outcome(CHECKPOINT_STAGE, attempt, outcome)
-        if result.warning is not None:
-            workflow.logger.warning("run %s: %s", spec.run_id, result.warning)
+        for problem in (result.warning, result.refused, result.conflict):
+            if problem is not None:
+                workflow.logger.warning("run %s: %s", spec.run_id, problem)
         if result.foreign is not None:
             msg = f"a checkpoint found a push this run did not make: {result.foreign}"
             raise needs_human(msg)
-        return result.warning is None
+        return result.warning is None and result.refused is None and result.conflict is None

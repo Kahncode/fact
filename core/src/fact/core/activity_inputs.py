@@ -162,6 +162,10 @@ class CheckpointInput(_Input):
     `repos` are the run's repositories (each pushed on the branch `handle.branches` names, never its default branch);
     `pushed_heads` every commit the run pushed so far. `attempt` is the attempt of stage `checkpoint` it records,
     when it pushes anything.
+
+    `planning`: a planning run's checkpoint instead, which commits what the clones hold and lands it on each
+    repository's default branch (fetch, rebase, push, retried on rejection), refusing a commit touching a path outside
+    `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`).
     """
 
     run_id: str
@@ -169,6 +173,8 @@ class CheckpointInput(_Input):
     repos: list[RepoCheckout]
     pushed_heads: list[str] = Field(default_factory=list)
     attempt: int = 1
+    planning: bool = False
+    planning_paths: list[str] = Field(default_factory=list)
 
 
 class CheckpointResult(_Input):
@@ -179,12 +185,18 @@ class CheckpointResult(_Input):
     remote branch holding a commit this run did not push; it says which. `warning`: another push failure, after the
     retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
     unstaged or untracked), which a teardown would lose.
+
+    A planning checkpoint only: `refused` says which commits touch paths outside the planning paths (nothing was
+    pushed); `conflict` which repository's rebase onto the default branch stopped on a conflict, left in progress in
+    its clone for the agent to resolve (nothing of that repository was pushed).
     """
 
     pushed: dict[str, str] = Field(default_factory=dict)
     recorded: bool = False
     foreign: str | None = None
     warning: str | None = None
+    refused: str | None = None
+    conflict: str | None = None
     dirty: list[str] = Field(default_factory=list)
 
 

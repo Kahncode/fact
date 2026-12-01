@@ -63,17 +63,19 @@ async def test_a_failed_step_checkpoints_before_the_run_ends() -> None:
 
 
 @pytest.mark.parametrize(
-    ("checkpoint", "outcome"),
+    ("name", "checkpoint", "outcome"),
     [
-        (CheckpointResult(recorded=True, foreign="acme/widget: it is at `theirs`"), RunOutcome.NEEDS_HUMAN),
-        (CheckpointResult(recorded=True, warning="warning: the push failed"), RunOutcome.SUCCEEDED),
+        ("foreign", CheckpointResult(recorded=True, foreign="acme/widget: it is at `theirs`"), RunOutcome.NEEDS_HUMAN),
+        ("warning", CheckpointResult(recorded=True, warning="warning: the push failed"), RunOutcome.SUCCEEDED),
+        ("refused", CheckpointResult(recorded=True, refused="commits touch core/app.py"), RunOutcome.SUCCEEDED),
+        ("conflict", CheckpointResult(recorded=True, conflict="a rebase stopped on a conflict"), RunOutcome.SUCCEEDED),
     ],
 )
 async def test_a_foreign_push_ends_the_run_and_any_other_failure_does_not(
-    checkpoint: CheckpointResult, outcome: RunOutcome
+    name: str, checkpoint: CheckpointResult, outcome: RunOutcome
 ) -> None:
     fakes = FakeActivities(checkpoints=[checkpoint])
-    result, _ = await run_standard(fakes, f"run-checkpoint-{outcome}")
+    result, _ = await run_standard(fakes, f"run-checkpoint-{name}")
 
     assert result.outcome == outcome
     if outcome == RunOutcome.NEEDS_HUMAN:
