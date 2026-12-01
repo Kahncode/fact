@@ -57,7 +57,7 @@ test.each([
   ["demo", "n", "/projects/demo/insights"],
   ["demo", "s", "/projects/demo/settings"],
   [undefined, "h", "/"],
-  [undefined, "r", "/runs"],
+  [undefined, "r", "/projects"],
   [undefined, "t", "/projects"],
 ])("in project %s, `g` then `%s` goes to %s", async (project, key, path) => {
   const { router } = await renderShortcuts(project);

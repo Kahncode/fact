@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
-import { Empty, ErrorState, Loading } from "@/components/states";
+import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import type { StreamState } from "@/lib/output-stream";
 
@@ -69,6 +69,6 @@ export function StreamNote({
   if (state === "error") return <ErrorState message={`Could not read the ${what}.`} />;
   if (!empty) return null;
   if (state === "connecting") return <Loading label={`Loading the ${what}…`} />;
-  if (state === "ended") return <Empty title={`No ${what}`} />;
+  if (state === "ended") return <p className="py-4 text-sm text-muted-foreground">No {what}.</p>;
   return <p className="py-4 text-sm text-muted-foreground">Waiting for output…</p>;
 }

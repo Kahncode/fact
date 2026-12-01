@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import { RunActions } from "@/components/run/run-actions";
+import { useRunActions } from "@/components/run/use-run-actions";
 import { CommandBox } from "@/components/shell/command-box";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { remember } from "@/lib/recent";
@@ -152,6 +152,17 @@ test("on a task's page the box offers neither Run now nor Mark ready", async () 
   expect(screen.getByRole("button", { name: "Mark ready" })).toBeVisible();
   expect(screen.queryByRole("option", { name: /Run now|Mark ready/ })).toBeNull();
 });
+
+/** The run page's actions: its buttons over what they open. */
+function RunActions({ run }: { run: Parameters<typeof useRunActions>[0] }) {
+  const { buttons, panel } = useRunActions(run);
+  return (
+    <>
+      {buttons}
+      {panel}
+    </>
+  );
+}
 
 test("on a running run's page the box offers Add instruction but never Stop", async () => {
   renderWithRouter(

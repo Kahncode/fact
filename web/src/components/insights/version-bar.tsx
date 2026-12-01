@@ -1,3 +1,4 @@
+import { Select } from "@/components/ui/select";
 import type { Schemas } from "@/api/client";
 import { CloseButton } from "@/components/ui/close-button";
 import { cn } from "@/lib/utils";
@@ -54,8 +55,7 @@ export function VersionBar({
     >
       <label className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground">Version</span>
-        <select
-          className="h-8 rounded-md border bg-card px-2 text-sm"
+        <Select
           value={picked === undefined ? EVERY : String(picked)}
           onChange={(event) => {
             onPick(event.target.value === EVERY ? undefined : Number(event.target.value));
@@ -71,7 +71,7 @@ export function VersionBar({
               </option>
             );
           })}
-        </select>
+        </Select>
       </label>
       {picked !== undefined && (
         <>

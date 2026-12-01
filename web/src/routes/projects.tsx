@@ -8,7 +8,7 @@ import {
   type ProjectSummary,
 } from "@/components/projects/summary";
 import { Page } from "@/components/page";
-import { Empty, ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 
@@ -95,12 +95,24 @@ export function ProjectsPage() {
         />
       )}
       {projects.data?.length === 0 && (
-        <Empty title="No projects yet">Add the first one with New project.</Empty>
+        <Empty title="No projects yet" sketch="seedling">
+          Add the first one with New project.
+        </Empty>
       )}
       {summaries.length > 0 && (
         <>
           <Toolbar rows={summaries} text={text} onText={setText} state={state} onState={setState} />
-          {shown.length > 0 ? <ProjectsTable rows={shown} /> : <Empty title="No project matches" />}
+          {shown.length > 0 ? (
+            <ProjectsTable rows={shown} />
+          ) : (
+            <NoMatch
+              title="No project matches."
+              onClear={() => {
+                setText("");
+                setState("all");
+              }}
+            />
+          )}
         </>
       )}
     </Page>

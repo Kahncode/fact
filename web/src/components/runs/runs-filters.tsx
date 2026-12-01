@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Select } from "@/components/ui/select";
 import { WorkflowFilter } from "@/components/runs/workflow-filter";
 import { Button } from "@/components/ui/button";
 import { RUN_OUTCOMES, RUN_STATUSES, STARTED_BY, type RunsSearch } from "@/lib/runs-search";
@@ -30,8 +31,7 @@ function Choice<T extends string>({
 }) {
   return (
     <Field label={label}>
-      <select
-        className={fieldClass}
+      <Select
         value={value ?? ""}
         onChange={(event) => {
           onChange(options.find((option) => option === event.target.value));
@@ -43,7 +43,7 @@ function Choice<T extends string>({
             {option.replace(/_/g, " ")}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

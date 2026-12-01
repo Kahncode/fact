@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 import { useRef } from "react";
 
 import { trackerQuery, useTask } from "@/api/task-queries";
@@ -11,7 +12,7 @@ import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
 import { useRemember } from "@/lib/recent";
-import { isInternalKey } from "@/lib/task-key";
+import { isDraftKey, isInternalKey } from "@/lib/task-key";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { FinishedView } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
@@ -85,8 +86,21 @@ export function TasksPage({
   );
 }
 
-/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). */
+/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). A draft's is its planning view. */
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
+  if (isDraftKey(taskKey)) {
+    return (
+      <Navigate
+        to="/projects/$project/tasks/$key/plan"
+        params={{ project, key: taskKey }}
+        replace
+      />
+    );
+  }
+  return <TaskPageOf project={project} taskKey={taskKey} />;
+}
+
+function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
   const known = task.data;
   const internal = isInternalKey(taskKey); // read from fact alone: no tracker to refresh from

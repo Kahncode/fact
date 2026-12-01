@@ -2098,52 +2098,6 @@
         "title": "OpenVersionOut",
         "type": "object"
       },
-      "OutputIn": {
-        "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
-        "properties": {
-          "data": {
-            "additionalProperties": true,
-            "title": "Data",
-            "type": "object"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/OutputKind"
-          },
-          "pushed": {
-            "default": true,
-            "title": "Pushed",
-            "type": "boolean"
-          },
-          "state": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "State"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "OutputIn",
-        "type": "object"
-      },
       "OutputKind": {
         "description": "What a run's step recorded the run produced (`fact.core.types.RunOutput`).",
         "enum": [
@@ -5399,10 +5353,33 @@
       "SessionStatus": {
         "description": "The interactive step a run is in: its state, its last reply and output, and what the person may do.",
         "properties": {
+          "applied": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied"
+          },
           "can_apply": {
             "default": false,
             "title": "Can Apply",
             "type": "boolean"
+          },
+          "conflict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conflict"
           },
           "output": {
             "anyOf": [
@@ -7136,6 +7113,24 @@
         "title": "TaskState",
         "type": "string"
       },
+      "TaskSynced": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "mirrored": {
+            "title": "Mirrored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "mirrored"
+        ],
+        "title": "TaskSynced",
+        "type": "object"
+      },
       "TaskTotals": {
         "description": "Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.",
         "properties": {
@@ -8115,6 +8110,66 @@
           }
         },
         "title": "WorkflowStatus",
+        "type": "object"
+      },
+      "fact__api__routers__interactive__OutputIn": {
+        "properties": {
+          "output": {
+            "additionalProperties": true,
+            "title": "Output",
+            "type": "object"
+          }
+        },
+        "required": [
+          "output"
+        ],
+        "title": "OutputIn",
+        "type": "object"
+      },
+      "fact__api__run_schemas__OutputIn": {
+        "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OutputKind"
+          },
+          "pushed": {
+            "default": true,
+            "title": "Pushed",
+            "type": "boolean"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "OutputIn",
         "type": "object"
       }
     }
@@ -10085,6 +10140,55 @@
         "summary": "Release Task"
       }
     },
+    "/api/v1/projects/{project}/tasks/{key}/sync": {
+      "post": {
+        "description": "Re-read the issue and its relations from GitHub into the mirror now.",
+        "operationId": "sync_task_api_v1_projects__project__tasks__key__sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSynced"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Task"
+      }
+    },
     "/api/v1/projects/{project}/tracker": {
       "get": {
         "description": "Link the project's task tracker: its list of tasks and its own search for the Tasks page's text and filters.",
@@ -11323,7 +11427,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OutputIn"
+                "$ref": "#/components/schemas/fact__api__run_schemas__OutputIn"
               }
             }
           },
@@ -11522,6 +11626,56 @@
           }
         },
         "summary": "Send Message"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/output": {
+      "put": {
+        "description": "Replace the step's current output with the person's edit (a card edited in the planning view).\n\nApply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's\nreason when the step cannot take it now (it is thinking) or the output does not match its model.",
+        "operationId": "edit_output_api_v1_runs__run_id__session_output_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/fact__api__routers__interactive__OutputIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Output"
       }
     },
     "/api/v1/runs/{run_id}/slot": {

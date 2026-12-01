@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { Tag } from "@/components/ui/chip";
 import { formatDuration } from "@/lib/format";
 import { ATTEMPT_BUCKETS, attemptsPerRun, formatShare } from "@/lib/insights";
 import { cn } from "@/lib/utils";
@@ -14,11 +15,7 @@ export function StageName({ stage, newIn }: { stage: StageInsight; newIn: number
   return (
     <span className="inline-flex flex-wrap items-baseline gap-2">
       <span className="font-medium">{stage.label}</span>
-      {newIn !== null && (
-        <span className="rounded-full border px-1.5 text-xs whitespace-nowrap text-muted-foreground">
-          new in v{newIn}
-        </span>
-      )}
+      {newIn !== null && <Tag muted>new in v{newIn}</Tag>}
     </span>
   );
 }

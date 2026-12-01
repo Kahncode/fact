@@ -136,6 +136,11 @@ async def test_lands_the_sessions_docs_on_the_default_branch(  # noqa: PLR0913, 
     assert _git("show", "main:docs/spec/plan.md", cwd=remote) == "first\nsecond"
     (step,) = await _checkpoint_steps(client, handle.run_id)
     assert step["outcome"] == "passed"
+    (landed,) = step["outputs"]["landed"]  # what the planning view's Spec tab shows
+    assert (landed["repo"], landed["head"]) == (REPO, _main(remote))
+    assert [c["subject"] for c in landed["commits"]] == ["add docs/spec/plan.md", "docs: planning checkpoint"]
+    assert "+an idea" in landed["diff"]
+    assert "+second" in landed["diff"]
     assert await _checkpoint(PushActivities(runner, None, reporter), handle, repos) == CheckpointResult()
 
 

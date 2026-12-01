@@ -20,9 +20,9 @@ not a fast-forward; a rebase conflict pushes nothing and stays in progress for t
 
 import base64
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
 from pathlib import Path
 
+from fact.worker.landing import Landed, landing
 from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
 from fact.worker.runners.docker import TOKEN_ENV
 from fact.worker.runners.process import build_env, spawn, stream
@@ -201,14 +201,6 @@ PLANNING_COMMIT_MESSAGE = "docs: planning checkpoint"
 PLANNING_PUSH_ATTEMPTS = 5  # each rejected push fetches, rebases and pushes again, up to this many pushes
 
 
-@dataclass(frozen=True)
-class Landed:
-    """What `land_on_default` did: the commit the default branch is at now, or the files a rebase conflict left."""
-
-    head: str | None = None
-    conflict: list[str] = field(default_factory=list)
-
-
 async def rebase_conflict(git: WorkspaceGit) -> list[str] | None:
     """
     Return the files left unmerged when a rebase is stopped in the clone; None without one.
@@ -295,6 +287,7 @@ async def land_on_default(
                 msg = f"git rebase failed ({code}): {' '.join(lines)[-1000:]}"
                 raise PushError(msg)
             return Landed(conflict=conflict)
+        commits, diff = await landing(git, f"refs/remotes/origin/{default_branch}")
         if await _has_lfs(git):
             await _run(git, ["lfs", "push", "origin", "HEAD"], env, log, redact)
         args = ["push", "--no-verify", "--porcelain", "origin", f"HEAD:{target}"]
@@ -303,7 +296,8 @@ async def land_on_default(
         for line in lines:
             log(line)
         if code == 0:
-            return Landed(head=await git.value("rev-parse", "--verify", "--quiet", "HEAD^{commit}"))
+            head = await git.value("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+            return Landed(head=head, commits=commits, diff=diff)
         if not any(line.startswith("!") and REJECTED in line for line in lines):
             msg = f"git push failed ({code}): {' '.join(lines)[-1000:]}"
             raise PushError(msg)

@@ -1,5 +1,5 @@
 """
-An interactive step, for the UI: send a message, apply, finish, read its state; and the task's conversation.
+An interactive step, for the UI: send a message, edit its output, apply, finish, read its state; and the conversation.
 
 The actions are the workflow's `send_message` update (`fact.core.gates.SessionAction`), accepted at once: the agent's
 turn runs after the response, and the UI follows it through the session's state and the step's live transcript. A
@@ -8,7 +8,7 @@ workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, the 
 """
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.authenticator import Caller
@@ -38,6 +38,10 @@ LOCAL_AUTHOR = "you"  # a local sign-in names no one
 
 class MessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)
+
+
+class OutputIn(BaseModel):
+    output: dict[str, Any]  # the whole new output, as the step's output model takes it
 
 
 class RecordedMessageIn(BaseModel):
@@ -91,6 +95,18 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     action = SessionAction(action=SessionActionKind.SEND, text=body.text, author=author_of(request))
+    return await _act(request, session, run_id, action)
+
+
+@router.put("/runs/{run_id}/session/output", dependencies=[USER])
+async def edit_output(run_id: str, body: OutputIn, request: Request, session: Session) -> Touched:
+    """
+    Replace the step's current output with the person's edit (a card edited in the planning view).
+
+    Apply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
+    reason when the step cannot take it now (it is thinking) or the output does not match its model.
+    """
+    action = SessionAction(action=SessionActionKind.EDIT, output=body.output, author=author_of(request))
     return await _act(request, session, run_id, action)
 
 
