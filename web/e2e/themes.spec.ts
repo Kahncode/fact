@@ -36,7 +36,7 @@ test("with no saved choice, the system's dark setting is on <html> before the bo
   // runs before the page's own scripts: records the theme the moment <body> is created, before anything is painted
   await page.addInitScript(() => {
     const seen = new MutationObserver(() => {
-      if (document.body) {
+      if ((document.body as HTMLElement | null) !== null) {
         document.documentElement.dataset.themeAtBody =
           document.documentElement.getAttribute("data-theme") ?? "none";
         seen.disconnect();
@@ -149,9 +149,11 @@ for (const theme of THEMES) {
       return at ? getComputedStyle(at).backgroundColor : "";
     });
     expect(surface).toBe(RAISED[theme]);
-    expect(await field.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-      SUNKEN[theme],
-    );
+    // focused, a field lifts to the card colour; at rest it is the inset well
+    await field.blur();
+    await expect
+      .poll(() => field.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .toBe(SUNKEN[theme]);
     await test.info().attach(`field-on-card-${theme}.png`, {
       body: await page.screenshot(),
       contentType: "image/png",
