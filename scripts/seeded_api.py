@@ -14,7 +14,8 @@ run in `factory` waiting at `configure` (`seeded_onboarding`), after a history o
 workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
-and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`).
+and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`, a planning run waiting in
+its interactive step, whose actions `seeded_planning` takes as the `plan` workflow would).
 """
 
 import argparse
@@ -31,9 +32,10 @@ from typing import Any
 
 import httpx
 import seeded_github
+import seeded_planning
 import uvicorn
 from fact.api.app import create_app
-from fact.core.gates import ANSWER_GATE, STATUS, GateAnswer, GateDecision, WorkflowStatus
+from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
 from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
@@ -93,6 +95,7 @@ task_source:
   repo: example/{PROJECT}
 workflows:
   default: standard
+  plan: plan
 """
 WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
 
@@ -211,8 +214,12 @@ class _SeededHandle:
         self._app = app
         self._workflow_id = workflow_id
 
-    async def execute_update(self, name: str, answer: GateAnswer, **_: object) -> None:
-        if name != ANSWER_GATE:
+    async def execute_update(self, name: str, answer: GateAnswer | SessionAction, **_: object) -> None:
+        if name == SEND_MESSAGE and isinstance(answer, SessionAction):
+            async with _client(self._app) as client:
+                await seeded_planning.act(client, self._workflow_id, answer)
+            return
+        if name != ANSWER_GATE or not isinstance(answer, GateAnswer):
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
         async with _client(self._app) as client:
             runs = await _send(client, "GET", f"/api/v1/runs?workflow_id={self._workflow_id}", {})
@@ -233,7 +240,7 @@ class _SeededHandle:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
-        return WorkflowStatus()
+        return WorkflowStatus(session=seeded_planning.status(self._workflow_id))
 
 
 class _SeededClient:
@@ -245,9 +252,9 @@ class _SeededClient:
 
     async def start_workflow(self, workflow: str, arg: object, *, id: str, **_: object) -> None:  # noqa: A002
         """Accept a start (Run now), as Temporal would: its run stays `queued`, as no worker picks it up."""
-        del workflow, id
         if isinstance(arg, RunInput):
             record_start(lambda: _client(self._app), arg)
+            seeded_planning.record_start(lambda: _client(self._app), workflow, id, arg)
 
 
 class SeededTemporal:

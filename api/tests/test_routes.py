@@ -14,6 +14,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_interactive.test_send_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/apply", "POST"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
+    ("/api/v1/runs/{run_id}/session/output", "PUT"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
     ("/api/v1/runs/{run_id}/session/finish", "POST"): [
         "test_interactive.test_send_apply_finish_and_the_sessions_state"
     ],

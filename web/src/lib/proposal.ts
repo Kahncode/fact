@@ -1,0 +1,195 @@
+// A planning proposal as the planning view shows and edits it (docs/spec/08-planning.md, Proposal and Apply): the
+// interactive step's current `output` (`fact.core.proposal.Proposal`, JSON data the schema leaves untyped), the tasks
+// to create named by `ref` and the edits to existing tasks by key. The person's edits replace the whole output
+// (`PUT /runs/{id}/session/output`), so every change here returns a new proposal.
+
+export interface ProposedTask {
+  ref: string;
+  title: string;
+  body?: string;
+  acceptance_criteria?: string[];
+  labels?: string[];
+  priority?: string | null;
+  parent?: string | null;
+  depends_on?: string[];
+  ready?: boolean;
+}
+
+export interface TaskEdit {
+  key: string;
+  title?: string | null;
+  body?: string | null;
+  acceptance_criteria?: string[] | null;
+  add_labels?: string[];
+  remove_labels?: string[];
+  priority?: string | null;
+  parent?: string | null;
+  depends_on?: string[];
+  ready?: boolean | null;
+}
+
+export interface Proposal {
+  create: ProposedTask[];
+  edit: TaskEdit[];
+}
+
+/** What the last Apply wrote (`ApplyResult`): each created task's key by ref, the keys edited. */
+export interface Applied {
+  created: Record<string, string>;
+  edited: string[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The session's output as a proposal; none when it holds none (or is not one). */
+export function asProposal(output: unknown): Proposal | undefined {
+  if (!isRecord(output)) return undefined;
+  const create = Array.isArray(output.create) ? (output.create as ProposedTask[]) : [];
+  const edit = Array.isArray(output.edit) ? (output.edit as TaskEdit[]) : [];
+  return { create, edit };
+}
+
+export function asApplied(value: unknown): Applied | undefined {
+  if (!isRecord(value) || !isRecord(value.created)) return undefined;
+  const edited = Array.isArray(value.edited) ? (value.edited as string[]) : [];
+  return { created: value.created as Record<string, string>, edited };
+}
+
+/** One card of the tree: a task to create (with its depth under its parent) or an edit. */
+export type ProposalRow =
+  | { kind: "create"; task: ProposedTask; depth: number }
+  | { kind: "edit"; edit: TaskEdit; depth: number };
+
+/** The tasks to create as an indented tree, each under its parent of the proposal, then the edits. */
+export function proposalRows(proposal: Proposal): ProposalRow[] {
+  const refs = new Set(proposal.create.map((task) => task.ref));
+  const children = new Map<string, ProposedTask[]>();
+  const roots: ProposedTask[] = [];
+  for (const task of proposal.create) {
+    const parent = task.parent && refs.has(task.parent) ? task.parent : undefined;
+    if (parent) children.set(parent, [...(children.get(parent) ?? []), task]);
+    else roots.push(task);
+  }
+  const rows: ProposalRow[] = [];
+  const seen = new Set<string>();
+  const walk = (task: ProposedTask, depth: number) => {
+    if (seen.has(task.ref)) return; // a cycle the API would refuse: never loop on it
+    seen.add(task.ref);
+    rows.push({ kind: "create", task, depth });
+    for (const child of children.get(task.ref) ?? []) walk(child, depth + 1);
+  };
+  for (const root of roots) walk(root, 0);
+  for (const task of proposal.create) walk(task, 0); // what a cycle left out
+  return [...rows, ...proposal.edit.map((edit) => ({ kind: "edit" as const, edit, depth: 0 }))];
+}
+
+/** What Apply will do: the tasks it creates, and the ones it updates (edits, and tasks an earlier Apply created). */
+export function applyCounts(proposal: Proposal, applied: Applied | undefined) {
+  const created = applied?.created ?? {};
+  const again = proposal.create.filter((task) => task.ref in created).length;
+  return { create: proposal.create.length - again, update: proposal.edit.length + again };
+}
+
+/** Apply's label: "Create 4 · Update 1", or just what it does. */
+export function applyLabel(counts: { create: number; update: number }): string {
+  const parts = [
+    counts.create > 0 ? `Create ${String(counts.create)}` : "",
+    counts.update > 0 ? `Update ${String(counts.update)}` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "Apply";
+}
+
+/** The proposal with the task `ref` changed by `change`. */
+export function updateTask(
+  proposal: Proposal,
+  ref: string,
+  change: Partial<ProposedTask>,
+): Proposal {
+  return {
+    ...proposal,
+    create: proposal.create.map((task) => (task.ref === ref ? { ...task, ...change } : task)),
+  };
+}
+
+export function updateEdit(proposal: Proposal, key: string, change: Partial<TaskEdit>): Proposal {
+  return {
+    ...proposal,
+    edit: proposal.edit.map((edit) => (edit.key === key ? { ...edit, ...change } : edit)),
+  };
+}
+
+/**
+ * The proposal without the task `ref`: no task names it any more (its sub-issues move up to its own parent, its
+ * dependents drop it), so what is left still validates.
+ */
+export function removeTask(proposal: Proposal, ref: string): Proposal {
+  const removed = proposal.create.find((task) => task.ref === ref);
+  const reparent = (parent: string | null | undefined) =>
+    parent === ref ? (removed?.parent ?? null) : (parent ?? null);
+  const drop = (names: string[] | undefined) => (names ?? []).filter((name) => name !== ref);
+  return {
+    create: proposal.create
+      .filter((task) => task.ref !== ref)
+      .map((task) => ({
+        ...task,
+        parent: reparent(task.parent),
+        depends_on: drop(task.depends_on),
+      })),
+    edit: proposal.edit.map((edit) => ({
+      ...edit,
+      parent: reparent(edit.parent),
+      depends_on: drop(edit.depends_on),
+    })),
+  };
+}
+
+export function removeEdit(proposal: Proposal, key: string): Proposal {
+  return { ...proposal, edit: proposal.edit.filter((edit) => edit.key !== key) };
+}
+
+export interface DiffLine {
+  kind: "same" | "added" | "removed";
+  text: string;
+}
+
+/** A line diff of `before` to `after` (longest common subsequence: task bodies are short). */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  const width = b.length + 1;
+  const lengths = new Array<number>((a.length + 1) * width).fill(0); // [i * width + j]: the LCS of a[i:], b[j:]
+  const at = (i: number, j: number) => lengths[i * width + j] ?? 0;
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      lengths[i * width + j] =
+        a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+  const lines: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      lines.push({ kind: "same", text: a[i] ?? "" });
+      i++;
+      j++;
+    } else if (at(i + 1, j) >= at(i, j + 1)) {
+      lines.push({ kind: "removed", text: a[i++] ?? "" });
+    } else {
+      lines.push({ kind: "added", text: b[j++] ?? "" });
+    }
+  }
+  while (i < a.length) lines.push({ kind: "removed", text: a[i++] ?? "" });
+  while (j < b.length) lines.push({ kind: "added", text: b[j++] ?? "" });
+  return lines;
+}
+
+/** The numbered questions of a planner's reply (`1.1`, `2.3`, ...), each answerable with its recommendation. */
+export function questionIds(reply: string): string[] {
+  const ids = [...reply.matchAll(/^[\s>*_-]*(?:\*\*)?(\d+\.\d+)\b/gm)].map(
+    (match) => match[1] ?? "",
+  );
+  return [...new Set(ids.filter(Boolean))];
+}

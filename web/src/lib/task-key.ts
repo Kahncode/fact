@@ -68,3 +68,8 @@ export function splitTaskKeys(text: string, repo?: string): TextPart[] {
   if (last < text.length) parts.push(text.slice(last));
   return parts;
 }
+
+/** A draft, the internal task New task creates (`fact:<project>/draft-<n>`): its page is its planning view. */
+export function isDraftKey(taskKey: string): boolean {
+  return /^fact:[^/]+\/draft-[1-9]\d*$/.test(taskKey);
+}

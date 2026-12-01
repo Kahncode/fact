@@ -1,0 +1,224 @@
+import { useState, type ReactNode } from "react";
+
+import { TaskLink } from "@/components/links";
+import { Markdown } from "@/components/markdown";
+import {
+  CardActions,
+  CardBadge,
+  CardEditForm,
+  Chip,
+  ReadyToggle,
+  type CardText,
+} from "@/components/plan/card-parts";
+import type { ProposedTask } from "@/lib/proposal";
+
+// One card of the Tasks tab: a task to create (new, or created once applied, with its link); an edit of an existing
+// task is `EditCard`. Each has the planned/ready toggle, its
+// labels, priority and dependencies as chips, and opens to its body and acceptance criteria with Edit, Ask the planner
+// about this and Remove. A change sends the whole proposal at once; the planner hears of it on its next turn.
+
+export interface CardProps {
+  project: string;
+  depth: number;
+  /** The step waits for the person: only then can the proposal change. */
+  editable: boolean;
+  pending: boolean;
+  onAsk: (about: string) => void;
+}
+
+function Body({ body, criteria }: { body: string; criteria: string[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {body.trim() ? (
+        <Markdown text={body} reading={false} />
+      ) : (
+        <p className="text-sm text-muted-foreground">No body.</p>
+      )}
+      {criteria.length > 0 && (
+        <div className="text-sm">
+          <p className="font-medium">Acceptance criteria</p>
+          <ul className="list-disc pl-5">
+            {criteria.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Shell({
+  label,
+  depth,
+  children,
+}: {
+  label: string;
+  depth: number;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      aria-label={label}
+      style={{ marginLeft: `${String(depth * 1.5)}rem` }}
+      className="flex flex-col gap-2 rounded-md border bg-card p-3"
+    >
+      {children}
+    </li>
+  );
+}
+
+export function Opened({
+  text,
+  editable,
+  canEdit = true,
+  pending,
+  onSave,
+  onAsk,
+  onRemove,
+}: {
+  text: CardText;
+  editable: boolean;
+  /** Edit is off until what the form starts from is known. */
+  canEdit?: boolean;
+  pending: boolean;
+  onSave: (text: CardText) => void;
+  onAsk: () => void;
+  onRemove: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <CardEditForm
+        text={text}
+        pending={pending}
+        onSave={(next) => {
+          onSave(next);
+          setEditing(false);
+        }}
+        onCancel={() => {
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <Body body={text.body} criteria={text.criteria} />
+      <CardActions
+        disabled={!editable}
+        editDisabled={!canEdit}
+        onEdit={() => {
+          setEditing(true);
+        }}
+        onAsk={onAsk}
+        onRemove={onRemove}
+      />
+    </>
+  );
+}
+
+export function OpenButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="text-xs text-sage-ink hover:underline"
+    >
+      {open ? "Hide details" : "Details"}
+    </button>
+  );
+}
+
+export function CreateCard({
+  project,
+  task,
+  createdKey,
+  depth,
+  editable,
+  pending,
+  onChange,
+  onRemove,
+  onAsk,
+}: CardProps & {
+  task: ProposedTask;
+  /** Its key once an Apply created it. */
+  createdKey: string | undefined;
+  onChange: (change: Partial<ProposedTask>) => void;
+  onRemove: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Shell label={task.title} depth={depth}>
+      <div className="flex flex-wrap items-center gap-2">
+        {createdKey ? (
+          <>
+            <CardBadge badge="created" />
+            <TaskLink project={project} taskKey={createdKey} />
+          </>
+        ) : (
+          <CardBadge badge="new" />
+        )}
+        <span className="min-w-0 flex-1 font-medium">{task.title}</span>
+        <ReadyToggle
+          ready={Boolean(task.ready)}
+          disabled={!editable || pending}
+          onChange={(ready) => {
+            onChange({ ready });
+          }}
+        />
+      </div>
+      <Chips task={task} />
+      <OpenButton
+        open={open}
+        onToggle={() => {
+          setOpen(!open);
+        }}
+      />
+      {open && (
+        <Opened
+          text={{
+            title: task.title,
+            body: task.body ?? "",
+            criteria: task.acceptance_criteria ?? [],
+          }}
+          editable={editable}
+          pending={pending}
+          onSave={(text) => {
+            onChange({ title: text.title, body: text.body, acceptance_criteria: text.criteria });
+          }}
+          onAsk={() => {
+            onAsk(`About "${task.title}" (${task.ref}): `);
+          }}
+          onRemove={onRemove}
+        />
+      )}
+    </Shell>
+  );
+}
+
+export function Chips({
+  task,
+}: {
+  task: {
+    labels?: string[] | undefined;
+    priority?: string | null | undefined;
+    depends_on?: string[] | undefined;
+  };
+}) {
+  const labels = task.labels ?? [];
+  const deps = task.depends_on ?? [];
+  if (labels.length === 0 && !task.priority && deps.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {labels.map((label) => (
+        <Chip key={label}>{label}</Chip>
+      ))}
+      {task.priority && <Chip>priority:{task.priority}</Chip>}
+      {deps.map((dep) => (
+        <Chip key={dep}>after {dep}</Chip>
+      ))}
+    </div>
+  );
+}

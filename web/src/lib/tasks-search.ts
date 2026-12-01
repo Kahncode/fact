@@ -1,7 +1,9 @@
 import type { Schemas } from "@/api/client";
+import { isDraftKey } from "@/lib/task-key";
 
 // The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
-// Pages, refined: Tasks): `?view=all&closed=true&state=blocked&label=fact:ready&type=bug&priority=high&text=login`.
+// Pages, refined: Tasks): `?view=all&closed=true&state=blocked&label=fact:ready&type=bug&priority=high&text=login`,
+// `&kind=drafts` (New task's drafts) or `&kind=ideas` (issues labelled `fact:idea`).
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&type=bug`) lists the closed
 // tasks, newest closed first, with the same search and filters (no state or order), applied by the API. Scheduled
@@ -37,6 +39,13 @@ export const STATE_TONES: Record<TaskState, string> = {
 };
 
 export const TASK_TYPES = ["feature", "bug", "chore"] as const;
+/** Kinds of task beside the tracker's work: drafts (New task's, `fact:<project>/draft-<n>`) and ideas (`fact:idea`). */
+export const TASK_KINDS = ["drafts", "ideas"] as const;
+export const KIND_LABELS: Record<(typeof TASK_KINDS)[number], string> = {
+  drafts: "Drafts",
+  ideas: "Ideas",
+};
+export const IDEA_LABEL = "fact:idea";
 export const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
 /** Highest first, as the scheduler ranks them. */
 export const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
@@ -58,6 +67,8 @@ export interface TasksSearch {
   /** One of the task's labels, case-insensitive. */
   label?: string | undefined;
   type?: (typeof TASK_TYPES)[number] | undefined;
+  /** Only the drafts, or only the ideas. */
+  kind?: (typeof TASK_KINDS)[number] | undefined;
   complexity?: (typeof COMPLEXITIES)[number] | undefined;
   priority?: (typeof PRIORITIES)[number] | undefined;
   /** Priority when omitted. */
@@ -84,6 +95,7 @@ export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
     state: oneOf(TASK_STATES, search.state),
     label: text(search.label),
     type: oneOf(TASK_TYPES, search.type),
+    kind: oneOf(TASK_KINDS, search.kind),
     complexity: oneOf(COMPLEXITIES, search.complexity),
     priority: oneOf(PRIORITIES, search.priority),
     sort: oneOf(TASK_SORTS, search.sort),
@@ -94,14 +106,19 @@ export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
 
 /** The filters set besides the view, the Open / Closed toggle and the sort: what "Clear filters" clears. */
 export function hasFilters(search: TasksSearch): boolean {
-  const { state, label, type, complexity, priority, text: words } = search;
-  return [state, label, type, complexity, priority, words].some((value) => value !== undefined);
+  const { state, label, type, kind, complexity, priority, text: words } = search;
+  return [state, label, type, kind, complexity, priority, words].some(
+    (value) => value !== undefined,
+  );
 }
 
 /** Whether the task passes every filter given, the Open / Closed toggle aside. */
 export function matchesSearch(task: Task, search: TasksSearch): boolean {
   if (search.state && task.state !== search.state) return false;
   if (search.type && task.type !== search.type) return false;
+  if (search.kind === "drafts" && !isDraftKey(task.key)) return false;
+  if (search.kind === "ideas" && !task.labels.some((each) => each.toLowerCase() === IDEA_LABEL))
+    return false;
   if (search.complexity && task.complexity !== search.complexity) return false;
   if (search.priority && task.priority !== search.priority) return false;
   const label = search.label?.toLowerCase();
