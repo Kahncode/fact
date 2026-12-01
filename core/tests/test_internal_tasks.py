@@ -5,6 +5,7 @@ from fact.core.activity_contract import ReportStatusInput, TaskEvent
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.tasks import InternalTask, InternalTaskSource
 from fact.core.tasks.events import report
+from fact.core.tasks.views import TaskState
 from fact.core.types import Task
 
 KEY = "fact:acme/nightly"
@@ -13,13 +14,16 @@ KEY = "fact:acme/nightly"
 class Rows:
     """`InternalTasks` over one row's labels."""
 
-    def __init__(self, labels: list[str] | None) -> None:
+    def __init__(self, labels: list[str] | None, *, closed: bool = False) -> None:
         self.labels = labels  # None: no row
+        self.closed = closed
 
     async def read(self, key: str) -> InternalTask | None:
         if self.labels is None:
             return None
-        return InternalTask(task=Task(key=key, id="nightly", title="Nightly"), labels=tuple(self.labels))
+        return InternalTask(
+            task=Task(key=key, id="nightly", title="Nightly"), labels=tuple(self.labels), closed=self.closed
+        )
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
         del key
@@ -47,3 +51,9 @@ async def test_a_run_start_writes_no_running_label() -> None:
 
 async def test_a_task_without_a_row_is_closed() -> None:
     assert await InternalTaskSource(Rows(None)).is_closed(KEY)
+
+
+async def test_a_closed_created_task_is_viewed_closed() -> None:
+    view = await InternalTaskSource(Rows([], closed=True)).view(KEY)
+    assert view is not None
+    assert view.state == TaskState.closed

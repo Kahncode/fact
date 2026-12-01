@@ -86,7 +86,7 @@ class InternalTaskSource:
             return None
         needs_human = any(n.lower() == NEEDS_HUMAN for n in found.labels)
         state = open_state(
-            closed=False,
+            closed=found.closed,
             needs_human=needs_human,
             running=is_running(key, running),
             ready=found.ready,
