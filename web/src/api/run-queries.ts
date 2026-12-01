@@ -2,8 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 
-// The run page's reads. Every key starts with `runs`, so a run or step change hint refetches them
-// (`@/lib/live-updates`).
+// The run page's reads. Every key starts with `runs`, so a run change hint refetches them, and a step hint
+// its own run's (`@/lib/live-updates`).
 
 const LIVE_STATUS_MS = 10_000; // queued instructions leave once a session takes them, which sends no hint
 
