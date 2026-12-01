@@ -18,6 +18,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 - **Decisions:** `docs/decisions.md`, implementation decisions, continued in `docs/decisions-2.md` and `docs/decisions-3.md` (new entries go in `docs/decisions-3.md`; design decisions are in `docs/spec/16-decisions.md`).
 - **Brand and copy:** `docs/brand/voice.md` before writing or reviewing text humans read in the product or on the site: the landing page, public docs, blog, UI copy, notifications, fact[bot]'s fixed comments. The brandbook behind it is `docs/brand/` (start at `docs/brand/README.md`).
 - **Web UI design system:** `docs/web/design/DESIGN.md` before designing, planning or changing any UI in `web/`: the tokens (light and dark), type, spacing, the one component per meaning and what the pages do today; `docs/web/design/index.html` shows it all rendered in both themes, and `tokens.json` is its source (`scripts/design_system.py`). Scoped to the web app; the landing page has its own.
+- **Site:** `docs/spec/20-site.md` before planning or building anything on `sofact.dev` (the landing page, docs, blog, signup): hosting, `site/`, sections, look, the self-updating page. Approved mockups are in `docs/mockups/` and go into the tasks that build them (`docs/agents/issue-tracker.md`); image prompts for the generated illustrations are `docs/brand/image-prompts.md`.
 - **Work:** GitHub issues on `Kahncode/fact` (`fact:ready` issues are tasks the scheduler may start; labels in `docs/spec/12-integrations.md`). `tasks/backlog.md` holds ideas and problems not yet planned.
 
 ---
