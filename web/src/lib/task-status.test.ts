@@ -132,7 +132,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     "ended, not offered again",
     held({ last_run: ended("nothing_to_do") }),
     "Nothing to do",
-    { kind: "text", text: "not started again" },
+    { kind: "text", text: "not started yet" },
   ],
   [
     "parent without work type",
