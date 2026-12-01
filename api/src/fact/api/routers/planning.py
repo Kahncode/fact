@@ -60,7 +60,8 @@ async def new_task(project: str, body: DraftIn, request: Request, session: Sessi
     key = (await create_draft(session, project, body.message)).key
     try:
         started = await _plan(request.app.state, session, project, key)
-    except HTTPException:
+    except Exception:  # a refusal, Temporal down or anything else: the draft got no run, so it goes
+        await session.rollback()
         await draft_not_started(session, key)
         raise
     log.info("draft_started", task_key=key, run_id=started.run_id)
@@ -86,7 +87,8 @@ async def plan_task(project: str, key: str, request: Request, session: Session) 
         await session.commit()
     try:
         return await _plan(request.app.state, session, project, key)
-    except HTTPException:
+    except Exception:
         if closed is not None:
+            await session.rollback()
             await draft_not_started(session, key, closed)  # closed again as it was
         raise

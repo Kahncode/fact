@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from run_start_env import Connection, finish, start, write_config
 from task_repo import NEXT, PROJECT, PROJECT_YAML, TASK_REPO, write
+from temporalio.service import RPCError, RPCStatusCode
 
 ISSUE = f"gh:{TASK_REPO}#{NEXT}"
 MESSAGE = "Let people export their runs as CSV.\n\nOne file per project, from the Runs page."
@@ -30,14 +31,17 @@ EXPIRE = timedelta(days=14)
 
 
 class FakeTemporal:
-    """Accept every start, recording its workflow type and input, and every cancel."""
+    """Accept every start (or raise `refuse` while it is set), recording its workflow type and input, and every cancel."""
 
     def __init__(self) -> None:
         self.started: list[tuple[str, RunInput]] = []
         self.cancelled: list[str] = []
+        self.refuse: Exception | None = None
 
     async def start_workflow(self, wf_type: str, arg: RunInput, *, id: str, task_queue: str) -> None:  # noqa: A002
         del id, task_queue
+        if self.refuse is not None:
+            raise self.refuse
         self.started.append((wf_type, arg))
 
     def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:
@@ -145,6 +149,32 @@ async def test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reop
         row = await store.find(session, abandoned["key"])
         assert row is not None
         assert (row.state, row.close_reason) == ("open", None)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RPCError("down", RPCStatusCode.UNAVAILABLE, b""), RuntimeError("boom")],
+    ids=["temporal-refuses", "unexpected"],
+)
+async def test_a_failed_start_leaves_no_draft_behind(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, error: Exception
+) -> None:
+    dropped = await _new_task(client)
+    await finish(client, dropped["run"]["run_id"], "stopped")
+    temporal.refuse = error
+
+    failed_new = await client.post(f"/api/v1/projects/{PROJECT}/drafts", json={"message": MESSAGE})
+    failed_continue = await _plan(client, dropped["key"])
+
+    assert failed_new.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+    assert failed_continue.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+    async with app.state.sessions() as session:
+        assert await store.find(session, f"fact:{PROJECT}/draft-2") is None  # the never-run draft is gone
+        row = await store.find(session, dropped["key"])
+        assert row is not None
+        assert (row.state, row.close_reason) == ("closed", "dropped")  # closed again with its old reason
+    temporal.refuse = None
+    assert (await _new_task(client))["key"] == f"fact:{PROJECT}/draft-3"  # draft-2's failed run keeps its number
 
 
 async def test_the_sweep_stops_a_planning_run_no_person_spoke_to_for_expire_after(

@@ -33,10 +33,16 @@ DEFAULT_TITLE = "Draft"
 
 
 async def next_draft_name(session: AsyncSession, project: str) -> str:
-    """Return `draft-<n>`, one past the project's highest draft number, so numbers are never reused."""
+    """
+    Return `draft-<n>`, one past the project's highest draft number, so numbers are never reused.
+
+    Runs count too: a draft whose start failed is deleted (`draft_not_started`) but its failed run stays, and a new
+    draft under that number would take the run as its own.
+    """
     prefix = internal_key(project, DRAFT_PREFIX)
-    keys = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(prefix, autoescape=True)))
-    used = [n for key in keys if (n := draft_number(key)) is not None]
+    rows = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(prefix, autoescape=True)))
+    runs = await session.scalars(select(Run.task_key).where(Run.task_key.startswith(prefix, autoescape=True)))
+    used = [n for key in [*rows, *runs] if (n := draft_number(key)) is not None]
     return f"{DRAFT_PREFIX}{max(used, default=0) + 1}"
 
 
