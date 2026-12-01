@@ -5,13 +5,13 @@ import type { Schemas } from "@/api/client";
 import { finishedPagesQuery, type FinishedFilters } from "@/api/finished-queries";
 import { DataTable } from "@/components/data-table";
 import { RelativeTime } from "@/components/relative-time";
-import { Empty, ErrorState, Loading } from "@/components/states";
+import { ErrorState, Loading, NoMatch } from "@/components/states";
 import { Priority, TaskCell } from "@/components/tasks/task-bits";
 import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/lib/table";
-import { IDEA_LABEL, type TasksSearch } from "@/lib/tasks-search";
+import { hasFilters, IDEA_LABEL, type TasksSearch } from "@/lib/tasks-search";
 import { useSettled } from "@/lib/use-settled";
 
 // Finished (docs/spec/11-ui-and-notifications.md, Home; Tasks, Finished): the tasks their tracker closed, newest closed
@@ -172,7 +172,18 @@ export function FinishedView({
           onRetry={() => void pages.refetch()}
         />
       )}
-      {pages.data && tasks.length === 0 && <Empty title="No finished task matches" />}
+      {pages.data && tasks.length === 0 && (
+        <NoMatch
+          title="No finished task matches."
+          onClear={
+            hasFilters(search)
+              ? () => {
+                  onSearchChange({ view: search.view });
+                }
+              : undefined
+          }
+        />
+      )}
       {tasks.length > 0 && (
         <FinishedTable rows={tasks.map((task) => ({ project, task }))} across={false} />
       )}

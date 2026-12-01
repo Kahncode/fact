@@ -60,7 +60,7 @@ function AbandonForm({
         <Button type="submit" variant="destructive" size="sm" pending={abandon.isPending}>
           Abandon {project}
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
         </Button>
       </div>

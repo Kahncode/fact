@@ -135,7 +135,7 @@ function Held({ project, held }: { project: string; held: Map<Hold | "other", nu
           key={reason}
           to="/projects/$project/tasks"
           params={{ project }}
-          className="inline-flex items-center gap-1.5 rounded-full bg-paper-sunken px-2 py-px hover:text-sage-ink"
+          className="inline-flex items-center gap-1.5 rounded-md bg-paper-sunken px-2 py-px hover:text-sage-ink"
         >
           <span
             aria-hidden="true"

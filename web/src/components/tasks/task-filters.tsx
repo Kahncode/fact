@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { Select } from "@/components/ui/select";
 import { trackerQuery } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -54,8 +55,7 @@ function Choice<T extends string>({
 }) {
   return (
     <Field label={label}>
-      <select
-        className={fieldClass}
+      <Select
         value={value ?? ""}
         onChange={(event) => {
           onChange(options.find((option) => option === event.target.value));
@@ -67,7 +67,7 @@ function Choice<T extends string>({
             {names?.[option] ?? option}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

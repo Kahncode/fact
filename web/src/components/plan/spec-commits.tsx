@@ -65,7 +65,7 @@ export function SpecCommits({ run }: { run: Schemas["RunDetail"] | undefined }) 
   const pushes = landings(run).reverse();
   if (pushes.length === 0) {
     return (
-      <Empty title="Nothing pushed yet">
+      <Empty title="Nothing pushed yet" sketch="folder">
         The planner&apos;s spec and backlog edits land on the default branch at the end of each
         turn.
       </Empty>

@@ -84,7 +84,7 @@ export function ProposalTasks({
   if (!proposal || proposal.create.length + proposal.edit.length === 0) {
     if (finished && applied) return <AppliedTasks project={project} applied={applied} />;
     return (
-      <Empty title="No proposal yet">
+      <Empty title="No proposal yet" sketch="seedling">
         The planner proposes the tasks once the open questions that shape the work are answered.
       </Empty>
     );

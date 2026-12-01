@@ -1,11 +1,14 @@
+import { Welcome } from "@/components/home/welcome";
 import { ProjectChips, YourProjects } from "@/components/home/your-projects";
 import { Inbox } from "@/components/inbox/inbox";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
 import { CloseButton } from "@/components/ui/close-button";
+import { noProjectYet } from "@/lib/factory";
 
 // The user home (docs/spec/11-ui-and-notifications.md, Home): your projects, each card a link to it, then your inbox
 // across projects, filtered by project from its chips. Nothing else: what runs and what finished are on each project.
+// Before there is a project of your own, the welcome (`welcome.tsx`) instead.
 // Deleting a project lands here with `?deleted=<project>`, shown as a notice until dismissed.
 
 export interface HomeSearch {
@@ -23,6 +26,8 @@ export function UserHome({
 }) {
   const { item, project, deleted } = search;
   const summaries = useProjectSummaries();
+  const projects = summaries.projects.data;
+  if (projects && noProjectYet(projects) && !deleted) return <Welcome />;
   return (
     <Page title="Home">
       {deleted && (

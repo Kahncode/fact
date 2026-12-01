@@ -28,6 +28,15 @@ export const STATE_LABELS: Record<TaskState, string> = {
   needs_human: "needs human",
   closed: "closed",
 };
+/** The background class of a task state's dot. */
+export const STATE_TONES: Record<TaskState, string> = {
+  ready: "bg-status-passed",
+  running: "bg-status-running",
+  blocked: "bg-status-queued",
+  planned: "bg-status-queued",
+  needs_human: "bg-status-waiting",
+  closed: "bg-status-queued",
+};
 
 export const TASK_TYPES = ["feature", "bug", "chore"] as const;
 /** Kinds of task beside the tracker's work: drafts (New task's, `fact:<project>/draft-<n>`) and ideas (`fact:idea`). */
