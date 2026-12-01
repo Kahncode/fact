@@ -23,16 +23,24 @@ export function projectInsightsQuery(project: string, range: Range) {
   });
 }
 
-export function workflowInsightsQuery(project: string, workflow: string, range: Range) {
+export function workflowInsightsQuery(
+  project: string,
+  workflow: string,
+  range: Range,
+  version?: number,
+) {
   return queryOptions({
-    queryKey: ["insights", project, "workflow", workflow, range],
+    queryKey: ["insights", project, "workflow", workflow, range, version ?? null],
     queryFn: async () => {
       const { data, error } = await api.GET(
         "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
         {
           params: {
             path: { project, workflow_type: workflow },
-            query: { from: rangeStart(range, new Date()).toISOString() },
+            query: {
+              from: rangeStart(range, new Date()).toISOString(),
+              ...(version !== undefined && { version }),
+            },
           },
         },
       );

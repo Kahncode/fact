@@ -2,11 +2,12 @@ import type { Schemas } from "@/api/client";
 import { formatDuration, formatUsd } from "@/lib/format";
 
 // The Insights tab's model (docs/spec/11-ui-and-notifications.md, Insights): the time range and the view in the URL
-// (`?range=7d&workflow=standard`), the buckets of the runs-per-day and PRs-merged-per-day charts, and the numbers each stage shows.
+// (`?range=7d&workflow=standard&version=2`), the buckets of the runs-per-day and PRs-merged-per-day charts, and the numbers each stage shows.
 
 type DayRuns = Schemas["DayRuns"];
 type DayMerges = Schemas["DayMerges"];
 type StageInsight = Schemas["StageInsight"];
+type AttemptRuns = Schemas["AttemptRuns"];
 
 export const RANGES = ["7d", "30d", "90d"] as const;
 export type Range = (typeof RANGES)[number];
@@ -25,15 +26,19 @@ export interface InsightsSearch {
   range?: Range | undefined;
   /** The workflow type whose view is open; absent for the project view. */
   workflow?: string | undefined;
+  /** The workflow version picked on its dashboard (`?version=<n>`); absent for every version. */
+  version?: number | undefined;
 }
 
 export function parseInsightsSearch(search: Record<string, unknown>): InsightsSearch {
   const range = RANGES.find((known) => known === search.range);
   const workflow =
     typeof search.workflow === "string" && search.workflow ? search.workflow : undefined;
+  const version = Number(search.version);
   return {
     ...(range && range !== DEFAULT_RANGE && { range }),
     ...(workflow && { workflow }),
+    ...(workflow && Number.isInteger(version) && version > 0 && { version }),
   };
 }
 
@@ -110,11 +115,30 @@ export function formatCost(usd: string, unknownSteps: number): string {
   return unknownSteps > 0 ? `${formatUsd(usd)}+` : formatUsd(usd);
 }
 
-/** The lines a stage's node shows in the workflow's graph: its total cost and machine time, attempts, failures. */
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+/** A stage's attempts per run that reached it, "1.5"; "—" when no run reached it. */
+export function attemptsPerRun(stage: StageInsight): string {
+  return stage.runs ? decimal.format(stage.attempts / stage.runs) : "—";
+}
+
+/** "1.5" with at most one decimal; "—" for nothing to count. */
+export function formatDecimal(value: number | null | undefined): string {
+  return value === null || value === undefined ? "—" : decimal.format(value);
+}
+
+/** The lines a stage's node shows in the workflow's graph: its average time per run and its attempts per run. */
 export function stageLines(stage: StageInsight): string[] {
-  const attempts = stage.attempts === 1 ? "1 attempt" : `${String(stage.attempts)} attempts`;
   return [
-    `${formatCost(stage.cost_usd, stage.cost_unknown_steps)} · ${formatDuration(stage.machine_seconds)}`,
-    `${attempts} · ${formatShare(failureRate(stage))} failed`,
+    `${formatDuration(stage.machine_seconds_per_run)} per run`,
+    `${attemptsPerRun(stage)} ${stage.attempts === stage.runs ? "attempt" : "attempts"} per run`,
   ];
 }
+
+/** How many runs needed a stage once, twice, three times, four or more: one hue from light to dark. */
+export const ATTEMPT_BUCKETS: { key: keyof AttemptRuns; label: string; swatch: string }[] = [
+  { key: "once", label: "Once", swatch: "bg-sage/35" },
+  { key: "twice", label: "Twice", swatch: "bg-sage/65" },
+  { key: "three_times", label: "Three times", swatch: "bg-sage" },
+  { key: "four_or_more", label: "Four or more", swatch: "bg-sage-ink" },
+];

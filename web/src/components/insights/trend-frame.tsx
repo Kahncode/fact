@@ -37,7 +37,13 @@ interface TrendChartProps<T extends { day: string }> {
   height: number; // the plot's, date labels included
   gutters: { left: number; right: number };
   plot: (props: PlotProps<T>) => ReactNode;
+  /** Drawn over the plot, outside its image, for marks of its own to click (a version line). */
+  overlay?: (props: PlotProps<T>) => ReactNode;
   tooltip: (day: T) => ReactNode;
+  /** Beside the title, such as a switch between views of the chart. */
+  controls?: ReactNode;
+  /** The heading's level: 2 on a page, 3 in a panel. */
+  level?: 2 | 3;
 }
 
 function Figures({ title, figures }: { title: string; figures: readonly Figure[] }) {
@@ -248,6 +254,17 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
         <DateTicks days={days} at={at} y={height - 2} />
         <HitColumns days={days} at={at} height={height} onHover={setHovered} />
       </svg>
+      {props.overlay && (
+        // over the plot but outside its image, so its controls are in the accessibility tree; it lets the pointer
+        // through to the days' columns except on its own marks
+        <svg
+          viewBox={`0 0 ${String(at.width)} ${String(height)}`}
+          height={height}
+          className="pointer-events-none absolute inset-x-0 top-0 block w-full overflow-visible [&_[role=button]]:pointer-events-auto"
+        >
+          {props.overlay({ days, hovered, at })}
+        </svg>
+      )}
       {day && hovered !== null && (
         <Tooltip at={at} index={hovered} count={days.length} title={dayLabel(day.day)}>
           {props.tooltip(day)}
@@ -258,12 +275,19 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
 }
 
 export function TrendChart<T extends { day: string }>(props: TrendChartProps<T>) {
+  const Heading = props.level === 3 ? "h3" : "h2";
   return (
     <section aria-labelledby={props.id} className="flex min-w-0 flex-col gap-3">
-      <h2 id={props.id} className="text-lg font-semibold">
-        {props.title}
-      </h2>
-      <Figures title={props.title} figures={props.figures} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Heading
+          id={props.id}
+          className={props.level === 3 ? "text-base font-semibold" : "text-lg font-semibold"}
+        >
+          {props.title}
+        </Heading>
+        {props.controls}
+      </div>
+      {props.figures.length > 0 && <Figures title={props.title} figures={props.figures} />}
       <Legend title={props.title} entries={props.legend} />
       <Plot {...props} />
     </section>
