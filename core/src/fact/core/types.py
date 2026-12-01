@@ -193,6 +193,8 @@ class RunInput(_Model):
     run_id: str
     project: str
     task: Task
+    # the project an internal task works on when not its own (`MirroredTask.subject`): `repos` are its repositories
+    subject: str | None = None
     repos: list[RepoCheckout] = Field(default_factory=list)
     complexity: Complexity = "standard"
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository

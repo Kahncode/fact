@@ -1,11 +1,13 @@
 """
 The internal task source: tasks whose source is the factory itself, keyed `fact:<project>/<name>` (`12-integrations.md`).
 
-A scheduled task (`.fact/schedules/<name>.yaml`) is one. Its row in the task mirror is its truth, not a cache, so the
-only write-back that does anything is its labels (`fact:needs-human`, the hold), which `InternalTasks` writes on the
-row: in the API on the database, in the worker through the API. There is no tracker to comment on, no status, no
-context section and no PR links; an internal task is never closed, so `close` does nothing too (a `merged` end leaves
-it open and free) and it is closed only once its row is gone. `fact:running` is retired and never written here.
+A scheduled task (`.fact/schedules/<name>.yaml`) is one, and so is a task fact creates itself (`fact.api.internal_tasks`,
+such as a project's onboarding), which has a body and may have a subject. Its row in the task mirror is its truth, not
+a cache, so the write-backs that do anything are its labels (`fact:needs-human`, the hold) and its closing, which
+`InternalTasks` writes on the row: in the API on the database, in the worker through the API. There is no tracker to
+comment on, no status, no context section and no PR links. A scheduled task is never closed: `InternalTasks.close`
+leaves its row open (a `merged` end leaves it free for its next fire), and it is closed only once its row is gone. A
+created task's `close` closes its row with the reason. `fact:running` is retired and never written here.
 """
 
 from collections.abc import Collection
@@ -25,11 +27,16 @@ RUNNING = "fact:running"  # `fact.core.tasks.events.RUNNING`, which imports this
 
 @dataclass(frozen=True)
 class InternalTask:
-    """An internal task as its row has it: the task, its labels and whether it may run (a scheduled task: due)."""
+    """
+    An internal task as its row has it: the task, its labels, whether it may run and whether it is closed.
+
+    A scheduled task may run while due, a created one while open; only a created one is ever closed.
+    """
 
     task: Task
     labels: tuple[str, ...] = ()
     ready: bool = False
+    closed: bool = False
 
 
 class InternalTasks(Protocol):
@@ -43,9 +50,13 @@ class InternalTasks(Protocol):
         """Add and remove labels on the task's row (case-insensitively); a task without a row changes nothing."""
         ...
 
+    async def close(self, key: str, reason: str) -> None:
+        """Close a created task's row with `reason`; a scheduled task's row, or a task without one, is left as it is."""
+        ...
+
 
 class InternalTaskSource:
-    """`TaskSource` over `InternalTasks`: reads the row and writes its labels; every other write-back does nothing."""
+    """`TaskSource` over `InternalTasks`: reads the row, writes its labels and closes it; the rest does nothing."""
 
     def __init__(self, tasks: InternalTasks) -> None:
         self._tasks = tasks
@@ -75,7 +86,7 @@ class InternalTaskSource:
             return None
         needs_human = any(n.lower() == NEEDS_HUMAN for n in found.labels)
         state = open_state(
-            closed=False,
+            closed=found.closed,
             needs_human=needs_human,
             running=is_running(key, running),
             ready=found.ready,
@@ -84,8 +95,9 @@ class InternalTaskSource:
         return TaskView(task=found.task, state=state, labels=found.labels)
 
     async def is_closed(self, key: str) -> bool:
-        """Tell whether the row is gone (its file deleted or disabled): an internal task is never closed otherwise."""
-        return await self._tasks.read(key) is None
+        """Tell whether the task is closed: a created one closed on its row, or the row gone (a schedule's file too)."""
+        found = await self._tasks.read(key)
+        return found is None or found.closed
 
     async def comment(self, key: str, text: str) -> None:
         del text
@@ -107,6 +119,6 @@ class InternalTaskSource:
     async def link_prs(self, key: str, prs: list[PRRef]) -> None:
         log.info("task_write_back_skipped", source="internal", action="link_prs", task_key=key, prs=len(prs))
 
-    async def close(self, key: str) -> None:
-        """Do nothing: a scheduled task is never closed, so a `merged` end leaves it open and free for its next fire."""
-        log.info("task_write_back_skipped", source="internal", action="close", task_key=key)
+    async def close(self, key: str, reason: str = "completed") -> None:
+        """Close a created task's row with `reason`; a scheduled task is never closed (its rows leave it open)."""
+        await self._tasks.close(key, reason)

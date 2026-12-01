@@ -5,9 +5,10 @@ The source is the one the project's `.fact/project.yaml` names, read from the pr
 project registry, `fact.worker.registry`), else from the checkout of the version this worker serves (`checkouts`).
 Reporting is bookkeeping: a project with neither, or whose source cannot be written yet, is skipped with a log line.
 
-An internal task (`fact:<project>/<name>`, a scheduled task) has no tracker: its source is its row in the task mirror,
-so its labels are written through the API (`POST /api/v1/tasks/{key}/labels`, `ApiInternalTasks`) and its other
-write-backs do nothing (`fact.core.tasks.internal`).
+An internal task (`fact:<project>/<name>`: a scheduled task, or one fact created) has no tracker: its source is its row
+in the task mirror, so its labels and its closing are written through the API (`POST /api/v1/tasks/{key}/labels` and
+`/close`, `ApiInternalTasks`; the API leaves a scheduled task open) and its other write-backs do nothing
+(`fact.core.tasks.internal`).
 
 Write-through: once GitHub took an issue's write-backs, the activity asks the API to hydrate the task
 (`POST /api/v1/tasks/{key}/hydrate`), so the task mirror has what fact wrote when the activity returns; the worker
@@ -60,10 +61,15 @@ class ApiInternalTasks:
         raise NotImplementedError(msg)
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
-        url = _task_url(self._settings, key, "labels")
-        response = await self._http.post(url, json={"add": add, "remove": remove})
-        if response.status_code == 404:  # noqa: PLR2004 - its file went meanwhile: nothing to hold
-            log.info("internal_task_gone", task_key=key)
+        await self._post(key, "labels", {"add": add, "remove": remove})
+
+    async def close(self, key: str, reason: str) -> None:
+        await self._post(key, "close", {"reason": reason})
+
+    async def _post(self, key: str, action: str, body: dict[str, object]) -> None:
+        response = await self._http.post(_task_url(self._settings, key, action), json=body)
+        if response.status_code == 404:  # noqa: PLR2004 - its row went meanwhile (a schedule's file): nothing to write
+            log.info("internal_task_gone", task_key=key, action=action)
             return
         response.raise_for_status()
 

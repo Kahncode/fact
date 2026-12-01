@@ -5,7 +5,8 @@ Each enabled schedule file is the internal task `fact:<project>/<name>`, its row
 (`12-integrations.md`, Scheduled tasks): the file gives its title, priority, type, complexity, cron, workflow, body or
 prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone or set
 `enabled: false` deletes the row through `store.delete`, which unlinks its runs, and resolves its `task_held`. A file
-that does not parse leaves its row as it was; one whose name makes no valid key is skipped. A folder that cannot be
+that does not parse leaves its row as it was; one whose name makes no valid key, or whose key a task fact created
+already holds, is skipped. A folder that cannot be
 read changes nothing, nor does a home without a checkout while the pass has no App or the home's rate budget seen last
 is under `task_sync.rate_floor`.
 """
@@ -53,6 +54,14 @@ async def _scheduled_rows(session: AsyncSession, project: str) -> dict[str, Mirr
     return {r.key.lower(): r for r in await session.scalars(query)}
 
 
+async def _created_keys(session: AsyncSession, project: str) -> set[str]:
+    """Return the lower-cased keys of the project's created internal tasks (those without a cron)."""
+    query = select(MirroredTask.key).where(
+        MirroredTask.project == project, MirroredTask.cron.is_(None), MirroredTask.key.startswith(INTERNAL_PREFIX)
+    )
+    return {k.lower() for k in await session.scalars(query)}
+
+
 def _valid_key(key: str) -> bool:
     try:
         parse_key(key)
@@ -88,6 +97,7 @@ async def read_schedules_into_mirror(
         log.warning("task_sync_schedules_skipped", project=ref.name, error=str(exc))
         return 0
     existing = await _scheduled_rows(session, ref.name)
+    created = await _created_keys(session, ref.name)
     now, written = datetime.now(UTC), 0
     for file in files:
         key = internal_key(ref.name, file.name)
@@ -99,6 +109,9 @@ async def read_schedules_into_mirror(
             log.warning("task_sync_schedule_invalid", project=ref.name, path=file.path, error=file.error)
             continue
         if not file.config.enabled:
+            continue
+        if key.lower() in created:  # a created task holds the name: the schedule waits for it to be renamed
+            log.warning("task_sync_schedule_name_taken", project=ref.name, path=file.path, task_key=key)
             continue
         row = existing.pop(key.lower(), None)
         if row is None:

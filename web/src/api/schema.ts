@@ -1451,6 +1451,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{key}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Internal Task
+         * @description Close a created internal task's row with `reason`; a scheduled task's stays open; 404 when it has no row.
+         */
+        post: operations["close_internal_task_api_v1_tasks__key__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{key}/fire": {
         parameters: {
             query?: never;
@@ -1842,6 +1862,14 @@ export interface components {
             review_spec_ambiguous: boolean;
             /** Schema Paths */
             schema_paths?: string[];
+        };
+        /** Closing */
+        Closing: {
+            /**
+             * Reason
+             * @default completed
+             */
+            reason: string;
         };
         /**
          * CurrentStage
@@ -6875,6 +6903,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_internal_task_api_v1_tasks__key__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Closing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredTaskOut"];
+                };
             };
             /** @description Validation Error */
             422: {

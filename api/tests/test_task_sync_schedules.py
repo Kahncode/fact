@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror import store
 from fact.api.project_schedules import read_schedules
 from fact.api.sync.budget import Deadline
@@ -135,6 +136,17 @@ async def test_a_file_whose_name_makes_no_key_is_skipped(app: FastAPI, checkout:
     async with app.state.sessions() as session:
         keys = await session.scalars(select(MirroredTask.key).where(MirroredTask.cron.is_not(None)))
         assert list(keys) == [KEY]
+
+
+async def test_a_file_whose_name_a_created_task_holds_is_skipped(app: FastAPI, checkout: Path) -> None:
+    async with app.state.sessions() as session:
+        await create_internal_task(session, PROJECT, "a", title="Created", body="Its body.", work_type="chore")
+    write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
+
+    row = await _row(app)  # the pass would fail on the duplicate key if it wrote one
+
+    assert row is not None
+    assert (row.title, row.cron, row.body) == ("Created", None, "Its body.")
 
 
 class HomeSchedules(MirrorGitHub):

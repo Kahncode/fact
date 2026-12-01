@@ -9,6 +9,7 @@ from http import HTTPStatus
 
 import pytest
 from fact.api.auth import pool_tokens
+from fact.api.internal_tasks import create_internal_task
 from fact.core.github import BotIdentity, GitHubAppConfigError, Installation, InstallationToken
 from fact.core.github import app as github_app
 from fastapi import FastAPI
@@ -95,3 +96,22 @@ async def test_without_the_app_the_api_says_so(
     run_id, own = await _run(client), await _runner(app, "docker")
     answer = await client.post(_url(run_id), json={"access": "read", "repositories": [REPO]}, headers=own)
     assert answer.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+
+
+async def test_an_internal_task_with_a_subject_gets_the_subjects_repositories(
+    app: FastAPI, client: AsyncClient, fake: FakeApp
+) -> None:
+    """The factory project has no repositories: its onboarding run's workspace is its subject's."""
+    key = "fact:factory/onboard-fact"
+    async with app.state.sessions() as session:
+        await create_internal_task(
+            session, "factory", "onboard-fact", title="t", body="", work_type="chore", subject="fact"
+        )
+    body = {"workflow_id": "wf-2", "project": "factory", "task_key": key, "workflow_type": "onboard"}
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+
+    read = {"access": "read", "repositories": [REPO]}
+    granted = await client.post(_url(run_id), json=read, headers=await _runner(app, "local"))  # the factory pool
+
+    assert granted.status_code == HTTPStatus.OK, granted.text
+    assert fake.minted == [([REPO], {"contents": "read"})]

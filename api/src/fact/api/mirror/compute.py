@@ -36,13 +36,14 @@ def is_ready(row: MirroredTask) -> bool:
     """
     Tell whether the row is an open task fact may run once nothing holds it.
 
-    A `fact:ready` issue, or a due internal task (a scheduled task whose fire no run consumed yet). An issue labelled
-    `fact:idea` never is, whatever else it carries: fact never runs an idea.
+    A `fact:ready` issue, a due scheduled task (its fire no run consumed yet), or an open internal task fact created (no
+    cron: ready from its creation until it is closed). An issue labelled `fact:idea` never is, whatever else it carries:
+    fact never runs an idea.
     """
     if row.minimal or row.state != "open":
         return False
     if is_internal(row.key):
-        return row.due_since is not None
+        return row.cron is None or row.due_since is not None
     return is_issue(row.key) and has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
 
 
