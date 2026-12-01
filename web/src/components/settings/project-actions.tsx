@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
+import { GitHubMark, Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { detailOf } from "@/lib/api-errors";
@@ -49,6 +50,7 @@ export function CheckAccess({ project }: { project: string }) {
           check.mutate();
         }}
       >
+        <GitHubMark />
         Check GitHub access
       </Button>
       {check.data && <AccessResult access={check.data} />}
@@ -79,6 +81,7 @@ export function SyncLabels({ project }: { project: string }) {
           sync.mutate();
         }}
       >
+        <Icon name="sync" />
         Sync labels
       </Button>
       {sync.data && (

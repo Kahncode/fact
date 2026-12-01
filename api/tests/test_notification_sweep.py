@@ -1,13 +1,13 @@
 """The task sync's sweep resolves, from state alone, what no longer asks for a person, and notifies every held task."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.notification_sweep import resolve_stale
 from fact.api.task_needs import task_needs
-from fact.core.models import MirroredTask, Notification
+from fact.core.models import MirroredTask, Notification, Step
 from fastapi import FastAPI
 from httpx import AsyncClient
 
@@ -67,6 +67,28 @@ async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, ap
         (held, "run_failed"),
         (live, "gate_waiting"),
     }
+
+
+async def test_the_sweep_resolves_a_prs_ready_a_finished_review_wait_answered(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    run_id = await _run(client, "gh:o/r#8", outcome=None)
+    async with app.state.sessions() as session:  # the step finished before its event resolved anything
+        wait = Step(run_id=run_id, stage_id="wait_for_review", kind="gate", attempt=1, status="finished")
+        wait.ended_at = NOW
+        answered = Notification(run_id=run_id, kind="prs_ready", title="1", dedupe_key=f"{run_id}:prs_ready")
+        asked_again = Notification(run_id=run_id, kind="prs_ready", title="2", dedupe_key=f"{run_id}:prs_ready:2")
+        answered.created_at, asked_again.created_at = NOW - timedelta(hours=1), NOW + timedelta(hours=1)
+        session.add_all([wait, answered, asked_again])
+        await session.commit()
+
+    async with app.state.sessions() as session:
+        await resolve_stale(session)
+        await session.commit()
+
+    assert [n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()["items"]] == [
+        f"{run_id}:prs_ready:2"
+    ]
 
 
 async def test_every_held_task_without_one_gets_its_task_held(client: AsyncClient, app: FastAPI) -> None:

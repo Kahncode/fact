@@ -149,14 +149,16 @@ class HumanSteps(Component):
         except ActivityError as exc:
             workflow.logger.warning("notify failed for %s: %s", spec.dedupe_key, exc.cause or exc)
 
-    async def notify_prs_ready(self, prs: Sequence[PRRef], body: str = "", reasons: Sequence[str] = ()) -> None:
-        """Tell a person the PRs are ready for review (`prs_ready`), once per run, with why they need one."""
+    async def notify_prs_ready(
+        self, prs: Sequence[PRRef], body: str = "", reasons: Sequence[str] = (), key: str = ""
+    ) -> None:
+        """Tell a person the PRs are ready for review (`prs_ready`), once per run and `key`, with why they need one."""
         title = f"{self.run.input.task.key}: {len(prs) or 'no'} PR(s) ready for review"
         link = prs[0].url if prs else None
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:
             body += "\n\nWhy a review:\n" + "\n".join(f"- {r}" for r in reasons)
-        await self.notify(NotificationKind.PRS_READY, title, body, link)
+        await self.notify(NotificationKind.PRS_READY, title, body, link, key)
 
     def _gate_need(self, gate: OpenGate) -> str:
         """Say what the gate needs, for the task's comment: its summary, and how to answer."""

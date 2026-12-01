@@ -118,6 +118,7 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
       ))}
       {runId !== here && (
         <RunLink project={project} runId={runId}>
+          <Icon name="runs" />
           Open the run
         </RunLink>
       )}

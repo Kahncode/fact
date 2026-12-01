@@ -22,6 +22,7 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
       {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
       <TooltipTarget>
         <Button disabled={hint !== undefined} pending={start.isPending} onClick={runNow.runNow}>
+          <Icon name="start" />
           Run now
         </Button>
       </TooltipTarget>
@@ -58,6 +59,7 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
         )}
         {canMarkReady(task) && (
           <Button variant="outline" pending={ready.isPending} onClick={markReady}>
+            <Icon name="ready" />
             Mark ready
           </Button>
         )}
