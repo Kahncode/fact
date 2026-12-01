@@ -58,6 +58,19 @@
         ],
         "type": "object"
       },
+      "PlanningConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "direct_paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "RepositoryConfig": {
         "additionalProperties": false,
         "properties": {
@@ -239,6 +252,12 @@
       },
       "name": {
         "type": "string"
+      },
+      "planning": {
+        "$ref": "#/$defs/PlanningConfig",
+        "default": {
+          "direct_paths": []
+        }
       },
       "repositories": {
         "items": {
@@ -783,5 +802,5 @@
       "passed": 0
     }
   },
-  "version": "0.8.0"
+  "version": "0.8.1"
 }
