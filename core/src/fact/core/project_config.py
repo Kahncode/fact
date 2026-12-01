@@ -1,5 +1,6 @@
 """Project config: `.fact/project.yaml` in a project's home repository and `.fact/repo.yaml` in each repository."""
 
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
@@ -9,7 +10,7 @@ from fact.core.pools import DEFAULT_POOL, POOL_NAME, RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.types import DEFAULT_ROUTE, Route
-from fact.core.version import VERSION, in_range, parse_range
+from fact.core.version import VERSION, in_range, parse_range, range_above
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 FACT_DIR = ".fact"
@@ -27,7 +28,11 @@ MOVED_TO_POOL = (
 
 
 class ConfigError(ValueError):
-    """A config file is missing, unreadable or invalid. The message names the file and the field."""
+    """A config file is missing, unreadable or invalid. The message names the file and the field; `line` its line."""
+
+    def __init__(self, message: str, line: int | None = None) -> None:
+        super().__init__(message)
+        self.line = line  # 1-based, when the YAML error or the invalid field has a mark
 
 
 class _Model(BaseModel):
@@ -115,13 +120,39 @@ class ProjectConfig(_Model):
         return value
 
 
-def incompatible(config: ProjectConfig, version: str = VERSION) -> str:
-    """Why this fact cannot run the project: its `fact` range excludes `version`; "" when it includes it."""
+@dataclass(frozen=True)
+class RangeMismatch:
+    """A `fact` range excluding this version: `below` it (the project's to move) or `above` it (upgrade the factory)."""
+
+    direction: Literal["below", "above"]
+    reason: str
+
+    def __str__(self) -> str:
+        """Return the reason."""
+        return self.reason
+
+
+def incompatible(config: ProjectConfig, version: str = VERSION) -> RangeMismatch | None:
+    """
+    Why this fact cannot run the project: its `fact` range excludes `version`; None when it includes it.
+
+    `above` when the range only allows newer versions than `version` (the factory is the one to upgrade), else
+    `below` (the factory moved past it: the project moves its range and its workflows).
+    """
     if in_range(config.fact, version):
-        return ""
-    return (
-        f"project {config.name} declares fact {config.fact!r} in {FACT_DIR}/{PROJECT_FILE}, but this is fact {version}"
+        return None
+    where = f"{FACT_DIR}/{PROJECT_FILE}"
+    if range_above(config.fact, version):
+        reason = (
+            f"project {config.name} declares fact {config.fact!r} in {where}, newer than this factory's fact "
+            f"{version}: upgrade the factory to a version its range includes"
+        )
+        return RangeMismatch("above", reason)
+    reason = (
+        f"project {config.name} declares fact {config.fact!r} in {where}; this factory runs fact {version}: move "
+        f"its range in {where} and its workflows to it"
     )
+    return RangeMismatch("below", reason)
 
 
 def project_pool(config: ProjectConfig, settings: Settings) -> RunnerPoolSettings:
@@ -170,7 +201,8 @@ def _parse[T: BaseModel](text: str, path: str, model: type[T]) -> T:
         raw: Any = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         msg = f"{path}: cannot read file: {exc}"
-        raise ConfigError(msg) from exc
+        mark = getattr(exc, "problem_mark", None)
+        raise ConfigError(msg, mark.line + 1 if mark is not None else None) from exc
     if raw is None:
         raw = {}
     if not isinstance(raw, dict):
@@ -179,7 +211,34 @@ def _parse[T: BaseModel](text: str, path: str, model: type[T]) -> T:
     try:
         return model.model_validate(raw)
     except ValidationError as exc:
-        raise ConfigError(_format_errors(path, exc)) from exc
+        lines = (_line_of(text, e["loc"]) for e in exc.errors())
+        line = next((n for n in lines if n is not None), None)  # the first invalid field with a mark
+        raise ConfigError(_format_errors(path, exc), line) from exc
+
+
+def _line_of(text: str, loc: tuple[int | str, ...]) -> int | None:
+    """Return the 1-based line of the YAML node at `loc` (its deepest part found), None when there is none."""
+    try:
+        node = yaml.compose(text)
+    except yaml.YAMLError:
+        return None
+    if not loc:
+        return None
+    line = None
+    for part in loc:
+        child = _child(node, part)
+        if child is None:
+            break
+        node, line = child, child.start_mark.line + 1
+    return line
+
+
+def _child(node: yaml.Node | None, part: int | str) -> yaml.Node | None:
+    if isinstance(node, yaml.MappingNode):
+        return next((value for key, value in node.value if key.value == part), None)
+    if isinstance(node, yaml.SequenceNode) and isinstance(part, int) and 0 <= part < len(node.value):
+        return node.value[part]
+    return None
 
 
 def load_project_config(home_path: Path) -> ProjectConfig:

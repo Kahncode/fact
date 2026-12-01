@@ -12,8 +12,9 @@ while its harness account is inside its usage reserve, read from the windows the
 endpoint it reads only when the API grants it the account's read and no newer generation runs (`capacity.py`). Like
 the control worker it loads each project's new `.fact/` versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
 it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
-its pool's runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit
-naming it.
+its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Docker it stays up: it holds its `docker`
+pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
+each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`).
 
 It holds no GitHub App key: every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries its pool token and machine id with `--token`
@@ -23,8 +24,10 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 """
 
 import asyncio
+from collections.abc import Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 import httpx
 from fact.core import generations
@@ -35,10 +38,11 @@ from fact.core.settings import Settings, get_settings
 from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
+from fact.worker.docker_watch import DockerWatch
 from fact.worker.generation import serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import factory_sha
-from fact.worker.process import HTTP_TIMEOUT_S, stop_task, version_ops
+from fact.worker.process import HTTP_TIMEOUT_S, runner_who, stop_task, version_ops
 from fact.worker.registry import ApiRegistry
 from fact.worker.run_github import api_github
 from fact.worker.runners import LocalRunner
@@ -61,6 +65,11 @@ class RunnerOptions:
     pool: str | None = None  # None: every pool of the factory settings
     slots: int | None = None  # per pool; None: the pool's `max_concurrent_runs`
     machine_id: str | None = None  # None: this host's name
+
+
+def _paused(paused: Callable[[], bool], holds: dict[str, str], pool: str) -> Callable[[], bool]:
+    """Whether the pool's slots take no new run: the account inside its reserve, or the pool held."""
+    return lambda: paused() or pool in holds
 
 
 def machine(settings: Settings, client: Client | None, options: RunnerOptions, generation: str | None) -> Machine:
@@ -118,20 +127,23 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
         local = LocalRunner(settings, github=run_github)
         account = Account(settings.claude, claude_login(settings))
-        for slots in machine_.slots.values():
-            slots.paused = account.pauser()  # inside its reserve the runner polls for no new run
-        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, account)
+        holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool
+        for pool, slots in machine_.slots.items():
+            slots.paused = _paused(account.pauser(), holds, pool)  # it polls for no new run meanwhile
+        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, account, holds=holds)
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
+        docker = [p for p in machine_.slots if (found := settings.pool(p)) is not None and found.kind == "docker"]
+        watch = DockerWatch(http, settings.api_url, runner_who(machine_), docker, holds, cwd=Path.cwd())
+        await watch.check()  # before loading: without Docker it holds and refuses once, and the rounds load later
         registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
         account.may_claim = lambda: still_newest(settings, served)  # a draining generation reads what others stored
         workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)
-        versions = ConfigVersions(
-            version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)
-        )
+        ops = version_ops(workers, served, await factory_sha(), registry, before_round=watch.check)
+        versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]

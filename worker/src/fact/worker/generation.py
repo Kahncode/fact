@@ -7,10 +7,11 @@ The registered projects come from the project registry (`fact.worker.registry`, 
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
 by the newest generation; an older one skips it, since it never had it. Only the newest generation makes its versions
 current, so an older one started again (after a reboot, say) serves its pinned runs and takes no new ones.
-A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, or, on
-a runner, its sandbox images) is refused: logged, skipped and, once the worker reaches the API, reported in an `error`
-notification; every other project keeps running. The newest generation records the projects it refused as
-incompatible (a version that fails `fact.sdk.check`, its range included: `IncompatibleProjectError`), and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
+A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, a
+home another project shares, or, on a runner, its sandbox images) is refused (`load_errors.Refused`, classified by
+where its fix is made): logged, skipped and, once the worker reaches the API, reported in an `error` notification;
+every other project keeps running. The newest generation records the projects a commit refused (`project` and
+`factory` refusals: a version that fails `fact.sdk.check`, its range included), and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
 `.fact/project.yaml` in its own checkout excludes this fact version (`fact.core.project_config.incompatible`).
 A generation also serves the versions its worker replaced while running and recorded as `draining`
 (`config_versions.py`): each is loaded at its home SHA, never made current, and served until no run is pinned to it.
@@ -22,36 +23,25 @@ from pathlib import Path
 from fact.core import generations
 from fact.core.generations import Generation
 from fact.core.logging import get_logger
+from fact.core.refusals import RefusalClass
 from fact.core.settings import ProjectRef, Settings
 from fact.worker.deployments import set_current_version
-from fact.worker.loader import (
-    IncompatibleProjectError,
-    ProjectWorkflows,
-    WorkflowLoadError,
-    factory_sha,
-    load_project,
-)
+from fact.worker.load_errors import Refused, WorkflowLoadError, refused_of
+from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner, RunnerError
 from temporalio.client import Client
 
 log = get_logger(__name__)
 
 
-class DuplicateVersionError(RuntimeError):
-    """Two registered projects share a build id: the process polls for one, so the other's runs would stall."""
+class DuplicateVersionError(WorkflowLoadError):
+    """Two registered projects share a build id (one home): the factory's registry to fix, a `factory` refusal."""
+
+    default_class = RefusalClass.FACTORY
 
 
 class GenerationMismatchError(RuntimeError):
     """The worker runs from another factory checkout than its generation's pin."""
-
-
-@dataclass(frozen=True)
-class Refused:
-    project: str
-    error: str
-    home_sha: str | None = None  # the version refused, once known
-    sandbox: str | None = None  # the sandbox that could not be built, if that is why
-    incompatible: bool = False  # its `fact` range excludes this fact version
 
 
 @dataclass(frozen=True)
@@ -63,11 +53,15 @@ class Served:
     generation: str | None = None  # the generation served, if any
 
 
-def _check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) -> None:
-    clash = next((p for p in loaded if p.version == project.version), None)
-    if clash is not None:  # one process polls a queue once per build id
-        msg = f"projects {clash.project!r} and {project.project!r} share build id {project.version}: register their home once"
-        raise DuplicateVersionError(msg)
+def check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) -> None:
+    """Refuse `project` when a loaded one shares its build id: one process polls a queue once per build id."""
+    clash = next((p for p in loaded if p.version == project.version and p.project != project.project), None)
+    if clash is not None:
+        msg = (
+            f"projects {clash.project!r} and {project.project!r} share the home {project.home} (build id "
+            f"{project.version}): {project.project!r} is not served; delete one of them from the factory"
+        )
+        raise DuplicateVersionError(msg, home_sha=project.home_sha, cause="shared_home", subject=project.home)
 
 
 async def _load(
@@ -92,9 +86,8 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     """
     Load every registered project (`refs`), at `pins[name]` when given, else at its head; a failing one is skipped.
 
-    With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`.
-
-    Raise `DuplicateVersionError` when two projects share a build id (one home repository at one SHA).
+    With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`,
+    classified by where its fix is made; a project sharing a loaded one's home (and build id) is a `factory` one.
     """
     loaded: list[ProjectWorkflows] = []
     pins = pins or {}
@@ -102,17 +95,15 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
         sha = pins.get(ref.name)
         try:
             project = await _load(settings, runner, factory, (ref.name, ref.home, sha), build=build_sandboxes)
-        except (WorkflowLoadError, RunnerError) as exc:
+            check_duplicates(loaded, project)
+        except (WorkflowLoadError, RunnerError, OSError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
-                home_sha, sandbox = getattr(exc, "home_sha", None), getattr(exc, "sandbox", None)
-                fails_check = isinstance(exc, IncompatibleProjectError)
-                refused.append(Refused(ref.name, str(exc), home_sha, sandbox, incompatible=fails_check))
+                refused.append(refused_of(ref.name, exc, sha))
             continue
         if not project.workflows:
             log.warning("no_workflows", project=ref.name, checkout=str(project.checkout))
             continue
-        _check_duplicates(loaded, project)
         loaded.append(project)
     return loaded
 
@@ -181,7 +172,7 @@ async def _load_draining(  # noqa: PLR0913
                 continue
             try:
                 version = await _load(settings, runner, factory, (project, homes[project], sha), build=build_sandboxes)
-            except (WorkflowLoadError, RunnerError) as exc:
+            except (WorkflowLoadError, RunnerError, OSError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
                 continue
             if all(v.version != version.version for v in (*loaded, *found)):

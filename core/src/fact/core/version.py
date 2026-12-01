@@ -121,6 +121,12 @@ def in_range(spec: str, version: str = VERSION) -> bool:
     return any(all(bounds.contains(parsed) for bounds in alternative) for alternative in parse_range(spec))
 
 
+def range_above(spec: str, version: str = VERSION) -> bool:
+    """Whether `spec` excludes `version` only by allowing newer versions: each alternative's lower bound is past it."""
+    parsed = parse_version(version)
+    return all(any(b.low is not None and parsed < b.low for b in alt) for alt in parse_range(spec))
+
+
 def bump(old: str, new: str) -> Bump | None:
     """How far `new` moved from `old`: the leftmost part that went up; None when it did not move forward."""
     before, after = parse_version(old), parse_version(new)

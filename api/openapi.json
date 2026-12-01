@@ -1694,6 +1694,16 @@
             ],
             "title": "Project"
           },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "run_id": {
             "anyOf": [
               {
@@ -1822,6 +1832,16 @@
               }
             ],
             "title": "Read At"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "resolved_at": {
             "anyOf": [
@@ -2300,6 +2320,18 @@
             "minimum": 0.0,
             "title": "Free",
             "type": "integer"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
           },
           "pool": {
             "maxLength": 200,
@@ -3198,6 +3230,113 @@
         ],
         "title": "RecordedMessageIn",
         "type": "object"
+      },
+      "Refusal": {
+        "description": "What a worker refused and why, as the `refusal` field of an `error` notification.",
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/RefusalClass"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "sandbox": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sandbox"
+          },
+          "worker": {
+            "$ref": "#/components/schemas/RefusalWorker"
+          }
+        },
+        "required": [
+          "class",
+          "worker"
+        ],
+        "title": "Refusal",
+        "type": "object"
+      },
+      "RefusalClass": {
+        "enum": [
+          "project",
+          "access",
+          "factory",
+          "machine"
+        ],
+        "title": "RefusalClass",
+        "type": "string"
+      },
+      "RefusalWorker": {
+        "enum": [
+          "control",
+          "runner"
+        ],
+        "title": "RefusalWorker",
+        "type": "string"
       },
       "RepositoryAccess": {
         "properties": {
@@ -4657,9 +4796,26 @@
             "type": "string"
           },
           "project": {
-            "minLength": 1,
-            "title": "Project",
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "maxLength": 300,
@@ -4669,11 +4825,25 @@
           }
         },
         "required": [
-          "project",
           "title",
           "dedupe_key"
         ],
         "title": "RunnerRefusal",
+        "type": "object"
+      },
+      "RunnerResolve": {
+        "properties": {
+          "dedupe_key": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Dedupe Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dedupe_key"
+        ],
+        "title": "RunnerResolve",
         "type": "object"
       },
       "RunnerSeen": {
@@ -4682,6 +4852,17 @@
           "free": {
             "title": "Free",
             "type": "integer"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
           },
           "last_seen": {
             "format": "date-time",
@@ -8253,6 +8434,7 @@
         "summary": "List Notifications"
       },
       "post": {
+        "description": "Record a notification, once per `dedupe_key`.\n\nA repeat returns the one recorded (200), a factory problem's reopened when it was resolved.",
         "operationId": "create_notification_api_v1_notifications_post",
         "requestBody": {
           "content": {
@@ -9869,7 +10051,7 @@
     },
     "/api/v1/runner/notifications": {
       "post": {
-        "description": "Record the `error` notification of a project version the runner refused; once per `dedupe_key`.",
+        "description": "Record the `error` notification of a project version, or its own machine, the runner refused; once per key.",
         "operationId": "runner_notification_api_v1_runner_notifications_post",
         "requestBody": {
           "content": {
@@ -9897,6 +10079,38 @@
           }
         },
         "summary": "Runner Notification"
+      }
+    },
+    "/api/v1/runner/notifications/resolve": {
+      "post": {
+        "description": "Resolve a `machine` refusal of the runner's own machine: the same cause passes on it now.",
+        "operationId": "runner_resolve_api_v1_runner_notifications_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerResolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Resolve"
       }
     },
     "/api/v1/runner/projects": {

@@ -84,7 +84,8 @@ async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = Fal
         project_pool(config, settings)
     except ConfigError as exc:
         return Member(ref.name, config.runner_pool, str(exc), paused)
-    refused = incompatible(config) or refused_incompatible(settings.data_dir, ref.name)
+    mismatch = incompatible(config)
+    refused = str(mismatch) if mismatch else refused_incompatible(settings.data_dir, ref.name)
     return Member(ref.name, config.runner_pool, refused, paused)
 
 

@@ -98,7 +98,8 @@ async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> Fo
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
     # would never start
-    if reason := incompatible(found.config) or refused_incompatible(settings.data_dir, found.ref.name):
+    mismatch = incompatible(found.config)
+    if reason := str(mismatch) if mismatch else refused_incompatible(settings.data_dir, found.ref.name):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
     if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")

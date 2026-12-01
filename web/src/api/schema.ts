@@ -185,7 +185,12 @@ export interface paths {
          */
         get: operations["list_notifications_api_v1_notifications_get"];
         put?: never;
-        /** Create Notification */
+        /**
+         * Create Notification
+         * @description Record a notification, once per `dedupe_key`.
+         *
+         *     A repeat returns the one recorded (200), a factory problem's reopened when it was resolved.
+         */
         post: operations["create_notification_api_v1_notifications_post"];
         delete?: never;
         options?: never;
@@ -785,9 +790,29 @@ export interface paths {
         put?: never;
         /**
          * Runner Notification
-         * @description Record the `error` notification of a project version the runner refused; once per `dedupe_key`.
+         * @description Record the `error` notification of a project version, or its own machine, the runner refused; once per key.
          */
         post: operations["runner_notification_api_v1_runner_notifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/notifications/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runner Resolve
+         * @description Resolve a `machine` refusal of the runner's own machine: the same cause passes on it now.
+         */
+        post: operations["runner_resolve_api_v1_runner_notifications_resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2371,6 +2396,7 @@ export interface components {
             link?: string | null;
             /** Project */
             project?: string | null;
+            refusal?: components["schemas"]["Refusal"] | null;
             /** Run Id */
             run_id?: string | null;
             severity?: components["schemas"]["NotificationSeverity"] | null;
@@ -2413,6 +2439,7 @@ export interface components {
             project_id: number | null;
             /** Read At */
             read_at: string | null;
+            refusal?: components["schemas"]["Refusal"] | null;
             /** Resolved At */
             resolved_at: string | null;
             /** Run Id */
@@ -2599,6 +2626,8 @@ export interface components {
         PoolSlots: {
             /** Free */
             free: number;
+            /** Hold */
+            hold?: string | null;
             /** Pool */
             pool: string;
             /** Slots */
@@ -2929,6 +2958,36 @@ export interface components {
             /** Stage Id */
             stage_id?: string | null;
         };
+        /**
+         * Refusal
+         * @description What a worker refused and why, as the `refusal` field of an `error` notification.
+         */
+        Refusal: {
+            class: components["schemas"]["RefusalClass"];
+            /** File */
+            file?: string | null;
+            /** Home Sha */
+            home_sha?: string | null;
+            /** Line */
+            line?: number | null;
+            /** Machine Id */
+            machine_id?: string | null;
+            /** Pool */
+            pool?: string | null;
+            /** Sandbox */
+            sandbox?: string | null;
+            worker: components["schemas"]["RefusalWorker"];
+        };
+        /**
+         * RefusalClass
+         * @enum {string}
+         */
+        RefusalClass: "project" | "access" | "factory" | "machine";
+        /**
+         * RefusalWorker
+         * @enum {string}
+         */
+        RefusalWorker: "control" | "runner";
         /** RepositoryAccess */
         RepositoryAccess: {
             /** Account */
@@ -3387,9 +3446,15 @@ export interface components {
             /** Dedupe Key */
             dedupe_key: string;
             /** Project */
-            project: string;
+            project?: string | null;
+            refusal?: components["schemas"]["Refusal"] | null;
             /** Title */
             title: string;
+        };
+        /** RunnerResolve */
+        RunnerResolve: {
+            /** Dedupe Key */
+            dedupe_key: string;
         };
         /**
          * RunnerSeen
@@ -3398,6 +3463,8 @@ export interface components {
         RunnerSeen: {
             /** Free */
             free: number;
+            /** Hold */
+            hold?: string | null;
             /**
              * Last Seen
              * Format: date-time
@@ -5836,6 +5903,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RunnerRefusal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_resolve_api_v1_runner_notifications_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerResolve"];
             };
         };
         responses: {

@@ -20,7 +20,7 @@ from fact.core.fact_check import FACT_CHECK
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig
 from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
-from fact.sdk.check_source import WORKFLOWS, Problem, where_in, workflow_files
+from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files
 from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
 from fact.sdk.script import Script
@@ -60,7 +60,7 @@ def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Pro
             spec.loader.exec_module(module)
         except Exception as exc:  # noqa: BLE001 - every error a workflow file raises is a problem to report
             sys.modules.pop(name, None)
-            problems.append(Problem(where_in(fact_dir, path), f"does not import: {type(exc).__name__}: {exc}"))
+            problems.append(import_problem(fact_dir, path, exc))
             continue
         found += workflow_classes(module)
     return found, problems

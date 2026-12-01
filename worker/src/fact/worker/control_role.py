@@ -19,6 +19,7 @@ from contextlib import AsyncExitStack
 from fact.core import generations
 from fact.core.activity_contract import CONTROL_QUEUE, FACTORY_QUEUE
 from fact.core.logging import configure_logging, get_logger
+from fact.core.refusals import RefusalClass
 from fact.core.settings import get_settings
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
@@ -45,10 +46,11 @@ async def run_control(generation: str | None = None) -> None:
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
         served = await serve(settings, local, generation, refs, build_sandboxes=False)
         projects = served.projects
-        # a transient failure is retried (and notified if it lasts) by the config rounds of the worker that watches
-        await notify_refused(
-            http, settings.api_url, [r for r in served.refused if r.incompatible or not served.current]
-        )
+        # `versions.start` notifies every refusal but a `machine` one, which the config rounds of the worker that
+        # watches retry (and notify if it lasts); an older generation never watches, so it notifies them now
+        if not served.current:
+            machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
+            await notify_refused(http, settings.api_url, machine)
         workers = VersionWorkers(client, settings, http, local, github)
         versions = ConfigVersions(
             version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)

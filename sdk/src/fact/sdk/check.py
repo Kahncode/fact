@@ -38,7 +38,14 @@ from fact.core.project_config import (
 )
 from fact.core.version import VERSION
 from fact.sdk.check_schedules import schedule_problems
-from fact.sdk.check_source import WORKFLOWS, Problem, source_problems, static_problems, workflow_files
+from fact.sdk.check_source import (
+    WORKFLOWS,
+    Problem,
+    import_problem,
+    source_problems,
+    static_problems,
+    workflow_files,
+)
 from fact.sdk.check_workflow_files import workflow_file_problems
 from fact.sdk.check_workflows import config_names_problems, import_workflows, workflow_classes, workflow_problems
 
@@ -47,6 +54,7 @@ __all__ = [
     "check",
     "config_names_problems",
     "config_problems",
+    "import_problem",
     "main",
     "repo_config_problems",
     "schedule_problems",
@@ -65,9 +73,9 @@ def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConf
     try:
         config = load_project_config(fact_dir.parent)
     except ConfigError as exc:
-        return None, [Problem(where, str(exc))]
-    reason = incompatible(config, version)
-    return config, [Problem(where, reason)] if reason else []
+        return None, [Problem(where, str(exc), exc.line)]
+    mismatch = incompatible(config, version)
+    return config, [Problem(where, str(mismatch))] if mismatch else []
 
 
 def repo_config_problems(fact_dir: Path) -> list[Problem]:
@@ -77,7 +85,7 @@ def repo_config_problems(fact_dir: Path) -> list[Problem]:
     try:
         load_repo_config(fact_dir.parent)
     except ConfigError as exc:
-        return [Problem(f"{FACT_DIR}/{REPO_FILE}", str(exc))]
+        return [Problem(f"{FACT_DIR}/{REPO_FILE}", str(exc), exc.line)]
     return []
 
 

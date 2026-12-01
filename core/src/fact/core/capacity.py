@@ -3,7 +3,8 @@ A runner pool's live capacity: the free slots its connected runners advertise (`
 
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
 each pool it serves its slots and how many are free, with `paused_until` while its harness account is inside its
-usage reserve (it advertises no free slot then). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
+usage reserve (it advertises no free slot then), and `hold` while it holds its slots for another reason (Docker
+unavailable on a `docker` pool). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
 a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
 `capacity_hold` says why a pool takes none.
 """
@@ -26,6 +27,7 @@ class RunnerSeen(BaseModel):
     free: int  # how many it can take now (0 while paused), less the starts given it since its heartbeat
     last_seen: datetime
     paused_until: datetime | None = None  # its harness account is inside its usage reserve until then
+    hold: str | None = None  # why it advertises no free slot besides its usage (Docker unavailable on a docker pool)
 
 
 def free_slots(runners: list[RunnerSeen]) -> int:
@@ -43,6 +45,8 @@ def capacity_hold(pool: str, runners: list[RunnerSeen], taken: int = 0) -> str:
     paused = [r.paused_until for r in runners if r.paused_until is not None]
     if len(paused) == len(runners):
         return f"every runner of pool {pool} is paused for its usage limit until {_utc(min(paused))}"
+    if held := [f"runner {r.machine_id}: {r.hold}" for r in runners if r.hold]:
+        return f"the runners of pool {pool} have no free slot ({'; '.join(held)})"
     return f"the runners of pool {pool} have no free slot"
 
 

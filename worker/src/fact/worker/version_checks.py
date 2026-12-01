@@ -1,0 +1,100 @@
+"""
+What a loaded version's config must hold before its workflows run (`loader.load_project`), each failure classified.
+
+Its `fact` range includes this fact version (`project` when the factory moved past it, `factory` when it only allows
+newer ones), the runner pool it names is one of the factory's (`factory`), `.fact/project.yaml` parses (`project`),
+and on a `docker` pool each sandbox its workflows name has its folder and builds (`project`), with Docker available
+(`machine`).
+"""
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
+from fact.core.project_config import (
+    FACT_DIR,
+    PROJECT_FILE,
+    SANDBOX_NAME,
+    ConfigError,
+    ProjectConfig,
+    incompatible,
+    load_project_config,
+    project_pool,
+)
+from fact.core.refusals import RefusalClass
+from fact.core.sandboxes import SANDBOXES_SUBDIR
+from fact.core.settings import Settings
+from fact.sdk.base import FactWorkflow
+from fact.worker.load_errors import DOCKER, IncompatibleProjectError, WorkflowLoadError
+from fact.worker.sandboxes import DockerUnavailableError, SandboxError, build_sandboxes
+
+PROJECT_YAML = f"{FACT_DIR}/{PROJECT_FILE}"
+
+
+def check_range(config: ProjectConfig | None) -> None:
+    """
+    Refuse a version whose `fact` range excludes this fact.
+
+    `project` when the factory moved past it, `factory` when it only allows newer versions (upgrade the factory).
+    """
+    if config is None or (mismatch := incompatible(config)) is None:
+        return
+    if mismatch.direction == "above":
+        raise IncompatibleProjectError(
+            mismatch.reason, refusal_class=RefusalClass.FACTORY, cause="fact_version", subject=config.fact
+        )
+    raise IncompatibleProjectError(mismatch.reason, file=PROJECT_YAML)
+
+
+def pool_of(config: ProjectConfig | None, settings: Settings) -> RunnerPoolSettings:
+    """Return the factory pool the config names (`local` without a config); refuse a pool the settings lack."""
+    if config is None:
+        return settings.pool(DEFAULT_POOL) or RunnerPoolSettings(name=DEFAULT_POOL)
+    try:
+        return project_pool(config, settings)
+    except ConfigError as exc:  # the factory's to provide, or the project's to name another: a factory problem
+        raise IncompatibleProjectError(
+            str(exc), refusal_class=RefusalClass.FACTORY, cause="pool", subject=config.runner_pool, file=PROJECT_YAML
+        ) from exc
+
+
+def project_config_of(checkout: Path) -> ProjectConfig | None:
+    """Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range)."""
+    if not (checkout / FACT_DIR / PROJECT_FILE).is_file():
+        return None
+    try:
+        return load_project_config(checkout)
+    except ConfigError as exc:
+        raise IncompatibleProjectError(str(exc), file=PROJECT_YAML, line=exc.line) from exc
+
+
+def sandbox_names(
+    project: str, checkout: Path, default_sandbox: str | None, workflows: tuple[type[FactWorkflow], ...]
+) -> set[str]:
+    """Return every sandbox the workflows name (or the project's default for those naming none), each folder there."""
+    names: set[str] = set()
+    for cls in workflows:
+        name = cls.sandbox or default_sandbox
+        if name is None:
+            msg = f"project {project}: workflow {cls.__name__} names no sandbox and the project has no default_sandbox"
+            raise IncompatibleProjectError(msg, file=PROJECT_YAML)
+        if not re.match(SANDBOX_NAME, name):
+            msg = f"project {project}: workflow {cls.__name__} names an invalid sandbox {name!r}"
+            raise IncompatibleProjectError(msg)
+        if not (checkout / SANDBOXES_SUBDIR / name).is_dir():
+            msg = f"project {project}: sandbox {name!r} has no folder {SANDBOXES_SUBDIR.as_posix()}/{name}/"
+            raise IncompatibleProjectError(msg, sandbox=name)
+        names.add(name)
+    return names
+
+
+async def sandbox_images(project: str, checkout: Path, names: set[str]) -> Mapping[str, str]:
+    """Build (or find) each named sandbox's image and return its tag; refuse the version if one fails."""
+    try:
+        return await build_sandboxes(project, checkout, names)
+    except SandboxError as exc:  # a folder missing, a Dockerfile that does not build: the project's to fix
+        file = f"{SANDBOXES_SUBDIR.as_posix()}/{exc.sandbox}/Dockerfile"
+        raise IncompatibleProjectError(str(exc), sandbox=exc.sandbox, file=file) from exc
+    except DockerUnavailableError as exc:  # the runner's machine: tried again each round
+        raise WorkflowLoadError(str(exc), cause=DOCKER) from exc
