@@ -1,0 +1,104 @@
+"""
+Resolvers: how a project policy finds the project a request is about (`docs/spec/19-cloud.md`, Auth).
+
+Each reads the path: the project's name, a run id, a task key, a gate (through its run) or an artifact key (its
+`runs/<run>/` prefix), and returns the project or answers 404. When the path also names a project (`{project}`), a
+nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
+private names exist.
+"""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from http import HTTPStatus
+
+from fact.api.mirror import store as mirror_store
+from fact.core.models import Project, Run
+from fastapi import HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+PROJECT_PARAM = "project"
+RUNS_PREFIX = "runs/"
+NOT_FOUND = "Not found"  # one answer for unknown, hidden and mismatched, so none tells them apart
+
+
+def not_found() -> HTTPException:
+    return HTTPException(HTTPStatus.NOT_FOUND, NOT_FOUND)
+
+
+class By(StrEnum):
+    PROJECT = "project"
+    RUN = "run"
+    TASK = "task"
+    GATE = "gate"
+    ARTIFACT = "artifact"
+
+
+@dataclass(frozen=True)
+class Resolver:
+    """Find a request's project `by` the path parameter `param` (a gate's `run_param` holds its run)."""
+
+    by: By
+    param: str
+    run_param: str = "run_id"
+
+    async def __call__(self, request: Request, session: AsyncSession) -> Project:
+        value = str(request.path_params.get(self.param, ""))
+        named = request.path_params.get(PROJECT_PARAM)
+        if self.by is By.PROJECT:
+            project = await _by_name(session, value)
+        elif self.by is By.TASK:
+            project = await _by_task(session, value, named)
+        else:
+            project = await _by_run(session, self._run_id(request, value))
+        if project is None or (named is not None and project.name != named):
+            raise not_found()
+        return project
+
+    def _run_id(self, request: Request, value: str) -> str:
+        if self.by is By.GATE:  # a gate id is unique within its run only: its run is the path's
+            return str(request.path_params.get(self.run_param, "")) if value else ""
+        if self.by is By.ARTIFACT:
+            return value.removeprefix(RUNS_PREFIX).partition("/")[0] if value.startswith(RUNS_PREFIX) else ""
+        return value
+
+
+async def _by_name(session: AsyncSession, name: str) -> Project | None:
+    return await session.scalar(select(Project).where(Project.name == name)) if name else None
+
+
+async def _by_run(session: AsyncSession, run_id: str) -> Project | None:
+    run = await session.get(Run, run_id) if run_id else None
+    return None if run is None else await session.get(Project, run.project_id)
+
+
+async def _by_task(session: AsyncSession, key: str, named: str | None) -> Project | None:
+    """
+    Return the project of the task's full mirror row, else the path's project (its route reads the task's source).
+
+    A task with no full row and no project in the path is not found.
+    """
+    row = await mirror_store.find(session, key) if key else None
+    if row is not None and not row.minimal and row.project is not None:
+        return await _by_name(session, row.project)
+    return await _by_name(session, named) if named is not None and key else None
+
+
+def by_project(param: str = PROJECT_PARAM) -> Resolver:
+    return Resolver(By.PROJECT, param)
+
+
+def by_run(param: str = "run_id") -> Resolver:
+    return Resolver(By.RUN, param)
+
+
+def by_task(param: str = "key") -> Resolver:
+    return Resolver(By.TASK, param)
+
+
+def by_gate(param: str = "gate_id", run_param: str = "run_id") -> Resolver:
+    return Resolver(By.GATE, param, run_param)
+
+
+def by_artifact(param: str = "key") -> Resolver:
+    return Resolver(By.ARTIFACT, param)
