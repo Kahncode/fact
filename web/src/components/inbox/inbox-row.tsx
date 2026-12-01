@@ -1,11 +1,12 @@
 import type { Task } from "@/api/task-queries";
-import { askOf, KIND_DOT, type InboxRow } from "@/components/inbox/model";
+import { KindIcon, KindLine } from "@/components/inbox/kind-icon";
+import { askOf, FOR_INFO, type InboxRow } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
 import { cn } from "@/lib/utils";
 
-// One row of the inbox (direction A, a quiet list): a dot by kind, the task's title (bold while unread) over what its
-// newest item needs, and its priority over its age at the right. No border: hover is a light fill, the opened row a
-// soft sage one.
+// One row of the inbox (direction A, a quiet list): its newest item's kind icon, the task's title (bold while unread)
+// over the kind and what it needs, and its priority over its age at the right. An item for information only is muted, a
+// resolved one dimmed. No border: hover is a light fill, the opened row a soft sage one.
 
 export function InboxRowView({
   row,
@@ -24,6 +25,8 @@ export function InboxRowView({
   const [item] = row.items;
   if (!item) return null;
   const unread = row.items.some((each) => each.read_at === null);
+  const quiet = FOR_INFO.has(item.kind);
+  const resolved = item.resolved_at !== null;
   const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
   const priority = task && (task.effective_priority ?? task.priority);
   const high = priority === "urgent" || priority === "high";
@@ -38,20 +41,21 @@ export function InboxRowView({
           "flex w-full min-w-0 items-start gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-paper-sunken/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
           active && !opened && "bg-paper-sunken/60",
           opened && "bg-sage-soft hover:bg-sage-soft",
+          resolved && "opacity-60",
         )}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-1.5 size-2 shrink-0 rounded-full",
-            KIND_DOT[item.kind] ?? "bg-status-queued",
-          )}
-        />
+        <KindIcon kind={item.kind} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn("truncate text-sm", unread ? "font-semibold text-ink" : "text-ink")}>
+          <span
+            className={cn(
+              "truncate text-sm",
+              quiet ? "text-ink-muted" : "text-ink",
+              unread && !quiet && "font-semibold",
+            )}
+          >
             {title}
           </span>
-          <span className="truncate text-xs text-muted-foreground">{askOf(item)}</span>
+          <KindLine kind={item.kind} ask={askOf(item)} />
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
           {priority && (

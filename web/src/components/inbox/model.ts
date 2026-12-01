@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { apiDate } from "@/lib/format";
 import { heldReason } from "@/lib/holds";
+import type { IconName } from "@/lib/icons";
 import { priorityRank } from "@/lib/tasks-search";
 
 // What the inbox reads from a notification and its run, apart from how it is shown
@@ -10,24 +11,33 @@ export type Notification = Schemas["NotificationOut"];
 export type RunDetail = Schemas["RunDetail"];
 type Task = Schemas["TaskOut"];
 
-/** The background class of a notification's severity dot (Home's inbox widget). */
-export const SEVERITY_DOT: Record<string, string> = {
-  error: "bg-status-failed",
-  warning: "bg-status-waiting",
-  info: "bg-status-running",
+/** Each kind's icon and tint (`KindIcon`): what the item is, at a glance, wherever an item shows. */
+export const KIND_ICONS: Record<string, { icon: IconName; tone: string }> = {
+  gate_waiting: { icon: "gate", tone: "bg-status-waiting/15 text-status-waiting" },
+  prs_ready: { icon: "pr", tone: "bg-pr-open/15 text-pr-open" },
+  run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
+  error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
+  task_held: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
+  usage_wait: { icon: "time", tone: "bg-paper-sunken text-ink-muted" },
+  run_finished: { icon: "passed", tone: "bg-status-passed/10 text-status-passed" },
+  step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
 };
 
-/** The background class of each kind's dot in the list; an unknown kind is grey. */
-export const KIND_DOT: Record<string, string> = {
-  gate_waiting: "bg-status-waiting",
-  prs_ready: "bg-status-running",
-  run_failed: "bg-status-failed",
-  error: "bg-status-failed",
-  task_held: "bg-status-waiting",
-  usage_wait: "bg-status-queued",
-  run_finished: "bg-status-passed",
-  step_notice: "bg-status-running",
-};
+/** An unknown kind's icon. */
+export const OTHER_KIND = { icon: "info", tone: "bg-paper-sunken text-ink-muted" } as const;
+
+/** The kinds that ask nothing of a person: listed muted, after a glance they need nothing. */
+export const FOR_INFO = new Set(["usage_wait", "run_finished", "step_notice"]);
+
+/** The inbox's kind filters, each the kinds it shows; an item of another kind shows under All only. */
+export const KIND_FILTERS = {
+  gate_waiting: { label: "Questions", kinds: ["gate_waiting"] },
+  prs_ready: { label: "Reviews", kinds: ["prs_ready"] },
+  run_failed: { label: "Failures", kinds: ["run_failed", "error"] },
+  task_held: { label: "Held", kinds: ["task_held"] },
+} as const satisfies Record<string, { label: string; kinds: readonly string[] }>;
+
+export type KindFilter = keyof typeof KIND_FILTERS;
 
 /** Each kind in a few words, for the pane's line of what is asked. */
 export const KIND_LABELS: Record<string, string> = {
@@ -101,24 +111,20 @@ function lead(text: string): string {
 const PR_NUMBER = /\/pull\/(\d+)/;
 const ASK_AT_GATE = "Approve or reject it in the inbox.";
 
-/** What the item needs, in one muted line under the row's title. */
+/** What the item needs, in one muted line under the row's title, after its kind (`KIND_LABELS`). */
 export function askOf(item: Notification): string {
   const body = lead(item.body);
   switch (item.kind) {
     case "gate_waiting":
-      return body && body !== ASK_AT_GATE ? `The agent asks: ${body}` : "Waits for a human";
+      return body && body !== ASK_AT_GATE ? body : "waits for a human";
     case "prs_ready": {
       const number = item.link ? PR_NUMBER.exec(item.link)?.[1] : undefined;
-      return number ? `PR #${number} waits for your review` : "Its PRs wait for your review";
+      return number ? `PR #${number} waits for your review` : "its PRs wait for your review";
     }
-    case "run_failed":
-      return `Run failed${body ? `: ${body}` : ""}`;
-    case "task_held": {
-      const reason = heldReason(item.title);
-      return reason ? `Held: ${reason}` : "Needs you";
-    }
+    case "task_held":
+      return heldReason(item.title) ?? "reschedule it, or mark it done";
     case "usage_wait":
-      return "Paused on the Claude usage limit";
+      return "resumes by itself once the limit resets";
     default:
       return body || item.title;
   }

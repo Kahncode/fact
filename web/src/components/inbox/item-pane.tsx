@@ -4,7 +4,6 @@ import type { Decision } from "@/components/needs-you/gate";
 import {
   gateOf,
   gateStage,
-  KIND_DOT,
   KIND_LABELS,
   messageOf,
   type Notification,
@@ -12,12 +11,12 @@ import {
 } from "@/components/inbox/model";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
+import { KindIcon } from "@/components/inbox/kind-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
-import { cn } from "@/lib/utils";
 
 export interface PaneProps {
   item: Notification;
@@ -58,10 +57,7 @@ function Asked(props: PaneProps) {
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-          <span
-            aria-hidden="true"
-            className={cn("size-2 rounded-full", KIND_DOT[item.kind] ?? "bg-status-queued")}
-          />
+          <KindIcon kind={item.kind} className="size-5" />
           {KIND_LABELS[item.kind] ?? item.kind}
         </span>
         {at && <span>· {at.label}</span>}

@@ -212,7 +212,7 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
   expect(screen.getByRole("heading", { name: "Human actions per day" })).toBeInTheDocument();
 
   // each heading opens the page that lists it all
-  expect(screen.getByRole("link", { name: /^Needs you/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /^Inbox/ })).toHaveAttribute(
     "href",
     "/projects/acme/inbox",
   );
