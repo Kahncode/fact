@@ -153,6 +153,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
         "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
     ],
+    ("/api/v1/projects/{project}/drafts", "POST"): [
+        "test_planning.test_new_task_creates_a_draft_and_starts_its_planning_run_past_the_pools_cap",
+        "test_planning.test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reopens_it",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
+        "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
+        "test_planning.test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reopens_it",
+    ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",

@@ -88,6 +88,13 @@ class TaskSyncSettings(_Section):
     relations_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the relations phase past this age
 
 
+class InteractiveSettings(_Section):
+    """Interactive sessions, such as a planning run's (`docs/spec/08-planning.md`, The planner)."""
+
+    # the sync's sweep stops a planning run no person sent a message to for this long (YAML: seconds or ISO 8601)
+    expire_after: timedelta = Field(default=timedelta(days=14), gt=timedelta(0))
+
+
 class ClaudeReserve(_Section):  # share of each Claude usage window a runner leaves to the person (0..1)
     five_hour: float = Field(default=0.10, ge=0, le=1)
     weekly: float = Field(default=0.05, ge=0, le=1)  # `seven_day`, `seven_day_opus` and `seven_day_sonnet`
@@ -263,6 +270,7 @@ class Settings(BaseSettings):
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
+    interactive: InteractiveSettings = Field(default_factory=InteractiveSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
     factory: FactorySettings = Field(default_factory=FactorySettings)

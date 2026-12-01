@@ -26,6 +26,8 @@ INTERNAL_PREFIX = "fact:"
 _GITHUB_KEY_RE = re.compile(r"^gh:([A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([1-9]\d*)$")
 _INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+DRAFT_PREFIX = "draft-"  # a draft's name: `draft-<n>`
+_DRAFT_RE = re.compile(r"^fact:[^/]+/draft-([1-9]\d*)$")
 
 SourceKind = Literal["gh", "fact"]
 
@@ -79,6 +81,21 @@ def parse_key(key: str) -> TaskKey:
 def internal_key(project: str, name: str) -> str:
     """Return the key of the project's internal task `name`, such as a scheduled task's (`fact:<project>/<name>`)."""
     return f"{INTERNAL_PREFIX}{project}/{name}"
+
+
+def draft_number(key: str) -> int | None:
+    """
+    Return the `n` of draft `fact:<project>/draft-<n>`, or None when `key` names no draft.
+
+    A draft is the internal task New task creates for its planning run (`08-planning.md`, The planner).
+    """
+    m = _DRAFT_RE.fullmatch(key)
+    return int(m.group(1)) if m else None
+
+
+def is_draft(key: str) -> bool:
+    """Whether `key` names a draft (`draft_number`): it runs only its planning, and never queues."""
+    return draft_number(key) is not None
 
 
 def is_issue(key: str) -> bool:

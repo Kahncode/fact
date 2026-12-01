@@ -16,6 +16,7 @@ way out (task write-backs, the cost comment) is not retried.
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from fact.api.drafts import draft_run_ended
 from fact.api.notification_resolve import run_changed
 from fact.api.routers.run_outputs import save_output
 from fact.api.run_schemas import OutputIn
@@ -143,6 +144,7 @@ async def _record_finished(session: AsyncSession, run: Run, result: RunResult, e
     clear(run)  # its slot goes to the pool's next start
     await close_running_steps(session, run)
     await run_changed(session, run, was)
+    await draft_run_ended(session, run, was)
     await session.commit()
     return True
 

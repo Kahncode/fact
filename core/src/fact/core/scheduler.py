@@ -139,7 +139,7 @@ def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tupl
         if record.outcome != RunOutcome.FAILED:
             break
         failed += 1
-        if record.trigger == RunTrigger.MANUAL:
+        if record.trigger != RunTrigger.SCHEDULER:  # a person started it
             break
     return True, failed, Hold.FAILURE_CAP if failed >= max_failed else None
 

@@ -37,6 +37,7 @@ class ChangeSetState(StrEnum):
 class RunTrigger(StrEnum):
     MANUAL = "manual"  # Run now (`POST /runs`) from a person: resets the scheduler's failure count
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
+    PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
 
 
 class StartedBy(StrEnum):
