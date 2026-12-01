@@ -257,7 +257,7 @@ test("a run waiting for review asks for the review on its page and in its step's
     notification_id: 9,
     run_id: "r1",
     kind: "prs_ready",
-    title: "gh:o/r#12: 1 PR(s) ready for review",
+    title: "gh:o/r#12: 1 PR ready for review",
     body: pr.url,
     task_key: "gh:o/r#12",
     link: pr.url,
