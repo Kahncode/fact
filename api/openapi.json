@@ -5798,6 +5798,73 @@
         "title": "TaskDetail",
         "type": "object"
       },
+      "TaskLabelsIn": {
+        "description": "The fields to set; one left out (or null) keeps its labels.",
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trivial",
+                  "standard",
+                  "complex"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "urgent",
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "feature",
+                  "chore",
+                  "bug"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "title": "TaskLabelsIn",
+        "type": "object"
+      },
       "TaskNeeds": {
         "description": "What a task or run needs from a person: its newest open inbox item asking for something.\n\nEvery kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's\npage, the step's panel and in the inbox.",
         "properties": {
@@ -8807,6 +8874,65 @@
           }
         },
         "summary": "Get Task"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/labels": {
+      "patch": {
+        "description": "Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it.",
+        "operationId": "set_task_labels_api_v1_projects__project__tasks__key__labels_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLabelsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Task Labels"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
