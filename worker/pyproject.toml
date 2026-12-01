@@ -8,7 +8,7 @@ dependencies = [
     "fact-sdk",
     "filelock>=4.3",
     "httpx",
-    "temporalio>=1.36.1",
+    "temporalio>=1.37.0",
 ]
 
 [build-system]
