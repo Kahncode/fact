@@ -16,6 +16,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 - **Architecture:** `docs/ARCHITECTURE.md`, index of components and what exists in code today.
 - **Deploy:** `docs/deploy.md`, setting up the hosted factory step by step: the Railway services (images in `docker/`, the project as Railway Infrastructure as Code in `.railway/railway.py`, applied with `scripts/railway_config.py`, settings in `fact.production.yaml`, `FACT_ENV=production`) and every variable each needs, Supabase (database, sign-in with sign-ups off, accounts created on the dashboard), email through Resend, Cloudflare DNS and Access, the GitHub App, the first pool token and the PC's runner.
 - **Decisions:** `docs/decisions.md`, implementation decisions, continued in `docs/decisions-2.md` and `docs/decisions-3.md` (new entries go in `docs/decisions-3.md`; design decisions are in `docs/spec/16-decisions.md`).
+- **Brand and copy:** `docs/brand/voice.md` before writing or reviewing text humans read in the product or on the site: the landing page, public docs, blog, UI copy, notifications, fact[bot]'s fixed comments. The brandbook behind it is `docs/brand/` (start at `docs/brand/README.md`).
 - **Work:** GitHub issues on `Kahncode/fact` (`fact:ready` issues are tasks the scheduler may start; labels in `docs/spec/12-integrations.md`). `tasks/backlog.md` holds ideas and problems not yet planned.
 
 ---
@@ -42,6 +43,7 @@ fact/
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── factory/.fact/         the factory project's config and workflows (`factory`, reserved), loaded from the factory's pin
 ├── docs/spec/             design, one file per section (start at README.md)
+├── docs/brand/            brand: voice guidelines (voice.md), brandbook and discovery interview (README.md)
 ├── tasks/                 backlog.md
 ├── .github/workflows/     CI (ci.yaml, which deploys a version bump of `main` to Railway) and railway-plan.yaml
 ├── .agents/skills/        shared agent skills (canonical)
