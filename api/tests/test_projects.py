@@ -171,9 +171,9 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
                 headers = auth_headers(settings)
                 async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
                     names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
-        assert [(r.name, r.home_repo, r.path) for r in rows] == [
-            (PROJECT, HOME, checkout.as_posix()),
-            (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix()),  # registered by the API itself
+        assert [(r.name, r.home_repo, r.path, r.internal) for r in rows] == [
+            (PROJECT, HOME, checkout.as_posix(), False),
+            (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix(), True),  # the API's own, internal
         ]
         assert names == [PROJECT, FACTORY_PROJECT]
         assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
