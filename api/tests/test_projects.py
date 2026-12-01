@@ -8,11 +8,13 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.api.app import create_app
+from fact.api.projects import sync_projects
+from fact.core.enums import RunStatus
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
-from fact.core.models import Project
-from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.models import Project, Run
+from fact.core.settings import CONFIG_VAR, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from run_start_env import Connection, FailingClient
@@ -166,4 +168,36 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
         assert [(r.name, r.home_repo, r.path) for r in rows] == [(PROJECT, HOME, checkout.as_posix())]
         assert names == [PROJECT]
         assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
+    reset_settings()
+
+
+@pytest.mark.usefixtures("github")
+async def test_a_deleted_project_can_be_created_again_with_no_history(app: FastAPI, client: AsyncClient) -> None:
+    body = {"name": PROJECT, "home": HOME}
+    created = (await client.post("/api/v1/projects", json=body)).json()
+    async with app.state.sessions() as session:
+        ended = {"task_key": "task:M1-02", "workflow_type": "std", "status": RunStatus.FINISHED}
+        session.add(Run(workflow_id="wf-1", project_id=created["id"], **ended))
+        await session.commit()
+
+    deleted = await client.request("DELETE", f"/api/v1/projects/{PROJECT}", json={"name": PROJECT})
+    again = await client.post("/api/v1/projects", json=body)
+
+    assert deleted.status_code == HTTPStatus.NO_CONTENT
+    assert again.status_code == HTTPStatus.CREATED, again.text
+    assert [r["full_name"] for r in again.json()["repositories"]] == [HOME]
+    async with app.state.sessions() as session:
+        assert (await session.scalars(select(Run))).all() == []
+
+
+async def test_fact_yaml_projects_are_not_imported_outside_a_dev_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, app: FastAPI
+) -> None:
+    listed = f"projects:\n  - name: {PROJECT}\n    home: {HOME}\n"
+    production = _settings(tmp_path, monkeypatch, listed).model_copy(update={"env": AppEnv.PRODUCTION})
+
+    await sync_projects(production, app.state.sessions)
+
+    async with app.state.sessions() as session:
+        assert (await session.scalars(select(Project))).all() == []
     reset_settings()

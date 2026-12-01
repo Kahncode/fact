@@ -19,6 +19,7 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
     home_repo: "example/acme",
     repositories: [],
     paused: false,
+    open_runs: 0,
     ...fields,
   };
 }

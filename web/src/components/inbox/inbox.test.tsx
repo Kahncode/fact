@@ -63,6 +63,7 @@ function serve(items: Item[]) {
           paused: false,
           repositories: [],
           held: [],
+          open_runs: 0,
         },
       ]),
     ),

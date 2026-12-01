@@ -14,14 +14,13 @@ from datetime import UTC, datetime, timedelta
 
 import typer
 from fact.cli.removal import Report, delete
-from fact.core.artifacts import InvalidArtifactKeyError, LocalArtifactStore, run_prefix
+from fact.core.artifacts import STEP_LOGS, InvalidArtifactKeyError, LocalArtifactStore, run_prefix
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.enums import RunStatus
 from fact.core.models import Run
 from fact.core.settings import Settings
 from sqlalchemy import func, select
 
-STEP_LOGS = "step-logs"
 _DURATION = re.compile(r"^(\d+)([smhdw])$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
 
