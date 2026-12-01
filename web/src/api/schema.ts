@@ -455,6 +455,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Task
+         * @description Create a draft (New task) whose body is the person's first message, and start its planning run at once.
+         */
+        post: operations["new_task_api_v1_projects__project__drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/github/check": {
         parameters: {
             query?: never;
@@ -639,6 +659,28 @@ export interface paths {
          * @description Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it.
          */
         patch: operations["set_task_labels_api_v1_projects__project__tasks__key__labels_patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Task
+         * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
+         *
+         *     On a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.
+         */
+        post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/projects/{project}/tasks/{key}/ready": {
@@ -2082,6 +2124,17 @@ export interface components {
              */
             other: number;
         };
+        /** DraftIn */
+        DraftIn: {
+            /** Message */
+            message: string;
+        };
+        /** DraftStarted */
+        DraftStarted: {
+            /** Key */
+            key: string;
+            run: components["schemas"]["RunStarted"];
+        };
         /**
          * Figures
          * @description A workflow's headline numbers over a set of runs.
@@ -3503,7 +3556,7 @@ export interface components {
          * RunTrigger
          * @enum {string}
          */
-        RunTrigger: "manual" | "scheduler";
+        RunTrigger: "manual" | "scheduler" | "plan";
         /** RunUpdate */
         RunUpdate: {
             /** Config Version */
@@ -5507,6 +5560,41 @@ export interface operations {
             };
         };
     };
+    new_task_api_v1_projects__project__drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_github_access_api_v1_projects__project__github_check_post: {
         parameters: {
             query?: never;
@@ -5711,6 +5799,8 @@ export interface operations {
                 label?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
+                /** @description True: only the drafts (New task's); false: none of them */
+                draft?: boolean | null;
                 /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
                 closed_since?: string | null;
                 /** @description At most this many tasks, from `offset` */
@@ -5801,6 +5891,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_task_api_v1_projects__project__tasks__key__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description Validation Error */

@@ -1,11 +1,15 @@
 """
 `POST /api/v1/runs`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
 
+`start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
+Plan, New task and Continue (`fact.api.routers.planning`). A draft runs nothing else, so `POST /runs` refuses one.
+
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
 while it is due.
 """
 
+from dataclasses import replace
 from typing import Annotated
 
 from fact.api.auth import USER
@@ -46,7 +50,7 @@ from fact.core.models import MirroredTask, Project, Run, new_id
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_internal
+from fact.core.tasks import is_draft, is_internal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -163,7 +167,22 @@ async def _release(settings: Settings, session: AsyncSession, found: FoundTask) 
     log.info("task_released", task_key=key)
 
 
-async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool) -> Run:
+def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
+    if plan:
+        return RunTrigger.PLAN
+    return RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL
+
+
+def _planning(found: FoundTask) -> FoundTask:
+    """Return the task to run with the project's planning workflow; 422 when the project names none."""
+    workflow = found.config.workflows.plan if found.config.workflows is not None else None
+    if workflow is None:
+        detail = f"Project {found.ref.name} names no planning workflow: set `workflows.plan` in its .fact/project.yaml"
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+    return replace(found, workflow=workflow)
+
+
+async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool, plan: bool) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
 
@@ -185,7 +204,7 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, sch
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
             complexity=task.complexity,
-            trigger=RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL,
+            trigger=_trigger(scheduled=scheduled, plan=plan),
             started_by=StartedBy.SCHEDULER if scheduled else StartedBy.PERSON,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
@@ -223,11 +242,20 @@ async def start_run(body: RunStart, request: Request, session: Session) -> RunSt
     return await start_task(request.app.state, body, session)
 
 
-async def start_task(state: State, body: RunStart, session: AsyncSession) -> RunStarted:
-    """`POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`."""
+async def start_task(state: State, body: RunStart, session: AsyncSession, *, plan: bool = False) -> RunStarted:
+    """
+    `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
+
+    With `plan`, the project's planning workflow runs on the task, a draft's only workflow.
+    """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
     found = await _find(settings, session, body)
+    if plan:
+        found = _planning(found)
+    elif is_draft(found.check.task.key):
+        detail = f"{found.check.task.key} is a draft: it only runs its planning (Plan or Continue on its page)"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
     if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
@@ -238,7 +266,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, session, found)
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
+        run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan)
         wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)

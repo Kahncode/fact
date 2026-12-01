@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fact.api.task_schemas import TaskOut
-from fact.core.tasks import TaskState
+from fact.core.tasks import TaskState, is_draft
 from pydantic import BaseModel, Field
 
 _SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
@@ -27,6 +27,7 @@ class TaskFilter(BaseModel):
     priority: str | None = None  # its own priority: `urgent`, `high`, `medium`, `low`
     label: str | None = Field(None, description="One of its labels, case-insensitive")
     text: str | None = Field(None, description="Case-insensitive, in the key or the title")
+    draft: bool | None = Field(None, description="True: only the drafts (New task's); false: none of them")
     closed_since: datetime | None = Field(
         None, description="Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all"
     )
@@ -49,6 +50,8 @@ class TaskFilter(BaseModel):
             return False
         fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
         if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
+            return False
+        if self.draft is not None and is_draft(task.key) != self.draft:
             return False
         if self.label is not None and self.label.lower() not in (label.lower() for label in task.labels):
             return False

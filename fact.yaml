@@ -31,6 +31,10 @@ task_sync:
   dev_max_seconds: 60
   rate_floor: 500
   relations_max_age_seconds: 600
+# Interactive sessions: a planning run no person sent a message to for expire_after (seconds, or ISO 8601 such as
+# P14D) is stopped by the task sync's sweep, and its draft dropped.
+interactive:
+  expire_after: P14D
 # Runner pools: where runs execute, and how many runs of the projects naming the pool (`runner_pool: <name>` in
 # .fact/project.yaml) go at once (queued, running or waiting for CI or review): the only concurrency cap, shared by
 # those projects. A pool's runners poll the queue `runner-<name>`. A project naming no pool runs on `local`.
