@@ -171,9 +171,11 @@ async def test_a_worker_refuses_another_pins_generation(
 
 async def test_a_refused_version_sends_one_error_notification_per_version() -> None:
     sent: list[dict] = []
+    paths: list[str] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
+        paths.append(request.url.path)
         return httpx.Response(201, json={"id": len(sent)})
 
     sha = "a" * 40
@@ -181,8 +183,9 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
     restart = Refused("acme", "sandbox 'base' failed to build: #5 DONE 0.7s", sha, "base")  # build output differs
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await notify_refused(http, "http://api.test", [first])
-        await notify_refused(http, "http://api.test", [restart])
+        await notify_refused(http, "http://api.test", [restart], runner=True)  # a runner's own route
 
+    assert paths == ["/api/v1/notifications", "/api/v1/runner/notifications"]
     assert sent[0]["kind"] == "error"
     assert sent[0]["body"] == first.error
     assert sent[0]["dedupe_key"] == sent[1]["dedupe_key"]  # the API keeps one per key: a restart repeats nothing

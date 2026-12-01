@@ -714,6 +714,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/active-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Active Runs
+         * @description Count the runs queued, running or waiting of the runner's pool's projects (every project's for the factory).
+         */
+        get: operations["runner_active_runs_api_v1_runner_active_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/github-identity": {
         parameters: {
             query?: never;
@@ -747,6 +767,46 @@ export interface paths {
          * @description Record the runner's free slots on each pool it serves; fill each pool whose capacity came back.
          */
         put: operations["runner_heartbeat_api_v1_runner_heartbeat_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runner Notification
+         * @description Record the `error` notification of a project version the runner refused; once per `dedupe_key`.
+         */
+        post: operations["runner_notification_api_v1_runner_notifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Projects
+         * @description List the projects the runner loads, by name: its pool's with a pool token, else every one.
+         */
+        get: operations["runner_projects_api_v1_runner_projects_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3224,6 +3284,29 @@ export interface components {
             /** Tokens */
             tokens: components["schemas"]["PoolTokenOut"][];
         };
+        /** RunnerProject */
+        RunnerProject: {
+            /** Home Repo */
+            home_repo: string;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string | null;
+        };
+        /** RunnerRefusal */
+        RunnerRefusal: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Dedupe Key */
+            dedupe_key: string;
+            /** Project */
+            project: string;
+            /** Title */
+            title: string;
+        };
         /**
          * RunnerSeen
          * @description A connected runner of a pool, as its last heartbeat advertised it.
@@ -5575,6 +5658,26 @@ export interface operations {
             };
         };
     };
+    runner_active_runs_api_v1_runner_active_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveRuns"];
+                };
+            };
+        };
+    };
     github_identity_api_v1_runner_github_identity_get: {
         parameters: {
             query?: never;
@@ -5624,6 +5727,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_notification_api_v1_runner_notifications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerRefusal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_projects_api_v1_runner_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerProject"][];
                 };
             };
         };

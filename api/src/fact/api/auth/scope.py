@@ -3,15 +3,18 @@ A pool token reaches only its own pool's runs (`docs/spec/19-cloud.md`, Auth).
 
 A `runner` route about a run calls `require_run_pool` once it has the run: a caller with a pool token
 (`Caller.pool`) whose pool is not the one the run's project names in `runner_pool` (`fact.api.pools`) gets 403.
-Every other caller that passed the route's class (the factory's own `service` credential) reaches any run.
+A route about a project calls `require_project_pool`, and the runner's project list keeps only `pool_projects`.
+Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
 """
 
+import asyncio
 from http import HTTPStatus
 
 from fact.api.auth.authenticator import Caller
 from fact.api.pools import read_member
 from fact.api.projects import ref_of
 from fact.core.models import Project, Run
+from fact.core.settings import ProjectRef
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +30,29 @@ def caller_pool(request: Request) -> str | None:
 
 def _refused(pool: str) -> HTTPException:
     return HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} reaches only that pool's runs")
+
+
+async def require_project_pool(request: Request, ref: ProjectRef | None) -> None:
+    """Refuse (403) a pool token on a project of another pool, or on no project."""
+    pool = caller_pool(request)
+    if pool is None:
+        return
+    if ref is None or (await read_member(request.app.state.settings, ref)).pool != pool:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} reaches only that pool's projects")
+
+
+async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[ProjectRef]:
+    """
+    Return the projects a pool token's runner serves: those naming its pool. Any other caller gets every project.
+
+    A project whose `.fact/project.yaml` the API never could read is on no pool, and none of its tasks starts.
+    """
+    pool = caller_pool(request)
+    if pool is None:
+        return refs
+    settings = request.app.state.settings
+    found = await asyncio.gather(*(read_member(settings, ref) for ref in refs))
+    return [ref for ref, member in zip(refs, found, strict=True) if member.pool == pool]
 
 
 async def require_run_pool(request: Request, session: AsyncSession, run: Run) -> None:
