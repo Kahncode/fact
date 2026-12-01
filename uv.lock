@@ -498,7 +498,7 @@ dev = [
     { name = "fact-sdk", editable = "sdk" },
     { name = "fact-worker", editable = "worker" },
     { name = "import-linter", specifier = ">=2.17" },
-    { name = "moto", extras = ["server"], specifier = ">=5.1" },
+    { name = "moto", extras = ["server"], specifier = ">=5.2.6" },
     { name = "pre-commit", specifier = ">=4.7.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
