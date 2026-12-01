@@ -160,4 +160,4 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done
         # on this (the event-loop) thread: the keep-awake hold lasts only while its calling thread lives
         keeper = KeepAwake(enabled=settings.worker.keep_awake)
-        await watch_active_runs(keeper, api_active_runs(settings.api_url, http))  # until cancelled
+        await watch_active_runs(keeper, api_active_runs(settings.api_url, http))  # until canceled

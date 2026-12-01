@@ -50,7 +50,7 @@ async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[Re
     """
     Clear FAILURE_CAP on the issues a person released: held at the cap, and no longer carrying `fact:needs-human`.
 
-    A labelled issue shows NEEDS_HUMAN instead, so FAILURE_CAP on an issue means the label is not there.
+    A labeled issue shows NEEDS_HUMAN instead, so FAILURE_CAP on an issue means the label is not there.
     """
     capped = [t for t in tasks if t.task_hold == Hold.FAILURE_CAP]
     done = await held_runs(session, (t.last_run_id for t in capped))

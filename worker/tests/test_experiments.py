@@ -21,7 +21,7 @@ from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 QUEUE = "experiments-test"
 FAKE = [sys.executable, str(Path(__file__).parent / "fixtures" / "fake_claude.py")]
-LABELLED = {"claude_entrypoint": Assignment(variant="labelled", payload={"entrypoint": "fact"})}
+LABELED = {"claude_entrypoint": Assignment(variant="labeled", payload={"entrypoint": "fact"})}
 
 
 @activity.defn(name="read_experiments")
@@ -40,7 +40,7 @@ class ReadsExperiments(FactWorkflow):
         return [self.experiments, seen]
 
 
-@pytest.mark.parametrize("experiments", [LABELLED, {}])
+@pytest.mark.parametrize("experiments", [LABELED, {}])
 async def test_workflow_and_activities_read_the_runs_experiments(experiments: RunExperiments) -> None:
     env = await time_skipping_env()
     task = Task(key="gh:acme/widget#1", id="X-1", title="t")
@@ -59,7 +59,7 @@ async def test_workflow_and_activities_read_the_runs_experiments(experiments: Ru
     assert result == [experiments, experiments]
 
 
-@pytest.mark.parametrize(("experiments", "entrypoint"), [(LABELLED, "fact"), ({}, None)])
+@pytest.mark.parametrize(("experiments", "entrypoint"), [(LABELED, "fact"), ({}, None)])
 async def test_claude_entrypoint_is_set_by_the_experiment_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, experiments: RunExperiments, entrypoint: str | None
 ) -> None:

@@ -76,6 +76,6 @@ class Wakes(Component):
                 return call.result()
             call.cancel()
             try:
-                return await call  # it ended as it was cancelled: its answer stands
+                return await call  # it ended as it was canceled: its answer stands
             except asyncio.CancelledError, ActivityError:
-                continue  # cancelled (or failed meanwhile): poll again now
+                continue  # canceled (or failed meanwhile): poll again now

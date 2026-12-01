@@ -203,7 +203,7 @@ async def test_the_sweep_stops_a_planning_run_no_person_spoke_to_for_expire_afte
         stopped = await expire_planning_runs(session, app.state.temporal, EXPIRE, now)
 
     assert stopped == temporal.cancelled == [silent["run"]["workflow_id"]]
-    await finish(client, silent["run"]["run_id"], "stopped")  # the cancelled workflow records its end
+    await finish(client, silent["run"]["run_id"], "stopped")  # the canceled workflow records its end
     async with app.state.sessions() as session:
         row = await store.find(session, silent["key"])
         assert row is not None

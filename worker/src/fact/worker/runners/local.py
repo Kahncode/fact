@@ -93,7 +93,7 @@ class LocalRunner:
     `factory_root` is the checkout of the factory that is running; `prepare` refuses a workspace inside it or inside
     `pinned_dir`, so an agent never edits the code it runs on.
 
-    It keeps no coordination state in memory: a file lock on disk serialises a run's `prepare` and `teardown` across
+    It keeps no coordination state in memory: a file lock on disk serializes a run's `prepare` and `teardown` across
     worker processes.
     """
 

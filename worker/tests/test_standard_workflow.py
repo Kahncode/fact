@@ -76,9 +76,9 @@ async def test_green_path() -> None:
     ]
     agents = [i for i, n in enumerate(order) if n == AGENT_STEP]
     assert agents[2] < order.index(PUSH_BRANCH) < order.index(WAIT_FOR_CI) < agents[3]  # learn, then classify
-    (labelled,) = fakes.of(LABEL_CHANGE_SET)
-    assert (labelled.stage_id, labelled.prs) == ("label_prs", [PR])
-    assert labelled.change_set.classification.route == "auto_merge"
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert (labeled.stage_id, labeled.prs) == ("label_prs", [PR])
+    assert labeled.change_set.classification.route == "auto_merge"
     assert [(s.stage_id, s.attempt, s.check) for s in fakes.of(SHELL_STEP)] == [
         ("setup", 1, "setup"),
         ("checks", 1, "lint"),

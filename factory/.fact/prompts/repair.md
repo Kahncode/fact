@@ -10,7 +10,7 @@ $context
 
 Fix every problem the check names, and nothing else:
 
-- **A workflow written for an older SDK**: port it to the current SDK below. Find what the removed or changed name became (a renamed parameter, a moved option, a new step type) and use it, keeping what the workflow does. Never delete a workflow, a stage or a prompt to make the check pass; when something has no equivalent, keep the closest behaviour and say so in your summary.
+- **A workflow written for an older SDK**: port it to the current SDK below. Find what the removed or changed name became (a renamed parameter, a moved option, a new step type) and use it, keeping what the workflow does. Never delete a workflow, a stage or a prompt to make the check pass; when something has no equivalent, keep the closest behavior and say so in your summary.
 - **A `fact` range that excludes this version** (`fact` in `.fact/project.yaml`): move it so it includes the version the check names, such as `~0.9`, and port the workflows to that version's SDK.
 - **Something missing** (a prompt, a workflow's settings file, a required key, a script a `Script` step runs): add it, following the rest of the `.fact/`. A missing prompt is a markdown file `.fact/prompts/<name>.md` in the style of the others, using only the placeholders they use.
 - **Invalid config** (`project.yaml`, a workflow's `<name>.yaml`, a `schedules/<name>.yaml`): fix it to match its schema below, keeping each value's intent.
@@ -50,7 +50,7 @@ No one can answer questions or approve anything during this session: a tool call
 End with the structured answer:
 
 - `status`: `done` when your repair is committed; `blocked` when you could not repair it.
-- `summary`: what was wrong and what you changed, file by file, including any behaviour you could not keep.
+- `summary`: what was wrong and what you changed, file by file, including any behavior you could not keep.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `question`: when blocked because you need information or a decision only a person can give: the question to ask them, self-contained. fact asks it and resumes you with the answer. Leave it out for any other blocker.
 - `retryable`: when blocked, `true` only if the cause was temporary and outside your control and a later attempt with nothing changed by a person would likely succeed.

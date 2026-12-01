@@ -6,7 +6,7 @@ or `waiting` in the database, holding its pool's slot. Once per sync pass, befor
 more than `GRACE` ago is described in Temporal; a closed workflow is recorded:
 
 - completed: `finished` with the outcome and outputs of its `RunResult`, `ended_at` its close time;
-- failed, terminated, timed out or cancelled: `stopped`, its task held, as a forced stop records a workflow gone from
+- failed, terminated, timed out or canceled: `stopped`, its task held, as a forced stop records a workflow gone from
   Temporal (`fact.api.stopped_run`).
 
 Each recorded end fires `run_ended`, which holds a failure-capped issue and fills the slot. What the run missed on its

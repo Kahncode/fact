@@ -58,7 +58,7 @@ def factory_worker(client: Client, api_url: str, http: httpx.AsyncClient) -> Wor
 
 
 async def serve_while_current(worker: Worker, still_current: Callable[[], bool], poll_seconds: float) -> None:
-    """Run `worker` until `still_current()` turns false (asked every `poll_seconds`) or the task is cancelled."""
+    """Run `worker` until `still_current()` turns false (asked every `poll_seconds`) or the task is canceled."""
     async with worker:
         while True:  # a config round's cadence: the worker serves from its start, being current then
             await asyncio.sleep(poll_seconds)

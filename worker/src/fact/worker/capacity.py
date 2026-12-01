@@ -115,7 +115,7 @@ class Advertiser:
         await self.beat()
 
     async def run(self) -> None:
-        """Each `HEARTBEAT_S`: a round of usage, then advertise, until cancelled."""
+        """Each `HEARTBEAT_S`: a round of usage, then advertise, until canceled."""
         while True:
             try:
                 await self.sync_usage()

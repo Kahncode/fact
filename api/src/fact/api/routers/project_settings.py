@@ -8,7 +8,7 @@ Each workflow also carries its `ChangeSet` steps' merge and classify settings, r
 it is listed too, with its code's path and no stages.
 `POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says
 what the App reached (never the token); `POST /projects/{project}/labels/sync` creates fact's labels on its task
-repository and fixes the colour and description of existing ones, never deleting a label.
+repository and fixes the color and description of existing ones, never deleting a label.
 """
 
 from datetime import datetime

@@ -26,7 +26,7 @@ T0 = datetime(2026, 11, 1, tzinfo=UTC)
 
 @workflow.defn(name="waits", sandboxed=False)
 class Waits:
-    """Waits until cancelled, then returns the reason it was given, as `FactWorkflow.stop` reads it."""
+    """Waits until canceled, then returns the reason it was given, as `FactWorkflow.stop` reads it."""
 
     @workflow.run
     async def run(self) -> str:

@@ -1,4 +1,4 @@
-"""scripts/railway_deploy.py deploys pushes in order, and never loses a version bump whose deploy was cancelled."""
+"""scripts/railway_deploy.py deploys pushes in order, and never loses a version bump whose deploy was canceled."""
 
 import importlib.util
 import sys
@@ -53,7 +53,7 @@ def run_jobs(deploy: str | None, ci: str = "success") -> list[dict]:
 @pytest.mark.parametrize(
     ("jobs", "lost"),
     [
-        (run_jobs("cancelled"), True),  # pending, cancelled by a job queued after it: the regression
+        (run_jobs("cancelled"), True),  # pending, canceled by a job queued after it: the regression
         (run_jobs("cancelled", ci="failure"), False),  # a red CI deploys nothing
         (run_jobs("skipped"), False),  # the push kept the version
         (run_jobs(None), False),  # still pending: it deploys itself
@@ -68,6 +68,6 @@ def test_finds_cancelled_deploys_of_green_version_bumps(jobs: list[dict], lost: 
 
 def test_deploys_the_newest_bump_on_main() -> None:
     history = ["n" * 40, COMMIT, DEPLOYED]  # newest first
-    # an older push's deploy runs after a newer one's was cancelled: the newer one goes out
+    # an older push's deploy runs after a newer one's was canceled: the newer one goes out
     assert railway_deploy.newest([COMMIT, "n" * 40], history) == "n" * 40
     assert railway_deploy.newest(["x" * 40], history) is None  # not on `main`

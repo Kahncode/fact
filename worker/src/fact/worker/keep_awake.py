@@ -53,7 +53,7 @@ class KeepAwake:
 async def watch_active_runs(
     keeper: KeepAwake, count_active: Callable[[], Awaitable[int]], interval: float = POLL_SECONDS
 ) -> None:
-    """Hold while `count_active()` is above zero, until cancelled; then release. An unreachable API keeps the state."""
+    """Hold while `count_active()` is above zero, until canceled; then release. An unreachable API keeps the state."""
     if not keeper.enabled:  # nothing to hold: no polling either
         await asyncio.Event().wait()
     try:

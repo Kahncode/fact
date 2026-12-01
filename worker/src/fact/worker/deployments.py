@@ -2,7 +2,7 @@
 Worker Deployment Versioning for project workflow workers: one deployment per project, pinned runs.
 
 Each project's workflow worker polls `wf-<project>` as version `<factory SHA>+<home SHA>` of deployment
-`wf-<project>`, with `PINNED` as the default behaviour, so a run finishes on the version it started on. On start the
+`wf-<project>`, with `PINNED` as the default behavior, so a run finishes on the version it started on. On start the
 worker makes its version the deployment's current one, so new runs go to it. A version replaced as current is
 `DRAINING` while runs are pinned to it, then `DRAINED` (`version_drained`): its worker may stop then. A project the
 registry no longer lists has its whole deployment deleted (`delete_deployment`).

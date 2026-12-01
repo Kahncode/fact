@@ -36,7 +36,7 @@ def answer(decision: str, reply: str = "", instructions: str = "") -> StepResult
 
 @dataclass
 class FakeQuestionSteps:
-    """`wait_for_answer` returns each of `issue_answers` in turn; once empty, it waits until cancelled, heartbeating."""
+    """`wait_for_answer` returns each of `issue_answers` in turn; once empty, it waits until canceled, heartbeating."""
 
     issue_answers: list[list[Comment]] = field(default_factory=list)
     answers: list[StepResult] = field(default_factory=list)  # each `answer` session, in order

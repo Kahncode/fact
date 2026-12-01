@@ -1,6 +1,6 @@
 # Issue tracker: GitHub Issues on `Kahncode/fact`
 
-fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`). The factory's scheduler starts open issues labelled `fact:ready`, so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repo from `git remote -v`.
+fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`). The factory's scheduler starts open issues labeled `fact:ready`, so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repo from `git remote -v`.
 
 ## Writing an issue (a ticket)
 
@@ -41,7 +41,7 @@ fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.y
 Where a skill's instructions differ from this file, this file wins.
 
 - **`/grill-with-docs`**: write decisions into `docs/spec/` as they are made (`docs/agents/domain.md`), never into `GLOSSARY.md`, `docs/adr/` or `docs/decisions*.md`. Push the spec changes to `main` (`docs/agents/domain.md`, Planning goes straight to `main`) before creating any issue, so `## Read first` points at sections that exist and no run starts without them.
-- **`/to-spec`**: publish one parent issue labelled `fact:planned`, never `fact:ready` (ignore the skill's `ready-for-agent`), and `type:epic`; if the parent has work of its own after its sub-issues, also give it its work type, a `complexity:*` and `## Acceptance criteria`. Point at the `docs/spec/` sections it relies on. Skip `/to-spec` for work that fits in one leaf issue.
+- **`/to-spec`**: publish one parent issue labeled `fact:planned`, never `fact:ready` (ignore the skill's `ready-for-agent`), and `type:epic`; if the parent has work of its own after its sub-issues, also give it its work type, a `complexity:*` and `## Acceptance criteria`. Point at the `docs/spec/` sections it relies on. Skip `/to-spec` for work that fits in one leaf issue.
 - **`/to-tickets`**: pass the parent issue number; every ticket becomes its sub-issue. Write each ticket with this file's body sections (`## Goal`, `## Read first`, `## Do`, `## Out of scope`, `## Acceptance criteria`), not the skill's template, and do list exact files and spec sections in `## Read first`. Label each ticket `fact:ready` plus its `type:*` and `complexity:*` (and `priority:*` when it should not be `medium`), and add blocked-by links between tickets in dependency order.
 - **`/implement` and `/implement-spec`**: not used for fact's own issues; the factory runs them.
 
@@ -65,8 +65,8 @@ Add them to `tasks/backlog.md` as a `##` section rather than opening an issue.
 
 Used by `/wayfinder`. The **map** is one issue and each **child** is a sub-issue. Wayfinding issues never get `fact:*` labels, so the scheduler never runs them. The `wayfinder:*` labels are the only ones you may create by hand (`gh label create wayfinder:map`, and so on), the first time you need them.
 
-- **Map**: an issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: a sub-issue of the map, labelled `wayfinder:<type>` (`research`, `prototype`, `grilling` or `task`). Once claimed, it is assigned to the person driving.
+- **Map**: an issue labeled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
+- **Child ticket**: a sub-issue of the map, labeled `wayfinder:<type>` (`research`, `prototype`, `grilling` or `task`). Once claimed, it is assigned to the person driving.
 - **Blocking**: blocked-by links (see **Commands**), or a `Blocked by: #<n>, #<n>` line where links aren't available. A ticket is unblocked when every blocker is closed.
 - **Frontier**: the map's open sub-issues with no open blocker and no assignee. The first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, before any other write.

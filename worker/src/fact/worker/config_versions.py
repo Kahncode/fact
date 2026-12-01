@@ -122,7 +122,7 @@ class ConfigVersions:
         await self._workers.aclose()
 
     async def run(self, interval_s: float) -> None:
-        """Watch and drain every `interval_s` until cancelled; a round that fails is logged and the next one runs."""
+        """Watch and drain every `interval_s` until canceled; a round that fails is logged and the next one runs."""
         while True:
             await asyncio.sleep(interval_s)
             try:

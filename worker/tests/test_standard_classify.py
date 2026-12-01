@@ -29,8 +29,8 @@ async def test_a_signal_routes_to_review_and_the_session_gets_the_context() -> N
     assert (session.stage_id, session.prompt_name) == ("classify", "classify")
     assert "`schema_change`" in session.context
     assert MET["text"] in session.context  # the review's verdict
-    (labelled,) = fakes.of(LABEL_CHANGE_SET)
-    classification = labelled.change_set.classification
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    classification = labeled.change_set.classification
     assert classification.route == "human_review"
     assert classification.reasons == ["changes the database schema: `core/migrations/0009.py`"]
     assert (classification.risk, classification.door) == ("low", "two_way")
@@ -60,9 +60,9 @@ async def test_a_session_without_an_answer_routes_to_review() -> None:
     result, _ = await run_standard(fakes, "run-classify-failed")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    (labelled,) = fakes.of(LABEL_CHANGE_SET)
-    assert labelled.change_set.classification.route == "human_review"
-    assert labelled.change_set.classification.risk is None
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert labeled.change_set.classification.route == "human_review"
+    assert labeled.change_set.classification.risk is None
 
 
 async def test_a_base_sync_that_moves_the_head_classifies_again() -> None:

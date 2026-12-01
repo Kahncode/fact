@@ -80,7 +80,7 @@ class Harness(Protocol):
         """
         Run the agent to completion, writing every raw message to `transcript_path`.
 
-        `on_message` is called with each parsed message for progress. Cancelling the call kills the agent's whole
+        `on_message` is called with each parsed message for progress. Canceling the call kills the agent's whole
         process tree.
         """
         ...

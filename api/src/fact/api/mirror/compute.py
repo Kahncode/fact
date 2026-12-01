@@ -38,7 +38,7 @@ def is_ready(row: MirroredTask) -> bool:
 
     A `fact:ready` issue, a due scheduled task (its fire no run consumed yet), or an open internal task fact created (no
     cron: ready from its creation until it is closed), but a draft, which only runs its planning and never queues. An
-    issue labelled `fact:idea` never is, whatever else it carries: fact never runs an idea.
+    issue labeled `fact:idea` never is, whatever else it carries: fact never runs an idea.
     """
     if row.minimal or row.state != "open":
         return False

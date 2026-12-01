@@ -9,7 +9,7 @@ since the question; each time new ones arrive, an `answer` session (`converse`, 
 every such comment since and decides: `continue` answers the gate (approve, `fact:needs-human` removed) and the blocked
 session is resumed with its `instructions` and the thread; `ask` posts its `reply` and waits again; `stop` answers the
 gate (reject), and the step stays `needs_human`. Approving or rejecting it in fact's inbox answers the gate too, and wins: the wait is
-cancelled and no `answer` session starts after it; its note is the instructions. An internal task (no issue), or an issue
+canceled and no `answer` session starts after it; its note is the instructions. An internal task (no issue), or an issue
 fact cannot watch (no App, a permanent GitHub error, the wait's 30 days spent), waits on `answer_gate` only.
 
 `AskSteps` uses the run's `input`, `conversations.converse`, `human` (its gates) and `activity`; `AgentSteps.session`
@@ -166,7 +166,7 @@ class AskSteps(Component):
         return thread
 
     async def _wait_or_answered(self, gate_id: str, spec: WaitForAnswerInput) -> list[Comment] | None:
-        """Wait for new mentioning comments, or for the gate's answer, which wins: then None (the wait cancelled)."""
+        """Wait for new mentioning comments, or for the gate's answer, which wins: then None (the wait canceled)."""
         target = [wake_target(spec.repo, spec.number)]  # a comment on the issue wakes the poll (`fact.sdk.wakes`)
         comments = asyncio.ensure_future(
             self.run.wakes.race(target, lambda: self.run.activity(WAIT_FOR_ANSWER, spec, list[Comment]))

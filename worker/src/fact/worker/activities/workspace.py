@@ -2,7 +2,7 @@
 Workspace activities.
 
 `prepare_workspace`: create the run's workspace on a runner, reported as a `shell` step in stage `prepare`. Like every
-activity it heartbeats (the worker's wrapper), so a retry starts only once Temporal has given up on (and cancelled) a
+activity it heartbeats (the worker's wrapper), so a retry starts only once Temporal has given up on (and canceled) a
 stale attempt. On a runner with slots (`fact.worker.slots`) it first claims the run's slot, failing retryably
 (`SLOTS_FULL`) when none is free; its handle names the runner machine's queue, so the run's later steps go there.
 
@@ -67,7 +67,7 @@ class WorkspaceActivities:
         inputs = {"task_key": spec.task_key, "repos": [r.full_name for r in spec.repos]}
         async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepKind.SHELL, attempt, inputs=inputs) as step:
             step.log(f"preparing workspace for {spec.task_key}: {', '.join(r.full_name for r in spec.repos)}")
-            handle = await self._runner.prepare(spec)  # a stale attempt is cancelled at its next heartbeat
+            handle = await self._runner.prepare(spec)  # a stale attempt is canceled at its next heartbeat
             for repo in spec.repos:
                 step.log(f"{repo.full_name} -> {handle.repos[repo.full_name]} on {handle.branches[repo.full_name]}")
             handle = await self._behind_base(spec, handle, step)

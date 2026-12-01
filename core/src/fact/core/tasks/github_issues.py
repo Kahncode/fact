@@ -1,5 +1,5 @@
 """
-GitHub Issues task source: open issues labelled `fact:ready` in one repository are tasks (`gh:owner/repo#12`).
+GitHub Issues task source: open issues labeled `fact:ready` in one repository are tasks (`gh:owner/repo#12`).
 
 Write-backs (labels, comments, the context section between markers in the body, closing) are in `github_writes`, the
 Tasks page's listing and views in `github_views`, what applying a planning proposal writes in `github_creates`; the

@@ -3,8 +3,8 @@ Sandbox images: built from a project version's home checkout when the worker loa
 
 A sandbox is `.fact/sandboxes/<name>/` (a Docker build context with its `Dockerfile`), named by a workflow class
 (`FactWorkflow.sandbox`) or by the pool's `default_sandbox`. Its image is tagged `fact-sandbox/<project>/<name>:<hash>`,
-the hash covering the folder's file paths and contents, and labelled as fact's (`fact.core.sandboxes`), so cleanup can
-recognise it. A tag that already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
+the hash covering the folder's file paths and contents, and labeled as fact's (`fact.core.sandboxes`), so cleanup can
+recognize it. A tag that already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
 losing it costs only the `docker image inspect` calls.
 """
 
