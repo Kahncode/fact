@@ -569,6 +569,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Task Labels
+         * @description Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it.
+         */
+        patch: operations["set_task_labels_api_v1_projects__project__tasks__key__labels_patch"];
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/ready": {
         parameters: {
             query?: never;
@@ -3397,6 +3417,20 @@ export interface components {
             waiting_on?: string[];
         };
         /**
+         * TaskLabelsIn
+         * @description The fields to set; one left out (or null) keeps its labels.
+         */
+        TaskLabelsIn: {
+            /** Complexity */
+            complexity?: ("trivial" | "standard" | "complex") | null;
+            /** Priority */
+            priority?: ("urgent" | "high" | "medium" | "low") | null;
+            /** Ready */
+            ready?: boolean | null;
+            /** Type */
+            type?: ("feature" | "chore" | "bug") | null;
+        };
+        /**
          * TaskNeeds
          * @description What a task or run needs from a person: its newest open inbox item asking for something.
          *
@@ -4885,6 +4919,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_task_labels_api_v1_projects__project__tasks__key__labels_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLabelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */
