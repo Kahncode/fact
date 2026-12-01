@@ -60,11 +60,6 @@ function RunLink({
   );
 }
 
-/** The attempt the run failed at: its last finished step that did not pass. */
-function failedStep(run: RunDetail | undefined): string | undefined {
-  return run?.steps.findLast((step) => step.status === "finished" && step.outcome !== "passed")?.id;
-}
-
 /** What an `error` asks to fix: its link, else the project's `.fact/` on its home's default branch. */
 function ErrorFix({ need, project }: { need: Need; project: string | undefined }) {
   const projects = useQuery(projectsQuery);
@@ -108,54 +103,26 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
   ) : null;
 }
 
-/** The card of a need about one run: its PRs to review, its failed step, its usage wait. */
-function RunCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
+/** The card of a review a run waits for: its PRs to review. A failed run and a usage pause only inform: no card. */
+function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
   const runId = need.run_id ?? "";
-  const away = runId !== here;
-  switch (need.kind) {
-    case "prs_ready":
-      return (
-        <NeedsYouCard
-          reason="its pull request waits for your review."
-          body={reasonsList(need.body)}
-        >
-          {(run?.prs ?? []).map((pr) => (
-            <Button key={pr.url} size="sm" asChild>
-              <a href={pr.url} target="_blank" rel="noreferrer">
-                <Icon name="pr" />
-                Review PR #{pr.number}
-              </a>
-            </Button>
-          ))}
-          {away && (
-            <RunLink project={project} runId={runId}>
-              Open the run
-            </RunLink>
-          )}
-        </NeedsYouCard>
-      );
-    case "run_failed":
-      return (
-        <NeedsYouCard reason="its run failed.">
-          <RunLink project={project} runId={runId} step={failedStep(run)} primary>
-            <Icon name="failed" />
-            Open the failed step
-          </RunLink>
-        </NeedsYouCard>
-      );
-    case "usage_wait":
-      return (
-        <NeedsYouCard reason="it resumes by itself once the usage limit resets.">
-          {away && (
-            <RunLink project={project} runId={runId} primary>
-              Open the run
-            </RunLink>
-          )}
-        </NeedsYouCard>
-      );
-    default:
-      return null;
-  }
+  return (
+    <NeedsYouCard reason="its pull request waits for your review." body={reasonsList(need.body)}>
+      {(run?.prs ?? []).map((pr) => (
+        <Button key={pr.url} size="sm" asChild>
+          <a href={pr.url} target="_blank" rel="noreferrer">
+            <Icon name="pr" />
+            Review PR #{pr.number}
+          </a>
+        </Button>
+      ))}
+      {runId !== here && (
+        <RunLink project={project} runId={runId}>
+          Open the run
+        </RunLink>
+      )}
+    </NeedsYouCard>
+  );
 }
 
 export function NeedsYou(props: NeedsYouProps) {
@@ -188,5 +155,7 @@ function NeedCard(props: NeedsYouProps) {
       />
     ) : null;
   }
-  return need.run_id ? <RunCard {...props} project={project} run={run} /> : null;
+  return need.kind === "prs_ready" && need.run_id ? (
+    <ReviewCard {...props} project={project} run={run} />
+  ) : null;
 }

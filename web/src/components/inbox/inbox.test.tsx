@@ -137,7 +137,7 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
     .toEqual([{ path: "gate r1 needs_human-1", body: { decision: "reject", note: "" } }]);
 });
 
-test("a failed run offers its failed step, no new run and no way to dismiss it", async () => {
+test("a failed run only informs: its failed step, no new run, no dismiss, and read it leaves", async () => {
   const failed = notification({
     id: 2,
     kind: "run_failed",
@@ -152,8 +152,13 @@ test("a failed run offers its failed step, no new run and no way to dismiss it",
     { ...STEP, id: "s1", outcome: "passed" },
     { ...STEP, id: "s2", outcome: "failed_checks" },
   ].flat();
+  const read: number[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({ steps }))),
+    http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) => {
+      read.push(Number(params.notification_id));
+      return response(200).json({ ...failed, read_at: "2026-11-29T10:00:00Z" });
+    }),
   );
   renderWithRouter(<OpenInbox />);
 
@@ -161,17 +166,14 @@ test("a failed run offers its failed step, no new run and no way to dismiss it",
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Notification" });
-  const needs = within(pane).getByRole("region", { name: "Needs you" });
-  expect(await within(needs).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
+  expect(await within(pane).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
     "href",
     "/projects/demo/runs/r1?step=s2",
   );
-  expect(within(needs).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
+  expect(within(pane).queryByRole("region", { name: "Needs you" })).toBeNull(); // it asks nothing
+  expect(within(pane).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
-  fireEvent.keyDown(document, { key: "e" }); // no longer a shortcut
-  expect(
-    within(await unresolvedList()).getByRole("button", { name: /Plan the login/ }),
-  ).toBeVisible();
+  await expect.poll(() => read).toContain(2); // opened is read, and the API resolves it
 });
 
 test("one row per task: its title, what its newest item needs, its priority; the pane shows the task", async () => {

@@ -52,3 +52,8 @@ export function waitsOnNeed(run: Schemas["RunDetail"], step: Schemas["StepOut"])
   if (!needs || step.kind !== "gate" || step.status !== "waiting") return false;
   return needs.kind === "gate_waiting" ? needs.gate_id === step.outputs?.gate_id : true;
 }
+
+/** The attempt a run failed at: its last finished step that did not pass. */
+export function failedStep(run: Schemas["RunDetail"] | undefined): string | undefined {
+  return run?.steps.findLast((step) => step.status === "finished" && step.outcome !== "passed")?.id;
+}

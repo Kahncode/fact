@@ -26,9 +26,6 @@ export const KIND_ICONS: Record<string, { icon: IconName; tone: string }> = {
 /** An unknown kind's icon. */
 export const OTHER_KIND = { icon: "info", tone: "bg-paper-sunken text-ink-muted" } as const;
 
-/** The kinds that ask nothing of a person: listed muted, after a glance they need nothing. */
-export const FOR_INFO = new Set(["usage_wait", "run_finished", "step_notice"]);
-
 /** The inbox's kind filters, each the kinds it shows; an item of another kind shows under All only. */
 export const KIND_FILTERS = {
   gate_waiting: { label: "Questions", kinds: ["gate_waiting"] },
@@ -38,6 +35,17 @@ export const KIND_FILTERS = {
 } as const satisfies Record<string, { label: string; kinds: readonly string[] }>;
 
 export type KindFilter = keyof typeof KIND_FILTERS;
+
+/**
+ * The kinds that only inform (`fact.core.enums.INFORMATIONAL_KINDS`): read, they leave the inbox. A failed run and a
+ * usage pause ask nothing: the scheduler retries a failure, a hold asks what a person must do, a pause resumes.
+ */
+export const INFORMS: ReadonlySet<string> = new Set([
+  "run_finished",
+  "step_notice",
+  "run_failed",
+  "usage_wait",
+]);
 
 /** Each kind in a few words, for the pane's line of what is asked. */
 export const KIND_LABELS: Record<string, string> = {

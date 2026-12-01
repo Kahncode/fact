@@ -1,6 +1,6 @@
 import type { Task } from "@/api/task-queries";
 import { KindIcon, KindLine } from "@/components/inbox/kind-icon";
-import { askOf, FOR_INFO, type InboxRow } from "@/components/inbox/model";
+import { askOf, INFORMS, type InboxRow } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ export function InboxRowView({
   const [item] = row.items;
   if (!item) return null;
   const unread = row.items.some((each) => each.read_at === null);
-  const quiet = FOR_INFO.has(item.kind);
+  const quiet = INFORMS.has(item.kind);
   const resolved = item.resolved_at !== null;
   const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
   const priority = task && (task.effective_priority ?? task.priority);
