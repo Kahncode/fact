@@ -23,9 +23,9 @@ export const TASK_STATES = [
 export const STATE_LABELS: Record<TaskState, string> = {
   ready: "ready",
   running: "running",
-  blocked: "blocked",
+  blocked: "waiting",
   planned: "planned",
-  needs_human: "needs human",
+  needs_human: "needs you",
   closed: "closed",
 };
 /** The background class of a task state's dot. */

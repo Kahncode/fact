@@ -113,7 +113,7 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
   fireEvent.click(
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
-  const pane = await screen.findByRole("complementary", { name: "Notification" });
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   fireEvent.change(within(pane).getByLabelText("Reply"), { target: { value: "go ahead" } });
   fireEvent.click(within(pane).getByRole("button", { name: /Approve/ }));
 
@@ -131,7 +131,7 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
 
   fireEvent.keyDown(document, { key: "j" });
   fireEvent.keyDown(document, { key: "Enter" });
-  await screen.findByRole("complementary", { name: "Notification" });
+  await screen.findByRole("complementary", { name: "Inbox item" });
   fireEvent.keyDown(document, { key: "x" });
 
   await expect
@@ -167,7 +167,7 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   fireEvent.click(
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
-  const pane = await screen.findByRole("complementary", { name: "Notification" });
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   expect(await within(pane).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
     "href",
     "/projects/demo/runs/r1?step=s2",
@@ -207,7 +207,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
     expect.stringMatching(/^Plan the loginReview · PR #31 waits for your reviewhigh/),
     expect.stringMatching(/^Could not load demo's workflowsError · /), // a factory item: no task, no priority
   ]);
-  const pane = await screen.findByRole("complementary", { name: "Notification" });
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   const about = within(pane).getByRole("region", { name: "Task" });
   expect(await within(about).findByText("The plan.")).toBeInTheDocument();
 });
@@ -272,7 +272,7 @@ test("the first item opens by itself, so the pane beside the list is never empty
   serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);
 
-  expect(await screen.findByRole("complementary", { name: "Notification" })).toBeInTheDocument();
+  expect(await screen.findByRole("complementary", { name: "Inbox item" })).toBeInTheDocument();
 });
 
 test("an item the shown filter does not hold still opens by its id", async () => {
@@ -287,7 +287,7 @@ test("an item the shown filter does not hold still opens by its id", async () =>
   ]);
   renderWithRouter(<OpenInbox item={4} />);
 
-  const pane = await screen.findByRole("complementary", { name: "Notification" });
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   // its key in the title is a task link
   expect(within(pane).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
     "gh:Kahncode/fact#30 failed",

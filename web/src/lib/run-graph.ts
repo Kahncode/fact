@@ -19,7 +19,7 @@ export const NODE_STATUS_LABELS: Record<NodeStatus, string> = {
   passed: "Passed",
   failed: "Failed",
   skipped: "Skipped",
-  waiting: "Waiting on you",
+  waiting: "Waiting for you",
 };
 
 /** Each status's node style; the dot uses the status color, the border tells running and waiting apart at a glance. */

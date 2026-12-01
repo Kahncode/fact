@@ -137,7 +137,7 @@ test("Stop asks for a reason and sends it", async () => {
   renderWithRouter(<Harness />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
-  const form = screen.getByRole("form", { name: "Stop the run" });
+  const form = screen.getByRole("form", { name: "Stop run" });
   const confirm = within(form).getByRole("button", { name: "Stop run" });
   expect(confirm).toBeDisabled();
   fireEvent.change(within(form).getByRole("textbox"), { target: { value: "newer workflow" } });
@@ -152,7 +152,7 @@ test("an added instruction shows queued until a step takes it", async () => {
   renderWithRouter(<Harness />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Add instruction" }));
-  const form = screen.getByRole("form", { name: "Add an instruction" });
+  const form = screen.getByRole("form", { name: "Add instruction" });
   fireEvent.change(within(form).getByRole("textbox"), { target: { value: "use the fixture" } });
   fireEvent.click(within(form).getByRole("button", { name: "Queue instruction" }));
 

@@ -29,7 +29,10 @@ export function HeldCard({
   };
   if (!runId) {
     return (
-      <NeedsYouCard reason="do what the task says below." error={release.error?.message}>
+      <NeedsYouCard
+        reason="do what the task says, then choose Done."
+        error={release.error?.message}
+      >
         <Button size="sm" pending={release.isPending} onClick={onRelease}>
           <Icon name="passed" />
           Done
@@ -39,7 +42,7 @@ export function HeldCard({
   }
   return (
     <NeedsYouCard
-      reason={`${reason ?? "its last run needs a human"}.`}
+      reason={`${reason ?? "its last run ended and the task is held"}.`}
       error={release.error?.message}
     >
       {showRun && (

@@ -48,9 +48,9 @@ test("creating shows the API's refusal", async () => {
   fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
 
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("home");
-  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create and onboard" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not create it: name: String should match pattern",
+    "Could not create the project: name: String should match pattern",
   );
 });

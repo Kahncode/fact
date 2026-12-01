@@ -46,8 +46,8 @@ export function SettingsPage({
       <LiveQuery
         query={detail}
         source="GitHub"
-        loading="Loading settings…"
-        failed="Could not load the project."
+        loading="Loading the settings…"
+        failed="Could not load the settings."
       >
         {(loaded, { note }) => (
           <>

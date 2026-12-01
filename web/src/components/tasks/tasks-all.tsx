@@ -43,7 +43,7 @@ export function AllTasks({
         onChange={onSearchChange}
       />
       <SearchNotice project={project} search={search} />
-      {tasks.isPending && <Loading label="Loading tasks…" />}
+      {tasks.isPending && <Loading label="Loading the tasks…" />}
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}

@@ -71,7 +71,7 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
   const link =
     need.link ?? (known && `https://github.com/${known.home_repo}/tree/${homeBranch(known)}/.fact`);
   return (
-    <NeedsYouCard reason="fix what it says; it ends by itself once fixed.">
+    <NeedsYouCard reason="fix what the error says. It clears by itself once fixed.">
       {link && (
         <Button size="sm" asChild className={DANGER}>
           <a href={link} target="_blank" rel="noreferrer">

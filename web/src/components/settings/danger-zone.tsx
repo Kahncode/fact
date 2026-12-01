@@ -49,8 +49,8 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
             {paused ? "This project is paused" : "Pause this project"}
           </span>
           <span className="text-sm text-muted-foreground">
-            While paused, the scheduler starts none of its tasks; runs going on continue, and Run
-            now still starts a run.
+            A paused project starts no new tasks. Runs in progress continue, and Run now still
+            works.
           </span>
         </div>
         <Button
@@ -65,7 +65,9 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
           {paused ? "Resume project" : "Pause project"}
         </Button>
       </div>
-      {toggle.isError && <ErrorState message={`Could not change it: ${toggle.error.message}`} />}
+      {toggle.isError && (
+        <ErrorState message={`Could not pause or resume the project: ${toggle.error.message}`} />
+      )}
     </div>
   );
 }
@@ -211,7 +213,7 @@ function DeleteDialog({
             />
           </label>
           {remove.isError && (
-            <ErrorState message={`Could not delete it: ${remove.error.message}`} />
+            <ErrorState message={`Could not delete the project: ${remove.error.message}`} />
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -260,7 +262,7 @@ function DeleteRow({
           </span>
           <span className="text-sm text-muted-foreground">
             {busy
-              ? "You can only delete a project when it no longer has active runs."
+              ? "A project with a run in progress cannot be deleted. Wait for it, stop it, or pause the project."
               : "Deletes its runs, tasks, costs and notifications from fact; GitHub keeps everything."}
           </span>
         </div>
@@ -290,7 +292,9 @@ function DeleteRow({
           </Button>
         )}
       </div>
-      {pause.isError && <ErrorState message={`Could not pause it: ${pause.error.message}`} />}
+      {pause.isError && (
+        <ErrorState message={`Could not pause the project: ${pause.error.message}`} />
+      )}
       {open && (
         <DeleteDialog
           project={project.name}

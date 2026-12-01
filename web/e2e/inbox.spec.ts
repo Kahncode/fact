@@ -9,7 +9,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
 
   // one row per task: its kind and what it needs under its title
   await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
-  const pane = page.getByRole("complementary", { name: "Notification" });
+  const pane = page.getByRole("complementary", { name: "Inbox item" });
   await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("needs_human");
   await pane.getByLabel("Reply").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
@@ -28,7 +28,7 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
   await page.goto("/projects/demo/inbox");
   await page.getByRole("button", { name: /Run failed · Checks failed/ }).click();
 
-  const pane = page.getByRole("complementary", { name: "Notification" });
+  const pane = page.getByRole("complementary", { name: "Inbox item" });
   // a failed run only informs: the pane shows what failed and links to the run
   await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("Checks failed");
   const box = await pane.boundingBox();

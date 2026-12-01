@@ -70,7 +70,7 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
     expect(done).not.toHaveAttribute("aria-busy");
   });
   expect(within(screen.getByLabelText("About the task")).getByText(/^Held/)).toHaveTextContent(
-    "Held: Needs Human · Project paused",
+    "Held: Needs you · Project paused",
   );
 });
 

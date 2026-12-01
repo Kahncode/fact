@@ -155,7 +155,7 @@ function SupabaseSignIn({
         />
         <Button type="submit" variant="outline" disabled={working}>
           <Icon name="mail" />
-          Email me a sign-in link
+          Email a sign-in link
         </Button>
       </form>
     </div>

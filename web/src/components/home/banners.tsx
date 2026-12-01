@@ -13,8 +13,8 @@ export function PausedBanner({ project }: { project: string }) {
     >
       <Icon name="held" className="text-ink" />
       <span>
-        <span className="font-semibold">Paused</span>: the scheduler starts none of {project}'s
-        tasks; runs going on continue.
+        <span className="font-semibold">Paused</span>: {project} starts no new tasks. Runs in
+        progress continue.
       </span>
       <Link
         to="/projects/$project/settings"

@@ -90,7 +90,7 @@ function ProjectRefusal({ refusal, project }: { refusal: Refusal; project: strin
 
 function AccessRefusal({ project }: { project: string | undefined }) {
   return (
-    <NeedsYouCard reason="GitHub refuses the factory one of the project's repositories: check the GitHub App's access to them.">
+    <NeedsYouCard reason="GitHub does not let fact reach one of the project's repositories. Check the GitHub App's access to them.">
       {project && (
         <Button size="sm" asChild>
           <Link to="/projects/$project/settings" params={{ project }}>

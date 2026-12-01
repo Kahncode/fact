@@ -175,13 +175,17 @@ test("with open runs, the delete row pauses the project, then offers a disabled 
 
   const row = await screen.findByRole("group", { name: "Delete this project" });
   expect(
-    within(row).getByText("You can only delete a project when it no longer has active runs."),
+    within(row).getByText(
+      "A project with a run in progress cannot be deleted. Wait for it, stop it, or pause the project.",
+    ),
   ).toBeInTheDocument();
   fireEvent.click(within(row).getByRole("button", { name: "Pause project" }));
 
   expect(await within(row).findByRole("button", { name: "Delete project" })).toBeDisabled();
   expect(
-    within(row).getByText("You can only delete a project when it no longer has active runs."),
+    within(row).getByText(
+      "A project with a run in progress cannot be deleted. Wait for it, stop it, or pause the project.",
+    ),
   ).toBeInTheDocument();
   expect(state.calls).toEqual(["pause"]);
 });

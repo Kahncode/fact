@@ -226,12 +226,10 @@ function InboxList({
   onOpen: (item: Notification) => void;
 }) {
   if (list.isPending) {
-    return <Loading label="Loading notifications…" />;
+    return <Loading label="Loading the inbox…" />;
   }
   if (list.isError) {
-    return (
-      <ErrorState message="Could not load the notifications." onRetry={() => void list.refetch()} />
-    );
+    return <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />;
   }
   if (rows.length === 0) {
     return <Empty title={empty} sketch="coffee" />;

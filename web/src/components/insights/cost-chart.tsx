@@ -161,7 +161,7 @@ function legend(unknown: number): LegendEntry[] {
     ...(unknown > 0
       ? [
           {
-            label: "Steps reported no cost",
+            label: "No cost reported",
             mark: "ring" as const,
             color: "border-status-waiting",
           },
@@ -178,7 +178,7 @@ function Tip({ day }: { day: DayCost }) {
       {day.cost_unknown_steps > 0 && (
         <TipRow
           swatch="bg-status-waiting"
-          label="Reported no cost"
+          label="No cost reported"
           value={steps(day.cost_unknown_steps)}
         />
       )}

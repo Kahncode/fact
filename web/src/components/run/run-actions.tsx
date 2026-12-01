@@ -112,7 +112,7 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
   };
   return (
     <ActionForm
-      name="Stop the run"
+      name="Stop run"
       prompt="Why stop it? The next run of the task gets this in its handoff note."
       submitLabel="Stop run"
       submitIcon="stop"
@@ -132,8 +132,8 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
             setForce(event.target.checked);
           }}
         />
-        Terminate at once (when no worker serves its version): no handoff note, the workspace is
-        kept
+        Terminate at once, only when no worker runs this run's version. No handoff note is written
+        and the workspace stays
       </label>
     </ActionForm>
   );
@@ -143,7 +143,7 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
   const add = useAddInstruction(run.id);
   return (
     <ActionForm
-      name="Add an instruction"
+      name="Add instruction"
       prompt="Instruction for the run's next agent step (a running step is not interrupted)"
       submitLabel="Queue instruction"
       submitIcon="instruct"

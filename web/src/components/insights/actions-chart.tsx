@@ -125,7 +125,7 @@ export function ActionsChart({ days }: { days: readonly DayActions[] }) {
       summary={`Human actions per day: ${String(opened)} opened, ${String(resolved)} resolved, ${String(now)} outstanding`}
       days={days}
       figures={[
-        { label: "Waiting on you now", value: String(now) },
+        { label: "Waiting for you now", value: String(now) },
         { label: "Opened", value: String(opened) },
         { label: "Resolved", value: String(resolved) },
       ]}

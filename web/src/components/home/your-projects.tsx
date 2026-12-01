@@ -20,7 +20,7 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
           All projects →
         </Link>
       </div>
-      {projects.isPending && <Loading label="Loading projects…" />}
+      {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (
         <ErrorState
           message="Could not load the projects."

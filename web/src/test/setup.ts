@@ -22,6 +22,14 @@ globalThis.ResizeObserver = class {
   }
 };
 
+// The app formats dates in the browser's locale; tests pin one so they read the same on any machine.
+const BrowserDateTimeFormat = Intl.DateTimeFormat;
+Intl.DateTimeFormat = class extends BrowserDateTimeFormat {
+  constructor(locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
+    super(locales ?? "en-US", options);
+  }
+} as typeof Intl.DateTimeFormat;
+
 // Listen before the test file is imported, not in `beforeAll`: the API client keeps the `fetch` it finds when
 // its module loads, so MSW must have patched it by then. A request no handler answers is a test bug.
 server.listen({ onUnhandledFrame: "error" });

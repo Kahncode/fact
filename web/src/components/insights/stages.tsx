@@ -56,7 +56,7 @@ function columns(context: StageContext, largest: number): Column<StageInsight>[]
     },
     {
       id: "time",
-      header: "Avg time per run",
+      header: "Average time per run",
       hint: "Machine time of the stage's steps in a run, every attempt added",
       cell: (stage) => <TimeCell seconds={stage.machine_seconds_per_run} largest={largest} />,
       sort: (stage) => stage.machine_seconds_per_run,
@@ -75,7 +75,7 @@ function columns(context: StageContext, largest: number): Column<StageInsight>[]
     },
     {
       id: "cost",
-      header: "Avg cost per run",
+      header: "Average cost per run",
       hint: "Marked + when some of its steps reported no cost",
       cell: (stage) =>
         `${formatUsd(stage.cost_per_run_usd)}${stage.cost_unknown_steps > 0 ? "+" : ""}`,
