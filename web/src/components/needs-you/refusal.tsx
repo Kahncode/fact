@@ -194,7 +194,7 @@ function MachineRefusal({
 }) {
   const { cause } = refusalCause(refusalKey);
   const runner = refusal.worker === "runner" && refusal.machine_id;
-  const machine = runner ? `\`${refusal.machine_id ?? ""}\`` : "the control worker's host";
+  const machine = runner ? `\`${refusal.machine_id ?? ""}\`` : "worker `control`";
   const worker = runner
     ? `runner \`${refusal.machine_id ?? ""}\`${refusal.pool ? ` of pool \`${refusal.pool}\`` : ""}`
     : "worker `control`";

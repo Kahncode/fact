@@ -127,6 +127,15 @@ test("a machine refusal names the runner and its pool, gives the fix on it, and 
   expect(within(card).queryByRole("link")).toBeNull();
 });
 
+test("a control worker's machine refusal gives the fix on worker `control`, never a host", async () => {
+  const item = refused(
+    { class: "machine", worker: "control" },
+    { project_id: null, dedupe_key: "machine_refused:control:docker" },
+  );
+  const card = await show(item);
+  expect(card).toHaveTextContent("on that machine: start Docker Desktop on worker `control`.");
+});
+
 test("a refusal sent before refusals had a class keeps the card that opens what to fix", async () => {
   const card = await show(
     refused(null as unknown as Schemas["Refusal"], { link: "https://example.com/fix" }),
