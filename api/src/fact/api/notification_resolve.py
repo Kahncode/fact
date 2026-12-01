@@ -11,7 +11,8 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
-- `run_finished` and `step_notice` (`INFORMATIONAL_KINDS`): read (`POST /notifications/{id}/read`), as they ask nothing.
+- `run_finished`, `step_notice`, `run_failed` and `usage_wait` (`INFORMATIONAL_KINDS`): read
+  (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
   once a version of it loads (`fact.worker.refusals`, those without a project included), and a newer refusal of the
   project resolves its older ones as it is created (`notification_created`).
