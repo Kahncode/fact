@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { projectWorkflowsQuery } from "@/api/queries";
 import { DataTable } from "@/components/data-table";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
+import { isFactory } from "@/lib/factory";
 import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import type { Column } from "@/lib/table";
@@ -149,10 +150,12 @@ export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"
         />
       }
     >
-      <p className="text-sm text-muted-foreground">
-        Each workflow&apos;s file opens on GitHub with its pencil; edit the config with Edit on
-        GitHub at the top of the page.
-      </p>
+      {!isFactory(project.name) && (
+        <p className="text-sm text-muted-foreground">
+          Each workflow&apos;s file opens on GitHub with its pencil; edit the config with Edit on
+          GitHub at the top of the page.
+        </p>
+      )}
       {workflows.isPending && <Loading label="Loading workflows…" />}
       {workflows.isError && (
         <ErrorState

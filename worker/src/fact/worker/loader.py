@@ -29,6 +29,7 @@ from pathlib import Path
 from types import ModuleType
 
 from fact.core.activity_contract import workflow_queue
+from fact.core.factory_project import is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
 from fact.core.pins import PROJECTS_SUBDIR, TRASH_PREFIX
@@ -39,6 +40,7 @@ from fact.core.project_config import (
     SANDBOX_NAME,
     ConfigError,
     ProjectConfig,
+    for_project,
     incompatible,
     load_project_config,
     project_pool,
@@ -310,20 +312,42 @@ async def load_project(  # noqa: PLR0913
         sha = await default_branch_sha(url, pinned_dir)
     try:
         checkout = await pinned_checkout(url, pinned_dir, project, sha)
-        config = project_config_of(checkout)
-        if config is not None and (reason := incompatible(config)):
-            raise IncompatibleProjectError(reason)
-        pool = _pool(config, settings or get_settings())
-        default_sandbox = config.default_sandbox if config is not None else None
         config_version = await config_version_of(checkout, sha)
-        workflows = checked_workflows(project, checkout, sha, config)
-        images: Mapping[str, str] = {}
-        if pool.kind == "docker":
-            names = _sandbox_names(project, checkout, default_sandbox, workflows)
-            images = await _sandbox_images(project, checkout, names) if build_sandboxes else {}
+        return await load_checkout(
+            project, home, checkout, (sha, config_version, factory), settings, build_sandboxes=build_sandboxes
+        )
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
+
+
+async def load_checkout(  # noqa: PLR0913 - options are keyword-only
+    project: str,
+    home: str,
+    checkout: Path,
+    shas: tuple[str, str, str],
+    settings: Settings | None,
+    *,
+    build_sandboxes: bool = True,
+) -> ProjectWorkflows:
+    """
+    Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
+
+    On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images.
+    """
+    sha, config_version, factory = shas
+    config = project_config_of(checkout, factory=is_factory(project))
+    if config is not None:
+        config = for_project(project, config, settings or get_settings())
+        if reason := incompatible(config):
+            raise IncompatibleProjectError(reason)
+    pool = _pool(config, settings or get_settings())
+    default_sandbox = config.default_sandbox if config is not None else None
+    workflows = checked_workflows(project, checkout, sha, config)
+    images: Mapping[str, str] = {}
+    if pool.kind == "docker":
+        names = _sandbox_names(project, checkout, default_sandbox, workflows)
+        images = await _sandbox_images(project, checkout, names) if build_sandboxes else {}
     names = [cls.__name__ for cls in workflows]
     log.info(
         "project_workflows_loaded",
@@ -349,12 +373,16 @@ def _pool(config: ProjectConfig | None, settings: Settings) -> RunnerPoolSetting
         raise IncompatibleProjectError(str(exc)) from exc
 
 
-def project_config_of(checkout: Path) -> ProjectConfig | None:
-    """Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range)."""
+def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig | None:
+    """
+    Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range).
+
+    `factory`: it is the factory project's, loaded from the pin (`factory_loader`), so read by its relaxed schema.
+    """
     if not (checkout / FACT_DIR / PROJECT_FILE).is_file():
         return None
     try:
-        return load_project_config(checkout)
+        return load_project_config(checkout, factory=factory)
     except ConfigError as exc:
         raise WorkflowLoadError(str(exc)) from exc
 

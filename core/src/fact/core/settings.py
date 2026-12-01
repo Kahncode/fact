@@ -104,6 +104,12 @@ class WorkerSettings(_Section):
     config_poll_seconds: float = 30.0
 
 
+class FactorySettings(_Section):
+    """The factory project's own settings (`fact.core.factory_project`): it has no `project.yaml` a person edits."""
+
+    runner_pool: str = DEFAULT_POOL  # a pool of `pools` its runs execute on, refused like any project's when undefined
+
+
 class UpgradeSettings(_Section):
     """How `fact runner` and `fact control` follow the API's version (`docs/spec/19-cloud.md`, Upgrades)."""
 
@@ -259,6 +265,7 @@ class Settings(BaseSettings):
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
+    factory: FactorySettings = Field(default_factory=FactorySettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once

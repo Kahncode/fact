@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 import yaml
 from fact.core.experiments import ExperimentConfig
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import DEFAULT_POOL, POOL_NAME, RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
@@ -102,6 +103,11 @@ class ProjectConfig(_Model):
             raise ValueError(MOVED_TO_POOL)  # noqa: TRY004 - pydantic reports a ValueError as a field error
         return value
 
+    @property
+    def default_workflow(self) -> str | None:
+        """The workflow of a task no workflow file serves; None for a factory project declaring none."""
+        return self.workflows.default if self.workflows is not None else None
+
     @field_validator("defaults", mode="before")
     @classmethod
     def _defaults_fill_in(cls, value: object) -> object:
@@ -115,6 +121,18 @@ class ProjectConfig(_Model):
         return value
 
 
+class FactoryProjectConfig(ProjectConfig):
+    """
+    The factory project's `project.yaml` (`factory/.fact/`, `fact.core.factory_project`), which ships with fact.
+
+    No repositories (each run works on its subject's) and no default workflow until it has workflows. It is not a file
+    projects write, so the published `project.yaml` schema (the SDK API snapshot) stays `ProjectConfig`'s.
+    """
+
+    repositories: list[RepositoryConfig] = []
+    workflows: WorkflowsConfig | None = None
+
+
 def incompatible(config: ProjectConfig, version: str = VERSION) -> str:
     """Why this fact cannot run the project: its `fact` range excludes `version`; "" when it includes it."""
     if in_range(config.fact, version):
@@ -124,13 +142,30 @@ def incompatible(config: ProjectConfig, version: str = VERSION) -> str:
     )
 
 
+def for_project(name: str, config: ProjectConfig, settings: Settings) -> ProjectConfig:
+    """
+    Return the config project `name` runs by: its file as it is, except the factory project's runner pool.
+
+    The factory project has no `project.yaml` a person edits, so its pool is the factory setting
+    `factory.runner_pool`.
+    """
+    if name != FACTORY_PROJECT:
+        return config
+    return config.model_copy(update={"runner_pool": settings.factory.runner_pool})
+
+
 def project_pool(config: ProjectConfig, settings: Settings) -> RunnerPoolSettings:
     """Return the runner pool the project names; `ConfigError` names it when the factory settings define none."""
     pool = settings.pool(config.runner_pool)
     if pool is None:
         defined = ", ".join(p.name for p in settings.pools)
+        where = (
+            "the factory setting factory.runner_pool"
+            if isinstance(config, FactoryProjectConfig)
+            else f"{FACT_DIR}/{PROJECT_FILE}"
+        )
         msg = (
-            f"project {config.name} names runner pool {config.runner_pool!r} in {FACT_DIR}/{PROJECT_FILE}, which the "
+            f"project {config.name} names runner pool {config.runner_pool!r} in {where}, which the "
             f"factory settings do not define (pools: {defined})"
         )
         raise ConfigError(msg)
@@ -182,9 +217,15 @@ def _parse[T: BaseModel](text: str, path: str, model: type[T]) -> T:
         raise ConfigError(_format_errors(path, exc)) from exc
 
 
-def load_project_config(home_path: Path) -> ProjectConfig:
-    """Load `<home_path>/.fact/project.yaml`."""
-    return load_config_file(Path(home_path) / FACT_DIR / PROJECT_FILE, ProjectConfig)
+def load_project_config(home_path: Path, *, factory: bool = False) -> ProjectConfig:
+    """
+    Load `<home_path>/.fact/project.yaml`; with `factory`, as the factory project's (`FactoryProjectConfig`).
+
+    The caller says which by where it loads from (the factory pin's `factory/.fact`, or the registry name), never by
+    the file's own `name`, so a home cannot opt out of the required repositories and default workflow.
+    """
+    model = FactoryProjectConfig if factory else ProjectConfig
+    return load_config_file(Path(home_path) / FACT_DIR / PROJECT_FILE, model)
 
 
 def load_repo_config(repo_path: Path) -> RepoConfig:
@@ -197,9 +238,9 @@ def parse_config[T: BaseModel](text: str, path: str, model: type[T]) -> T:
     return _parse(text, path, model)
 
 
-def parse_project_config(text: str, path: str) -> ProjectConfig:
-    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `path` names it in errors."""
-    return _parse(text, path, ProjectConfig)
+def parse_project_config(text: str, path: str, *, factory: bool = False) -> ProjectConfig:
+    """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `factory` as `load_project_config`."""
+    return _parse(text, path, FactoryProjectConfig if factory else ProjectConfig)
 
 
 def parse_repo_config(text: str, path: str) -> RepoConfig:

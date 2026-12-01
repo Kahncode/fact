@@ -251,4 +251,4 @@ def workflow_type(found: FoundTask) -> str:
     if found.workflow is not None:
         return found.workflow
     task = found.check.task
-    return select_workflow(found.workflows, found.config.workflows.default, task.type, task.complexity)
+    return select_workflow(found.workflows, found.config.default_workflow or "", task.type, task.complexity)

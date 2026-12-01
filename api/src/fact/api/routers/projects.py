@@ -1,6 +1,8 @@
 """
 The project registry over HTTP: list, read (with the project-wide settings of its `.fact/project.yaml` and the load of its runner pool), create, pause.
 
+The factory project (`factory`) is registered by the API at start; `POST /projects` refuses that name (409).
+
 Creating a project checks its home first (`fact.api.project_home`): the GitHub App reaches it and its
 `.fact/project.yaml` exists and parses; otherwise nothing is registered and the answer (422) says what is wrong.
 
@@ -25,6 +27,7 @@ from fact.api.project_home import HomeError, project_settings_text, read_home_co
 from fact.api.projects import ref_of, set_repositories
 from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
+from fact.core.factory_project import is_factory
 from fact.core.github import split_full_name
 from fact.core.models import Project, Repository
 from fact.core.settings import Settings, project_path
@@ -117,6 +120,8 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
 async def create_project(body: ProjectCreate, request: Request, session: Session) -> ProjectDetail:
+    if is_factory(body.name):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{body.name} is the factory project's name, reserved")
     if await session.scalar(select(Project).where(Project.name == body.name)) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already")
     settings: Settings = request.app.state.settings

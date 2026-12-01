@@ -23,6 +23,7 @@ from fact.api.schedule_firing import wanted_schedules
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.conversation_models import TaskMessage
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
 from fact.core.models import (
     MirroredTask,
@@ -41,8 +42,6 @@ from sqlalchemy import Delete, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
-
-FACTORY_PROJECT = "factory"  # the reserved project of the factory's own work: never deleted
 
 
 class ProjectBusyError(Exception):
