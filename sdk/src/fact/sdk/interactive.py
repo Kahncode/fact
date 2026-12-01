@@ -148,6 +148,7 @@ class InteractiveSteps(Component):
                 if action.action == SessionActionKind.APPLY:
                     await self._apply(session)
                     continue
+                session.state = SessionState.THINKING  # before recording it: no second action meanwhile
                 await self._message(session, AuthorKind.PERSON, action.author or "person", action.text)
                 await self._turn(session, "\n\n".join([*session.notes, action.text]))
         finally:

@@ -98,6 +98,32 @@ def test_a_missing_prompt_fails(tmp_path: Path) -> None:
     assert "names prompt 'build', but .fact/prompts/build.md is missing" in _messages(fact_dir)
 
 
+INTERACTIVE = """
+from fact.sdk import Interactive, Workflow, workflow
+from pydantic import BaseModel
+
+
+class Proposal(BaseModel):
+    tasks: list[str]
+
+
+@workflow("{name}")
+class Talk(Workflow):
+    plan = Interactive("Plan", prompt="talk", output=Proposal)
+
+    async def steps(self) -> None:
+        await self.plan()
+"""
+
+
+def test_an_interactive_step_needs_its_own_prompt_not_its_id(tmp_path: Path) -> None:
+    fact_dir = _project(tmp_path, INTERACTIVE)
+
+    assert "names prompt 'talk', but .fact/prompts/talk.md is missing" in _messages(fact_dir)
+    (fact_dir / "prompts" / "talk.md").write_text("Talk.\n", encoding="utf-8")
+    assert check.check(fact_dir) == []
+
+
 def test_a_framework_stage_prompt_is_required(tmp_path: Path) -> None:
     """`answer` is the asking stage's prompt: an agent that may ask a person needs it."""
     fact_dir = _project(tmp_path)
@@ -152,6 +178,19 @@ def test_a_script_naming_a_missing_file_fails(tmp_path: Path) -> None:
 )
 def test_invalid_step_declarations_fail(tmp_path: Path, before: str, after: str, found: str) -> None:
     fact_dir = _project(tmp_path, WORKFLOW.replace(before, after))
+
+    assert found in _messages(fact_dir)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "found"),
+    [
+        ('prompt="talk"', 'prompt="my talk"', "plan: prompt name 'my talk' must be letters"),
+        ("output=Proposal", "output=dict", "plan: `output` must be a pydantic model"),
+    ],
+)
+def test_invalid_interactive_declarations_fail(tmp_path: Path, before: str, after: str, found: str) -> None:
+    fact_dir = _project(tmp_path, INTERACTIVE.replace(before, after))
 
     assert found in _messages(fact_dir)
 

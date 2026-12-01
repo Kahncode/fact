@@ -53,6 +53,19 @@ class OneSession:
         return WorkflowStatus(stage="plan", attempt=1, session=session)
 
 
+@workflow.defn(name="no_session", sandboxed=False)
+class NoSession:
+    """Runs until terminated, in a step that is not interactive."""
+
+    @workflow.run
+    async def run(self) -> None:
+        await workflow.wait_condition(lambda: False)
+
+    @workflow.query(name=STATUS)
+    def status(self) -> WorkflowStatus:
+        return WorkflowStatus(stage="implement", attempt=1)
+
+
 class _Connection:
     address = "test"
 
@@ -101,8 +114,18 @@ async def test_send_apply_finish_and_the_sessions_state(
         assert await handle.result() == ["send:you:plan the widget", "apply:you:", "finish:you:"]
 
 
-async def test_a_run_not_in_an_interactive_step_has_no_session(client: AsyncClient) -> None:
-    assert (await client.get("/api/v1/runs/nope/session")).status_code == HTTPStatus.NOT_FOUND
+async def test_a_run_not_in_an_interactive_step_has_no_session(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-no-session-1")
+    async with Worker(env.client, task_queue=QUEUE, workflows=[NoSession]):
+        handle = await env.client.start_workflow(NoSession.run, id="run-no-session-1", task_queue=QUEUE)
+        response = await client.get(f"/api/v1/runs/{run_id}/session")
+        await handle.terminate()
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert "not in an interactive step" in response.json()["detail"]
 
 
 async def test_messages_join_the_tasks_conversation_once_across_its_runs(client: AsyncClient) -> None:
