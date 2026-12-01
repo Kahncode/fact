@@ -3,9 +3,9 @@ refusals: a refused version's typed `refusal` on its notification, and why a run
 
 Additive: two nullable columns.
 
-Revision ID: f9b1c3d5e7a0
-Revises: e8a0b2c4d6f9
-Create Date: 2026-12-02 01:00:00.000000
+Revision ID: a0c2e4f6b8d1
+Revises: f9b1c3d5e7a0
+Create Date: 2026-12-02 02:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "f9b1c3d5e7a0"  # pragma: allowlist secret
-down_revision: str | None = "e8a0b2c4d6f9"  # pragma: allowlist secret
+revision: str = "a0c2e4f6b8d1"  # pragma: allowlist secret
+down_revision: str | None = "f9b1c3d5e7a0"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
