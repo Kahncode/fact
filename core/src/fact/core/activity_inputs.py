@@ -76,6 +76,11 @@ class AgentStepInput(_Input):
     # properties added to the prompt's answer schema, as its `.schema.json` would (an interactive step's `reply` and
     # `output`): `{"properties": {...}, "required": [...], "$defs": {...}}`
     output_schema: dict[str, Any] | None = None
+    # the session's tools in the harness's own names (`Agent(tools=...)`): it has only these; empty: every tool
+    allowed_tools: list[str] = Field(default_factory=list)
+    # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
+    # from the workspace: a run of the factory project works on another project's repository
+    factory_prompts: bool = False
 
 
 class ShellStepInput(_Input):

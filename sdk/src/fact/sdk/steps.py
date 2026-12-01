@@ -16,12 +16,17 @@ run with the matching outcome (`needs_human` if the agent needs a person, else `
 twice). With `then`, a passed step runs that step next (`address = Agent(..., then=checks)`), which is also where its
 stage loops back to in the manifest.
 
+An agent step has every tool of its harness by default. `tools` lists the only ones its sessions get, in the harness's
+own names and rules (Claude Code's `Read`, `Edit`, `Bash(git:*)`): nothing else runs, whatever the permission mode
+(`Agent("Write the config", tools=["Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)"])`: no general shell).
+
 An agent step `writes` by default: each session at its stage (its fixes too) ends with a checkpoint, whatever its
 outcome, pushing what it committed (`fact.sdk.checkpoints`). A step not meant to change the workspace declares
 `writes=False` (a review): it never checkpoints, and a session that moved a branch head gets a warning on its step.
 """
 
 import functools
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -99,8 +104,12 @@ class Agent[A: BaseModel](Step):
         pr_text: bool = True,
         ask: bool = True,
         writes: bool = True,
+        tools: Sequence[str] | None = None,
     ) -> None:
         super().__init__(label, StepKind.AGENT, loops_to=then)
+        if tools is not None and (isinstance(tools, str) or not all(isinstance(t, str) and t.strip() for t in tools)):
+            msg = f"Agent {label!r}: `tools` is a list of tool names, such as ['Read', 'Edit', 'Bash(git:*)']"
+            raise TypeError(msg)
         self._prompt = prompt
         self.answer = answer
         self.required = required
@@ -109,6 +118,7 @@ class Agent[A: BaseModel](Step):
         self.ask = ask
         self.asks = ask
         self.writes = writes  # each session ends with a checkpoint; False: it is not meant to change the workspace
+        self.tools = tuple(tools or ())  # the only tools its sessions get; empty: every tool of the harness
 
     @property
     def prompt(self) -> str:
@@ -145,7 +155,9 @@ class Agent[A: BaseModel](Step):
         pr_text = self.pr_text if pr_text is None else pr_text
         try:
             prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
-            step = await run.agents.session(self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes)
+            step = await run.agents.session(
+                self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes, tools=self.tools
+            )
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             run.raise_if_stopped()
             if required:

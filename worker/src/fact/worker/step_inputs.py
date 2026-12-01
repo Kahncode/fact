@@ -15,6 +15,7 @@ import json
 from typing import Any
 
 from fact.core.activity_contract import AgentStepInput, ScriptStepInput
+from fact.core.factory_project import FACTORY_DIR
 from fact.core.types import CUT_MARKER, Route
 from fact.worker.prompts import prompt_file
 from fact.worker.reporting import StepContext
@@ -45,11 +46,12 @@ async def record_agent(
 ) -> None:
     """Store the rendered prompt as `prompt.md` and record the agent step's inputs on its row."""
     key = await attach_text(step, PROMPT_NAME, prompt)
+    template = prompt_file(spec.prompt_name)
     inputs: dict[str, Any] = {
         "harness": route.harness,
         "model": route.model,
         "prompt": spec.prompt_name,
-        "template": prompt_file(spec.prompt_name),
+        "template": f"{FACTORY_DIR}/{template}" if spec.factory_prompts else template,  # the factory's own
         "context": values,
         "prompt_artifact": key,
     }

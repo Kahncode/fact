@@ -115,6 +115,17 @@ def test_argv_has_flags_and_never_the_prompt(tmp_path: Path) -> None:
     assert "do the thing" not in argv
 
 
+@pytest.mark.parametrize("harness", [_local(["claude"]), _container()], ids=["local", "container"])
+def test_listed_tools_are_the_only_ones_whatever_the_mode(tmp_path: Path, harness: ClaudeCodeHarness) -> None:
+    tools = ["Read", "Edit", "Bash(git:*)"]
+    request = HarnessRequest(prompt="x", handle=_ws(tmp_path), allowed_tools=tools, permission_mode="auto")
+    argv = harness.build_argv(request)
+    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"  # never bypass: a rule like `Bash(git:*)` holds
+    tools_flag = argv.index("--tools")
+    assert argv[tools_flag + 1 : argv.index("--disallowedTools")] == ["Read", "Edit", "Bash"]
+    assert argv[argv.index("--allowedTools") + 1 :] == tools
+
+
 def test_argv_passes_permission_mode_and_schema(tmp_path: Path) -> None:
     schema = {"type": "object", "properties": {"status": {"type": "string"}}, "required": ["status"]}
     request = HarnessRequest(prompt="x", handle=_ws(tmp_path), permission_mode="auto", output_schema=schema)
@@ -125,7 +136,7 @@ def test_argv_passes_permission_mode_and_schema(tmp_path: Path) -> None:
 
 def test_argv_omits_unset_options(tmp_path: Path) -> None:
     argv = _local(["claude"]).build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path)))
-    for flag in ("--model", "--max-turns", "--resume", "--allowedTools", "--json-schema"):
+    for flag in ("--model", "--max-turns", "--resume", "--tools", "--allowedTools", "--json-schema"):
         assert flag not in argv
 
 

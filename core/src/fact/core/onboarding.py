@@ -5,7 +5,8 @@ What the factory's `onboard` workflow reads, decides with and writes (`12-integr
 - `OnboardingChoices`: a person's answer at `configure` (the gate answer's `data`): the project's other repositories,
   its task source, runner pool, default harness and model.
 - `ScaffoldInput` and `ScaffoldResult`: the `scaffold` script's input and result (`fact.sdk.scaffold`), which writes
-  fact's template where `.fact/` lacks it and returns the `.fact/` diff the `review` gate shows.
+  fact's template where `.fact/` lacks it and returns the `.fact/` diff the `review` gate shows (with `diff_only`, it
+  writes nothing and returns the diff alone, after the agents changed the branch).
 - The inputs of the control activities `detect_home`, `seed_home` and `activate_project`.
 """
 
@@ -114,6 +115,8 @@ class ScaffoldInput(_Model):
     default_branch: str = "main"
     choices: OnboardingChoices = Field(default_factory=OnboardingChoices)
     fact_range: str | None = None  # the `fact` range `project.yaml` declares; None: the scaffold's own minor
+    # write nothing, only return the `.fact/` diff: what `review` shows once the agents changed the branch
+    diff_only: bool = False
 
 
 class ScaffoldResult(_Model):
