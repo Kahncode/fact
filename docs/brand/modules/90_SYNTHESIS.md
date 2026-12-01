@@ -135,7 +135,7 @@ The reader is the hero (burnt to flow, developer to architect); fact is the guid
 ### 9. Open questions deferred to next session
 
 - Validate the objections with real prospects (the startup founder's call).
-- Visual identity (logo, palette, type) is described here only in words; a design pass could document it.
+- Visual identity (logo, palette, type) is described here only in words; the web app's is documented in `docs/web/design/` (1 Dec 2026).
 
 ### 10. Practical next steps
 

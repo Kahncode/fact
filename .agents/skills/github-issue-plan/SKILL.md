@@ -107,7 +107,7 @@ Ask thorough questions. Keep going until the scope is clear.
 
 **Technical & Design Constraints:**
 
-7. What's the technical scope? (API endpoint, UI component, migration, etc.)
+7. What's the technical scope? (API endpoint, UI component, migration, etc.) For anything the web app shows, the issue's acceptance criteria point to `docs/web/design/DESIGN.md` (tokens, components, both themes).
 8. Does this touch multiple systems? (frontend, backend, database, deployment)
 9. Performance or scalability concerns?
 10. Security or compliance implications?

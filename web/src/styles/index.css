@@ -1,6 +1,7 @@
 /*
  * fact's design tokens: defined once here, as CSS variables, and exposed to Tailwind
- * through @theme. Light only for now (dark mode comes with user accounts).
+ * through @theme. Light only for now (dark mode comes with user accounts). The design system, with the dark values,
+ * is docs/web/design/ (tokens.json; scripts/design_system.py --check fails when a light token here drifts from it).
  * Palette from the logo (docs/spec/11-ui-and-notifications.md, Look and feel).
  */
 @import "tailwindcss";
@@ -16,11 +17,11 @@
   --paper: #f0ece1;
   --paper-raised: #f8f6ef;
   --paper-sunken: #e6e1d3;
-  --sage: #748d78;
+  --sage: #5a7560;
   --sage-ink: #4f6553;
   --sage-soft: #dfe7dc; /* a selected row's fill */
   --ink: #2f2e2b;
-  --ink-muted: #6b6760;
+  --ink-muted: #66625b;
   --line: #d5cebf;
 
   /*

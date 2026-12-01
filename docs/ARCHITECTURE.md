@@ -319,6 +319,7 @@ No `docs/<subsystem>.md` deep-dive files exist yet. Design documentation lives i
 | Runners and harnesses | `docs/spec/09-runners-and-harnesses.md` |
 | Observability, artifacts | `docs/spec/10-observability.md` |
 | UI and notifications | `docs/spec/11-ui-and-notifications.md` |
+| Web UI design system (tokens, light and dark, components) | `docs/web/design/DESIGN.md`, rendered in `docs/web/design/index.html` |
 | Storage and stack | `docs/spec/13-storage-and-stack.md` |
 | Dogfooding and safety, pinned checkout | `docs/spec/14-dogfooding-and-safety.md` |
 | Milestones | `tasks/backlog.md` (Roadmap) |
