@@ -112,14 +112,14 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
 
 
 async def _register_factory(session: AsyncSession, settings: Settings) -> bool:
-    """Register the factory project when missing, else point it at this checkout; True when it was added."""
+    """Register the factory project when missing, else point it at this checkout; mark it internal; True when added."""
     ref = factory_ref(settings)
     path = ref.path.as_posix() if ref.path else None
     project = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
     if project is None:
-        session.add(Project(name=ref.name, home_repo=ref.home, path=path))
+        session.add(Project(name=ref.name, home_repo=ref.home, path=path, internal=True))
         return True
-    project.home_repo, project.path = ref.home, path
+    project.home_repo, project.path, project.internal = ref.home, path, True
     return False
 
 
