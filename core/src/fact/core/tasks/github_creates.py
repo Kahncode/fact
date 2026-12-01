@@ -40,20 +40,27 @@ class GitHubIssueCreates:
     _pages: Callable[[httpx.AsyncClient, str], Coroutine[Any, Any, list[dict[str, Any]]]]
     _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]
 
-    async def find_marked(self, marker: str) -> str | None:
+    async def find_marked(self, markers: list[str]) -> dict[str, str]:
         """
-        Key of the issue of this repository whose body holds `marker`, open or closed; None when there is none.
+        Key of the issue of this repository whose body holds each marker, open or closed; a marker none holds is left out.
 
-        Reads every issue labelled `fact:planned` or `fact:ready` (the listing, never the search, which lags behind).
+        Reads every issue labelled `fact:planned` or `fact:ready` once (the listing, never the search, which lags behind).
         """
         owner, name = split_full_name(self.repo)
+        found: dict[str, str] = {}
         async with self._client(self.repo) as client:
             for label in FINDABLE_LABELS:
                 url = f"/repos/{owner}/{name}/issues?state=all&labels={quote(label, safe='')}&per_page={PER_PAGE}"
                 for issue in await self._pages(client, url):
-                    if "pull_request" not in issue and marker in str(issue.get("body") or ""):
-                        return issue_key(issue, self.repo)
-        return None
+                    if "pull_request" in issue:
+                        continue
+                    body = str(issue.get("body") or "")
+                    for marker in markers:
+                        if marker not in found and marker in body:
+                            found[marker] = issue_key(issue, self.repo)
+                if len(found) == len(markers):
+                    break
+        return found
 
     async def create(self, title: str, body: str, labels: list[str]) -> str:
         """Create an issue in this repository; return its key."""

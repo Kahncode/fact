@@ -37,9 +37,9 @@ class FakeWriter:
     def __init__(self) -> None:
         self.edits: list[str] = []
 
-    async def find_marked(self, marker: str) -> str | None:
-        del marker
-        return None
+    async def find_marked(self, markers: list[str]) -> dict[str, str]:
+        del markers
+        return {}
 
     async def create(self, title: str, body: str, labels: list[str]) -> str:
         del title, body, labels

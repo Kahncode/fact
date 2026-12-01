@@ -5,7 +5,8 @@ Tasks to create go in dependency order (`Proposal.ordered`): each one after its 
 created with its labels, then made its parent's sub-issue, linked to its blockers and given its status (Backlog for
 `fact:planned`, Todo for `fact:ready`); then the edits to existing tasks. It is idempotent: each created task's body
 ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
-same run) finds the task rather than creating it twice, and writes each link and status only if still missing.
+same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
+and writes each link and status only if still missing.
 """
 
 import re
@@ -29,7 +30,7 @@ CRITERIA_HEADING = "## Acceptance criteria"
 class TaskWriter(Protocol):
     """What applying a proposal needs of a task source beyond `TaskSource`'s write-backs (`GitHubIssuesSource`)."""
 
-    async def find_marked(self, marker: str) -> str | None: ...
+    async def find_marked(self, markers: list[str]) -> dict[str, str]: ...
 
     async def create(self, title: str, body: str, labels: list[str]) -> str: ...
 
@@ -52,16 +53,25 @@ def marker(run_id: str, ref: str) -> str:
 
 
 def with_criteria(body: str, criteria: list[str]) -> str:
-    """Return `body` with its `Acceptance criteria` section (to the next heading) holding `criteria`, else appended."""
+    """
+    Return `body` with its `Acceptance criteria` section holding `criteria`, else appended.
+
+    The section runs to the next heading or HTML comment line (the factory's context section, a proposal's marker), so
+    what follows it is kept.
+    """
     checklist = "\n".join(f"- [ ] {c}" for c in criteria)
     lines = body.split("\n")
     start = next((i for i, line in enumerate(lines) if _is_criteria_heading(line)), None)
     if start is None:
         separator = "" if not body.strip() else "\n\n"
         return f"{body.rstrip()}{separator}{CRITERIA_HEADING}\n\n{checklist}\n"
-    end = next((i for i in range(start + 1, len(lines)) if _HEADING_RE.match(lines[i])), len(lines))
+    end = next((i for i in range(start + 1, len(lines)) if _ends_section(lines[i])), len(lines))
     section = [lines[start], "", checklist, *([""] if end < len(lines) else [])]
     return "\n".join([*lines[:start], *section, *lines[end:]])
+
+
+def _ends_section(line: str) -> bool:
+    return bool(_HEADING_RE.match(line)) or line.lstrip().startswith("<!--")
 
 
 def _is_criteria_heading(line: str) -> bool:
@@ -90,14 +100,42 @@ def _created_body(task: ProposedTask, run_id: str) -> str:
     return f"{body.rstrip()}\n\n{marker(run_id, task.ref)}\n"
 
 
-async def _create(writer: TaskWriter, task: ProposedTask, run_id: str, keys: dict[str, str]) -> str:
-    """Create the task (or find the one an earlier try created), then its parent link, blockers and status."""
-    key = await writer.find_marked(marker(run_id, task.ref))
+def _context(body: str) -> str | None:
+    """Return the factory's context section of `body` (between its markers), None when it has none."""
+    start = body.rfind(CONTEXT_START)
+    end = body.find(CONTEXT_END, start) if start >= 0 else -1
+    return body[start + len(CONTEXT_START) : end] if end >= 0 else None
+
+
+async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id: str) -> None:
+    """Bring a task an earlier Apply created in line with the proposal: title, body (context kept), labels."""
+    current = await writer.read_body(key)
+    body = _created_body(task, run_id)
+    if (context := _context(current)) is not None:
+        body = with_context(body, context)
+    await writer.edit(key, title=task.title, body=body if body != current else None)
+    add, remove = _status_labels(task.ready)
+    if task.priority is not None:
+        priority_add, priority_remove = _priority_labels(task.priority)
+    else:
+        priority_add, priority_remove = [], [f"priority:{p}" for p in PRIORITIES]
+    await writer.set_labels(
+        key, add=[*_own_labels(task.labels), *add, *priority_add], remove=[*remove, *priority_remove]
+    )
+
+
+async def _create(
+    writer: TaskWriter, task: ProposedTask, run_id: str, keys: dict[str, str], found: dict[str, str]
+) -> str:
+    """Create the task (or update the one an earlier try created), then its parent link, blockers and status."""
+    key = found.get(marker(run_id, task.ref))
     if key is None:
         labels = [*_own_labels(task.labels), _status_labels(task.ready)[0][0]]
         if task.priority is not None:
             labels.append(f"priority:{task.priority}")
         key = await writer.create(task.title, _created_body(task, run_id), labels)
+    else:
+        await _update_found(writer, key, task, run_id)
     if task.parent is not None:
         await writer.set_parent(key, keys.get(task.parent, task.parent))
     for dep in task.depends_on:
@@ -114,10 +152,8 @@ async def _edited_body(writer: TaskWriter, edit: TaskEdit) -> str | None:
     body = current if edit.body is None else edit.body
     if edit.acceptance_criteria is not None:
         body = with_criteria(body, edit.acceptance_criteria)
-    start = current.rfind(CONTEXT_START)
-    end = current.find(CONTEXT_END, start) if start >= 0 else -1
-    if edit.body is not None and end >= 0:
-        body = with_context(body, current[start + len(CONTEXT_START) : end])
+    if edit.body is not None and (context := _context(current)) is not None:
+        body = with_context(body, context)
     return body if body != current else None
 
 
@@ -143,8 +179,10 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> Non
 async def apply(writer: TaskWriter, proposal: Proposal, run_id: str) -> ApplyResult:
     """Write `proposal` through `writer`: the tasks to create in dependency order, then the edits."""
     keys: dict[str, str] = {}
-    for task in proposal.ordered():
-        keys[task.ref] = await _create(writer, task, run_id, keys)
+    ordered = proposal.ordered()
+    found = await writer.find_marked([marker(run_id, task.ref) for task in ordered]) if ordered else {}
+    for task in ordered:
+        keys[task.ref] = await _create(writer, task, run_id, keys, found)
     for edit in proposal.edit:
         await _edit(writer, edit, keys)
     return ApplyResult(created=keys, edited=[edit.key for edit in proposal.edit])

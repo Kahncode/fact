@@ -110,3 +110,32 @@ def test_a_proposal_refuses_bad_references(create: list[ProposedTask]) -> None:
 def test_with_criteria_replaces_the_section_up_to_the_next_heading() -> None:
     body = "## Goal\n\nG\n\n## Acceptance criteria\n\n- [ ] old\n\n## Notes\n\nN"
     assert with_criteria(body, ["new"]) == "## Goal\n\nG\n\n## Acceptance criteria\n\n- [ ] new\n\n## Notes\n\nN"
+
+
+async def test_another_apply_brings_a_task_it_created_in_line_with_the_proposal() -> None:
+    tracker = FakeTracker()
+    first = ProposedTask(ref="t", title="Old", body="Old text.", priority="low")
+    await apply(source(tracker), Proposal(create=[first]), RUN)
+    (n,) = tracker.issues
+    tracker.issues[n]["body"] += f"\n{CONTEXT_START}\nfact's\n{CONTEXT_END}\n"
+
+    moved = ProposedTask(ref="t", title="New", body="New text.", priority="high", ready=True)
+    await apply(source(tracker), Proposal(create=[moved]), RUN)
+
+    assert tracker.creates == 1
+    issue = tracker.issues[n]
+    assert issue["title"] == "New"
+    assert issue["body"].startswith("New text.\n\n<!-- fact:proposed run-1/t -->\n")
+    assert f"{CONTEXT_START}\nfact's\n{CONTEXT_END}" in issue["body"]
+    assert tracker.labels(n) == {"fact:ready", "priority:high"}
+    assert tracker.status(n) == "Todo"
+
+
+async def test_a_criteria_only_edit_keeps_the_context_section_and_the_marker() -> None:
+    tracker = FakeTracker()
+    tail = f"<!-- fact:proposed run-0/t -->\n{CONTEXT_START}\nfact's\n{CONTEXT_END}\n"
+    n = tracker.add("T", ("fact:planned",), f"Text.\n\n## Acceptance criteria\n\n- [ ] old\n\n{tail}")
+
+    await apply(source(tracker), Proposal(edit=[TaskEdit(key=_key(n), acceptance_criteria=["new"])]), RUN)
+
+    assert tracker.issues[n]["body"] == f"Text.\n\n## Acceptance criteria\n\n- [ ] new\n\n{tail}"
