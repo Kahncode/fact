@@ -496,6 +496,14 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 
 **Limits:** a GitHub LFS outage fails the `api` build; each fetch counts against the repository's LFS bandwidth (under 2 MB, and the stage is cached while `web/public/` is unchanged). Building the images in GitHub Actions from a checkout with LFS and having Railway deploy them (#117) would remove the stage, at the cost of building every image in CI on each push to `main`.
 
+### [2026-12-01 23:00] A task's page answers from the mirror; rows without a body fall back to the source
+
+**What:** #284 (6468f71). Every full row of the task mirror keeps its task's body in `tasks.body`, the nullable column #279 added (no new migration): the changes phase from the REST issue list (`from_rest`), hydrate from its GraphQL query (`from_graphql`, which already selected `body`), the task-files pass from the file; line endings normalised to `\n`. A minimal row's `body` is NULL, written so by `store._fill`. `GET /api/v1/projects/{p}/tasks/{key}` answers from a full row of that project that has a body, acceptance criteria parsed from it (`file_criteria`, now public in `fact.core.tasks`, for a file task; `acceptance_criteria` for an issue), and hydrates an issue after the response in a session of its own (`_hydrate_later`). Run start still reads the task from its source.
+
+**Why:** `docs/spec/16-decisions.md`, The task mirror keeps task bodies: opening a task no longer waits on the tracker, and internal tasks have somewhere to keep their bodies.
+
+**Limits:** a row mirrored before this change has a NULL body until the next pass that sees its `updated_at` move, or a hydrate; until then, and for a task not mirrored yet or an internal task, the page reads the task source and hydrates before answering, as before. A body edited on GitHub shows on the page one look late (the background hydrate catches it for the next look). Bodies are not searched.
+
 ### [2026-12-01 23:00] The plan gate leaves `Standard`: fact 0.8.0, old configs refused, runs in flight unaffected
 
 **What:** #316 (5488150). `Standard` loses the `approve_plan` stage and gate; `require_plan_approval` leaves `RunInput`, `Task`, `ProjectConfig`, the task-file parser, `.fact/project.yaml` and the web Settings view. The SDK snapshot drops the field and fact moves from 0.7.2 to 0.8.0; `.fact/project.yaml` declares `~0.7 || ~0.8` while `main`'s check is 0.7. The OpenAPI snapshot did not change.

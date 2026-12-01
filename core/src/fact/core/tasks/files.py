@@ -31,7 +31,8 @@ class _Entry:
     moved: bool = False
 
 
-def _criteria(body: str) -> list[str]:
+def file_criteria(body: str) -> list[str]:
+    """Checklist items under a task file's `## Acceptance criteria`, up to the next `## ` heading."""
     found: list[str] = []
     in_section = False
     for line in body.splitlines():
@@ -53,7 +54,7 @@ def _parse(path: Path, rel: str) -> _Entry:
         id=task_id,
         title=str(meta["title"]),
         body=body.replace("\r\n", "\n"),
-        acceptance_criteria=_criteria(body),
+        acceptance_criteria=file_criteria(body),
         type=meta.get("type", "feature"),
         complexity=meta.get("complexity", "standard"),
         priority=meta.get("priority") or "medium",

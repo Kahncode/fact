@@ -8327,7 +8327,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}": {
       "get": {
-        "description": "Show one task as its tracker has it now (mirrored again), with its place in the queue and every run of it.",
+        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer.",
         "operationId": "get_task_api_v1_projects__project__tasks__key__get",
         "parameters": [
           {

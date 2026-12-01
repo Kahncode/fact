@@ -554,7 +554,11 @@ export interface paths {
         };
         /**
          * Get Task
-         * @description Show one task as its tracker has it now (mirrored again), with its place in the queue and every run of it.
+         * @description Show one task with its place in the queue and every run of it.
+         *
+         *     A task the mirror holds with its body is shown from the mirror, and an issue is hydrated after the response; any
+         *     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
+         *     source, an issue hydrated before the answer.
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;

@@ -182,6 +182,21 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
     assert (await client.get(f"{TASKS}/gh:acme/app%2399")).status_code == 404  # noqa: PLR2004
 
 
+async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrates_it(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub
+) -> None:
+    await _mirror(app, github)
+    github.issues[1].body = "Edited on GitHub."
+    github.requests.clear()
+
+    detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
+
+    assert (detail["body"], detail["acceptance_criteria"], detail["state"]) == (BODY, ["it works"], "ready")
+    assert github.paths("GET", "/repos/acme/app/issues/1") == []  # the task source never read it
+    async with app.state.sessions() as session:  # the hydrate after the response brought the edit in
+        assert (await load(session))["gh:acme/app#1"].body == "Edited on GitHub."
+
+
 async def test_task_totals_sum_known_costs_and_count_unknown_ones(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:

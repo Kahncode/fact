@@ -15,7 +15,7 @@ from fact.core.tasks.base import (
     safe_key,
     source_for,
 )
-from fact.core.tasks.files import FileTaskSource
+from fact.core.tasks.files import FileTaskSource, file_criteria
 from fact.core.tasks.front_matter import task_file_id
 from fact.core.tasks.github_issues import GitHubIssuesSource
 from fact.core.tasks.internal import InternalTask, InternalTasks, InternalTaskSource
@@ -35,6 +35,7 @@ __all__ = [
     "TaskView",
     "branch_name",
     "dependency_key",
+    "file_criteria",
     "internal_key",
     "is_internal",
     "is_issue",
