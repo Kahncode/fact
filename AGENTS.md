@@ -14,7 +14,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 
 - **Design:** `docs/spec/`, one file per section. Start from `docs/spec/README.md` and read only what your task points to.
 - **Architecture:** `docs/ARCHITECTURE.md`, index of components and what exists in code today.
-- **Deploy:** `docs/deploy.md`, setting up the hosted factory step by step: the Railway services (images in `docker/`, config in `railway.toml` and `railway/`, settings in `fact.production.yaml`, `FACT_ENV=production`) and every variable each needs, Supabase (database, sign-in with sign-ups off, accounts created on the dashboard), email through Resend, Cloudflare DNS and Access, the GitHub App, the first pool token and the PC's runner.
+- **Deploy:** `docs/deploy.md`, setting up the hosted factory step by step: the Railway services (images in `docker/`, the project as Railway Infrastructure as Code in `.railway/railway.py`, applied with `scripts/railway_config.py`, settings in `fact.production.yaml`, `FACT_ENV=production`) and every variable each needs, Supabase (database, sign-in with sign-ups off, accounts created on the dashboard), email through Resend, Cloudflare DNS and Access, the GitHub App, the first pool token and the PC's runner.
 - **Decisions:** `docs/decisions.md`, implementation decisions, continued in `docs/decisions-2.md` and `docs/decisions-3.md` (new entries go in `docs/decisions-3.md`; design decisions are in `docs/spec/16-decisions.md`).
 - **Work:** GitHub issues on `Kahncode/fact` (`fact:ready` issues are tasks the scheduler may start; labels in `docs/spec/12-integrations.md`). `tasks/backlog.md` holds ideas and problems not yet planned. The file tasks under `tasks/` are the M0–M2 bootstrap; `tasks/README.md` explains their format.
 
@@ -27,7 +27,7 @@ fact/
 ├── AGENTS.md, CLAUDE.md   instructions (CLAUDE.md is the @AGENTS.md shim)
 ├── fact.yaml              factory settings (the `fact dev` config); its `projects` list is deprecated, imported once into the DB registry
 ├── fact.production.yaml   the hosted factory's overlay (`FACT_ENV=production`, `docs/deploy.md`)
-├── railway.toml, railway/ Railway config as code: `api` (railway.toml), `control-worker`, `sync`, `temporal`, `temporal-ui`
+├── .railway/railway.py   the Railway project as Infrastructure as Code: `api`, `control-worker`, `sync`, `temporal`, `temporal-db`
 ├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui
 ├── deploy/temporal/       the `temporal` image's config, entrypoint and server build with fact's JWT authorizer (README.md)
 ├── pyproject.toml         uv workspace root, ruff/black/import-linter/pytest config
@@ -37,7 +37,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, seeded_api.py and its seeded_live.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts and temporal_jwt_check.py
+├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, railway_config.py, seeded_api.py and its seeded_live.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts and temporal_jwt_check.py
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── docs/spec/             design, one file per section (start at README.md)

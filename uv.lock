@@ -465,6 +465,9 @@ version = "0.8.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
+deploy = [
+    { name = "railway-sdk" },
+]
 dev = [
     { name = "black" },
     { name = "detect-secrets" },
@@ -485,6 +488,7 @@ dev = [
 [package.metadata]
 
 [package.metadata.requires-dev]
+deploy = [{ name = "railway-sdk", specifier = "==0.7.0" }]
 dev = [
     { name = "black", specifier = ">=26.10.1" },
     { name = "detect-secrets", specifier = ">=1.5.0" },
@@ -1788,6 +1792,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/bb/85/62d54e223b4bc89ff85f087a5ce2648e5d929d3214d64613dbae17d5e045/pyyaml-6.0.4-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:a65339c24f2fb8d4419e06ceec1bda98bdcff727b3b533a81d5af6bb2dd34520", size = 845763, upload-time = "2026-11-20T23:37:01.331Z" },
     { url = "https://files.pythonhosted.org/packages/eb/40/6bd9090368664be984a83fd7fe64f8e044b067a52449679c309706e3199d/pyyaml-6.0.4-cp315-cp315t-win_amd64.whl", hash = "sha256:a3cc63af3d639d1609143711837b926183418260aae89ed95193c07b25b99d33", size = 163170, upload-time = "2026-11-20T23:37:02.3Z" },
     { url = "https://files.pythonhosted.org/packages/0d/22/468d36762a0c650cf2295052998eb1d419053335ea9ff48a043f5ae4d578/pyyaml-6.0.4-cp315-cp315t-win_arm64.whl", hash = "sha256:d276f23e2371deb5ee68dd252cc9c2402b806b54d8d2cc7efbb6c34c3a78d886", size = 156942, upload-time = "2026-11-20T23:37:03.209Z" },
+]
+
+[[package]]
+name = "railway-sdk"
+version = "0.7.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/a7/67013a27af3bdf33226ef15dad55dbd16561db9255b8238c59649ff0882e/railway_sdk-0.7.0.tar.gz", hash = "sha256:b5687d5936494e5a62ae7feaba20462fd261dd66cee07b4c234cdd6b2c78b5e0", size = 19961, upload-time = "2026-10-14T09:54:44.839Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/37/b7/dc3ba9c904d165e8b6c4bdfd8a4285b4f4711955030d4b893b1f051a4071/railway_sdk-0.7.0-py3-none-any.whl", hash = "sha256:2cabab22864dd36ea4538a5d14bc6c41f871cbfd05344182ec1a8a98b836b06c", size = 13386, upload-time = "2026-10-14T09:54:43.642Z" },
 ]
 
 [[package]]
