@@ -1,24 +1,33 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DayCharts } from "@/components/insights/day-charts";
-import { StagesTable } from "@/components/insights/stages";
+import { HeadlineNumbers } from "@/components/insights/headline";
+import { RunTimeChart } from "@/components/insights/run-time-chart";
+import { StagePanel } from "@/components/insights/stage-panel";
+import { StagesTable, type StageContext } from "@/components/insights/stages";
 import { TokensSection } from "@/components/insights/tokens";
+import { VersionBar } from "@/components/insights/version-bar";
 import { VersionsTable } from "@/components/insights/versions";
 import { RunGraph, type StageLink } from "@/components/run/run-graph";
-import { stageLines } from "@/lib/insights";
+import { StepLayout, type PanelKind } from "@/components/run/step-layout";
+import { RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
+import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
 
 type WorkflowInsights = Schemas["WorkflowInsights"];
 type Stage = Schemas["ManifestStage"];
+type StageInsight = Schemas["StageInsight"];
 
-// A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Pages, refined: Workflows): its PRs merged and runs per
-// day, the workflow's stage graph
-// with cost, time, attempts and failure rate on each stage, the same numbers as a table (with each stage's tokens), the
-// tokens per harness and model, and the workflow versions that ran in the window.
-// The graph and the table are linked: pointing at a stage (or focusing its row) lights it in both, and a click on
-// either picks it in both and brings its row into view; a second click, or Escape, lets it go.
+// A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Workflow dashboard), top to bottom: the version bar,
+// the headline numbers, how long a run takes, PRs merged and runs per day, the stage graph linked to its table, the
+// versions, then the tokens. Picking a stage (its node or its row) opens its panel in the split view; a second click,
+// its close button or Escape closes it. Picking a version (the bar, a chart's version line, a Versions row) filters the
+// numbers, the graph, the table and the panel to it, while the charts keep the whole window with its days highlighted.
 
-/** The latest manifest, else the stages the window's runs ran, in the API's order. */
+const STAGE_PANEL: PanelKind = { name: "stage panel", storageKey: "fact:stage-panel-width" };
+const FIELDS = "input, textarea, select, [contenteditable=true]";
+
+/** The version's manifest, else the stages its runs ran, in the API's order. */
 function manifestOf(insights: WorkflowInsights): Stage[] {
   if (insights.manifest) return insights.manifest;
   return insights.stages.map((stage) => ({
@@ -28,8 +37,8 @@ function manifestOf(insights: WorkflowInsights): Stage[] {
   }));
 }
 
-/** The stage pointed at and the one picked, shared by the graph and the table. */
-function useStageLink(table: RefObject<HTMLElement | null>): StageLink {
+/** The stage pointed at and the one picked, shared by the graph and the table; Escape lets the picked one go. */
+function useStageLink(table: RefObject<HTMLElement | null>): StageLink & { close: () => void } {
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
@@ -37,7 +46,9 @@ function useStageLink(table: RefObject<HTMLElement | null>): StageLink {
     const row = table.current?.querySelector(`[data-stage="${CSS.escape(picked)}"]`);
     row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPicked(null);
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest(FIELDS)) return;
+      setPicked(null);
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -51,36 +62,133 @@ function useStageLink(table: RefObject<HTMLElement | null>): StageLink {
     onPick: (stage) => {
       setPicked((current) => (current === stage ? null : stage));
     },
+    close: () => {
+      setPicked(null);
+    },
   };
 }
 
-export function WorkflowInsightsView({ insights, now }: { insights: WorkflowInsights; now: Date }) {
+/** The stage shown in the panel: the picked one, and the last picked while the panel closes. */
+function useShownStage(stages: readonly StageInsight[], picked: string | null) {
+  const [last, setLast] = useState(picked);
+  if (picked !== null && picked !== last) setLast(picked);
+  return stages.find((stage) => stage.stage_id === (picked ?? last));
+}
+
+export interface VersionPick {
+  version: number | undefined;
+  /** Picks a version or every version; `scroll` brings the page back to its top (a pick further down the page). */
+  onVersion: (version: number | undefined, scroll: boolean) => void;
+}
+
+export function WorkflowInsightsView({
+  insights,
+  now,
+  range,
+  header,
+  pick,
+}: {
+  insights: WorkflowInsights;
+  now: Date;
+  range: Range;
+  /** The page's title and toolbar, above the version bar. */
+  header: ReactNode;
+  pick: VersionPick;
+}) {
   const table = useRef<HTMLElement>(null);
   const link = useStageLink(table);
+  const { version } = pick;
+  const picked = insights.versions.find((candidate) => candidate.number === version);
+  const highlight = picked ? (day: string) => versionCovers(picked, day) : undefined;
+  const lines = versionLines(insights.versions, insights.time_days);
+  const fromLine = (number: number) => {
+    pick.onVersion(number, true);
+  };
+  const manifest = manifestOf(insights);
+  const inManifest = new Set(manifest.map((stage) => stage.id));
+  // with every version, the graph and the table are the current version's; the others' stages are listed apart
+  const current = insights.stages.filter((stage) => inManifest.has(stage.stage_id));
+  const older =
+    version === undefined ? insights.stages.filter((stage) => !inManifest.has(stage.stage_id)) : [];
+  const context: StageContext = {
+    runs: insights.headline.runs,
+    newIn: (stage) =>
+      version === undefined ? newIn(stage, insights.versions, insights.from) : null,
+  };
   const annotations = Object.fromEntries(
-    insights.stages.map((stage) => [stage.stage_id, stageLines(stage)]),
+    current.map((stage) => [stage.stage_id, stageLines(stage)]),
   );
+  const shown = useShownStage(insights.stages, link.picked);
+  const open = link.picked !== null && shown !== undefined;
+  const against =
+    version === undefined
+      ? `vs previous ${RANGE_LABELS[range]}`
+      : insights.headline.previous
+        ? `vs v${String(version - 1)}`
+        : "no version before";
   return (
-    <>
-      <p className="text-sm text-muted-foreground">
-        <span className="font-mono font-bold text-foreground">{insights.runs}</span>{" "}
-        {insights.runs === 1 ? "run" : "runs"} of {insights.workflow_type} in this range
-      </p>
-      <DayCharts days={insights.days} merged={insights.merged_days} />
-      <RunGraph manifest={manifestOf(insights)} now={now} annotations={annotations} link={link} />
-      <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
-        <h2 id="workflow-stages" className="text-lg font-semibold">
-          Per stage
-        </h2>
-        <StagesTable stages={insights.stages} link={link} />
-      </section>
-      <TokensSection insights={insights} />
-      <section aria-labelledby="workflow-versions" className="flex flex-col gap-2">
-        <h2 id="workflow-versions" className="text-lg font-semibold">
-          Versions
-        </h2>
-        <VersionsTable versions={insights.versions} />
-      </section>
-    </>
+    <StepLayout
+      className="flex flex-col gap-6 py-6 sm:py-8"
+      kind={STAGE_PANEL}
+      open={open}
+      main={
+        <>
+          {header}
+          <VersionBar
+            versions={insights.versions}
+            picked={version}
+            onPick={(number) => {
+              pick.onVersion(number, false);
+            }}
+          />
+          <HeadlineNumbers headline={insights.headline} against={against} />
+          <RunTimeChart
+            days={insights.time_days}
+            versions={lines}
+            picked={version}
+            highlight={highlight}
+            onPickVersion={fromLine}
+          />
+          <DayCharts days={insights.days} merged={insights.merged_days} highlight={highlight} />
+          <RunGraph manifest={manifest} now={now} annotations={annotations} link={link} />
+          <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
+            <h2 id="workflow-stages" className="text-lg font-semibold">
+              Stages
+            </h2>
+            <StagesTable stages={current} context={context} link={link} />
+            {older.length > 0 && (
+              <>
+                <h3 className="mt-4 text-base font-semibold">Not in the current version</h3>
+                <StagesTable
+                  label="Not in the current version"
+                  stages={older}
+                  context={context}
+                  link={link}
+                />
+              </>
+            )}
+          </section>
+          <section aria-labelledby="workflow-versions" className="flex flex-col gap-2">
+            <h2 id="workflow-versions" className="text-lg font-semibold">
+              Versions
+            </h2>
+            <VersionsTable versions={insights.versions} picked={version} onPick={fromLine} />
+          </section>
+          <TokensSection insights={insights} />
+        </>
+      }
+      panel={
+        shown && (
+          <StagePanel
+            stage={shown}
+            versions={versionLines(insights.versions, shown.days)}
+            picked={version}
+            highlight={highlight}
+            onPickVersion={fromLine}
+            onClose={link.close}
+          />
+        )
+      }
+    />
   );
 }
