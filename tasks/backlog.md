@@ -203,3 +203,7 @@ Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, H
 ## Pools page
 
 A page for the factory's runner pools and their connected runners (`GET /api/v1/pools` has the data: kind, cap, slots, runners with machine id, last seen, paused until, `PoolLoad.hold`). It becomes the link of a `machine` refusal's card (`11-ui-and-notifications.md`, Refusals), which links nowhere until it exists. Pool tokens (`POST /api/v1/pools/{pool}/tokens`) could be managed there too.
+
+## Public showcase: listing and search
+
+Public projects (`16-decisions.md`, Public projects) are reached by direct link only. Later: an anonymous landing that lists the factory's public projects, and a search over them, built on a `visible(viewer)` query helper every listing goes through, with the leakage walk in `19-cloud.md`, Auth extended to it. Needs a decision on who curates the list (an admin flag per public project, or all of them) and what `/` shows a signed-out visitor.
