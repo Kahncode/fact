@@ -82,9 +82,18 @@ class NotificationKind(StrEnum):
     USAGE_WAIT = "usage_wait"  # a run paused on the Claude usage limit until its reset
 
 
-# Kinds that only inform: reading one resolves it. Every other kind asks a person for something and leaves the inbox
-# only once that is done (`fact.api.notification_resolve`); none is ever dismissed by hand.
-INFORMATIONAL_KINDS: frozenset[str] = frozenset({NotificationKind.RUN_FINISHED, NotificationKind.STEP_NOTICE})
+# Kinds that only inform: reading one resolves it. A failed run and a usage pause ask nothing: the scheduler retries a
+# failure, a hold (`task_held`) asks for what a person must do, and a pause resumes by itself. Every other kind asks a
+# person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`); none is ever
+# dismissed by hand.
+INFORMATIONAL_KINDS: frozenset[str] = frozenset(
+    {
+        NotificationKind.RUN_FINISHED,
+        NotificationKind.STEP_NOTICE,
+        NotificationKind.RUN_FAILED,
+        NotificationKind.USAGE_WAIT,
+    }
+)
 
 
 class NotificationSeverity(StrEnum):
