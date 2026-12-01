@@ -2,8 +2,8 @@
 
 How to set up the hosted factory (`docs/spec/19-cloud.md`): the control plane on Railway, the factory DB and sign-in on
 Supabase, email through Resend, DNS and admin access through Cloudflare, and the runner on your PC. Follow the steps in
-order. The Railway project is declared in `.railway/railway.py` (Railway's Infrastructure as Code) and applied from
-your PC; CI deploying version bumps comes later (#117).
+order. The Railway project is declared in `.railway/railway.py` (Railway's Infrastructure as Code), set up from your
+PC and then changed and deployed by CI: a version bump of `main` deploys the API (§4, Deploys).
 
 ## What gets deployed
 
@@ -154,10 +154,14 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
 3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply
    would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
    service, a volume, a variable).
-4. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates `temporal-db` and its volume,
-   `temporal`, `api` with its `/data` volume and its custom domain `app.sofact.dev`, `control-worker` and the `sync`
-   cron, each built from its Dockerfile on `main` once CI is green on the commit (Wait for CI), rebuilt only when a
-   file its image is built from changes (`watchPatterns`), and deploys them.
+4. **Apply**: `FACT_DEPLOY_SHA=<the commit of main to deploy> uv run --group deploy python scripts/railway_config.py
+   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume and its custom domain
+   `app.sofact.dev`, `control-worker` and the `sync` cron, each built from its Dockerfile in the repository, and
+   deploys `api` and `sync` at that commit. No service has a branch trigger, so a push deploys nothing by itself
+   (Deploys, below). Deploy `temporal` and `control-worker` once from a checkout of `main`: `railway up --service
+   temporal`, then `railway up --service control-worker`. Once the API answers, `scripts/railway_config.py` reads the
+   commit it runs (`GET /api/v1/version`) whenever `FACT_DEPLOY_SHA` is not set, so a plan or an apply from your PC
+   never moves it.
 5. **Set the secrets** (step 6): the file declares each with `preserve()`, so an apply keeps the value Railway holds and
    never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
    --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
@@ -169,8 +173,25 @@ Once the variables are set the services come up in this order by themselves: `te
 with the `default` namespace registered), `api` (the pre-deploy migrations, then `/health` answers), `control-worker`
 (`worker_started` in its log), `sync` (its first pass at the next full hour; **Run now** on the cron to try it).
 
-**Changing the project**: edit `.railway/railway.py`, plan, apply. A change made on the dashboard is drift: the next
-plan lists it and the next apply reverts it, so settings never change there (secret values aside). Temporal's TCP
+**Deploys** (`docs/spec/19-cloud.md`, Upgrades; until 1.0, a version bump is a deploy): CI's `deploy` job runs on a
+push to `main` that moves the version in the root `pyproject.toml` (a patch included; `scripts/deploy_changes.py`
+compares it with the commit before the push), once every CI job is green. It applies `.railway/railway.py` with
+`FACT_DEPLOY_SHA` set to the pushed commit (`scripts/railway_deploy.py`), so Railway builds that commit for `api` and
+`sync` (passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once
+the API runs it. A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
+CI. Deploys never overlap (one concurrency group, never cancelled), and a commit older than the one the API runs is
+skipped, so pushes deploy in order. The control worker is not redeployed: it follows the API's version (M5.4).
+`temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by
+hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` Actions secret, a
+project token for `production`.
+
+**Changing the project**: edit `.railway/railway.py` in a PR. The `Railway plan` workflow comments the plan on the PR
+(`railwayapp/config`), and once the PR is merged and CI is green, CI's `railway-apply` job applies that plan as
+reviewed; a push that also moves the version applies the file with its deploy instead, once. A plan pins the
+environment as it was: when a deploy or another apply lands first, the apply fails and the PR needs a fresh plan (push
+to it again). A change pushed to `main` without a PR has no plan and is not applied. Afterwards
+`scripts/railway_config.py plan` reports the configuration up to date. A change made on the dashboard is drift: the
+next plan lists it and the next apply reverts it, so settings never change there (secret values aside). Temporal's TCP
 proxy, for example, is `TEMPORAL_PUBLIC = True` and an apply (step 12). Turning it off again is `TEMPORAL_PUBLIC =
 False`, but the first applies did not remove a proxy that was there: delete it under the service's **Settings >
 Networking** too, then check the plan is up to date.
