@@ -19,6 +19,7 @@ jobs:
     # a fork's PR gets no secrets
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    environment: production  # holds the RAILWAY_TOKEN secret
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

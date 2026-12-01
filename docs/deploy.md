@@ -186,8 +186,8 @@ group runs also deploys the newest version bump whose deploy was cancelled with 
 deploy is never lost. A commit older than the one the API runs is skipped, so pushes deploy in order. The control
 worker is not redeployed: it follows the API's version (M5.4).
 `temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by
-hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` Actions secret, a
-project token for `production`.
+hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` secret, a Railway
+project token for `production`, in the GitHub environment `production`: the jobs that reach Railway run in it.
 
 **Changing the project**: edit `.railway/railway.py` in a PR. The `Railway plan` workflow comments the plan on the PR
 (`railwayapp/config`), and once the PR is merged and CI is green, CI's `railway-apply` job applies that plan as
