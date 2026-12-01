@@ -34,7 +34,13 @@ BASE_OUTPUT_SCHEMA: dict[str, Any] = {
             ),
         },
         "summary": {"type": "string", "description": "A few lines of markdown: what you did and why."},
-        "blocker": {"type": "string", "description": "When blocked: what stopped you and what would unblock it."},
+        "blocker": {
+            "type": "string",
+            "description": (
+                "When blocked: what stopped you and what would unblock it, self-contained. Without a `question`, fact"
+                " asks a person this as it stands."
+            ),
+        },
         "question": {
             "type": "string",
             "description": (

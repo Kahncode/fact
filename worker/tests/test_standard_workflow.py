@@ -151,7 +151,7 @@ async def test_a_person_approving_exhausted_checks_sends_them_round_again() -> N
 
 
 async def test_a_fix_that_does_not_pass_asks_saying_how_many_fixes_ran() -> None:
-    fakes = FakeActivities(test_failures=100, fix_checks_script=[blocked()])  # blocked without a question
+    fakes = FakeActivities(test_failures=100, fix_checks_script=[blocked()])  # blocked with no question and no blocker
     result, _ = await run_standard(fakes, "run-fix-blocked")
 
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
@@ -241,6 +241,8 @@ async def test_retryable_block_twice_needs_a_human() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert len(fakes.of(AGENT_STEP)) == MAX_RESUMES + 1  # one resume, never more
+    (gate,) = fakes.gates(RECORD_GATE_OPENED)  # out of resumes, the blocker goes to a person
+    assert "API rate limit" in gate.details["question"]
     assert fakes.of(OPEN_CHANGE_SET) == []
 
 

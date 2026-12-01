@@ -13,10 +13,10 @@ the run that the scheduler would start again from a fresh clone.
 Separately, a session the subscription's usage limit refused (`rate_limited`) is resumed once the limit resets, at
 its `resume_at`, up to `MAX_LIMIT_PAUSES` times; these pauses do not count against `MAX_RESUMES`.
 
-A session that answered `blocked` with a `question` is resumed once a person answered it (`fact.sdk.asking`, through
+A session that answered `blocked` with a `question` or a `blocker` is resumed once a person answered it (`fact.sdk.asking`, through
 `AgentSteps.session`), as many times as it asks; this is not a resume these rules count.
 
-Everything else (the turn limit, a timeout, a blocked answer that is neither retryable nor a question) is final.
+Everything else (the turn limit, a timeout, a blocked answer that is neither retryable nor asks a person) is final.
 """
 
 from datetime import UTC, datetime, timedelta
