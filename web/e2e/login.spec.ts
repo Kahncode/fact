@@ -6,7 +6,6 @@ const PAGES = [
   "/",
   "/projects",
   "/new/project",
-  "/runs",
   "/projects/demo",
   "/projects/demo/inbox",
   "/projects/demo/tasks",

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Select } from "@/components/ui/select";
 import { Icon } from "@/components/icons";
 import {
   KIND_FILTERS,
@@ -128,16 +129,16 @@ export function SortControl({
   onSort: (sort: InboxSort) => void;
 }) {
   return (
-    <select
+    <Select
+      variant="ghost"
       aria-label="Sort"
       value={sort}
       onChange={(event) => {
         onSort(event.target.value === "newest" ? "newest" : "priority");
       }}
-      className="field-sizing-content h-7 rounded-md border-0 bg-transparent pr-1 pl-2 text-xs text-ink-muted hover:bg-accent hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <option value="priority">Priority</option>
       <option value="newest">Newest</option>
-    </select>
+    </Select>
   );
 }

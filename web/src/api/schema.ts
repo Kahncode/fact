@@ -728,6 +728,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Task
+         * @description Re-read the issue and its relations from GitHub into the mirror now.
+         */
+        post: operations["sync_task_api_v1_projects__project__tasks__key__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tracker": {
         parameters: {
             query?: never;
@@ -4316,6 +4336,13 @@ export interface components {
          * @enum {string}
          */
         TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        /** TaskSynced */
+        TaskSynced: {
+            /** Key */
+            key: string;
+            /** Mirrored */
+            mirrored: boolean;
+        };
         /**
          * TaskTotals
          * @description Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.
@@ -5991,6 +6018,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_task_api_v1_projects__project__tasks__key__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSynced"];
                 };
             };
             /** @description Validation Error */

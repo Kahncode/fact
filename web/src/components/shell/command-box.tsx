@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
+import type { Schemas } from "@/api/client";
 import { projectsQuery, searchQuery } from "@/api/queries";
+import { useSyncTask } from "@/api/task-label-queries";
 import { commandItems, type Command, type CommandItem } from "@/lib/commands";
 import { usePageActionList } from "@/lib/page-actions";
 import { useRecent } from "@/lib/recent";
@@ -48,6 +50,29 @@ function useRunCommand() {
   };
 }
 
+/** The project whose repositories hold `repo` (case-insensitive, as GitHub names are). */
+function projectOfRepo(
+  projects: readonly Schemas["ProjectOut"][],
+  repo: string,
+): string | undefined {
+  const wanted = repo.toLowerCase();
+  return projects.find((known) =>
+    [known.home_repo, ...known.repositories.map((r) => r.full_name)].some(
+      (name) => name.toLowerCase() === wanted,
+    ),
+  )?.name;
+}
+
+/** Sync from GitHub: open the task's page at once, and sync the issue into the mirror meanwhile. */
+function useSync() {
+  const navigate = useNavigate();
+  const syncTask = useSyncTask();
+  return (project: string, key: string) => {
+    void navigate({ to: "/projects/$project/tasks/$key", params: { project, key } });
+    syncTask(project, key);
+  };
+}
+
 /** What the box lists for `text`: the search's results for that text alone, the recent items, the page's actions. */
 function useItems(text: string, open: boolean) {
   const { project } = useParams({ strict: false });
@@ -57,14 +82,17 @@ function useItems(text: string, open: boolean) {
   const current = settled === text && text.trim() !== "";
   const recent = useRecent();
   const actions = usePageActionList();
-  // Outside a project, every project's pages are listed once there is text.
-  const projects = useQuery({ ...projectsQuery, enabled: open && !project && text.trim() !== "" });
+  // Outside a project, every project's pages are listed once there is text; a key names its project by repository.
+  const projects = useQuery({ ...projectsQuery, enabled: open && text.trim() !== "" });
+  const sync = useSync();
   const items = commandItems(text, {
     project,
-    projects: (projects.data ?? []).map((known) => known.name),
+    projects: project ? [] : (projects.data ?? []).map((known) => known.name),
     recent,
     actions,
     found: current ? found.data : undefined,
+    projectOfRepo: (repo) => projectOfRepo(projects.data ?? [], repo),
+    sync,
   });
   return { items, settled, found };
 }

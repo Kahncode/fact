@@ -3,9 +3,9 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
+import type { IconName } from "@/lib/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
-import { usePageActions } from "@/lib/page-actions";
 
 type Run = Schemas["RunDetail"];
 
@@ -22,6 +22,7 @@ function ActionForm({
   name,
   prompt,
   submitLabel,
+  submitIcon,
   destructive = false,
   pending,
   error,
@@ -32,6 +33,7 @@ function ActionForm({
   name: string;
   prompt: string;
   submitLabel: string;
+  submitIcon: IconName;
   destructive?: boolean;
   pending: boolean;
   error: Error | null;
@@ -77,11 +79,12 @@ function ActionForm({
           disabled={!text.trim()}
           pending={pending}
         >
+          <Icon name={submitIcon} />
           {submitLabel}
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={() => {
             onCancel();
@@ -112,6 +115,7 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
       name="Stop the run"
       prompt="Why stop it? The next run of the task gets this in its handoff note."
       submitLabel="Stop run"
+      submitIcon="stop"
       destructive
       pending={stop.isPending}
       error={stop.error}
@@ -135,13 +139,14 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
   );
 }
 
-function InstructionForm({ run, onDone }: { run: Run; onDone: () => void }) {
+export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void }) {
   const add = useAddInstruction(run.id);
   return (
     <ActionForm
       name="Add an instruction"
       prompt="Instruction for the run's next agent step (a running step is not interrupted)"
       submitLabel="Queue instruction"
+      submitIcon="instruct"
       pending={add.isPending}
       error={add.error}
       onSubmit={(text) => {
@@ -175,57 +180,5 @@ export function QueuedInstructions({ instructions }: { instructions: readonly st
         ))}
       </ul>
     </section>
-  );
-}
-
-export function RunActions({ run }: { run: Run }) {
-  const [open, setOpen] = useState<"stop" | "instruction" | null>(null);
-  const [notice, setNotice] = useState<string>();
-  const active = run.status !== "finished";
-  const close = (message?: string) => {
-    setOpen(null);
-    setNotice(message);
-  };
-  const stop = () => {
-    setOpen("stop");
-  };
-  const addInstruction = () => {
-    setOpen("instruction");
-  };
-  // The header's command box offers Add instruction, never Stop (`page-actions.ts`).
-  usePageActions(
-    active
-      ? [
-          {
-            id: "run:add-instruction",
-            label: "Add instruction",
-            detail: run.id,
-            run: addInstruction,
-          },
-        ]
-      : [],
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      {active && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={stop}>
-            <Icon name="stop" />
-            Stop
-          </Button>
-          <Button variant="outline" size="sm" onClick={addInstruction}>
-            <Icon name="instruct" />
-            Add instruction
-          </Button>
-        </div>
-      )}
-      {open === "stop" && <StopForm run={run} onDone={close} />}
-      {open === "instruction" && <InstructionForm run={run} onDone={close} />}
-      {notice && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
-      )}
-    </div>
   );
 }

@@ -1,4 +1,9 @@
-"""Hydrate: `POST /tasks/{key}/hydrate` re-reads a task into the mirror; `report_status` calls it after its writes."""
+"""
+Hydrate re-reads a task into the mirror.
+
+`POST /tasks/{key}/hydrate` as `report_status` calls it after its writes, and the UI's Sync from GitHub through
+`POST /projects/{project}/tasks/{key}/sync`.
+"""
 
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -58,6 +63,20 @@ async def test_hydrate_mirrors_the_task_and_drops_it_once_deleted(client: AsyncC
     del github.issues[1]
     assert (await client.post(HYDRATE)).json() == {"key": TASK, "task": None}
     assert (await client.post("/api/v1/tasks/task:M1-01/hydrate")).status_code == 422  # noqa: PLR2004
+
+
+async def test_sync_from_the_ui_mirrors_the_issue_now(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
+    sync = f"/api/v1/projects/{PROJECT}/tasks/gh:acme/app%231/sync"
+    github.issues[1].labels = [READY, "priority:urgent"]
+
+    assert (await client.post(sync)).json() == {"key": TASK, "mirrored": True}
+
+    async with app.state.sessions() as session:
+        assert (await load(session))[TASK.lower()].priority == "urgent"
+    assert (
+        await client.post(f"/api/v1/projects/{PROJECT}/tasks/fact:{PROJECT}/nightly/sync")
+    ).status_code == 422  # noqa: PLR2004
+    assert (await client.post("/api/v1/projects/nope/tasks/gh:acme/app%231/sync")).status_code == 404  # noqa: PLR2004
 
 
 async def test_a_label_report_status_adds_is_in_the_mirror_when_it_returns(

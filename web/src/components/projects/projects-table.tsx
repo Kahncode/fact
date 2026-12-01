@@ -9,6 +9,7 @@ import {
   type ProjectSummary,
 } from "@/components/projects/summary";
 import { RelativeTime } from "@/components/relative-time";
+import { StatusChip } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
@@ -19,17 +20,17 @@ import { cn } from "@/lib/utils";
 
 const NUMBER = "font-mono tabular-nums";
 
-const PILLS: Record<ProjectState, string> = {
-  Active: "bg-sage-soft text-sage-ink",
-  Onboarding: "bg-status-running/15 text-status-running",
-  Paused: "bg-status-waiting/15 text-status-waiting",
+const TONES: Record<ProjectState, string> = {
+  Active: "bg-status-passed",
+  Onboarding: "bg-status-running",
+  Paused: "bg-status-waiting",
 };
 
 function StatePill({ state }: { state: ProjectState }) {
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", PILLS[state])}>
+    <StatusChip tone={TONES[state]} size="sm">
       {state}
-    </span>
+    </StatusChip>
   );
 }
 

@@ -167,7 +167,7 @@ export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"
         <ErrorState message={`Could not read the workflow files: ${workflows.data.error}`} />
       )}
       {workflows.data && !workflows.data.error && workflows.data.workflows.length === 0 && (
-        <Empty title="No workflow files">
+        <Empty title="No workflow files" sketch="folder">
           The project has no <code>.fact/workflows/*.yaml</code>.
         </Empty>
       )}
