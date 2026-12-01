@@ -690,6 +690,12 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** the run's own routes already carry everything the wizard shows, so the view adds no API. Redirecting in the layout, from the projects list the shell already reads, covers every page under the project, today's and later ones.
 **Limits:** `configure` is answered with the gate card's Approve or Reject and a reply, not a form of its choices, until the `onboard` workflow defines them. An onboarding project's row on `/projects` still shows its numbers, not its onboarding step.
 
+### [2026-12-01 20:00] The factory project may share its home; its build id is still compared
+
+**What:** #373. `fact.worker.generation.check_duplicates` leaves the factory project out of the shared-home comparison, on either side, and keeps the build id comparison. The config rounds (`config_versions.py`) call the same function, so the rule holds there too.
+**Why:** the factory project's home is the factory repository, the home of the project working on fact itself (`fact`, `Kahncode/fact`), but it loads from the pin's `factory/.fact/`, not its home's `.fact/`: its build id and queue (`wf-factory`) differ, so nothing clashes, and neither project may be deleted as the refusal advised. Refused, `factory` would never be served once it has a workflow.
+**Limits:** two ordinary projects sharing a home are still refused.
+
 ### [2026-12-02 05:00] Onboarding scaffolds the stock `plan` workflow
 
 **Commit:** db21508 feat(sdk): onboarding scaffolds the stock plan workflow

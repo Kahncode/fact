@@ -61,11 +61,17 @@ def check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) 
     Refuse `project` when a loaded one shares its home (or its build id: one process polls a queue once per build id).
 
     By home, not only build id: when a shared home's `.fact/` moves, the twin's new build id differs from the served
-    project's old one, and whichever a round checks first would otherwise take the home.
+    project's old one, and whichever a round checks first would otherwise take the home. The factory project is
+    exempt from the home comparison: it loads from the pin's `factory/.fact/`, not its home's `.fact/`, so it shares
+    its home with the project working on the factory's repository without a clash; its build id is still compared.
     """
 
+    def same_home(p: ProjectWorkflows) -> bool:
+        exempt = is_factory(p.project) or is_factory(project.project)
+        return not exempt and p.home.lower() == project.home.lower()
+
     def shares(p: ProjectWorkflows) -> bool:
-        return p.project != project.project and (p.version == project.version or p.home.lower() == project.home.lower())
+        return p.project != project.project and (p.version == project.version or same_home(p))
 
     clash = next((p for p in loaded if shares(p)), None)
     if clash is not None:
@@ -101,7 +107,8 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     Load every registered project (`refs`), at `pins[name]` when given, else at its head; a failing one is skipped.
 
     With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`,
-    classified by where its fix is made; a project sharing a loaded one's home (and build id) is a `factory` one.
+    classified by where its fix is made; a project sharing a loaded one's home (and build id) is a `factory` one,
+    except the factory project, which may share its home (`check_duplicates`).
     """
     loaded: list[ProjectWorkflows] = []
     pins = pins or {}
