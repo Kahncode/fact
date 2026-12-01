@@ -21,6 +21,8 @@ from fact.core.activity_contract import (
     ReportStatusInput,
     RunFinishedInput,
     RunStartedInput,
+    machine_queue,
+    runner_queue,
 )
 from fact.core.enums import RunOutcome
 from fact.core.types import RunInput, RunResult, Task
@@ -28,13 +30,17 @@ from fact.worker.activity_workers import activity_workers
 from fact.worker.deployments import deployment_config, set_current_version
 from fact.worker.loader import ProjectWorkflows, load_workflows, sandbox_runner, version_id
 from temporalio import activity
-from temporalio.client import WorkflowExecutionStatus
+from temporalio.api.deployment.v1 import WorkerDeploymentVersion as VersionMessage
+from temporalio.api.enums.v1 import WorkerDeploymentVersionStatus
+from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentVersionRequest
+from temporalio.client import Client, WorkflowExecutionStatus
 from temporalio.common import VersioningBehavior
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 TEMPORAL = shutil.which("temporal")
+CURRENT = WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT
 PINNED = """
 from temporalio import workflow
 
@@ -199,3 +205,60 @@ async def test_two_generations_each_run_their_own_runs_activities(tmp_path: Path
     assert {build for _, build in ran_b} == {gen_b.version}
     assert [name for name, _ in ran_a].count(RECORD_RUN_FINISHED) == 1
     assert [name for name, _ in ran_b].count(RECORD_RUN_FINISHED) == 1
+
+
+@activity.defn(name="noop")
+async def _noop() -> None:
+    return None
+
+
+@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
+async def test_a_new_version_is_made_current_while_the_old_runner_polls_its_queues(tmp_path: Path) -> None:
+    """The new generation's runner starts only after its version is current: the old runner's queues do not block."""
+    project, home = f"run-{uuid.uuid4().hex[:8]}", "c" * 40
+    workflows_dir = tmp_path / ".fact" / "workflows"
+    workflows_dir.mkdir(parents=True)
+    (workflows_dir / "pinned.py").write_text(PINNED, encoding="utf-8")
+    workflows = load_workflows(project, tmp_path, home)
+    old = ProjectWorkflows(project, "acme/home", home, tmp_path, version_id("d" * 40, home), workflows)
+    new = ProjectWorkflows(project, "acme/home", home, tmp_path, version_id("e" * 40, home), workflows)
+    runner_queues = {runner_queue(project), machine_queue(project, "pc")}
+
+    env_cm = await WorkflowEnvironment.start_local(
+        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
+    )
+    async with env_cm as env, AsyncExitStack() as stack:
+        old_workers = [
+            _workflow_worker(env.client, old),
+            *(
+                Worker(env.client, task_queue=queue, activities=[_noop], deployment_config=deployment_config(old))
+                for queue in sorted(runner_queues)
+            ),
+        ]
+        for worker in old_workers:
+            await stack.enter_async_context(worker)
+        async with asyncio.timeout(30):  # the server lists a version's queues shortly after their first poll
+            while not runner_queues <= await _version_queues(env.client, old):  # noqa: ASYNC110 - server state
+                await asyncio.sleep(0.2)
+        await set_current_version(env.client, old)
+
+        await stack.enter_async_context(_workflow_worker(env.client, new))  # the new control worker, no runner yet
+        await set_current_version(env.client, new)
+
+        described = await env.client.workflow_service.describe_worker_deployment_version(_describe(env.client, new))
+    assert described.worker_deployment_version_info.status == CURRENT
+
+
+def _describe(client: Client, version: ProjectWorkflows) -> DescribeWorkerDeploymentVersionRequest:
+    return DescribeWorkerDeploymentVersionRequest(
+        namespace=client.namespace,
+        deployment_version=VersionMessage(deployment_name=version.deployment_name, build_id=version.version),
+    )
+
+
+async def _version_queues(client: Client, version: ProjectWorkflows) -> set[str]:
+    try:
+        described = await client.workflow_service.describe_worker_deployment_version(_describe(client, version))
+    except Exception:  # noqa: BLE001 - not registered yet
+        return set()
+    return {info.name for info in described.worker_deployment_version_info.task_queue_infos}
