@@ -1,0 +1,45 @@
+"""
+Set up a clone of fact for development: `.fact/repo.yaml`'s setup, and the first step of running fact locally.
+
+Each command is printed as `$ ...` before it runs, as the setup step logs its commands. pnpm runs with web/ as its
+working directory: corepack picks the pnpm version from the `package.json` nearest the working directory (never
+`--dir`), and the repository root has none, so `pnpm --dir web` from the root runs the latest pnpm, which refuses
+web/'s pinned version (`ERR_PNPM_BAD_PM_VERSION`) once a newer one is released.
+"""
+
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STEPS: list[tuple[list[str], Path]] = [
+    (["uv", "sync"], ROOT),
+    (["uv", "run", "pre-commit", "install", "--install-hooks"], ROOT),
+    (["pnpm", "install", "--frozen-lockfile"], ROOT / "web"),
+]
+HINTS = {"uv": "install uv", "pnpm": "corepack enable"}
+
+
+def run(argv: list[str], cwd: Path) -> int:
+    where = "" if cwd == ROOT else f"(in {cwd.relative_to(ROOT).as_posix()}/) "
+    print(f"$ {where}{shlex.join(argv)}", flush=True)
+    program = shutil.which(argv[0])
+    if program is None:
+        print(f"error: {argv[0]} is not on PATH ({HINTS[argv[0]]})", file=sys.stderr)
+        return 1
+    return subprocess.run([program, *argv[1:]], cwd=cwd, check=False).returncode  # noqa: S603
+
+
+def main() -> int:
+    for argv, cwd in STEPS:
+        code = run(argv, cwd)
+        if code != 0:
+            print(f"command exited with {code}", file=sys.stderr)
+            return code
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

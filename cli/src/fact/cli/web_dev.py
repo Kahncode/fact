@@ -37,8 +37,9 @@ def ui_url() -> str:
     return f"http://localhost:{UI_PORT}"
 
 
-def vite_argv(pnpm: str, web: Path) -> list[str]:
-    return [pnpm, "--dir", str(web), "dev", "--port", str(UI_PORT), "--strictPort"]
+def vite_argv(pnpm: str) -> list[str]:
+    """Run in web/: corepack picks pnpm's version from the `package.json` nearest the working directory, not `--dir`."""
+    return [pnpm, "dev", "--port", str(UI_PORT), "--strictPort"]
 
 
 def vite_env(settings: Settings, environ: Mapping[str, str]) -> dict[str, str]:
@@ -68,11 +69,17 @@ def _pump(out: IO[bytes], popen: subprocess.Popen[bytes], stopping: threading.Ev
         emit(NAME, WIDTH, f"the UI dev server exited with code {popen.wait()}")
 
 
-def _popen(argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]:
+def _popen(argv: list[str], env: dict[str, str], cwd: Path | None) -> subprocess.Popen[bytes]:
     # Windows: its own hidden console, so Ctrl-C does not reach `pnpm.cmd` (which would ask to end the batch job)
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
     return subprocess.Popen(  # noqa: S603
-        argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=flags
+        argv,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        creationflags=flags,
     )
 
 
@@ -89,9 +96,9 @@ def _bind_to_us(pid: int) -> contextlib.AbstractContextManager[object]:
 
 
 @contextlib.contextmanager
-def attached(argv: list[str], env: dict[str, str]) -> Iterator[subprocess.Popen[bytes]]:
-    """Run `argv` for the duration of the block, its output printed as `web`; it never outlives this process."""
-    popen = _popen(argv, env)
+def attached(argv: list[str], env: dict[str, str], cwd: Path | None = None) -> Iterator[subprocess.Popen[bytes]]:
+    """Run `argv` in `cwd` for the duration of the block, its output printed as `web`; it never outlives this process."""
+    popen = _popen(argv, env, cwd)
     stopping = threading.Event()
     assert popen.stdout is not None  # noqa: S101 (stdout=PIPE)
     pump = threading.Thread(target=_pump, args=(popen.stdout, popen, stopping), name="tail-web", daemon=True)
@@ -116,6 +123,6 @@ def ui_dev_server(settings: Settings, source: Path) -> Iterator[None]:
         emit(NAME, WIDTH, f"port {UI_PORT} is taken (a Vite dev server left running?): not starting the UI dev server")
         yield
         return
-    with attached(vite_argv(pnpm, web), vite_env(settings, os.environ)):
+    with attached(vite_argv(pnpm), vite_env(settings, os.environ), web):
         emit(NAME, WIDTH, f"UI dev server (this repository's web/): {ui_url()}")
         yield
