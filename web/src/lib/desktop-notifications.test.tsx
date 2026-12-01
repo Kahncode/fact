@@ -100,6 +100,7 @@ test("a notification created while the app is open shows on the desktop, and cli
           paused: false,
           repositories: [],
           held: [],
+          open_runs: 0,
         },
       ]),
     ),

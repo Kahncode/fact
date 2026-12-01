@@ -15,7 +15,7 @@ import { tabRoute } from "@/lib/switch-tab";
 import { http, server } from "@/test/server";
 
 function project(id: number, name: string): Schemas["ProjectOut"] {
-  return { id, name, home_repo: `example/${name}`, repositories: [], paused: false };
+  return { id, name, home_repo: `example/${name}`, repositories: [], paused: false, open_runs: 0 };
 }
 
 test.each([

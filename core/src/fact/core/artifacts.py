@@ -15,6 +15,7 @@ from fact.core.presign import URLSigner
 
 PresignMethod = Literal["GET", "PUT"]
 TMP_DIR = ".tmp"
+STEP_LOGS = "step-logs"  # under a machine's `data_dir`: `step-logs/<run_id>/`, the step logs its runner kept
 _WINDOWS_LOCK_OFFSET = 2**31 - 2  # Windows locks byte ranges (32-bit offsets): one byte far past any log
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
@@ -79,6 +80,8 @@ class ArtifactStore(Protocol):
     def read(self, key: str, offset: int, length: int) -> bytes: ...
 
     def presign(self, method: PresignMethod, key: str, expires_in: int) -> str: ...
+
+    def delete_prefix(self, prefix: str) -> None: ...
 
 
 def step_key(run_id: str, stage_id: str, attempt: int, name: str) -> str:
@@ -198,6 +201,14 @@ class LocalArtifactStore:
         """Return the API path (`/api/v1/presigned/<key>?...`) allowing `method` on `key`."""
         validate_key(key)
         return self.signer.url(method, key, expires_in)
+
+    def delete_prefix(self, prefix: str) -> None:
+        """Delete every artifact under `prefix` (a folder such as `run_prefix(run_id)`); nothing there is no error."""
+        path = self.path_for(prefix)
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
 
     def append(self, key: str, offset: int, data: bytes) -> int:
         """

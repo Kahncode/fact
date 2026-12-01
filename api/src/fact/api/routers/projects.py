@@ -4,6 +4,10 @@ The project registry over HTTP: list, read (with the project-wide settings of it
 Creating a project checks its home first (`fact.api.project_home`): the GitHub App reaches it and its
 `.fact/project.yaml` exists and parses; otherwise nothing is registered and the answer (422) says what is wrong.
 
+`DELETE /projects/{project}`, the name repeated in the body as a guard, deletes the project and everything fact holds
+of it (`fact.api.project_delete`); nothing on GitHub changes. It refuses (409) the factory project and a project with
+an open run (`open_runs`), which the person pauses and waits for.
+
 `POST /projects/{project}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
 Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
 held and why (`held`: paused), for the Home banners.
@@ -16,6 +20,7 @@ from fact.api.auth import USER
 from fact.api.config_lines import section_lines
 from fact.api.deps import get_session
 from fact.api.pools import project_pool_load
+from fact.api.project_delete import ProjectBusyError, delete_rows, delete_schedules, forget_files, open_runs, publish
 from fact.api.project_home import HomeError, project_settings_text, read_home_config
 from fact.api.projects import ref_of, set_repositories
 from fact.api.scheduler import start_project_pool
@@ -80,6 +85,7 @@ async def _out(session: AsyncSession, project: Project) -> ProjectOut:
         repositories=[RepositoryOut.model_validate(r) for r in repos],
         paused=project.paused,
         held=_held(project),
+        open_runs=await open_runs(session, project.id),
     )
 
 
@@ -128,6 +134,33 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
     out = await _out(session, project)
     return ProjectDetail(**out.model_dump(), settings=config.model_dump(mode="json"))
+
+
+class ProjectDeletion(BaseModel):
+    name: str  # the project's name again, as the person typed it: a guard against deleting the wrong one
+
+
+@router.delete("/projects/{project}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_project(
+    project: str, body: ProjectDeletion, request: Request, session: Session, background: BackgroundTasks
+) -> None:
+    """Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort."""
+    if body.name != project:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"The name typed is not {project}")
+    row = await session.scalar(select(Project).where(Project.name == project).with_for_update())
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    try:
+        deleted = await delete_rows(session, row)
+        await session.commit()
+    except ProjectBusyError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except IntegrityError as exc:  # a run started meanwhile, on a database that did not lock the row
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project} has an open run") from exc
+    state = request.app.state
+    publish(state.broker, deleted)
+    background.add_task(forget_files, state.artifacts, state.settings, deleted.runs)
+    background.add_task(delete_schedules, state.temporal, state.sessions, project)
 
 
 @router.post("/projects/{project}/pause")
