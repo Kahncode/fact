@@ -36,6 +36,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import RunOutcome, StepOutcome
     from fact.core.experiments import RunExperiments
+    from fact.core.sandboxes import LIGHT_SANDBOX
     from fact.core.types import (
         PRRef,
         RunInput,
@@ -221,9 +222,11 @@ class Run:
             run_id=self.input.run_id,
             task_key=self.input.task.key,
             repos=self.input.repos if checkout else [],
-            sandbox=cls.sandbox,  # None: the worker maps it to the pool default of the run's own version
+            # None: the worker maps it to the pool default of the run's own version; a light one takes the stock image
+            sandbox=cls.sandbox or (LIGHT_SANDBOX if cls.light_workspace else None),
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
+            light=cls.light_workspace,
         )
         return await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
 

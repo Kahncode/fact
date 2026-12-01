@@ -1,4 +1,4 @@
-"""A workflow with an `Interactive` step whose Apply says what it would create."""
+"""Workflows with an `Interactive` step whose Apply says what it would create; `LightPlanning`'s workspace is light."""
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
@@ -20,3 +20,13 @@ class Planning(Workflow):
 
     async def create(self, proposal: Proposal) -> str:
         return f"created {', '.join(proposal.tasks)}"
+
+
+@workflow("light-planning")
+class LightPlanning(Workflow):
+    light_workspace = True
+
+    plan = Interactive("Plan", prompt="plan", output=Proposal)
+
+    async def steps(self) -> None:
+        await self.plan("an idea")

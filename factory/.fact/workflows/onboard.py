@@ -1,8 +1,9 @@
 """
 Onboard: take a repository in any state to an active project (`docs/spec/12-integrations.md`, Onboarding a project).
 
-The run's subject is the project being onboarded; its workspace is the subject's home, cloned shallow and blobless
-on the factory's runner pool, with no setup command and nothing of the repository executed in a factory process.
+The run's subject is the project being onboarded; its workspace is light, the subject's home a worktree of the
+runner's repository cache (filled blobless) on the factory's runner pool, in fact's stock light image on `docker`, with
+no setup command and nothing of the repository executed in a factory process.
 
 - `detect` reads GitHub: an unreachable, archived or read-only home, or one a project is registered with already,
   ends the run `needs_human` saying why; an open onboarding PR an earlier run left is waited on again (`ship` reuses
@@ -80,9 +81,8 @@ async def describe(change_set: object, run: object) -> PRDescription:  # noqa: A
 
 @workflow("onboard")
 class Onboard(Workflow):
-    sandbox = "onboard"  # .fact/sandboxes/onboard/: git, Python 3.15 and uv for the scripts
     light_workspace = True  # no setup command, nothing of the repository executed
-    shallow_clone = True  # `--depth 1 --filter=blob:none`: only the tip is read
+    shallow_clone = True  # the repository cache is filled blobless: only the files read are fetched
 
     detect = Detect("Detect the repository")
     configure = Stage("Configure the project", StepKind.GATE)

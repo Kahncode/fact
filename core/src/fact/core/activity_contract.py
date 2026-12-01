@@ -194,6 +194,7 @@ __all__ = [
     "WaitForReviewInput",
     "Zone",
     "machine_queue",
+    "past_cap_queue",
     "runner_queue",
     "spec_for",
     "workflow_queue",
@@ -202,6 +203,7 @@ __all__ = [
 CONTROL_QUEUE = "control"  # holds the GitHub App and the API; PR, tracker and bookkeeping steps
 RUNNER_QUEUE_PREFIX = "runner-"  # a pool's runners poll `runner-<pool>` (`prepare_workspace`) and their machine's
 # `runner-<pool>-<machine id>`: every other workspace activity of a run its machine prepared
+PAST_CAP_QUEUE_PREFIX = "past-cap-"  # `past-cap-<pool>`: a light workspace prepared past the pool's cap
 WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`, one worker deployment per project
 # the factory's own workflow (`fire_schedule`) and its activity: served unversioned by the current control worker
 FACTORY_QUEUE = "factory"
@@ -388,6 +390,15 @@ def workflow_queue(project: str) -> str:
 def runner_queue(pool: str) -> str:
     """Task queue of a runner pool's workspace activities: every runner serving the pool polls it."""
     return f"{RUNNER_QUEUE_PREFIX}{pool}"
+
+
+def past_cap_queue(pool: str) -> str:
+    """
+    Task queue of a pool's workspaces prepared past its cap, for a run a person waits on (a light workspace).
+
+    Every runner serving the pool polls it without waiting for a free slot (`fact.worker.slots`).
+    """
+    return f"{PAST_CAP_QUEUE_PREFIX}{pool}"
 
 
 def machine_queue(pool: str, machine: str) -> str:

@@ -6,7 +6,9 @@ long wait (a gate, a question, a review, a usage pause), which gives it back fir
 `record_run_slot` control activity, so the pool's next task may start). The next step that needs compute (an activity
 of the run's runner, or preparing its workspace) asks for one (`acquire`): its run row is marked `wants_slot`, and the
 run waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new
-task. Waiting for CI is not a long wait, and work that needs no compute (a merge) never asks.
+task. Waiting for CI is not a long wait, and work that needs no compute (a merge) never asks. A run with a light
+workspace (`FactWorkflow.light_workspace`: planning, onboarding) has a person waiting on it, so it asks `past_cap`:
+the API gives it a slot at once, past its pool's cap, as its start did.
 
 Both the request and the grant survive a worker restart: the request is on the run row, the grant in the workflow's
 history. A release or a request the API refuses is logged and the run goes on, as with any bookkeeping: the run's work
@@ -72,7 +74,9 @@ class SlotSteps(Component):
             return
         self._asking, self._granted = True, False
         try:
-            holds = await self.run.activity(RECORD_RUN_SLOT, RunSlotInput(run_id=self.run.input.run_id, ask=True), bool)
+            past_cap = type(self.run.workflow).light_workspace
+            spec = RunSlotInput(run_id=self.run.input.run_id, ask=True, past_cap=past_cap)
+            holds = await self.run.activity(RECORD_RUN_SLOT, spec, bool)
         except ActivityError as exc:
             workflow.logger.warning("asking for a slot failed, going on without one: %s", exc.cause or exc)
             holds = True

@@ -21,10 +21,11 @@ with workflow.unsafe.imports_passed_through():
         ActivitySpec,
         Cancellation,
         Retry,
+        past_cap_queue,
         runner_queue,
         spec_for,
     )
-    from fact.core.types import WorkspaceHandle
+    from fact.core.types import WorkspaceHandle, WorkspaceSpec
 
 _CANCELLATION: dict[Cancellation, workflow.ActivityCancellationType] = {
     "wait": workflow.ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
@@ -40,16 +41,19 @@ def retry_policy(retry: Retry) -> RetryPolicy:
     )
 
 
-def task_queue(name: str, spec: ActivitySpec, handle: WorkspaceHandle | None, pool: str | None = None) -> str:
+def task_queue(
+    name: str, spec: ActivitySpec, handle: WorkspaceHandle | None, pool: str | None = None, *, past_cap: bool = False
+) -> str:
     """
     Return the control queue, or for a `workspace` activity the queue of the runner machine holding the workspace.
 
-    Without a handle, `prepare_workspace` goes to `pool`'s queue: the runner that takes it returns its machine's.
+    Without a handle, `prepare_workspace` goes to `pool`'s queue: the runner that takes it returns its machine's. A
+    light workspace (`past_cap`) goes to the pool's past-cap queue, which runners poll without a free slot.
     """
     if spec.zone == "control":
         return CONTROL_QUEUE
     if handle is None and name == PREPARE_WORKSPACE and pool is not None:
-        return runner_queue(pool)
+        return past_cap_queue(pool) if past_cap else runner_queue(pool)
     if handle is None:
         msg = f"{name} runs on the workspace: call `prepare` first"
         raise RuntimeError(msg)
@@ -81,7 +85,7 @@ async def call_activity[T](  # noqa: PLR0913 - the options are keyword-only
         name,
         arg,
         result_type=result_type,
-        task_queue=task_queue(name, spec, handle, pool),
+        task_queue=task_queue(name, spec, handle, pool, past_cap=isinstance(arg, WorkspaceSpec) and arg.light),
         start_to_close_timeout=spec.attempt_duration or duration,
         schedule_to_close_timeout=duration if retry.maximum_attempts == 0 else None,
         heartbeat_timeout=HEARTBEAT_TIMEOUT,

@@ -1,0 +1,42 @@
+"""An interactive turn's agent step logs its time to a first answer and its overhead over the model's time."""
+
+from datetime import UTC, datetime, timedelta
+
+from fact.worker.turn_timing import TurnTiming
+
+MESSAGE_AT = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = MESSAGE_AT
+
+    def advance(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
+def test_a_turn_logs_its_first_answer_and_its_overhead_over_the_model() -> None:
+    clock = Clock()
+    timing = TurnTiming(MESSAGE_AT, clock=lambda: clock.now)
+
+    clock.advance(4)  # a cold resume: slot, fresh workspace, restored session
+    timing.on_message({"type": "assistant"})
+    clock.advance(6)
+    timing.on_message({"type": "assistant"})  # only the first answer counts
+    timing.on_message({"type": "result", "duration_api_ms": 3000})
+    timing.on_message({"type": "result", "duration_api_ms": 2000})  # summed over the session's results
+
+    assert timing.lines() == [
+        "first answer 4.0 s after the person's message",
+        "turn took 10.0 s, the model 5.0 s: 5.0 s of overhead",
+    ]
+
+
+def test_a_step_without_a_persons_message_logs_nothing_and_a_missing_model_time_is_said() -> None:
+    assert TurnTiming(None).lines() == []
+    clock = Clock()
+    clock.advance(2)
+
+    assert TurnTiming(MESSAGE_AT, clock=lambda: clock.now).lines() == [
+        "turn took 2.0 s; the harness reported no model time"
+    ]

@@ -193,8 +193,8 @@ async def test_a_call_that_outran_its_lease_leaves_the_start_to_the_new_holder(
     assert temporal.started == []
 
 
-async def _slot(client: AsyncClient, run_id: str, *, ask: bool) -> dict:
-    response = await client.post(f"/api/v1/runs/{run_id}/slot", json={"ask": ask})
+async def _slot(client: AsyncClient, run_id: str, *, ask: bool, past_cap: bool = False) -> dict:
+    response = await client.post(f"/api/v1/runs/{run_id}/slot", json={"ask": ask, "past_cap": past_cap})
     assert response.status_code == HTTPStatus.OK, response.text
     return response.json()
 
@@ -220,6 +220,19 @@ async def test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one
     assert temporal.started == IN_ORDER[:2]  # and not to #6
     assert (await _slot(client, waiting.run_id, ask=True))["holds_slot"] is True  # a retried ask changes nothing
     assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 1 reached"
+
+
+async def test_a_run_a_person_waits_on_resumes_past_the_full_pools_cap(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    session = (await start_next(app.state, POOL)).started[0]  # cap 1: #4 holds the slot
+    await _slot(client, session.run_id, ask=False)  # idle: its slot goes to #5, and the pool is full
+    assert temporal.started == IN_ORDER[:2]
+
+    asked = await _slot(client, session.run_id, ask=True, past_cap=True)  # a message: it resumes at once
+
+    assert (asked["holds_slot"], asked["wants_slot"]) == (True, False)
+    assert temporal.signals == []  # no grant to wait for
 
 
 @pytest.mark.parametrize("cap", [2])

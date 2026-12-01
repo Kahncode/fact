@@ -50,7 +50,7 @@ from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.loader import sandbox_runner
 from gate_harness import answer
-from standard_env import OPTIONS, POOL_QUEUE, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
+from standard_env import OPTIONS, PAST_CAP_QUEUE, POOL_QUEUE, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
 from standard_inputs import BRANCH, CLEAN_REVIEW, LEARNED, LOW_RISK, REPLY, run_input
 from standard_pr_fakes import FakePRSteps
 from standard_question_fakes import FakeQuestionSteps
@@ -307,6 +307,7 @@ async def workers(
         await stack.enter_async_context(workspace)
         prepare = [fn for fn in zones["workspace"] if activity_name(fn) == PREPARE_WORKSPACE]
         await stack.enter_async_context(Worker(client, task_queue=POOL_QUEUE, activities=prepare, **OPTIONS))
+        await stack.enter_async_context(Worker(client, task_queue=PAST_CAP_QUEUE, activities=prepare, **OPTIONS))
         yield
 
 

@@ -94,7 +94,8 @@ class ControlActivities:
 
     @activity.defn(name=RECORD_RUN_SLOT)
     async def record_run_slot(self, spec: RunSlotInput) -> bool:
-        response = await self._send(spec.run_id, "post", f"{self._base}/runs/{spec.run_id}/slot", {"ask": spec.ask})
+        body = {"ask": spec.ask, "past_cap": spec.past_cap}
+        response = await self._send(spec.run_id, "post", f"{self._base}/runs/{spec.run_id}/slot", body)
         holds = bool(response.json()["holds_slot"])
         with bind_run(spec.run_id):
             log.info("run_slot_asked" if spec.ask else "run_slot_released", holds_slot=holds)
