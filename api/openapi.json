@@ -99,6 +99,15 @@
         "title": "AuthClass",
         "type": "string"
       },
+      "AuthorKind": {
+        "enum": [
+          "person",
+          "agent",
+          "fact"
+        ],
+        "title": "AuthorKind",
+        "type": "string"
+      },
       "BuildInsight": {
         "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.\n\nIts versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the\nhome's `.fact/` tree hash) and the home commit, which can differ between runs of one build.",
         "properties": {
@@ -1120,6 +1129,84 @@
         ],
         "title": "ManifestStage",
         "type": "object"
+      },
+      "MessageIn": {
+        "properties": {
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "MessageIn",
+        "type": "object"
+      },
+      "MessageOut": {
+        "description": "One message of a task's conversation, with its author and source.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "author_kind": {
+            "$ref": "#/components/schemas/AuthorKind"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MessageSource"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "stage_id",
+          "author_kind",
+          "author",
+          "source",
+          "body",
+          "at"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
+      "MessageSource": {
+        "description": "Where a message was given; the Inbox, the issue and approval notes join later.",
+        "enum": [
+          "session"
+        ],
+        "title": "MessageSource",
+        "type": "string"
       },
       "MirroredTaskOut": {
         "properties": {
@@ -2770,6 +2857,51 @@
           "task_id"
         ],
         "title": "ReadyTask",
+        "type": "object"
+      },
+      "RecordedMessageIn": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "maxLength": 200,
+            "title": "Author",
+            "type": "string"
+          },
+          "author_kind": {
+            "$ref": "#/components/schemas/AuthorKind"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MessageSource"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          }
+        },
+        "required": [
+          "author_kind",
+          "author",
+          "source",
+          "body",
+          "at"
+        ],
+        "title": "RecordedMessageIn",
         "type": "object"
       },
       "RepositoryAccess": {
@@ -4508,6 +4640,71 @@
           "auth_class"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "SessionState": {
+        "enum": [
+          "thinking",
+          "applying",
+          "waiting"
+        ],
+        "title": "SessionState",
+        "type": "string"
+      },
+      "SessionStatus": {
+        "description": "The interactive step a run is in: its state, its last reply and output, and what the person may do.",
+        "properties": {
+          "can_apply": {
+            "default": false,
+            "title": "Can Apply",
+            "type": "boolean"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
+          "reply": {
+            "default": "",
+            "title": "Reply",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "turns": {
+            "default": 0,
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stage_id",
+          "state"
+        ],
+        "title": "SessionStatus",
         "type": "object"
       },
       "SignInCodeOut": {
@@ -6787,6 +6984,16 @@
             },
             "title": "Outcomes",
             "type": "array"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stage": {
             "anyOf": [
@@ -9218,6 +9425,50 @@
         "summary": "Update Run"
       }
     },
+    "/api/v1/runs/{run_id}/conversation": {
+      "get": {
+        "description": "Read the run's task's whole conversation, across all its runs, oldest first.",
+        "operationId": "conversation_api_v1_runs__run_id__conversation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessageOut"
+                  },
+                  "title": "Response Conversation Api V1 Runs  Run Id  Conversation Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation"
+      }
+    },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
         "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
@@ -9327,6 +9578,66 @@
         "summary": "Steer"
       }
     },
+    "/api/v1/runs/{run_id}/messages/{key}": {
+      "put": {
+        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.",
+        "operationId": "record_message_api_v1_runs__run_id__messages__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordedMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Message"
+      }
+    },
     "/api/v1/runs/{run_id}/outputs": {
       "get": {
         "operationId": "list_outputs_api_v1_runs__run_id__outputs_get",
@@ -9428,6 +9739,176 @@
           }
         },
         "summary": "Record Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/session": {
+      "get": {
+        "description": "Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.",
+        "operationId": "session_status_api_v1_runs__run_id__session_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Session Status"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/apply": {
+      "post": {
+        "description": "Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.",
+        "operationId": "apply_api_v1_runs__run_id__session_apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/finish": {
+      "post": {
+        "description": "End the interactive step: it returns its last output and the run goes on.",
+        "operationId": "finish_api_v1_runs__run_id__session_finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/messages": {
+      "post": {
+        "description": "Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).",
+        "operationId": "send_message_api_v1_runs__run_id__session_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Message"
       }
     },
     "/api/v1/runs/{run_id}/slot": {

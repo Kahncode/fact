@@ -54,6 +54,7 @@ from fact.core.change_set_inputs import (
     PRDescription,
     WaitForCIInput,
 )
+from fact.core.conversation import RecordMessageInput
 from fact.core.review_inputs import (
     AppSlugInput,
     CollectCommentsInput,
@@ -108,6 +109,7 @@ __all__ = [
     "PUSH_BRANCH",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
+    "RECORD_MESSAGE",
     "RECORD_OUTPUT",
     "RECORD_RUN_FINISHED",
     "RECORD_RUN_SLOT",
@@ -163,6 +165,7 @@ __all__ = [
     "PostCostCommentInput",
     "PostRepliesInput",
     "PushBranchInput",
+    "RecordMessageInput",
     "RecordOutputInput",
     "Reply",
     "ReportStatusInput",
@@ -225,6 +228,7 @@ RECORD_RUN_SLOT = "record_run_slot"  # give the run's pool slot back, or ask for
 RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"
+RECORD_MESSAGE = "record_message"  # a message joins the task's conversation (`fact.core.conversation`)
 RECORD_STEP_OUTCOME = (
     "record_step_outcome"  # the workflow corrects a reported step (a Script result that does not match)
 )
@@ -335,6 +339,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_GATE_OPENED: _CONTROL,
     RECORD_GATE_ANSWERED: _CONTROL,
     RECORD_OUTPUT: _CONTROL,
+    RECORD_MESSAGE: _CONTROL,
     RECORD_STEP_OUTCOME: _CONTROL,
     NOTIFY: _CONTROL,
     WRITE_HANDOFF: _CONTROL,

@@ -17,6 +17,7 @@ from fact.api.routers import (
     health,
     human,
     insights,
+    interactive,
     notifications,
     onboarding,
     pool_tokens,
@@ -105,6 +106,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, run_slots.router)
     mount(app, run_outputs.router)
     mount(app, human.router)
+    mount(app, interactive.router)
     mount(app, artifacts.router)
     mount(app, presigned.router)
     mount(app, notifications.router)

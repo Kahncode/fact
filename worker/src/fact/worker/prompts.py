@@ -142,17 +142,28 @@ def merge_schema(text: str | None, source: str) -> dict[str, Any]:
     except ValueError as exc:
         msg = f"cannot read output schema {source}: {exc}"
         raise PromptError(msg) from exc
+    return extend_schema(BASE_OUTPUT_SCHEMA, extra, source)
+
+
+def extend_schema(schema: dict[str, Any], extra: object, source: str) -> dict[str, Any]:
+    """
+    Add `extra`'s `properties`, `required` and `$defs` to `schema`, whose own properties win; `PromptError` if invalid.
+    """
     props = extra.get("properties") if isinstance(extra, dict) else None
     required = extra.get("required", []) if isinstance(extra, dict) else None
-    if not isinstance(props, dict) or not isinstance(required, list):
+    defs = extra.get("$defs", {}) if isinstance(extra, dict) else None
+    if not isinstance(props, dict) or not isinstance(required, list) or not isinstance(defs, dict):
         msg = f"{source} must be an object with a `properties` object and an optional `required` list"
         raise PromptError(msg)
-    base_required = BASE_OUTPUT_SCHEMA["required"]
-    return {
-        **BASE_OUTPUT_SCHEMA,
-        "properties": {**props, **BASE_OUTPUT_SCHEMA["properties"]},
+    base_required = schema["required"]
+    merged = {
+        **schema,
+        "properties": {**props, **schema["properties"]},
         "required": base_required + [r for r in required if r not in base_required],
     }
+    if defs:
+        merged["$defs"] = {**schema.get("$defs", {}), **defs}
+    return merged
 
 
 RESUME_TEMPLATE = """Your previous session on this task stopped before it finished: $context
