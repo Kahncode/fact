@@ -90,6 +90,20 @@ def test_choices_answered_again_rewrite_the_project_yaml_a_stopped_run_pushed(tm
     assert _git(clone, "status", "--porcelain") == ""
 
 
+def test_diff_only_keeps_what_the_agents_wrote_and_shows_it(tmp_path: Path) -> None:
+    clone = _clone(tmp_path)
+    scaffold(clone, SPEC)
+    project = clone / ".fact" / "project.yaml"
+    project.write_text(project.read_text() + "# filled by the write agent\n")  # main has no project.yaml
+    _git(clone, "commit", "-q", "-am", "write")
+
+    shown = scaffold(clone, SPEC.model_copy(update={"diff_only": True}))
+
+    assert shown.written == []
+    assert "+# filled by the write agent" in shown.diff  # not rewritten from the choices
+    assert _git(clone, "status", "--porcelain") == ""
+
+
 def test_a_failed_git_command_says_why(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

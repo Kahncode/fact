@@ -4,17 +4,21 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
+from string import Template
 from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
 from fact.core.claude_usage import LIMIT_FALLBACK, ClaudeUsage
 from fact.core.enums import StepKind, StepOutcome
+from fact.core.factory_project import factory_root
 from fact.core.types import Route, StepResult, WorkspaceHandle
 from fact.core.usage_reserve import CLAUDE_ACCOUNT
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
 from fact.worker.harnesses.claude_code_usage import StreamUsage
 from fact.worker.heartbeats import report
 from fact.worker.prompts import (
+    SDK_API,
     PromptError,
     extend_schema,
     merge_schema,
@@ -22,6 +26,7 @@ from fact.worker.prompts import (
     render,
     render_resume,
     schema_file,
+    sdk_api_text,
     variables,
 )
 from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
@@ -36,6 +41,8 @@ from temporalio.exceptions import ApplicationError
 OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anything bigger belongs in an artifact
 __all__ = ["AgentActivities", "AgentStepInput"]
 
+# where a factory run's prompts come from (`AgentStepInput.factory_prompts`): the worker's own checkout, its version
+FACTORY_HOME = factory_root()
 MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # harness stop reasons meaning the turn limit was hit
 
 
@@ -194,6 +201,7 @@ class AgentActivities:
             model=route.model,
             max_turns=spec.max_turns,
             permission_mode=spec.permission_mode,
+            allowed_tools=spec.allowed_tools,
             output_schema=schema,
             resume_session_id=spec.resume_session_id,
         )
@@ -258,34 +266,57 @@ class AgentActivities:
         return note or ""
 
     async def _prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any], dict[str, str]]:
-        """Return the rendered prompt, the output schema (the home's `.fact/prompts/`) and the values it was made from."""
-        repos = spec.handle.repos
-        name = spec.home_repo or next(iter(repos), None)
-        if name is None or name not in repos:
-            msg = f"home repository {name!r} is not in the workspace"
-            raise ApplicationError(msg, non_retryable=True)
-        repo = repos[name]
+        """
+        Return the rendered prompt, the output schema and the values it was made from.
+
+        Both files come from the home's `.fact/prompts/`, or, for a factory run, the factory's own (`_read_prompt`).
+        `$sdk_api` is filled only in a prompt that names it, and recorded as a note: the snapshot is the SDK's.
+        """
         try:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
-            schema = merge_schema(await self._read(spec.handle, repo, schema_path), schema_path)
+            schema = merge_schema(await self._read_prompt(spec, schema_path), schema_path)
             if spec.output_schema is not None:
                 schema = extend_schema(schema, spec.output_schema, f"the {spec.stage_id} step's output schema")
             if spec.resume_session_id:
                 prompt = spec.context if spec.message else render_resume(spec.context)
                 return prompt, schema, {"context": spec.context}
-            template = await self._template(spec.handle, repo, spec.prompt_name)
+            template = await self._template(spec)
             values = variables(spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
-            prompt = render(template, values)
+            if SDK_API in Template(template).get_identifiers():
+                snapshot = sdk_api_text()
+                prompt = render(template, {**values, SDK_API: snapshot})
+                values[SDK_API] = f"(fact's SDK API snapshot, {len(snapshot)} characters, in the prompt)"
+            else:
+                prompt = render(template, values)
         except PromptError as exc:
             raise _non_retryable(exc) from exc
         return prompt, schema, values
 
-    async def _template(self, handle: WorkspaceHandle, repo: str, name: str) -> str:
-        template = await self._read(handle, repo, prompt_file(name))
+    async def _template(self, spec: AgentStepInput) -> str:
+        template = await self._read_prompt(spec, prompt_file(spec.prompt_name))
         if template is None:
-            msg = f"prompt {name!r} not found at {prompt_file(name)} in {repo}"
+            where = FACTORY_HOME if spec.factory_prompts else spec.home_repo or next(iter(spec.handle.repos), None)
+            msg = f"prompt {spec.prompt_name!r} not found at {prompt_file(spec.prompt_name)} in {where}"
             raise PromptError(msg)
         return template
+
+    async def _read_prompt(self, spec: AgentStepInput, relative: str) -> str | None:
+        """Read a prompt file: the factory's own for a factory run, else the home repository's in the workspace."""
+        if spec.factory_prompts:
+            path = Path(FACTORY_HOME, *PurePosixPath(relative).parts)
+            try:
+                return await asyncio.to_thread(path.read_text, encoding="utf-8")
+            except FileNotFoundError:
+                return None
+            except (OSError, UnicodeDecodeError) as exc:
+                msg = f"cannot read {path}: {exc}"
+                raise PromptError(msg) from exc
+        repos = spec.handle.repos
+        name = spec.home_repo or next(iter(repos), None)
+        if name is None or name not in repos:
+            msg = f"home repository {name!r} is not in the workspace"
+            raise ApplicationError(msg, non_retryable=True)
+        return await self._read(spec.handle, repos[name], relative)
 
     async def _read(self, handle: WorkspaceHandle, repo: str, relative: str) -> str | None:
         try:

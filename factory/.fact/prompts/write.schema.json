@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "notes": {
+      "type": "string",
+      "description": "For the person reviewing the onboarding: a markdown list, one line per command written (and value of project.yaml changed) with the file it came from, then each key left empty and why."
+    }
+  },
+  "required": ["notes"]
+}

@@ -412,7 +412,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
         "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True) -> AgentResult[A]"
       },
-      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, tools: Sequence[str] | None = None) -> None"
     },
     "AgentResult": {
       "kind": "class",
@@ -853,7 +853,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, project: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', choices: <class 'fact.core.onboarding.OnboardingChoices'> = <factory>, fact_range: str | None = None) -> None"
+      "signature": "(*, project: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', choices: <class 'fact.core.onboarding.OnboardingChoices'> = <factory>, fact_range: str | None = None, diff_only: <class 'bool'> = False) -> None"
     },
     "ScaffoldResult": {
       "kind": "class",
@@ -1076,5 +1076,5 @@
       "passed": 0
     }
   },
-  "version": "0.9.4"
+  "version": "0.9.5"
 }
