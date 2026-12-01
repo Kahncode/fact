@@ -37,7 +37,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, railway_config.py, seeded_api.py and its seeded_live.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts and temporal_jwt_check.py
+├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, railway_config.py, seeded_api.py and its seeded_live.py and seeded_history.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts and temporal_jwt_check.py
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── docs/spec/             design, one file per section (start at README.md)
@@ -120,7 +120,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Regenerate the UI's API types `web/src/api/schema.ts` from `api/openapi.json` (in `web/`; `pnpm gen:api:check` fails in CI until you do) | `pnpm gen:api` |
 | Run the web UI's unit and component tests: Vitest, Testing Library, MSW (in `web/`) | `pnpm test` (`pnpm test:watch`) |
 | Run the web UI's Playwright scenarios against a seeded API (in `web/`; first `pnpm exec playwright install --only-shell chromium`; the `docker` sandbox has it) | `pnpm e2e` |
-| Run the API alone on a temporary database seeded with sample runs and notifications, one run waiting at a gate that a stand-in for Temporal answers, one running agent step whose output follows live, and a fake GitHub App (`scripts/seeded_github.py`) with repositories to register and the demo project's issues as its tasks (a start is accepted and stays queued; Playwright starts it, `tasks.spec.ts` after the other scenarios as it adds a run) | `uv run python scripts/seeded_api.py --port 8765` |
+| Run the API alone on a temporary database seeded with sample runs and notifications, one run waiting at a gate that a stand-in for Temporal answers, one running agent step whose output follows live, a history of finished runs over two workflow versions on past days for the workflow dashboard, and a fake GitHub App (`scripts/seeded_github.py`) with repositories to register and the demo project's issues as its tasks (a start is accepted and stays queued; Playwright starts it, `tasks.spec.ts` after the other scenarios as it adds a run) | `uv run python scripts/seeded_api.py --port 8765` |
 
 **The CLI operates the factory's machine, nothing more.** `fact dev` and `fact use` run it; `fact shutdown`, `cleanup`, `reset`, `versions` and the dev `scheduler` switch work on the machine `fact dev` runs on (its processes, data directory, versions). Everything fact does (tasks, runs, gates, instructions, projects) happens in the UI over the API (`docs/spec/16-decisions.md`, The UI is the product): never add a command for it; an agent that needs it calls the running API (`settings.api_url`, such as `POST /api/v1/runs`).
 
