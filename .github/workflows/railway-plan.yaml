@@ -1,0 +1,40 @@
+name: Railway plan
+
+# A PR touching .railway/ gets the plan of what its merge applies as a comment (railwayapp/config); CI's
+# `railway-apply` job applies that pinned plan once the PR is merged and CI is green (docs/deploy.md §4).
+on:
+  pull_request:
+    paths: [".railway/**"]
+
+permissions:
+  contents: read
+  pull-requests: write  # the plan comment
+
+concurrency:
+  group: railway-plan-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    # a fork's PR gets no secrets
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production  # holds the RAILWAY_TOKEN secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - run: uv sync --locked --group deploy
+      # the Railway CLI evaluates .railway/railway.py with the `python3` on PATH: this environment's, with railway_sdk
+      - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      # `api` and `sync` stay at the commit the API runs: only a version bump's deploy moves it
+      - name: The commit the API runs
+        run: |
+          sha="$(curl -fsS https://app.sofact.dev/api/v1/version | jq -er '.factory_sha | select(test("^[0-9a-f]{40}$"))')"
+          echo "FACT_DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
+      - uses: railwayapp/config@v1
+        with:
+          command: plan
+          railway-token: ${{ secrets.RAILWAY_TOKEN }}
+          package-manager: none

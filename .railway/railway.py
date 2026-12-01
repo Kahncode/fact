@@ -10,7 +10,12 @@ Railway named them. Run the CLI through `scripts/railway_config.py`, which gives
 Services: `api` (the API and the built UI), `control-worker` (`fact control`), `sync` (the hourly task sync cron),
 `temporal` (Temporal's server with fact's authorizer) and `temporal-db` (Railway's Postgres, Temporal's database).
 There is no `temporal-ui` until a Cloudflare Tunnel can guard it (`docs/deploy.md`, Not built yet).
+
+No service deploys on a push: CI deploys a version bump of `main` by applying this file with `FACT_DEPLOY_SHA` set to
+the pushed commit, which `api` and `sync` build (`docs/deploy.md` §4, `docs/spec/19-cloud.md`, Upgrades).
 """
+
+import os
 
 from railway_sdk import define_railway, postgres, preserve, project, service, volume
 
@@ -41,30 +46,10 @@ API_SECRETS = (
     "VITE_SUPABASE_PUBLISHABLE_KEY",
 )
 
-# What the Python images are built from (`docker/api.Dockerfile`, `docker/control-worker.Dockerfile`): a push touching
-# none of it (docs, the backlog, `.fact/`, which the worker loads itself) rebuilds nothing (#325).
-PYTHON_IMAGE = [
-    "pyproject.toml",
-    "uv.lock",
-    ".python-version",
-    ".dockerignore",
-    "fact.yaml",
-    "fact.production.yaml",
-    "core/**",
-]
-API_IMAGE = [
-    *PYTHON_IMAGE,
-    "api/**",
-    "worker/**",
-    "sdk/**",
-    "cli/**",
-    "web/**",
-    "deploy/api/**",
-    "docker/api.Dockerfile",
-]
-# `fact control` fetches and syncs each factory version itself, so the image changes only with the supervisor
-CONTROL_WORKER_IMAGE = [*PYTHON_IMAGE, "cli/**", "docker/control-worker.Dockerfile"]
-TEMPORAL_IMAGE = ["deploy/temporal/**", "docker/temporal.Dockerfile"]
+# The commit CI deploys (`.github/workflows/ci.yaml`, `deploy`): the pushed commit of a version bump, which Railway
+# builds and passes as `RAILWAY_GIT_COMMIT_SHA`. A plan outside that job runs with the commit the API runs now
+# (`scripts/railway_config.py`, the `railway-plan` workflow), so it stays up to date and never deploys.
+DEPLOY_SHA = os.environ.get("FACT_DEPLOY_SHA") or None
 
 
 # A service's private host is `<its name>.railway.internal`, Railway's default, which `fact.production.yaml` names
@@ -73,11 +58,17 @@ TEMPORAL_IMAGE = ["deploy/temporal/**", "docker/temporal.Dockerfile"]
 # so the plan would never settle).
 
 
-def from_repository(dockerfile: str, watch: list[str]) -> dict:
-    """Build from `dockerfile` on `main`, and deploy once CI is green on the commit (Wait for CI)."""
+def from_repository(dockerfile: str, *, commit: str | None = None) -> dict:
+    """
+    Build from `dockerfile` in this repository, at `commit` when given.
+
+    The source names no branch, so Railway deploys nothing on a push (#117): CI's `deploy` job is the only way a
+    deploy starts, by applying this file with `commit` set. A service given no commit (`control-worker`, `temporal`)
+    keeps the one it was last deployed from.
+    """
     return {
-        "source": {"type": "github", "repo": REPOSITORY, "branch": "main", "checkSuites": True},
-        "build": {"builder": "DOCKERFILE", "dockerfilePath": dockerfile, "watchPatterns": watch},
+        "source": {"type": "github", "repo": REPOSITORY, "commitSha": commit},
+        "build": {"builder": "DOCKERFILE", "dockerfilePath": dockerfile},
         "replicas": {REGION: 1},
     }
 
@@ -91,7 +82,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
 
     api = service(
         "api",
-        **from_repository("docker/api.Dockerfile", API_IMAGE),
+        **from_repository("docker/api.Dockerfile", commit=DEPLOY_SHA),
         # Migrations run once per deploy, before the new version takes traffic; one that fails stops the deploy
         preDeploy="python -m fact.core.migrate",
         start="python -m fact.api",
@@ -109,7 +100,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
 
     control_worker = service(
         "control-worker",
-        **from_repository("docker/control-worker.Dockerfile", CONTROL_WORKER_IMAGE),
+        **from_repository("docker/control-worker.Dockerfile"),
         start="fact control",
         deploy={"restartPolicyType": "ALWAYS"},
         env={
@@ -120,7 +111,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
     # One task sync pass every hour, from the `api` image; it stops itself after 55 minutes (`task_sync.max_seconds`)
     sync = service(
         "sync",
-        **from_repository("docker/api.Dockerfile", API_IMAGE),
+        **from_repository("docker/api.Dockerfile", commit=DEPLOY_SHA),
         start="python -m fact.api.sync",
         deploy={"cronSchedule": "0 * * * *", "restartPolicyType": "NEVER"},
         env={
@@ -131,7 +122,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
 
     temporal = service(
         "temporal",
-        **from_repository("docker/temporal.Dockerfile", TEMPORAL_IMAGE),
+        **from_repository("docker/temporal.Dockerfile"),
         deploy={"restartPolicyType": "ALWAYS"},
         tcp=[7233] if TEMPORAL_PUBLIC else [],
         env=temporal_env(temporal_db),
