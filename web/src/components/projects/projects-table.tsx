@@ -2,26 +2,33 @@ import { Link } from "@tanstack/react-router";
 
 import { DataTable } from "@/components/data-table";
 import { MergedLine } from "@/components/projects/merged-line";
-import { mergedCount, type ProjectSummary } from "@/components/projects/summary";
+import {
+  mergedCount,
+  projectState,
+  type ProjectState,
+  type ProjectSummary,
+} from "@/components/projects/summary";
 import { RelativeTime } from "@/components/relative-time";
 import { formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
 
 // The Projects page's table (docs/spec/11-ui-and-notifications.md, Projects and New project): one row per project with
-// its state, what needs you, its runs going and next up, and its last 7 days. A row opens the project.
+// its state, what needs you, its runs going and next up, and its last 7 days. A row opens the project, an onboarding one
+// its onboarding view.
 
 const NUMBER = "font-mono tabular-nums";
 
-function StatePill({ paused }: { paused: boolean }) {
+const PILLS: Record<ProjectState, string> = {
+  Active: "bg-sage-soft text-sage-ink",
+  Onboarding: "bg-status-running/15 text-status-running",
+  Paused: "bg-status-waiting/15 text-status-waiting",
+};
+
+function StatePill({ state }: { state: ProjectState }) {
   return (
-    <span
-      className={cn(
-        "rounded-full px-2 py-0.5 text-xs font-medium",
-        paused ? "bg-status-waiting/15 text-status-waiting" : "bg-sage-soft text-sage-ink",
-      )}
-    >
-      {paused ? "Paused" : "Active"}
+    <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", PILLS[state])}>
+      {state}
     </span>
   );
 }
@@ -57,7 +64,9 @@ const COLUMNS: Column<ProjectSummary>[] = [
       <div className="flex flex-col">
         <Link
           data-row-link
-          to="/projects/$project"
+          to={
+            project.status === "onboarding" ? "/projects/$project/onboarding" : "/projects/$project"
+          }
           params={{ project: project.name }}
           className="font-heading text-base font-semibold hover:underline"
         >
@@ -71,8 +80,8 @@ const COLUMNS: Column<ProjectSummary>[] = [
   {
     id: "state",
     header: "State",
-    cell: ({ project }) => <StatePill paused={project.paused} />,
-    sort: ({ project }) => (project.paused ? 1 : 0),
+    cell: ({ project }) => <StatePill state={projectState(project)} />,
+    sort: ({ project }) => projectState(project),
   },
   {
     id: "needs",
