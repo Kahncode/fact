@@ -19,6 +19,8 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
 - **Apply**: the call's `apply` callable runs on the current output; its result joins the conversation, and the agent
   hears of it with the next message. Apply can be used any number of times.
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
+- **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one, so
+  Apply writes it; the agent hears of it with the next message, as it heard of its own.
 
 One action at a time: while a turn or an Apply runs, the update is refused. A turn that fails is said in the
 conversation and the step waits again; the next message resumes the session if it has one. The wait holds no
@@ -53,39 +55,13 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
+    from fact.sdk.interactive_turns import applied_text, turn_schema
     from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 type Apply[O: BaseModel] = Callable[[O], Awaitable[object]]
-
-REPLY_PROPERTY = {
-    "type": "string",
-    "description": "Your reply to the person, in markdown: what you found, did or propose, and your questions.",
-}
-OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
-
-
-def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
-    """Return what a turn's answer adds to the prompt's schema: `reply`, and `output` as the step's model."""
-    properties: dict[str, Any] = {"reply": REPLY_PROPERTY}
-    extra: dict[str, Any] = {"properties": properties, "required": ["reply"]}
-    if output is not None:
-        schema = output.model_json_schema()
-        if defs := schema.pop("$defs", None):
-            extra["$defs"] = defs
-        properties["output"] = {**schema, "description": OUTPUT_DESCRIPTION}
-    return extra
-
-
-def applied_text(result: object) -> str:
-    """Say what an Apply did, for the conversation: its text, its model as JSON, or that it is done."""
-    if result is None:
-        return "Applied."
-    if isinstance(result, BaseModel):
-        return result.model_dump_json(indent=2)
-    return str(result)
 
 
 class Interactive[O: BaseModel](Step):
@@ -121,6 +97,7 @@ class _Session:
     reply: str = ""
     output: BaseModel | None = None
     session_id: str | None = None
+    applied: dict[str, Any] | None = None  # what the last Apply wrote, when its result is a model
     notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
 
     def status(self) -> SessionStatus:
@@ -132,6 +109,7 @@ class _Session:
             output=None if self.output is None else self.output.model_dump(mode="json"),
             session_id=self.session_id,
             can_apply=self.apply is not None and self.output is not None,
+            applied=self.applied,
         )
 
 
@@ -157,6 +135,9 @@ class InteractiveSteps(Component):
                 if action.action == SessionActionKind.APPLY:
                     await self._apply(session)
                     continue
+                if action.action == SessionActionKind.EDIT:
+                    self._edit(session, action)
+                    continue
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
                 taken_at = workflow.now()
                 await self._message(session, AuthorKind.PERSON, action.author or "person", action.text)
@@ -165,7 +146,9 @@ class InteractiveSteps(Component):
             self._session = None
 
     def status(self) -> SessionStatus | None:
-        return None if self._session is None else self._session.status()
+        if self._session is None:
+            return None
+        return self._session.status().model_copy(update={"conflict": self.run.checkpoints.conflict})
 
     async def _wait(self, session: _Session) -> None:
         """
@@ -206,11 +189,24 @@ class InteractiveSteps(Component):
             return f"the step is {session.state}: wait for it to finish"
         if action.action == SessionActionKind.SEND and not action.text.strip():
             return "the message is blank"
-        if action.action == SessionActionKind.APPLY and session.apply is None:
-            return f"{session.step.id} has nothing to apply"
-        if action.action == SessionActionKind.APPLY and session.output is None:
-            return "there is no output to apply yet"
+        if action.action == SessionActionKind.APPLY:
+            return _apply_refusal(session)
+        if action.action == SessionActionKind.EDIT:
+            return _edit_refusal(session.step, action.output)
         return None
+
+    def _edit(self, session: _Session, action: SessionAction) -> None:
+        """Take the person's edited output as the current one; the agent hears of it with the next message."""
+        model = session.step.output
+        if model is None or action.output is None:  # refused by `_refusal`
+            return
+        session.output = model.model_validate(action.output)
+        edited = session.output.model_dump_json(indent=2, exclude_defaults=True)
+        note = (
+            f"## The person edited your output\n\nThis is the current one now; build on it.\n\n```json\n{edited}\n```"
+        )
+        session.notes = [n for n in session.notes if not n.startswith("## The person edited your output")]
+        session.notes.append(note)
 
     async def _turn(self, session: _Session, message: str, taken_at: datetime | None = None) -> None:
         """Run one turn (the opening one without a session) and take its reply and output."""
@@ -269,7 +265,10 @@ class InteractiveSteps(Component):
             return
         session.state = SessionState.APPLYING
         try:
-            text = applied_text(await session.apply(session.output))
+            result = await session.apply(session.output)
+            text = applied_text(result)
+            if isinstance(result, BaseModel):
+                session.applied = result.model_dump(mode="json")
         except ActivityError as exc:
             self.run.raise_if_stopped()
             text = f"Apply failed: {exc.cause or exc}"
@@ -289,3 +288,25 @@ class InteractiveSteps(Component):
             at=workflow.now(),
         )
         await self.run.record(RECORD_MESSAGE, message)
+
+
+def _apply_refusal(session: _Session) -> str | None:
+    """Say why Apply cannot run now: the step has no apply callable, or no output yet."""
+    if session.apply is None:
+        return f"{session.step.id} has nothing to apply"
+    if session.output is None:
+        return "there is no output to apply yet"
+    return None
+
+
+def _edit_refusal(step: Interactive[Any], output: dict[str, Any] | None) -> str | None:
+    """Say why an edit cannot replace the step's output: no output model, none given, or one that does not match."""
+    if step.output is None:
+        return f"{step.id} has no output to edit"
+    if output is None:
+        return "the edit holds no output"
+    try:
+        step.output.model_validate(output)
+    except ValidationError as exc:
+        return f"the edited output does not match {step.output.__name__}: {exc}"
+    return None

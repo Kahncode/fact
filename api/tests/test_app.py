@@ -1,8 +1,9 @@
 from http import HTTPStatus
 
+import pytest
 from fact.api.body_capture import BodyCapture, mask_secrets
 from fact.core.settings import AppEnv, Settings
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 from httpx import AsyncClient
 from starlette.datastructures import Headers
 from structlog.contextvars import merge_contextvars
@@ -116,3 +117,34 @@ async def test_unhandled_error_detail_only_in_local_and_test(
     body = (await client.get("/boom3")).json()
     assert "detail" not in body
     assert "secret-dsn" not in str(body)
+
+
+async def test_a_runner_byte_path_logs_no_headers_or_bodies_at_debug(client: AsyncClient) -> None:
+    with capture_logs(processors=[merge_contextvars]) as logs:
+        await client.post("/api/v1/artifact-urls", json={"key": "runs/r/s/1/output.log", "api_token": "s3cret"})
+    (entry,) = [e for e in logs if e["event"] == "request_completed"]
+    assert entry["log_level"] == "debug"
+    assert entry["http_request"].keys() == {"method", "url", "query"}
+    assert entry["http_response"].keys() == {"status_code", "processing_time", "total_time"}
+
+
+async def test_processing_time_ends_with_the_response_and_total_time_with_its_background(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]  # seconds; only the route and its background task move it
+    monkeypatch.setattr("fact.api.middleware.time.perf_counter", lambda: clock[0])
+
+    async def slow() -> None:
+        clock[0] += 0.5
+
+    @app.get("/slow-background")
+    async def route(background: BackgroundTasks) -> dict[str, bool]:
+        clock[0] += 0.25
+        background.add_task(slow)
+        return {"ok": True}
+
+    with capture_logs(processors=[merge_contextvars]) as logs:
+        await client.get("/slow-background")
+    (entry,) = [e for e in logs if e["event"] == "request_completed"]
+    assert entry["http_response"]["processing_time"] == 250  # noqa: PLR2004
+    assert entry["http_response"]["total_time"] == 750  # noqa: PLR2004

@@ -192,3 +192,40 @@ async def test_an_idle_session_releases_its_slot_and_workspace_and_a_message_res
     resumed = turns.specs[1]
     assert (resumed.resume_session_id, resumed.message) == ("s-1", True)
     assert resumed.message_at is not None
+
+
+async def test_an_edit_replaces_the_output_and_the_agent_hears_of_it_with_the_next_message() -> None:
+    turns = Turns()
+    env = await time_skipping_env()
+    async with workers(env.client, FakeActivities(), Planning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            Planning.run, run_input(), id="run-interactive-edit", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await _waiting(handle, 2)
+            with pytest.raises(WorkflowUpdateFailedError):  # not a Proposal
+                await handle.execute_update(
+                    SEND_MESSAGE, SessionAction(action=SessionActionKind.EDIT, output={"tasks": "a"})
+                )
+            edit = SessionAction(action=SessionActionKind.EDIT, output={"tasks": ["a", "z"]}, author="Ada")
+            await handle.execute_update(SEND_MESSAGE, edit)
+            edited = await until_status(
+                handle, lambda s: s.session is not None and s.session.output == {"tasks": ["a", "z"]}
+            )
+            assert edited.session is not None
+            assert (edited.session.state, edited.session.can_apply) == (SessionState.WAITING, True)
+            await _act(handle, SessionActionKind.SEND, "Looks right?")
+            await _waiting(handle, 3)
+            await _act(handle, SessionActionKind.FINISH)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.summary == "a,b"  # the agent's reply after the edit gave its own output again
+    heard = turns.specs[2].context
+    assert "The person edited your output" in heard
+    assert '"z"' in heard
+    assert heard.endswith("Looks right?")
+    assert all("edited" not in m.body for m in turns.messages)  # an edit is no message of the conversation

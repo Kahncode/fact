@@ -4,7 +4,7 @@ import { useState } from "react";
 import { beforeEach, expect, test } from "vitest";
 
 import { RunsList } from "@/components/runs/runs-list";
-import { useLiveUpdates } from "@/lib/live-updates";
+import { COALESCE_MS, useLiveUpdates } from "@/lib/live-updates";
 import type { RunsSearch } from "@/lib/runs-search";
 import { runRow } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -154,7 +154,10 @@ test("a run change on the stream refreshes its row", async () => {
   finished = true;
   send();
 
-  expect(await within(table).findByText("Succeeded")).toBeInTheDocument();
+  // the stream coalesces its hints: the refetch comes at the end of the window
+  expect(
+    await within(table).findByText("Succeeded", {}, { timeout: COALESCE_MS + 2_000 }),
+  ).toBeInTheDocument();
   const row = within(table).getByRole("row", { name: /Succeeded/ });
   expect(row).toHaveTextContent("5m 00s");
   expect(

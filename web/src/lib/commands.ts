@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import type { PageAction } from "@/lib/page-actions";
 import type { Recent } from "@/lib/recent";
+import { syncItem } from "@/lib/command-sync";
 import { STATE_LABELS } from "@/lib/tasks-search";
 
 // What the header's search-and-command box lists (docs/spec/11-ui-and-notifications.md, Keyboard and search): the
@@ -8,7 +9,7 @@ import { STATE_LABELS } from "@/lib/tasks-search";
 // projects, tasks and runs `GET /api/v1/search` found.
 
 export type Target =
-  | { to: "/" | "/projects" | "/runs" }
+  | { to: "/" | "/projects" }
   | {
       to:
         | "/projects/$project"
@@ -52,6 +53,10 @@ export interface CommandContext {
   recent: readonly Recent[];
   actions: readonly PageAction[];
   found: Schemas["SearchResults"] | undefined;
+  /** The project an issue's repository belongs to, if any: where a key not mirrored yet is synced. */
+  projectOfRepo?: ((repo: string) => string | undefined) | undefined;
+  /** Sync an issue from its tracker now: the box's one action on what it found (it only reads the tracker). */
+  sync?: ((project: string, key: string) => void) | undefined;
 }
 
 /** A project's pages: its tabs, the Tasks tab's views and its settings, with the words that find them. */
@@ -113,7 +118,6 @@ const PROJECT_PAGES: readonly {
 const GLOBAL_PAGES: readonly { label: string; detail?: string; target: Target }[] = [
   { label: "Home", detail: "every project", target: { to: "/" } },
   { label: "Projects", target: { to: "/projects" } },
-  { label: "all runs", target: { to: "/runs" } },
 ];
 
 /** Every word of `text` is in the fields, in any order. */
@@ -253,8 +257,9 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
 
 /**
  * The box's items for `text`, in the order listed. Without text: the recent tasks and runs, then the open page's
- * actions, then the pages to go to. With text: the page's actions and the pages that match, then the projects, tasks
- * and runs found. Nothing here starts, stops or answers anything (`page-actions.ts`).
+ * actions, then the pages to go to. With text: the page's actions (and Sync from GitHub when the text names an issue)
+ * and the pages that match, then the projects, tasks and runs found. Nothing here starts, stops or answers anything
+ * (`page-actions.ts`): a sync only reads the tracker.
  */
 export function commandItems(text: string, context: CommandContext): CommandItem[] {
   const query = text.trim();
@@ -266,6 +271,7 @@ export function commandItems(text: string, context: CommandContext): CommandItem
     ];
   }
   return [
+    ...syncItem(query, context),
     ...actionItems(query, context.actions),
     ...pages(query, context),
     ...(context.found ? foundItems(context.found) : []),

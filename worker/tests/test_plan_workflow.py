@@ -15,7 +15,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.conversation import AuthorKind
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionKind, SessionState
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionKind, SessionState, WorkflowStatus
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
@@ -58,12 +58,12 @@ class Planner:
         return ApplyResult(created={"api": "gh:acme/widget#9"})
 
 
-async def _waiting(handle: WorkflowHandle, turns: int) -> None:
+async def _waiting(handle: WorkflowHandle, turns: int) -> WorkflowStatus:
     def ready(status: object) -> bool:
         session = getattr(status, "session", None)
         return session is not None and session.state == SessionState.WAITING and session.turns == turns
 
-    await until_status(handle, ready, idle=True, timer=True)  # the idle window's timer runs
+    return await until_status(handle, ready, idle=True, timer=True)  # the idle window's timer runs
 
 
 async def _act(handle: WorkflowHandle, action: SessionActionKind, text: str = "") -> None:
@@ -83,7 +83,7 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
             await _act(handle, SessionActionKind.SEND, "1.1 yes")
             await _waiting(handle, 2)
             await _act(handle, SessionActionKind.APPLY)
-            await _waiting(handle, 2)
+            after_apply = await _waiting(handle, 2)
             await _act(handle, SessionActionKind.FINISH)
             result = await handle.result()
         finally:
@@ -94,6 +94,8 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
     assert [t.prompt_name for t in planner.turns] == ["plan", "plan"]
     assert REFUSED in planner.turns[1].context  # the agent hears its checkpoint pushed nothing
     assert planner.turns[1].context.endswith("1.1 yes")
+    assert after_apply.session is not None
+    assert after_apply.session.applied == {"created": {"api": "gh:acme/widget#9"}, "edited": []}
     [applied] = planner.applied
     assert (applied.run_id, applied.project) == ("run-1", "acme")
     assert [t.ref for t in applied.proposal.create] == ["api"]

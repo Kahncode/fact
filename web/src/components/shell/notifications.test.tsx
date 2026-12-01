@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { UnresolvedBadge } from "@/components/shell/notifications";
-import { useLiveUpdates } from "@/lib/live-updates";
+import { COALESCE_MS, useLiveUpdates } from "@/lib/live-updates";
 import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -43,7 +43,11 @@ test("the badge shows the unresolved count and follows the stream's notification
   expect(await screen.findByTestId("unresolved-badge")).toHaveTextContent("3");
   const send = await stream;
   send({ type: "notification", id: "7", project: "demo" });
-  await expect.poll(() => screen.getByTestId("unresolved-badge").textContent).toBe("4");
+  await expect
+    .poll(() => screen.getByTestId("unresolved-badge").textContent, {
+      timeout: COALESCE_MS + 2_000,
+    })
+    .toBe("4"); // at the end of the window the stream coalesces its hints in
 });
 
 test("everything refetches once a lost stream is back", async () => {

@@ -94,7 +94,6 @@ test("no page scrolls sideways at phone width", async ({ page }) => {
   for (const path of [
     "/",
     "/projects",
-    "/runs",
     "/projects/demo",
     "/projects/demo/inbox",
     "/projects/demo/runs",

@@ -18,7 +18,7 @@ export function ProjectLayout() {
   if (projects.data && !known) {
     return (
       <Page title="Not found" width="narrow">
-        <Empty title={`No project named ${project}`} />
+        <Empty title={`No project named ${project}`} sketch="signpost" />
       </Page>
     );
   }

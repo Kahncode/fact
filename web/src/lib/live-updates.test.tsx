@@ -9,9 +9,9 @@ import {
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { sse } from "msw";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
-import { usePageLiveUpdates } from "@/lib/live-updates";
+import { COALESCE_MS, useLiveUpdates, usePageLiveUpdates } from "@/lib/live-updates";
 import { server } from "@/test/server";
 
 // The shell's stream follows the page: the routes here have the app's paths, their pages empty.
@@ -65,4 +65,140 @@ test("the stream subscribes to the page's topics and moves with the page", async
       ["project:other", "notifications"],
     ]);
   await expect.poll(() => streams.map((each) => each.closed)).toEqual([true, false]);
+});
+
+// The hook's refetches, seen as the invalidations of queries put in the cache by hand.
+function streamWithHints() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const timers = vi.spyOn(globalThis, "setTimeout");
+  let send: ((change: object) => void) | undefined;
+  let drop: (() => void) | undefined;
+  let opened = 0;
+  server.use(
+    sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
+      opened += 1;
+      send = (change) => {
+        client.send({ data: JSON.stringify(change) });
+      };
+      drop = () => {
+        client.close();
+      };
+      client.send({ retry: 10 });
+    }),
+  );
+  // no garbage collection timers: the test counts the hook's
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  const invalidated = new Map<string, number>();
+  client.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "invalidate") {
+      invalidated.set(event.query.queryHash, (invalidated.get(event.query.queryHash) ?? 0) + 1);
+    }
+  });
+  function Live() {
+    useLiveUpdates(["home"]);
+    return null;
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <Live />
+    </QueryClientProvider>,
+  );
+  const count = (queryKey: unknown[]) => invalidated.get(JSON.stringify(queryKey)) ?? 0;
+  return {
+    client,
+    count,
+    opened: () => opened,
+    /** How many coalescing windows the hook has opened so far: a hint it took opens one per key not pending. */
+    windows: () => timers.mock.calls.filter(([, delay]) => delay === COALESCE_MS).length,
+    ready: () => expect.poll(() => send !== undefined).toBe(true),
+    send: (change: object) => send?.(change),
+    drop: () => drop?.(),
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const RUNS_LIST = ["runs", "list", { page: 1 }];
+const DETAIL = ["runs", "detail", "r1"];
+
+test("a burst of hints refetches a key once, after the window, and a later hint again", async () => {
+  const live = streamWithHints();
+  live.client.setQueryData(DETAIL, {});
+  await live.ready();
+
+  for (let each = 0; each < 5; each += 1) {
+    live.send({ type: "step", id: `s${String(each)}`, project: "demo", run: "r1" });
+  }
+  await expect.poll(() => live.windows()).toBe(3); // the run's detail, status and other detail
+  expect(live.count(DETAIL)).toBe(0);
+  vi.advanceTimersByTime(COALESCE_MS);
+  expect(live.count(DETAIL)).toBe(1);
+  live.client.setQueryData(DETAIL, {}); // refetched: an invalidated query is not invalidated again
+
+  live.send({ type: "step", id: "s5", project: "demo", run: "r1" });
+  await expect.poll(() => live.windows()).toBe(6);
+  vi.advanceTimersByTime(COALESCE_MS);
+  expect(live.count(DETAIL)).toBe(2);
+});
+
+test("a step hint refetches its run's reads, not the lists of runs nor insights", async () => {
+  const live = streamWithHints();
+  for (const key of [
+    DETAIL,
+    ["runs", "detail", "r2"],
+    RUNS_LIST,
+    ["insights", "demo", "project", "7d"],
+  ]) {
+    live.client.setQueryData(key, {});
+  }
+  await live.ready();
+
+  live.send({ type: "step", id: "s1", project: "demo", run: "r1" });
+  await expect.poll(() => live.windows()).toBe(3);
+  vi.advanceTimersByTime(COALESCE_MS);
+
+  expect(live.count(DETAIL)).toBe(1);
+  expect(live.count(["runs", "detail", "r2"])).toBe(0);
+  expect(live.count(RUNS_LIST)).toBe(0);
+  expect(live.count(["insights", "demo", "project", "7d"])).toBe(0);
+});
+
+test("a run hint refetches the open task's page only for a run of that task", async () => {
+  const live = streamWithHints();
+  const open = ["tasks", "demo", "one", "gh:o/r#1"];
+  const list = ["tasks", "demo", "list"];
+  live.client.setQueryData(open, { key: "gh:o/r#1", runs: [{ id: "r1" }], last_run: { id: "r1" } });
+  live.client.setQueryData(list, [
+    { key: "gh:o/r#1", last_run: { id: "r1" } },
+    { key: "gh:o/r#2", last_run: { id: "r2" } },
+  ]);
+  live.client.setQueryData(["insights", "demo", "project", "7d"], {});
+  await live.ready();
+
+  live.send({ type: "run", id: "r2", project: "demo", run: "r2" });
+  await expect.poll(() => live.windows()).toBe(3); // runs, the task lists, insights
+  vi.advanceTimersByTime(COALESCE_MS);
+  expect(live.count(open)).toBe(0);
+  expect(live.count(list)).toBe(1);
+  expect(live.count(["insights", "demo", "project", "7d"])).toBe(1);
+
+  live.send({ type: "run", id: "r1", project: "demo", run: "r1" });
+  await expect.poll(() => live.windows()).toBe(7); // and the open task's page
+  vi.advanceTimersByTime(COALESCE_MS);
+  expect(live.count(open)).toBe(1);
+});
+
+test("after the stream was lost every query refetches at once", async () => {
+  const live = streamWithHints();
+  live.client.setQueryData(RUNS_LIST, {});
+  live.client.setQueryData(["projects"], []);
+  await live.ready();
+
+  live.drop();
+
+  await expect.poll(() => live.opened()).toBe(2);
+  await expect.poll(() => live.count(RUNS_LIST)).toBe(1);
+  expect(live.count(["projects"])).toBe(1);
 });

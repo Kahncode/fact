@@ -4,7 +4,7 @@ import { api } from "@/api/client";
 import { detailOf } from "@/lib/api-errors";
 
 // An onboarding project's reads and actions (docs/spec/12-integrations.md, Onboarding a project): its task in the
-// factory project with the task's latest run, and Abandon. The key starts with `runs`, so a run or step hint refetches
+// factory project with the task's latest run, and Abandon. The key starts with `runs`, so a run hint refetches
 // it (`@/lib/live-updates`): Restart's new run shows once started.
 
 export function onboardingQuery(project: string) {

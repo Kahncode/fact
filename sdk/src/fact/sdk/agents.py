@@ -89,7 +89,7 @@ class AgentSteps(Component):
         answered `blocked` with `retryable: true`; a step ending `failed_error` is tried once more, its session resumed
         when it has one; see `fact.sdk.sessions`. A session the usage limit refused waits
         for the reset and is resumed, up to `MAX_LIMIT_PAUSES` times, then ends `needs_human`. With `ask`, a session
-        answering `blocked` with a `question` asks a person on the task (`fact.sdk.asking`) and is resumed with the
+        answering `blocked` with a `question` (else its `blocker`) asks a person on the task (`fact.sdk.asking`) and is resumed with the
         answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
         changes nothing); its `assumptions` and `spec_ambiguous` are always kept. Instructions queued by the `steer`

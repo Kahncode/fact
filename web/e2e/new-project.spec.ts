@@ -22,6 +22,19 @@ test("a new project is created onboarding and opens on its onboarding view", asy
 
   await expect(page).toHaveURL(/\/projects\/shop\/onboarding$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Onboarding shop");
+  // The stand-in records the start after the create's request committed the run, so on a slow machine it can land
+  // between the page's first read and its stream's subscription, and the stream has no replay: wait for it, then reload.
+  await expect
+    .poll(async () => {
+      const onboarding = (await (
+        await page.request.get("/api/v1/projects/shop/onboarding")
+      ).json()) as {
+        run?: { status?: string } | null;
+      };
+      return onboarding.run?.status;
+    })
+    .toBe("running");
+  await page.reload();
   const stages = page.getByRole("navigation", { name: "Onboarding stages" });
   await expect(stages.getByRole("listitem", { name: /^Detect: Current/ })).toBeVisible();
   await expect(stages.getByRole("listitem", { name: /^Configure: To come/ })).toBeVisible();

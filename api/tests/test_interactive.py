@@ -35,7 +35,7 @@ class OneSession:
     @workflow.run
     async def run(self) -> list[str]:
         await workflow.wait_condition(lambda: any(a.action == SessionActionKind.FINISH for a in self._actions))
-        return [f"{a.action}:{a.author}:{a.text}" for a in self._actions]
+        return [f"{a.action}:{a.author}:{a.text or a.output or ''}" for a in self._actions]
 
     @workflow.update(name=SEND_MESSAGE)
     def send_message(self, action: SessionAction) -> None:
@@ -108,10 +108,17 @@ async def test_send_apply_finish_and_the_sessions_state(
         assert sent.json() == {"run_id": run_id, "human_touches": 1}
         live = await client.get(base)
         assert (live.json()["state"], live.json()["turns"]) == ("waiting", 2)
+        edited = await client.put(f"{base}/output", json={"output": {"create": []}})
+        assert edited.status_code == HTTPStatus.OK, edited.text
         assert (await client.post(f"{base}/apply")).status_code == HTTPStatus.OK
         assert (await client.post(f"{base}/finish")).status_code == HTTPStatus.OK
 
-        assert await handle.result() == ["send:you:plan the widget", "apply:you:", "finish:you:"]
+        assert await handle.result() == [
+            "send:you:plan the widget",
+            "edit:you:{'create': []}",
+            "apply:you:",
+            "finish:you:",
+        ]
 
 
 async def test_a_run_not_in_an_interactive_step_has_no_session(

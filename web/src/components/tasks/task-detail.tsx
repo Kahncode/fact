@@ -1,101 +1,67 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { DetailHeader, Figure } from "@/components/detail-header";
 import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
-import { RelativeTime } from "@/components/relative-time";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { TaskPageActions } from "@/components/tasks/task-actions";
-import { Priority, TaskRunLink, TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
+import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
+import { formatDuration, formatUsd } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
+import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
 import { useNow } from "@/lib/use-now";
 
 type Detail = Schemas["TaskDetail"];
 
 // A task's page (docs/spec/11-ui-and-notifications.md, Pages, refined: Task detail), laid out like a GitHub pull
-// request: a full-width header (the title and key, one line of meta, the actions at its right), a thin rule, then the
-// main column (what it needs from a person, its open PR, its description shown whole as the tracker has it, never
-// parsed, and every run of it) beside a sidebar of what fact controls or what is explicit. Everything else, editing
-// included, happens in the task tracker.
+// request: a full-width header (`DetailHeader`, as a run's page: the key over the title, its state and its runs' time
+// and cost, the actions at its right; priority, type and complexity are in the sidebar), a thin rule, then the main
+// column (what it needs from a person, its open PR, its description shown whole as the tracker has it, never parsed,
+// and every run of it) beside a sidebar of what fact controls or what is explicit. Everything else, editing included,
+// happens in the task tracker.
 
-function Dot() {
+/** Its runs added up, as the run page's figures: machine time and known cost, once it has a run. */
+function Totals({ totals }: { totals: Detail["totals"] }) {
+  if (!totals?.runs) return null;
   return (
-    <span aria-hidden="true" className="text-muted-foreground">
-      ·
-    </span>
+    <>
+      <Figure label="Machine time" icon="time">
+        {formatDuration(totals.machine_seconds)}
+      </Figure>
+      <Figure label="Total cost" icon="cost">
+        {formatUsd(totals.cost_usd)}
+        {totals.cost_unknown_steps > 0 && <span className="text-muted-foreground">+?</span>}
+      </Figure>
+    </>
   );
 }
 
-/** Its run going (the state badge already says it runs), or how its last run ended. */
-function LastRun({ project, run }: { project: string; run: NonNullable<Detail["last_run"]> }) {
-  if (run.status === "finished") {
-    return (
-      <span className="inline-flex items-center gap-1">
-        <span className="text-muted-foreground">Last run</span>
-        <TaskRunLink project={project} run={run} />
-      </span>
-    );
-  }
-  return (
-    <Link
-      to="/projects/$project/runs/$runId"
-      params={{ project, runId: run.id }}
-      className="text-sage-ink hover:underline"
-    >
-      Run started <RelativeTime value={run.created_at} />
-    </Link>
-  );
-}
-
-/** One line of what the task is: its state, priority, type and complexity, and its last run. */
-function Meta({ project, task }: { project: string; task: Detail }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      <span className="rounded-full border bg-card px-2.5 py-0.5">
-        <TaskStateBadge state={task.state} />
-      </span>
-      <span>
-        <span className="text-muted-foreground">Priority </span>
-        <Priority task={task} />
-      </span>
-      <Dot />
-      <span>{task.type}</span>
-      <Dot />
-      <span>{task.complexity}</span>
-      {task.last_run && (
-        <>
-          <Dot />
-          <LastRun project={project} run={task.last_run} />
-        </>
-      )}
-    </div>
-  );
+/** "needs human" as a chip says it: "Needs human". */
+function capitalized(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function Header({ project, task, note }: { project: string; task: Detail; note: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h1 className="text-3xl font-semibold wrap-anywhere">
-          {task.title || task.key}{" "}
-          <TaskLink
-            project={project}
-            taskKey={task.key}
-            url={task.url}
-            inline
-            className="align-middle text-xl font-normal"
-          />
-        </h1>
-        <Meta project={project} task={task} />
-        {note}
-      </div>
-      <TaskPageActions project={project} task={task} />
-    </header>
+    <DetailHeader
+      above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
+      title={task.title || task.key}
+      actions={<TaskPageActions project={project} task={task} />}
+      below={note}
+      facts={
+        <>
+          <StatusChip tone={STATE_TONES[task.state]}>
+            {capitalized(STATE_LABELS[task.state])}
+          </StatusChip>
+          <Totals totals={task.totals} />
+        </>
+      }
+    />
   );
 }
 

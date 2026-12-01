@@ -12,11 +12,13 @@ SLUG = "sofact-dev"
 HEARTBEAT_S = 0.05
 
 
-def blocked(question: str = "", session: str = "s-1") -> StepResult:
-    """Return a blocked implement session, asking `question` (none if empty)."""
-    outputs = {"status": "blocked", "summary": "stuck", "blocker": "which API?"}
+def blocked(question: str = "", session: str = "s-1", blocker: str = "") -> StepResult:
+    """Return a blocked implement session, asking `question` and giving `blocker` (each none if empty)."""
+    outputs = {"status": "blocked", "summary": "stuck"}
     if question:
         outputs["question"] = question
+    if blocker:
+        outputs["blocker"] = blocker
     return StepResult(outcome=StepOutcome.NEEDS_HUMAN, summary="which API?", outputs=outputs, session_id=session)
 
 

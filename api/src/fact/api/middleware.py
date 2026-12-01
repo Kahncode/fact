@@ -19,6 +19,15 @@ log = get_logger(__name__)
 REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _UNLOGGED_PATHS = frozenset({"/health"})
+# The runner's and the artifacts' byte paths (transcript and output uploads, presigned reads and writes, step output
+# streams): thousands of requests a day whose bodies are bytes, so their line has no headers or bodies, at debug level.
+_QUIET_PREFIXES = ("/api/v1/presigned/", "/api/v1/artifacts/", "/api/v1/artifact-urls", "/api/v1/runner/")
+_QUIET_PATH = re.compile(r"/api/v1/steps/[^/]+/output/[^/]+/stream")
+
+
+def is_quiet(path: str) -> bool:
+    """Tell whether `path` is a runner or artifact byte path, logged at debug level without headers or bodies."""
+    return path.startswith(_QUIET_PREFIXES) or _QUIET_PATH.fullmatch(path) is not None
 
 
 def _request_id(headers: Headers) -> str:
@@ -32,8 +41,10 @@ class RequestIdMiddleware:
     Pure ASGI middleware: binds `request_id` in structlog, sets the response header and logs one line per request.
 
     It wraps the whole app, so the id is also present on the 500 responses made by the exception handler. The log line
-    has method, path, query and headers (secret-looking ones masked), status and latency. JSON bodies up to 8 KiB are included
-    with secret-looking keys masked; larger or non-JSON bodies are left out.
+    has method, path, query and headers (secret-looking ones masked), status, `processing_time` (ms until the response's
+    last body chunk was sent: what the client waited for) and `total_time` (ms until the app returned, background tasks
+    included). JSON bodies up to 8 KiB are included with secret-looking keys masked; larger or non-JSON bodies are left
+    out. A runner or artifact byte path (`is_quiet`) logs at debug level with neither headers nor bodies.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -46,10 +57,13 @@ class RequestIdMiddleware:
         headers = Headers(scope=scope)
         request_id = _request_id(headers)
         scope.setdefault("state", {})["request_id"] = request_id
+        quiet = is_quiet(scope["path"])
         status = 500  # what the client gets if the app raises before sending a response
         started = False
-        request_body = BodyCapture(headers)
-        response_body = BodyCapture(Headers())
+        responded: float | None = None  # when the response's last body chunk went out
+        uncaptured = Headers()  # a capture on no content type captures nothing
+        request_body = BodyCapture(uncaptured if quiet else headers)
+        response_body = BodyCapture(uncaptured)
 
         async def receive_capturing() -> Message:
             message = await receive()
@@ -58,15 +72,17 @@ class RequestIdMiddleware:
             return message
 
         async def send_with_id(message: Message) -> None:
-            nonlocal status, response_body, started
+            nonlocal status, response_body, started, responded
             if message["type"] == "http.response.start":
                 started = True
                 status = message["status"]
-                response_body = BodyCapture(Headers(raw=message["headers"]))
+                response_body = BodyCapture(uncaptured if quiet else Headers(raw=message["headers"]))
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
             elif message["type"] == "http.response.body":
                 response_body.add(message.get("body", b""))
             await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                responded = time.perf_counter()
 
         start = time.perf_counter()
         with bound_contextvars(request_id=request_id):
@@ -77,38 +93,48 @@ class RequestIdMiddleware:
                     status = 499  # the client went away before a response began
                 raise
             finally:
-                self._log_request(scope, headers, status, start, (request_body, response_body))
+                ended = time.perf_counter()
+                timing = (start, responded or ended, ended)
+                self._log_request(scope, headers, status, timing, (request_body, response_body))
 
     @staticmethod
     def _log_request(
-        scope: Scope, headers: Headers, status: int, start: float, bodies: tuple[BodyCapture, BodyCapture]
+        scope: Scope,
+        headers: Headers,
+        status: int,
+        timing: tuple[float, float, float],
+        bodies: tuple[BodyCapture, BodyCapture],
     ) -> None:
         if scope["path"] in _UNLOGGED_PATHS:
             return
         try:
-            RequestIdMiddleware._emit(scope, headers, status, start, bodies)
+            RequestIdMiddleware._emit(scope, headers, status, timing, bodies)
         except Exception:
             log.warning("request_log_failed", exc_info=True)  # logging must never fail a request
 
     @staticmethod
     def _emit(
-        scope: Scope, headers: Headers, status: int, start: float, bodies: tuple[BodyCapture, BodyCapture]
+        scope: Scope,
+        headers: Headers,
+        status: int,
+        timing: tuple[float, float, float],
+        bodies: tuple[BodyCapture, BodyCapture],
     ) -> None:
+        start, responded, ended = timing
+        request = {"method": scope["method"], "url": scope["path"], "query": mask_query(scope["query_string"])}
+        response = {
+            "status_code": status,
+            "processing_time": int((responded - start) * 1000),
+            "total_time": int((ended - start) * 1000),
+        }
+        if is_quiet(scope["path"]):
+            log.debug("request_completed", http_request=request, http_response=response)
+            return
         request_body, response_body = bodies
         log.info(
             "request_completed",
-            http_request={
-                "method": scope["method"],
-                "url": scope["path"],
-                "query": mask_query(scope["query_string"]),
-                "headers": mask_headers(headers),
-                "body": request_body.value(),
-            },
-            http_response={
-                "status_code": status,
-                "processing_time": int((time.perf_counter() - start) * 1000),
-                "body": response_body.value(),
-            },
+            http_request=request | {"headers": mask_headers(headers), "body": request_body.value()},
+            http_response=response | {"body": response_body.value()},
         )
 
 

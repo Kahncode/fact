@@ -92,7 +92,23 @@ async def test_reject_ends_the_run_needing_a_human() -> None:
     assert status.outcomes[-1].model_dump() == {"stage_id": "needs_human", "attempt": 1, "outcome": "needs_human"}
 
 
-async def test_blocked_without_a_question_ends_the_run_with_no_gate() -> None:
+async def test_blocked_with_a_blocker_and_no_question_asks_the_blocker_at_the_same_gate() -> None:
+    fakes = FakeActivities(implement_script=[blocked(blocker="the sandbox has no Docker")], gate_decisions=None)
+    async with started_standard(fakes, "run-blocker-asked") as (_, handle):
+        gate = await open_gate(handle)
+        assert gate.kind == "needs_human"
+        assert "the sandbox has no Docker" in gate.details["question"]
+        await answer(handle, gate.gate_id, GateDecision.APPROVE, "Skip the measurement.")
+        result: RunResult = await handle.result()
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    asked, resumed = _implements(fakes)
+    assert (resumed.resume_session_id, asked.attempt) == ("s-1", 1)
+    assert "Skip the measurement." in resumed.context
+    assert "the sandbox has no Docker" in resumed.context
+
+
+async def test_blocked_with_neither_a_question_nor_a_blocker_ends_the_run_with_no_gate() -> None:
     fakes = FakeActivities(implement_script=[blocked()])
     result, _ = await run_standard(fakes, "run-question-none")
 

@@ -234,7 +234,7 @@ function InboxList({
     );
   }
   if (rows.length === 0) {
-    return <Empty title={empty} />;
+    return <Empty title={empty} sketch="coffee" />;
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
     <ul aria-label={label} className="flex flex-col gap-0.5">

@@ -63,6 +63,7 @@ class SessionActionKind(StrEnum):
     SEND = "send"  # a message: the agent's next turn answers it
     APPLY = "apply"  # the workflow's apply callable, on the current output; repeatable
     FINISH = "finish"  # end the step: it returns the last output
+    EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
 
 
 class SessionAction(_Model):
@@ -71,6 +72,7 @@ class SessionAction(_Model):
     action: SessionActionKind
     text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
+    output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data
 
 
 class SessionState(StrEnum):
@@ -89,6 +91,8 @@ class SessionStatus(_Model):
     output: dict[str, Any] | None = None  # its last structured output, as JSON data; None before the first
     session_id: str | None = None  # the harness session every turn resumes
     can_apply: bool = False  # the step has an apply callable and an output to apply
+    applied: dict[str, Any] | None = None  # what the last Apply wrote, as JSON data (a model's result); None before
+    conflict: str | None = None  # the last planning checkpoint's rebase conflict, left for the agent's next turn
 
 
 class WorkflowStatus(_Model):

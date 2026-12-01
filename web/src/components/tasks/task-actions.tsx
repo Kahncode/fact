@@ -1,6 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
+import { usePlanTask } from "@/api/planning-queries";
 import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { useRunNow } from "@/components/tasks/use-run-now";
@@ -30,7 +31,7 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
   );
 }
 
-/** Run now and Mark ready. Neither is in the header's command box: it offers nothing that starts work (`page-actions.ts`). */
+/** Run now and Mark ready. Neither (nor Plan) is in the header's command box: it offers nothing that starts work (`page-actions.ts`). */
 function useTaskPageActions(project: string, task: TaskDetail) {
   const runNow = useRunNow(project, task);
   const ready = useMarkReady(project);
@@ -40,7 +41,69 @@ function useTaskPageActions(project: string, task: TaskDetail) {
   return { runNow, ready, markReady, error: runNow.start.error ?? ready.error };
 }
 
-/** A task page's actions, at the right of its header: Run now (Go to the run while one is going), Mark ready, Open in task tracker. */
+/** Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. */
+function PlanButton({ project, task }: { project: string; task: TaskDetail }) {
+  const navigate = useNavigate();
+  const plan = usePlanTask(project);
+  return (
+    <>
+      <Button
+        variant="outline"
+        pending={plan.isPending}
+        onClick={() => {
+          plan.mutate(task.key, {
+            onSuccess: () =>
+              void navigate({
+                to: "/projects/$project/tasks/$key/plan",
+                params: { project, key: task.key },
+              }),
+          });
+        }}
+      >
+        <Icon name="ai" />
+        Plan
+      </Button>
+      {plan.error && (
+        <p role="alert" className="basis-full text-sm text-status-failed">
+          {plan.error.message}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Where the run going is followed: a planning run's planning view, any other run's page. */
+function GoingRun({
+  project,
+  task,
+  run,
+}: {
+  project: string;
+  task: TaskDetail;
+  run: { id: string };
+}) {
+  const planning = task.runs.some((each) => each.id === run.id && each.trigger === "plan");
+  return (
+    <Button asChild>
+      {planning ? (
+        <Link to="/projects/$project/tasks/$key/plan" params={{ project, key: task.key }}>
+          <Icon name="ai" />
+          Open the planning view
+        </Link>
+      ) : (
+        <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
+          <Icon name="runs" />
+          Go to the run
+        </Link>
+      )}
+    </Button>
+  );
+}
+
+/**
+ * A task page's actions, at the right of its header: Run now (or where its run going is followed), Plan, Mark ready,
+ * Open in task tracker.
+ */
 export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
   const { runNow, ready, markReady, error } = useTaskPageActions(project, task);
   const { going, hint } = runNow;
@@ -48,15 +111,11 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">
         {going ? (
-          <Button asChild>
-            <Link to="/projects/$project/runs/$runId" params={{ project, runId: going.id }}>
-              <Icon name="runs" />
-              Go to the run
-            </Link>
-          </Button>
+          <GoingRun project={project} task={task} run={going} />
         ) : (
           <RunNowButton runNow={runNow} />
         )}
+        {!going && task.state !== "closed" && <PlanButton project={project} task={task} />}
         {canMarkReady(task) && (
           <Button variant="outline" pending={ready.isPending} onClick={markReady}>
             <Icon name="ready" />

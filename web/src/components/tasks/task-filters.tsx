@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { Select } from "@/components/ui/select";
 import { trackerQuery } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   COMPLEXITIES,
   hasFilters,
+  KIND_LABELS,
   PRIORITIES,
   SORT_LABELS,
   STATE_LABELS,
   TASK_SORTS,
+  TASK_KINDS,
   TASK_STATES,
   TASK_TYPES,
   type TasksSearch,
@@ -52,8 +55,7 @@ function Choice<T extends string>({
 }) {
   return (
     <Field label={label}>
-      <select
-        className={fieldClass}
+      <Select
         value={value ?? ""}
         onChange={(event) => {
           onChange(options.find((option) => option === event.target.value));
@@ -65,7 +67,7 @@ function Choice<T extends string>({
             {names?.[option] ?? option}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }
@@ -160,6 +162,14 @@ export function TasksToolbar({
           onChange={set("state")}
         />
       )}
+      <Choice
+        label="Kind"
+        any="All"
+        value={search.kind}
+        options={TASK_KINDS}
+        names={KIND_LABELS}
+        onChange={set("kind")}
+      />
       <Choice label="Label" value={search.label} options={labels} onChange={set("label")} />
       <Choice label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
       <Choice
