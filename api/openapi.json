@@ -7136,6 +7136,24 @@
         "title": "TaskState",
         "type": "string"
       },
+      "TaskSynced": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "mirrored": {
+            "title": "Mirrored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "mirrored"
+        ],
+        "title": "TaskSynced",
+        "type": "object"
+      },
       "TaskTotals": {
         "description": "Every run of a task added up; a task fact never ran has `runs` 0 and nothing else.",
         "properties": {
@@ -10083,6 +10101,55 @@
           }
         },
         "summary": "Release Task"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/sync": {
+      "post": {
+        "description": "Re-read the issue and its relations from GitHub into the mirror now.",
+        "operationId": "sync_task_api_v1_projects__project__tasks__key__sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSynced"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Task"
       }
     },
     "/api/v1/projects/{project}/tracker": {
