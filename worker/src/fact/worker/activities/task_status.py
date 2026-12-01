@@ -34,7 +34,7 @@ from temporalio.exceptions import ApplicationError
 log = get_logger(__name__)
 
 
-def _permanent(exc: GitHubError) -> bool:
+def permanent(exc: GitHubError) -> bool:
     """Tell whether a retry would fail the same way: a 4xx other than 429 (a 403 rate limit is not retried either)."""
     code = exc.status_code or 0
     return 400 <= code < 500 and code != 429  # noqa: PLR2004 - HTTP status classes
@@ -97,9 +97,14 @@ class TaskStatusActivities:
             log.warning("task_hydrate_failed", task_key=key, status=response.status_code, error=response.text[:300])
 
     async def _source(self, project: str, key: str) -> TaskSource | None:
-        settings = self._settings or get_settings()
         if is_internal(key):  # its row is its source: written through the API
+            settings = self._settings or get_settings()
             return InternalTaskSource(ApiInternalTasks(self._http, settings)) if self._http is not None else None
+        return await self._project_source(project)
+
+    async def _project_source(self, project: str) -> TaskSource | None:
+        """Return the task source the project's `.fact/project.yaml` names; None when it cannot be written from here."""
+        settings = self._settings or get_settings()
         ref = await self._registry.get(project)
         path = (project_path(ref) if ref else None) or self._checkouts.get(project)
         if path is None:
@@ -124,7 +129,7 @@ class TaskStatusActivities:
             try:
                 await report(source, spec)
             except GitHubError as exc:
-                if _permanent(exc):  # no access, no such issue, refused: retrying only delays the run
+                if permanent(exc):  # no access, no such issue, refused: retrying only delays the run
                     raise ApplicationError(str(exc), non_retryable=True) from exc
                 raise
             log.info("task_status_reported", task_key=spec.task_key, task_event=spec.event)

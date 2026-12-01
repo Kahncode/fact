@@ -1,0 +1,129 @@
+"""
+A planning proposal: the tasks a planning run proposes to create and the edits to existing ones (`08-planning.md`).
+
+The planning agent answers it as structured output; a person reviews it in the planning view and Apply has fact write it
+through the task source (the `apply_proposal` control activity, `fact.core.tasks.proposals`), so the agent never holds
+a tracker write token. A task to create is named within the proposal by its `ref`, which its sub-issues' `parent` and
+its dependents' `depends_on` use; they may name an existing task by its key instead. `ready` marks a task whose plan is
+complete (`fact:ready`, status Todo), else it is planned (`fact:planned`, status Backlog).
+"""
+
+import graphlib
+
+from fact.core.tasks.base import parse_key
+from fact.core.types import Priority
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+
+
+class ProposedTask(BaseModel):
+    """A task to create. `labels` are its other labels (type, complexity); `ready` and `priority` add theirs."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ref: str = Field(pattern=REF_PATTERN, max_length=64)  # names it within the proposal
+    title: str = Field(min_length=1, max_length=256)
+    body: str = ""
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    labels: list[str] = Field(default_factory=list)
+    priority: Priority | None = None  # None: no `priority:*` label (medium)
+    parent: str | None = None  # the ref of another task to create, or an existing task's key
+    depends_on: list[str] = Field(default_factory=list)  # refs or keys of the tasks it is blocked by
+    ready: bool = False
+
+
+class TaskEdit(BaseModel):
+    """
+    Changes to an existing task: only the fields set change.
+
+    `body` replaces the person's text (the factory's context section stays); `acceptance_criteria` replaces the body's
+    `Acceptance criteria` section; `parent` and `depends_on` add a parent link and blocked-by links, never remove one.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    title: str | None = Field(default=None, min_length=1, max_length=256)
+    body: str | None = None
+    acceptance_criteria: list[str] | None = None
+    add_labels: list[str] = Field(default_factory=list)
+    remove_labels: list[str] = Field(default_factory=list)
+    priority: Priority | None = None
+    parent: str | None = None
+    depends_on: list[str] = Field(default_factory=list)
+    ready: bool | None = None  # True: `fact:ready` and Todo; False: `fact:planned` and Backlog; None: unchanged
+
+
+class Proposal(BaseModel):
+    """The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle."""
+
+    model_config = ConfigDict(frozen=True)
+
+    create: list[ProposedTask] = Field(default_factory=list)
+    edit: list[TaskEdit] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _references(self) -> Proposal:
+        refs = [task.ref for task in self.create]
+        if len(set(refs)) != len(refs):
+            msg = "each task to create needs its own ref"
+            raise ValueError(msg)
+        for task in self.create:
+            for name in [*([task.parent] if task.parent else []), *task.depends_on]:
+                _check_reference(name, refs)
+        for edit in self.edit:
+            parse_key(edit.key)
+            for name in [*([edit.parent] if edit.parent else []), *edit.depends_on]:
+                _check_reference(name, refs)
+        self.ordered()  # raises on a cycle
+        return self
+
+    def ordered(self) -> list[ProposedTask]:
+        """Return the tasks to create, each after its parent and dependencies of the proposal, else in list order."""
+        by_ref = {task.ref: task for task in self.create}
+        graph = graphlib.TopologicalSorter[str]()
+        for task in self.create:
+            graph.add(task.ref, *[r for r in [task.parent, *task.depends_on] if r in by_ref])
+        try:
+            graph.prepare()
+        except graphlib.CycleError as exc:
+            msg = f"the proposal's parents and dependencies form a cycle: {exc.args[1]}"
+            raise ValueError(msg) from exc
+        position = {ref: i for i, ref in enumerate(by_ref)}
+        ordered: list[ProposedTask] = []
+        while graph.is_active():
+            ready = sorted(graph.get_ready(), key=position.__getitem__)
+            ordered.extend(by_ref[ref] for ref in ready)
+            graph.done(*ready)
+        return ordered
+
+
+def _check_reference(name: str, refs: list[str]) -> None:
+    """Check a parent or dependency names a task of the proposal by its ref, or an existing task by its key."""
+    if name in refs:
+        return
+    try:
+        parse_key(name)
+    except ValueError:
+        msg = f"{name!r} is neither a task of the proposal nor a task key"
+        raise ValueError(msg) from None
+
+
+class ApplyProposalInput(BaseModel):
+    """Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: str
+    project: str  # the project whose `.fact/project.yaml` names the task source
+    proposal: Proposal
+
+
+class ApplyResult(BaseModel):
+    """What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited."""
+
+    model_config = ConfigDict(frozen=True)
+
+    created: dict[str, str] = Field(default_factory=dict)
+    edited: list[str] = Field(default_factory=list)

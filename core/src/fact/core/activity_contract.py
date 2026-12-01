@@ -54,6 +54,7 @@ from fact.core.change_set_inputs import (
     WaitForCIInput,
 )
 from fact.core.conversation import RecordMessageInput
+from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
     AppSlugInput,
     CollectCommentsInput,
@@ -76,6 +77,7 @@ __all__ = [
     "AGENT_INTERRUPTED",
     "AGENT_STEP",
     "ANSWER_TIMEOUT",
+    "APPLY_PROPOSAL",
     "APP_SLUG",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
@@ -132,6 +134,8 @@ __all__ = [
     "ActivitySpec",
     "AgentStepInput",
     "AppSlugInput",
+    "ApplyProposalInput",
+    "ApplyResult",
     "CIPoll",
     "Cancellation",
     "ChangeSetFacts",
@@ -231,6 +235,8 @@ RECORD_STEP_OUTCOME = (
 NOTIFY = "notify"
 WRITE_HANDOFF = "write_handoff"
 REPORT_STATUS = "report_status"
+# write a planning proposal through the task source (`fact.core.tasks.proposals`), after a person applied it
+APPLY_PROPOSAL = "apply_proposal"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"
@@ -339,6 +345,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     NOTIFY: _CONTROL,
     WRITE_HANDOFF: _CONTROL,
     REPORT_STATUS: _CONTROL,
+    APPLY_PROPOSAL: _CONTROL,  # idempotent: a retry finds what an earlier attempt created
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _CONTROL,
     POST_COMMENT: _CONTROL,
