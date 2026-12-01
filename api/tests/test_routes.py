@@ -32,6 +32,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}", "GET"): [
         "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
     ],
+    ("/api/v1/projects/{project}", "DELETE"): [
+        "test_project_delete.test_a_delete_removes_the_projects_rows_and_files_and_no_others",
+        "test_project_delete.test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_an_open_run_and_factory",
+        "test_projects.test_a_deleted_project_can_be_created_again_with_no_history",
+    ],
     ("/api/v1/projects/{project}/pause", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",

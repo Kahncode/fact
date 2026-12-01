@@ -2337,6 +2337,19 @@
         "title": "ProjectCreate",
         "type": "object"
       },
+      "ProjectDeletion": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectDeletion",
+        "type": "object"
+      },
       "ProjectDetail": {
         "description": "A project with its project-wide settings, as its `.fact/project.yaml` has them now.",
         "properties": {
@@ -2358,6 +2371,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "open_runs": {
+            "default": 0,
+            "title": "Open Runs",
+            "type": "integer"
           },
           "path": {
             "anyOf": [
@@ -2608,6 +2626,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "open_runs": {
+            "default": 0,
+            "title": "Open Runs",
+            "type": "integer"
           },
           "path": {
             "anyOf": [
@@ -8207,6 +8230,47 @@
       }
     },
     "/api/v1/projects/{project}": {
+      "delete": {
+        "description": "Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort.",
+        "operationId": "delete_project_api_v1_projects__project__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Project"
+      },
       "get": {
         "operationId": "get_project_api_v1_projects__project__get",
         "parameters": [

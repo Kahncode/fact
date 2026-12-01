@@ -23,6 +23,7 @@ function project(paused: boolean): Schemas["ProjectDetail"] {
       { full_name: "acme/home", role: "backend", default_branch: "trunk", merge_order: 0 },
     ],
     paused,
+    open_runs: 0,
     held: [],
     settings: SETTINGS,
     settings_error: null,

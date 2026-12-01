@@ -103,6 +103,14 @@ class S3ArtifactStore:
         params = {"Bucket": self.bucket, "Key": validate_key(key)}
         return self.client.generate_presigned_url(OPERATIONS[method], Params=params, ExpiresIn=expires_in)
 
+    def delete_prefix(self, prefix: str) -> None:
+        """Delete every object under `prefix/` (a folder such as `run_prefix(run_id)`); nothing there is no error."""
+        folder = validate_key(prefix).rstrip("/") + "/"
+        pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=folder)
+        for page in pages:  # at most 1000 keys a page, as many as one `delete_objects` takes
+            if objects := [{"Key": o["Key"]} for o in page.get("Contents", [])]:
+                self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": objects, "Quiet": True})
+
     def _head(self, key: str) -> int | None:
         try:
             return int(self.client.head_object(Bucket=self.bucket, Key=validate_key(key))["ContentLength"])
