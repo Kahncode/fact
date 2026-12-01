@@ -155,6 +155,8 @@ The order below is the order we build them in (reorganized 29 Nov 2026: the plan
 - Self-improvement: follow-up runs that open PRs on fact's own workflows and prompts, listing the regressions they address.
 - Usage windows over time, with alerts at 80% and 100%.
 - Insights per organization, once organizations exist.
+- Changes on the workflow charts: a workflow's version is the shape of its stage graph, so fact releases and `.fact/` edits (prompts, config) do not split its stats. Mark them on the duration charts as small ticks along the time axis, named on hover (the release, the config commit), so a change in duration lines up with what caused it. Before 1.0 fact releases several minor versions a week, too many to split on; once they slow down, a minor release could split the stats too.
+- Split a workflow's insights by experiment variant (`runs.experiments`): two prompts compared side by side within one version, on runs of the same period.
 
 ## Distributed runs (M7)
 
