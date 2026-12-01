@@ -46,6 +46,7 @@ async def set_current_version(client: Client, loaded: ProjectWorkflows, delay_s:
     Make the worker's version current for its deployment; retried while the server registers the new version.
 
     Runs pinned to an older version keep waiting for a worker of that version (stop and restart them to move on).
+    Task queues the previous current version polls and this one does not yet (its runner's) are no refusal.
     """
     request = SetWorkerDeploymentCurrentVersionRequest(
         namespace=client.namespace,
@@ -53,6 +54,9 @@ async def set_current_version(client: Client, loaded: ProjectWorkflows, delay_s:
         build_id=loaded.version,
         identity=IDENTITY,
         allow_no_pollers=True,
+        # the version's runner polls its `runner-*` queues only once this control worker is through its start, which
+        # needs the version current first: Temporal would refuse while the previous version's runner polls them
+        ignore_missing_task_queues=True,
     )
     for attempt in range(1, SET_CURRENT_ATTEMPTS + 1):
         try:
