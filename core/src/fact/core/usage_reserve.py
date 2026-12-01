@@ -3,7 +3,7 @@ A harness account's reserve: the share of each Claude usage window left to the p
 
 A window is full when its utilization is at or above `1 - reserve` (`claude.reserve.five_hour` for `five_hour`,
 `claude.reserve.weekly` for the three weekly windows), or when it is rejecting. The runner holding the account
-(`fact.worker.capacity`) takes no new run while one of its windows is full: it advertises no free slot until
+(`fact.worker.capacity`, from the windows the factory stores for the account) takes no new run while one of its windows is full: it advertises no free slot until
 `paused_until`, the last full window's reset plus `RESET_MARGIN` (`docs/spec/19-cloud.md`, Usage limits belong to the
 harness account). The factory has no usage gate of its own.
 """
@@ -15,7 +15,7 @@ from fact.core.settings import ClaudeSettings
 from pydantic import BaseModel, ConfigDict
 
 WEEKLY_WINDOWS = ("seven_day", "seven_day_opus", "seven_day_sonnet")
-CLAUDE_ACCOUNT = "claude"  # the one harness account of M5: the Claude token in the runner's `.env`
+CLAUDE_ACCOUNT = "claude"  # where an agent step outside a runner (no `Account`, tests) reports its windows
 RESET_MARGIN = timedelta(seconds=90)  # a window is read as reset this long after its `resets_at`
 
 

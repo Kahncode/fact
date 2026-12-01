@@ -4,7 +4,8 @@ ORM models: runs and their records, notifications, usage, the scheduler switch a
 Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes and pool tokens are in
 `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats in
-`fact.core.runner_models`, the factory versions the API ran in `fact.core.version_models`.
+`fact.core.runner_models`, the usage reads in `fact.core.usage_models`, the factory versions the API ran in
+`fact.core.version_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -19,6 +20,7 @@ from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers i
 from fact.core.db import Base
 from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.usage_models import UsageAccount  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
@@ -298,9 +300,10 @@ class UsageWindow(Base):
     __table_args__ = (UniqueConstraint("account", "window", name="uq_usage_windows_account_window"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    account: Mapped[str] = mapped_column(String(50))  # `claude` until runner pools give each its own account
+    account: Mapped[str] = mapped_column(String(50))  # `claude-<account uuid>` (`fact.core.claude_account`)
     window: Mapped[str] = mapped_column(String(50))
     utilization: Mapped[float] = mapped_column(Float)  # 0..1
+    rejected: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # the account is refused
     resets_at: Mapped[datetime] = _ts(nullable=False)
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 

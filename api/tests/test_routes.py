@@ -262,6 +262,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_usage.test_newer_report_wins_and_unmentioned_windows_stay",
     ],
     ("/api/v1/usage", "GET"): ["test_usage.test_report_then_list"],
+    ("/api/v1/runner/usage/{account}", "GET"): ["test_usage.test_a_refused_read_backs_off_doubling_up_to_an_hour"],
+    ("/api/v1/runner/usage/{account}/claim", "POST"): [
+        "test_usage.test_one_caller_of_many_racing_wins_the_accounts_read",
+        "test_usage.test_a_refused_read_backs_off_doubling_up_to_an_hour",
+    ],
     ("/api/v1/runner/heartbeat", "PUT"): [
         "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
         "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",

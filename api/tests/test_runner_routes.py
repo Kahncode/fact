@@ -51,6 +51,8 @@ def _unscoped() -> list[Call]:
         ("POST", "/api/v1/runner/temporal-token", None),
         ("GET", "/api/v1/runner/github-identity", None),
         ("PUT", "/api/v1/usage/claude", {"windows": []}),
+        ("GET", "/api/v1/runner/usage/claude", None),
+        ("POST", "/api/v1/runner/usage/claude/claim", None),
         ("GET", "/api/v1/runner/projects", None),
         ("GET", "/api/v1/runner/active-runs", None),
     ]
