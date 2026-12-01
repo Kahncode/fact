@@ -3,14 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { activeRunsQuery } from "@/api/home-queries";
 import { notificationsQuery } from "@/api/queries";
-import { groupRows, type InboxRow, type Notification } from "@/components/inbox/model";
+import { groupRows, INFORMS, type InboxRow, type Notification } from "@/components/inbox/model";
 
 // What Home's Needs you and Running read of the notifications and the runs (docs/spec/11-ui-and-notifications.md,
-// Home). A usage-limit wait needs nobody: it is a task running, paused. A finished run's notice is not asked of you.
+// Home). What only informs (a run finished or failed, a step's notice, a usage pause) is not asked of you.
 
 type Run = Schemas["RunRow"];
 
-const NOT_NEEDS = new Set(["usage_wait", "run_finished"]);
 const LIMIT = 200;
 
 /** The unresolved notifications of `project` or every project. */
@@ -22,7 +21,7 @@ export function useOpenNotifications(project: string | undefined) {
 
 /** The rows that need a person, one per task, newest first, as the inbox groups them. */
 export function needsYouRows(items: readonly Notification[]): InboxRow[] {
-  return groupRows(items.filter((item) => !NOT_NEEDS.has(item.kind)));
+  return groupRows(items.filter((item) => !INFORMS.has(item.kind)));
 }
 
 /** One task in flight: its newest run going, and what that run does now, in a few words. */

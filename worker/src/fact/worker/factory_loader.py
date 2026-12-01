@@ -36,14 +36,23 @@ async def factory_config_version(factory: str, root: Path = REPO_ROOT) -> str:
 
 
 async def load_factory_project(
-    factory: str, settings: Settings | None = None, root: Path = REPO_ROOT
+    factory: str, settings: Settings | None = None, root: Path = REPO_ROOT, *, build_sandboxes: bool = True
 ) -> ProjectWorkflows:
-    """Load the factory project from `factory/.fact/` of the factory checkout at `root`, at the factory SHA."""
+    """
+    Load the factory project from `factory/.fact/` of the factory checkout at `root`, at the factory SHA.
+
+    Its sandbox images are built only when `build_sandboxes` (a runner), as for any project.
+    """
     settings = settings or get_settings()
     try:
         tree = await factory_config_version(factory, root)
         return await load_checkout(
-            FACTORY_PROJECT, factory_home(settings), factory_root(root), (factory, tree, factory), settings
+            FACTORY_PROJECT,
+            factory_home(settings),
+            factory_root(root),
+            (factory, tree, factory),
+            settings,
+            build_sandboxes=build_sandboxes,
         )
     except WorkflowLoadError as exc:
         exc.home_sha = factory if _SHA.match(factory) else None

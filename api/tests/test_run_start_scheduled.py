@@ -24,18 +24,19 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient(RPCError("down", RPCStatusCode.UNAVAILABLE, b""))
     app.state.temporal = Connection(fake)  # type: ignore[arg-type]
-    assert (await start(client, task_key="task:M1-02", scheduled=True)).status_code == HTTPStatus.BAD_GATEWAY
-    started = await start(client, task_key="task:M1-02", scheduled=True)  # the failed start does not count
+    assert (await start(client, task_key="gh:acme/app#6", scheduled=True)).status_code == HTTPStatus.BAD_GATEWAY
+    started = await start(client, task_key="gh:acme/app#6", scheduled=True)  # the failed start does not count
     assert started.status_code == HTTPStatus.CREATED, started.text
-    again = await start(client, task_key="task:M1-02", scheduled=True)
+    again = await start(client, task_key="gh:acme/app#6", scheduled=True)
     assert again.status_code == HTTPStatus.CONFLICT, again.text
-    active = await start(client, task_key="task:M1-02")
+    active = await start(client, task_key="gh:acme/app#6")
     assert active.status_code == HTTPStatus.CONFLICT, active.text  # not even by hand while the run is active
-    await finish(client, started.json()["run_id"])
-    again = await start(client, task_key="task:M1-02", scheduled=True)
-    assert again.status_code == HTTPStatus.CONFLICT, again.text  # the scheduler never restarts an ended run
-    by_hand = await start(client, task_key="task:M1-02")
-    assert by_hand.status_code == HTTPStatus.CREATED  # Run now still can
+    await finish(client, started.json()["run_id"], "failed")
+    retried = await start(client, task_key="gh:acme/app#6", scheduled=True)
+    assert retried.status_code == HTTPStatus.CREATED, retried.text  # the scheduler retries a failed run
+    await finish(client, retried.json()["run_id"], "failed")
+    by_hand = await start(client, task_key="gh:acme/app#6")
+    assert by_hand.status_code == HTTPStatus.CREATED  # Run now too
     runs = {r["id"]: (r["trigger"], r["started_by"]) for r in (await client.get("/api/v1/runs")).json()}
     assert runs[started.json()["run_id"]] == ("scheduler", "scheduler")
     assert runs[by_hand.json()["run_id"]] == ("manual", "person")
@@ -60,23 +61,23 @@ async def test_scheduled_start_refused_only_when_its_pool_is_full(
         body = {
             "workflow_id": f"busy-{n}",
             "project": project,
-            "task_key": f"task:M9-0{n}",
+            "task_key": f"gh:acme/app#{90 + n}",
             "workflow_type": "standard",
         }
         assert (await client.post("/api/v1/run-records", json=body)).status_code == HTTPStatus.CREATED
-    scheduled = await start(client, task_key="task:M1-02", scheduled=True)
+    scheduled = await start(client, task_key="gh:acme/app#6", scheduled=True)
     if reason is None:
         assert scheduled.status_code == HTTPStatus.CREATED, scheduled.text
         return
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
     assert reason in scheduled.json()["detail"]
-    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # Run now ignores caps
+    assert (await start(client, task_key="gh:acme/app#6")).status_code == HTTPStatus.CREATED  # Run now ignores caps
 
 
 async def test_scheduled_start_refused_while_its_project_is_paused(app: FastAPI, client: AsyncClient) -> None:
     app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
     assert (await client.post(f"/api/v1/projects/{PROJECT}/pause")).status_code == HTTPStatus.OK
-    scheduled = await start(client, task_key="task:M1-02", scheduled=True)
+    scheduled = await start(client, task_key="gh:acme/app#6", scheduled=True)
     assert scheduled.status_code == HTTPStatus.CONFLICT, scheduled.text
     assert f"project {PROJECT} is paused" in scheduled.json()["detail"]
-    assert (await start(client, task_key="task:M1-02")).status_code == HTTPStatus.CREATED  # Run now still starts
+    assert (await start(client, task_key="gh:acme/app#6")).status_code == HTTPStatus.CREATED  # Run now still starts

@@ -4,7 +4,8 @@ ORM models: runs and their records, notifications, usage, the scheduler switch a
 Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes and pool tokens are in
 `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats in
-`fact.core.runner_models`, the factory versions the API ran in `fact.core.version_models`.
+`fact.core.runner_models`, the usage reads in `fact.core.usage_models`, the factory versions the API ran in
+`fact.core.version_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -15,9 +16,11 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.usage_models import UsageAccount  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
@@ -152,7 +155,7 @@ class MirroredTask(Base):
     An internal task's row (`fact:<project>/<name>`, a scheduled task) is the exception: its source is the factory, so
     the row is its truth, its labels written by fact alone (`fact.core.tasks.internal`).
 
-    A full row is an issue carrying a `fact:*` label in a project's task repository (or a ready file task); a
+    A full row is an issue carrying a `fact:*` label in a project's task repository (or an internal task); a
     `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
     Keys are compared case-insensitively. `effective_priority` and `waiting_on` are stored, recomputed whenever a task
     or one it depends on changes (`fact.api.mirror.compute`).
@@ -161,24 +164,28 @@ class MirroredTask(Base):
     __tablename__ = "tasks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    key: Mapped[str] = mapped_column(String(300), unique=True)  # `gh:owner/repo#12`, `task:M1-02`
+    key: Mapped[str] = mapped_column(String(300), unique=True)  # `gh:owner/repo#12`, `fact:<project>/<name>`
     project: Mapped[str | None] = mapped_column(String(200), index=True)  # None on a minimal row
-    repo: Mapped[str | None] = mapped_column(String(300), index=True)  # the issue's repository; None for a file task
+    repo: Mapped[str | None] = mapped_column(
+        String(300), index=True
+    )  # the issue's repository; None for an internal task
     node_id: Mapped[str | None] = mapped_column(String(100))  # GitHub's GraphQL id, for the relations phase
     minimal: Mapped[bool] = mapped_column(Boolean, default=False)
     title: Mapped[str] = mapped_column(Text, default="")
     state: Mapped[str | None] = mapped_column(String(20))  # `open`, `closed`; None: not read yet
     close_reason: Mapped[str | None] = mapped_column(String(30))  # `completed`, `not_planned`, `duplicate`
-    closed_at: Mapped[datetime | None] = _ts()  # the tracker's, on a full issue row; None while open or for a file task
+    closed_at: Mapped[datetime | None] = (
+        _ts()
+    )  # the tracker's, on a full issue row; None while open or for an internal task
     labels: Mapped[list[str]] = mapped_column(JSON, default=list)
     priority: Mapped[str] = mapped_column(String(10), default="medium")
     work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
     parent: Mapped[str | None] = mapped_column(String(300))  # the parent's key
     sub_issues: Mapped[list[str]] = mapped_column(JSON, default=list)  # every sub-issue's key, closed ones too
     blockers: Mapped[list[str]] = mapped_column(JSON, default=list)  # blocked-by links
-    depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines (file: its deps)
+    depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines
     effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
-    depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # dependency depth (file tasks)
+    depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # unused, kept: dropping it would break
     waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
     updated_at: Mapped[datetime | None] = _ts()  # the tracker's
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
@@ -293,9 +300,10 @@ class UsageWindow(Base):
     __table_args__ = (UniqueConstraint("account", "window", name="uq_usage_windows_account_window"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    account: Mapped[str] = mapped_column(String(50))  # `claude` until runner pools give each its own account
+    account: Mapped[str] = mapped_column(String(50))  # `claude-<account uuid>` (`fact.core.claude_account`)
     window: Mapped[str] = mapped_column(String(50))
     utilization: Mapped[float] = mapped_column(Float)  # 0..1
+    rejected: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # the account is refused
     resets_at: Mapped[datetime] = _ts(nullable=False)
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 

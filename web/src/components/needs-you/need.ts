@@ -1,3 +1,5 @@
+import { createContext } from "react";
+
 import type { Schemas } from "@/api/client";
 import { gateOf, type Notification } from "@/components/inbox/model";
 
@@ -5,6 +7,9 @@ import { gateOf, type Notification } from "@/components/inbox/model";
 // of the Needs you card wherever it shows.
 
 export type Need = Schemas["TaskNeeds"];
+
+/** The kind of the need a Needs you card is about, for its icon (`NeedsYou` provides it). */
+export const NeedKind = createContext<string | undefined>(undefined);
 
 /** An inbox item as a need. */
 export function needOf(item: Notification): Need {
@@ -46,4 +51,9 @@ export function waitsOnNeed(run: Schemas["RunDetail"], step: Schemas["StepOut"])
   const { needs } = run;
   if (!needs || step.kind !== "gate" || step.status !== "waiting") return false;
   return needs.kind === "gate_waiting" ? needs.gate_id === step.outputs?.gate_id : true;
+}
+
+/** The attempt a run failed at: its last finished step that did not pass. */
+export function failedStep(run: Schemas["RunDetail"] | undefined): string | undefined {
+  return run?.steps.findLast((step) => step.status === "finished" && step.outcome !== "passed")?.id;
 }

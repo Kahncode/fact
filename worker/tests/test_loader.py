@@ -1,6 +1,7 @@
 """Loading a project's workflows from a temporary home repository, pinned to its default branch's SHA."""
 
 import os
+import stat
 import subprocess
 import uuid
 from pathlib import Path
@@ -18,6 +19,7 @@ from fact.worker.loader import (
     factory_sha,
     load_project,
     load_workflows,
+    remove_project_pins,
     sandbox_runner,
     version_id,
 )
@@ -282,7 +284,7 @@ async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.7'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.9'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config + "workflows: {default: hello}\n"})
     home.push({".fact/project.yaml": config + "workflows: {default: hello}\nrunner_pool: gpu\n"})
     refused: list[Refused] = []
@@ -293,3 +295,18 @@ async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
     assert item.incompatible
     assert "runner pool 'gpu'" in item.error
     assert "pools: local" in item.error
+
+
+def test_a_deleted_projects_pins_go_and_no_other_projects(tmp_path: Path) -> None:
+    acme, beta = tmp_path / "projects" / "acme", tmp_path / "projects" / "beta" / ("b" * 40)
+    for folder in (acme / ("a" * 40) / ".git", acme / f".{'c' * 12}.1.clone", acme / ".trash-old", beta):
+        folder.mkdir(parents=True)
+    pack = acme / ("a" * 40) / ".git" / "pack"
+    pack.write_text("x", encoding="utf-8")
+    pack.chmod(stat.S_IREAD)  # git leaves its objects read-only
+
+    remove_project_pins(tmp_path, "acme")
+    remove_project_pins(tmp_path, "acme")  # already gone: nothing to do
+
+    assert not acme.exists()
+    assert beta.is_dir()

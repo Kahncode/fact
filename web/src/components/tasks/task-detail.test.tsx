@@ -80,11 +80,11 @@ test("a task whose run asks a question is answered on the task's page, as in the
     notification_id: 3,
     run_id: "r1",
     kind: "gate_waiting",
-    title: "gh:acme/app#1 waits for you at gate approve_plan-1",
+    title: "gh:acme/app#1 waits for you at gate needs_human-1",
     body: "Ship the plan?\n\nApprove or reject it in the inbox.",
     task_key: "gh:acme/app#1",
     link: null,
-    gate_id: "approve_plan-1",
+    gate_id: "needs_human-1",
   };
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
@@ -102,7 +102,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
   fireEvent.change(within(card).getByLabelText("Reply"), { target: { value: "go" } });
   fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
   await waitFor(() => {
-    expect(answered).toEqual({ gate: "approve_plan-1", decision: "approve", note: "go" });
+    expect(answered).toEqual({ gate: "needs_human-1", decision: "approve", note: "go" });
   });
 });
 
@@ -193,4 +193,35 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
 
   await expect.poll(() => started).toEqual(["fact:acme/nightly"]);
   await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");
+});
+
+test("an open issue's fields are edited from its sidebar; the labels they show are not listed again", async () => {
+  const sent: unknown[] = [];
+  const open: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "planned",
+    labels: ["fact:planned", "priority:medium", "type:epic"],
+    blocked_by: [],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.patch("/api/v1/projects/{project}/tasks/{key}/labels", async ({ request, response }) => {
+      sent.push(await request.json());
+      return response(200).json({ ...open, priority: "high" });
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={open} />);
+
+  expect(await screen.findByRole("list", { name: "Labels" })).toHaveTextContent(/^type:epic$/);
+  fireEvent.change(screen.getByRole("combobox", { name: "Priority" }), {
+    target: { value: "high" },
+  });
+  const ready = screen.getByRole("switch", { name: "Ready" });
+  await expect.poll(() => sent).toHaveLength(1);
+  await waitFor(() => {
+    expect(ready).toBeEnabled(); // off while the first change is written
+  });
+  fireEvent.click(ready);
+
+  await expect.poll(() => sent).toEqual([{ priority: "high" }, { ready: true }]);
 });

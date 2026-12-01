@@ -1,8 +1,9 @@
 """
 Merge a repository's default branch into the run's branch, in its worktree, through the runner (`sync_base`).
 
-Only called when GitHub says the PR must take the base (it conflicts, or branch protection wants it up to date), never
-because the base moved on: a PR that squashes cleanly is left alone.
+Called when a prepared workspace's resumed branch is behind its base (before setup, so the run works on the current
+base), and when GitHub says the PR must take the base (it conflicts, or branch protection wants it up to date); a PR
+the base moved past while the run worked, and that squashes cleanly, is left alone.
 
 The branch is squash-merged in the end, so a merge commit costs nothing and needs no force push. A conflicting merge
 is left in progress, conflict markers and all, for an agent session to resolve; the next call concludes it once no

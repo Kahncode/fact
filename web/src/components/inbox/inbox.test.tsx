@@ -63,6 +63,7 @@ function serve(items: Item[]) {
           paused: false,
           repositories: [],
           held: [],
+          open_runs: 0,
         },
       ]),
     ),
@@ -107,7 +108,7 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
   const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);
 
-  expect(await screen.findByRole("button", { name: "Needs you 1" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "All 1" })).toBeInTheDocument();
   fireEvent.click(
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
@@ -115,9 +116,9 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
   fireEvent.change(within(pane).getByLabelText("Reply"), { target: { value: "go ahead" } });
   fireEvent.click(within(pane).getByRole("button", { name: /Approve/ }));
 
-  expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
+  expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
   expect(posted).toEqual([
-    { path: "gate r1 approve_plan-1", body: { decision: "approve", note: "go ahead" } },
+    { path: "gate r1 needs_human-1", body: { decision: "approve", note: "go ahead" } },
   ]);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
@@ -134,10 +135,10 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
 
   await expect
     .poll(() => posted)
-    .toEqual([{ path: "gate r1 approve_plan-1", body: { decision: "reject", note: "" } }]);
+    .toEqual([{ path: "gate r1 needs_human-1", body: { decision: "reject", note: "" } }]);
 });
 
-test("a failed run offers its failed step, no new run and no way to dismiss it", async () => {
+test("a failed run only informs: its failed step, no new run, no dismiss, and read it leaves", async () => {
   const failed = notification({
     id: 2,
     kind: "run_failed",
@@ -152,8 +153,13 @@ test("a failed run offers its failed step, no new run and no way to dismiss it",
     { ...STEP, id: "s1", outcome: "passed" },
     { ...STEP, id: "s2", outcome: "failed_checks" },
   ].flat();
+  const read: number[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({ steps }))),
+    http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) => {
+      read.push(Number(params.notification_id));
+      return response(200).json({ ...failed, read_at: "2026-11-29T10:00:00Z" });
+    }),
   );
   renderWithRouter(<OpenInbox />);
 
@@ -161,17 +167,14 @@ test("a failed run offers its failed step, no new run and no way to dismiss it",
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Notification" });
-  const needs = within(pane).getByRole("region", { name: "Needs you" });
-  expect(await within(needs).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
+  expect(await within(pane).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
     "href",
     "/projects/demo/runs/r1?step=s2",
   );
-  expect(within(needs).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
+  expect(within(pane).queryByRole("region", { name: "Needs you" })).toBeNull(); // it asks nothing
+  expect(within(pane).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
-  fireEvent.keyDown(document, { key: "e" }); // no longer a shortcut
-  expect(
-    within(await unresolvedList()).getByRole("button", { name: /Plan the login/ }),
-  ).toBeVisible();
+  await expect.poll(() => read).toContain(2); // opened is read, and the API resolves it
 });
 
 test("one row per task: its title, what its newest item needs, its priority; the pane shows the task", async () => {
@@ -200,15 +203,15 @@ test("one row per task: its title, what its newest item needs, its priority; the
   const list = await unresolvedList();
   const rows = await within(list).findAllByRole("button");
   expect(rows.map((row) => row.textContent)).toEqual([
-    expect.stringMatching(/^Plan the loginPR #31 waits for your reviewhigh/),
-    expect.stringMatching(/^Could not load demo's workflows/), // a factory item: no task, no priority
+    expect.stringMatching(/^Plan the loginReview · PR #31 waits for your reviewhigh/),
+    expect.stringMatching(/^Could not load demo's workflowsError · /), // a factory item: no task, no priority
   ]);
   const pane = await screen.findByRole("complementary", { name: "Notification" });
   const about = within(pane).getByRole("region", { name: "Task" });
   expect(await within(about).findByText("The plan.")).toBeInTheDocument();
 });
 
-test("Held lists the held tasks, which Needs you leaves out", async () => {
+test("one list holds every kind, the kind chips narrow it, and Resolved adds the resolved items below", async () => {
   serve([
     notification({
       id: 5,
@@ -216,15 +219,42 @@ test("Held lists the held tasks, which Needs you leaves out", async () => {
       title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
       created_at: new Date().toISOString(),
     }),
+    notification({
+      id: 6,
+      kind: "run_failed",
+      task_key: "gh:Kahncode/fact#31",
+      title: "gh:Kahncode/fact#31 failed",
+      created_at: new Date(Date.now() - 60_000).toISOString(),
+    }),
+    notification({
+      id: 7,
+      kind: "prs_ready",
+      task_key: "gh:Kahncode/fact#32",
+      title: "gh:Kahncode/fact#32: PR ready",
+      resolved_at: "2026-11-29T09:00:00Z",
+      created_at: new Date(Date.now() - 120_000).toISOString(),
+    }),
   ]);
   renderWithRouter(<OpenInbox />);
+  const rows = async () =>
+    (await within(await unresolvedList()).findAllByRole("button")).map((row) => row.textContent);
 
-  expect(await screen.findByText("Nothing needs you")).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Needs you 0" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "All 2" })).toBeInTheDocument();
+  expect(await rows()).toEqual([
+    expect.stringContaining("Held · 3 failed runs in a row"),
+    expect.stringContaining("Run failed · "),
+  ]);
   fireEvent.click(screen.getByRole("button", { name: "Held 1" }));
-  expect(
-    await within(await unresolvedList()).findByText("Held: 3 failed runs in a row"),
-  ).toBeInTheDocument();
+  expect(await rows()).toEqual([expect.stringContaining("Held · ")]);
+  fireEvent.click(screen.getByRole("button", { name: "All 2" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Resolved" }));
+  await expect
+    .poll(rows)
+    .toEqual([
+      expect.stringContaining("Held · "),
+      expect.stringContaining("Run failed · "),
+      expect.stringContaining("Review · "),
+    ]);
 });
 
 test("Enter on a focused button is the button's, not the inbox's", async () => {
@@ -233,8 +263,8 @@ test("Enter on a focused button is the button's, not the inbox's", async () => {
   await unresolvedList();
 
   fireEvent.keyDown(document, { key: "j" });
-  const history = screen.getByRole("button", { name: /History/ });
-  expect(fireEvent.keyDown(history, { key: "Enter" })).toBe(true); // not prevented: the button clicks
+  const chip = screen.getByRole("button", { name: /^All/ });
+  expect(fireEvent.keyDown(chip, { key: "Enter" })).toBe(true); // not prevented: the button clicks
 });
 
 test("the first item opens by itself, so the pane beside the list is never empty", async () => {
@@ -261,7 +291,7 @@ test("an item the shown filter does not hold still opens by its id", async () =>
   expect(within(pane).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
     "gh:Kahncode/fact#30 failed",
   );
-  expect(screen.getByText("Nothing needs you")).toBeInTheDocument();
+  expect(screen.getByText("Nothing in your inbox")).toBeInTheDocument();
 });
 
 test("a list cut at one page says how many it leaves out", async () => {

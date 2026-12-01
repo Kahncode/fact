@@ -19,12 +19,19 @@ import { isFactory } from "@/lib/factory";
  * A project's Settings tab (docs/spec/11-ui-and-notifications.md, Project settings): its config is code in its
  * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub (AI edit comes with the planner);
  * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Workflows,
- * Runner pool, Experiments (when there are some), and last the Danger zone (pause and resume).
+ * Runner pool, Experiments (when there are some), and last the Danger zone (pause and resume, delete); once deleted,
+ * `onDeleted` leaves the project's pages.
  *
  * The factory project's config ships with fact (`factory/.fact/`), so its tab only shows it: no edit action, no
  * GitHub checks and no Danger zone.
  */
-export function SettingsPage({ project }: { project: string }) {
+export function SettingsPage({
+  project,
+  onDeleted,
+}: {
+  project: string;
+  onDeleted: (project: string) => void;
+}) {
   const detail = useQuery(projectQuery(project));
   // Both read the home's `.fact/` (on GitHub for a project without a checkout): ask for the workflows at once rather
   // than once the project is loaded and its Workflows section renders.
@@ -67,7 +74,7 @@ export function SettingsPage({ project }: { project: string }) {
             <WorkflowsSection project={loaded} />
             <RunnerPoolSection project={loaded} />
             <ExperimentsSection project={loaded} />
-            {!factory && <DangerZone project={loaded} />}
+            {!factory && <DangerZone project={loaded} onDeleted={onDeleted} />}
           </>
         )}
       </LiveQuery>

@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import { useAnswerGate } from "@/api/run-actions";
+import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
         disabled={answering !== undefined}
         pending={answering === "approve"}
       >
+        <Icon name="approve" />
         Approve {shortcuts && <kbd className="text-xs opacity-70">a</kbd>}
       </Button>
       <Button
@@ -73,6 +75,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
           onDecide("reject");
         }}
       >
+        <Icon name="reject" />
         Reject {shortcuts && <kbd className="text-xs opacity-70">x</kbd>}
       </Button>
     </NeedsYouCard>

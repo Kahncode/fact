@@ -264,15 +264,15 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(client: 
 async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncClient) -> None:
     run = await _make_run(client)
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["needs"] is None
-    for kind, key in (("run_finished", "run_finished"), ("gate_waiting", "gate:approve_plan-1")):  # one only informs
+    for kind, key in (("run_finished", "run_finished"), ("gate_waiting", "gate:needs_human-1")):  # one only informs
         body = {"run_id": run["id"], "kind": kind, "title": kind, "dedupe_key": f"{run['id']}:{key}"}
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
     needs = (await client.get(f"/api/v1/runs/{run['id']}")).json()["needs"]
 
-    assert (needs["kind"], needs["gate_id"]) == ("gate_waiting", "approve_plan-1")  # answered in place, by its id
+    assert (needs["kind"], needs["gate_id"]) == ("gate_waiting", "needs_human-1")  # answered in place, by its id
 
 
-async def test_a_file_task_has_no_tracker_link(client: AsyncClient) -> None:
-    run = await _make_run(client, task_key="task:M1-03")
+async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None:
+    run = await _make_run(client, task_key="fact:fact/nightly")
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["task_url"] is None

@@ -124,6 +124,8 @@ async def test_changes_requested_get_one_reply_round_then_a_new_review_request()
     first, second = fakes.of(WAIT_FOR_REVIEW)
     assert (first.handled_reviews, second.handled_reviews) == ([], [101])  # the review is never handled again
     assert first.reviews_since is not None  # a reused PR's reviews from before the run are not answered again
+    asks = [n.dedupe_key for n in fakes.of(NOTIFY) if n.kind == "prs_ready"]
+    assert asks == ["run-1:prs_ready", "run-1:prs_ready:2"]  # review asked again: a notification of its own
 
 
 async def test_implement_runs_the_chain_again_on_the_same_pr_without_classifying() -> None:

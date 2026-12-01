@@ -43,7 +43,7 @@ test.each(["projects", "runs", "inbox", "new", "tasks", "settings"])(
       [`/projects/${name}`, "/projects/$project/"],
       [`/projects/${name}/inbox`, "/projects/$project/inbox"],
       [`/projects/${name}/tasks`, "/projects/$project/tasks"],
-      [`/projects/${name}/tasks/task%3AM1-02`, "/projects/$project/tasks/$key"],
+      [`/projects/${name}/tasks/gh%3Aacme%2Fapp%2312`, "/projects/$project/tasks/$key"],
       [`/projects/${name}/runs`, "/projects/$project/runs"],
       [`/projects/${name}/runs/r1`, "/projects/$project/runs/$runId"],
       [`/projects/${name}/insights`, "/projects/$project/insights"],

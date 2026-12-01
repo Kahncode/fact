@@ -9,7 +9,8 @@ folder is removed when the server stops. Auth is on as in `fact dev`: the seedin
 token, which `--token-file` copies out for the Playwright scenarios to sign in with (`web/e2e/sign-in.setup.ts`). Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
-running its agent step, whose output a scenario appends to (`seeded_live`). The project's tasks are the fake GitHub's
+running its agent step, whose output a scenario appends to (`seeded_live`), after a history of finished runs over two
+workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued.
@@ -35,10 +36,11 @@ from fact.core.gates import ANSWER_GATE, STATUS, GateAnswer, GateDecision, Workf
 from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI, HTTPException
+from seeded_history import seed_history
 from seeded_live import seed_live
 
 PROJECT = "demo"
-GATE_ID = "approve_plan-1"
+GATE_ID = "needs_human-1"
 PR_URL = f"https://github.com/example/{PROJECT}/pull/7"
 
 # Each sample run: its create body, then the update the worker would send, if any.
@@ -147,13 +149,13 @@ async def _notify(client: httpx.AsyncClient, run_id: str, key: str, fields: dict
 
 
 async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
-    """Open gate `approve_plan-1` as `record_gate_opened` and the workflow's notification would."""
-    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "approve_plan", "kind": "gate"})
-    outputs = {"gate_id": GATE_ID, "kind": "approve_plan", "details": {"summary": "Approve the plan to go on."}}
+    """Open gate `needs_human-1` as `record_gate_opened` and the workflow's notification would."""
+    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "needs_human", "kind": "gate"})
+    outputs = {"gate_id": GATE_ID, "kind": "needs_human", "details": {"summary": "Approve to go on."}}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
-    title = f"task:seed-running waits for you at gate {GATE_ID} (approve_plan)"
-    fields = {"kind": "gate_waiting", "title": title, "body": "Approve the plan to go on."}
+    title = f"task:seed-running waits for you at gate {GATE_ID} (needs_human)"
+    fields = {"kind": "gate_waiting", "title": title, "body": "Approve to go on."}
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 
@@ -190,6 +192,7 @@ async def seed(settings: Settings) -> None:
             runs[create["workflow_id"]] = run["id"]
             if update is not None:
                 await _send(client, "PATCH", f"/api/v1/runs/{run['id']}", update)
+        await seed_history(client, app.state.sessions, PROJECT)
         await _seed_loop(client)
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)

@@ -10,7 +10,7 @@ import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { HeldCard } from "@/components/needs-you/held";
-import { questionOf, type Need } from "@/components/needs-you/need";
+import { NeedKind, questionOf, type Need } from "@/components/needs-you/need";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 import { heldReason } from "@/lib/holds";
@@ -60,11 +60,6 @@ function RunLink({
   );
 }
 
-/** The attempt the run failed at: its last finished step that did not pass. */
-function failedStep(run: RunDetail | undefined): string | undefined {
-  return run?.steps.findLast((step) => step.status === "finished" && step.outcome !== "passed")?.id;
-}
-
 /** What an `error` asks to fix: its link, else the project's `.fact/` on its home's default branch. */
 function ErrorFix({ need, project }: { need: Need; project: string | undefined }) {
   const projects = useQuery(projectsQuery);
@@ -85,9 +80,10 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
   );
 }
 
-function Reasons({ body }: { body: string }) {
+/** A review's reasons, or nothing, so a card without them keeps its buttons beside its line. */
+function reasonsList(body: string): ReactNode {
   const reasons = reviewReasons(body);
-  if (reasons.length === 0) return null;
+  if (reasons.length === 0) return undefined;
   return (
     <ul aria-label="Why a review" className="list-disc pl-5">
       {reasons.map((why) => (
@@ -107,57 +103,38 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
   ) : null;
 }
 
-/** The card of a need about one run: its PRs to review, its failed step, its usage wait. */
-function RunCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
+/** The card of a review a run waits for: its PRs to review. A failed run and a usage pause only inform: no card. */
+function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
   const runId = need.run_id ?? "";
-  const away = runId !== here;
-  switch (need.kind) {
-    case "prs_ready":
-      return (
-        <NeedsYouCard
-          reason="its pull request waits for your review."
-          body={<Reasons body={need.body} />}
-        >
-          {(run?.prs ?? []).map((pr) => (
-            <Button key={pr.url} size="sm" asChild>
-              <a href={pr.url} target="_blank" rel="noreferrer">
-                <Icon name="pr" />
-                Review PR #{pr.number}
-              </a>
-            </Button>
-          ))}
-          {away && (
-            <RunLink project={project} runId={runId}>
-              Open the run
-            </RunLink>
-          )}
-        </NeedsYouCard>
-      );
-    case "run_failed":
-      return (
-        <NeedsYouCard reason="its run failed.">
-          <RunLink project={project} runId={runId} step={failedStep(run)} primary>
-            <Icon name="failed" />
-            Open the failed step
-          </RunLink>
-        </NeedsYouCard>
-      );
-    case "usage_wait":
-      return (
-        <NeedsYouCard reason="it resumes by itself once the usage limit resets.">
-          {away && (
-            <RunLink project={project} runId={runId} primary>
-              Open the run
-            </RunLink>
-          )}
-        </NeedsYouCard>
-      );
-    default:
-      return null;
-  }
+  return (
+    <NeedsYouCard reason="its pull request waits for your review." body={reasonsList(need.body)}>
+      {(run?.prs ?? []).map((pr) => (
+        <Button key={pr.url} size="sm" asChild>
+          <a href={pr.url} target="_blank" rel="noreferrer">
+            <Icon name="pr" />
+            Review PR #{pr.number}
+          </a>
+        </Button>
+      ))}
+      {runId !== here && (
+        <RunLink project={project} runId={runId}>
+          <Icon name="runs" />
+          Open the run
+        </RunLink>
+      )}
+    </NeedsYouCard>
+  );
 }
 
 export function NeedsYou(props: NeedsYouProps) {
+  return (
+    <NeedKind.Provider value={props.need.kind}>
+      <NeedCard {...props} />
+    </NeedKind.Provider>
+  );
+}
+
+function NeedCard(props: NeedsYouProps) {
   const { need, project, here, gate } = props;
   const fetched = useQuery({
     ...runQuery(need.run_id ?? ""),
@@ -179,5 +156,7 @@ export function NeedsYou(props: NeedsYouProps) {
       />
     ) : null;
   }
-  return need.run_id ? <RunCard {...props} project={project} run={run} /> : null;
+  return need.kind === "prs_ready" && need.run_id ? (
+    <ReviewCard {...props} project={project} run={run} />
+  ) : null;
 }

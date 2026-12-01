@@ -104,7 +104,7 @@ export function useTask(project: string, key: string) {
 }
 
 /** The API's words for a refusal: its `detail`, a message or `{message, ...}` (unfinished dependencies). */
-function refusal(error: unknown, response: Response): Error {
+export function refusal(error: unknown, response: Response): Error {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
   if (typeof detail === "string") return new Error(detail);
   const message = (detail as { message?: unknown } | undefined)?.message;
@@ -112,7 +112,7 @@ function refusal(error: unknown, response: Response): Error {
   return new Error(`the API answered ${String(response.status)}`);
 }
 
-function useRefetchTasks() {
+export function useRefetchTasks() {
   const client = useQueryClient();
   return () =>
     Promise.all([
@@ -136,16 +136,6 @@ export function useStartRun(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
     mutationFn: (taskKey: string) => startRun(project, taskKey),
-    onSuccess: refetch,
-  });
-}
-
-/** Run now on any project's task: the search box's "Start a run" action. */
-export function useStartAnyRun() {
-  const refetch = useRefetchTasks();
-  return useMutation({
-    mutationFn: ({ project, taskKey }: { project: string; taskKey: string }) =>
-      startRun(project, taskKey),
     onSuccess: refetch,
   });
 }

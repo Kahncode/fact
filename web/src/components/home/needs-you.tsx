@@ -6,15 +6,16 @@ import { projectsQuery } from "@/api/queries";
 import { needsYouRows, useOpenNotifications } from "@/components/home/home-data";
 import { ProjectChip } from "@/components/home/home-row";
 import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
-import { askOf, KIND_DOT, type InboxRow, type Notification } from "@/components/inbox/model";
+import { KindIcon, KindLine } from "@/components/inbox/kind-icon";
+import { askOf, type InboxRow, type Notification } from "@/components/inbox/model";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
 import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// Home's Needs you (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task, as the
-// inbox groups it, the first few (`HOME_SHOWN`). A row opens that item in the inbox, where its card holds the action;
+// Home's Inbox (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task with its kind's
+// icon, as the inbox shows it, the first few (`HOME_SHOWN`). A row opens that item in the inbox, where its card holds the action;
 // the row has no button of its own. The heading opens the inbox. What needs nobody (a usage-limit wait, a finished
 // run's notice) is not here (`home-data.ts`).
 
@@ -71,20 +72,14 @@ function Row({
         project={across ? undefined : project}
         className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-paper-sunken/50"
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-1.5 size-2 shrink-0 rounded-full",
-            KIND_DOT[item.kind] ?? "bg-status-queued",
-          )}
-        />
+        <KindIcon kind={item.kind} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn("truncate text-sm text-ink", unread ? "font-semibold" : "font-medium")}
           >
             {title}
           </span>
-          <span className="truncate text-xs text-muted-foreground">{askOf(item)}</span>
+          <KindLine kind={item.kind} ask={askOf(item)} />
           <span className="mt-0.5 flex items-center gap-1.5 text-xs">
             {across && project && <ProjectChip name={project} />}
             {row.taskKey && (
@@ -124,17 +119,17 @@ export function NeedsYou({ project }: { project?: string | undefined }) {
   const taskOf = useInboxTasks(rows);
   const link = inboxLink(project);
   return (
-    <HomeSection id="home-needs-you" title="Needs you" count={list.data && rows.length} link={link}>
+    <HomeSection id="home-needs-you" title="Inbox" count={list.data && rows.length} link={link}>
       {list.isPending && <Loading label="Loading what needs you…" />}
       {list.isError && (
         <ErrorState message="Could not load what needs you." onRetry={() => void list.refetch()} />
       )}
       {list.data && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">Nothing needs you.</p>
+        <p className="text-sm text-muted-foreground">Nothing in the inbox.</p>
       )}
       {rows.length > 0 && (
         <div className="flex grow flex-col rounded-md border bg-card p-1">
-          <ul aria-label="Needs you" className="flex flex-col">
+          <ul aria-label="Inbox" className="flex flex-col">
             {rows.slice(0, HOME_SHOWN).map((row) => {
               const item = row.items[0];
               const task = taskOf(row);

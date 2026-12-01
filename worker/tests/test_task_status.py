@@ -17,16 +17,14 @@ from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.registry import StaticRegistry
 from temporalio.exceptions import ApplicationError
 
-KEY = "task:M1-99"
+KEY = "gh:acme/widget#199"
 PR = PRRef(repo="acme/widget", number=3, url="https://github.com/acme/widget/pull/3", head_sha="abc")
 PROJECT_FILE = """name: acme
-fact: "~0.7"
+fact: "~0.9"
 repositories:
   - full_name: acme/widget
     role: app
-task_source:
-  kind: {kind}
-{extra}workflows:
+{source}workflows:
   default: standard
 """
 
@@ -98,22 +96,22 @@ async def test_event_reaches_the_source(event: TaskEvent, kw: dict[str, Any], ex
             assert "r1" in text or kw.get("detail", "") in text or kw.get("run_url", "") in text
 
 
-def _project(tmp_path: Path, kind: str = "files") -> StaticRegistry:
-    """Register project `acme`, its checkout in `tmp_path`."""
+def _project(tmp_path: Path, *, github: bool = True) -> StaticRegistry:
+    """Register project `acme`, its checkout in `tmp_path`; its tasks are acme/widget's issues, or it names none."""
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
-    extra = "  repo: acme/widget\n" if kind == "github" else ""
-    (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE.format(kind=kind, extra=extra), encoding="utf-8")
+    source = "task_source:\n  kind: github\n  repo: acme/widget\n" if github else ""
+    (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE.format(source=source), encoding="utf-8")
     return StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
 
 
-@pytest.mark.parametrize("case", ["file_source", "github_without_app", "no_checkout"])
+@pytest.mark.parametrize("case", ["no_task_source", "github_without_app", "no_checkout"])
 async def test_activity_is_best_effort_where_nothing_can_be_written(tmp_path: Path, case: str) -> None:
     """A task a source cannot write to, or no source at all, never fails the run's step."""
     if case == "no_checkout":
         registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
     else:
-        registry = _project(tmp_path, "files" if case == "file_source" else "github")
+        registry = _project(tmp_path, github=case != "no_task_source")
     settings = Settings(github_app_id=None, github_app_private_key_path=None)
     await TaskStatusActivities(settings, registry=registry).report_status(_spec("merged"))
 
@@ -129,7 +127,7 @@ async def test_activity_refuses_a_broken_project_config(tmp_path: Path) -> None:
 async def test_a_project_registered_without_a_path_reports_through_the_served_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _project(tmp_path, "github")  # writes the checkout's config; the registry below has no path
+    _project(tmp_path)  # writes the checkout's config; the registry below has no path
     reported = []
 
     async def record(_source: object, spec: object) -> None:
@@ -157,6 +155,7 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
         raise GitHubError(msg, status)
 
     monkeypatch.setattr(task_status, "report", refused)
+    monkeypatch.setattr(task_status, "source_for", lambda *_: object())  # no GitHub App needed
     with pytest.raises((ApplicationError, GitHubError)) as err:
         await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
     assert isinstance(err.value, ApplicationError) == permanent

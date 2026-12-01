@@ -129,7 +129,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
   ],
   ["incompatible", held({ hold: "incompatible" }), "Incompatible", undefined],
   [
-    "file task not restarted",
+    "ended, not offered again",
     held({ last_run: ended("nothing_to_do") }),
     "Nothing to do",
     { kind: "text", text: "not restarted" },
@@ -194,7 +194,7 @@ test.each([
   ["gh:acme/app#12", "#12"],
   ["gh:ACME/App#12", "#12"],
   ["gh:acme/docs-site#12", "docs-site#12"],
-  ["task:M1-02", "M1-02"],
+  ["fact:acme/nightly", "acme/nightly"],
 ])("a waited-on %s reads %s from gh:acme/app#1", (key, label) => {
   expect(waitKeyLabel(key, "gh:acme/app#1")).toBe(label);
 });

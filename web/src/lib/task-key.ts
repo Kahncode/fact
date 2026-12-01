@@ -1,9 +1,9 @@
-// Task keys as `fact.core.tasks.parse_key` reads them: `task:M1-02` (a file task), `gh:owner/repo#12` (an issue) and
-// `fact:<project>/<name>` (an internal task: a scheduled task, whose source is fact itself).
+// Task keys as `fact.core.tasks.parse_key` reads them: `gh:owner/repo#12` (an issue) and `fact:<project>/<name>` (an
+// internal task: a scheduled task, whose source is fact itself).
 
 const GITHUB_KEY = /^gh:([A-Za-z0-9-]+\/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([1-9]\d*)$/;
 
-/** A task key's id alone: `gh:owner/repo#12` reads `#12`, `task:M1-02` reads `M1-02`. */
+/** A task key's id alone: `gh:owner/repo#12` reads `#12`, `fact:app/nightly` reads `app/nightly`. */
 export function shortKey(taskKey: string): string {
   const hash = taskKey.lastIndexOf("#");
   if (hash !== -1) return taskKey.slice(hash);
@@ -15,12 +15,12 @@ export function isInternalKey(taskKey: string): boolean {
   return taskKey.startsWith("fact:");
 }
 
-/** The repository of an issue's key (`owner/repo`); none for a file task. */
+/** The repository of an issue's key (`owner/repo`); none for an internal task. */
 export function taskRepo(taskKey: string | null | undefined): string | undefined {
   return taskKey ? GITHUB_KEY.exec(taskKey)?.[1] : undefined;
 }
 
-/** The task's page in its tracker, from its key alone: an issue's GitHub page; a file task has none. */
+/** The task's page in its tracker, from its key alone: an issue's GitHub page; an internal task has none. */
 export function trackerUrl(taskKey: string): string | undefined {
   const [, repo, number] = GITHUB_KEY.exec(taskKey) ?? [];
   return repo && number ? `https://github.com/${repo}/issues/${number}` : undefined;
@@ -31,7 +31,7 @@ export type TextPart = string | { key: string; text: string };
 
 // A key starts where no word, path or key character runs into it; an issue's number ends at a non-word character.
 const BEFORE = String.raw`(?<![\w/.:#-])`;
-const FULL_KEY = String.raw`gh:[A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+#[1-9]\d*(?!\w)|task:[A-Za-z0-9][A-Za-z0-9._-]*`;
+const FULL_KEY = String.raw`gh:[A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+#[1-9]\d*(?!\w)`;
 
 /** `repo` matching either case (GitHub names are case-insensitive), its other characters escaped. */
 function anyCase(repo: string): string {
@@ -49,21 +49,16 @@ function keyPattern(repo: string | undefined): RegExp {
   return new RegExp(`${BEFORE}(?:${FULL_KEY}${short})`, "g");
 }
 
-/** What of a match is the key as written: a file task's id loses the punctuation ending its sentence. */
-function written(found: string): string {
-  return found.startsWith("task:") ? found.replace(/[._-]+$/, "") : found;
-}
-
 /**
- * `text` split around the task keys it names: every full key (`gh:owner/repo#12`, `task:M1-02`), and `owner/repo#12`
+ * `text` split around the task keys it names: every full key (`gh:owner/repo#12`), and `owner/repo#12`
  * when `repo` (the project's task repository) is `owner/repo`. A bare `#12` is never one: it may be a PR.
  */
 export function splitTaskKeys(text: string, repo?: string): TextPart[] {
   const parts: TextPart[] = [];
   let last = 0;
   for (const match of text.matchAll(keyPattern(repo))) {
-    const found = written(match[0]);
-    const key = /^(gh|task):/.test(found)
+    const found = match[0];
+    const key = found.startsWith("gh:")
       ? found
       : `gh:${repo ?? ""}${found.slice(found.indexOf("#"))}`;
     if (match.index > last) parts.push(text.slice(last, match.index));

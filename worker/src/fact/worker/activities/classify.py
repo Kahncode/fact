@@ -130,35 +130,35 @@ class ClassifyActivities:
         self._registry = registry or StaticRegistry()
         self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
 
-    async def _project(self, name: str) -> tuple[ProjectConfig, Path]:
+    async def _project(self, name: str) -> ProjectConfig:
         ref = await self._registry.get(name)
         path = (project_path(ref) if ref else None) or self._checkouts.get(name)
         if path is None:
             msg = f"project {name!r} has no checkout to read its repositories and task source from"
             raise _non_retryable(msg)
         try:
-            return await asyncio.to_thread(load_project_config, path), path
+            return await asyncio.to_thread(load_project_config, path)
         except ConfigError as exc:
             raise _non_retryable(str(exc)) from exc
 
-    async def _task_closed(self, config: ProjectConfig, root: Path, key: str) -> bool:
+    async def _task_closed(self, config: ProjectConfig, key: str) -> bool:
         try:
-            source = source_for(config, self._settings or get_settings(), root)
+            source = source_for(config, self._settings or get_settings())
         except GitHubAppConfigError as exc:
             log.warning("task_source_unavailable", task_key=key, error=str(exc))
             return False
-        return await source.is_closed(key)
+        return source is not None and await source.is_closed(key)
 
     @activity.defn(name=CLASSIFY_SIGNALS)
     async def classify_signals(self, spec: ClassifySignalsInput) -> list[ClassifySignal]:
         with bind_run(spec.run_id):
-            config, root = await self._project(spec.project)
+            config = await self._project(spec.project)
             found: dict[SignalName, list[ChangedPath]] = {}
             for repo, worktree in spec.handle.repos.items():
                 git = WorkspaceGit(self._runner, spec.handle, worktree)
                 for name, paths in (await _repo_signals(config, spec, repo, git)).items():
                     found.setdefault(name, []).extend(paths)
-            if await self._task_closed(config, root, spec.task_key):
+            if await self._task_closed(config, spec.task_key):
                 found["task_closed"] = []
             signals = [ClassifySignal(name=name, paths=paths) for name, paths in found.items()]
             log.info("classify_signals", signals={s.name: [p.path for p in s.paths] for s in signals})

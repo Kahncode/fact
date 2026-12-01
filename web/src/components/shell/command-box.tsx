@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { projectsQuery, searchQuery } from "@/api/queries";
-import { useStartAnyRun } from "@/api/task-queries";
 import { commandItems, type Command, type CommandItem } from "@/lib/commands";
 import { usePageActionList } from "@/lib/page-actions";
 import { useRecent } from "@/lib/recent";
@@ -38,28 +37,14 @@ function useFocusKeys(input: React.RefObject<HTMLInputElement | null>) {
   ]);
 }
 
-function useRunCommand(onError: (message: string) => void) {
+function useRunCommand() {
   const navigate = useNavigate();
-  const start = useStartAnyRun();
   return (command: Command) => {
     if (command.kind === "go") {
       void navigate(command.target);
       return;
     }
-    if (command.kind === "do") {
-      command.run();
-      return;
-    }
-    start.mutate(command, {
-      onSuccess: (started) =>
-        void navigate({
-          to: "/projects/$project/runs/$runId",
-          params: { project: command.project, runId: started.run_id },
-        }),
-      onError: (error) => {
-        onError(error.message);
-      },
-    });
+    command.run();
   };
 }
 
@@ -89,10 +74,9 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [error, setError] = useState<string>();
   const { items, settled, found } = useItems(text, open);
   const at = Math.min(active, items.length - 1);
-  const runCommand = useRunCommand(setError);
+  const runCommand = useRunCommand();
 
   const close = () => {
     setOpen(false);
@@ -122,7 +106,6 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
     setText(value);
     setActive(0);
     setOpen(true);
-    setError(undefined);
   };
   const searching = settled !== text || found.isFetching;
   return {
@@ -132,7 +115,6 @@ function useCommandBox(input: React.RefObject<HTMLInputElement | null>) {
     items,
     at,
     setActive,
-    error,
     searching,
     choose,
     onKeyDown,
@@ -189,14 +171,6 @@ export function CommandBox() {
           onHover={box.setActive}
           onChoose={box.choose}
         />
-      )}
-      {box.error && (
-        <p
-          role="alert"
-          className="absolute top-full right-0 mt-1 rounded-md border bg-popover px-3 py-2 text-sm text-status-failed shadow-md"
-        >
-          {box.error}
-        </p>
       )}
     </div>
   );

@@ -13,8 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import typer
-
-TRASH_PREFIX = ".trash-"
+from fact.core.pins import TRASH_PREFIX
 
 
 def make_writable_and_retry(func: Callable[[str], object], path: str, _exc: BaseException) -> None:

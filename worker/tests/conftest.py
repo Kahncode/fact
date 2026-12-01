@@ -82,5 +82,5 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 async def run_id(client: AsyncClient) -> str:
-    body = {"workflow_id": "wf-1", "project": "fact", "task_key": "task:M1-05", "workflow_type": "standard"}
+    body = {"workflow_id": "wf-1", "project": "fact", "task_key": "gh:acme/widget#105", "workflow_type": "standard"}
     return (await client.post("/api/v1/run-records", json=body)).json()["id"]

@@ -17,12 +17,14 @@ from fact.api.routers import (
     health,
     human,
     insights,
+    interactive,
     notifications,
     onboarding,
     pool_tokens,
     presigned,
     project_activity,
     project_settings,
+    project_task_labels,
     project_tasks,
     project_tracker,
     projects,
@@ -31,6 +33,7 @@ from fact.api.routers import (
     run_start,
     runner_github,
     runner_heartbeat,
+    runner_projects,
     runs,
     scheduler,
     search,
@@ -105,6 +108,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, run_slots.router)
     mount(app, run_outputs.router)
     mount(app, human.router)
+    mount(app, interactive.router)
     mount(app, artifacts.router)
     mount(app, presigned.router)
     mount(app, notifications.router)
@@ -113,11 +117,13 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
     mount(app, tasks.router)
     mount(app, project_tasks.router)
+    mount(app, project_task_labels.router)
     mount(app, project_tracker.router)
     mount(app, usage.router)
     mount(app, pool_tokens.router)
     mount(app, runner_heartbeat.router)
     mount(app, runner_github.router)
+    mount(app, runner_projects.router)
     mount(app, temporal_tokens.router)
     mount(app, version.router)
     mount(app, upgrades.router)

@@ -26,10 +26,7 @@ export type Target =
   | { to: "/projects/$project/tasks/$key"; params: { project: string; key: string } }
   | { to: "/projects/$project/runs/$runId"; params: { project: string; runId: string } };
 
-export type Command =
-  | { kind: "go"; target: Target }
-  | { kind: "start"; project: string; taskKey: string }
-  | { kind: "do"; run: () => void };
+export type Command = { kind: "go"; target: Target } | { kind: "do"; run: () => void };
 
 export type CommandGroup = "Recent" | "Actions" | "Pages" | "Projects" | "Tasks" | "Runs";
 
@@ -251,24 +248,13 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
       },
     },
   }));
-  const starts: CommandItem[] = found.tasks
-    .filter((task) => task.can_start)
-    .map((task) => ({
-      id: `start:${task.key}`,
-      group: "Actions",
-      label: `Start a run for ${task.key}`,
-      detail: task.title,
-      project: task.project,
-      command: { kind: "start", project: task.project, taskKey: task.key },
-    }));
-  return [...projects, ...tasks, ...runs, ...starts];
+  return [...projects, ...tasks, ...runs];
 }
 
 /**
  * The box's items for `text`, in the order listed. Without text: the recent tasks and runs, then the open page's
  * actions, then the pages to go to. With text: the page's actions and the pages that match, then the projects, tasks
- * and runs found, and last the actions that start a run, so that Enter on a task's key opens the task and starting a
- * run from a search is always a deliberate choice.
+ * and runs found. Nothing here starts, stops or answers anything (`page-actions.ts`).
  */
 export function commandItems(text: string, context: CommandContext): CommandItem[] {
   const query = text.trim();

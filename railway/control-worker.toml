@@ -1,9 +1,0 @@
-# The `control-worker` service (`docs/deploy.md`): workflows and control activities, private, scaled by replicas;
-# `fact control` follows the API's version, so a version bump redeploys only the API.
-[build]
-builder = "DOCKERFILE"
-dockerfilePath = "docker/control-worker.Dockerfile"
-
-[deploy]
-startCommand = "fact control"
-restartPolicyType = "ALWAYS"

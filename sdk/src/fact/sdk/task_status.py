@@ -1,5 +1,5 @@
 """
-The run's task, a component of the run: tell its source what the run is doing, and mark it done on the branch.
+The run's task, a component of the run: tell its source what the run is doing.
 
 Each event goes through the `report_status` control activity, which applies it as `fact.core.tasks.events` says
 (labels, comments, PR links, closing the issue). Reporting is best effort: a tracker outage must not fail a run.
@@ -14,13 +14,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        MARK_TASK_DONE,
-        REPORT_STATUS,
-        MarkTaskDoneInput,
-        ReportStatusInput,
-        TaskEvent,
-    )
+    from fact.core.activity_contract import REPORT_STATUS, ReportStatusInput, TaskEvent
     from fact.core.enums import NotificationKind
     from fact.core.holds import HELD_ENDS, held_text, held_title
     from fact.core.types import PRRef
@@ -54,10 +48,3 @@ class TaskStatusSteps(Component):
             await self.run.human.notify(
                 NotificationKind.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held"
             )
-
-    async def mark_done(self) -> bool:
-        """Record the task's completion in a commit on the branch (a file task's file); False when nothing to do."""
-        run = self.run.input
-        handle = await self.run.workspace()
-        spec = MarkTaskDoneInput(run_id=run.run_id, task=run.task, handle=handle, home_repo=run.home_repo)
-        return await self.run.activity(MARK_TASK_DONE, spec, bool)

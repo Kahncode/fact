@@ -14,7 +14,16 @@ from fact.core.usage_reserve import CLAUDE_ACCOUNT
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
 from fact.worker.harnesses.claude_code_usage import StreamUsage
 from fact.worker.heartbeats import report
-from fact.worker.prompts import PromptError, merge_schema, prompt_file, render, render_resume, schema_file, variables
+from fact.worker.prompts import (
+    PromptError,
+    extend_schema,
+    merge_schema,
+    prompt_file,
+    render,
+    render_resume,
+    schema_file,
+    variables,
+)
 from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
 from fact.worker.routing import choose
 from fact.worker.runners import Runner, RunnerError
@@ -190,7 +199,8 @@ class AgentActivities:
         )
         step.log(f"{spec.stage_id}: {route.harness} / {route.model}, prompt {spec.prompt_name!r}, cwd {root}")
         if spec.resume_session_id:
-            step.log(f"resuming session {spec.resume_session_id}: {spec.context}")
+            why = "with a person's message" if spec.message else f": {spec.context}"
+            step.log(f"resuming session {spec.resume_session_id} {why}")
         try:
             result = await harness.run(request, transcript, progress.on_message)
             step.reported_usage = result.usage  # kept if the step is cancelled before `_finish`
@@ -258,8 +268,11 @@ class AgentActivities:
         try:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
             schema = merge_schema(await self._read(spec.handle, repo, schema_path), schema_path)
+            if spec.output_schema is not None:
+                schema = extend_schema(schema, spec.output_schema, f"the {spec.stage_id} step's output schema")
             if spec.resume_session_id:
-                return render_resume(spec.context), schema, {"context": spec.context}
+                prompt = spec.context if spec.message else render_resume(spec.context)
+                return prompt, schema, {"context": spec.context}
             template = await self._template(spec.handle, repo, spec.prompt_name)
             values = variables(spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
             prompt = render(template, values)

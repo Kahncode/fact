@@ -42,7 +42,15 @@ def test_status_says_why_the_run_waits() -> None:
 
 def test_status_tracks_the_latest_stage_and_the_open_gate() -> None:
     flow = FactWorkflow()
-    empty = {"stage": None, "attempt": None, "gate": None, "waiting": None, "outcomes": [], "instructions": []}
+    empty = {
+        "stage": None,
+        "attempt": None,
+        "gate": None,
+        "waiting": None,
+        "outcomes": [],
+        "instructions": [],
+        "session": None,
+    }
     assert flow.status().model_dump() == empty
 
     flow.fact_run.next_attempt("checks")

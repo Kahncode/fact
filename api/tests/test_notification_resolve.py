@@ -53,6 +53,20 @@ async def test_prs_ready_resolves_once_the_change_set_merged_or_closed(client: A
         assert await _inbox(client) == left
 
 
+async def test_a_finished_review_wait_resolves_the_rounds_prs_ready_and_a_later_round_asks_again(
+    client: AsyncClient,
+) -> None:
+    run_id = await _run(client)
+    await _notify(client, run_id, "prs_ready", "prs_ready")
+    step = {"stage_id": "wait_for_review", "kind": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
+    step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
+
+    await _patch(client, f"/steps/{step_id}", {"status": "finished", "outcome": "needs_human"})  # changes requested
+    assert await _inbox(client) == set()
+    await _notify(client, run_id, "prs_ready", "prs_ready:2")  # review asked again after the round
+    assert await _inbox(client) == {"prs_ready:2"}
+
+
 async def test_a_resumed_run_resolves_its_usage_wait(client: AsyncClient) -> None:
     run_id = await _run(client)
     await _patch(client, f"/runs/{run_id}", {"status": "waiting"})
@@ -75,14 +89,14 @@ async def test_a_stopped_run_resolves_its_waits_and_failures(client: AsyncClient
     assert await _inbox(client) == {"held"}
 
 
-async def test_a_failed_run_keeps_its_failure_in_the_inbox(client: AsyncClient) -> None:
+async def test_a_failed_run_keeps_its_failure_in_the_inbox_until_read(client: AsyncClient) -> None:
     run_id = await _run(client)
     await _notify(client, run_id, "gate_waiting", "gate:g-1")
     await _notify(client, run_id, "run_failed", "run_failed")
 
     await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "needs_human"})
 
-    assert await _inbox(client) == {"run_failed"}  # the gate no longer waits; the failure waits for a person
+    assert await _inbox(client) == {"run_failed"}  # the gate no longer waits; the failure is not read yet
 
 
 async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client: AsyncClient) -> None:
@@ -105,13 +119,14 @@ async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client
 
 async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
     run_id = await _run(client)
-    finished = await _notify(client, run_id, "run_finished", "run_finished")
-    failed = await _notify(client, run_id, "run_failed", "run_failed")
+    read = [
+        await _notify(client, run_id, kind, kind) for kind in ("run_finished", "run_failed", "usage_wait", "task_held")
+    ]
 
-    for notification in (finished, failed):
+    for notification in read:
         assert (await client.post(f"/api/v1/notifications/{notification}/read")).status_code == HTTPStatus.OK
 
-    assert await _inbox(client) == {"run_failed"}  # read, it still asks a person
+    assert await _inbox(client) == {"task_held"}  # read, it still asks a person
 
 
 async def test_a_newer_refusal_resolves_the_older_ones_of_its_project_alone(client: AsyncClient) -> None:

@@ -67,6 +67,30 @@ class DayActions(BaseModel):
     outstanding: int = 0  # still open at the end of the day (at `to` for the window's last day)
 
 
+class AttemptRuns(BaseModel):
+    """The runs that ran a stage once, twice, three times, and four times or more."""
+
+    once: int = 0
+    twice: int = 0
+    three_times: int = 0
+    four_or_more: int = 0
+
+
+class Spread(BaseModel):
+    """The median of some values and the 25th and 75th percentiles around it (linear interpolation)."""
+
+    median: float
+    p25: float
+    p75: float
+
+
+class StageDay(BaseModel):
+    """A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day."""
+
+    day: date
+    seconds: Spread | None  # None on a day without a run that reached the stage
+
+
 class StageInsight(BaseModel):
     """How one stage behaved over the window's runs; cost and time count finished steps only."""
 
@@ -82,6 +106,11 @@ class StageInsight(BaseModel):
     machine_seconds_per_run: float
     failed_runs: int  # failed runs whose failure was at this stage
     tokens: TokenTotals  # finished steps only
+    attempt_runs: AttemptRuns  # its runs by how many attempts they made of it
+    # workflow insights only (empty or None on the project's):
+    first_version: int | None = None  # the first workflow version whose manifest has it, over the whole history
+    days: list[StageDay] = []  # every UTC day of the window, by the day each run ended, whatever `version`
+    previous_machine_seconds_per_run: float | None = None  # over the previous window, or the previous version's runs
 
 
 class InsightsWindow(BaseModel):
@@ -114,32 +143,77 @@ class ProjectInsights(Insights):
     project: str
 
 
-class BuildInsight(BaseModel):
+class Figures(BaseModel):
     """
-    One build (`worker_version`) that ran the workflow; None for runs that recorded none.
+    A workflow's headline numbers over a set of runs.
 
-    Its versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the
-    home's `.fact/` tree hash) and the home commit, which can differ between runs of one build.
+    Shares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs
+    that ended; machine time and cost count finished runs, and the average cost only those whose every agent step
+    reported a cost (an unknown cost is never 0).
     """
 
-    worker_version: str | None
-    fact_version: str | None = None
-    config_version: str | None = None
-    home_sha: str | None = None
     runs: int
-    finished: int
-    succeeded: int  # outcome `succeeded` or `nothing_to_do`
-    success_rate: float | None  # succeeded over finished; None while none finished
+    success_rate: float | None  # `succeeded` or `nothing_to_do` over finished
+    median_total_seconds: float | None
+    median_machine_seconds: float | None
+    cost_per_run_usd: Decimal | None  # over the finished runs of known cost
+    cost_unknown_runs: int  # finished runs with a step that reported no cost
+    attempts_per_stage: float | None  # attempts of each stage a run reached, averaged over those run-stage pairs
+
+
+class Headline(Figures):
+    """The headline numbers and the same over the previous window, or over the previous version's runs."""
+
+    previous: Figures | None  # None with `version` 1: no version before it
+
+
+class VersionStage(BaseModel):
+    id: str
+    label: str
+
+
+class VersionInsight(BaseModel):
+    """
+    One workflow version: the shape of its stage manifest (ids, kinds and `loops_to`, labels aside).
+
+    Its first and last run are over all its runs; the numbers over its runs in the window.
+    """
+
+    number: int  # v1, v2, ...: in the order of each version's first run over the workflow's whole history
+    current: bool  # the newest version
+    first_run_at: datetime
+    last_run_at: datetime
+    added: list[VersionStage]  # stages it has and the version before it had not
+    removed: list[VersionStage]  # stages the version before it had and it has not
+    runs: int
+    success_rate: float | None
+    median_total_seconds: float | None
+    attempts_per_stage: float | None
+
+
+class TimeDay(BaseModel):
+    """The runs that ended on one UTC day: their total time, machine time and time waiting for a person."""
+
+    day: date
+    runs: int
+    total_seconds: Spread | None  # None on a day without a run
+    machine_seconds: Spread | None
+    waiting_seconds: Spread | None
 
 
 class WorkflowInsights(InsightsWindow):
+    """One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs."""
+
     project: str
     workflow_type: str
     runs: int
     days: list[DayRuns]
     merged_days: list[DayMerges]
-    stages: list[StageInsight]
+    stages: list[StageInsight]  # filtered by `version`, but each stage's `days`
     tokens: TokenTotals
     models: list[ModelUsage]
-    builds: list[BuildInsight]  # most runs first
-    manifest: list[ManifestStage] | None  # of the newest run of the workflow that recorded one, in or out of the window
+    headline: Headline  # filtered by `version`
+    time_days: list[TimeDay]  # every UTC day of the window, by the day each run ended, whatever `version`
+    versions: list[VersionInsight]  # the versions with a run in the window, newest first
+    # of the newest run of the workflow that recorded one, in or out of the window (of `version`'s newest run)
+    manifest: list[ManifestStage] | None

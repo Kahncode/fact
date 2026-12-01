@@ -49,7 +49,7 @@ pools:
 factory:
   runner_pool: docker
 worker:
-  keep_awake: true # Windows: no sleep while a run is queued, running or waiting
+  keep_awake: true # Windows: no sleep while a run of the runner's pool is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project
 # Deprecated: the project registry is in the database (POST /api/v1/projects). The API imports the projects still
 # listed here once, at start, with a warning; a project already registered under the name is left as it is.

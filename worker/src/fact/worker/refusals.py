@@ -43,19 +43,27 @@ def _refusal_key(item: Refused) -> str:
     return f"version_refused:{item.project}:{item.home_sha}:{item.sandbox or ''}"
 
 
-async def notify_refused(http: httpx.AsyncClient, api_url: str, refused: list[Refused]) -> None:
-    """Best effort: one `error` notification per refused version (and sandbox), so a restart does not repeat it."""
+async def notify_refused(
+    http: httpx.AsyncClient, api_url: str, refused: list[Refused], *, runner: bool = False
+) -> None:
+    """
+    Best effort: one `error` notification per refused version (and sandbox), so a restart does not repeat it.
+
+    A runner sends it to `POST /runner/notifications`, which its pool token passes for a project of its pool.
+    """
+    path = "/api/v1/runner/notifications" if runner else "/api/v1/notifications"
     for item in refused:
         key = _refusal_key(item)
         body = {
-            "kind": NotificationKind.ERROR.value,
             "project": item.project,
             "title": f"Project {item.project}: the worker refused its version"[:300],
             "body": item.error,
             "dedupe_key": key,
         }
+        if not runner:
+            body["kind"] = NotificationKind.ERROR.value
         try:
-            response = await http.post(f"{api_url.rstrip('/')}/api/v1/notifications", json=body)
+            response = await http.post(api_url.rstrip("/") + path, json=body)
             response.raise_for_status()
         except httpx.HTTPError as exc:
             log.warning("refusal_not_notified", project=item.project, error=str(exc))

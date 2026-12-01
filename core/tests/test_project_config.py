@@ -2,7 +2,14 @@ from pathlib import Path
 
 import pytest
 from fact.core.pools import RunnerPoolSettings
-from fact.core.project_config import ConfigError, for_project, load_project_config, load_repo_config, project_pool
+from fact.core.project_config import (
+    ConfigError,
+    for_project,
+    load_project_config,
+    load_repo_config,
+    planning_path_allowed,
+    project_pool,
+)
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import Route
 from pydantic import ValidationError
@@ -56,7 +63,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.7'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.9'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -72,7 +79,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.7'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.9'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
 @pytest.mark.parametrize(
@@ -103,3 +110,11 @@ def test_a_sandbox_name_docker_refuses_in_a_tag_is_refused(tmp_path: Path, name:
 def test_docker_only_field_refused_on_a_local_pool() -> None:
     with pytest.raises(ValidationError, match="memory: only for kind docker"):
         RunnerPoolSettings(name="p", kind="local", memory="4g")
+
+
+def test_planning_paths_match_whole_paths() -> None:
+    globs = ["docs/**", "tasks/backlog.md", "*.md"]
+    allowed = ["docs/spec/08-planning.md", "tasks/backlog.md", "AGENTS.md"]
+    assert [
+        p for p in [*allowed, "core/README.md", "tasks/0001.md", "core/x.py"] if planning_path_allowed(p, globs)
+    ] == (allowed)

@@ -5,7 +5,7 @@ description = "fact sdk package"
 requires-python = ">=3.15"
 dependencies = [
     "fact-core",
-    "temporalio>=1.36.1",
+    "temporalio>=1.37.0",
 ]
 
 [project.scripts]

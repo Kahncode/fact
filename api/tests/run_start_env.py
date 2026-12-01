@@ -13,12 +13,19 @@ from temporalio.client import Client
 
 def write_config(tmp_path: Path, checkout: Path) -> Path:
     """
-    `acme` reads its tasks from `checkout`; `remote` has no checkout; `broken` has a config but is no git repo.
+    `acme`'s tasks are acme/app's issues; `remote` has no checkout nor a home; `broken`'s are acme/broken's.
 
     `acme` and `remote` (its config unread: the default pool) share pool `local` (cap 1); `broken` is on `other`.
     """
     broken = tmp_path / "broken"
-    write(broken, {".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local", "runner_pool: other")})
+    write(
+        broken,
+        {
+            ".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local", "runner_pool: other").replace(
+                "acme/app", "acme/broken"
+            )
+        },
+    )
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"

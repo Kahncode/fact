@@ -1,3 +1,5 @@
+import { useIsFetching } from "@tanstack/react-query";
+import { screen } from "@testing-library/react";
 import { sse } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -31,7 +33,15 @@ afterEach(() => {
 function Desktop() {
   useLiveUpdates(["home"]);
   useDesktopNotifications();
-  return null;
+  // Rendered once the first lists are in and the hook has taken their newest id as already seen: a change hint sent
+  // earlier would refetch them first, and what they then hold would count as there before the app opened.
+  return useIsFetching() === 0 ? <p>settled</p> : null;
+}
+
+/** Waits until the app has opened its stream and read what was there before it. */
+async function opened(lists: () => number, send: () => (() => void) | undefined) {
+  await expect.poll(() => lists() > 0 && send() !== undefined).toBe(true);
+  await screen.findByText("settled");
 }
 
 function serveStream(onOpen: (send: () => void) => void) {
@@ -65,7 +75,10 @@ test("more new notifications than one page all show, paged back to the last one 
   );
 
   renderWithRouter(<Desktop />);
-  await expect.poll(() => lists > 0 && send !== undefined).toBe(true);
+  await opened(
+    () => lists,
+    () => send,
+  );
   const created = Array.from({ length: 45 }, (_, at) =>
     notification({ id: 46 - at, title: `new ${String(46 - at)}` }),
   );
@@ -100,6 +113,7 @@ test("a notification created while the app is open shows on the desktop, and cli
           paused: false,
           repositories: [],
           held: [],
+          open_runs: 0,
         },
       ]),
     ),
@@ -112,7 +126,10 @@ test("a notification created while the app is open shows on the desktop, and cli
   );
 
   const { router } = renderWithRouter(<Desktop />);
-  await expect.poll(() => lists > 0 && send !== undefined).toBe(true); // the app opened, its stream too
+  await opened(
+    () => lists,
+    () => send,
+  );
   items = [created, before];
   send?.();
 

@@ -64,7 +64,7 @@ class _Model(BaseModel):
 
 
 class Task(_Model):
-    key: str  # such as "task:M1-01"
+    key: str  # such as "gh:owner/repo#12"
     id: str
     title: str
     body: str = ""
@@ -73,8 +73,6 @@ class Task(_Model):
     complexity: Complexity = "standard"
     priority: Priority = "medium"
     depends_on: list[str] = Field(default_factory=list)
-    path: str | None = None  # for file tasks
-    require_plan_approval: bool | None = None  # the task's own setting; None: the project's
     needs_human: bool = False  # an issue carrying `fact:needs-human`: held until a person releases it
 
 
@@ -100,6 +98,8 @@ class WorkspaceHandle(_Model):
     repos: dict[str, str] = Field(default_factory=dict)  # full name -> worktree path
     # full name -> the branch checked out, which is the requested one or `<branch>-<n>` when another workspace holds it
     branches: dict[str, str] = Field(default_factory=dict)
+    # full names whose branch, as prepared, lacks its default branch's head: a resumed branch `main` moved past
+    behind_base: list[str] = Field(default_factory=list)
 
 
 class Usage(_Model):
@@ -200,11 +200,11 @@ class RunInput(_Model):
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
-    require_plan_approval: bool = False  # open an `approve_plan` gate before any work (task, else project setting)
     handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
+    planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
 
 
@@ -228,6 +228,7 @@ class RunOutput(_Model):
 
 
 CHANGE_SET_KEY = "change_set"
+TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
 
 
 def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:

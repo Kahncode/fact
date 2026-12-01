@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { reachableRepositoriesQuery } from "@/api/queries";
+import { Icon } from "@/components/icons";
 import { RepositoryPicker } from "@/components/projects/repository-picker";
 import { Section } from "@/components/settings/fields";
 import { ErrorState, Loading } from "@/components/states";
@@ -135,6 +136,7 @@ function Register({
         disabled={!name.trim()}
         pending={register.isPending}
       >
+        <Icon name="add" />
         Register project
       </Button>
       {register.isError && (

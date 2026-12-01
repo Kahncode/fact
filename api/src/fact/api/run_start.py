@@ -163,7 +163,7 @@ async def find_task(settings: Settings, registered: list[ProjectRef], task_key: 
     found, skipped = await _search(settings, refs, task_key, strict=project is not None)
     if not found:
         where = f"project {project}" if project else "any project"
-        detail = f"Task {task_key} not found on the default branch of {where}"
+        detail = f"Task {task_key} not found in the task source of {where}"
         if skipped:
             detail += " (skipped: " + "; ".join(skipped) + ")"
         raise StartError(404, detail)
@@ -222,7 +222,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         for r in sorted(found.config.repositories, key=lambda r: r.merge_order)
     ]
     home = next((r.full_name for r in repos if r.full_name.lower() == found.ref.home.lower()), None)
-    approval = task.require_plan_approval
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
@@ -234,11 +233,11 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,
-        require_plan_approval=found.config.require_plan_approval if approval is None else approval,
         handoff_ref=handoff_ref,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
         runner_pool=found.config.runner_pool,
+        planning_paths=found.config.planning.direct_paths,
         webhooks=webhooks,
     )
 

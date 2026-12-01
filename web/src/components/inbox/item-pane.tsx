@@ -4,20 +4,20 @@ import type { Decision } from "@/components/needs-you/gate";
 import {
   gateOf,
   gateStage,
-  KIND_DOT,
+  INFORMS,
   KIND_LABELS,
   messageOf,
   type Notification,
   type RunDetail,
 } from "@/components/inbox/model";
-import { needOf } from "@/components/needs-you/need";
+import { failedStep, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
+import { KindIcon } from "@/components/inbox/kind-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
-import { cn } from "@/lib/utils";
 
 export interface PaneProps {
   item: Notification;
@@ -41,8 +41,6 @@ function stageOf(item: Notification, run: RunDetail | undefined) {
   return { label, attempt: at.attempt };
 }
 
-/** The kinds that only inform: read, they leave the inbox (`fact.core.enums.INFORMATIONAL_KINDS`). */
-const INFORMS = new Set(["run_finished", "step_notice"]);
 /** The kinds whose message the Needs you card shows. */
 const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
 
@@ -58,10 +56,7 @@ function Asked(props: PaneProps) {
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-          <span
-            aria-hidden="true"
-            className={cn("size-2 rounded-full", KIND_DOT[item.kind] ?? "bg-status-queued")}
-          />
+          <KindIcon kind={item.kind} className="size-5" />
           {KIND_LABELS[item.kind] ?? item.kind}
         </span>
         {at && <span>· {at.label}</span>}
@@ -89,16 +84,31 @@ function Asked(props: PaneProps) {
       {!open && !INFORMS.has(item.kind) && (
         <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
       )}
-      {!asks && item.run_id && project && (
-        <Link
-          to="/projects/$project/runs/$runId"
-          params={{ project, runId: item.run_id }}
-          className="self-start text-sm text-sage-ink hover:underline"
-        >
-          Open the run
-        </Link>
-      )}
+      {!asks && item.run_id && project && <OpenRun item={item} run={run} project={project} />}
     </section>
+  );
+}
+
+/** The link to the item's run: to the step it failed at, for a failed run. */
+function OpenRun({
+  item,
+  run,
+  project,
+}: {
+  item: Notification;
+  run: RunDetail | undefined;
+  project: string;
+}) {
+  const step = item.kind === "run_failed" ? failedStep(run) : undefined;
+  return (
+    <Link
+      to="/projects/$project/runs/$runId"
+      params={{ project, runId: item.run_id ?? "" }}
+      search={step ? { step } : {}}
+      className="self-start text-sm text-sage-ink hover:underline"
+    >
+      {step ? "Open the failed step" : "Open the run"}
+    </Link>
   );
 }
 

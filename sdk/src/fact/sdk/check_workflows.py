@@ -22,6 +22,7 @@ from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.check_source import WORKFLOWS, Problem, where_in, workflow_files
 from fact.sdk.checks import Checks
+from fact.sdk.interactive import Interactive
 from fact.sdk.script import Script
 from fact.sdk.stages import declarations
 from fact.sdk.steps import Agent
@@ -65,11 +66,11 @@ def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Pro
     return found, problems
 
 
-def _agents(cls: type[FactWorkflow]) -> list[Agent[Any]]:
-    """Every `Agent` the workflow runs: declared, a `ChangeSet`'s `ci_fix`, a `Checks` fix."""
-    agents: list[Agent[Any]] = []
+def _agents(cls: type[FactWorkflow]) -> list[Agent[Any] | Interactive[Any]]:
+    """Every agent session the workflow runs: an `Agent` or `Interactive` declared, a `ChangeSet`'s `ci_fix`, a `Checks` fix."""
+    agents: list[Agent[Any] | Interactive[Any]] = []
     for declaration in declarations(cls):
-        if isinstance(declaration, Agent):
+        if isinstance(declaration, (Agent, Interactive)):
             agents.append(declaration)
         elif isinstance(declaration, ChangeSet) and isinstance(declaration.ci_fix, Agent):
             agents.append(declaration.ci_fix)
@@ -82,7 +83,7 @@ def prompts_named(cls: type[FactWorkflow]) -> set[str]:
     """
     Return every prompt the workflow's sessions read.
 
-    Each agent's, each `Checks` fix prompt, and the prompt of each of the framework's agent stages in its manifest
+    Each agent's and interactive step's, each `Checks` fix prompt, and the prompt of each of the framework's agent stages in its manifest
     (`classify`, `resolve_conflicts`, `review_reply`, `answer`: their ids).
     """
     agents = _agents(cls)
@@ -124,10 +125,12 @@ def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901 - 
     if cls.steps is FactWorkflow.steps:
         found.append("defines no `steps` method")
     for d in declarations(cls):
-        if isinstance(d, Agent) and not _PROMPT_NAME.fullmatch(d.prompt):
+        if isinstance(d, (Agent, Interactive)) and not _PROMPT_NAME.fullmatch(d.prompt):
             found.append(f"{d.id}: prompt name {d.prompt!r} must be letters, digits, '-' or '_'")
         if isinstance(d, Agent) and not _is_model(d.answer):
             found.append(f"{d.id}: `answer` must be a pydantic model")
+        if isinstance(d, Interactive) and not _is_model(d.output):
+            found.append(f"{d.id}: `output` must be a pydantic model")
         if isinstance(d, Checks):
             found += [f"{d.id}: unknown check {c!r}, one of {sorted(CHECKS)}" for c in d.checks if c not in CHECKS]
             if not d.checks:
@@ -179,16 +182,15 @@ def _names(workflows: Iterable[type[FactWorkflow]]) -> list[str]:
 
 
 def config_names_problems(config: ProjectConfig, workflows: Sequence[type[FactWorkflow]]) -> list[Problem]:
-    """Each workflow must be defined once, and `workflows.default` in `.fact/project.yaml` must name one."""
+    """Each workflow must be defined once, and `workflows.default` (and `plan`, if set) must name one."""
     names = _names(workflows)
     problems = [
         Problem(f"{FACT_DIR}/{WORKFLOWS}", f"workflow {n!r} is defined twice") for n in set(names) if names.count(n) > 1
     ]
-    default = config.default_workflow
-    if default is not None and default not in names:
-        problems.append(
-            Problem(
-                f"{FACT_DIR}/{PROJECT_FILE}", f"workflows.default names workflow {default!r}, which no workflow defines"
-            )
-        )
+    plan = config.workflows.plan if config.workflows is not None else None
+    named = {"default": config.default_workflow, "plan": plan}
+    for field, name in named.items():
+        if name is not None and name not in names:
+            message = f"workflows.{field} names workflow {name!r}, which no workflow defines"
+            problems.append(Problem(f"{FACT_DIR}/{PROJECT_FILE}", message))
     return problems

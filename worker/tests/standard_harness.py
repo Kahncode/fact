@@ -9,7 +9,6 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     CONTROL_QUEUE,
     FACT_DIR_CHANGED,
-    MARK_TASK_DONE,
     NOTIFY,
     PREPARE_WORKSPACE,
     RECORD_GATE_ANSWERED,
@@ -31,7 +30,6 @@ from fact.core.activity_contract import (
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
-    MarkTaskDoneInput,
     NotifyInput,
     RecordOutputInput,
     ReportStatusInput,
@@ -84,6 +82,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     review_reply: list[StepResult] = field(default_factory=list)  # each `review_reply` session, in order
     test_failures_after_address: int = 0  # `test` failures once `address_review` has run
     checked_out: str = BRANCH  # the branch `prepare_workspace` reports, as when another workspace holds `BRANCH`
+    behind_base: bool = False  # whether `prepare_workspace` reports the resumed branch behind its base
     fix_ci_outcome: StepOutcome = StepOutcome.PASSED
     resolve_outcome: StepOutcome = StepOutcome.PASSED  # how each `resolve_conflicts` session ends
     test_failures_after_resolve: int = 0  # `test` failures once a `resolve_conflicts` session has run
@@ -156,7 +155,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         root = f"{self.workspaces}/{spec.run_id}"
         repos = {r.full_name: f"{root}/widget" for r in spec.repos}
         branches = dict.fromkeys(repos, self.checked_out)
-        return WorkspaceHandle(run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches)
+        behind = list(repos) if self.behind_base else []
+        return WorkspaceHandle(
+            run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches, behind_base=behind
+        )
 
     @activity.defn(name=TEARDOWN_WORKSPACE)
     async def teardown_workspace(self, handle: WorkspaceHandle) -> None:
@@ -228,11 +230,6 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         self._call(FACT_DIR_CHANGED, spec)
         return self.fact_changed
 
-    @activity.defn(name=MARK_TASK_DONE)
-    async def mark_task_done(self, spec: MarkTaskDoneInput) -> bool:
-        self._call(MARK_TASK_DONE, spec)
-        return True
-
     def gates(self, name: str) -> list:
         """Return the calls of a gate activity for gates a person answers, without the review wait."""
         return [g for g in self.of(name) if g.kind != REVIEW_STAGE]
@@ -264,7 +261,6 @@ async def workers(
         fakes.teardown_workspace,
         fakes.save_session,
         fakes.restore_session,
-        fakes.mark_task_done,
         fakes.push_branch,
         fakes.checkpoint,
         fakes.describe_change_set,

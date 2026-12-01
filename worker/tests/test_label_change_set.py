@@ -64,7 +64,7 @@ def _spec(route: str) -> LabelChangeSetInput:
     )
     change_set = OpenChangeSetInput(
         run_id="r1",
-        task=Task(key="task:M1-1", id="M1-1", title="Widget"),
+        task=Task(key="gh:acme/widget#101", id="M1-1", title="Widget"),
         handle=handle,
         branch="fact/x",
         title="feat: widget",

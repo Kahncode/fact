@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fact.api.candidates import ready_tasks
 from fact.api.mirror.compute import load
 from fact.api.sync import relations
 from fact.api.sync.actions import PARENT_CLOSED
@@ -157,6 +158,19 @@ async def test_a_removed_fact_label_removes_the_row_in_the_changes_phase(app: Fa
 
     assert set(await _rows(app)) == {key(1)}
     assert github.paths("POST", "/graphql") == []  # the changes phase alone
+
+
+async def test_an_idea_is_mirrored_and_never_a_scheduler_candidate(app: FastAPI, github: MirrorGitHub) -> None:
+    github.add(1, READY)
+    github.add(2, "fact:idea")
+    github.add(3, "fact:idea", READY)  # still an idea, whatever else it carries
+
+    await _sync(app, github)
+
+    assert set(await _rows(app)) == {key(1), key(2), key(3)}
+    async with app.state.sessions() as session:
+        candidates = await ready_tasks(app.state.settings, session)
+    assert [task.task_key for task in candidates.tasks] == [key(1)]
 
 
 async def test_a_blocker_takes_the_priority_of_the_ready_task_it_blocks(app: FastAPI, github: MirrorGitHub) -> None:

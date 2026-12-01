@@ -26,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
         CriterionResult,
         OpenChangeSetInput,
         PostCostCommentInput,
+        RecordMessageInput,
         RecordOutputInput,
         Retry,
         RunFinishedInput,
@@ -48,11 +49,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.agents import AgentSteps
     from fact.sdk.asking import AskSteps
     from fact.sdk.base_sync import BaseSyncSteps
-    from fact.sdk.checkpoints import CheckpointSteps
+    from fact.sdk.checkpoints import CHECKPOINT_STAGE, CheckpointSteps
     from fact.sdk.checks import shell_step
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.human import HumanSteps
+    from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
     from fact.sdk.outcomes import RunEnded
@@ -68,7 +70,13 @@ if TYPE_CHECKING:
 
 SETUP_STAGE = "setup"
 BookkeepingInput = (
-    RunStartedInput | RunFinishedInput | RunWaitingInput | PostCostCommentInput | RecordOutputInput | StepOutcomeInput
+    RunStartedInput
+    | RunFinishedInput
+    | RunWaitingInput
+    | PostCostCommentInput
+    | RecordOutputInput
+    | StepOutcomeInput
+    | RecordMessageInput
 )
 
 
@@ -107,11 +115,13 @@ class Run:
         self.agents = AgentSteps(self)
         self.asking = AskSteps(self)
         self.conversations = ConverseSteps(self)
+        self.interactive = InteractiveSteps(self)
         self.pull_requests = PullRequestSteps(self)
         self.reviews = ReviewWaitSteps(self)
         self.classifier = ClassifySteps(self)
         self.base_sync = BaseSyncSteps(self)
         self.checkpoints = CheckpointSteps(self)
+        self.checkpoints.planning = type(owner).planning
         self.long_waits = LongWaitSteps(self)
         self.wakes = Wakes(self)
 
@@ -162,16 +172,25 @@ class Run:
         """
         Return the run's default workspace, preparing it and running each repository's `setup` the first time.
 
+        A light workspace (`FactWorkflow.light_workspace`) runs no `setup`: nothing of the repositories is executed.
+
         Its branches and PR never change. It lasts until the run ends or enters a long wait, which tears it down
         (`fact.sdk.long_waits`): the next call prepares a fresh one from the pushed task branches, puts back the agent
         sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `failed`.
+
+        Before setup, a resumed branch the base moved past takes the base (`BaseSyncSteps.catch_up`), so setup and
+        every later step run on top of the current base.
         """
-        if self.handle is not None and self.set_up:
+        if self.handle is not None and (self.set_up or self.base_sync.catching_up):
             return self.handle
         if not self.checked_out:
             self.handle = await self._prepare(checkout=True)
             self.checked_out = True
             await self.long_waits.restore()
+        if type(self.workflow).light_workspace:
+            self.set_up = True
+            return self.handle
+        await self.base_sync.catch_up()
         self.set_up = True
         for repo in self.handle.repos:
             step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
@@ -189,7 +208,7 @@ class Run:
         none will.
         """
         if self.handle is None:
-            checkout = any(s.id == SETUP_STAGE for s in type(self.workflow).stage_manifest)
+            checkout = any(s.id in {SETUP_STAGE, CHECKPOINT_STAGE} for s in type(self.workflow).stage_manifest)
             self.handle = await self._prepare(checkout=checkout)
             self.checked_out = checkout
             if checkout:

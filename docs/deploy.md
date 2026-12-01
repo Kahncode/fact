@@ -2,18 +2,22 @@
 
 How to set up the hosted factory (`docs/spec/19-cloud.md`): the control plane on Railway, the factory DB and sign-in on
 Supabase, email through Resend, DNS and admin access through Cloudflare, and the runner on your PC. Follow the steps in
-order. The first deploy is done by hand; CI deploying version bumps comes later (#117).
+order. The Railway project is declared in `.railway/railway.py` (Railway's Infrastructure as Code) and applied from
+your PC; CI deploying version bumps comes later (#117).
 
 ## What gets deployed
 
-| Railway service | Built from | Config file | Public at |
-| --- | --- | --- | --- |
-| `api` | `docker/api.Dockerfile` (the API and the built UI) | `railway.toml` | `app.sofact.dev` (Cloudflare proxied) |
-| `control-worker` | `docker/control-worker.Dockerfile` | `railway/control-worker.toml` | private |
-| `sync` | `docker/api.Dockerfile` (cron, hourly) | `railway/sync.toml` | private |
-| `temporal` | `docker/temporal.Dockerfile` (Temporal server) | `railway/temporal.toml` | TCP proxy, `temporal.sofact.dev` (DNS only) |
-| `temporal-db` | Railway's Postgres | none | private |
-| `temporal-ui` | `docker/temporal-ui.Dockerfile` | `railway/temporal-ui.toml` | `temporal-admin.sofact.dev` (Cloudflare Access; only while needed, Not built yet) |
+| Railway service | Built from | Public at |
+| --- | --- | --- |
+| `api` | `docker/api.Dockerfile` (the API and the built UI) | `app.sofact.dev` (Cloudflare proxied) |
+| `control-worker` | `docker/control-worker.Dockerfile` | private |
+| `sync` | `docker/api.Dockerfile` (cron, hourly) | private |
+| `temporal` | `docker/temporal.Dockerfile` (Temporal server) | TCP proxy, `temporal.sofact.dev` (DNS only), only while a runner connects |
+| `temporal-db` | Railway's Postgres | private |
+
+Every service, its build, start and pre-deploy commands, healthcheck, cron, volume, domain, private host, TCP proxy and
+variables is in `.railway/railway.py`; only secret values live in Railway (step 6). `temporal-ui`
+(`docker/temporal-ui.Dockerfile`) is not deployed until a Cloudflare Tunnel can guard it (Not built yet, below).
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
 Temporal and the API on Railway's private network (`temporal.railway.internal:7236`, Temporal's internal frontend, and `api.railway.internal:8000`),
@@ -21,7 +25,7 @@ webhooks on, the runner pools `local` and `docker`, and no project imported from
 never in a file: they are the Railway service variables listed in step 6. A real environment variable overrides the
 YAML (`FACT_*`, `__` for nesting, `fact.yaml`'s header).
 
-The `api` service runs `python -m fact.core.migrate` before each deploy (`preDeployCommand` in `railway.toml`): a
+The `api` service runs `python -m fact.core.migrate` before each deploy (its `preDeploy` in `.railway/railway.py`): a
 migration that fails stops the deploy, and the running version keeps serving.
 
 CI's `images` job builds both images and runs `scripts/image_smoke.py`: the `api` image migrates and serves `/health`
@@ -37,16 +41,13 @@ uv run --no-project python scripts/image_smoke.py fact-api
 
 The hosted pieces below are later tasks. Until they land, the stopgaps in brackets apply; this guide says where.
 
-- **The control worker builds a `docker` project's sandbox images** at load (`fact.worker.generation.serve`), and
-  Railway has no Docker: a project on the `docker` pool is refused by the hosted control worker
-  (`workflow_load_failed`). [None: projects on the `local` pool load; the `docker` pool needs the build left to the
-  runners.]
+- **No gate on a sandbox image that does not build** (#355, sandbox registry): only the runners build images, so the
+  hosted control worker can make a version current whose Dockerfile fails; the runner that tried notifies it
+  (`error`), and that version's runs wait until a fixed one is current. [Build `.fact/sandboxes/` in the project's
+  CI before merging.]
 - **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
   serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
   version on its run page; its task starts again on the current version.]
-- **A runner does not join with its pool token yet**: `fact runner` has no `--api` or `--token`, and it reads projects
-  and asks for its Temporal JWT and GitHub tokens with the factory's credential. [The PC's runner uses the service
-  token from its `.env`, step 12; it holds no GitHub App key.]
 - **fact's authorizer allows a worker JWT only to poll and complete activities**: a runner's other Temporal calls
   (reading a version's drainage, describing a run when a slot frees) are refused through the public frontend, so a
   runner there serves runs but logs those refusals. [None yet: the authorizer's list grows with them.]
@@ -54,44 +55,16 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
   Cloudflare. Railway's edge routes by Host and SNI, so a request sent straight to it for `temporal-admin.sofact.dev`
   reaches the UI without signing in, and the UI can terminate or reset runs; `19-cloud.md`'s "Neither is public" does
   not hold yet. The fix is a Cloudflare Tunnel to `temporal-ui` on the private network with no Railway domain, or a
-  check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [Give `temporal-ui` its custom domain only while
-  an admin needs it, step 4, and remove it under **Settings > Networking** afterwards; without one it is private.]
-
-### Upgrading a deployment made before fact's Temporal build (#105)
-
-A deployment whose `temporal` service still runs `temporalio/auto-setup:1.27.2` changes all at once when the commit
-with `deploy/temporal/` deploys: `temporal` becomes Temporal 1.32.2 with TLS and the JWT authorizer, `api` and
-`control-worker` move to its internal frontend `:7236`, and `fact runner` on the PC is cut off (Not built yet, above).
-Do these **before merging** (or before deploying any later commit), in order, or Temporal, and the factory with it, stays
-down:
-
-1. **Make the certificate and set the new variables** on `temporal` (`deploy/temporal/README.md`):
-   `TEMPORAL_TLS_FRONTEND_CERT_DATA`, `TEMPORAL_TLS_FRONTEND_KEY_DATA` and `TEMPORAL_JWKS_URL`
-   (`http://api.railway.internal:8000/api/v1/temporal/jwks`, the API's JWKS, step 6). The new server refuses to start
-   without the certificate. The old image ignores them, so the redeploy Railway makes when they change is harmless.
-2. **Drain Temporal**: on the Runs page, wait until no run is open, or stop the open ones on their run pages. The
-   new server starts on an empty Temporal database (next step), so a run still open there would be lost.
-3. **Empty `temporal-db`**: Temporal supports upgrading one minor version at a time, since a release can run data
-   migrations the next one expects to be done, and 1.27 to 1.32 skips four. This deploy does not step through them:
-   it starts from an empty database. Remove the `temporal` service's deployment (**Deployments > Remove**) so nothing
-   holds a connection, then on `temporal-db` (**Data > Query**, or `psql` with its public URL) run
-   `DROP DATABASE temporal;` and `DROP DATABASE temporal_visibility;`. Its backups keep the old data.
-4. **Merge.** `temporal` starts on the new image: `start.py` creates both databases, their 1.32 schemas and the
-   `default` namespace. The scheduled tasks' Schedules come back at the next task-sync pass (`sync`, hourly), and
-   their missed fires are not replayed.
-5. **Point `temporal-ui` at the internal frontend**: set its `TEMPORAL_ADDRESS` to `temporal.railway.internal:7236`
-   (step 6). Do it after the merge: before it, 7236 does not exist.
-6. Check the control plane (step 11), then the public frontend from the PC
-   (`deploy/temporal/README.md`, Checking it from the PC).
-
-From then on, take Temporal's server one minor version at a time (`deploy/temporal/server/go.mod` and the
-`admin-tools` tag in `docker/temporal.Dockerfile` together), deploying each before the next.
+  check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [`temporal-ui` is not in `.railway/railway.py`:
+  there is no hosted Temporal UI until then.]
 
 ## 1. Before you start
 
 - Accounts: Railway (a plan with cron jobs, volumes and TCP proxies), Supabase (Pro: backups and the session pooler),
   Resend, Cloudflare with the `sofact.dev` zone, admin of the fact GitHub App and of the GitHub repositories it
   serves.
+- Tools on the PC: the Railway CLI (`npm i -g @railway/cli`, 5.77 or later: `railway config` is the IaC command) and
+  this repository with `uv sync`.
 - Generate three secrets and keep them in your password manager (`python -c "import secrets;
   print(secrets.token_urlsafe(48))"`, once for each):
   - the **session secret**, `FACT_SESSION_SECRET`: signs the UI's session cookie; rotating it signs everyone out;
@@ -170,28 +143,46 @@ Supabase's built-in email is rate-limited and for testing only, so its emails go
 
 ## 4. The Railway project
 
-1. Create a project `fact`, environment `production`, and connect the GitHub repository `Kahncode/fact` (branch
-   `main`). In each service from the repository, turn on **Wait for CI** so a red `main` never deploys.
-2. **temporal-db**: **New > Database > PostgreSQL**, named `temporal-db`. Turn its backups on (**Backups**, daily).
-   Nothing but `temporal` uses it, and it holds every run in flight.
-3. **temporal**: **New > GitHub repo**, named `temporal`; **Settings > Config-as-code**: `railway/temporal.toml` (the
-   image builds Temporal with fact's authorizer, so not the stock `temporalio/server`). Make its certificate and set its
-   variables first (`deploy/temporal/README.md`): it refuses to start without them. No public domain. Under **Settings > Networking**, add a **TCP proxy** to port `7233` only
-   when you reach step 12, and note its `<host>:<port>`.
-4. **temporal-ui**: from the repository, named `temporal-ui`, config `railway/temporal-ui.toml`, its variables;
-   **Networking > Custom domain** `temporal-admin.sofact.dev`, target port `8080`, only while an admin needs the UI:
-   Access alone does not guard it yet (Not built yet, above).
-5. **api**: from the repository, named `api` (the private host `api.railway.internal` comes from this name), config
-   `railway.toml` (the default); its variables; **Volume** mounted at `/data`; **Networking > Custom domain**
-   `app.sofact.dev`, target port `8000`. One replica to start.
-6. **control-worker**: from the repository, named `control-worker`, config `railway/control-worker.toml`; its
-   variables. No domain. One replica to start; more are safe.
-7. **sync**: from the repository, named `sync`, config `railway/sync.toml` (the cron schedule `0 * * * *` is in it);
-   its variables. No domain.
+The project is code: `.railway/railway.py` declares every service, its build and variables, and the Railway CLI makes
+the environment match it. Run it through `scripts/railway_config.py`, which hands the CLI this repository's
+`railway-sdk` (the `deploy` dependency group); anything after the script's name goes to `railway config`.
 
-Deploy in this order, each once the previous one is up: `temporal-db`, `temporal` (its log ends with the `default`
-namespace registered), `temporal-ui`, `api` (the pre-deploy migrations, then `/health` answers), `control-worker`
+1. **Create the project**: `railway login`, then `railway init --name fact` (or **New Project > Empty project** on the
+   dashboard); its environment is `production`. Install Railway's GitHub App on `Kahncode/fact` (**Account Settings >
+   Integrations**), so its services can build from the repository.
+2. **Link this checkout**: `railway link --project fact --environment production`.
+3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply
+   would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
+   service, a volume, a variable).
+4. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates `temporal-db` and its volume,
+   `temporal`, `api` with its `/data` volume and its custom domain `app.sofact.dev`, `control-worker` and the `sync`
+   cron, each built from its Dockerfile on `main` once CI is green on the commit (Wait for CI), rebuilt only when a
+   file its image is built from changes (`watchPatterns`), and deploys them.
+5. **Set the secrets** (step 6): the file declares each with `preserve()`, so an apply keeps the value Railway holds and
+   never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
+   --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
+   certificate is set, and `api` until its database URL is: their first deploys fail, which is expected.
+6. **temporal-db**: turn its backups on (**Backups**, daily). Nothing but `temporal` uses it, and it holds every run in
+   flight.
+
+Once the variables are set the services come up in this order by themselves: `temporal-db`, `temporal` (its log ends
+with the `default` namespace registered), `api` (the pre-deploy migrations, then `/health` answers), `control-worker`
 (`worker_started` in its log), `sync` (its first pass at the next full hour; **Run now** on the cron to try it).
+
+**Changing the project**: edit `.railway/railway.py`, plan, apply. A change made on the dashboard is drift: the next
+plan lists it and the next apply reverts it, so settings never change there (secret values aside). Temporal's TCP
+proxy, for example, is `TEMPORAL_PUBLIC = True` and an apply (step 12). Turning it off again is `TEMPORAL_PUBLIC =
+False`, but the first applies did not remove a proxy that was there: delete it under the service's **Settings >
+Networking** too, then check the plan is up to date.
+
+Never rename a service: its private host is its name (`api.railway.internal`, `temporal.railway.internal`), which
+`fact.production.yaml` names. The file sets no private name of its own: Railway does not report the default back, so
+the plan would never settle.
+
+Don't create services from Railway's templates (its Temporal and Postgres templates): they add variables fact does not
+read (`DBNAME`, `VISIBILITY_DBNAME`, which `deploy/temporal/start.py` would then take as the database names), a public
+TCP proxy on Postgres and one on Temporal's port 7233. A project made from one gets them removed by the first apply:
+check that its plan deletes them.
 
 ## 5. The GitHub App
 
@@ -201,7 +192,10 @@ In the App's settings (**Settings > Developer settings > GitHub Apps > the App >
    step 2). Leave **Request user authorization (OAuth) during installation** off.
 2. **Webhook**: active, **Webhook URL** `https://app.sofact.dev/api/v1/github/webhook`, **Secret** the webhook secret
    (step 1). Keep the events of `docs/spec/12-integrations.md` (GitHub App) subscribed.
-3. Check the App is installed on every repository the projects use.
+3. **Permissions & events > Account permissions**: **Email addresses** read-only. Supabase's GitHub sign-in reads the
+   account's email address through the App, and without it every GitHub sign-in fails. Changing a permission asks each
+   installation to accept it again (the App's **Install App** page).
+4. Check the App is installed on every repository the projects use.
 
 Hosted, the deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`, Webhooks); GitHub
 stays the state, and the task sync and the runs' polls stay as slow fallbacks. `github_webhooks` is on in
@@ -214,30 +208,30 @@ does nothing. The task sync prunes the delivery ids older than 30 days. **Recent
 
 ## 6. Service variables
 
-Set them under each service's **Variables**. `${{service.VAR}}` is Railway's reference to another service's variable,
-so a secret is typed once, on `api`.
+`.railway/railway.py` declares every variable. A value that is not a secret is written there; a secret is declared
+with `preserve()` and its value set in Railway (step 4, Set the secrets), on `api` only: the other services reference
+it (`api.env.<NAME>` in the file, `${{api.<NAME>}}` in Railway). A variable set in Railway but not declared in the file
+is deleted by the next apply, so an optional one below is added to the file before it is set.
+
+Never set `FACT_FACTORY_SHA` on Railway: the images take the commit from `RAILWAY_GIT_COMMIT_SHA` (`api`, below), and a
+variable would pin every build to one commit.
 
 ### `temporal-db`
 
-Railway's Postgres sets its own (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, ...): nothing to add.
+Railway's Postgres sets its own (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, ...): nothing to add. It has
+no TCP proxy: only `temporal` reaches it, on the private network.
 
 ### `temporal`
 
-The database, the namespace, the frontend certificate and the JWKS: the table in `deploy/temporal/README.md`, which also
-says how to make the certificate.
-
-### `temporal-ui`
-
-| Variable | Value |
-| --- | --- |
-| `TEMPORAL_ADDRESS` | `temporal.railway.internal:7236` (the internal frontend) |
-| `TEMPORAL_UI_PORT` | `8080` |
+The table in `deploy/temporal/README.md`, all in the file. Only the frontend certificate and its key are set in
+Railway (`TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA`): the README says how to make them. Its JWKS is the API's (`TEMPORAL_JWKS_URL`); until
+`FACT_TEMPORAL_JWT_KEY` is set on `api` it is empty, and the public frontend accepts no JWT.
 
 ### `api`
 
 | Variable | Value |
 | --- | --- |
-| `PORT` | `8000`: the port Railway runs the `/health` healthcheck on (`railway.toml`). Railway picks one itself unless it is set, and the API binds a fixed 8000 (`fact.production.yaml`), so without it the first deploy's healthcheck fails |
+| `PORT` | `8000`, in the file: the port Railway runs the `/health` healthcheck on. Railway picks one itself unless it is set, and the API binds a fixed 8000 (`fact.production.yaml`), so without it the first deploy's healthcheck fails |
 | `FACT_DATABASE_URL` | the Supabase session pooler URI (step 2) |
 | `FACT_SUPABASE__URL` | `https://<ref>.supabase.co`; the JWKS URL and the issuer derive from it |
 | `FACT_SESSION_SECRET` | the session secret (step 1); the API refuses to start with `FACT_SUPABASE__URL` but without it |
@@ -246,7 +240,7 @@ says how to make the certificate.
 | `FACT_GITHUB_APP_PRIVATE_KEY` | the App's private key: the whole PEM (on several lines, or on one with `\n`) |
 | `FACT_GITHUB_WEBHOOK_SECRET` | the webhook secret (step 1) |
 | `FACT_TEMPORAL_JWT_KEY` | the Temporal JWT key (step 1): the whole PEM (on several lines, or on one with `\n`) |
-| `FACT_TEMPORAL__JWT_LIFETIME` | optional, default `PT10M`: how long a runner's Temporal JWT is valid |
+| `FACT_TEMPORAL__JWT_LIFETIME` | optional, default `PT10M`: how long a runner's Temporal JWT is valid; add it to the file first |
 | `FACT_ARTIFACT_STORE__S3__ENDPOINT_URL` | `https://<ref>.supabase.co/storage/v1/s3` (step 2, Artifacts) |
 | `FACT_ARTIFACT_STORE__S3__REGION` | the project's region, such as `eu-central-1` |
 | `FACT_ARTIFACT_STORE__S3__BUCKET` | `artifacts` |
@@ -254,8 +248,8 @@ says how to make the certificate.
 | `FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY` | its secret |
 | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` (a build argument: the UI is built with it) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
-| `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated` |
-| `FACT_LOG_LEVEL` | optional, default `INFO` |
+| `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated`; add it to the file first |
+| `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 
 The image has no `.git`, so it records the commit it is built from as `FACT_FACTORY_SHA` from the build argument
 `RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build: `GET /api/v1/version` names it, and the control worker
@@ -267,6 +261,8 @@ A UI built without the two `VITE_` values has no Supabase sign-in: its login pag
 prints, which the hosted API never makes. Change one, then redeploy: it is baked in at build time.
 
 ### `control-worker`
+
+In the file, nothing to set:
 
 | Variable | Value |
 | --- | --- |
@@ -285,6 +281,8 @@ within `upgrade.stop_limit` (10 min) is terminated and restarted (`fact.cli.clou
 
 ### `sync`
 
+In the file, nothing to set:
+
 | Variable | Value |
 | --- | --- |
 | `FACT_DATABASE_URL` | `${{api.FACT_DATABASE_URL}}` |
@@ -301,20 +299,16 @@ A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly pa
 | Name | Type | Target | Proxy |
 | --- | --- | --- | --- |
 | `app` | CNAME | the target Railway shows for the `api` custom domain | proxied |
-| `temporal-admin` | CNAME | the target Railway shows for the `temporal-ui` custom domain | proxied |
 | `temporal` | CNAME | the `temporal` TCP proxy's host (step 12) | DNS only: Cloudflare's proxy does not pass raw TCP |
 
 Add the `TXT` records Railway asks for to verify each custom domain. Set **SSL/TLS > Overview** to **Full (strict)**:
 Railway serves its own certificates.
 
-**Access for `temporal-admin.sofact.dev`** (**Zero Trust**):
+Cloudflare caches the UI's static files, `/brand/*.png` included, past a deploy: after a deploy that fixes an image,
+purge them (**Caching > Configuration > Purge Cache**, custom purge by URL, or **Purge Everything**).
 
-1. **Settings > Authentication**: add **GitHub** as a login method, and keep **One-time PIN** (email codes).
-2. **Access > Applications > Add an application > Self-hosted**: name `temporal-admin`, domain
-   `temporal-admin.sofact.dev`, session 24 hours, the GitHub and One-time PIN login methods.
-3. A policy **Allow** with **Include > Emails** listing the admins' addresses, and nothing else.
-4. Open `https://temporal-admin.sofact.dev` in a private window: Cloudflare asks you to sign in before Temporal's UI
-   shows.
+Cloudflare Access for `temporal-admin.sofact.dev` comes with the Tunnel to `temporal-ui` (Not built yet, above): no
+Temporal UI is hosted until then.
 
 ## 8. Accounts and signing in
 
@@ -328,15 +322,16 @@ Railway serves its own certificates.
 ## 9. The first project
 
 **New project** in the UI: pick the project's home repository; fact checks the App reaches it and its
-`.fact/project.yaml` parses. Its `runner_pool` must be a pool of `fact.production.yaml` (`local` or `docker`), and
-until the control worker leaves sandbox images to the runners, `local` (Not built yet, above). Then, in its Settings
+`.fact/project.yaml` parses. Its `runner_pool` must be a pool of `fact.production.yaml` (`local` or `docker`; on
+`docker` the PC's runner builds its sandbox images, the control worker builds none). Then, in its Settings
 tab, **Sync labels** creates fact's labels on its task repository.
 
 ## 10. The first pool token
 
-Skip this step for now: nothing uses a pool token yet (Not built yet, above), and step 12 joins with the service token.
-Once runners join with one, create it through the API (there is no page for it): its route is a `user` route, so the
-service token is accepted. For the pool the project runs on, named after the machine (`pc`):
+The PC's runner (step 12) joins with a pool token, its only credential. Create it through the API (there is no page
+for it): its route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from your password
+manager) in the shell for this one command, never in the runner's `.env`. For the pool the project runs on, named
+after the machine (`pc`):
 
 ```
 uv run python -c "import httpx, os; print(httpx.post('https://app.sofact.dev/api/v1/pools/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
@@ -348,18 +343,22 @@ tokens; if one leaks, `DELETE /api/v1/pools/<pool>/tokens/<id>` revokes it.
 ## 11. Check the control plane
 
 - `https://app.sofact.dev/health` answers `{"status":"ok"}`, and the UI loads signed in.
-- `temporal-admin.sofact.dev` lists the `default` namespace; **Workers** on the task queue `wf-<project>` shows the
-  control worker.
+- The `temporal` log ends with the `default` namespace registered.
 - The `control-worker` log shows `worker_started`, and no `workflow_load_failed` for the project.
 - The `sync` cron's last run ended `task_sync_done` (or start it with **Run now**).
+- `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date: nothing was
+  changed on the dashboard.
+
+To read a service's logs outside the dashboard, export them as JSON (or `railway logs --service <service> --json`): the
+plain-text export keeps only the level and drops structlog's message and fields.
 
 ## 12. Connecting `fact runner` from the PC
 
 The runner runs every workspace activity (clones, checks, agent sessions) on your PC. It opens outbound connections
 only: the API over HTTPS, and Temporal over the TCP proxy.
 
-1. On the `temporal` service, add the TCP proxy to port `7233` (step 4) and point the `temporal` CNAME at its host
-   (step 7). It serves TLS and refuses a call without a valid JWT (`deploy/temporal/README.md`, which checks it): the
+1. Set `TEMPORAL_PUBLIC = True` in `.railway/railway.py` and apply (step 4): `temporal` gets a TCP proxy to port
+   `7233`. Point the `temporal` CNAME at its host (step 7), and note its port. It serves TLS and refuses a call without a valid JWT (`deploy/temporal/README.md`, which checks it): the
    runner pins fact's CA and asks the API for a JWT it refreshes before it expires.
 2. Clone fact into a folder of its own (not the checkout you develop in): `git clone
    https://github.com/Kahncode/fact fact-runner`, `cd fact-runner`, `uv sync --locked`. Any commit will do: `fact
@@ -374,15 +373,22 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
    | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
    | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
-   | `FACT_SERVICE_TOKEN` | the service token (stopgap until the runner joins with its pool token) |
+   | `FACT_POOL_TOKEN` | the pool token from step 10, the runner's only credential (or `fact runner --token`) |
    | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token, for the `docker` pool's agent sessions |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
    It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name. It
-   needs no GitHub App key: every token its commands need comes from the API, narrowed to the run's repositories.
-4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>`. It prints the API and the
-   Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner; Temporal's
-   UI then shows it polling `runner-<pool>`.
+   holds no service token and no GitHub App key: every call it makes to the API carries its pool token and its machine
+   id (`--machine-id`, by default the host name) and reaches only its pool's runs; every token its commands need comes
+   from the API, narrowed to the run's repositories. A PC that already ran a runner from before #335 keeps
+   `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
+   and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
+4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
+   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`; in VS Code, open the
+   clone and run the launch configuration `fact runner (cloud)`, which runs it for the `docker` pool). It prints the API and
+   the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
+   pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<pool>`. Once its token is
+   revoked the API refuses each of its calls (401): create another (step 10).
 5. Nothing to do on a deploy: within a minute of the API running a new version, the runner starts that version next to
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
 

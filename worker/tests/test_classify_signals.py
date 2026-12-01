@@ -13,21 +13,19 @@ from fact.core.activity_contract import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.settings import ProjectRef, Settings
 from fact.core.types import WorkspaceHandle
+from fact.worker.activities import classify
 from fact.worker.activities.classify import ClassifyActivities, matches, removes_or_changes
 from fact.worker.registry import StaticRegistry
 from fact.worker.runners import LocalRunner
 from temporalio.exceptions import ApplicationError
 
 REPO = "acme/widget"
-KEY = "task:M1-99"
+KEY = "gh:acme/widget#199"
 PROJECT_FILE = """name: acme
-fact: "~0.7"
+fact: "~0.9"
 repositories:
   - full_name: acme/widget
     role: app
-task_source:
-  kind: files
-  path: tasks
 workflows:
   default: standard
 """
@@ -36,7 +34,6 @@ GLOBS = {
     "api_paths": ["api/openapi.json"],
     "always_review_paths": [".fact/**", ".github/**"],
 }
-TASK_FILE = "---\nid: M1-99\ntitle: Add a widget\nstatus: {status}\ndepends_on: []\n---\n\n## Goal\n\nA widget.\n"
 SNAPSHOT = {"openapi": "3.1.0", "paths": {"/runs": {"get": {"summary": "List runs"}}}}
 
 
@@ -56,10 +53,9 @@ def _snapshot(paths: dict) -> str:
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    """Make the project's registered checkout: its config and its task, still open."""
+    """Make the project's registered checkout: its config, naming no task source (the task is never closed)."""
     root = tmp_path / "project"
     _write(root, ".fact/project.yaml", PROJECT_FILE)
-    _write(root, "tasks/M1/99-widget.md", TASK_FILE.format(status="ready"))
     return root
 
 
@@ -77,7 +73,7 @@ def worktree(tmp_path: Path) -> Path:
     _git("add", ".", cwd=repo)
     _git("commit", "-q", "-m", "init", cwd=repo)
     _git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=repo)
-    _git("checkout", "-q", "-b", "fact/task-m1-99", cwd=repo)
+    _git("checkout", "-q", "-b", "fact/gh-199", cwd=repo)
     return repo
 
 
@@ -142,8 +138,13 @@ async def test_the_globs_are_the_inputs_alone(project: Path, worktree: Path) -> 
     assert await _classify(project, worktree, globs={}) == []
 
 
-async def test_a_closed_task(project: Path, worktree: Path) -> None:
-    _write(project, "tasks/M1/99-widget.md", TASK_FILE.format(status="done"))
+class _ClosedSource:
+    async def is_closed(self, key: str) -> bool:
+        return key == KEY
+
+
+async def test_a_closed_task(project: Path, worktree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(classify, "source_for", lambda *_args, **_kw: _ClosedSource())
     _commit(worktree, {"src/app.py": "print('x')\n"})
     assert await _classify(project, worktree) == [ClassifySignal(name="task_closed")]
 

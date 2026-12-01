@@ -43,19 +43,19 @@ test("rows sort by their task's effective priority, then newest; or newest alone
 test("a row says what its item needs", () => {
   expect(
     askOf(notification({ body: "Is the plan right?\n\nApprove or reject it in the inbox." })),
-  ).toBe("The agent asks: Is the plan right?");
+  ).toBe("Is the plan right?");
   expect(askOf(notification({ body: "Approve or reject it in the inbox." }))).toBe(
-    "Waits for a human",
+    "waits for a human",
   );
   expect(
     askOf(notification({ kind: "prs_ready", link: "https://github.com/o/r/pull/230", body: "" })),
   ).toBe("PR #230 waits for your review");
   expect(askOf(notification({ kind: "run_failed", body: "checks failed\nmore" }))).toBe(
-    "Run failed: checks failed",
+    "checks failed",
   );
   expect(
     askOf(notification({ kind: "task_held", title: "gh:o/r#1 is held: 3 failed runs in a row" })),
-  ).toBe("Held: 3 failed runs in a row");
+  ).toBe("3 failed runs in a row");
 });
 
 test("a gate notification names its gate; a review's reasons are read from its body", () => {

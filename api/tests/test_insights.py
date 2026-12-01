@@ -186,7 +186,7 @@ async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app:
                 _step("early", "wait_for_review", 60, kind="gate", status="running", outcome=None),
                 _merged("early", day=2),
                 _merged("late", day=4),
-                _step("gate", "approve_plan", 60, kind="gate"),
+                _step("gate", "needs_human", 60, kind="gate"),
                 _merged("gate", day=1),
             ]
         )
@@ -198,19 +198,12 @@ async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app:
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_workflow_insights_add_builds_and_latest_manifest(client: AsyncClient) -> None:
+async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(client: AsyncClient) -> None:
     response = await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
     assert body["runs"] == len(["r1", "r2", "r3", "r5"])  # r4 and r6 are `plan` runs
     assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
-    builds = [
-        (b["worker_version"], b["runs"], b["finished"], b["succeeded"], b["success_rate"]) for b in body["builds"]
-    ]
-    assert builds == [("b1", 2, 2, 2, 1.0), ("b2", 2, 1, 0, 0.0)]
-    # each recorded version is the newest run's that recorded one
-    versions = [(b["fact_version"], b["home_sha"]) for b in body["builds"]]
-    assert versions == [("0.5.2", "h2"), (None, None)]
     assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
     assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
     assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]

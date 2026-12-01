@@ -16,6 +16,8 @@ the internal frontend (no TLS, no authorizer) for the services on Railway's priv
 
 ## Variables
 
+All declared in `.railway/railway.py`; only the certificate's two are set in Railway (`docs/deploy.md`, step 4).
+
 | Variable | Value |
 | --- | --- |
 | `DB` | `postgres12` |
@@ -29,14 +31,14 @@ the internal frontend (no TLS, no authorizer) for the services on Railway's priv
 | `TEMPORAL_BROADCAST_ADDRESS` | `::1` (one node) |
 | `TEMPORAL_TLS_FRONTEND_CERT_DATA` | the base64 of `temporal.pem` (below) |
 | `TEMPORAL_TLS_FRONTEND_KEY_DATA` | the base64 of `temporal.key` (below) |
-| `TEMPORAL_JWKS` | the JWKS the server trusts, one line of JSON; for the check, what `temporal_jwt_check.py jwks` prints |
-| `TEMPORAL_JWKS_URL` | instead of `TEMPORAL_JWKS`: the API's JWKS, `http://api.railway.internal:8000/api/v1/temporal/jwks` over the private network (`FACT_TEMPORAL_JWT_KEY` on `api`) |
+| `TEMPORAL_JWKS_URL` | the API's JWKS, `http://api.railway.internal:8000/api/v1/temporal/jwks` over the private network (`FACT_TEMPORAL_JWT_KEY` on `api`) |
 
 ## The certificate
 
 The frontend's certificate comes from fact's own CA, which clients pin (`19-cloud.md` says why). Make both once, on
 your PC, in a folder outside the repository (keys never go in git), with OpenSSL (Git for
-Windows ships it):
+Windows ships it). In Git Bash or MSYS2, run them with `MSYS_NO_PATHCONV=1` (Git Bash) or `MSYS2_ARG_CONV_EXCL='*'`
+(MSYS2) set, or the shell rewrites `-subj "/CN=..."` into a Windows path and OpenSSL refuses the subject:
 
 ```
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj "/CN=fact Temporal CA" -keyout ca.key -out ca.pem -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
@@ -62,7 +64,8 @@ redeploy.
 ## Checking it from the PC
 
 1. `uv run python scripts/temporal_jwt_check.py jwks` creates a test key (`~/.fact-temporal-jwt-check.pem`) and prints
-   its JWKS: set it as `TEMPORAL_JWKS` on the `temporal` service and redeploy (the variable changes, so Railway does).
+   its JWKS: for the check only, declare `TEMPORAL_JWKS` (that JWKS) instead of `TEMPORAL_JWKS_URL` on `temporal` in
+   `.railway/railway.py`, set `TEMPORAL_PUBLIC = True` and apply.
 2. `uv run python scripts/temporal_jwt_check.py check --address temporal.sofact.dev:<the TCP proxy's port> --ca-cert ca.pem`.
    It prints one `PASS` or `FAIL` line per check and exits 1 on any failure:
 
@@ -76,8 +79,8 @@ redeploy.
    PASS  worker JWT: terminate a workflow: refused
    ```
 
-The test key can sign any role, `admin` included: once done, remove `TEMPORAL_JWKS` (or replace it with the API's
-JWKS) and turn the TCP proxy off until a runner needs it.
+The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and `TEMPORAL_PUBLIC =
+False` until a runner needs the proxy, and apply.
 
 ## Trying it on a PC
 

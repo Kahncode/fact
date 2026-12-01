@@ -1,7 +1,5 @@
 """The GitHub Issues task source against a fake GitHub (`httpx.MockTransport`): listing, parsing, dependencies."""
 
-from pathlib import Path
-
 import httpx
 import pytest
 from fact.core.github import GitHubError
@@ -68,7 +66,6 @@ async def test_get_reads_an_issue() -> None:
     # blocked-by links first, then `Depends on` lines, without repeats
     assert task.depends_on == ["gh:acme/app#5", "gh:acme/lib#4", "gh:acme/app#3", "gh:acme/app#2"]
     assert task.priority == "high"
-    assert task.path is None
     assert branch_name(task.key) == "fact/gh-12"
     auth = {r.headers["Authorization"] for r in github.requests}
     assert auth == {"Bearer tok-acme/app"}
@@ -154,10 +151,6 @@ async def test_api_errors_raise() -> None:
     github.handle = lambda _request: httpx.Response(500, json={"message": "boom"})  # type: ignore[method-assign]
     with pytest.raises(GitHubError):
         await source.get("gh:acme/app#1")
-
-
-def test_mark_done_leaves_the_branch_alone(tmp_path: Path) -> None:
-    assert _source(FakeGitHub()).mark_done(tmp_path, "gh:acme/app#1") is None  # the issue closes on merge instead
 
 
 def test_rejects_a_bad_repo() -> None:

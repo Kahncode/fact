@@ -39,3 +39,13 @@ def test_a_missing_artifact_has_no_size_nor_bytes_and_cannot_be_opened(store: S3
 def test_a_presigned_put_needs_no_credential(store: S3ArtifactStore) -> None:
     assert httpx.put(store.presign("PUT", KEY, 60), content=b"x").is_success
     assert httpx.get(store.presign("GET", KEY, 60)).content == b"x"
+
+
+def test_deleting_a_runs_prefix_deletes_its_objects_only(store: S3ArtifactStore) -> None:
+    store.put_bytes(KEY, b"x")
+    store.put_bytes("runs/r10/implement/1/output.log", b"y")  # `runs/r1` is a prefix of its name, not its folder
+
+    store.delete_prefix("runs/r1")
+    store.delete_prefix("runs/r2")  # nothing there
+
+    assert (store.exists(KEY), store.exists("runs/r10/implement/1/output.log")) == (False, True)

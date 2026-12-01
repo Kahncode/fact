@@ -1,0 +1,159 @@
+"""
+The hosted factory on Railway, as Infrastructure as Code (`docs/deploy.md`, `docs/spec/19-cloud.md`).
+
+This file is the whole `fact` project: `railway config plan` diffs it against the linked environment and `railway
+config apply` makes the environment match it. A resource, volume or variable left out of it is deleted by an apply, so
+every secret is declared here with `preserve()` (its value is set in Railway, never in git) and the volumes are named as
+Railway named them. Run the CLI through `scripts/railway_config.py`, which gives it this file's SDK (`railway-sdk`, the
+`deploy` dependency group).
+
+Services: `api` (the API and the built UI), `control-worker` (`fact control`), `sync` (the hourly task sync cron),
+`temporal` (Temporal's server with fact's authorizer) and `temporal-db` (Railway's Postgres, Temporal's database).
+There is no `temporal-ui` until a Cloudflare Tunnel can guard it (`docs/deploy.md`, Not built yet).
+"""
+
+from railway_sdk import define_railway, postgres, preserve, project, service, volume
+
+REPOSITORY = "Kahncode/fact"
+REGION = "europe-west4-drams3a"
+
+# Temporal's public frontend (7233, TLS and JWT) gets a TCP proxy only while a runner connects from outside Railway
+# (`docs/deploy.md`, step 12). The internal frontend 7236 never gets one.
+TEMPORAL_PUBLIC = False
+
+# The secrets set on `api` and nowhere else: the other services reference them (`api.env.<NAME>`)
+API_SECRETS = (
+    "FACT_DATABASE_URL",
+    "FACT_SUPABASE__URL",
+    "FACT_SESSION_SECRET",
+    "FACT_SERVICE_TOKEN",
+    "FACT_GITHUB_APP_ID",
+    "FACT_GITHUB_APP_PRIVATE_KEY",
+    "FACT_GITHUB_WEBHOOK_SECRET",
+    "FACT_TEMPORAL_JWT_KEY",
+    "FACT_ARTIFACT_STORE__S3__ENDPOINT_URL",
+    "FACT_ARTIFACT_STORE__S3__REGION",
+    "FACT_ARTIFACT_STORE__S3__BUCKET",
+    "FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID",
+    "FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY",
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_PUBLISHABLE_KEY",
+)
+
+# What the Python images are built from (`docker/api.Dockerfile`, `docker/control-worker.Dockerfile`): a push touching
+# none of it (docs, the backlog, `.fact/`, which the worker loads itself) rebuilds nothing (#325).
+PYTHON_IMAGE = [
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    ".dockerignore",
+    "fact.yaml",
+    "fact.production.yaml",
+    "core/**",
+]
+API_IMAGE = [
+    *PYTHON_IMAGE,
+    "api/**",
+    "worker/**",
+    "sdk/**",
+    "cli/**",
+    "web/**",
+    "deploy/api/**",
+    "docker/api.Dockerfile",
+]
+# `fact control` fetches and syncs each factory version itself, so the image changes only with the supervisor
+CONTROL_WORKER_IMAGE = [*PYTHON_IMAGE, "cli/**", "docker/control-worker.Dockerfile"]
+TEMPORAL_IMAGE = ["deploy/temporal/**", "docker/temporal.Dockerfile"]
+
+
+# A service's private host is `<its name>.railway.internal`, Railway's default, which `fact.production.yaml` names
+# (`api.railway.internal:8000`, `temporal.railway.internal:7236`): so a service is never renamed, and never given
+# another private name (`networking.privateNetworkEndpoint`, which Railway does not report back when it is the default,
+# so the plan would never settle).
+
+
+def from_repository(dockerfile: str, watch: list[str]) -> dict:
+    """Build from `dockerfile` on `main`, and deploy once CI is green on the commit (Wait for CI)."""
+    return {
+        "source": {"type": "github", "repo": REPOSITORY, "branch": "main", "checkSuites": True},
+        "build": {"builder": "DOCKERFILE", "dockerfilePath": dockerfile, "watchPatterns": watch},
+        "replicas": {REGION: 1},
+    }
+
+
+@define_railway
+def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk calls
+    temporal_db = postgres("temporal-db")
+    # `api`'s `/data` (the factory's data folder, `fact.production.yaml`), named `temporal-volume` when it was made
+    data = volume("temporal-volume", {"region": REGION, "sizeMB": 5000})
+    postgres_data = volume("postgres-volume", {"region": REGION, "sizeMB": 5000})
+
+    api = service(
+        "api",
+        **from_repository("docker/api.Dockerfile", API_IMAGE),
+        # Migrations run once per deploy, before the new version takes traffic; one that fails stops the deploy
+        preDeploy="python -m fact.core.migrate",
+        start="python -m fact.api",
+        healthcheck="/health",
+        healthcheckTimeout=120,
+        deploy={"restartPolicyType": "ON_FAILURE", "restartPolicyMaxRetries": 10},
+        domains=[{"domain": "app.sofact.dev", "port": 8000}],
+        volumeMounts={"/data": data},
+        env={
+            # The healthcheck's port: Railway picks one itself unless it is set, and the API binds 8000
+            "PORT": "8000",
+            **{name: preserve() for name in API_SECRETS},
+        },
+    )
+
+    control_worker = service(
+        "control-worker",
+        **from_repository("docker/control-worker.Dockerfile", CONTROL_WORKER_IMAGE),
+        start="fact control",
+        deploy={"restartPolicyType": "ALWAYS"},
+        env={
+            name: api.env[name] for name in ("FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_ID", "FACT_GITHUB_APP_PRIVATE_KEY")
+        },
+    )
+
+    # One task sync pass every hour, from the `api` image; it stops itself after 55 minutes (`task_sync.max_seconds`)
+    sync = service(
+        "sync",
+        **from_repository("docker/api.Dockerfile", API_IMAGE),
+        start="python -m fact.api.sync",
+        deploy={"cronSchedule": "0 * * * *", "restartPolicyType": "NEVER"},
+        env={
+            name: api.env[name]
+            for name in ("FACT_DATABASE_URL", "FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_ID", "FACT_GITHUB_APP_PRIVATE_KEY")
+        },
+    )
+
+    temporal = service(
+        "temporal",
+        **from_repository("docker/temporal.Dockerfile", TEMPORAL_IMAGE),
+        deploy={"restartPolicyType": "ALWAYS"},
+        tcp=[7233] if TEMPORAL_PUBLIC else [],
+        env=temporal_env(temporal_db),
+    )
+
+    return project("fact", resources=[temporal_db, postgres_data, data, api, control_worker, sync, temporal])
+
+
+def temporal_env(temporal_db) -> dict:  # noqa: ANN001 - a railway-sdk node
+    """Return the `temporal` service's variables (`deploy/temporal/README.md`)."""
+    return {
+        "DB": "postgres12",
+        "POSTGRES_SEEDS": temporal_db.env.PGHOST,
+        "DB_PORT": temporal_db.env.PGPORT,
+        "POSTGRES_USER": temporal_db.env.PGUSER,
+        "POSTGRES_PWD": temporal_db.env.PGPASSWORD,
+        "DEFAULT_NAMESPACE": "default",
+        "DEFAULT_NAMESPACE_RETENTION": "14d",
+        "BIND_ON_IP": "::",
+        "TEMPORAL_BROADCAST_ADDRESS": "::1",
+        # The frontend's certificate from fact's CA, base64 (`deploy/temporal/README.md`, The certificate)
+        "TEMPORAL_TLS_FRONTEND_CERT_DATA": preserve(),
+        "TEMPORAL_TLS_FRONTEND_KEY_DATA": preserve(),
+        # The JWKS runners' Temporal JWTs are checked against: the API's, over the private network
+        "TEMPORAL_JWKS_URL": "http://api.railway.internal:8000/api/v1/temporal/jwks",
+    }

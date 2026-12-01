@@ -1,4 +1,4 @@
-"""Sandbox images: built once per folder hash when a version loads; a failed build or missing folder refuses it."""
+"""Sandbox images: a runner builds them once per folder hash when a version loads; the control worker builds none."""
 
 import json
 import shutil
@@ -34,7 +34,7 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.7"
+fact: "~0.9"
 repositories: [{full_name: acme/home, role: app}]
 workflows: {default: boxed}
 runner_pool: docker
@@ -172,22 +172,37 @@ async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_p
     assert "failed to build" in refused[0].error
 
 
-async def test_the_control_worker_refuses_a_version_whose_sandbox_does_not_build(
+async def test_the_control_worker_refuses_a_version_missing_a_sandbox_folder(
     settings: Settings, home: Home, project: str
 ) -> None:
-    """The control worker makes versions current, so it checks the images too: a version it served would stall."""
+    """The control worker builds nothing, but a version naming a sandbox it does not have would stall every run."""
     sha = home.push(_sandbox_files(names=("tiny",)))  # no `base`, the pool's default
     runner = LocalRunner(settings, remote_url=lambda _: _url(home))
     refs = [ProjectRef(name=project, home="acme/home")]
 
-    served = await serve(settings, runner, None, refs)  # the control worker's start
+    served = await serve(settings, runner, None, refs, build_sandboxes=False)  # the control worker's start
 
     assert served.projects == []
     assert "sandbox 'base' has no folder .fact/sandboxes/base/" in served.refused[0].error
     assert (served.refused[0].home_sha, served.refused[0].sandbox) == (sha, "base")  # the refusal's dedupe key
 
 
-async def test_docker_unavailable_stops_the_worker(
+async def test_the_control_worker_serves_a_docker_project_without_docker(
+    settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A hosted control worker has no Docker: it serves the version and leaves the images to the runners."""
+    home.push(_sandbox_files())
+    monkeypatch.setattr(sandboxes, "DOCKER", "docker-not-installed-here")
+    runner = LocalRunner(settings, remote_url=lambda _: _url(home))
+    refs = [ProjectRef(name=project, home="acme/home")]
+
+    served = await serve(settings, runner, None, refs, build_sandboxes=False)
+
+    assert ([p.project for p in served.projects], served.refused) == ([project], [])
+    assert served.projects[0].sandbox_images == {}
+
+
+async def test_docker_unavailable_stops_a_runner(
     settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     home.push(_sandbox_files())

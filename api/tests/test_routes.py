@@ -10,6 +10,23 @@ from fact.core.settings import Settings
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
+    ("/api/v1/runs/{run_id}/session/messages", "POST"): [
+        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/apply", "POST"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
+    ("/api/v1/runs/{run_id}/session/finish", "POST"): [
+        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session", "GET"): [
+        "test_interactive.test_send_apply_finish_and_the_sessions_state",
+        "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
+    ],
+    ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
+        "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
+    ],
+    ("/api/v1/runs/{run_id}/conversation", "GET"): [
+        "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
+    ],
     ("/api/v1/auth/local/codes", "POST"): ["test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in"],
     ("/auth/local", "GET"): [
         "test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in",
@@ -32,6 +49,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}", "GET"): [
         "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
     ],
+    ("/api/v1/projects/{project}", "DELETE"): [
+        "test_project_delete.test_a_delete_removes_the_projects_rows_and_files_and_no_others",
+        "test_project_delete.test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_an_open_run_and_factory",
+        "test_projects.test_a_deleted_project_can_be_created_again_with_no_history",
+    ],
     ("/api/v1/projects/{project}/pause", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",
@@ -50,7 +72,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/labels/sync", "POST"): [
         "test_project_settings.test_labels_are_synced_on_the_task_repository",
-        "test_project_settings.test_a_project_whose_tasks_are_files_has_no_labels_to_sync",
+        "test_project_settings.test_a_project_without_a_task_source_has_no_labels_to_sync",
     ],
     ("/api/v1/github/repositories", "GET"): [
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
@@ -125,6 +147,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
     ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
+        "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
+    ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
@@ -139,7 +164,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_insights.test_unknown_project_and_bad_window_are_refused",
     ],
     ("/api/v1/projects/{project}/workflows/{workflow_type}/insights", "GET"): [
-        "test_insights.test_workflow_insights_add_builds_and_latest_manifest",
+        "test_insights.test_workflow_insights_count_its_runs_and_give_the_latest_manifest",
+        "test_insight_workflow.test_versions_are_stage_graph_shapes_numbered_over_the_whole_history",
+        "test_insight_workflow.test_a_version_filters_headline_stages_and_manifest_but_not_the_days",
+        "test_insight_workflow.test_an_unknown_version_is_not_found",
         "test_insights.test_unknown_project_and_bad_window_are_refused",
     ],
     ("/api/v1/scheduler/run-next", "POST"): [
@@ -148,7 +176,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/scheduler/preview", "GET"): [
         "test_scheduler.test_preview_order_reasons_and_runners",
-        "test_scheduler.test_failure_cap_and_its_reset_by_a_manual_run",
+        "test_scheduler.test_the_failure_cap_holds_the_issue_by_its_label",
         "test_start_next_issues.test_status_answers_from_the_mirror_without_calling_github",
     ],
     ("/api/v1/scheduler/active", "GET"): ["test_scheduler.test_active_runs"],
@@ -234,6 +262,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_usage.test_newer_report_wins_and_unmentioned_windows_stay",
     ],
     ("/api/v1/usage", "GET"): ["test_usage.test_report_then_list"],
+    ("/api/v1/runner/usage/{account}", "GET"): ["test_usage.test_a_refused_read_backs_off_doubling_up_to_an_hour"],
+    ("/api/v1/runner/usage/{account}/claim", "POST"): [
+        "test_usage.test_one_caller_of_many_racing_wins_the_accounts_read",
+        "test_usage.test_a_refused_read_backs_off_doubling_up_to_an_hour",
+    ],
     ("/api/v1/runner/heartbeat", "PUT"): [
         "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
         "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",
@@ -245,6 +278,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runner/github-identity", "GET"): [
         "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
+    ],
+    ("/api/v1/runner/projects", "GET"): [
+        "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/active-runs", "GET"): [
+        "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/notifications", "POST"): [
+        "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/temporal-token", "POST"): [
         "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",

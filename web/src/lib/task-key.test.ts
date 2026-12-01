@@ -7,7 +7,8 @@ const keysIn = (text: string, repo?: string) =>
 
 test.each([
   ["Fixes gh:Kahncode/fact#12 now", [{ key: "gh:Kahncode/fact#12", text: "gh:Kahncode/fact#12" }]],
-  ["(after task:M1-02.)", [{ key: "task:M1-02", text: "task:M1-02" }]],
+  ["(after gh:a/b#3.)", [{ key: "gh:a/b#3", text: "gh:a/b#3" }]],
+  ["task:M1-02 is no key", []],
   ["gh:a/b#1, gh:a/b#2;", ["gh:a/b#1", "gh:a/b#2"].map((key) => ({ key, text: key }))],
   // runs into a word, a path or another key: not a key of its own
   ["xgh:a/b#1 dir/task:M1 https://x.io/gh:a/b#3", []],
@@ -33,7 +34,7 @@ test("splitTaskKeys keeps the text around the keys whole", () => {
   expect(splitTaskKeys("no keys")).toEqual(["no keys"]);
 });
 
-test("an issue's key names its GitHub page; a file task has none", () => {
+test("an issue's key names its GitHub page; an internal task has none", () => {
   expect(trackerUrl("gh:Kahncode/fact#12")).toBe("https://github.com/Kahncode/fact/issues/12");
-  expect(trackerUrl("task:M1-02")).toBeUndefined();
+  expect(trackerUrl("fact:fact/nightly")).toBeUndefined();
 });

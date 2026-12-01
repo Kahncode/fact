@@ -1,5 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 
+import { GitHubMark, Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { afterLogin, returnedError, signedIn, startSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -134,6 +135,7 @@ function SupabaseSignIn({
   return (
     <div className="flex flex-col gap-4">
       <Button onClick={() => void withGitHub()} disabled={working}>
+        <GitHubMark />
         Continue with GitHub
       </Button>
       <form onSubmit={(event) => void withEmail(event)} className="flex flex-col gap-2">
@@ -152,6 +154,7 @@ function SupabaseSignIn({
           className="h-9 rounded-md border bg-card px-3"
         />
         <Button type="submit" variant="outline" disabled={working}>
+          <Icon name="mail" />
           Email me a sign-in link
         </Button>
       </form>

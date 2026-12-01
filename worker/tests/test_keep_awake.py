@@ -61,7 +61,7 @@ async def test_watch_holds_while_runs_are_active_on_the_loop_thread() -> None:
 
 async def test_api_active_runs() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/api/v1/scheduler/active"
+        assert request.url.path == "/api/v1/runner/active-runs"
         return httpx.Response(200, json={"active": 2})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:

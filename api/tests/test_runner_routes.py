@@ -1,0 +1,118 @@
+"""
+Every route a runner calls passes its pool token, scoped to its own pool, and refuses a revoked one (401).
+
+Another pool's token is refused (403) on each route about a run or a project; the runner's project list holds only
+its pool's projects.
+
+Project `fact` of the test settings names pool `docker` in its `.fact/project.yaml`; `local` is another pool.
+"""
+
+from datetime import UTC, datetime
+from http import HTTPStatus
+from typing import Any
+
+import pytest
+from fact.api.auth import pool_tokens
+from fact.core.auth_models import PoolToken
+from fastapi import FastAPI
+from httpx import AsyncClient
+from sqlalchemy import select
+
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+STEP = {"stage_id": "implement", "kind": "agent", "attempt": 1, "queued_at": T0.isoformat()}
+REFUSAL = {
+    "project": "fact",
+    "title": "refused",
+    "body": "the sandbox does not build",
+    "dedupe_key": "version_refused:fact:abc:dev",
+}
+Call = tuple[str, str, dict[str, Any] | None]  # method, path, JSON body
+
+
+def _scoped(run_id: str, step_id: int) -> list[Call]:
+    """Return the runner's calls about a run or a project of its pool, or about its pool."""
+    log = f"/api/v1/artifacts/runs/{run_id}/s/output.log"
+    return [
+        ("POST", f"/api/v1/runs/{run_id}/steps", STEP),
+        ("PATCH", f"/api/v1/steps/{step_id}", {"status": "running"}),
+        ("PUT", log, None),
+        ("PATCH", f"{log}?offset=0", None),
+        ("HEAD", log, None),
+        ("POST", "/api/v1/artifact-urls", {"key": log.removeprefix("/api/v1/artifacts/"), "method": "PUT"}),
+        ("POST", f"/api/v1/runner/runs/{run_id}/github-token", {"access": "read", "repositories": ["Kahncode/fact"]}),
+        ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": "docker", "slots": 1, "free": 1}]}),
+        ("POST", "/api/v1/runner/notifications", REFUSAL),
+    ]
+
+
+def _unscoped() -> list[Call]:
+    """Return the runner's calls naming no pool: its Temporal JWT, the App's identity, its usage, its projects."""
+    return [
+        ("POST", "/api/v1/runner/temporal-token", None),
+        ("GET", "/api/v1/runner/github-identity", None),
+        ("PUT", "/api/v1/usage/claude", {"windows": []}),
+        ("GET", "/api/v1/runner/usage/claude", None),
+        ("POST", "/api/v1/runner/usage/claude/claim", None),
+        ("GET", "/api/v1/runner/projects", None),
+        ("GET", "/api/v1/runner/active-runs", None),
+    ]
+
+
+async def _runner(app: FastAPI, pool: str) -> dict[str, str]:
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, pool, "pc")).token
+    return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "pc"}
+
+
+@pytest.fixture
+async def run_and_step(client: AsyncClient) -> tuple[str, int]:
+    body = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "task"}
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+    step = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP)
+    return run_id, step.json()["id"]
+
+
+async def _send(client: AsyncClient, call: Call, headers: dict[str, str]) -> int:
+    method, path, body = call
+    content = b"log" if body is None and method in {"PUT", "PATCH"} else None
+    response = await client.request(method, path, json=body, content=content, headers=headers)
+    return response.status_code
+
+
+async def test_another_pools_token_is_refused_on_each_route_about_a_run_or_project(
+    app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]
+) -> None:
+    other = await _runner(app, "local")
+    answered = {(c[0], c[1]): await _send(client, c, other) for c in _scoped(*run_and_step)}
+    assert answered == dict.fromkeys(answered, HTTPStatus.FORBIDDEN)
+    listed = await client.get("/api/v1/runner/projects", headers=other)
+    assert listed.json() == []  # none of its pool's
+    assert (await client.get("/api/v1/runner/active-runs", headers=other)).json() == {"active": 0}
+
+
+async def test_a_revoked_token_is_refused_on_every_route_the_runner_calls(
+    app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]
+) -> None:
+    own = await _runner(app, "docker")
+    async with app.state.sessions() as session:
+        (row,) = await session.scalars(select(PoolToken))
+    assert (await client.delete(f"/api/v1/pools/docker/tokens/{row.id}")).status_code == HTTPStatus.NO_CONTENT
+    calls = [*_scoped(*run_and_step), *_unscoped()]
+    answered = {(c[0], c[1]): await _send(client, c, own) for c in calls}
+    assert answered == dict.fromkeys(answered, HTTPStatus.UNAUTHORIZED)
+
+
+async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once(
+    app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]  # noqa: ARG001 - an active run of its pool
+) -> None:
+    own = await _runner(app, "docker")
+    listed = await client.get("/api/v1/runner/projects", headers=own)
+    assert [p["name"] for p in listed.json()] == ["fact"]  # not `remote`, whose settings it cannot read
+    assert (await client.get("/api/v1/runner/active-runs", headers=own)).json() == {"active": 1}
+    url = "/api/v1/runner/notifications"
+    assert (await client.post(url, json=REFUSAL, headers=own)).status_code == HTTPStatus.NO_CONTENT
+    assert (await client.post(url, json=REFUSAL, headers=own)).status_code == HTTPStatus.NO_CONTENT  # once per key
+    foreign_key = {**REFUSAL, "dedupe_key": "gate_waiting:x"}
+    assert (await client.post(url, json=foreign_key, headers=own)).status_code == HTTPStatus.BAD_REQUEST
+    errors = (await client.get("/api/v1/notifications", params={"kind": "error"})).json()["items"]
+    assert [(n["dedupe_key"], n["body"]) for n in errors] == [(REFUSAL["dedupe_key"], REFUSAL["body"])]

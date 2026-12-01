@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import type { StreamState } from "@/lib/output-stream";
@@ -48,6 +49,7 @@ export function OutputToolbar({
       )}
       <Button variant="outline" size="sm" asChild>
         <a href={download} download>
+          <Icon name="download" />
           Download
         </a>
       </Button>

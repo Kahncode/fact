@@ -15,27 +15,36 @@ import { cn } from "@/lib/utils";
 // the whole window, the page on the left (centred in its room, as wide as it is without the panel at most) and the
 // step's panel on the right, sliding open and closed, as tall as the window below the header
 // and resizable with its drag handle (480 px to 75% of the window, about half by default, remembered in this
-// browser); below 1280 px the panel is a sheet over the page from the right.
+// browser per kind of panel: the run page's step panel, Insights' stage panel); below 1280 px the panel is a sheet
+// over the page from the right.
 
 export const SPLIT_PX = 1280;
 const MIN_PX = 480;
 const MAX_SHARE = 0.75;
 const STEP_PX = 32; // an arrow key on the handle
 const WIDTH_KEY = "fact:step-panel-width";
+
+/** Which panel the layout holds: its name for the drag handle and where its width is remembered. */
+export interface PanelKind {
+  name: string; // "step panel"
+  storageKey: string;
+}
+
+const STEP_PANEL: PanelKind = { name: "step panel", storageKey: WIDTH_KEY };
 const CLOSE_MS = 220; // the closing animation (`--animate-panel-close`)
 
-function stored(): number | undefined {
+function stored(key: string): number | undefined {
   try {
-    const value = Number(localStorage.getItem(WIDTH_KEY));
+    const value = Number(localStorage.getItem(key));
     return value > 0 ? value : undefined;
   } catch {
     return undefined;
   }
 }
 
-function store(width: number) {
+function store(key: string, width: number) {
   try {
-    localStorage.setItem(WIDTH_KEY, String(Math.round(width)));
+    localStorage.setItem(key, String(Math.round(width)));
   } catch {
     // no storage (a private window): the width lasts for this page only
   }
@@ -66,10 +75,12 @@ function useTopOffset(): [RefObject<HTMLDivElement | null>, number] {
 }
 
 function Handle({
+  name,
   width,
   windowWidth,
   onWidth,
 }: {
+  name: string;
   width: number;
   windowWidth: number;
   onWidth: (width: number, save: boolean) => void;
@@ -83,7 +94,7 @@ function Handle({
   return (
     <div
       role="separator"
-      aria-label="Resize the step panel"
+      aria-label={`Resize the ${name}`}
       aria-orientation="vertical"
       aria-valuenow={width}
       aria-valuemin={MIN_PX}
@@ -112,9 +123,19 @@ function Handle({
   );
 }
 
-function Split({ main, panel, closing }: { main: ReactNode; panel: ReactNode; closing: boolean }) {
+function Split({
+  main,
+  panel,
+  closing,
+  kind,
+}: {
+  main: ReactNode;
+  panel: ReactNode;
+  closing: boolean;
+  kind: PanelKind;
+}) {
   const windowWidth = useWindowWidth();
-  const [wanted, setWanted] = useState(() => stored() ?? windowWidth / 2);
+  const [wanted, setWanted] = useState(() => stored(kind.storageKey) ?? windowWidth / 2);
   const width = clamp(wanted, windowWidth);
   const [ref, offset] = useTopOffset();
   return (
@@ -131,12 +152,13 @@ function Split({ main, panel, closing }: { main: ReactNode; panel: ReactNode; cl
       >
         <div className="flex h-full shrink-0" style={{ width: `${String(width)}px` }}>
           <Handle
+            name={kind.name}
             width={width}
             windowWidth={windowWidth}
             onWidth={(next, save) => {
               const bounded = clamp(next, windowWidth);
               setWanted(bounded);
-              if (save) store(bounded);
+              if (save) store(kind.storageKey, bounded);
             }}
           />
           <div className="@container min-w-0 flex-1 border-l bg-card">{panel}</div>
@@ -172,6 +194,7 @@ export function StepLayout({
   panel,
   open,
   className,
+  kind = STEP_PANEL,
 }: {
   /** The page's content. */
   main: ReactNode;
@@ -181,12 +204,15 @@ export function StepLayout({
   open: boolean;
   /** The classes of the page's `main`, its width aside. */
   className: string;
+  /** The panel's name and where its width is remembered; the run page's step panel by default. */
+  kind?: PanelKind;
 }) {
   const windowWidth = useWindowWidth();
   const { present, closing } = usePresence(open);
   const page = <main className={cn(className, PAGE_CLASSES.wide)}>{main}</main>;
   if (!present || !panel) return page;
-  if (windowWidth >= SPLIT_PX) return <Split main={page} panel={panel} closing={closing} />;
+  if (windowWidth >= SPLIT_PX)
+    return <Split main={page} panel={panel} closing={closing} kind={kind} />;
   return (
     <>
       {page}

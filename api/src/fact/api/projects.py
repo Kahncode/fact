@@ -3,8 +3,9 @@ The project registry: the `projects` table, with each project's repositories fro
 
 Which projects exist is data (`docs/spec/16-decisions.md`, Configuration as code): a project is created through
 `POST /api/v1/projects` (`fact.api.project_home` checks its home first) and read from here by every reader, never
-from `fact.yaml`. At start the API imports the projects `fact.yaml` still lists, once each (a project already
-registered under that name is left as it is), with a deprecation warning.
+from `fact.yaml`. At start, in a dev environment only, the API imports the projects `fact.yaml` still lists, once each
+(a project already registered under that name is left as it is), with a deprecation warning: a deleted project it
+still lists comes back there at the next start.
 
 The factory project (`factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
 pointing at the `factory/` folder of the checkout the API runs from; each start points it there again, so a pinned
@@ -122,9 +123,13 @@ async def _refresh_repositories(session: AsyncSession) -> None:
 
 
 async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> None:
-    """At start: import the projects `fact.yaml` still lists (once each), then refresh every project's repositories."""
+    """
+    At start: import the projects `fact.yaml` still lists (once each, dev only), then refresh their repositories.
+
+    Outside a dev environment the deprecated list is ignored: the registry is the database's alone.
+    """
     async with sessions() as session, session.begin():
-        added = await _import_listed(session, settings)
+        added = await _import_listed(session, settings) if settings.is_dev_environment() else []
         if await _register_factory(session, settings) and FACTORY_PROJECT not in added:
             added.append(FACTORY_PROJECT)
         await session.flush()

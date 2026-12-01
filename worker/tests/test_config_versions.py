@@ -17,11 +17,11 @@ FACTORY = "f" * 40
 OLD_SHA, NEW_SHA, BROKEN_SHA = "1" * 40, "2" * 40, "3" * 40
 
 
-def version(sha: str, config: str | None = None) -> ProjectWorkflows:
+def version(sha: str, config: str | None = None, project: str = "acme") -> ProjectWorkflows:
     config = config or "c" + sha[1:]
     workflows = (FactWorkflow,)  # never run here: only its presence counts
     return ProjectWorkflows(
-        "acme", "o/acme", sha, Path(sha), version_id(FACTORY, config), workflows, config_version=config
+        project, f"o/{project}", sha, Path(sha), version_id(FACTORY, config), workflows, config_version=config
     )
 
 
@@ -39,7 +39,10 @@ class World:
     failing: list[Exception] = field(default_factory=list)  # what the next loads raise, one each
     loads: list[str] = field(default_factory=list)  # the SHAs loaded
     swapped: asyncio.Event = field(default_factory=asyncio.Event)  # a version was made current
-    registry: dict[str, str] = field(default_factory=dict)  # the projects registered, by the API
+    registry: dict[str, str] = field(default_factory=lambda: {"acme": "o/acme"})  # the projects the API lists
+    dropped: list[str] = field(default_factory=list)  # each removal of a deleted project tried
+    drop_failing: list[Exception] = field(default_factory=list)  # what the next removals raise, one each
+    on_disk: set[str] = field(default_factory=set)  # the projects whose pins or record the worker still keeps
 
     def ops(self) -> VersionOps:
         @asynccontextmanager
@@ -86,7 +89,18 @@ class World:
             replaced=lambda old, new: self.records.append(("replaced", old and old.home_sha, new.home_sha)),
             forgot=lambda v: self.records.append(("drained", v.home_sha)),
             homes=self.homes,
+            drop=self.drop,
+            kept=self.kept,
         )
+
+    async def drop(self, project: str) -> None:
+        self.dropped.append(project)
+        if self.drop_failing:
+            raise self.drop_failing.pop(0)
+        self.on_disk.discard(project)
+
+    async def kept(self) -> set[str]:
+        return set(self.on_disk)
 
     async def homes(self) -> dict[str, str]:
         return dict(self.registry)
@@ -216,7 +230,7 @@ async def test_a_project_refused_at_start_is_watched_and_its_fix_made_current() 
 
 
 async def test_a_project_registered_while_the_worker_runs_is_loaded_and_made_current() -> None:
-    world = World(head=NEW_SHA, current=None)
+    world = World(head=NEW_SHA, current=None, registry={})
     versions = ConfigVersions(world.ops(), watch=lambda: True)
     await versions.start([], [], {})  # nothing registered at start
 
@@ -257,3 +271,32 @@ async def test_the_factory_project_is_never_polled() -> None:
 
     assert heads == []  # its new version comes only with a new generation
     assert world.loads == []
+
+
+async def test_a_deleted_project_is_dropped_in_one_round_and_a_failed_removal_tried_again() -> None:
+    world = World(registry={"acme": "o/acme", "beta": "o/beta"}, drop_failing=[OSError("pin held")])
+    versions = ConfigVersions(world.ops(), watch=lambda: True)
+    acme, acme_old, beta = version(NEW_SHA), version(OLD_SHA), version(OLD_SHA, "d" * 40, "beta")
+    await versions.start([acme, beta], [acme_old])
+    world.head = OLD_SHA  # acme's home moved back: a watched acme would load it
+
+    del world.registry["acme"]  # `DELETE /api/v1/projects/acme`
+    await versions.check()
+
+    assert world.polling == {beta.version}  # acme's current and draining workers stopped, beta's serve on
+    assert world.dropped == ["acme"]  # failed: tried again next round
+    await versions.check()
+    await versions.check()
+
+    assert world.dropped == ["acme", "acme"]
+    assert world.loads == []  # acme is no longer watched
+
+
+async def test_a_project_deleted_before_a_restart_is_removed_from_what_the_worker_keeps() -> None:
+    world = World(on_disk={"acme", "gone"})  # `gone`'s removal cut short by a restart, or deleted while down
+    versions = await _started(world)
+
+    await versions.check()
+
+    assert world.dropped == ["gone"]  # acme, still registered, keeps its pins
+    assert world.polling == {version(OLD_SHA).version}

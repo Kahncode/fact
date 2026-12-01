@@ -20,7 +20,7 @@ async def key_source(
     settings: Settings, session: AsyncSession, ref: ProjectRef, key: str
 ) -> AsyncIterator[TaskSource | None]:
     """
-    Open the source of task `key` of project `ref`; None for a `files` source without a local checkout.
+    Open the source of task `key` of project `ref`; None when the project names no task source.
 
     An internal task's writes go to `session`, which the caller commits. Raises as `project_tasks` does.
     """
