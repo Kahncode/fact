@@ -7,7 +7,6 @@ import {
   projectsQuery,
   type NotificationQuery,
 } from "@/api/queries";
-import type { Decision } from "@/components/inbox/actions";
 import {
   KindChips,
   ResolvedSwitch,
@@ -29,7 +28,6 @@ import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
 import { Empty, ErrorState, Loading } from "@/components/states";
-import { usePageActions } from "@/lib/page-actions";
 
 // The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item, filtered
 // by scope, a project's or every one. One list of everything open, each row its kind's icon (a question, a review, a
@@ -129,7 +127,6 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
     item.open(each);
   };
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
-  useInboxPageActions(item);
   useOpenFirst(order, selected, onSelect);
   const projects = useQuery(projectsQuery);
   const projectName =
@@ -173,31 +170,6 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
         )}
       </div>
     </div>
-  );
-}
-
-/** The header's command box answers the opened item's gate as its buttons and keys do. */
-function useInboxPageActions(item: ReturnType<typeof useOpened>) {
-  const decide = (answer: Decision) => () => {
-    item.decide(answer);
-  };
-  usePageActions(
-    item.decidable && !item.answering
-      ? [
-          {
-            id: "inbox:approve",
-            label: "Approve",
-            detail: item.opened?.title,
-            run: decide("approve"),
-          },
-          {
-            id: "inbox:reject",
-            label: "Reject",
-            detail: item.opened?.title,
-            run: decide("reject"),
-          },
-        ]
-      : [],
   );
 }
 

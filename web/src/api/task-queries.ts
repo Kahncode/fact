@@ -140,16 +140,6 @@ export function useStartRun(project: string) {
   });
 }
 
-/** Run now on any project's task: the search box's "Start a run" action. */
-export function useStartAnyRun() {
-  const refetch = useRefetchTasks();
-  return useMutation({
-    mutationFn: ({ project, taskKey }: { project: string; taskKey: string }) =>
-      startRun(project, taskKey),
-    onSuccess: refetch,
-  });
-}
-
 /** Mark ready: add `fact:ready` to the issue (dropping `fact:planned`). */
 export function useMarkReady(project: string) {
   const refetch = useRefetchTasks();

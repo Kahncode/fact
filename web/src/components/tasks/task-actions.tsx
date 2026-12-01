@@ -7,7 +7,6 @@ import { useRunNow } from "@/components/tasks/use-run-now";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
-import { usePageActions, type PageAction } from "@/lib/page-actions";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -30,22 +29,13 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
   );
 }
 
-/** Run now and Mark ready, which the page's buttons and the header's command box share. */
+/** Run now and Mark ready. Neither is in the header's command box: it offers nothing that starts work (`page-actions.ts`). */
 function useTaskPageActions(project: string, task: TaskDetail) {
   const runNow = useRunNow(project, task);
   const ready = useMarkReady(project);
   const markReady = () => {
     ready.mutate(task.key);
   };
-  // The header's command box offers the same actions, while the buttons below are on.
-  const actions: PageAction[] = [];
-  if (runNow.available) {
-    actions.push({ id: "task:run-now", label: "Run now", detail: task.key, run: runNow.runNow });
-  }
-  if (canMarkReady(task) && !ready.isPending) {
-    actions.push({ id: "task:mark-ready", label: "Mark ready", detail: task.key, run: markReady });
-  }
-  usePageActions(actions);
   return { runNow, ready, markReady, error: runNow.start.error ?? ready.error };
 }
 

@@ -191,11 +191,10 @@ export function RunActions({ run }: { run: Run }) {
   const addInstruction = () => {
     setOpen("instruction");
   };
-  // The header's command box offers the same actions while the run goes.
+  // The header's command box offers Add instruction, never Stop (`page-actions.ts`).
   usePageActions(
     active
       ? [
-          { id: "run:stop", label: "Stop", detail: run.id, run: stop },
           {
             id: "run:add-instruction",
             label: "Add instruction",

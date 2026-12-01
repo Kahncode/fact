@@ -581,3 +581,8 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** the API already computes every number per version (#336), so asking it keeps one source of the numbers. A separate width key, because the stage panel and the step panel are read at different widths and one dragging the other would surprise.
 
 **Limits:** a version's days span its first to its last run, so with versions alternating the highlight can cover days another version also ran. The run and task pages keep "machine time" and "human wait".
+
+### [2026-12-01 03:00] The command box offers no dangerous action
+
+**What:** The header's search-and-command box no longer lists Run now (a task's page and, since #345, a failed run's page) or Mark ready (a task's page), "Start a run for <key>" (search results), Stop (a run's page) or Approve and Reject (an opened inbox item). The open page's actions it still lists are safe ones only (Add instruction, which opens its form). `useStartAnyRun` and the box's `start` command are gone; `GET /api/v1/search` keeps `can_start` (a published API never changes), unused by the UI.
+**Why:** The box is typed through fast and Enter runs the highlighted item: one stray key started a run. Starting, stopping and answering stay on the page's own buttons and keys, where they are deliberate (`docs/spec/11-ui-and-notifications.md`, Keyboard and search).
