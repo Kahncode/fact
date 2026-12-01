@@ -516,6 +516,12 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 
 **Why:** `docs/spec/16-decisions.md`, Plan approval belongs to the planner: the labels a planning run sets are the approval. The bump is a minor one because before 1.0 a minor version breaks: `ProjectConfig` forbids extra keys, so a `project.yaml` that still sets `require_plan_approval` no longer loads and must drop the key. `RunInput` and `Task` ignore extra keys, so a run in flight whose input still carries the field replays, and task front matter that still sets it is ignored.
 
+### [2026-12-01 23:30] A failed run and a usage pause only inform: read, they leave the inbox
+
+**What:** `run_failed` and `usage_wait` join `INFORMATIONAL_KINDS` (`fact.core.enums`), so `POST /notifications/{id}/read` resolves them, as opening an inbox item does; the automatic rules (a later run of the task, a stopped run, a resumed one) still clear one never read. The task's and run's Needs you (`task_needs`), Home's Needs you and the human actions per day no longer count them. The Needs you card loses its failed-run and usage-pause cards; the inbox pane links a failed run's item to its failed step. `INFORMS` in `web/src/components/inbox/model.ts` mirrors the set.
+
+**Why:** neither asked anything of a person. The scheduler retries a failure until the failure cap; the run that reaches it, and any run ending `needs_human` or `stopped`, also sends a `task_held`, whose card holds the actions (Done, Reschedule). A released hold left its run's `run_failed` in the inbox until the task's next run started, waiting for a slot. Nothing is dismissed by hand still.
+
 ### [2026-12-01 03:00] The command box offers no dangerous action
 
 **What:** The header's search-and-command box no longer lists Run now or Mark ready (a task's page), "Start a run for <key>" (search results), Stop (a run's page) or Approve and Reject (an opened inbox item). The open page's actions it still lists are safe ones only (Add instruction, which opens its form). `useStartAnyRun` and the box's `start` command are gone; `GET /api/v1/search` keeps `can_start` (a published API never changes), unused by the UI.
