@@ -40,8 +40,9 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, railway_config.py, and CI's deploy_changes.py and railway_deploy.py, seeded_api.py and its seeded_live.py, seeded_history.py, seeded_onboarding.py and seeded_planning.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts, temporal_jwt_check.py and the deploy scripts
+├── scripts/               development scripts (openapi_snapshot.py, sdk_snapshot.py, design_system.py and site_tokens.py, railway_config.py, and CI's deploy_changes.py and railway_deploy.py, seeded_api.py and its seeded_live.py, seeded_history.py, seeded_onboarding.py and seeded_planning.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts, temporal_jwt_check.py and the deploy scripts
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
+├── site/                  the public website sofact.dev (docs/spec/20-site.md): Astro (static), Tailwind; pnpm; site/README.md, site/DESIGN.md
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
 ├── factory/.fact/         the factory project's config and workflows (`factory`, reserved), loaded from the factory's pin
 ├── docs/spec/             design, one file per section (start at README.md)
@@ -123,6 +124,8 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Type-check the web UI (in `web/`) | `pnpm typecheck`                            |
 | Build the web UI into `web/dist/` (in `web/`) | `pnpm build`                      |
 | Regenerate the UI's API types `web/src/api/schema.ts` from `api/openapi.json` (in `web/`; `pnpm gen:api:check` fails in CI until you do) | `pnpm gen:api` |
+| Run, lint, type-check and build the site (in `site/`; see `site/README.md`) | `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm build` |
+| Regenerate the site's token CSS `site/src/styles/tokens.css` from `docs/web/design/tokens.json` (`--check` fails in CI's `site` job until you do) | `uv run python scripts/site_tokens.py` |
 | Run the web UI's unit and component tests: Vitest, Testing Library, MSW (in `web/`) | `pnpm test` (`pnpm test:watch`) |
 | Run the web UI's Playwright scenarios against a seeded API (in `web/`; first `pnpm exec playwright install --only-shell chromium`; the `docker` sandbox has it) | `pnpm e2e` |
 | Run the API alone on a temporary database seeded with sample runs and notifications, one run waiting at a gate that a stand-in for Temporal answers, one running agent step whose output follows live, a history of finished runs over two workflow versions on past days for the workflow dashboard, an onboarding project `widgets` whose run in `factory` waits at `configure` (an approved gate starts the run's next stage), `demo`'s planning runs (`scripts/seeded_planning.py`: New task's run waits in its interactive step, a message gets a proposal, Apply says what it created; `plan.spec.ts` runs last as it adds a draft), and a fake GitHub App (`scripts/seeded_github.py`) with repositories to register and the demo project's issues as its tasks (a start is accepted and stays queued; Playwright starts it, `tasks.spec.ts` after the other scenarios as it adds a run) | `uv run python scripts/seeded_api.py --port 8765` |
