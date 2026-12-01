@@ -205,7 +205,7 @@ async def test_prepare_reuses_a_finished_workspace_and_redoes_a_half_made_one(
 @pytest.fixture
 async def api_run_id(client: httpx.AsyncClient) -> AsyncIterator[str]:
     """Create a run the API knows, so its steps can be reported; remove its container and volume afterwards."""
-    body = {"workflow_id": "wf-push", "project": "fact", "task_key": "task:M1-05", "workflow_type": "standard"}
+    body = {"workflow_id": "wf-push", "project": "fact", "task_key": "gh:acme/widget#105", "workflow_type": "standard"}
     run = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     yield run
     _run("docker", "rm", "--force", container_name(run), check=False)

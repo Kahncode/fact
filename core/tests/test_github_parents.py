@@ -73,8 +73,8 @@ async def test_one_parent_request_per_issue_per_read() -> None:
     assert github.paths("/sub_issues") == ["/repos/acme/app/issues/1/sub_issues"]
 
 
-async def test_file_keys_have_no_ancestor() -> None:
-    assert await source(FakeGitHub()).not_ready_ancestor("task:M1-01") is None
+async def test_internal_keys_have_no_ancestor() -> None:
+    assert await source(FakeGitHub()).not_ready_ancestor("fact:acme/nightly") is None
 
 
 async def test_a_blocker_on_the_parent_holds_its_sub_issue() -> None:

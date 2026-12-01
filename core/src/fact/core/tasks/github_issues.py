@@ -21,7 +21,6 @@ again with `get` before starting it.
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -245,8 +244,3 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
             if issue is None or not is_done(issue):
                 waiting.append(key)
         return tuple(waiting)
-
-    def mark_done(self, worktree: Path, key: str) -> str | None:
-        """None: an issue is closed when its change set merges, not by a commit."""
-        del worktree, key
-        return None

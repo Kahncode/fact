@@ -39,7 +39,6 @@ from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
-from fact.worker.activities.task_done import TaskDoneActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity, activity_workers
@@ -131,7 +130,6 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         workspace.sync_base,
         push.push_branch,
         push.checkpoint,
-        TaskDoneActivities(runner).mark_task_done,
         shell.shell_step,
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,

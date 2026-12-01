@@ -9,7 +9,6 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     CONTROL_QUEUE,
     FACT_DIR_CHANGED,
-    MARK_TASK_DONE,
     NOTIFY,
     PREPARE_WORKSPACE,
     RECORD_GATE_ANSWERED,
@@ -31,7 +30,6 @@ from fact.core.activity_contract import (
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
-    MarkTaskDoneInput,
     NotifyInput,
     RecordOutputInput,
     ReportStatusInput,
@@ -228,11 +226,6 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         self._call(FACT_DIR_CHANGED, spec)
         return self.fact_changed
 
-    @activity.defn(name=MARK_TASK_DONE)
-    async def mark_task_done(self, spec: MarkTaskDoneInput) -> bool:
-        self._call(MARK_TASK_DONE, spec)
-        return True
-
     def gates(self, name: str) -> list:
         """Return the calls of a gate activity for gates a person answers, without the review wait."""
         return [g for g in self.of(name) if g.kind != REVIEW_STAGE]
@@ -264,7 +257,6 @@ async def workers(
         fakes.teardown_workspace,
         fakes.save_session,
         fakes.restore_session,
-        fakes.mark_task_done,
         fakes.push_branch,
         fakes.checkpoint,
         fakes.describe_change_set,

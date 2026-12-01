@@ -1,4 +1,4 @@
-"""Which repositories the mirror syncs: each `github` project's task repository, and the `files` projects."""
+"""Which repositories the mirror syncs: each `github` project's task repository."""
 
 from dataclasses import dataclass, field
 
@@ -13,7 +13,6 @@ log = get_logger(__name__)
 @dataclass(frozen=True)
 class SyncedRepos:
     github: dict[str, tuple[str, str]] = field(default_factory=dict)  # lower-cased repo -> (repo, project)
-    files: list[ProjectRef] = field(default_factory=list)  # projects whose tasks are files
 
     def project_of(self, repo: str) -> str | None:
         """Return the project whose task repository `repo` is; None when no project syncs it."""
@@ -34,8 +33,6 @@ async def synced_repos(settings: Settings, refs: list[ProjectRef], app: GitHubAp
         except HomeError as exc:
             log.warning("task_sync_project_skipped", project=ref.name, error=str(exc))
             continue
-        if source.kind == "files":
-            synced.files.append(ref)
-        elif source.repo is not None:
+        if source is not None:
             synced.github.setdefault(source.repo.lower(), (source.repo, ref.name))
     return synced

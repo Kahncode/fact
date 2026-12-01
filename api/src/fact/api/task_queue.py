@@ -11,15 +11,14 @@ mirror's ready tasks) gives the start order and why each ready task waits. A tas
   (`hold` CAP) or a runner of its pool has a free slot (`hold` RUNNERS), or now (`hold` None).
 - `held`: ready, but something holds it (`hold`: paused, needs a person, a dependency, its parent, the failure cap,
   incompatible; a paused or incompatible project first, as the scheduler reads it, while `task_hold` and
-  `task_hold_detail` name the task's own hold whatever holds its project), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a file task whose
-  last run ended, a parent without a work type).
+  `task_hold_detail` name the task's own hold whatever holds its project), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a
+  parent without a work type).
 - `not_ready`: not marked ready (`fact:planned`, or no `fact:ready`).
 
 A closed task, listed only when asked for (`project_tasks`), has no place.
 
 A task's state is `fact.core.tasks.views.open_state` over the mirror's row, as the task source decides it over the
-tracker. The mirror keeps every issue carrying a `fact:*` label and the ready file tasks, so a planned file task is not
-listed. A file task's complexity is not mirrored: it reads `standard`.
+tracker. The mirror keeps every issue carrying a `fact:*` label and every internal task.
 """
 
 from dataclasses import dataclass
@@ -43,7 +42,7 @@ from starlette.datastructures import State
 # what only delays a task the scheduler would start: it stays in the queue, in its order
 _WAITING_TURN = {None, Hold.CAP, Hold.RUNNERS}
 _PARENT_WITHOUT_WORK = "a parent task without a work type does not run itself: its sub-issues do"
-_NOT_OFFERED = "the scheduler does not start it again: its last run ended (start it with Run now)"
+_NOT_OFFERED = "the scheduler does not offer it now: a run of it has not finished"
 
 
 class TaskQueue(StrEnum):
@@ -87,7 +86,7 @@ class MirroredView(BaseModel):
     sub_issues: list[str]
     url: str | None
     place: QueuePlace | None  # None for a closed task
-    closed_at: datetime | None = None  # when its tracker closed it (None for a file task)
+    closed_at: datetime | None = None  # when its tracker closed it (None for an internal task)
 
 
 def _open_subs(row: MirroredTask, rows: Rows) -> list[str]:

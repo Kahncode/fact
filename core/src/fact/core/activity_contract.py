@@ -26,7 +26,6 @@ from fact.core.activity_inputs import (
     HandoffInput,
     HandoffStep,
     ManifestEntry,
-    MarkTaskDoneInput,
     MergeChangeSetInput,
     MergeResult,
     NotifyInput,
@@ -97,7 +96,6 @@ __all__ = [
     "INFRA_RETRY",
     "LABEL_CHANGE_SET",
     "LONG_WAIT_RETRY",
-    "MARK_TASK_DONE",
     "MERGE_CHANGE_SET",
     "NOTHING_YET",
     "NOTIFY",
@@ -158,7 +156,6 @@ __all__ = [
     "HandoffStep",
     "LabelChangeSetInput",
     "ManifestEntry",
-    "MarkTaskDoneInput",
     "MergeChangeSetInput",
     "MergeMethod",
     "MergeResult",
@@ -218,7 +215,6 @@ SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
 PUSH_BRANCH = "push_branch"
 CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not pushed, at the end of a writing step
 OPEN_CHANGE_SET = "open_change_set"
-MARK_TASK_DONE = "mark_task_done"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 DESCRIBE_CHANGE_SET = "describe_change_set"
@@ -328,7 +324,6 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # git in the run's clone: through the runner, so on the run's queue (`docker`: in its container)
     PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
     CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
-    MARK_TASK_DONE: ActivitySpec("workspace", CONTROL_DURATION, cancellation="wait"),  # a commit, with its hooks
     CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _CONTROL,

@@ -19,6 +19,9 @@ from httpx import ASGITransport, AsyncClient
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
+from acme_github import acme_issues
+from fact.core.github import app as github_app
+from mirror_github import FakeApp, MirrorGitHub
 from task_repo import copy_checkout, make_checkout
 
 DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
@@ -39,8 +42,22 @@ def checkout_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture
-def checkout(tmp_path: Path, checkout_template: Path) -> Path:
-    """Copy the template privately: origin/main holds M1-01 (done), M1-02 (needs M1-01) and M1-03 (needs M1-02)."""
+def acme_github(monkeypatch: pytest.MonkeyPatch) -> MirrorGitHub:
+    """Acme's issues (`task_repo`), served to every GitHub App the process makes."""
+    github = acme_issues()
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(github))
+    return github
+
+
+@pytest.fixture
+def acme_app(acme_github: MirrorGitHub) -> FakeApp:
+    """Return the GitHub App a sync pass reads acme's issues with."""
+    return FakeApp(acme_github)
+
+
+@pytest.fixture
+def checkout(tmp_path: Path, checkout_template: Path, acme_github: MirrorGitHub) -> Path:  # noqa: ARG001
+    """Copy acme's checkout privately; its issues (`acme_github`) are served from then on."""
     return copy_checkout(checkout_template, tmp_path)
 
 

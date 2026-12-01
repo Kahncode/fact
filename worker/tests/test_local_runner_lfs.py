@@ -18,7 +18,7 @@ def _git(*args: str, cwd: Path) -> None:
 
 def _spec() -> WorkspaceSpec:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch="fact/task-1", role="library")
-    return WorkspaceSpec(run_id="run-1", task_key="task:1", repos=[repo])
+    return WorkspaceSpec(run_id="run-1", task_key="gh:acme/widget#1", repos=[repo])
 
 
 @pytest.mark.skipif(shutil.which("git-lfs") is None, reason="git LFS is not installed")

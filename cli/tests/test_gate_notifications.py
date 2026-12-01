@@ -25,7 +25,7 @@ from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 QUEUE = "wf-acme"
-WF_ID = "run-task-M9-02-1"
+WF_ID = "run-gh-acme-widget-902-1"
 BASE = "http://test"
 WAIT_S = 20.0
 POLL_S = 0.05
@@ -90,9 +90,9 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
             notify.notify,
             TaskStatusActivities(Settings()).report_status,  # no project checkout: skipped
         ]
-        body = {"workflow_id": WF_ID, "project": "acme", "task_key": "task:M9-02", "workflow_type": "gated"}
+        body = {"workflow_id": WF_ID, "project": "acme", "task_key": "gh:acme/widget#902", "workflow_type": "gated"}
         run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
-        task = Task(key="task:M9-02", id="M9-02", title="Gate it")
+        task = Task(key="gh:acme/widget#902", id="M9-02", title="Gate it")
         run_input = RunInput(run_id=run_id, project="acme", task=task, run_url="http://ui.test/run")
         async with (
             Worker(env.client, task_queue=QUEUE, workflows=[Gated], workflow_runner=UnsandboxedWorkflowRunner()),
@@ -103,7 +103,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
 
             (waiting,) = (await client.get("/api/v1/notifications")).json()["items"]  # the inbox
             assert waiting["kind"] == "gate_waiting"
-            assert waiting["title"] == "task:M9-02 waits for you at gate needs_human-1 (needs_human)"
+            assert waiting["title"] == "gh:acme/widget#902 waits for you at gate needs_human-1 (needs_human)"
             assert waiting["link"] == "http://ui.test/run"
 
             answer = {"decision": "reject", "note": ""}

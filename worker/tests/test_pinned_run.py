@@ -121,7 +121,7 @@ async def test_run_is_pinned_and_runs_its_activities_on_its_build(tmp_path: Path
         for worker in workers:
             await stack.enter_async_context(worker)
         await set_current_version(env.client, current)
-        run_input = RunInput(run_id="run-1", project=project, task=Task(key="task:X-1", id="X-1", title="t"))
+        run_input = RunInput(run_id="run-1", project=project, task=Task(key="gh:acme/widget#1", id="X-1", title="t"))
         handle = await env.client.start_workflow(
             "pinned", run_input, id=f"pinned-{project}", task_queue=current.task_queue, result_type=RunResult
         )

@@ -42,9 +42,9 @@ def runner(settings: Settings, remote: Path) -> LocalRunner:
     return LocalRunner(settings, remote_url=lambda _name: remote.as_uri())
 
 
-def _spec(run_id: str = "run-1", branch: str = "fact/task-m1-06") -> WorkspaceSpec:
+def _spec(run_id: str = "run-1", branch: str = "fact/gh-106") -> WorkspaceSpec:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=branch, role="library")
-    return WorkspaceSpec(run_id=run_id, task_key="task:M1-06", repos=[repo])
+    return WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#106", repos=[repo])
 
 
 async def _collect(stream) -> tuple[list[str], ExecExit]:  # noqa: ANN001
@@ -59,12 +59,12 @@ async def test_fresh_branch_from_default(runner: LocalRunner, settings: Settings
     worktree = Path(handle.repos[FULL_NAME])
     assert worktree == settings.workspaces_dir / "run-1" / "widget"
     assert (worktree / "README.md").read_text(encoding="utf-8") == "hello\n"
-    assert _git("branch", "--show-current", cwd=worktree) == "fact/task-m1-06"
+    assert _git("branch", "--show-current", cwd=worktree) == "fact/gh-106"
     assert _git("config", "user.name", cwd=worktree) == "fact"
     workspace_md = (Path(handle.root) / "WORKSPACE.md").read_text(encoding="utf-8")
     assert "acme/widget" in workspace_md
     assert "library" in workspace_md
-    assert "fact/task-m1-06" in workspace_md
+    assert "fact/gh-106" in workspace_md
     await runner.teardown(handle)
 
 
@@ -73,11 +73,11 @@ async def test_resumes_branch_that_exists_remotely(runner: LocalRunner, remote: 
     _git("clone", str(remote), str(pusher), cwd=tmp_path)
     _git("config", "user.name", "p", cwd=pusher)
     _git("config", "user.email", "p@example.com", cwd=pusher)
-    _git("checkout", "-b", "fact/task-m1-06", cwd=pusher)
+    _git("checkout", "-b", "fact/gh-106", cwd=pusher)
     (pusher / "work.txt").write_text("in progress\n", encoding="utf-8")
     _git("add", ".", cwd=pusher)
     _git("commit", "-m", "wip", cwd=pusher)
-    _git("push", "origin", "fact/task-m1-06", cwd=pusher)
+    _git("push", "origin", "fact/gh-106", cwd=pusher)
 
     handle = await runner.prepare(_spec())
 
@@ -223,7 +223,7 @@ async def test_refuses_workspace_inside_pinned_dir(settings: Settings, remote: P
 
 async def test_two_runs_of_one_repository_share_no_git_state(runner: LocalRunner) -> None:
     first = await runner.prepare(_spec(run_id="run-a"))
-    second = await runner.prepare(_spec(run_id="run-b", branch="fact/task-m1-07"))
+    second = await runner.prepare(_spec(run_id="run-b", branch="fact/gh-107"))
     hook = Path(first.repos[FULL_NAME]) / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")  # as `pre-commit install` in run-a's setup
 
@@ -255,7 +255,7 @@ async def test_a_workspace_left_behind_keeps_its_unpushed_commits(runner: LocalR
 
     other = await runner.prepare(_spec(run_id="run-b"))  # the task's next run, on the same branch
 
-    assert other.branches[FULL_NAME] == "fact/task-m1-06"
+    assert other.branches[FULL_NAME] == "fact/gh-106"
     assert not (Path(other.repos[FULL_NAME]) / "local.txt").exists()  # it starts from the remote
     assert _git("rev-parse", "HEAD", cwd=clone) == head
     for handle in (left, other):

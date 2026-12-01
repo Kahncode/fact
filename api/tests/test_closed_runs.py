@@ -1,7 +1,7 @@
 """
 The task sync records the end of a run still open in the database whose Temporal workflow already closed.
 
-File tasks on pool `local`; Temporal is a fake whose `closed` says how each workflow ended (any other is open).
+acme's issues on pool `local`; Temporal is a fake whose `closed` says how each workflow ended (any other is open).
 """
 
 from collections.abc import Iterator
@@ -17,12 +17,13 @@ from fact.core.models import Notification, Run, RunOutputRow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import PRRef, RunResult, change_set_output
 from fastapi import FastAPI
+from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from temporalio.client import WorkflowExecutionStatus
 
 POOL = "local"
-FIRST, NEXT = "run-task-M2-01-1", "run-task-M2-02-1"  # the first two in start order
+FIRST, NEXT = "run-gh-acme-app-4-1", "run-gh-acme-app-5-1"  # the first two in start order
 CLOSED_AT = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
 PR = PRRef(repo="acme/app", number=7, url="https://github.com/acme/app/pull/7", head_sha="abc")
 
@@ -36,8 +37,8 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.fixture
-async def temporal(app: FastAPI) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))  # the mirror reads origin/main
+async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal
@@ -62,9 +63,10 @@ async def _run(app: FastAPI, run_id: str) -> Run:
 
 
 async def test_a_run_whose_workflow_succeeded_is_recorded_finished_and_its_slot_used_in_the_same_pass(
-    app: FastAPI, temporal: FakeTemporal
+    app: FastAPI, temporal: FakeTemporal, acme_github: MirrorGitHub
 ) -> None:
     run_id = await _running(app)
+    acme_github.issues[4].state, acme_github.issues[4].reason = "closed", "completed"  # its PR merged
     result = RunResult(outcome=RunOutcome.SUCCEEDED, outputs=[change_set_output([PR], ChangeSetState.MERGED)])
     temporal.closed[FIRST] = Closed(WorkflowExecutionStatus.COMPLETED, CLOSED_AT, result)
 
