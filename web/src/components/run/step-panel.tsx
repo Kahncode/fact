@@ -13,6 +13,7 @@ import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepState, stepStatus } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
 import { StatusDot } from "@/components/ui/status-dot";
+import { CARD } from "@/components/ui/surface";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -114,7 +115,7 @@ function hasOutput(step: Step): boolean {
 /** The details, folded under a summary line when the output takes the panel; open when there is no output. */
 function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) {
   return (
-    <details open={open} className="group shrink-0 rounded-md border bg-card text-sm">
+    <details open={open} className={cn(CARD, "group shrink-0 text-sm")}>
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">
         <StatusDot status={stepStatus(step)} />
         <span>{stepState(step)}</span>

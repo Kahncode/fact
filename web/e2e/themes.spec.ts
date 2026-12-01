@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
 // before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
-// in both themes, the run graph, a step's log and the Insights charts included.
+// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log and the
+// Insights charts included.
 
 const THEMES = ["light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
@@ -84,7 +85,13 @@ for (const theme of THEMES) {
       ["/projects/demo/tasks", "Tasks"],
       ["/projects/demo/runs", "Runs"],
       ["/projects/demo/settings", "Settings"],
+      ["/new/project", "New project"],
+      ["/projects/widgets/onboarding", "widgets"],
+      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231", "Show the tasks page"],
+      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231/plan", "Show the tasks page"],
     ];
+    // one test loads every page in turn: the budget grows with the pages, as a test per page would get
+    test.setTimeout(pages.length * 10_000);
     for (const [path] of pages) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -92,6 +99,32 @@ for (const theme of THEMES) {
       expect(await background(page, "body")).toBe(PAPER[theme]);
     }
     expect(errors).toEqual([]);
+  });
+
+  test(`an inbox item renders in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // the inbox opens its first item in the pane beside the list (which item depends on what the scenarios resolved)
+    await page.goto("/projects/demo/inbox");
+    const pane = page.getByRole("complementary", { name: "Inbox item" });
+    await expect(pane.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await test.info().attach(`inbox-item-${theme}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+
+  test.describe("signed out", () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test(`the login page renders in the ${theme} theme`, async ({ page }) => {
+      const errors = await withSystemTheme(page, theme);
+      await page.goto("/login");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+      expect(await background(page, "body")).toBe(PAPER[theme]);
+      expect(errors).toEqual([]);
+    });
   });
 
   test(`the run graph and a step's log render in the ${theme} theme`, async ({ page }) => {

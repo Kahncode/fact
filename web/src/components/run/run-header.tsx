@@ -9,6 +9,8 @@ import { StatusChip } from "@/components/ui/chip";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { runState, runStatus } from "@/lib/run-status";
 import { waitReason } from "@/lib/run-wait";
+import { CARD } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 type Live = Schemas["WorkflowStatus"];
@@ -92,7 +94,7 @@ export function RunHeader({
           {prs.length > 0 && (
             <ul aria-label="Pull requests" className="flex flex-wrap items-center gap-3">
               {prs.map((pr) => (
-                <li key={pr.url} className="rounded-md border bg-card px-2 py-1">
+                <li key={pr.url} className={cn(CARD, "px-2 py-1")}>
                   <PullRequestLink pr={pr} withRepo={repos.size > 1} />
                 </li>
               ))}

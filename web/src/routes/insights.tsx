@@ -18,6 +18,7 @@ import {
   type Range,
 } from "@/lib/insights";
 import { useNow } from "@/lib/use-now";
+import { Heading } from "@/components/ui/heading";
 
 // A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights): a dashboard
 // picker, the project overview or one workflow's dashboard (`?workflow=<type>`, and `?version=<n>` for one of its
@@ -140,7 +141,7 @@ function WorkflowBody({
       range={range}
       header={
         <>
-          <h1 className="text-3xl font-semibold">Insights</h1>
+          <Heading level="page">Insights</Heading>
           {header}
         </>
       }

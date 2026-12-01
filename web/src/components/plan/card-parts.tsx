@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,11 @@ export function CardBadge({ badge, href }: { badge: Badge; href?: string | undef
   );
 }
 
+const READY_SEGMENTS = [
+  { id: "planned", label: "Planned" },
+  { id: "ready", label: "Ready" },
+] as const;
+
 /** Planned (`fact:planned`, Backlog) or ready (`fact:ready`, Todo). */
 export function ReadyToggle({
   ready,
@@ -38,27 +44,16 @@ export function ReadyToggle({
   disabled: boolean;
   onChange: (ready: boolean) => void;
 }) {
-  const option = (label: string, value: boolean) => (
-    <button
-      type="button"
-      aria-pressed={ready === value}
-      disabled={disabled}
-      onClick={() => {
-        if (ready !== value) onChange(value);
-      }}
-      className={cn(
-        "px-2 text-xs transition-colors first:rounded-l-md last:rounded-r-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
-        ready === value ? "bg-paper-sunken font-medium text-ink" : "text-ink-muted hover:text-ink",
-      )}
-    >
-      {label}
-    </button>
-  );
   return (
-    <div role="group" aria-label="Planned or ready" className="flex h-6 rounded-md border bg-card">
-      {option("Planned", false)}
-      {option("Ready", true)}
-    </div>
+    <Segmented
+      label="Planned or ready"
+      segments={READY_SEGMENTS}
+      value={ready ? "ready" : "planned"}
+      disabled={disabled}
+      onChange={(value) => {
+        if ((value === "ready") !== ready) onChange(value === "ready");
+      }}
+    />
   );
 }
 

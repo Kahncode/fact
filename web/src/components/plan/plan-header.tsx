@@ -6,6 +6,7 @@ import { useFinish, usePlanTask } from "@/api/planning-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/format";
+import { Heading } from "@/components/ui/heading";
 
 // The planning view's header (docs/spec/11-ui-and-notifications.md, Planning view): the task's key and title, the
 // session's state, its cost and turns, Finish while it goes, and Continue (Plan again) once it ended.
@@ -54,7 +55,7 @@ export function PlanHeader({
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold">{task.title}</h1>
+          <Heading level="page">{task.title}</Heading>
           <span className="font-mono text-sm text-muted-foreground">{task.key}</span>
         </div>
         <div className="flex flex-wrap gap-2">

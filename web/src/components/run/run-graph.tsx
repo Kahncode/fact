@@ -14,6 +14,8 @@ import {
 import { layoutGraph, type Placed, type Size } from "@/lib/graph-layout";
 import { useElementWidth } from "@/lib/use-element-width";
 import { buildGraph, type Graph } from "@/lib/run-graph";
+import { CARD } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
@@ -159,7 +161,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         setHovered(false);
       }}
       style={{ height: `${String(height)}px` }}
-      className="overflow-hidden rounded-md border bg-card"
+      className={cn(CARD, "overflow-hidden")}
     >
       <ReactFlow
         nodes={flowNodes(graph, placed, size, options)}

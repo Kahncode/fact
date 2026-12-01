@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip } from "@/components/ui/tooltip";
 import { landings, type Landing } from "@/lib/landings";
 import { questionIds } from "@/lib/proposal";
+import { Surface } from "@/components/ui/surface";
 
 // The planning view's left column (docs/spec/11-ui-and-notifications.md, Planning view): the task's conversation, its
 // messages as the run recorded them, each push the session made noted where it happened, the turn running streamed
@@ -39,9 +40,9 @@ function AgentMessage({ message, project }: { message: Message; project: string 
         <Icon name="agent" />
         {message.author} · <RelativeTime value={message.at} />
       </span>
-      <div className="rounded-md border bg-card px-3 py-2">
+      <Surface padding="compact">
         <Markdown text={message.body} reading={false} project={project} />
-      </div>
+      </Surface>
     </li>
   );
 }

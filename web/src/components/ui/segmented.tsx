@@ -18,6 +18,7 @@ export function Segmented<T extends string>({
   segments,
   value,
   onChange,
+  disabled = false,
   className,
 }: {
   /** The group's accessible name. */
@@ -25,6 +26,8 @@ export function Segmented<T extends string>({
   segments: readonly Segment<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** Every choice disabled, such as while a change is saved. */
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -40,11 +43,12 @@ export function Segmented<T extends string>({
             key={segment.id}
             type="button"
             aria-pressed={active}
+            disabled={disabled}
             onClick={() => {
               onChange(segment.id);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xs px-3 py-1 text-sm whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+              "inline-flex items-center gap-1.5 rounded-xs px-3 py-1 text-sm whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
               active ? "bg-card font-medium text-ink shadow-sm" : "text-ink-muted hover:text-ink",
             )}
           >

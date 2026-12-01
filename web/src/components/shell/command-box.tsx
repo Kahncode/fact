@@ -206,6 +206,8 @@ export function CommandBox() {
   );
 }
 
+// A combobox's list, not a `Popover`: the focus stays in the field while the arrows move the active option
+// (docs/web/design/DESIGN.md, Popover's row). It takes the popover's surface on the dropdown layer.
 function CommandList({
   id,
   items,
