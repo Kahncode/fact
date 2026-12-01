@@ -281,7 +281,6 @@ test("Apply writes the proposal; the tasks it created show their keys and count 
   expect(
     within(card("feat(api): the CSV route")).getByRole("link", {
       name: "gh:acme/app#11",
-      exact: true,
     }),
   ).toHaveAttribute("href", "/projects/acme/tasks/gh%3Aacme%2Fapp%2311");
 });
