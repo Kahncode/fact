@@ -2,10 +2,11 @@
 The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and Release (`11-ui-and-notifications.md`).
 
 The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
-ones too, each with its place in the queue (the scheduler's preview). A task's page reads the project's task source
-(`TaskSource.view`), so it shows the tracker as it is now, and hydrates the issue into the mirror (best effort) so the
-list catches up; it adds the task's place in the queue and what it needs from a person (`fact.api.task_needs`). A task
-is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
+ones too, each with its place in the queue (the scheduler's preview). A task's page reads the mirror too, its body
+included, so opening it never waits on the tracker, and hydrates the issue after the response (best effort) so the
+next look is current; a task the mirror lacks, or holds without its body yet, is read from the project's task source
+(`TaskSource.view`) and hydrated before the answer. It adds the task's place in the queue and what it needs from a
+person (`fact.api.task_needs`). A task is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
 into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
 read and released on its mirror row, its source (`fact.api.mirror.internal`), and is never marked ready: its schedule
@@ -17,10 +18,14 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Annotated
 
+import httpx
 from fact.api.auth import USER
 from fact.api.deps import get_session
+from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal, release_internal
-from fact.api.projects import registered_ref
+from fact.api.mirror.refresh import rehydrate
+from fact.api.mirror.repos import synced_repos
+from fact.api.projects import registered, registered_ref
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_rows import prs_of
@@ -35,24 +40,29 @@ from fact.api.task_run_waits import run_waits
 from fact.api.task_schedules import project_schedules
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
+from fact.core.github import GitHubError
+from fact.core.github import app as github_app
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.models import Project, Run
+from fact.core.models import MirroredTask, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
-from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from fact.core.tasks import TaskSource, TaskState, TaskView, file_criteria, is_internal, is_issue, parse_key
+from fact.core.tasks.base import FILE_PREFIX
+from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL, acceptance_criteria
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import State
 
 log = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+_ALL_STATES = frozenset({"open", "closed"})
 
 
 async def _known(session: AsyncSession, project: str) -> None:
@@ -199,35 +209,79 @@ async def _hydrated(request: Request, session: AsyncSession, background: Backgro
         log.warning("task_view_mirror_failed", task_key=key, error=str(exc))
 
 
+async def _hydrate_later(state: State, key: str) -> None:
+    """Re-read issue `key` into the mirror after the response, in a session of its own (best effort, as `_hydrated`)."""
+    settings = state.settings
+    try:
+        async with state.sessions() as session:
+            synced = await synced_repos(settings, await registered(session))
+            refreshed = await rehydrate(session, github_app.shared_app(settings), synced, key)
+    except (GitHubError, httpx.HTTPError, IntegrityError) as exc:
+        log.warning("task_view_mirror_failed", task_key=key, error=str(exc))
+        return
+    if refreshed.changed is not None:
+        await start_project_pool(state, refreshed.changed)
+
+
+async def _mirrored(session: AsyncSession, project: str, key: str) -> MirroredTask | None:
+    """Return the task's full row in `project` when it has its body; None when the page must read its source."""
+    if is_internal(key):
+        return None
+    row = await mirror_store.find(session, key)
+    if row is None or row.minimal or row.project != project or row.body is None:
+        return None
+    return row
+
+
+def _criteria(key: str, body: str) -> list[str]:
+    return file_criteria(body) if key.startswith(FILE_PREFIX) else acceptance_criteria(body)
+
+
 @router.get("/projects/{project}/tasks/{key:path}")
 async def get_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskDetail:
-    """Show one task as its tracker has it now (mirrored again), with its place in the queue and every run of it."""
-    view = await _view(request, session, project, key)
-    await _hydrated(request, session, background, view.task.key)
-    queue = await project_queue(request.app.state, session, project, await _running(session, project))
-    placed = next((v for v in queue if v.key.lower() == view.task.key.lower()), None)
+    """
+    Show one task with its place in the queue and every run of it.
+
+    A task the mirror holds with its body is shown from the mirror, and an issue is hydrated after the response; any
+    other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
+    source, an issue hydrated before the answer.
+    """
+    _check_key(key)
+    state = request.app.state
+    row = await _mirrored(session, project, key)
+    if row is not None:
+        task_key, body = row.key, row.body or ""
+        criteria = _criteria(task_key, body)
+        queue = await project_queue(state, session, project, await _running(session, project), _ALL_STATES)
+        out = TaskOut.mirrored(next(v for v in queue if v.key.lower() == task_key.lower()))
+        if is_issue(task_key):
+            background.add_task(_hydrate_later, state, task_key)
+    else:
+        view = await _view(request, session, project, key)
+        task_key, body, criteria = view.task.key, view.task.body, view.task.acceptance_criteria
+        await _hydrated(request, session, background, task_key)
+        queue = await project_queue(state, session, project, await _running(session, project))
+        out = TaskOut.of(view).placed(next((v for v in queue if v.key.lower() == task_key.lower()), None))
     query = (
         select(Run)
         .join(Project, Project.id == Run.project_id)
-        .where(Project.name == project, Run.task_key == view.task.key)
+        .where(Project.name == project, Run.task_key == task_key)
         .order_by(Run.created_at.desc(), Run.id)
     )
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
     runs = [RunOut.model_validate(r).model_copy(update={"outputs": outputs.get(r.id, [])}) for r in found]
-    totals = await task_totals(session, project, view.task.key)
-    schedules = await project_schedules(request.app.state.temporal, session, project, view.task.key)
-    out = TaskOut.of(view).placed(placed).model_dump() | {
+    totals = await task_totals(session, project, task_key)
+    schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
+    fields = out.model_dump() | {
         "last_run": TaskRun.model_validate(found[0]) if found else None,
-        "totals": totals.get(view.task.key.lower(), TaskTotals()),
-        "schedule": schedules.get(view.task.key.lower()),
+        "totals": totals.get(task_key.lower(), TaskTotals()),
+        "schedule": schedules.get(task_key.lower()),
     }
-    needs = await task_needs(session, view.task.key, [r.id for r in found])
-    return TaskDetail(
-        **out, body=view.task.body, acceptance_criteria=view.task.acceptance_criteria, runs=runs, needs=needs
-    )
+    needs = await task_needs(session, task_key, [r.id for r in found])
+    return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs)
 
 
 @router.post("/projects/{project}/tasks/{key:path}/ready")

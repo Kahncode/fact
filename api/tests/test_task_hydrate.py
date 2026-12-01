@@ -137,3 +137,13 @@ async def test_a_task_its_running_run_holds_waits_for_the_runs_own_task_held(
     held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
     created = (await client.post("/api/v1/notifications", json=held)).json()
     assert created["task_key"] == TASK  # the run's task, stored on the notification
+
+
+async def test_hydrate_writes_the_issues_current_body(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
+    await client.post(HYDRATE)
+    github.issues[1].body = "Edited on GitHub."
+
+    await client.post(HYDRATE)
+
+    async with app.state.sessions() as session:
+        assert (await load(session))[TASK].body == "Edited on GitHub."

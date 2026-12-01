@@ -5,7 +5,7 @@ A task released from its hold as it is written resolves its `task_held` (`fact.a
 seen held, or becoming held, gets a `task_held` unless it has one or a run in progress (`fact.api.held_notifications`).
 
 An issue is a full row when it carries a `fact:*` label and its repository is a project's task repository (`project`
-given); otherwise it is kept as a minimal row while a full row references it (`compute.prune` drops it after). An
+given), its body kept as GitHub has it; otherwise it is kept as a minimal row, without a body, while a full row references it (`compute.prune` drops it after). An
 upsert from a read without relations (a REST listing) keeps the row's relations and clears `relations_synced_at` when
 the issue changed, so the relations phase reads it first. Keys are matched case-insensitively.
 """
@@ -100,6 +100,7 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, now: datetime) -
     row.node_id = issue.node_id or row.node_id
     row.title, row.state, row.close_reason = issue.title, issue.state, issue.close_reason
     row.closed_at = issue.closed_at
+    row.body = issue.body if full else None  # a minimal row keeps none
     row.labels, row.priority, row.work_type = issue.labels, priority(issue.labels), work_type(issue.labels)
     row.depends_on, row.updated_at, row.synced_at = issue.depends_on, issue.updated_at, now
     if issue.relations:

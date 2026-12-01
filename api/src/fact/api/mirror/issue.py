@@ -44,6 +44,7 @@ class Issue:
     sub_issues: list[Ref] | None = None
     blockers: list[Ref] | None = None
     relations: bool = False  # whether `parent`, `sub_issues` and `blockers` were read
+    body: str = ""  # its body, with `\n` line endings; a PR's is not read
 
     @property
     def ref(self) -> Ref:
@@ -64,7 +65,7 @@ def _key(repo: str, number: object) -> str:
 
 def from_rest(issue: dict[str, Any], repo: str) -> Issue:
     """Parse one item of `GET /repos/{repo}/issues` (relations not read)."""
-    body = str(issue.get("body") or "")
+    body = str(issue.get("body") or "").replace("\r\n", "\n")
     pr = issue.get("pull_request")
     state, reason = str(issue.get("state") or "open"), issue.get("state_reason")
     if pr is not None:
@@ -78,9 +79,10 @@ def from_rest(issue: dict[str, Any], repo: str) -> Issue:
         close_reason=reason if state == "closed" else None,
         labels=label_names(issue),
         updated_at=_time(issue.get("updated_at")),
-        depends_on=depends_on_lines(body.replace("\r\n", "\n"), repo),
+        depends_on=depends_on_lines(body, repo),
         is_pr=pr is not None,
         closed_at=_time(issue.get("closed_at")) if state == "closed" else None,
+        body=body,
     )
 
 
@@ -117,6 +119,7 @@ def from_graphql(node: dict[str, Any]) -> Issue:
     is_pr = node.get("__typename") == "PullRequest"
     labels = [str(n["name"]) for n in (node.get("labels") or {}).get("nodes") or [] if n]
     parent = node.get("parent")
+    body = str(node.get("body") or "").replace("\r\n", "\n")
     return Issue(
         key=_key(repo, node["number"]),
         repo=repo,
@@ -126,11 +129,12 @@ def from_graphql(node: dict[str, Any]) -> Issue:
         close_reason=reason,
         labels=labels,
         updated_at=_time(node.get("updatedAt")),
-        depends_on=depends_on_lines(str(node.get("body") or "").replace("\r\n", "\n"), repo),
+        depends_on=depends_on_lines(body, repo),
         is_pr=is_pr,
         closed_at=_time(node.get("closedAt")) if state == "closed" else None,
         parent=ref_from_graphql(parent) if parent else None,
         sub_issues=[] if is_pr else _refs(node.get("subIssues")),
         blockers=[] if is_pr else _refs(node.get("blockedBy")),
         relations=True,
+        body=body,
     )
