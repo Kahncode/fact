@@ -5,7 +5,8 @@ import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
 import { RunNeedsYou } from "@/components/needs-you/run-needs";
 import { ClassificationSection } from "@/components/run/classification";
-import { QueuedInstructions, RunActions } from "@/components/run/run-actions";
+import { QueuedInstructions } from "@/components/run/run-actions";
+import { useRunActions } from "@/components/run/use-run-actions";
 import { RunAgain } from "@/components/run/run-again";
 import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
@@ -25,11 +26,11 @@ import { useRemember } from "@/lib/recent";
 type Run = Schemas["RunDetail"];
 
 // The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
-// and outputs first, then the actions, the graph, the steps table and their usage, the details (in the window's right
-// margin when it has room and no step is open), and lower the folded classification. The selected step attempt is in
-// the URL (`?step=<id>`), so a link opens its panel; with a step open the page splits across the whole window
-// (`StepLayout`). Closing it (its button, Escape, or a click on its node or row again) brings the page back to its
-// usual width.
+// and outputs first, its actions at the header's right, then the graph, the steps table and their usage, the details
+// (in the window's right margin when it has room and no step is open), and lower the folded classification. The
+// selected step attempt is in the URL (`?step=<id>`), so a link opens its panel; with a step open the page splits across
+// the whole window (`StepLayout`). Closing it (its button, Escape, or a click on its node or row again) brings the page
+// back to its usual width.
 
 const FIELDS = "input, textarea, select, [contenteditable=true]";
 
@@ -101,6 +102,7 @@ function RunBody({
 }) {
   const now = useNow();
   const live = useQuery(liveStatusQuery(run.id, run.status !== "finished"));
+  const actions = useRunActions(run);
   useRemember(
     project
       ? {
@@ -133,9 +135,15 @@ function RunBody({
       className="flex flex-col gap-6 py-6 sm:py-8"
       main={
         <>
-          <RunHeader run={run} live={live.data} project={project} now={now} />
+          <RunHeader
+            run={run}
+            live={live.data}
+            project={project}
+            now={now}
+            actions={actions.buttons}
+            below={actions.panel}
+          />
           <RunNeedsYou run={run} project={project} />
-          <RunActions run={run} />
           <RunAgain run={run} project={project} />
           <QueuedInstructions instructions={live.data?.instructions ?? []} />
           <MainColumn run={run} project={project} now={now} selected={selected} onSelect={toggle} />

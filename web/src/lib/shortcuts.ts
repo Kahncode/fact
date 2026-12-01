@@ -181,9 +181,8 @@ export type GoKey = "h" | "t" | "r" | "n" | "s";
 
 /**
  * Where `g <key>` goes: `g h` is always Home (`/`, your inbox across projects); the others go to the project's page
- * inside a project, and outside one to the page across projects (there are no tasks across projects, so `g t` lists the
- * projects; there are no Insights nor Settings across projects, so `g n` and `g s` are a project's only and lead Home
- * outside one).
+ * inside a project; outside one there are no tasks nor runs across projects, so `g t` and `g r` list the projects, and
+ * no Insights nor Settings, so `g n` and `g s` lead Home.
  */
 export function goTarget(key: GoKey, project: string | undefined) {
   if (key === "h") return { to: "/" } as const;
@@ -196,7 +195,7 @@ export function goTarget(key: GoKey, project: string | undefined) {
     } as const;
     return { to: tabs[key], params: { project } };
   }
-  const pages = { t: "/projects", r: "/runs", n: "/", s: "/" } as const;
+  const pages = { t: "/projects", r: "/projects", n: "/", s: "/" } as const;
   return { to: pages[key] };
 }
 

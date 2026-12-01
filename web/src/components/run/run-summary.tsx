@@ -1,6 +1,7 @@
 import { createContext, use, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { formatDuration } from "@/lib/format";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -10,7 +11,7 @@ type Run = Schemas["RunDetail"];
 
 // The run's details (its header shows its outcome, duration, cost and outputs; its usage table its tokens): who
 // started it and how, the workflow and its build, when, its machine time and human wait, and its id. Harness and model
-// are per step. In the page's flow, under its main column, as a grid; `beside`, from 1860 px (room for them right of
+// are per step; under its id, the link to its workflow in Temporal. In the page's flow, under its main column, as a grid; `beside`, from 1860 px (room for them right of
 // the 1280 px page, which keeps its width), in the window's right margin as a sidebar like the task page's: sections
 // separated by thin rules. The run page passes `beside` only while no step is open, as the step's panel takes that room.
 
@@ -34,12 +35,26 @@ function Item({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function RunId({ id }: { id: string }) {
+/** The run's id, to copy, over the link to its workflow in Temporal. */
+function RunId({ id, temporalUrl }: { id: string; temporalUrl: string | null | undefined }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <code className="text-xs">{id}</code>
-      <CopyButton text={id} label="Copy run id" className="p-0.5" />
-    </span>
+    <>
+      <span className="inline-flex items-center gap-1">
+        <code className="text-xs">{id}</code>
+        <CopyButton text={id} label="Copy run id" className="p-0.5" />
+      </span>
+      {temporalUrl && (
+        <a
+          href={temporalUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-sage-ink hover:underline"
+        >
+          Open in Temporal
+          <Icon name="external" className="size-3" />
+        </a>
+      )}
+    </>
   );
 }
 
@@ -83,7 +98,7 @@ export function RunSummary({ run, beside = false }: { run: Run; beside?: boolean
           </span>
         </Item>
         <Item term="Run id">
-          <RunId id={run.id} />
+          <RunId id={run.id} temporalUrl={run.temporal_url} />
         </Item>
       </dl>
     </Beside>

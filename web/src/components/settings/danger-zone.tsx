@@ -16,7 +16,10 @@ import { formatCost } from "@/lib/insights";
 const FACTORY_PROJECT = "factory";
 
 const DANGER_OUTLINE =
-  "border-status-failed/60 text-status-failed hover:bg-status-failed hover:text-white";
+  "w-full shrink-0 border-status-failed/60 text-status-failed hover:bg-status-failed hover:text-white sm:w-44";
+
+/** A row: its words take the room left, its button keeps its place at the right (under them on a phone). */
+const ROW = "flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4";
 
 function usePause(project: string) {
   const client = useQueryClient();
@@ -40,8 +43,8 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
   const paused = project.paused;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+      <div className={ROW}>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-medium">
             {paused ? "This project is paused" : "Pause this project"}
           </span>
@@ -250,8 +253,8 @@ function DeleteRow({
       aria-labelledby={id}
       className="flex flex-col gap-2 border-t border-status-failed/30 pt-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+      <div className={ROW}>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span id={id} className="font-medium">
             Delete this project
           </span>

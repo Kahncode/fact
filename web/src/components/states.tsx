@@ -1,8 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { HandEmptyTray } from "@/components/hand-drawn";
 import { Icon } from "@/components/icons";
+import { Sketch, type SketchName } from "@/components/sketches";
 import { Button } from "@/components/ui/button";
 
 // One loading, empty and error pattern for every page (docs/spec/11-ui-and-notifications.md, Shared patterns).
@@ -15,13 +15,44 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+/** Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty and what to do about it. */
+export function Empty({
+  title,
+  sketch,
+  children,
+}: {
+  title: string;
+  sketch: SketchName;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <HandEmptyTray />
+      <Sketch name={sketch} />
       <p className="font-heading text-lg">{title}</p>
       {children && <div className="max-w-prose text-muted-foreground">{children}</div>}
     </div>
+  );
+}
+
+/** A list that filters emptied: one quiet line, never a sketch, and a way back to the whole list when there is one. */
+export function NoMatch({ title, onClear }: { title: string; onClear?: (() => void) | undefined }) {
+  return (
+    <p
+      role="status"
+      className="flex flex-wrap items-center gap-2 py-6 text-sm text-muted-foreground"
+    >
+      <Icon name="search" className="size-4" />
+      {title}
+      {onClear && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="font-medium text-sage-ink underline-offset-2 hover:underline"
+        >
+          Clear filters
+        </button>
+      )}
+    </p>
   );
 }
 

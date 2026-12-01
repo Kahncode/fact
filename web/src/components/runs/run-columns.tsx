@@ -13,14 +13,12 @@ type Run = Schemas["RunRow"];
 // own link, its PRs theirs.
 
 export interface RunColumnsOptions {
-  /** The run's project by its id: its link targets, and (across projects) the line under the task. */
-  projectOf: (run: Run) => string | undefined;
-  /** Show the project under the task: the runs across projects. */
-  across: boolean;
+  /** The project the runs are of: their link targets. */
+  project: string;
   now: Date;
 }
 
-export function runColumns({ projectOf, across, now }: RunColumnsOptions): Column<Run>[] {
+export function runColumns({ project, now }: RunColumnsOptions): Column<Run>[] {
   return [
     {
       id: "status",
@@ -28,7 +26,7 @@ export function runColumns({ projectOf, across, now }: RunColumnsOptions): Colum
       cell: (run) => (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <RunDot run={run} />
-          <RunLink run={run} project={projectOf(run)} />
+          <RunLink run={run} project={project} />
         </span>
       ),
       sort: (run) => `${run.status}:${stageOrOutcome(run)}`,
@@ -38,9 +36,8 @@ export function runColumns({ projectOf, across, now }: RunColumnsOptions): Colum
       header: "Task",
       cell: (run) => (
         <div className="flex max-w-80 min-w-0 flex-col">
-          <TaskLink project={projectOf(run)} taskKey={run.task_key} url={run.task_url} />
+          <TaskLink project={project} taskKey={run.task_key} url={run.task_url} />
           {run.task_title && <p className="truncate">{run.task_title}</p>}
-          {across && <p className="text-xs text-muted-foreground">{projectOf(run)}</p>}
         </div>
       ),
       sort: (run) => run.task_key,

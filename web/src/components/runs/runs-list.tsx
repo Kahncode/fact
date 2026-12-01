@@ -1,20 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-
-import { projectsQuery } from "@/api/queries";
 import { DataTable } from "@/components/data-table";
 import { runColumns } from "@/components/runs/run-columns";
 import { RunsFilters } from "@/components/runs/runs-filters";
 import { useRuns, useWorkflowNames } from "@/components/runs/use-runs";
-import { Empty, ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import type { RunsSearch } from "@/lib/runs-search";
 import { useNow } from "@/lib/use-now";
-
-/** Project names by id, for the runs across projects. */
-function useProjectNames(enabled: boolean) {
-  const projects = useQuery({ ...projectsQuery, enabled });
-  return new Map(projects.data?.map((known) => [known.id, known.name]));
-}
 
 function Pager({
   page,
@@ -55,7 +46,7 @@ function Pager({
 
 /**
  * The Runs page's body (docs/spec/11-ui-and-notifications.md, Pages, refined: Runs): filters, one row per run and
- * paging, for one project or, without `project`, across projects; a column's header sorts the page shown. The caller
+ * paging, for one project; a column's header sorts the page shown. The caller
  * keeps `search` (the URL).
  */
 export function RunsList({
@@ -63,12 +54,11 @@ export function RunsList({
   search,
   onSearchChange,
 }: {
-  project?: string | undefined;
+  project: string;
   search: RunsSearch;
   onSearchChange: (search: RunsSearch) => void;
 }) {
   const runs = useRuns(search, project);
-  const names = useProjectNames(!project);
   const workflows = useWorkflowNames(project);
   const now = useNow();
   const { page = 1, ...filters } = search;
@@ -79,15 +69,23 @@ export function RunsList({
       {runs.isError && (
         <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
       )}
-      {runs.data?.rows.length === 0 && <Empty title="No runs match" />}
+      {runs.data?.rows.length === 0 &&
+        (Object.keys(filters).length > 0 ? (
+          <NoMatch
+            title="No runs match these filters."
+            onClear={() => {
+              onSearchChange({});
+            }}
+          />
+        ) : (
+          <Empty title="No runs yet" sketch="boat">
+            A run starts when you press Run now on a task, or when the scheduler takes a ready one.
+          </Empty>
+        ))}
       {runs.data && runs.data.rows.length > 0 && (
         <DataTable
           label="Runs"
-          columns={runColumns({
-            projectOf: (run) => project ?? names.get(run.project_id),
-            across: !project,
-            now,
-          })}
+          columns={runColumns({ project, now })}
           rows={runs.data.rows}
           rowKey={(run) => run.id}
           rowProps={(run) => ({ "data-run": run.id })}
