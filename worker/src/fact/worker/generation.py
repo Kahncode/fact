@@ -7,8 +7,8 @@ The registered projects come from the project registry (`fact.worker.registry`, 
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
 by the newest generation; an older one skips it, since it never had it. Only the newest generation makes its versions
 current, so an older one started again (after a reboot, say) serves its pinned runs and takes no new ones.
-A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, or its
-sandbox images) is refused: logged, skipped and, once the worker reaches the API, reported in an `error`
+A project version that fails to load (its workflows, its config, a `fact` range that excludes this fact version, or, on
+a runner, its sandbox images) is refused: logged, skipped and, once the worker reaches the API, reported in an `error`
 notification; every other project keeps running. The newest generation records the projects it refused as
 incompatible (a version that fails `fact.sdk.check`, its range included: `IncompatibleProjectError`), and the API holds their tasks (`fact.core.generations.refused_incompatible`), as it does those whose
 `.fact/project.yaml` in its own checkout excludes this fact version (`fact.core.project_config.incompatible`).
@@ -71,13 +71,11 @@ def _check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows)
 
 
 async def _load(
-    settings: Settings, runner: LocalRunner, factory: str, what: tuple[str, str, str | None]
+    settings: Settings, runner: LocalRunner, factory: str, what: tuple[str, str, str | None], *, build: bool
 ) -> ProjectWorkflows:
-    """Load (project, home, SHA or None for its head), its sandbox images built."""
-    project, home, sha = what
-    return await load_project(
-        project, home, runner.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
-    )
+    """Load (project, home, SHA or None for its head), its sandbox images built when `build` (a runner)."""
+    (project, home, sha), url, pinned = what, runner.remote_url, settings.pinned_dir
+    return await load_project(project, home, url, pinned, factory, sha=sha, settings=settings, build_sandboxes=build)
 
 
 async def load_projects(  # noqa: PLR0913 - options are keyword-only
@@ -89,6 +87,7 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     *,
     only_pinned: bool = False,
     refused: list[Refused] | None = None,
+    build_sandboxes: bool = True,
 ) -> list[ProjectWorkflows]:
     """
     Load every registered project (`refs`), at `pins[name]` when given, else at its head; a failing one is skipped.
@@ -102,7 +101,7 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     for ref in (r for r in refs if not only_pinned or r.name in pins):
         sha = pins.get(ref.name)
         try:
-            project = await _load(settings, runner, factory, (ref.name, ref.home, sha))
+            project = await _load(settings, runner, factory, (ref.name, ref.home, sha), build=build_sandboxes)
         except (WorkflowLoadError, RunnerError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
             if refused is not None:
@@ -118,26 +117,26 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     return loaded
 
 
-async def serve(
+async def serve(  # noqa: PLR0913 - options are keyword-only
     settings: Settings,
     runner: LocalRunner,
     generation_id: str | None,
     refs: list[ProjectRef],
     *,
     records: bool = True,
+    build_sandboxes: bool = True,
 ) -> Served:
     """
     Load the registered projects to serve: at their heads without a generation, else at its home SHAs.
 
-    Both roles build (or find) the sandbox images of a `docker` version, so the control worker refuses one whose
-    images do not build, or a host without Docker, before it makes anything current. The control worker (`records`)
-    records the home SHAs a generation's first start loads; a runner records nothing: it starts once the control
-    worker is through its start (`wait_started`), so both load the same SHAs and the runner finds the images built.
+    Only a runner (`build_sandboxes`) builds a `docker` version's sandbox images (`loader.load_project`). The control
+    worker (`records`) records the home SHAs a generation's first start loads; a runner records nothing: it starts
+    once the control worker is through its start (`wait_started`), so both load the same SHAs.
     """
     factory = await factory_sha()
     refused: list[Refused] = []
     if generation_id is None:
-        loaded = await load_projects(settings, runner, factory, refs, refused=refused)
+        loaded = await load_projects(settings, runner, factory, refs, refused=refused, build_sandboxes=build_sandboxes)
         return Served(loaded, current=True, refused=refused)
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.read(directory, generation_id)
@@ -151,11 +150,15 @@ async def serve(
             if ref.name not in generation.projects:
                 log.info("project_not_in_generation", project=ref.name, generation=generation.id)
     pins = generation.projects
-    projects = await load_projects(settings, runner, factory, refs, pins, only_pinned=not current, refused=refused)
+    projects = await load_projects(
+        settings, runner, factory, refs, pins, only_pinned=not current, refused=refused, build_sandboxes=build_sandboxes
+    )
     if records:
         _record(directory, generation, projects, refused if current else None)
     homes = {ref.name: ref.home for ref in refs}
-    draining = await _load_draining(settings, runner, factory, generation, projects, homes=homes)
+    draining = await _load_draining(
+        settings, runner, factory, generation, projects, homes=homes, build_sandboxes=build_sandboxes
+    )
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
     return Served(projects, current=current, refused=refused, draining=draining, generation=generation.id)
 
@@ -168,6 +171,7 @@ async def _load_draining(  # noqa: PLR0913
     loaded: list[ProjectWorkflows],
     *,
     homes: dict[str, str],
+    build_sandboxes: bool,
 ) -> list[ProjectWorkflows]:
     """Load each version the generation recorded as draining; one that fails or is served already is skipped."""
     found: list[ProjectWorkflows] = []
@@ -176,7 +180,7 @@ async def _load_draining(  # noqa: PLR0913
             if project not in homes:
                 continue
             try:
-                version = await _load(settings, runner, factory, (project, homes[project], sha))
+                version = await _load(settings, runner, factory, (project, homes[project], sha), build=build_sandboxes)
             except (WorkflowLoadError, RunnerError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
                 continue
