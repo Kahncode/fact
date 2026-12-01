@@ -185,6 +185,10 @@ Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, H
 - An organization's pools, harness accounts and defaults as files in its config repository (the project's home when there is one project in one repository), loaded and versioned like `.fact/`; pools leave the factory settings.
 - The harness account store: credentials encrypted in the factory database, set on the organization's Settings page, handed to a runner only for its own active runs; usage windows and budgets per account; a step names an account or takes the default.
 
+## Cloud deploy
+
+- The hosted control worker stays on the previous factory version after a deploy (seen on the first deploy, #234, 1 Dec 2026): its log shows the supervisor (`fact control`) starting the old factory SHA, which `GET /api/v1/version` no longer names as current, and never the new one, until the service is restarted by hand (`docs/deploy.md`, step 11). Find why the supervisor misses the version change (it should follow the API's current version, as `fact runner` does) and fix it, so a deploy needs no restart.
+
 ## `fact runner` as an OS service
 
 `fact runner` runs in the foreground (M5). Later, for machines you enroll: install it as a Windows service, launchd agent or systemd unit that starts at login and restarts on a crash. Only useful on personal machines; cloud pools spawn their own runners.
