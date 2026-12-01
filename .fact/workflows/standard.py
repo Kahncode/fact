@@ -7,7 +7,7 @@ Implement (the workspace is prepared and set up for it); loop lint and test with
 GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set (by `ship`'s `classify`
 rules): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
 the run ends `merged` with no notification.
-Otherwise the PRs are labelled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
+Otherwise the PRs are labeled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
 approval on its head merges it once CI is green there, whatever `auto_merge` says (a push on the way needs a new
 approval); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
 runs `rework`, the chain again from implement on the same PR (never classified again), while `reply` changes nothing;

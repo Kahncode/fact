@@ -179,7 +179,7 @@ type View = "step" | "route";
 
 const VIEWS = [
   { id: "step", label: "Per step" },
-  { id: "route", label: "Per harness / model" },
+  { id: "route", label: "Per harness and model" },
 ] as const;
 
 /** The run's Usage section: its heading, then the table per step, or per harness and model when chosen. */

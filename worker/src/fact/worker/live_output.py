@@ -52,7 +52,7 @@ class LiveOutput:
         self._urls: dict[str, tuple[str, float]] = {}  # key -> (presigned PUT, when it was issued)
 
     async def run(self) -> None:
-        """Send until cancelled; the first send goes at once."""
+        """Send until canceled; the first send goes at once."""
         while True:
             await self.flush()
             await asyncio.sleep(self._interval)

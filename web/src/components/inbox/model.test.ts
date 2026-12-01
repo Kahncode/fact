@@ -44,9 +44,7 @@ test("a row says what its item needs", () => {
   expect(
     askOf(notification({ body: "Is the plan right?\n\nApprove or reject it in the inbox." })),
   ).toBe("Is the plan right?");
-  expect(askOf(notification({ body: "Approve or reject it in the inbox." }))).toBe(
-    "waits for a human",
-  );
+  expect(askOf(notification({ body: "Approve or reject it in the inbox." }))).toBe("waits for you");
   expect(
     askOf(notification({ kind: "prs_ready", link: "https://github.com/o/r/pull/230", body: "" })),
   ).toBe("PR #230 waits for your review");

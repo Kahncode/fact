@@ -68,7 +68,7 @@ test("a project refusal leads to its file at its line at the refused SHA, at the
     name: /Open \.fact\/workflows\/standard\.py/,
   });
   expect(card).toHaveTextContent(
-    "Needs you: fix `.fact/` in example/acme; this ends once a fixed version loads.",
+    "Needs you. Fix `.fact/` in example/acme. This ends once a fixed version loads.",
   );
   expect(open).toHaveAttribute(
     "href",
@@ -105,7 +105,7 @@ test("a missing pool is the factory's: no project fixes it, both fixes, and the 
   );
   const card = await show(item);
   expect(card).toHaveTextContent(
-    "runner pool `gpu` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
+    "Runner pool `gpu` is not in the factory's settings. It is in the factory: no change in a project fixes it.",
   );
   expect(card).toHaveTextContent(
     "Whoever runs the factory fixes it: provide runner pool `gpu` in the factory's settings, or name one the factory has in the project's `.fact/project.yaml`.",
@@ -122,7 +122,7 @@ test("a machine refusal names the runner and its pool, gives the fix on it, and 
   );
   const card = await show(item);
   expect(card).toHaveTextContent(
-    "runner `kryopc` of pool `docker`: Docker is not available. It is in the factory: no change in a project fixes it.",
+    "Runner `kryopc` of pool `docker`: Docker is not available. It is in the factory: no change in a project fixes it.",
   );
   expect(card).toHaveTextContent("on that machine: start Docker Desktop on `kryopc`.");
   expect(within(card).queryByRole("link")).toBeNull();

@@ -156,7 +156,7 @@ export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"
           GitHub at the top of the page.
         </p>
       )}
-      {workflows.isPending && <Loading label="Loading workflows…" />}
+      {workflows.isPending && <Loading label="Loading the workflows…" />}
       {workflows.isError && (
         <ErrorState
           message="Could not load the workflows."

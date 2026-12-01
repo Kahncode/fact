@@ -37,7 +37,7 @@ class TaskStatusSteps(Component):
         try:
             await self.run.activity(REPORT_STATUS, spec, type(None))
         except ActivityError as exc:
-            self.run.raise_if_stopped()  # a stop that cancelled the report must still stop the run
+            self.run.raise_if_stopped()  # a stop that canceled the report must still stop the run
             workflow.logger.warning("report_status %s failed for run %s: %s", event, run.run_id, exc.cause or exc)
 
     async def report_end(self, event: TaskEvent, detail: str) -> None:

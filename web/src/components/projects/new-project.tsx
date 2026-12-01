@@ -62,9 +62,11 @@ function Create({
         pending={create.isPending}
       >
         <Icon name="add" />
-        Create project
+        Create and onboard
       </Button>
-      {create.isError && <ErrorState message={`Could not create it: ${create.error.message}`} />}
+      {create.isError && (
+        <ErrorState message={`Could not create the project: ${create.error.message}`} />
+      )}
     </form>
   );
 }
@@ -84,7 +86,7 @@ export function NewProject({
         <RepositoryPicker selected={home} onSelect={setHome} />
       </Section>
       {home && (
-        <Section title="Create and onboard">
+        <Section title="Name the project">
           <Create key={home} home={home} onRegistered={onRegistered} />
         </Section>
       )}

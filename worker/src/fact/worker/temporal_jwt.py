@@ -55,7 +55,7 @@ async def keep_fresh(
     current: IssuedJwt,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> None:
-    """Replace the client's JWT before each one expires, until cancelled."""
+    """Replace the client's JWT before each one expires, until canceled."""
     wait = refresh_delay(current, clock())
     while True:
         await asyncio.sleep(wait)

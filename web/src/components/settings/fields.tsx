@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 
-// Read-only settings as label and value rows; each value is labelled by its term, so it can be found by it.
+// Read-only settings as label and value rows; each value is labeled by its term, so it can be found by it.
 
 export function Fields({ children }: { children: ReactNode }) {
   return (

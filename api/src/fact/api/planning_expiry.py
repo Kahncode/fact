@@ -3,7 +3,7 @@ The task sync's expiry of planning runs (`08-planning.md`, The planner): one no 
 
 A planning run (trigger `plan`: New task, Plan, Continue) still open with no message from a person for
 `interactive.expire_after` (14 days), counted from its last one in the task's conversation (`task_messages`) or, with
-none, from its creation, is stopped: its workflow is cancelled, as Stop does, and its end (outcome `stopped`, through
+none, from its creation, is stopped: its workflow is canceled, as Stop does, and its end (outcome `stopped`, through
 `PATCH /runs/{id}`) drops its draft (`fact.api.drafts`). A workflow Temporal no longer has is left to the sync's record
 of closed runs (`fact.api.sync.closed_runs`).
 """

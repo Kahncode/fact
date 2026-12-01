@@ -65,7 +65,7 @@ export function RunsList({
   return (
     <div className="flex flex-col gap-4">
       <RunsFilters filters={filters} workflows={workflows} onChange={onSearchChange} />
-      {runs.isPending && <Loading label="Loading runs…" />}
+      {runs.isPending && <Loading label="Loading the runs…" />}
       {runs.isError && (
         <ErrorState message="Could not load the runs." onRetry={() => void runs.refetch()} />
       )}

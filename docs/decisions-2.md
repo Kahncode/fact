@@ -32,7 +32,7 @@ Continuation of `docs/decisions.md`, which reached the 300-line limit; earlier e
 ### [2026-11-26 23:59] `report_status` maps events now; workflows start sending them in M2-11
 
 **What:** The `report_status` control activity (`@worker/src/fact/worker/activities/task_status.py`, input `ReportStatusInput`) resolves the project's source and applies a `TaskEvent` via `fact.core.tasks.events.report`, with the label and comment mapping M2-11 lists. No workflow calls it yet.
-**Why:** M2-08 must not change behaviour, and new activity calls in `FactWorkflow.execute` would change every workflow test's expected activity sequence; M2-11 owns sending the events (its task says so). Defining the mapping here lets M2-11 only implement the GitHub methods and add the calls.
+**Why:** M2-08 must not change behavior, and new activity calls in `FactWorkflow.execute` would change every workflow test's expected activity sequence; M2-11 owns sending the events (its task says so). Defining the mapping here lets M2-11 only implement the GitHub methods and add the calls.
 
 ### [2026-11-26 23:59] An issue dependency is done when closed as completed, closed without a reason, or a merged PR
 
@@ -102,7 +102,7 @@ Continuation of `docs/decisions.md`, which reached the 300-line limit; earlier e
 ### [2026-11-26 23:59] Dependency-blocked ready tasks are listed through `list_ready(include_waiting=True)`
 
 **What:** M2-14. `TaskSource.list_ready` (`@core/src/fact/core/tasks/base.py`) takes `include_waiting` (default false); with it, `FileTaskSource` and `GitHubIssuesSource` also return ready tasks whose dependencies are not done, with `ReadyItem.waiting_on` listing them. The API's `find_ready` always asks for them and marks them `Hold.DEPENDENCY`, so the preview shows the dependency reason and `plan_starts` skips them.
-**Why:** The preview must say why each ready task waits, and dependency is the most common reason; without these tasks it would silently omit them. A flag on the existing method keeps one read per source per tick, and both sources already compute the missing dependencies to filter on, so no second request or method is needed. The default keeps other callers' behaviour unchanged.
+**Why:** The preview must say why each ready task waits, and dependency is the most common reason; without these tasks it would silently omit them. A flag on the existing method keeps one read per source per tick, and both sources already compute the missing dependencies to filter on, so no second request or method is needed. The default keeps other callers' behavior unchanged.
 
 ### [2026-11-26 23:59] Runs are stopped, not dropped: renamed throughout, stored outcomes migrated
 

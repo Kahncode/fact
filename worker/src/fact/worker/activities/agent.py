@@ -211,13 +211,13 @@ class AgentActivities:
             step.log(f"resuming session {spec.resume_session_id} {why}")
         try:
             result = await harness.run(request, transcript, progress.on_message)
-            step.reported_usage = result.usage  # kept if the step is cancelled before `_finish`
+            step.reported_usage = result.usage  # kept if the step is canceled before `_finish`
         except HarnessError as exc:
             step.log(f"harness error: {exc}")
             step.finish(StepOutcome.FAILED_ERROR, str(exc), usage=progress.stream.usage())
             return
         except BaseException:
-            step.reported_usage = progress.stream.usage()  # cancelled or crashed: keep what the messages reported
+            step.reported_usage = progress.stream.usage()  # canceled or crashed: keep what the messages reported
             raise
         finally:
             if transcript.exists():

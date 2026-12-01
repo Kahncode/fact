@@ -1,10 +1,10 @@
 """
 `fact cleanup` and `fact reset` in Docker: the sandbox images, run containers and volumes fact made, and nothing else.
 
-What is fact's goes by its names and labels (`fact.core.sandboxes`): an image labelled `fact.sandbox=true` and tagged
+What is fact's goes by its names and labels (`fact.core.sandboxes`): an image labeled `fact.sandbox=true` and tagged
 `fact-sandbox/...` (another name for the same image is someone's and stays; an untagged one may be an image someone
-built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labelled
-`fact.run`, a volume `fact-ws-<run_id>` or labelled `fact.run`. Anything else in Docker is never touched.
+built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labeled
+`fact.run`, a volume `fact-ws-<run_id>` or labeled `fact.run`. Anything else in Docker is never touched.
 
 - `fact cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
   that ended before `--older-than`'s cutoff); a run that is open, or that the database does not know, keeps its
@@ -51,7 +51,7 @@ class Image:
     repository: str
     tag: str
     id: str
-    labelled: bool  # carries `fact.sandbox=true`
+    labeled: bool  # carries `fact.sandbox=true`
 
     @property
     def ref(self) -> str:
@@ -60,8 +60,8 @@ class Image:
 
     @property
     def is_facts(self) -> bool:
-        """Labelled as fact's and named `fact-sandbox/...`: a label alone also follows a re-tag or a `FROM`."""
-        return self.labelled and self.repository.startswith(IMAGE_PREFIX)
+        """Labeled as fact's and named `fact-sandbox/...`: a label alone also follows a re-tag or a `FROM`."""
+        return self.labeled and self.repository.startswith(IMAGE_PREFIX)
 
 
 def _run_id(name: str, label: str, prefix: str) -> str | None:
@@ -124,14 +124,14 @@ class DockerCli:
 
     def images(self) -> list[Image]:
         fmt = "{{.Repository}}\t{{.Tag}}\t{{.ID}}"
-        labelled = {
+        labeled = {
             tuple(_fields(line, 3))
             for line in self._docker("image", "ls", "--filter", f"label={LABEL_SANDBOX}=true", "--format", fmt)
         }
         found = []
         for line in self._docker("image", "ls", "--format", fmt):
             repository, tag, image_id = _fields(line, 3)
-            found.append(Image(repository, tag, image_id, (repository, tag, image_id) in labelled))
+            found.append(Image(repository, tag, image_id, (repository, tag, image_id) in labeled))
         return found
 
     def containers(self) -> list[Container]:

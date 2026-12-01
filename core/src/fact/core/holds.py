@@ -17,7 +17,7 @@ RELEASE_HINT = "Reschedule it from its Needs you card in fact (your inbox, or th
 # why each run end the scheduler does not retry holds its task
 HELD_ENDS: dict[str, str] = {
     "stopped": "its run was stopped",
-    "needs_human": "its run needs a human",
+    "needs_human": "its run needs you",
     "pr_opened": "its run ended with a PR open for review",
     "closed": "its PR was closed without merging",
     "nothing_to_do": "its run found nothing to do",
@@ -31,7 +31,7 @@ def failure_cap_reason(failed: int) -> str:
 def held_text(task_key: str, reason: str) -> str:
     """Say why the task is held and what a person does about it: the comment and the notification body."""
     text = (
-        f"**Needs you:** {reason}. fact will not start this task again until you act: open its last run, then choose"
+        f"**Needs you.** {reason[:1].upper()}{reason[1:]}. fact will not start this task again until you act: open its last run, then choose"
         f" **Reschedule** on its Needs you card in fact (your inbox, or the task's page)."
     )
     if task_key.startswith("fact:"):  # an internal task's label is on its row, which no person edits

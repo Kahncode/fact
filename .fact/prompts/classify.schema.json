@@ -5,13 +5,13 @@
       "enum": ["high", "low"],
       "description": "high: a mistake would be costly or hard to notice; low: contained, tested, easy to verify."
     },
-    "risk_reason": { "type": "string", "description": "Why, in one or two sentences, naming files or behaviour." },
+    "risk_reason": { "type": "string", "description": "Why, in one or two sentences, naming files or behavior." },
     "door": {
       "type": "string",
       "enum": ["one_way", "two_way"],
       "description": "one_way: hard to undo once merged and released; two_way: reverting the commit undoes it."
     },
-    "door_reason": { "type": "string", "description": "Why, in one or two sentences, naming files or behaviour." },
+    "door_reason": { "type": "string", "description": "Why, in one or two sentences, naming files or behavior." },
     "security_findings": {
       "type": "array",
       "description": "Security problems the change introduces or exposes; empty when there are none.",

@@ -5,8 +5,8 @@ import type { Schemas } from "@/api/client";
 
 export const HOLD_LABELS: Record<Schemas["Hold"], string> = {
   paused: "Project paused",
-  needs_human: "Needs Human",
-  dependency: "Waits on a dependency",
+  needs_human: "Needs you",
+  dependency: "Waiting on other tasks",
   parent: "Parent not ready",
   failure_cap: "Failed too often",
   cap: "Runner pool full",

@@ -51,7 +51,7 @@ export interface Columns {
   right: number; // where the plot ends
   slot: number;
   x: (index: number) => number; // a column's left edge
-  cx: (index: number) => number; // its centre
+  cx: (index: number) => number; // its center
 }
 
 export function columns(

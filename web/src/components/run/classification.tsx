@@ -4,7 +4,7 @@ import { LinkifiedText } from "@/components/linkified-text";
 type Run = Schemas["RunDetail"];
 
 // How classify routed the run's change set (`fact.core.classification.Classification`, in the outputs of the step
-// that labelled the PRs) and the assumptions its agent steps wrote; shown only when there is something, folded.
+// that labeled the PRs) and the assumptions its agent steps wrote; shown only when there is something, folded.
 
 interface Classification {
   route: string;

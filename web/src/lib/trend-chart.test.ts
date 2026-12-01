@@ -13,7 +13,7 @@ test("the 7-day average covers the days there are at the start of the range", ()
   expect(rollingAverage([2, 4, 6, 8, 10, 12, 14, 16])).toEqual([2, 3, 4, 5, 6, 7, 8, 10]);
 });
 
-test("dates are labelled weekly and on the last day, never crowding it", () => {
+test("dates are labeled weekly and on the last day, never crowding it", () => {
   expect(weekTicks(30)).toEqual([0, 7, 14, 21, 29]);
   expect(weekTicks(16)).toEqual([0, 7, 15]); // day 14 is too close to the last
   expect(weekTicks(7)).toEqual([0, 6]);

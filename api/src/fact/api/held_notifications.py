@@ -50,7 +50,7 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime) -
     """Add the run-less `task_held` of a held full row that has none; return whether one was added."""
     if row.minimal or row.project is None or not is_held(row) or await _covered(session, row.key):
         return False
-    title = f"{row.title or row.key} waits for a human"
+    title = f"{row.title or row.key} waits for you"
     session.add(
         Notification(
             run_id=None,

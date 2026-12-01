@@ -25,7 +25,7 @@ const NO_ACCOUNT = new Set(["user_not_found", "otp_disabled", "signup_disabled"]
 function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
   const [status, setStatus] = useState<Status>({ kind: "working" });
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     async function arrive(): Promise<Status> {
       if (await signedIn()) {
         onSignedIn(target);
@@ -44,12 +44,12 @@ function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
       return { kind: "error", message: REFUSED };
     }
     void arrive().then((next) => {
-      if (!cancelled) {
+      if (!canceled) {
         setStatus(next);
       }
     });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [target, onSignedIn]);
   return [status, setStatus] as const;
@@ -155,7 +155,7 @@ function SupabaseSignIn({
         />
         <Button type="submit" variant="outline" disabled={working}>
           <Icon name="mail" />
-          Email me a sign-in link
+          Email a sign-in link
         </Button>
       </form>
     </div>

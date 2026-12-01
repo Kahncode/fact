@@ -18,7 +18,7 @@ export interface Figure {
 export interface LegendEntry {
   label: string;
   mark: "bar" | "area" | "line" | "ring";
-  colour: string; // a `bg-*` class for bar and area, `border-*` for line and ring
+  color: string; // a `bg-*` class for bar and area, `border-*` for line and ring
 }
 
 export interface PlotProps<T extends { day: string }> {
@@ -78,7 +78,7 @@ function Legend({ title, entries }: { title: string; entries: readonly LegendEnt
     <ul aria-label={`${title} legend`} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {entries.map((entry) => (
         <li key={entry.label} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn(MARKS[entry.mark], entry.colour)} />
+          <span aria-hidden="true" className={cn(MARKS[entry.mark], entry.color)} />
           {entry.label}
         </li>
       ))}
@@ -97,7 +97,7 @@ export function TipRow({ swatch, label, value }: { swatch: string; label: string
   );
 }
 
-/** Horizontal gridlines at `ticks`, each labelled in the left gutter; the baseline solid, the others dotted. */
+/** Horizontal gridlines at `ticks`, each labeled in the left gutter; the baseline solid, the others dotted. */
 export function YGrid({
   at,
   ticks,

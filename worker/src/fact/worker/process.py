@@ -2,7 +2,7 @@
 What both worker roles (`control_role.py`, `runner_role.py`) share as a process: stopping, the GitHub App, versions.
 
 Started by `fact dev`, a worker stops once its stop file appears (`fact.core.stop_file`), or on Windows on Ctrl-Break:
-like Ctrl-C, the main task is cancelled and the workers shut down gracefully, so a running agent step ends
+like Ctrl-C, the main task is canceled and the workers shut down gracefully, so a running agent step ends
 `AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
 roles load the new version and run its workers, and only a runner builds its sandbox images (the control worker needs
 no Docker); only the control worker makes it current, records the swap in its generation and notifies a refusal; a

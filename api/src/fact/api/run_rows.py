@@ -114,7 +114,7 @@ async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[st
 
 
 async def classification_labels(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, str]:
-    """Return the label classify last put on each run's PRs, from the latest labelling step's `classification`."""
+    """Return the label classify last put on each run's PRs, from the latest labeling step's `classification`."""
     if not run_ids:
         return {}
     query = (

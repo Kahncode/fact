@@ -54,7 +54,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
     </form>
   );
   return (
-    <NeedsYouCard reason="the agent asks a question." body={body} error={error}>
+    <NeedsYouCard reason="The agent has a question." body={body} error={error}>
       <Button
         type="submit"
         form={form}

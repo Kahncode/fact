@@ -82,7 +82,7 @@ Each task's `body` has these sections, in this order (or the project's own task 
 - `## Do`: the change, concrete enough that a run makes no design decision of its own;
 - `## Out of scope`: what a run might be tempted to do but must leave, naming the task that does it.
 
-The acceptance criteria are not in the body: they go in the task's `acceptance_criteria`, one checkable item each (a test to add or pass, a command and its expected result, or a behaviour a reviewer can confirm), which fact writes as the body's `## Acceptance criteria` checklist. The criteria are the contract: the implementing agent works to them and the review checks each one.
+The acceptance criteria are not in the body: they go in the task's `acceptance_criteria`, one checkable item each (a test to add or pass, a command and its expected result, or a behavior a reviewer can confirm), which fact writes as the body's `## Acceptance criteria` checklist. The criteria are the contract: the implementing agent works to them and the review checks each one.
 
 Labels: one work type (`type:feature`, `type:bug`, `type:chore` or `type:incident`) and one `complexity:*` (`trivial`, `standard`, `complex`) on each task that runs; `type:epic` on parents. Never set `fact:*` labels or `priority:*` yourself: `ready` and `priority` decide them.
 

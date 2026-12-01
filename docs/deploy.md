@@ -182,7 +182,7 @@ the API runs it. A push that keeps the version (a spec push from planning, say) 
 CI: once the red job is fixed, re-run the bump's failed jobs (**Re-run failed jobs** on its CI run), as the fix that
 follows keeps the version and deploys nothing. Deploys never overlap (one concurrency group, `railway-production`, with
 `railway-apply`). GitHub keeps one job of the group pending and cancels it when another queues, so whichever job of the
-group runs also deploys the newest version bump whose deploy was cancelled with the rest of its CI green: a cancelled
+group runs also deploys the newest version bump whose deploy was canceled with the rest of its CI green: a canceled
 deploy is never lost. A commit older than the one the API runs is skipped, so pushes deploy in order. The control
 worker is not redeployed: it follows the API's version (M5.4).
 `temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by

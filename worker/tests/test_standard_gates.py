@@ -118,7 +118,7 @@ async def test_blocked_with_neither_a_question_nor_a_blocker_ends_the_run_with_n
 
 
 async def test_each_question_has_its_own_gate_and_a_closed_gate_cannot_be_answered() -> None:
-    fakes = FakeActivities(implement_script=[blocked(QUESTION), blocked("And the colour?")], gate_decisions=None)
+    fakes = FakeActivities(implement_script=[blocked(QUESTION), blocked("And the color?")], gate_decisions=None)
     async with started_standard(fakes, "run-question-twice") as (_, handle):
         first = await open_gate(handle)
         with pytest.raises(WorkflowUpdateFailedError) as unknown:

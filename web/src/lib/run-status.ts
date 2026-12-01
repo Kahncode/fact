@@ -1,12 +1,12 @@
 import type { Schemas } from "@/api/client";
 
-// How runs and steps read and which colour they take (the status tokens of `src/styles/index.css`).
+// How runs and steps read and which color they take (the status tokens of `src/styles/index.css`).
 
 export const OUTCOME_LABELS: Record<string, string> = {
   succeeded: "Succeeded",
   nothing_to_do: "Nothing to do",
   failed: "Failed",
-  needs_human: "Needs Human",
+  needs_human: "Needs you",
   stopped: "Stopped",
 };
 
@@ -14,7 +14,7 @@ const STEP_OUTCOME_LABELS: Record<string, string> = {
   passed: "Passed",
   failed_checks: "Checks failed",
   failed_error: "Failed",
-  needs_human: "Needs Human",
+  needs_human: "Needs you",
   over_budget: "Over budget",
   stopped_by_monitor: "Stopped by a monitor",
   stopped: "Stopped",

@@ -17,7 +17,7 @@ test("a new project is created onboarding and opens on its onboarding view", asy
   } else {
     await shop.check();
     await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("shop");
-    await page.getByRole("button", { name: "Create project" }).click();
+    await page.getByRole("button", { name: "Create and onboard" }).click();
   }
 
   await expect(page).toHaveURL(/\/projects\/shop\/onboarding$/);

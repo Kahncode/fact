@@ -22,7 +22,7 @@ $context
    - **Risk**: `high` when a mistake would be costly or hard to notice: it touches data integrity, money, authentication or permissions, concurrency or durability, migrations, deployment or CI, public interfaces other code or people rely on, or it is large and spread over many areas. `low` when it is contained, covered by tests and easy to verify.
    - **Door**: `one_way` when it is hard to undo once merged and released: it changes stored data or its schema, a published API or file format, deletes or renames something others depend on, or sends something outside (emails, external writes, published packages). `two_way` when reverting the commit undoes it completely.
    - **Security**: every real security problem the change introduces or exposes: injection, missing authorization, secrets in code or logs, unsafe deserialization, path traversal, unsafe subprocess or shell use, weakened validation, vulnerable dependencies. Only problems in the change, not pre-existing code, and not style.
-4. Give a short concrete reason for risk and door, naming the files or behaviour behind it.
+4. Give a short concrete reason for risk and door, naming the files or behavior behind it.
 
 ## Final answer
 

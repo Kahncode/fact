@@ -266,7 +266,7 @@ HEARTBEAT_TIMEOUT = timedelta(minutes=2)  # an attempt not heard from for this l
 # `control`: the control queue; `workspace`: the queue the run's `WorkspaceHandle` names (its runner machine's), or
 # for `prepare_workspace` before the run has one, its pool's `runner-<pool>`
 Zone = Literal["control", "workspace"]
-# `wait`: a cancelled activity is awaited until it has stopped, so nothing it does overlaps what comes next;
+# `wait`: a canceled activity is awaited until it has stopped, so nothing it does overlaps what comes next;
 # `try`: the workflow goes on at once
 Cancellation = Literal["wait", "try"]
 

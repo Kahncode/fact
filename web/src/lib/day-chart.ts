@@ -4,7 +4,7 @@ export const WIDTH = 720;
 export const HEIGHT = 176; // the SVG is `h-44`: stretched only sideways
 const RADIUS = 4;
 
-const dayFormat = new Intl.DateTimeFormat("en-US", {
+const dayFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
   timeZone: "UTC",

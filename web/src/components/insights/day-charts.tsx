@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 // Per-day charts (docs/spec/11-ui-and-notifications.md, Insights): runs per day by how they ended, and PRs merged per
 // day by whether a person acted first. Stacked bars, one per UTC day,
-// following the dataviz rules: the buckets' colours differ in lightness (`--chart-*`), a 2px surface gap between
+// following the dataviz rules: the buckets' colors differ in lightness (`--chart-*`), a 2px surface gap between
 // segments, 4px rounded tops anchored to the baseline, a recessive grid, a legend naming every bucket with its
 // total, and a tooltip with each day's numbers.
 
@@ -261,7 +261,7 @@ const MERGES = {
 
 /**
  * PRs merged per day beside runs per day, side by side on a wide window; with `highlight` (a workflow version's days),
- * those days in full colour and marked under the axis, the others faded.
+ * those days in full color and marked under the axis, the others faded.
  */
 export function DayCharts({
   days,

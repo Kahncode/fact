@@ -32,7 +32,7 @@ FACT_LABELS: tuple[Label, ...] = (
     Label(NEEDS_REVIEW_LABEL, "D93F0B", "fact classified this PR as needing a human's review"),
     Label("type:incident", "B60205", "Incident: something is broken in production"),
     Label("type:bug", "D73A4A", "Something is not working"),
-    Label("type:feature", "A2EEEF", "New behaviour"),
+    Label("type:feature", "A2EEEF", "New behavior"),
     Label("type:chore", "FEF2C0", "Maintenance, tooling or docs"),
     Label("complexity:trivial", "C2E0C6", "A small, mechanical change"),
     Label("complexity:standard", "FBCA04", "A typical change"),
@@ -78,7 +78,7 @@ def _differs(label: Label, existing: dict) -> bool:
 async def sync_labels(
     client: httpx.AsyncClient, full_name: str, labels: tuple[Label, ...] = FACT_LABELS
 ) -> list[LabelChange]:
-    """Create the missing `labels` on `owner/repo` and fix colour, description and case of existing ones."""
+    """Create the missing `labels` on `owner/repo` and fix color, description and case of existing ones."""
     owner, repo = split_full_name(full_name)
     existing = await _existing_labels(client, owner, repo)
     changes: list[LabelChange] = []

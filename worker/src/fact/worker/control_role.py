@@ -86,4 +86,4 @@ async def run_control(generation: str | None = None) -> None:
         )
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
         stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done
-        await asyncio.Event().wait()  # until cancelled: Ctrl-C, Ctrl-Break or the stop file
+        await asyncio.Event().wait()  # until canceled: Ctrl-C, Ctrl-Break or the stop file

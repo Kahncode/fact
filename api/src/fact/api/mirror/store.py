@@ -112,7 +112,7 @@ def _fill(row: MirroredTask, issue: Issue, project: str | None, now: datetime) -
 
 async def upsert(session: AsyncSession, issue: Issue, project: str | None, now: datetime) -> MirroredTask:
     """
-    Write `issue` (full when labelled in a task repository of `project`) and the issues it references.
+    Write `issue` (full when labeled in a task repository of `project`) and the issues it references.
 
     A task that loses its hold here (`fact:needs-human` removed, or the issue closed) resolves its `task_held`; one
     that gains it (or is first seen with it) gets one (`notify_held`).

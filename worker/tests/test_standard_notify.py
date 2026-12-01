@@ -33,7 +33,7 @@ async def test_a_scheduler_run_whose_change_set_merged_does_not_notify_its_end()
 
 
 async def test_each_gate_notifies_once_then_the_end() -> None:
-    fakes = FakeActivities(implement_script=[blocked("v1 or v2?"), blocked("Colour?")], gate_decisions=[APPROVE])
+    fakes = FakeActivities(implement_script=[blocked("v1 or v2?"), blocked("Color?")], gate_decisions=[APPROVE])
     result, _ = await run_standard(fakes, "run-notify-gates")
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN  # the second gate is rejected
@@ -59,7 +59,7 @@ async def test_blocked_agent_notifies_the_run_failed_and_its_task_held() -> None
         (NotificationKind.RUN_FAILED, "run-1:run_failed"),
     ]
     held: NotifyInput = fakes.of(NOTIFY)[0]
-    assert "needs a human" in held.title
+    assert "needs you" in held.title
     assert "Reschedule" in held.body  # how to release it
 
 

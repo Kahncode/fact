@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /**
  * Loose pencil loops, each two passes as a hand circles a word: a full loop that overshoots its start, then a shorter
  * stroke retracing part of it a little off. Their bounds stay within the viewBox (x 3 to 97, y 2 to 38), so each sits
- * centred on its label.
+ * centered on its label.
  */
 const LOOPS: readonly (readonly [string, string])[] = [
   [
@@ -28,7 +28,7 @@ const LOOPS: readonly (readonly [string, string])[] = [
   ],
 ];
 
-/** A word's loop, always the same for the same word and different from its neighbours'. */
+/** A word's loop, always the same for the same word and different from its neighbors'. */
 function loopFor(seed: string): readonly [string, string] {
   let hash = 0;
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;

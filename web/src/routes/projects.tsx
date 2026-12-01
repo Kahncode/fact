@@ -87,7 +87,7 @@ export function ProjectsPage() {
       <p className="-mt-3 text-sm text-muted-foreground">
         Every project the factory works on, with its last 7 days.
       </p>
-      {projects.isPending && <Loading label="Loading projects…" />}
+      {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (
         <ErrorState
           message="Could not load the projects."

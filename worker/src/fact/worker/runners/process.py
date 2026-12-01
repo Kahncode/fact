@@ -246,7 +246,7 @@ async def stream(
         except TimeoutError:
             timed_out = True
     finally:
-        await kill_tree(proc)  # also runs when the consumer stops early or the task is cancelled
+        await kill_tree(proc)  # also runs when the consumer stops early or the task is canceled
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

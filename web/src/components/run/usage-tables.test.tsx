@@ -42,7 +42,7 @@ test("one row per step with usage and a total, or the totals per harness and mod
   fireEvent.click(screen.getByRole("button", { name: "review (cut short)" }));
   expect(opened.map((chosen) => chosen.stage_id)).toEqual(["review"]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Per harness / model" }));
+  fireEvent.click(screen.getByRole("button", { name: "Per harness and model" }));
   expect(screen.queryByRole("table", { name: "Usage per step" })).not.toBeInTheDocument();
   expect(texts("Usage per harness and model")).toEqual([
     "claude-code / claude-sonnet-5-5314m 30s49110,00025,000100,00015,0009,000$1.48 + 1 unknown",

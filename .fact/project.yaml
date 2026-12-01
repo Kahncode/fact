@@ -32,6 +32,6 @@ default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workfl
 experiments:
   claude_entrypoint:
     variants:
-      labelled:
+      labeled:
         probability: 0.5
         payload: {entrypoint: fact}

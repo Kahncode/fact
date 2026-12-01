@@ -520,10 +520,10 @@ async def test_a_session_that_never_started_is_not_cut_short(env: Env) -> None:
 async def test_a_stop_after_the_session_ended_keeps_its_reported_usage(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def cancelled(*_: object) -> None:
+    async def canceled(*_: object) -> None:
         raise asyncio.CancelledError
 
-    monkeypatch.setattr(StepContext, "attach_transcript", cancelled)  # the stop lands during the upload
+    monkeypatch.setattr(StepContext, "attach_transcript", canceled)  # the stop lands during the upload
     with pytest.raises(asyncio.CancelledError):
         await env.run(FakeHarness())
     step = await env.step()

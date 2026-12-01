@@ -106,7 +106,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
   const internal = isInternalKey(taskKey); // read from fact alone: no tracker to refresh from
   useRemember(known && { kind: "task", project, key: known.key, title: known.title });
   return (
-    // One task: its main column and sidebar together, centred, never stretched apart on a wide window.
+    // One task: its main column and sidebar together, centered, never stretched apart on a wide window.
     <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES.wide)}>
       <LiveQuery
         query={task}

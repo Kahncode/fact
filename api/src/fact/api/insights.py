@@ -15,7 +15,7 @@ the 30 days to now) and their steps:
   (`fact.api.insight_usage`).
 - A finished run needed a person when it has a finished `gate` step (a gate answered, on the task or through the API,
   every kind), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs
-  were labelled `fact:needs-review`.
+  were labeled `fact:needs-review`.
 """
 
 from collections import defaultdict
