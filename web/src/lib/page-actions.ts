@@ -1,12 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 // The actions of what is open (docs/spec/11-ui-and-notifications.md, Keyboard and search): a page registers the
-// actions it offers while they apply (Run now on a task's page, Stop on a run's, Approve on an opened inbox item), each
-// with the very function its own button calls, and the header's search-and-command box lists them. One path: the box
-// never starts, stops or answers anything itself.
+// actions it offers while they apply (Add instruction on a run's page), each with the very function its own button
+// calls, and the header's search-and-command box lists them. One path: the box never acts on its own.
+//
+// Never register a dangerous action here: nothing that starts work (Run now, Mark ready), stops it (Stop) or answers a
+// gate (Approve, Reject), even behind a form. A stray Enter in the box must never do harm; those stay on their buttons.
 
 export interface PageAction {
-  /** Unique among the registered actions, such as `task:run-now`. */
+  /** Unique among the registered actions, such as `run:add-instruction`. */
   id: string;
   label: string;
   /** What it acts on, such as the task's key. */

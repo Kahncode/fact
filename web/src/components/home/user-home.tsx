@@ -2,13 +2,16 @@ import { ProjectChips, YourProjects } from "@/components/home/your-projects";
 import { Inbox } from "@/components/inbox/inbox";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
+import { CloseButton } from "@/components/ui/close-button";
 
 // The user home (docs/spec/11-ui-and-notifications.md, Home): your projects, each card a link to it, then your inbox
 // across projects, filtered by project from its chips. Nothing else: what runs and what finished are on each project.
+// Deleting a project lands here with `?deleted=<project>`, shown as a notice until dismissed.
 
 export interface HomeSearch {
   item?: number;
   project?: string;
+  deleted?: string;
 }
 
 export function UserHome({
@@ -18,10 +21,26 @@ export function UserHome({
   search: HomeSearch;
   onSearch: (search: HomeSearch) => void;
 }) {
-  const { item, project } = search;
+  const { item, project, deleted } = search;
   const summaries = useProjectSummaries();
   return (
     <Page title="Home">
+      {deleted && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-md border bg-card px-4 py-2 text-sm"
+        >
+          <span>
+            The project <span className="font-medium">{deleted}</span> was deleted.
+          </span>
+          <CloseButton
+            label="Dismiss"
+            onClick={() => {
+              onSearch({ ...(project && { project }), ...(item !== undefined && { item }) });
+            }}
+          />
+        </div>
+      )}
       <YourProjects summaries={summaries} />
       <section aria-labelledby="home-inbox" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
