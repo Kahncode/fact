@@ -3,7 +3,7 @@ Docker runner: one hardened container per run, the workspace on a Docker volume,
 
 No command of a run touches the host's disk: the worker drives the container through the `docker` CLI
 (`docker_cli.py`), and `WorkspaceHandle` paths are container paths (`/workspace/<repo name>`). A light workspace's
-repositories are worktrees of the repository cache volume mounted at `/repos` instead (`repo_cache`).
+repositories are local clones of the repository cache volume mounted at `/repos` instead (`repo_cache`).
 
 GitHub access inside is a `contents: read` installation token for the run's repositories, asked of the API for the run
 (`fact.worker.run_github`; reused while fresh) for each command, prepare's network git commands included, and handed
@@ -183,7 +183,7 @@ class DockerRunner:
         return volume
 
     async def _worktree(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
-        """Check the task branch out as a worktree of the cache at `/repos`, after a fetch (`repo_cache`)."""
+        """Check the task branch out in a clone of the cache at `/repos` sharing its objects, after a fetch (`repo_cache`)."""
         run_id = spec.run_id
 
         async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
@@ -193,7 +193,7 @@ class DockerRunner:
         cache, url = REPOS / cache_name(repo.full_name), self.remote_url(repo.full_name)
         checkout = CachedCheckout(repo, cache, _clone(repo.full_name), url, blobless=spec.shallow)
         resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
-        log.info("repo_worktree_added", repo=repo.full_name, branch=repo.branch, resumed=resumed)
+        log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
     async def _write(self, run_id: str, path: PurePosixPath, text: str) -> None:

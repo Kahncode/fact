@@ -14,7 +14,8 @@ a restart that forgot a reservation) fails retryably (`SLOTS_FULL`) and Temporal
 
 While the runner's harness account is inside its usage reserve (`paused`, from `fact.worker.capacity.Account`) no slot
 is free: the runner sends no poll, and a poll already out when the pause began finds its claim refused (`SLOTS_FULL`),
-so the task goes to another runner, or back to this one after the reset.
+so the task goes to another runner, or back to this one after the reset. A light workspace's claim past the size is
+refused the same way: the pause holds past the cap too.
 
 The workspaces held are on disk (`<data_dir>/run/slots/<generation>-<pool>.json`, run id to workflow id), so a
 restarted runner still counts the runs it holds; the reservations are only polls in flight, which a restart ends. A
@@ -141,18 +142,19 @@ class Slots:
         Hold a slot for `run_id`, the one its poll reserved; return whether it is new (False: the run holds one).
 
         Raise `SlotsFullError` when every slot is held already, or the runner is paused. `past_cap`: a light workspace
-        a person waits on (the pool's past-cap queue, polled without a reservation) holds one even then.
+        a person waits on (the pool's past-cap queue, polled without a reservation) holds one when every slot is held,
+        but not while the runner is paused.
         """
         if run_id in self.held:
             return False
+        if self.paused():  # the usage reserve holds past the cap too: `past_cap` is an exception to the size alone
+            msg = f"runner's harness account is inside its usage reserve: it takes no new run of pool {self.pool}"
+            raise SlotsFullError(msg)
         if past_cap:
             self.held[run_id] = workflow_id
             self._write()
             log.info("slot_claimed_past_cap", pool=self.pool, run_id=run_id, held=len(self.held), size=self.size)
             return True
-        if self.paused():
-            msg = f"runner's harness account is inside its usage reserve: it takes no new run of pool {self.pool}"
-            raise SlotsFullError(msg)
         if len(self.held) >= self.size:
             msg = f"runner holds {self.size} workspaces of pool {self.pool} already"
             raise SlotsFullError(msg)

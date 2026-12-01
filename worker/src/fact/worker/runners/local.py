@@ -1,8 +1,8 @@
 """
 Local runner: one full clone per repository in the run's workspace, running as your user.
 
-A light workspace's repositories are worktrees of the runner's repository cache (`<data_dir>/repos/cache/`,
-`repo_cache`) instead: a fetch and a worktree, never a fresh clone.
+A light workspace's repositories are local clones of the runner's repository cache (`<data_dir>/repos/cache/`,
+`repo_cache`) instead, sharing its objects: a fetch and a local clone, never a fresh clone from GitHub.
 """
 
 import asyncio
@@ -36,7 +36,7 @@ log = get_logger(__name__)
 PROFILE = "local"
 GIT_TIMEOUT = 600.0
 _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
-REPO_CACHE = Path("repos") / "cache"  # under `data_dir`: the repository cache light workspaces are worktrees of
+REPO_CACHE = Path("repos") / "cache"  # under `data_dir`: the repository cache light workspaces clone
 
 
 def github_url(full_name: str) -> str:
@@ -144,7 +144,7 @@ class LocalRunner:
         branches: dict[str, str] = {}
         for repo in spec.repos:
             clone = root / folder(repo.full_name)
-            if not (clone / ".git").exists():  # a folder in a clone, a file in a worktree of the repository cache
+            if not (clone / ".git").exists():
                 return None
             try:
                 branch = (await self._git("branch", "--show-current", cwd=clone)).strip()
@@ -199,7 +199,7 @@ class LocalRunner:
         return repo.branch
 
     async def _worktree(self, repo: RepoCheckout, worktree: Path, *, blobless: bool) -> str:
-        """Check the task branch out as a worktree of the repository cache, after a fetch (`repo_cache`)."""
+        """Check the task branch out in a clone of the repository cache sharing its objects, after a fetch (`repo_cache`)."""
         cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
         cache.parent.mkdir(parents=True, exist_ok=True)
 
@@ -208,7 +208,7 @@ class LocalRunner:
 
         checkout = CachedCheckout(repo, cache, worktree, self.remote_url(repo.full_name), blobless)
         resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
-        log.info("repo_worktree_added", repo=repo.full_name, branch=repo.branch, resumed=resumed, cache=str(cache))
+        log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed, cache=str(cache))
         return repo.branch
 
     def exec(  # noqa: PLR0913 - options are keyword-only
