@@ -3,7 +3,7 @@ import { isDraftKey } from "@/lib/task-key";
 
 // The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
 // Pages, refined: Tasks): `?view=all&closed=true&state=blocked&label=fact:ready&type=bug&priority=high&text=login`,
-// `&kind=drafts` (New task's drafts) or `&kind=ideas` (issues labelled `fact:idea`).
+// `&kind=drafts` (New task's drafts) or `&kind=ideas` (issues labeled `fact:idea`).
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&type=bug`) lists the closed
 // tasks, newest closed first, with the same search and filters (no state or order), applied by the API. Scheduled

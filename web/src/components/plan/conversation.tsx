@@ -210,7 +210,7 @@ export function Conversation({
         </div>
         {sendError && (
           <p role="alert" className="text-sm text-status-failed">
-            Could not send it: {sendError.message}
+            Could not send the message: {sendError.message}
           </p>
         )}
       </form>
