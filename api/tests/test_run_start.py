@@ -52,33 +52,11 @@ class StubStandard:
         return run_input
 
 
-@pytest.mark.parametrize(
-    ("project", "task", "expected"),
-    [(True, None, True), (False, None, False), (False, True, True), (True, False, False)],
-)
-def test_plan_approval_from_task_else_project(project: bool, task: bool | None, expected: bool) -> None:  # noqa: FBT001
-    config = ProjectConfig.model_validate(
-        {
-            "name": PROJECT,
-            "fact": "~0.7",
-            "repositories": [{"full_name": "acme/home", "role": "backend"}],
-            "require_plan_approval": project,
-            "workflows": {"default": "standard"},
-        }
-    )
-    found = FoundTask(
-        ProjectRef(name=PROJECT, home="acme/home"),
-        config,
-        TaskCheck(Task(key="task:M1-01", id="M1-01", title="t", require_plan_approval=task), []),
-    )
-    assert run_input(found, "run-1").require_plan_approval is expected
-
-
 def test_routing_and_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.7",
+            "fact": "~0.8",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "defaults": {"harness": "claude-code", "model": "haiku"},
@@ -96,7 +74,7 @@ def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.7",
+            "fact": "~0.8",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
@@ -240,7 +218,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.7",
+            "fact": "~0.8",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

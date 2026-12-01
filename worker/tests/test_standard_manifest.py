@@ -8,7 +8,6 @@ from standard_env import WORKFLOWS_DIR, load_standard
 AGENT, SHELL, GATE, GITHUB = StepKind.AGENT, StepKind.SHELL, StepKind.GATE, StepKind.GITHUB
 # the `@stages` list `Standard` declared before its stages became attributes (`address_review` is now `address`)
 WRITTEN_OUT = [
-    ("approve_plan", "Approve plan", GATE, None),
     ("prepare", "Prepare workspace", SHELL, None),
     ("setup", "Set up workspace", SHELL, None),
     ("checkpoint", "Checkpoint", SHELL, None),

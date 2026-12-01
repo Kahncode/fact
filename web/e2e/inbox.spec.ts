@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `approve_plan-1`, a failed run and a PR
+// The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `needs_human-1`, a failed run and a PR
 // to review; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
 test("an open gate approved from the side pane leaves the unresolved list", async ({ page }) => {
   await page.goto("/projects/demo/inbox");
@@ -8,9 +8,9 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   await expect(filters.getByRole("button", { name: "Needs you 3" })).toBeVisible();
 
   // one row per task: what it needs under its title
-  await page.getByRole("button", { name: /The agent asks: Approve the plan to go on/ }).click();
+  await page.getByRole("button", { name: /The agent asks: Approve to go on/ }).click();
   const pane = page.getByRole("complementary", { name: "Notification" });
-  await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("approve_plan");
+  await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("needs_human");
   await pane.getByLabel("Reply").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
 

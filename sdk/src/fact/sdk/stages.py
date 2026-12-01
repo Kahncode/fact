@@ -5,8 +5,8 @@ A workflow declares its stages once, as class attributes; each one's id is its a
 
 ```python
 class Standard(Workflow):
-    approve_plan = Stage("Approve plan", StepKind.GATE)
     implement = Agent("Implement", prompt="implement")
+    wait = Stage("Wait for sign-off", StepKind.GATE)
 ```
 
 The manifest is derived from them (`derive_manifest`) plus the framework's lifecycle stages, so a stage id is never

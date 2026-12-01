@@ -58,7 +58,6 @@ What a neighbouring task does instead.
   - `standard`: normal feature work, Sonnet.
   - `complex`: design judgment or tricky concurrency, Opus.
 - **human_actions**: anything an agent cannot do, such as creating a key or installing a tool. The runner stops and asks before starting a task whose human actions aren't confirmed.
-- **require_plan_approval** (optional): `true` or `false` overrides the project's `require_plan_approval` for this task. When on, a fact run opens an `approve_plan` gate before any work. fact's own project sets it `false`, because `status: ready` is already the approval.
 
 ## Running a task
 

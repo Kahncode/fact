@@ -11,7 +11,6 @@ const SETTINGS = {
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
   defaults: { harness: "claude-code", model: "sonnet" },
   runner_pool: "docker",
-  require_plan_approval: false,
 };
 
 function project(paused: boolean): Schemas["ProjectDetail"] {
@@ -106,7 +105,7 @@ test("the header edits the project file on GitHub; each pencil shows its section
   serve({ paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="acme" />);
 
-  expect(await screen.findByLabelText("Plan approval")).toHaveTextContent("Not required");
+  expect(await screen.findByLabelText("Default model")).toHaveTextContent("sonnet");
   expect(screen.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" })).toHaveAttribute(
     "href",
     "https://github.com/acme/home/edit/trunk/.fact/project.yaml",

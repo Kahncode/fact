@@ -503,3 +503,9 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** `docs/spec/16-decisions.md`, The task mirror keeps task bodies: opening a task no longer waits on the tracker, and internal tasks have somewhere to keep their bodies.
 
 **Limits:** a row mirrored before this change has a NULL body until the next pass that sees its `updated_at` move, or a hydrate; until then, and for a task not mirrored yet or an internal task, the page reads the task source and hydrates before answering, as before. A body edited on GitHub shows on the page one look late (the background hydrate catches it for the next look). Bodies are not searched.
+
+### [2026-12-01 23:00] The plan gate leaves `Standard`: fact 0.8.0, old configs refused, runs in flight unaffected
+
+**What:** #316 (5488150). `Standard` loses the `approve_plan` stage and gate; `require_plan_approval` leaves `RunInput`, `Task`, `ProjectConfig`, the task-file parser, `.fact/project.yaml` and the web Settings view. The SDK snapshot drops the field and fact moves from 0.7.2 to 0.8.0; `.fact/project.yaml` declares `~0.7 || ~0.8` while `main`'s check is 0.7. The OpenAPI snapshot did not change.
+
+**Why:** `docs/spec/16-decisions.md`, Plan approval belongs to the planner: the labels a planning run sets are the approval. The bump is a minor one because before 1.0 a minor version breaks: `ProjectConfig` forbids extra keys, so a `project.yaml` that still sets `require_plan_approval` no longer loads and must drop the key. `RunInput` and `Task` ignore extra keys, so a run in flight whose input still carries the field replays, and task front matter that still sets it is ignored.

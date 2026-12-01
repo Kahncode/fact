@@ -16,7 +16,7 @@ from httpx import AsyncClient
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.7"
+fact: "~0.8"
 repositories:
   - full_name: {HOME}
     role: backend
@@ -231,10 +231,10 @@ async def test_each_setting_written_in_project_yaml_has_its_lines(client: AsyncC
 
 
 def test_a_section_ends_before_trailing_blank_and_comment_lines() -> None:
-    text = "name: x\n\nrunner_pool:\n  max_concurrent_runs: 2\n\n# the approval\nrequire_plan_approval: true\n"
+    text = "name: x\n\nrunner_pool:\n  max_concurrent_runs: 2\n\n# the budget\nbudget_usd_per_day: 5\n"
 
     assert section_lines(text) == {
         "name": LineRange(start=1, end=1),
         "runner_pool": LineRange(start=3, end=4),
-        "require_plan_approval": LineRange(start=7, end=7),
+        "budget_usd_per_day": LineRange(start=7, end=7),
     }

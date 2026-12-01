@@ -247,10 +247,6 @@
         "minItems": 1,
         "type": "array"
       },
-      "require_plan_approval": {
-        "default": true,
-        "type": "boolean"
-      },
       "runner_pool": {
         "default": "local",
         "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -787,5 +783,5 @@
       "passed": 0
     }
   },
-  "version": "0.7.2"
+  "version": "0.8.0"
 }

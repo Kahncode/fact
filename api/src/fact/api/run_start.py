@@ -222,7 +222,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         for r in sorted(found.config.repositories, key=lambda r: r.merge_order)
     ]
     home = next((r.full_name for r in repos if r.full_name.lower() == found.ref.home.lower()), None)
-    approval = task.require_plan_approval
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
@@ -234,7 +233,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,
-        require_plan_approval=found.config.require_plan_approval if approval is None else approval,
         handoff_ref=handoff_ref,
         experiments=run_experiments(found, run_id),
         started_by=started_by,

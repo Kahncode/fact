@@ -186,7 +186,7 @@ async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app:
                 _step("early", "wait_for_review", 60, kind="gate", status="running", outcome=None),
                 _merged("early", day=2),
                 _merged("late", day=4),
-                _step("gate", "approve_plan", 60, kind="gate"),
+                _step("gate", "needs_human", 60, kind="gate"),
                 _merged("gate", day=1),
             ]
         )

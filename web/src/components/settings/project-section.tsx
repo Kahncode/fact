@@ -14,7 +14,6 @@ interface ProjectSettings {
   repositories: { full_name: string; role: string; default_branch: string }[];
   defaults: { harness: string; model: string };
   runner_pool: string; // a runner pool of the factory settings, by name
-  require_plan_approval: boolean;
   experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
@@ -25,7 +24,7 @@ const HARNESS_ACCOUNTS: Record<string, string> = {
 };
 
 /** The settings General shows, by their key in the file. */
-const GENERAL_KEYS = ["task_source", "defaults", "require_plan_approval"];
+const GENERAL_KEYS = ["task_source", "defaults"];
 
 function settingsOf(project: Project): ProjectSettings | undefined {
   return project.settings ? (project.settings as unknown as ProjectSettings) : undefined;
@@ -66,7 +65,7 @@ function tracker(source: ProjectSettings["task_source"]) {
   );
 }
 
-/** The task tracker, agents and plan approval; `controls` (label sync) follow its fields. */
+/** The task tracker and agents; `controls` (label sync) follow its fields. */
 export function GeneralSection({ project, controls }: { project: Project; controls: ReactNode }) {
   const settings = settingsOf(project);
   if (!settings) return null;
@@ -78,9 +77,6 @@ export function GeneralSection({ project, controls }: { project: Project; contro
         <Field term="Default model">{settings.defaults.model}</Field>
         <Field term="Agent account">
           {HARNESS_ACCOUNTS[settings.defaults.harness] ?? settings.defaults.harness}
-        </Field>
-        <Field term="Plan approval">
-          {settings.require_plan_approval ? "Required" : "Not required"}
         </Field>
       </Fields>
       {controls}

@@ -13,7 +13,7 @@ Both views read the runs created in a window [`from`, `to`) (default: the 30 day
 - Tokens and the per harness and model breakdown count finished steps, as the stages' cost does
   (`fact.api.insight_usage`).
 - A finished run needed a person when it has a finished `gate` step (a gate answered, on the task or through the API,
-  `approve_plan` included), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs
+  every kind), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs
   were labelled `fact:needs-review`.
 """
 
