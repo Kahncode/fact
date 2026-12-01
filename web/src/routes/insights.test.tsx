@@ -22,6 +22,8 @@ function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageInsight"
     machine_seconds_per_run: 450,
     failed_runs: 1,
     tokens: { uncached_input: 1200, cache_read: 50000, cache_write: 8000, output: 3000 },
+    attempt_runs: { once: 3, twice: 0, three_times: 1, four_or_more: 0 },
+    days: [],
     ...fields,
   };
 }
@@ -111,18 +113,42 @@ const WORKFLOW: Schemas["WorkflowInsights"] = {
   stages: STAGES,
   tokens: TOKENS,
   models: MODELS,
-  builds: [
+  headline: {
+    runs: 5,
+    success_rate: 0.75,
+    median_total_seconds: 3600,
+    median_machine_seconds: 900,
+    cost_per_run_usd: "2.48",
+    cost_unknown_runs: 1,
+    attempts_per_stage: 1.5,
+    previous: null,
+  },
+  time_days: [],
+  versions: [
     {
-      worker_version: "3f2a9c41d0be+8e1d4b7a20c9",
-      fact_version: "0.5.2",
-      config_version: "8e1d4b7a20c9", // pragma: allowlist secret (a config version, not a secret)
-      home_sha: "c41d0be93f2a", // pragma: allowlist secret (a commit SHA)
+      number: 2,
+      current: true,
+      first_run_at: "2026-11-28T09:00:00Z",
+      last_run_at: "2026-11-29T09:00:00Z",
+      added: [{ id: "checks", label: "Checks" }],
+      removed: [],
       runs: 4,
-      finished: 4,
-      succeeded: 3,
       success_rate: 0.75,
+      median_total_seconds: 3600,
+      attempts_per_stage: 1.5,
     },
-    { worker_version: null, runs: 1, finished: 0, succeeded: 0, success_rate: null },
+    {
+      number: 1,
+      current: false,
+      first_run_at: "2026-10-01T09:00:00Z",
+      last_run_at: "2026-11-27T09:00:00Z",
+      added: [],
+      removed: [],
+      runs: 1,
+      success_rate: null,
+      median_total_seconds: null,
+      attempts_per_stage: 1,
+    },
   ],
   manifest: [
     { id: "implement", label: "Implement", kind: "agent" },
@@ -276,7 +302,7 @@ test("a workflow's dashboard puts each stage's numbers on the graph and in a sor
   expect(screen.getByRole("table", { name: "Tokens per harness and model" })).toBeInTheDocument();
 });
 
-test("each version shows its fact version and its hashes shortened", async () => {
+test("each workflow version shows its number, first run, runs and share succeeded", async () => {
   serve();
   renderWithQuery(
     <InsightsPage
@@ -289,8 +315,10 @@ test("each version shows its fact version and its hashes shortened", async () =>
   const versions = within(await screen.findByRole("table", { name: "Versions" })).getAllByRole(
     "row",
   );
-  expect(versions[1]).toHaveTextContent(/^0\.5\.2\s*3f2a9c4\s*8e1d4b7\s*c41d0be\s*4\s*4\s*75%$/);
-  expect(versions[2]).toHaveTextContent(/^Not recorded\s*—\s*—\s*1\s*0\s*—$/);
+  const day = (at: string) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(at));
+  expect(versions[1]).toHaveTextContent(`v2Current${day("2026-11-28T09:00:00Z")}475%`);
+  expect(versions[2]).toHaveTextContent(`v1${day("2026-10-01T09:00:00Z")}1—`);
 });
 
 test("the graph and the stage table point at and pick the same stage", async () => {

@@ -147,6 +147,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
     ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
+        "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
+    ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
@@ -161,7 +164,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_insights.test_unknown_project_and_bad_window_are_refused",
     ],
     ("/api/v1/projects/{project}/workflows/{workflow_type}/insights", "GET"): [
-        "test_insights.test_workflow_insights_add_builds_and_latest_manifest",
+        "test_insights.test_workflow_insights_count_its_runs_and_give_the_latest_manifest",
+        "test_insight_workflow.test_versions_are_stage_graph_shapes_numbered_over_the_whole_history",
+        "test_insight_workflow.test_a_version_filters_headline_stages_and_manifest_but_not_the_days",
+        "test_insight_workflow.test_an_unknown_version_is_not_found",
         "test_insights.test_unknown_project_and_bad_window_are_refused",
     ],
     ("/api/v1/scheduler/run-next", "POST"): [

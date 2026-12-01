@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { TaskLink } from "@/components/links";
-import { Priority, TaskStateBadge } from "@/components/tasks/task-bits";
+import { None, Section } from "@/components/tasks/sidebar-section";
+import { TaskStateBadge } from "@/components/tasks/task-bits";
+import { TaskFields } from "@/components/tasks/task-fields";
 import { ScheduleFacts } from "@/components/tasks/task-schedule";
 import { TotalCost } from "@/components/tasks/task-totals";
 import { formatDuration } from "@/lib/format";
@@ -21,19 +22,6 @@ type Detail = Schemas["TaskDetail"];
 
 function same(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
-}
-
-function Section({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5 border-b py-3 first:pt-0 last:border-b-0">
-      <dt className="font-sans text-xs font-semibold text-muted-foreground">{term}</dt>
-      <dd className="min-w-0 text-sm">{children}</dd>
-    </div>
-  );
-}
-
-function None() {
-  return <span className="text-muted-foreground">None</span>;
 }
 
 function KeyList({
@@ -203,24 +191,7 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
       <Section term="All runs">
         <Totals totals={task.totals} />
       </Section>
-      <Section term="Labels">
-        {task.labels.length === 0 ? (
-          <None />
-        ) : (
-          <ul aria-label="Labels" className="flex flex-wrap gap-1">
-            {task.labels.map((label) => (
-              <li key={label} className="rounded-full border bg-card px-2 py-0.5 font-mono text-xs">
-                {label}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-      <Section term="Priority">
-        <Priority task={task} />
-      </Section>
-      <Section term="Type">{task.type}</Section>
-      <Section term="Complexity">{task.complexity}</Section>
+      <TaskFields project={project} task={task} />
       {/* an internal task has no tracker, so no parent, sub-issues or dependencies */}
       {!isInternalKey(task.key) && <Relations project={project} task={task} list={list} />}
     </dl>

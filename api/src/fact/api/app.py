@@ -24,6 +24,7 @@ from fact.api.routers import (
     presigned,
     project_activity,
     project_settings,
+    project_task_labels,
     project_tasks,
     project_tracker,
     projects,
@@ -115,6 +116,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
     mount(app, tasks.router)
     mount(app, project_tasks.router)
+    mount(app, project_task_labels.router)
     mount(app, project_tracker.router)
     mount(app, usage.router)
     mount(app, pool_tokens.router)

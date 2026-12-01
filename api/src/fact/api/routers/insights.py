@@ -6,7 +6,8 @@ from typing import Annotated
 from fact.api.auth import USER
 from fact.api.deps import get_session
 from fact.api.insight_schemas import Insights, ProjectInsights, WorkflowInsights
-from fact.api.insights import Window, insights, project_insights, workflow_insights
+from fact.api.insight_workflow import UnknownVersionError, workflow_insights
+from fact.api.insights import Window, insights, project_insights
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -17,6 +18,9 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 Session = Annotated[AsyncSession, Depends(get_session)]
 From = Annotated[datetime | None, Query(alias="from", description="Runs created at or after; default `to` - 30 days")]
 To = Annotated[datetime | None, Query(alias="to", description="Runs created before; default now")]
+Version = Annotated[
+    int | None, Query(ge=1, description="Count only this workflow version's runs in the headline numbers and stages")
+]
 
 
 async def _project_id(session: AsyncSession, project: str) -> int:
@@ -51,9 +55,17 @@ async def get_project_insights(project: str, session: Session, start: From = Non
 
 
 @router.get("/projects/{project}/workflows/{workflow_type}/insights")
-async def get_workflow_insights(
-    project: str, workflow_type: str, session: Session, start: From = None, end: To = None
+async def get_workflow_insights(  # noqa: PLR0913, PLR0917 - path, window and version
+    project: str, workflow_type: str, session: Session, start: From = None, end: To = None, version: Version = None
 ) -> WorkflowInsights:
-    """One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest."""
+    """
+    One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest.
+
+    With `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).
+    """
     window = _window(start, end)
-    return await workflow_insights(session, project, await _project_id(session, project), workflow_type, window)
+    project_id = await _project_id(session, project)
+    try:
+        return await workflow_insights(session, project, project_id, workflow_type, window, version=version)
+    except UnknownVersionError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{workflow_type} has no version {version}") from exc

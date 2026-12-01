@@ -27,6 +27,7 @@ import {
   SquareCheck,
   Terminal,
   Timer,
+  TriangleAlert,
   User,
   X,
   type LucideIcon,
@@ -55,6 +56,7 @@ export const Icons = {
   checks: ShieldCheck,
   held: Pause,
   failed: CircleX,
+  error: TriangleAlert, // something to fix in a project's setup (`error` notifications)
   passed: CircleCheck,
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
