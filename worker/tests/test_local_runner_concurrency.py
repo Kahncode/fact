@@ -10,7 +10,7 @@ from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.runners import LocalRunner
 
 FULL_NAME = "acme/widget"
-BRANCH = "fact/task-m1-06"
+BRANCH = "fact/gh-106"
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -37,7 +37,7 @@ def _runner(settings: Settings, remote: Path) -> LocalRunner:
 
 def _spec(run_id: str) -> WorkspaceSpec:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)
-    return WorkspaceSpec(run_id=run_id, task_key="task:M1-06", repos=[repo])
+    return WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#106", repos=[repo])
 
 
 async def test_a_second_attempt_never_deletes_the_workspace_the_first_returns(

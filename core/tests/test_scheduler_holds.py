@@ -1,7 +1,6 @@
-"""`plan` reasons, `run_history_hold` (the failure cap), per-window reserves, and `FileTaskSource.ready_items`."""
+"""`plan` reasons, `run_history_hold` (the failure cap) and per-window reserves."""
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from fact.core.capacity import RunnerSeen
@@ -9,7 +8,6 @@ from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, run_history_hold
 from fact.core.settings import ClaudeSettings
-from fact.core.tasks.files import FileTaskSource
 from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
 
 RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)
@@ -18,7 +16,7 @@ FAILED_BY_HAND = RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.FAILED,
 
 
 def _task(task_id: str, **extra: object) -> ReadyTask:
-    return ReadyTask(project="a", task_key=f"task:{task_id}", task_id=task_id, **extra)
+    return ReadyTask(project="a", task_key=f"gh:acme/app#{task_id}", task_id=task_id, **extra)
 
 
 def _ready(tasks: list[ReadyTask]) -> ReadyTasks:
@@ -29,22 +27,22 @@ def _ready(tasks: list[ReadyTask]) -> ReadyTasks:
 
 def test_plan_gives_each_task_its_reason() -> None:
     tasks = [
-        _task("M1-01", hold=Hold.DEPENDENCY, waiting_on=["task:M0-09"]),
-        _task("M1-02", hold=Hold.FAILURE_CAP, failed_runs=3),
-        _task("M1-03"),
-        _task("M1-04"),
-        _task("M1-05"),
+        _task("1", hold=Hold.DEPENDENCY, waiting_on=["gh:acme/app#9"]),
+        _task("2", hold=Hold.FAILURE_CAP, failed_runs=3),
+        _task("3"),
+        _task("4"),
+        _task("5"),
     ]
     got = [(p.task.task_id, p.hold) for p in plan(_ready(tasks))]
     assert got == [
-        ("M1-01", Hold.DEPENDENCY),
-        ("M1-02", Hold.FAILURE_CAP),
-        ("M1-03", None),
-        ("M1-04", None),
-        ("M1-05", Hold.CAP),
+        ("1", Hold.DEPENDENCY),
+        ("2", Hold.FAILURE_CAP),
+        ("3", None),
+        ("4", None),
+        ("5", Hold.CAP),
     ]
     planned = plan(_ready(tasks))
-    assert "task:M0-09" in planned[0].detail
+    assert "gh:acme/app#9" in planned[0].detail
     assert "Run now" in planned[1].detail
 
 
@@ -54,7 +52,9 @@ def test_plan_gives_each_task_its_reason() -> None:
         ([], (True, 0, None)),
         ([RunRecord(status=RunStatus.RUNNING)], (False, 0, None)),
         ([RunRecord(status=RunStatus.WAITING), FAILED], (False, 0, None)),
-        ([RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.NEEDS_HUMAN)], (False, 0, None)),
+        # the task's label holds it: a run end that is not `failed` holds nothing in its history
+        ([RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.NEEDS_HUMAN)], (True, 0, None)),
+        ([RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.STOPPED), FAILED], (True, 0, None)),
         ([FAILED, FAILED], (True, 2, None)),
         ([FAILED, FAILED, FAILED], (True, 3, Hold.FAILURE_CAP)),
         # a merged run (then reopened) ends the count
@@ -68,21 +68,6 @@ def test_plan_gives_each_task_its_reason() -> None:
 )
 def test_run_history_hold(history: list[RunRecord], expected: tuple[bool, int, Hold | None]) -> None:
     assert run_history_hold(history, max_failed=3) == expected
-
-
-@pytest.mark.parametrize(
-    ("history", "expected"),
-    [
-        # an issue's label holds it: a run end that is not `failed` holds nothing in its history
-        ([RunRecord(status=RunStatus.FINISHED, outcome=RunOutcome.STOPPED), FAILED], (True, 0, None)),
-        ([FAILED, FAILED, FAILED], (True, 3, Hold.FAILURE_CAP)),
-        ([RunRecord(status=RunStatus.RUNNING)], (False, 0, None)),
-    ],
-)
-def test_run_history_holds_an_issue_only_by_a_run_in_progress_or_failures(
-    history: list[RunRecord], expected: tuple[bool, int, Hold | None]
-) -> None:
-    assert run_history_hold(history, max_failed=3, labelled=True) == expected
 
 
 def _usage(**utilization: float) -> ClaudeUsage:
@@ -118,25 +103,6 @@ def test_an_account_inside_its_reserve_is_paused_until_its_reset() -> None:
     assert paused_until(usage, ClaudeSettings(), RESET - timedelta(hours=1)) == RESET + RESET_MARGIN
     assert paused_until(usage, ClaudeSettings(), RESET + RESET_MARGIN) is None  # reset: no longer full
     assert paused_until(_usage(five_hour=0.5), ClaudeSettings(), RESET - timedelta(hours=1)) is None
-
-
-def _write(root: Path, rel: str, task_id: str, deps: list[str], status: str = "ready") -> None:
-    path = root / "tasks" / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    front = f"---\nid: {task_id}\ntitle: t\nstatus: {status}\ndepends_on: [{', '.join(deps)}]\n---\n"
-    path.write_text(front, encoding="utf-8")
-
-
-async def test_file_source_lists_waiting_tasks(tmp_path: Path) -> None:
-    _write(tmp_path, "M1/02-a.md", "M1-02", ["M1-01"])  # M1-01 finished: its file is gone
-    _write(tmp_path, "M1/03-b.md", "M1-03", ["M1-02"])
-    _write(tmp_path, "M1/04-c.md", "M1-04", [], status="planned")
-    source = FileTaskSource(tmp_path)
-    waiting = await source.ready_items()
-    assert sorted((i.task.key, i.waiting_on) for i in waiting) == [
-        ("task:M1-02", ()),
-        ("task:M1-03", ("task:M1-02",)),
-    ]
 
 
 def test_a_task_under_a_parent_not_ready_waits_for_it() -> None:

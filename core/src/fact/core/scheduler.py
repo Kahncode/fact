@@ -2,7 +2,7 @@
 The scheduler's contract: the candidates `start_next` reads from the task mirror, how it orders them, and why each waits.
 
 `start_next(pool)` (`fact.api.scheduler`, in the API process) reads the pool's ready tasks from the task mirror,
-orders them with `start_order` (effective priority, stored in the mirror, then dependency depth, then id), re-reads
+orders them with `start_order` (effective priority, stored in the mirror, then id), re-reads
 each candidate in turn and starts the first still valid through the same code as `POST /runs` with
 `scheduled: true`. No Temporal workflow or activity is involved: Temporal runs only project workflows. `SCHEDULE_ID`
 names the Temporal Schedule that ran the scheduler before; the worker deletes it at start when a dev Temporal database
@@ -15,7 +15,6 @@ same pool share its `max_concurrent_runs`, and a new task starts only within the
 runners advertise (`fact.core.capacity`).
 """
 
-import re
 from collections import deque
 from collections.abc import Callable, Sequence
 from datetime import datetime
@@ -23,13 +22,11 @@ from enum import StrEnum
 
 from fact.core.capacity import RunnerSeen, capacity_hold, free_slots
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.holds import NEEDS_HUMAN, release_hint
+from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.types import PRIORITIES, Priority
 from pydantic import BaseModel, ConfigDict, Field
 
 SCHEDULE_ID = "fact-scheduler"  # the retired Temporal Schedule, deleted by the worker at start
-
-_ID_RE = re.compile(r"^M(\d+)-(\d+)$")
 
 
 class Hold(StrEnum):
@@ -57,7 +54,6 @@ class ReadyTask(_Model):
     task_id: str
     priority: Priority = "medium"
     effective_priority: Priority = "medium"  # the highest of its own and that of every ready task waiting on it
-    depth: int = 0  # dependency depth among the project's task files (0 for an issue): shallower tasks start first
     waiting_on: list[str] = Field(default_factory=list)  # dependencies not done yet
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
@@ -127,25 +123,20 @@ class RunRecord(_Model):
     run_id: str = ""
 
 
-def run_history_hold(
-    newest_first: Sequence[RunRecord], max_failed: int, *, labelled: bool = False
-) -> tuple[bool, int, Hold | None]:
+def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tuple[bool, int, Hold | None]:
     """
     `(offered, failed_runs, hold)` for a task with these runs.
 
-    Not offered: a run is in progress. A file task (`labelled` False) whose last run ended any way but `failed` is not
-    offered either (a person restarts it). An issue (`labelled`) is held by its `fact:needs-human` label instead, which
-    such run ends add, so its history holds nothing but the failure count. A task whose last runs failed is offered
-    again, held by FAILURE_CAP once `max_failed` failed in a row; the count stops at the newest run that did not fail
-    and at the newest run a person started, so Run now resets it.
+    Not offered: a run is in progress. A run end the scheduler does not retry holds the task by its `fact:needs-human`
+    label, which such run ends add, so the history holds nothing but the failure count. A task whose last runs failed
+    is offered again, held by FAILURE_CAP once `max_failed` failed in a row; the count stops at the newest run that did
+    not fail and at the newest run a person started, so Run now resets it.
     """
     if any(record.status != RunStatus.FINISHED for record in newest_first):
         return False, 0, None
     failed = 0
     for record in newest_first:
         if record.outcome != RunOutcome.FAILED:
-            if failed == 0 and not labelled:
-                return False, 0, None
             break
         failed += 1
         if record.trigger == RunTrigger.MANUAL:
@@ -153,19 +144,16 @@ def run_history_hold(
     return True, failed, Hold.FAILURE_CAP if failed >= max_failed else None
 
 
-def start_order(task: ReadyTask) -> tuple[int, int, int, int, str]:
-    """Effective priority, depth, then milestone and number for a file task (`M2-09`) else the issue number, then id."""
-    if m := _ID_RE.match(task.task_id):
-        milestone, number = int(m.group(1)), int(m.group(2))
-    else:
-        milestone, number = 1 << 30, int(task.task_id) if task.task_id.isdigit() else 1 << 30
-    return PRIORITIES.index(task.effective_priority), task.depth, milestone, number, task.task_id
+def start_order(task: ReadyTask) -> tuple[int, int, str]:
+    """Effective priority, then the issue number (an internal task after every issue), then id."""
+    number = int(task.task_id) if task.task_id.isdigit() else 1 << 30
+    return PRIORITIES.index(task.effective_priority), number, task.task_id
 
 
 _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.PAUSED: lambda t: f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page",
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
-    Hold.NEEDS_HUMAN: lambda t: f"carries `{NEEDS_HUMAN}`: {release_hint(t.task_key)}",
+    Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
     Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
     Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),
     Hold.FAILURE_CAP: lambda t: f"{t.failed_runs} failed runs in a row: start it with Run now on its Tasks page",
@@ -244,7 +232,7 @@ def queue(ready: ReadyTasks) -> tuple[list[PlannedRequest], list[PlannedTask]]:
     Return the next starts in order: the runs asking for a slot, oldest first, then every candidate in start order.
 
     A run asking for a slot takes its pool's next free one under the cap before any new task. Each project's tasks are
-    ordered on their own by effective priority, then dependency depth, then id. The projects take turns, the one with
+    ordered on their own by effective priority, then id. The projects take turns, the one with
     the fewest active runs first (then by name), each offering its next task; a project fills only its runner pool's
     slots, shared with the other projects on it, and within the free slots its connected runners advertise (RUNNERS).
     """

@@ -200,13 +200,6 @@ class CheckpointResult(_Input):
     dirty: list[str] = Field(default_factory=list)
 
 
-class MarkTaskDoneInput(_Input):
-    run_id: str
-    task: Task
-    handle: WorkspaceHandle
-    home_repo: str | None = None  # full name in `handle.repos` holding `.fact/` and the tasks; None: the first
-
-
 class PostCostCommentInput(_Input):
     run_id: str
     prs: list[PRRef]  # each gets the run's cost comment, created or updated in place

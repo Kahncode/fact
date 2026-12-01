@@ -606,7 +606,7 @@ export interface paths {
          * Mark Ready
          * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
          *
-         *     A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
+         *     One task source reads the task and writes the labels.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
         delete?: never;
@@ -628,8 +628,8 @@ export interface paths {
          * Release Task
          * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
          *
-         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no
-         *     label to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.
+         *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
+         *     is not held changes nothing.
          */
         post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
         delete?: never;
@@ -2733,11 +2733,6 @@ export interface components {
          */
         ReadyTask: {
             /**
-             * Depth
-             * @default 0
-             */
-            depth: number;
-            /**
              * Effective Priority
              * @default medium
              * @enum {string}
@@ -3771,7 +3766,7 @@ export interface components {
          * @description One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.
          *
          *     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
-         *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
+         *     `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its
          *     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
          *     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
          *     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
@@ -3992,7 +3987,7 @@ export interface components {
         /** TrackerLinks */
         TrackerLinks: {
             /** Kind */
-            kind: string;
+            kind: string | null;
             /** Search Url */
             search_url: string | null;
             /** Tasks Url */

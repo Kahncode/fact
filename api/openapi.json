@@ -2890,11 +2890,6 @@
       "ReadyTask": {
         "description": "A ready task of the task mirror with no run in progress and none that ended otherwise.",
         "properties": {
-          "depth": {
-            "default": 0,
-            "title": "Depth",
-            "type": "integer"
-          },
           "effective_priority": {
             "default": "medium",
             "enum": [
@@ -6137,7 +6132,7 @@
         "type": "object"
       },
       "TaskOut": {
-        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
+        "description": "One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.\n\n`blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;\n`sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its\nnewest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the\nqueue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's\npreview; None (and \"\") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;\nNone in Mark ready's and Release's answers). `waiting_on`, `gated_by` and `failed_runs` (with `max_failed_runs`) are\nthe structured parts of the holds, from which the UI writes its own words; `hold_detail` and `task_hold_detail`\nstay for API readers.",
         "properties": {
           "blocked_by": {
             "items": {
@@ -6680,8 +6675,15 @@
       "TrackerLinks": {
         "properties": {
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
           },
           "search_url": {
             "anyOf": [
@@ -9144,7 +9146,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
       "post": {
-        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nA file task is marked ready in its file instead (422). One task source reads the task and writes the labels.",
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nOne task source reads the task and writes the labels.",
         "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
         "parameters": [
           {
@@ -9193,7 +9195,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/release": {
       "post": {
-        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no\nlabel to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.",
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing.",
         "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
         "parameters": [
           {

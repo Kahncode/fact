@@ -40,13 +40,13 @@ from fact.core.artifacts import ArtifactStore
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
-from fact.core.holds import NEEDS_HUMAN, release_hint
+from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, new_id
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_internal, is_labelled
+from fact.core.tasks import is_internal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -117,8 +117,8 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     """
     Why the scheduler may no longer start this task; "" if it may.
 
-    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress (or, for a file
-    task, ended), the failure cap, or the runner pool it names at its `max_concurrent_runs` (the active runs of every
+    Its project paused, a scheduled task not due, a task carrying `fact:needs-human`, a run in progress, the failure
+    cap, or the runner pool it names at its `max_concurrent_runs` (the active runs of every
     project on it), or a pool the factory settings do not define: the API stays the authority even when the mirror is
     stale.
     """
@@ -128,12 +128,12 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     if is_internal(key) and found.due_since is None:
         return f"{key} is not due: it starts at its next fire, or with Run now on its Tasks page"
     if found.check.task.needs_human:
-        return f"{key} carries `{NEEDS_HUMAN}`: {release_hint(key)}"
+        return f"{key} carries `{NEEDS_HUMAN}`: {RELEASE_HINT}"
     history = (await run_histories(session, found.ref.name, key)).get((found.ref.name, key), [])
-    offered, failed, hold = run_history_hold(history, settings.concurrency.max_failed_runs, labelled=is_labelled(key))
+    offered, failed, hold = run_history_hold(history, settings.concurrency.max_failed_runs)
     if not offered:
         return f"{key} already has a run"
-    if hold and not (is_labelled(key) and history[0].run_id in await held_runs(session, [history[0].run_id])):
+    if hold and history[0].run_id not in await held_runs(session, [history[0].run_id]):
         return f"{key} failed {failed} runs in a row: start it with Run now on its Tasks page"  # unless a person removed its label
     return await _pool_full(session, settings, found)
 

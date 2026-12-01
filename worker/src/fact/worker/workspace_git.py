@@ -1,7 +1,7 @@
 """
 Git in a run's clone, always through `Runner.exec`: on the host with `LocalRunner`, in the container with `DockerRunner`.
 
-Every workspace step that runs git (`sync_base`, `mark_task_done`, `classify_signals`, `push_branch`) goes through
+Every workspace step that runs git (`sync_base`, `classify_signals`, `push_branch`) goes through
 here, so no activity opens a path of `WorkspaceHandle.repos` itself. The runner adds what its pool gives every command
 (the `docker` pool: a fresh read token); a caller's `env` wins.
 """

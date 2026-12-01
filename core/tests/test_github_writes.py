@@ -275,9 +275,9 @@ async def test_writes_use_the_key_repository_token_and_skip_other_keys() -> None
     assert app.token_repos == ["acme/other"]
     assert github.writes == [("POST", "/repos/acme/other/issues/3/comments", {"body": "hi"})]
     github.writes.clear()
-    await source.comment("task:M1-01", "hi")  # a file task on a GitHub-sourced project: nothing to write
-    await source.set_labels("task:M1-01", [RUNNING], [])
-    await source.write_context("task:M1-01", "ctx")
-    await source.close("task:M1-01")
-    await source.advance_status("task:M1-01", TaskStatus.in_progress)
+    await source.comment("fact:app/nightly", "hi")  # not an issue: nothing to write
+    await source.set_labels("fact:app/nightly", [RUNNING], [])
+    await source.write_context("fact:app/nightly", "ctx")
+    await source.close("fact:app/nightly")
+    await source.advance_status("fact:app/nightly", TaskStatus.in_progress)
     assert github.writes == []

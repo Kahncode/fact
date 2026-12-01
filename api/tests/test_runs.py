@@ -273,6 +273,6 @@ async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncC
     assert (needs["kind"], needs["gate_id"]) == ("gate_waiting", "needs_human-1")  # answered in place, by its id
 
 
-async def test_a_file_task_has_no_tracker_link(client: AsyncClient) -> None:
-    run = await _make_run(client, task_key="task:M1-03")
+async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None:
+    run = await _make_run(client, task_key="fact:fact/nightly")
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["task_url"] is None

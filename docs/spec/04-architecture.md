@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
     CH["Channels: CLI, MCP, web UI"] --> API["Factory API (FastAPI)"]
-    TS["Task source: task files, GitHub Issues"] --> API
+    TS["Task source: GitHub Issues"] --> API
     API -->|start runs, answer gates| T["Temporal server"]
     T --> CW["Worker: control zone"]
     CW --> SB["Run sandbox: git clones"]

@@ -1,34 +1,39 @@
-"""Shared by the scheduler tests: a factory with project `acme` whose origin/main holds more ready tasks, and fakes."""
+"""Shared by the scheduler tests: a factory with project `acme` (its issues in `task_repo`), `beta`, and fakes."""
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fact.api import capacity
+from fact.api.mirror import store
 from fact.core.models import utcnow
 from fact.core.types import RunResult
+from fastapi import FastAPI
 from httpx import AsyncClient
 from starlette.datastructures import State
-from task_repo import PROJECT, PROJECT_YAML, git, task_file, write
+from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.client import WorkflowExecutionStatus
 
 BETA = "beta"
+FIRED = datetime(2026, 11, 30, 3, 0, tzinfo=UTC)
+
+
+BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_source:")[0] + (
+    "workflows:\n  default: standard\nrunner_pool: local\n"
+)
+SCHEDULE = "title: {name}\ncron: '0 3 * * *'\nworkflow: maintenance\nprompt: {name}\n"
 
 
 def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int = 3, beta: Path | None = None) -> Path:
     """
-    `acme` on origin/main: M1-02 (depth 1), M1-03 (waits on M1-02), M2-01 and M2-02 (depth 0); `broken` is skipped.
+    `acme` (its issues: #4, #5, #6 ready, #7 waiting on #6); `broken` (an invalid config) is skipped.
 
-    `remote` has no checkout: its task source cannot be read without GitHub, so it offers nothing. Every project is on
-    runner pool `local`, whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), so is it.
+    `remote` has no checkout and GitHub serves no home: it offers nothing. Every project is on runner pool `local`,
+    whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), so is it.
     """
-    write(checkout, {"tasks/M2/01-next.md": task_file("M2-01", []), "tasks/M2/02-later.md": task_file("M2-02", [])})
-    git(checkout, "add", "tasks/M2")  # M1-04 stays in the working tree only
-    git(checkout, "commit", "-m", "more tasks")
-    git(checkout, "push", "origin", "main")
-    broken = tmp_path / "broken"  # a valid config, but not a git checkout: skipped, not fatal
-    write(broken, {".fact/project.yaml": PROJECT_YAML})
+    broken = tmp_path / "broken"  # an invalid config: skipped, not fatal
+    write(broken, {".fact/project.yaml": PROJECT_YAML.replace("repo: acme/app", "")})
     config = tmp_path / "fact.yaml"
     listed = f"  - name: {BETA}\n    home: acme/beta\n    path: {beta.as_posix()}\n" if beta else ""
     config.write_text(
@@ -42,15 +47,24 @@ def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int = 3, beta: Pat
     return config
 
 
-def beta_tasks(checkout: Path) -> Path:
-    """Make a copy of the acme checkout project `beta`'s: on origin/main, its own ready tasks M5-01 and M5-02."""
-    git(checkout, "rm", "-r", "--quiet", "tasks")
-    (checkout / "tasks" / "M1" / "04-local.md").unlink()  # the working-tree-only task
-    write(checkout, {"tasks/M5/01-a.md": task_file("M5-01", []), "tasks/M5/02-b.md": task_file("M5-02", [])})
-    git(checkout, "add", "tasks")
-    git(checkout, "commit", "-m", "beta tasks")
-    git(checkout, "push", "origin", "main")
-    return checkout
+def beta_tasks(root: Path) -> Path:
+    """Write project `beta`'s checkout: no task source, its scheduled tasks `a` and `b` (`set_due` makes them due)."""
+    files = {".fact/project.yaml": BETA_YAML}
+    for name in ("a", "b"):
+        files[f".fact/schedules/{name}.yaml"] = SCHEDULE.format(name=name)
+        files[f".fact/prompts/{name}.md"] = "Do it.\n"
+    write(root, files)
+    return root
+
+
+async def set_due(app: FastAPI, *keys: str, due: datetime = FIRED) -> None:
+    """Mark the scheduled tasks `keys` due, as a fire does."""
+    async with app.state.sessions() as session:
+        for key in keys:
+            row = await store.find(session, key)
+            assert row is not None, key
+            row.due_since = due
+        await session.commit()
 
 
 async def add_run(client: AsyncClient, n: int, task_key: str, trigger: str = "manual", **update: str) -> None:

@@ -145,29 +145,17 @@
         "additionalProperties": false,
         "properties": {
           "kind": {
-            "default": "files",
-            "enum": [
-              "files",
-              "github"
-            ],
-            "type": "string"
-          },
-          "path": {
-            "default": "tasks",
+            "const": "github",
             "type": "string"
           },
           "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
+            "type": "string"
           }
         },
+        "required": [
+          "kind",
+          "repo"
+        ],
         "type": "object"
       },
       "VariantConfig": {
@@ -285,12 +273,15 @@
         }
       },
       "task_source": {
-        "$ref": "#/$defs/TaskSourceConfig",
-        "default": {
-          "kind": "files",
-          "path": "tasks",
-          "repo": null
-        }
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TaskSourceConfig"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "workflows": {
         "$ref": "#/$defs/WorkflowsConfig"
@@ -817,5 +808,5 @@
       "passed": 0
     }
   },
-  "version": "0.8.2"
+  "version": "0.9.0"
 }

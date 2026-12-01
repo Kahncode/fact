@@ -163,7 +163,7 @@ const projectTasksRoute = createRoute({
   },
 });
 
-// One task's page; the key (`gh:owner/repo#12`, `task:M1-02`) is one encoded path segment.
+// One task's page; the key (`gh:owner/repo#12`, `fact:<project>/<name>`) is one encoded path segment.
 const projectTaskRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks/$key",

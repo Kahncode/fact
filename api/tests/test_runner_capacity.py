@@ -19,6 +19,7 @@ from fact.core.models import utcnow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
+from mirror_github import FakeApp
 from scheduler_env import FakeTemporal, connect_runner, write_config
 
 POOL = "local"
@@ -35,8 +36,8 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.fixture
-async def temporal(app: FastAPI) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))  # the mirror reads origin/main
+async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
     app.state.temporal = FakeTemporal()
     return app.state.temporal
 
@@ -93,7 +94,7 @@ async def test_a_heartbeat_that_keeps_free_slots_wakes_nothing(client: AsyncClie
     assert (await client.put(HEARTBEAT, json=_heartbeat(free=0))).json()["woke"] == []
     assert (await client.put(HEARTBEAT, json=_heartbeat(free=1))).json()["woke"] == [POOL]
     assert (await client.put(HEARTBEAT, json=_heartbeat(free=1))).json()["woke"] == []
-    assert temporal.started == ["run-task-M2-01-1"]
+    assert temporal.started == ["run-gh-acme-app-4-1"]
 
 
 async def test_a_pool_token_advertises_only_its_own_pool_and_machine(app: FastAPI, client: AsyncClient) -> None:

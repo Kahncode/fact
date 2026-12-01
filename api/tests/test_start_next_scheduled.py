@@ -4,7 +4,7 @@
 It runs on the workflow its file names; one not due, held, paused or with a run in progress is not started and stays
 as it was.
 
-acme's checkout declares `nightly` (a prompt file, the urgent priority so it goes before acme's file tasks) and the
+acme's checkout declares `nightly` (a prompt file, the urgent priority so it goes before acme's issues) and the
 task sync mirrors it; a test marks it due as a fire would. Temporal is a fake that records each start.
 """
 
@@ -23,6 +23,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient
+from mirror_github import FakeApp
 from scheduler_env import FakeTemporal, add_run, connect_runner, write_config
 from sqlalchemy import select
 from task_repo import PROJECT, write
@@ -44,8 +45,8 @@ def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.fixture
-async def temporal(app: FastAPI) -> FakeTemporal:
-    await sync_pass(app.state.settings, app.state.sessions, None, Deadline(60))
+async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
+    await sync_pass(app.state.settings, app.state.sessions, acme_app, Deadline(60))  # type: ignore[arg-type]
     app.state.temporal = FakeTemporal()
     await connect_runner(app.state)
     return app.state.temporal
@@ -94,13 +95,13 @@ async def test_a_due_scheduled_task_starts_once_on_its_named_workflow(
     assert (await client.patch(f"/api/v1/runs/{run.id}", json=ended)).status_code == HTTPStatus.OK
     await start_next(app.state, "local")
 
-    assert [w for w in temporal.started if "nightly" in w] == [RUN]  # the freed slot went to a file task
+    assert [w for w in temporal.started if "nightly" in w] == [RUN]  # the freed slot went to an issue
 
 
 async def test_a_scheduled_task_not_due_starts_only_with_run_now(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    assert (await start_next(app.state, "local")).started[0].workflow_id == "run-task-M2-01-1"
+    assert (await start_next(app.state, "local")).started[0].workflow_id == "run-gh-acme-app-4-1"
     scheduled = await client.post("/api/v1/runs", json={"task_key": KEY, "scheduled": True})
     assert scheduled.status_code == HTTPStatus.CONFLICT  # a stale mirror never makes the scheduler start it
     assert "is not due" in scheduled.json()["detail"]
@@ -109,7 +110,7 @@ async def test_a_scheduled_task_not_due_starts_only_with_run_now(
 
     assert response.status_code == HTTPStatus.CREATED, response.text
     assert (response.json()["workflow_type"], (await _run(app, RUN)).started_by) == ("maintenance", "person")
-    assert temporal.started == ["run-task-M2-01-1", RUN]
+    assert temporal.started == ["run-gh-acme-app-4-1", RUN]
 
 
 async def test_run_now_consumes_the_fire(app: FastAPI, client: AsyncClient, temporal: FakeTemporal) -> None:

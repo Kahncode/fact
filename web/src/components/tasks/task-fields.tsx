@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 type Detail = Schemas["TaskDetail"];
 
 // fact's labels on a task page's sidebar (`12-integrations.md`, Labels): Ready, Priority, Type and Complexity, each
-// edited in place on an open issue (`useSetTaskLabels`), then the labels these do not show. A file task keeps them in
-// its file and a scheduled task in its schedule, so theirs are read-only.
+// edited in place on an open issue (`useSetTaskLabels`), then the labels these do not show. A scheduled task keeps them
+// in its schedule, so its are read-only.
 
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;

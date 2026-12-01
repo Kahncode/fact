@@ -47,8 +47,7 @@ from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
-from fact.core.tasks import TaskSource, TaskState, TaskView, file_criteria, is_internal, is_issue, parse_key
-from fact.core.tasks.base import FILE_PREFIX
+from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL, acceptance_criteria
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
@@ -79,7 +78,7 @@ async def _source(settings: Settings, session: AsyncSession, project: str) -> As
     try:
         async with project_tasks(settings, ref) as tasks:
             if tasks is None:
-                detail = f"Project {project} has file tasks and no local checkout: its tasks cannot be read"
+                detail = f"Project {project} names no task source in its .fact/project.yaml"
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
             yield tasks.source
     except ConfigError as exc:
@@ -233,10 +232,6 @@ async def _mirrored(session: AsyncSession, project: str, key: str) -> MirroredTa
     return row
 
 
-def _criteria(key: str, body: str) -> list[str]:
-    return file_criteria(body) if key.startswith(FILE_PREFIX) else acceptance_criteria(body)
-
-
 @router.get("/projects/{project}/tasks/{key:path}")
 async def get_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
@@ -253,7 +248,7 @@ async def get_task(
     row = await _mirrored(session, project, key)
     if row is not None:
         task_key, body = row.key, row.body or ""
-        criteria = _criteria(task_key, body)
+        criteria = acceptance_criteria(body)
         queue = await project_queue(state, session, project, await _running(session, project), _ALL_STATES)
         out = TaskOut.mirrored(next(v for v in queue if v.key.lower() == task_key.lower()))
         if is_issue(task_key):
@@ -291,12 +286,12 @@ async def mark_ready(
     """
     Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
 
-    A file task is marked ready in its file instead (422). One task source reads the task and writes the labels.
+    One task source reads the task and writes the labels.
     """
     _check_key(key)
     running = await _running(session, project)
     async with _source(request.app.state.settings, session, project) as source:
-        view = await _open_issue(source, project, key, running, "set its status to ready in its file")
+        view = await _open_issue(source, project, key, running)
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
     await _write_through(request, session, background, view.task.key)
     return TaskOut.of(_marked_ready(view, running))
@@ -309,8 +304,8 @@ async def release_task(
     """
     Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
 
-    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. A file task has no
-    label to remove (422): Run now restarts it. Releasing a task that is not held changes nothing.
+    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
+    is not held changes nothing.
     """
     _check_key(key)
     running = await _running(session, project)
@@ -319,21 +314,19 @@ async def release_task(
         background.add_task(start_project_pool, request.app.state, project)
         return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
     async with _source(request.app.state.settings, session, project) as source:
-        view = await _open_issue(source, project, key, running, "start it with Run now")
+        view = await _open_issue(source, project, key, running)
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await _write_through(request, session, background, view.task.key)
     log.info("task_released", task_key=view.task.key)
     return TaskOut.of(_released(view, running))
 
 
-async def _open_issue(source: TaskSource, project: str, key: str, running: set[str], file_task: str) -> TaskView:
-    """Read the task a label write goes to: an open issue (a file task is 422, with what to do instead; closed, 409)."""
+async def _open_issue(source: TaskSource, project: str, key: str, running: set[str]) -> TaskView:
+    """Read the task a label write goes to: an open issue (an internal task is 422; closed, 409)."""
     if is_internal(key):
         detail = f"{key} is an internal task: its schedule makes it ready, and only fact writes its labels"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     view = await _read(source, project, key, running)
-    if not is_issue(view.task.key):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{view.task.key} is a file task: {file_task}")
     if view.state == TaskState.closed:
         detail = f"{view.task.key} is closed: reopen it in the tracker first"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)

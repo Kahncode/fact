@@ -5,7 +5,7 @@ Editing fact's labels on a task from its page: ready or planned, priority, work 
 `fact:ready` and `fact:planned`; `priority`, `type` and `complexity` replace every label of their prefix with the one
 chosen (`type:epic` is not a work type and stays). One task source reads the issue and writes the labels in one call,
 then the issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does.
-A file task keeps these fields in its file and an internal task in its schedule's file (422); a closed issue is 409.
+An internal task keeps these fields in its schedule's file (422); a closed issue is 409.
 """
 
 from fact.api.auth import USER
@@ -76,7 +76,7 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
     _check_key(key)
     running = await _running(session, project)
     async with _source(request.app.state.settings, session, project) as source:
-        view = await _open_issue(source, project, key, running, "edit its fields in its file")
+        view = await _open_issue(source, project, key, running)
         add, remove = label_changes(view.labels, body)
         if add or remove:
             await source.set_labels(view.task.key, add=add, remove=remove)
