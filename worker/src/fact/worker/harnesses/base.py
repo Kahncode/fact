@@ -23,7 +23,9 @@ class HarnessRequest(_Model):
     prompt: str
     handle: WorkspaceHandle  # the agent runs at its root, through the runner that made it
     model: str | None = None  # harness default when None
-    allowed_tools: list[str] = Field(default_factory=list)  # empty: the harness's own permission rules apply
+    # The session's tools and what each may do (Claude Code's rules, such as `Bash(git:*)`): it has these and nothing
+    # else, whatever the permission mode. Empty: every tool, the harness's own permission rules and mode apply.
+    allowed_tools: list[str] = Field(default_factory=list)
     max_turns: int | None = None
     permission_mode: str | None = None  # harness-specific, such as "auto" for Claude Code; None: the pool's default
     output_schema: dict[str, Any] | None = None  # JSON Schema the agent's final answer must match

@@ -11,6 +11,7 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 `activity` and `pull_requests.remember`.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -26,6 +27,7 @@ with workflow.unsafe.imports_passed_through():
         RunWaitingInput,
     )
     from fact.core.enums import NotificationKind, StepOutcome
+    from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
@@ -60,6 +62,7 @@ class _Options:
     writes: bool = True
     turn: Turn | None = None
     message: bool = False  # `context` is the person's message to the resumed session
+    tools: tuple[str, ...] = ()  # the only tools the session gets (`Agent(tools=...)`); empty: every tool
 
 
 def _limit_exhausted(result: StepResult) -> StepResult:
@@ -77,6 +80,7 @@ class AgentSteps(Component):
         pr_text: bool = True,
         ask: bool = True,
         writes: bool = True,
+        tools: Sequence[str] = (),
     ) -> StepResult:
         """
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
@@ -90,9 +94,10 @@ class AgentSteps(Component):
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
         changes nothing); its `assumptions` and `spec_ambiguous` are always kept. Instructions queued by the `steer`
         signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
-        branch head gets a warning on its step.
+        branch head gets a warning on its step. With `tools`, the session gets those tools only.
         """
-        result = await self._resumed(stage_id, prompt, context, None, _Options(writes=writes))
+        options = _Options(writes=writes, tools=tuple(tools))
+        result = await self._resumed(stage_id, prompt, context, None, options)
         while ask and (question := question_of(result)) is not None:
             answered = await self.run.asking.ask_person(stage_id, question, result.session_id)
             if answered.answer.decision != GateDecision.APPROVE:
@@ -101,7 +106,7 @@ class AgentSteps(Component):
             reply = resume_context(question, answered)
             session = result.session_id
             again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
-            result = await self._resumed(stage_id, prompt, again, session, _Options(writes=writes))
+            result = await self._resumed(stage_id, prompt, again, session, options)
         if result.outcome == StepOutcome.PASSED:
             self.run.pull_requests.remember(result, pr_text=pr_text)
         return result
@@ -208,6 +213,8 @@ class AgentSteps(Component):
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,
             message_at=options.turn.message_at if options.turn and options.message else None,
+            allowed_tools=list(options.tools),
+            factory_prompts=is_factory(run.project),
         )
         duration = timedelta(seconds=timeout_s(limits))
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

@@ -12,21 +12,30 @@ no setup command and nothing of the repository executed in a factory process.
   (`OnboardingChoices`), prefilled from `detect`; an empty home then gets its first commit (`seed_home`).
 - `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes fact's template where `.fact/` lacks it, and
   `project.yaml` from this run's choices even where a restarted run's branch has one already.
-- `check` (`Checks`) runs `fact-check .fact` as a `Script` in the sandbox, as this `.fact/` is not trusted yet; with no
-  fix agent yet (`max_fixes=0`), a failing check asks at the `needs_human` gate (approve checks again, reject ends
-  the run).
+- `write` (an `Agent`) fills in what the template left to fill: each `repo.yaml`'s setup, lint, test and build
+  commands and `project.yaml`, from the CI workflows first, then the package manifests, then the README, and cites
+  where each came from in its `notes` for `review`. It runs where the template was written into a repository with
+  code (never for an empty one, nor for a `.fact/` a person wrote whole), and again on each note `review` sends back.
+- `check` (`Checks`) runs `fact-check .fact` as a `Script` in the sandbox, as this `.fact/` is not trusted yet; its
+  fix is an agent session at `write`'s stage, with its tools, on the prompt `repair`: given the check's output, fact's
+  SDK API snapshot and the authoring rules, it ports workflows written for an older SDK, moves the `fact` range and
+  completes what is missing. Out of fixes, the `needs_human` gate asks (approve checks again, reject ends the run).
 - `setup`: the repository setup checklist, a no-op until issue 230 fills it.
-- `review` (a gate) shows the `.fact/` diff: approving opens the onboarding PR, or, when the default branch's `.fact/`
-  needed no change, activates the project at once; rejecting ends the run `needs_human` (the `write` agent it is to
-  loop back to comes next).
+- `review` (a gate) shows the `.fact/` diff as the agents left it (`scaffold` again, `diff_only`) and `write`'s notes:
+  approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
+  at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
   ends the run `stopped`. Once it is merged, `activate` makes the project `active` and closes the task as completed.
 
+Neither agent session runs the repository: both read, search and edit files and run git, nothing else (`AGENT_TOOLS`, the
+only tools their sessions get). Their prompts are the factory's own (`../prompts/`), never the repository's.
 Both scripts run fact's SDK from `main` with `uvx`, as a project's CI checks its `.fact/` (`fact.core.fact_check`).
 """
 
 from fact.sdk import (
     Activate,
+    Agent,
+    AgentResult,
     ChangeSet,
     Checks,
     Detect,
@@ -51,10 +60,12 @@ FACT_SDK = "fact-sdk @ git+https://github.com/Kahncode/fact@main#subdirectory=sd
 UVX = ["uvx", "--python", "3.15", "--from", FACT_SDK]
 CONFIGURED = (HomeState.EMPTY, HomeState.NO_FACT)  # a home without `project.yaml`: the person's choices write it
 PR_TITLE = "chore(fact): onboard this repository onto fact"
+# Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
+AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
 
 
 async def no_ci_fix(change_set: object, run: object, context: str) -> bool:  # noqa: ARG001 - the slot's shape
-    """Fix nothing (the `ci_fix` slot until onboarding's agents exist: no fix, so failing CI ends the run `needs_human`)."""
+    """Fix nothing (the `ci_fix` slot): failing CI on the onboarding PR ends the run `needs_human`."""
     return False
 
 
@@ -76,8 +87,13 @@ class Onboard(Workflow):
     detect = Detect("Detect the repository")
     configure = Stage("Configure the project", StepKind.GATE)
     scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
+    write = Agent("Fill in the config", tools=AGENT_TOOLS, pr_text=False)
     check = Checks(
-        "Check .fact/", [], max_fixes=0, script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False)
+        "Check .fact/",
+        [],
+        fix=write,  # a session at `write`'s stage, with its tools, on the prompt `repair`
+        fix_prompt="repair",
+        script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),
     )
     setup = Stage("Repository setup", StepKind.GITHUB)  # the setup checklist (issue 230): nothing yet
     review = Stage("Review .fact/", StepKind.GATE)
@@ -87,8 +103,6 @@ class Onboard(Workflow):
     async def steps(self) -> RunResult | None:
         home = await self.detect()
         if home.ends:
-            return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary=home.reason)
-        if home.state == HomeState.FACT and not home.range_ok:  # until the fix agent moves the range
             return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary=home.reason)
         if home.state != HomeState.PR_OPEN:
             written = await self._written(home)
@@ -104,7 +118,7 @@ class Onboard(Workflow):
         return None
 
     async def _written(self, home: Home) -> ScaffoldResult | None:
-        """Configure, write the template, check it and ask for review; the result, or None if a person said no."""
+        """Configure, write the config, check it and ask for review; the `.fact/` diff, or None if a person said no."""
         choices = home.choices
         if home.state in CONFIGURED:
             choices = await self._configured(home)
@@ -114,10 +128,38 @@ class Onboard(Workflow):
         subject = self.input.subject or self.input.project
         spec = ScaffoldInput(project=subject, home=home.home, default_branch=home.default_branch, choices=choices)
         written = await self.scaffold(spec)
-        await self.check()
-        details = {"summary": self._review_summary(written), "diff": written.diff, "written": written.written}
-        answer = await self.gate(self.review, details)
-        return written if answer.decision == GateDecision.APPROVE else None
+        # the template went into a repository with code (on a restart, the branch holds it already): fill it in
+        fill = home.state == HomeState.NO_FACT or (home.state != HomeState.EMPTY and bool(written.written))
+        note = ""
+        while True:
+            notes = await self._write(spec, written, note) if fill or note else ""
+            await self.check()
+            final = await self.scaffold(spec.model_copy(update={"diff_only": True}))
+            details = {
+                "summary": self._review_summary(final),
+                "diff": final.diff,
+                "written": written.written,
+                "notes": notes,
+            }
+            answer = await self.gate(self.review, details)
+            if answer.decision == GateDecision.APPROVE:
+                return final
+            if not answer.note:
+                return None
+            note = answer.note
+
+    async def _write(self, spec: ScaffoldInput, written: ScaffoldResult, note: str) -> str:
+        """Run `write` on the template (with the person's note from `review`, if any); return its notes."""
+        files = "\n".join(f"- `{path}`" for path in written.written) or "- (none: the branch holds them already)"
+        context = (
+            f"Project `{spec.project}`, home repository `{spec.home}` (default branch `{spec.default_branch}`).\n\n"
+            f"Files fact's template wrote in `.fact/` in this run:\n\n{files}"
+        )
+        if note:
+            context += f"\n\n## A person reviewed what you wrote and asked for changes\n\n{note}"
+        result: AgentResult = await self.write(context)
+        notes = result.step.outputs.get("notes")
+        return notes if isinstance(notes, str) else result.summary
 
     async def _configured(self, home: Home) -> OnboardingChoices | None:
         """Ask for the person's choices at `configure` until they are valid; None if they reject it."""
@@ -137,4 +179,7 @@ class Onboard(Workflow):
     def _review_summary(written: ScaffoldResult) -> str:
         if not written.changed:
             return "The default branch's .fact/ passes the check as it is. Approve to activate the project."
-        return "Review what onboarding wrote in .fact/. Approve to open the onboarding PR, reject to end the run."
+        return (
+            "Review what onboarding wrote in .fact/ and where each command came from. Approve to open the onboarding"
+            " PR, reject with a note to have it rewritten, or reject without one to end the run."
+        )

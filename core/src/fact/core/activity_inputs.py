@@ -78,6 +78,11 @@ class AgentStepInput(_Input):
     output_schema: dict[str, Any] | None = None
     # when the person's message was taken (workflow time): the step logs how long it took to its first answer
     message_at: datetime | None = None
+    # the session's tools in the harness's own names (`Agent(tools=...)`): it has only these; empty: every tool
+    allowed_tools: list[str] = Field(default_factory=list)
+    # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
+    # from the workspace: a run of the factory project works on another project's repository
+    factory_prompts: bool = False
 
 
 class ShellStepInput(_Input):

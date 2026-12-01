@@ -7,12 +7,14 @@ from dataclasses import dataclass, field
 import pytest
 from fact.core.activity_contract import (
     ACTIVATE_PROJECT,
+    AGENT_STEP,
     DETECT_HOME,
     OPEN_CHANGE_SET,
     PREPARE_WORKSPACE,
     RECORD_GATE_OPENED,
     SCRIPT_STEP,
     SEED_HOME,
+    AgentStepInput,
     GateOpenedInput,
     ScriptStepInput,
 )
@@ -27,8 +29,11 @@ from fact.core.onboarding import (
     ScaffoldResult,
     SeedHomeInput,
 )
-from fact.core.settings import REPO_ROOT
-from fact.core.types import RunInput, RunResult, StepResult, Task
+from fact.core.settings import REPO_ROOT, Settings
+from fact.core.types import RunInput, RunResult, StepResult, Task, WorkspaceHandle
+from fact.worker.harnesses import HarnessRequest
+from fact.worker.harnesses.claude_code import ClaudeCodeHarness
+from fact.worker.runners import LocalRunner
 from standard_env import RUNNER_QUEUE, WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import BRANCH, PR, REPO, run_input
@@ -40,6 +45,7 @@ sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
 Onboard = importlib.import_module("onboard").Onboard
 
 DIFF = "+name: widget\n"
+NOTES = "- `test`: `npm test`, from `.github/workflows/ci.yml` (job `test`)"
 CHOICES = {"task_source": "acme/widget", "runner_pool": "docker", "model": "opus"}
 
 
@@ -55,7 +61,9 @@ class Onboarding:
     home: Home
     diff: str = DIFF
     check_outcome: StepOutcome = StepOutcome.PASSED
+    check_outcomes: list[StepOutcome] = field(default_factory=list)  # the first checks, in order, then `check_outcome`
     decisions: dict[str, GateDecision] = field(default_factory=dict)
+    review_notes: list[str] = field(default_factory=list)  # each `review` rejected with this note, in order, first
     client: Client | None = None
     calls: list[tuple[str, object]] = field(default_factory=list)
     queues: dict[str, str] = field(default_factory=dict)  # stage -> the task queue its script ran on
@@ -83,17 +91,28 @@ class Onboarding:
         self.calls.append((SCRIPT_STEP, spec))
         self.queues[spec.stage_id] = activity.info().task_queue
         if spec.stage_id == "check":
-            return StepResult(outcome=self.check_outcome, summary="fact-check .fact")
-        result = ScaffoldResult(written=[".fact/project.yaml"] if self.diff else [], diff=self.diff)
+            outcome = self.check_outcomes.pop(0) if self.check_outcomes else self.check_outcome
+            summary = "fact-check .fact" if outcome == StepOutcome.PASSED else "standard.py: cannot import name 'Old'"
+            return StepResult(outcome=outcome, summary=summary)
+        written = [".fact/project.yaml"] if self.diff and not spec.input.get("diff_only") else []
+        result = ScaffoldResult(written=written, diff=self.diff)
         return StepResult(outcome=StepOutcome.PASSED, outputs={"result": result.model_dump(mode="json")})
+
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        self.calls.append((AGENT_STEP, spec))
+        outputs = {"notes": NOTES} if spec.prompt_name == "write" else {}
+        return StepResult(outcome=StepOutcome.PASSED, summary=f"{spec.prompt_name} done", outputs=outputs)
 
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:
         self.gates.append(spec)
-        decision = self.decisions.get(spec.kind)
+        decision, note = self.decisions.get(spec.kind), ""
+        if spec.kind == "review" and self.review_notes:
+            decision, note = GateDecision.REJECT, self.review_notes.pop(0)
         if decision is not None and self.client is not None:
             data = CHOICES if spec.kind == "configure" else {}
-            answer = GateAnswer(gate_id=spec.gate_id, decision=decision, data=data)
+            answer = GateAnswer(gate_id=spec.gate_id, decision=decision, note=note, data=data)
             await self.client.get_workflow_handle(activity.info().workflow_id).execute_update(ANSWER_GATE, answer)
         return f"step-{spec.gate_id}"
 
@@ -105,6 +124,7 @@ async def _run(onboarding: Onboarding, fakes: FakeActivities | None = None) -> t
         onboarding.seed_home,
         onboarding.activate_project,
         onboarding.script_step,
+        onboarding.agent_step,
         onboarding.record_gate_opened,
     ]
     env = await time_skipping_env()
@@ -142,8 +162,12 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _asked(onboarding) == ["configure", "review"]
     assert onboarding.gates[1].details["diff"] == DIFF
-    [scaffold, _] = onboarding.of(SCRIPT_STEP)
+    [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
     assert scaffold.input["choices"]["model"] == "opus"  # the configure gate's answer
+    assert shown.input["diff_only"]  # review shows the diff as the agents left it
+    filled = state == HomeState.NO_FACT  # an empty repository has nothing to read
+    assert [a.prompt_name for a in onboarding.of(AGENT_STEP)] == (["write"] if filled else [])
+    assert onboarding.gates[1].details["notes"] == (NOTES if filled else "")
     assert onboarding.queues["check"] == RUNNER_QUEUE  # the check ran in the runner, not in a factory process
     assert len(onboarding.of(SEED_HOME)) == (1 if state == HomeState.EMPTY else 0)
     assert fakes.of(PREPARE_WORKSPACE)[0].shallow
@@ -206,7 +230,40 @@ async def test_a_rejected_review_ends_the_run_needs_human() -> None:
     assert fakes.of(OPEN_CHANGE_SET) == []
 
 
-async def test_a_failing_check_asks_at_the_needs_human_gate() -> None:
+async def test_a_review_rejected_with_a_note_runs_write_again_with_it() -> None:
+    note = "lint is `npm run lint`, not eslint directly"
+    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=BOTH, review_notes=[note])
+
+    result, fakes = await _run(onboarding)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert _asked(onboarding) == ["configure", "review", "review"]
+    first, again = onboarding.of(AGENT_STEP)
+    assert (first.prompt_name, again.prompt_name) == ("write", "write")
+    assert note not in first.context
+    assert note in again.context
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+
+
+async def test_a_fact_dir_the_check_refuses_is_repaired_until_it_passes() -> None:
+    onboarding = Onboarding(
+        _home(HomeState.FACT, range_ok=False),
+        diff="",
+        check_outcomes=[StepOutcome.FAILED_ERROR, StepOutcome.FAILED_ERROR],
+        decisions={"review": APPROVE},
+    )
+
+    result, _ = await _run(onboarding)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    repairs = onboarding.of(AGENT_STEP)  # a person wrote this `.fact/`: no `write` session fills it in
+    assert [(r.stage_id, r.prompt_name) for r in repairs] == [("write", "repair")] * 2
+    assert "cannot import name 'Old'" in repairs[0].context  # the check's output
+    assert [s.stage_id for s in onboarding.of(SCRIPT_STEP)] == ["scaffold", "check", "check", "check", "scaffold"]
+    assert _asked(onboarding) == ["review"]
+
+
+async def test_out_of_repairs_the_check_asks_at_the_needs_human_gate() -> None:
     onboarding = Onboarding(
         _home(HomeState.FACT), check_outcome=StepOutcome.FAILED_CHECKS, decisions={"needs_human": GateDecision.REJECT}
     )
@@ -215,4 +272,26 @@ async def test_a_failing_check_asks_at_the_needs_human_gate() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert _asked(onboarding) == ["needs_human"]
-    assert "after 0 fix sessions" in onboarding.gates[0].details["summary"]  # no fix agent ran
+    assert "after 3 fix sessions" in onboarding.gates[0].details["summary"]
+
+
+async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> None:
+    onboarding = Onboarding(_home(HomeState.NO_FACT), check_outcomes=[StepOutcome.FAILED_ERROR], decisions=BOTH)
+
+    await _run(onboarding)
+
+    sessions = onboarding.of(AGENT_STEP)
+    assert {s.prompt_name for s in sessions} == {"write", "repair"}
+    harness = ClaudeCodeHarness(LocalRunner(Settings()), ["claude"])
+    for session in sessions:
+        assert session.factory_prompts  # the factory's own prompts, never the repository's
+        request = HarnessRequest(
+            prompt="x",
+            handle=WorkspaceHandle(run_id="r", root="/ws", task_queue=RUNNER_QUEUE),
+            allowed_tools=session.allowed_tools,
+        )
+        argv = harness.build_argv(request)
+        allowed = argv[argv.index("--allowedTools") + 1 :]
+        assert "Bash(git:*)" in allowed
+        assert "Bash" not in allowed  # git only, no general shell
+        assert argv[argv.index("--permission-mode") + 1] == "dontAsk"  # nothing the rules do not allow runs

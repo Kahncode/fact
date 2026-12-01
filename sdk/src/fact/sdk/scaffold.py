@@ -6,13 +6,15 @@ repository's clone (`docs/spec/12-integrations.md`, Onboarding a project), by th
 (`fact.core.onboarding.ScaffoldInput`: the project, its home and the person's choices) is the JSON file `FACT_INPUT`
 names, its result (`ScaffoldResult`) goes to `FACT_RESULT`.
 
-It writes `.fact/project.yaml` from the choices, `.fact/repo.yaml`, and the stock `standard` workflow with its
-settings and prompts (`template/`, beside this module), each file only where the clone has none (but
+It writes `.fact/project.yaml` from the choices (with `workflows.plan: plan` and the default `planning.direct_paths`),
+`.fact/repo.yaml`, and the stock `standard` and `plan` workflows with their settings and prompts (`template/`, beside
+this module), each file only where the clone has none (but
 `project.yaml` again when the default branch has none: its choices were answered in this run, while a restarted run
 resumes from the branch an earlier run pushed, whose `project.yaml` holds the earlier choices), so a `.fact/` a
 person wrote keeps every file of its own; one with workflows of its own gets no stock workflow or prompt. It commits what it wrote and returns the files and the diff of `.fact/`
 against the default branch, which the `review` gate shows; no diff means the default branch's `.fact/` is the whole
-config already.
+config already. With `diff_only` in its input it writes nothing and returns that diff alone: the `onboard` workflow
+asks for it again once its agents changed the branch.
 """
 
 import json
@@ -29,7 +31,9 @@ from fact.core.step_protocol import INPUT_ENV, RESULT_ENV
 from fact.core.types import cut_text
 from fact.core.version import VERSION
 
-COMMIT_MESSAGE = "chore(fact): add fact's config, the stock standard workflow and its prompts"
+COMMIT_MESSAGE = "chore(fact): add fact's config, the stock standard and plan workflows and their prompts"
+# `planning.direct_paths`: what a planning run pushes straight to the default branch, the docs and top-level Markdown.
+PLANNING_PATHS = ("docs/**", "*.md")
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # pragma: allowlist secret - git's empty tree, the base of a home with no default branch
 
 
@@ -48,7 +52,8 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config["repositories"] = repositories
     if choices.task_source:
         config["task_source"] = {"kind": "github", "repo": choices.task_source}
-    config["workflows"] = {"default": "standard"}
+    config["workflows"] = {"default": "standard", "plan": "plan"}
+    config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     config["runner_pool"] = choices.runner_pool
     config["defaults"] = {"harness": choices.harness, "model": choices.model}
     header = "# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.\n"
@@ -120,6 +125,8 @@ def on_default_branch(clone: Path, default_branch: str) -> bool:
 
 def scaffold(clone: Path, spec: ScaffoldInput) -> ScaffoldResult:
     """Write the missing template files in `clone`, commit them, and return them with the `.fact/` diff."""
+    if spec.diff_only:  # the agents wrote since: nothing to add, only the diff `review` shows
+        return ScaffoldResult(diff=cut_text(fact_diff(clone, spec.default_branch), DIFF_MAX_BYTES))
     rewrite = frozenset() if on_default_branch(clone, spec.default_branch) else frozenset({PROJECT_FILE})
     written = write_missing(clone, wanted(clone, template_files(spec)), rewrite)
     if written:
