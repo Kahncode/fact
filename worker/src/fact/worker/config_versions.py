@@ -20,13 +20,15 @@ back to a draining version makes that one current again. Only the worker that ma
 it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so older
 generations only drain and never race on the same clones); a generation's worker records each swap and each drained
 version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
+Workers are kept per (project, build id) (`version_stacks.py`); a version clashing with another project's served one
+(home or build id) is refused before any starts, and each round starts again those of a served version that has none.
 A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is
 the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
 """
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from contextlib import AbstractAsyncContextManager, AsyncExitStack
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
 from fact.core.factory_project import is_factory
@@ -37,6 +39,7 @@ from fact.worker.load_errors import refused_of
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.refusal_book import RefusalBook
 from fact.worker.refusals import refusal_key
+from fact.worker.version_stacks import WorkerStacks
 
 log = get_logger(__name__)
 
@@ -71,7 +74,7 @@ class ConfigVersions:
         self.current: dict[str, ProjectWorkflows] = {}  # project name to its current version
         self.draining: dict[str, ProjectWorkflows] = {}  # build id to a version runs are still pinned to
         self._homes: dict[str, str] = {}  # project name to its home, for every project watched
-        self._workers: dict[str, AsyncExitStack] = {}  # build id to its running workers
+        self._workers = WorkerStacks(ops.start)  # (project, build id) to its running workers
         self._seen: dict[str, str] = {}  # project name to the last home SHA settled (loaded, or failing its check)
         self._refusals = RefusalBook(ops.refused, ops.key, ops.resolve, ops.sweep)
         self.dropping: set[str] = set()  # deleted projects whose removal is not done yet
@@ -108,23 +111,15 @@ class ConfigVersions:
         for version in draining:
             self.draining[version.version] = version
         for version in [*current, *draining]:
-            await self._start_workers(version)
+            await self._workers.start(version)
 
-    async def _start_workers(self, version: ProjectWorkflows) -> None:
-        async with AsyncExitStack() as stack:  # closed again if the workers fail to start
-            await stack.enter_async_context(self._ops.start(version))
-            self._workers[version.version] = stack.pop_all()
-
-    async def _stop_workers(self, version: ProjectWorkflows) -> None:
-        stack = self._workers.pop(version.version, None)
-        if stack is not None:
-            await stack.aclose()
+    def _served(self, but: str) -> list[ProjectWorkflows]:
+        """Every version served (current or draining) of another project than `but`."""
+        return [v for v in (*self.current.values(), *self.draining.values()) if v.project != but]
 
     async def aclose(self) -> None:
         """Stop every version's workers (gracefully, as at shutdown)."""
-        while self._workers:
-            _, stack = self._workers.popitem()
-            await stack.aclose()
+        await self._workers.aclose()
 
     async def run(self, interval_s: float) -> None:
         """Watch and drain every `interval_s` until cancelled; a round that fails is logged and the next one runs."""
@@ -136,7 +131,7 @@ class ConfigVersions:
                 log.exception("config_round_failed")
 
     async def check(self) -> None:
-        """One round: look for a new version of each project (when watching), then stop the drained versions."""
+        """One round: look for each project's new version (when watching), stop the drained, restart the lost."""
         if self._ops.before_round is not None:
             try:
                 await self._ops.before_round()
@@ -154,6 +149,7 @@ class ConfigVersions:
                     await self._refusals.transient(refused_of(project, failure))
             await self._refusals.round_done()
         await self._drain()
+        await self._workers.reconcile([*self.current.values(), *self.draining.values()])
 
     def _still_watching(self) -> bool:
         watching = self._watch()
@@ -192,7 +188,7 @@ class ConfigVersions:
         for version in versions:
             self.draining.pop(version.version, None)
             try:
-                await self._stop_workers(version)
+                await self._workers.stop(version)
             except Exception:
                 log.exception("dropped_workers_not_stopped", project=project, version=version.version)
         if self._ops.drop is not None:
@@ -227,7 +223,7 @@ class ConfigVersions:
             return
         try:
             new = await self._ops.load(project, home, sha)
-            check_duplicates([v for v in self.current.values() if v.project != project], new)
+            check_duplicates(self._served(project), new)  # never two pollers on one queue and build id
         except Exception as exc:  # noqa: BLE001 - classified: settled until the next commit, or tried again
             await self._failed(refused_of(project, exc, sha))
             return
@@ -262,17 +258,20 @@ class ConfigVersions:
 
     async def _swap(self, old: ProjectWorkflows | None, new: ProjectWorkflows) -> None:
         """Make `new` current with its own workers (a draining one's again), and drain `old`."""
+        check_duplicates(self._served(new.project), new)  # before any worker starts
         again = self.draining.pop(new.version, None)
+        started = False
         try:
             if again is None:
-                await self._start_workers(new)
+                await self._workers.start(new)
+                started = True
             await self._ops.make_current(new)
         except Exception as exc:
             log.exception("config_version_not_current", project=new.project, version=new.version)
-            if again is None:
-                await self._stop_workers(new)
-            else:
+            if again is not None:
                 self.draining[new.version] = again
+            elif started:
+                await self._workers.stop(new)  # this project's stack only: never another's sharing its build id
             self._seen.pop(new.project, None)  # tried again next round
             await self._refusals.transient(Refused(new.project, f"cannot make it current: {exc}", new.home_sha))
             return
@@ -292,7 +291,7 @@ class ConfigVersions:
                 log.warning("drainage_unknown", project=version.project, version=version.version)
                 continue
             if drained and self.draining.pop(version.version, None) is not None:
-                await self._stop_workers(version)
+                await self._workers.stop(version)
                 try:
                     self._ops.forgot(version)
                 except Exception:  # its record stays: a restart loads it, finds it drained and stops it again
