@@ -120,5 +120,6 @@ fact has one version (`0.7.0`, in the root `pyproject.toml`; before 1.0 a breaki
 - **Design:** `docs/spec/`, one file per section, starting from `docs/spec/README.md`.
 - **Architecture:** `docs/ARCHITECTURE.md`, index of components and what exists in code today.
 - **Deploy:** `docs/deploy.md`, setting up the hosted factory on Railway and Supabase step by step: the images (`docker/`), the Railway project (`.railway/railway.py`), settings (`fact.production.yaml`, `FACT_ENV=production`), every service variable, Resend, Cloudflare DNS and Access, the GitHub App, the first pool token and the PC's runner; after setup, CI deploys every version bump of `main`.
+- **Site:** `site/`, the public website `sofact.dev` (Astro, Cloudflare Pages); `site/README.md` runs it, `docs/spec/20-site.md` designs it.
 - **Work:** GitHub issues on `Kahncode/fact`. `tasks/backlog.md` holds ideas not yet planned.
 
