@@ -5,7 +5,7 @@ A pool is a factory resource (`Settings.pools`); a project names the one it runs
 `.fact/project.yaml`, read from its checkout or its home on GitHub). Every run of a pool's projects holding a slot
 (`runs.holds_slot`: from its start until a long wait gives it back, `fact.api.slots`) counts against its
 `max_concurrent_runs`. A project naming a pool the factory settings do not
-define is on none, its tasks held `incompatible`.
+define is on none, its tasks held `factory` (a factory problem, as is a `fact` range only a newer fact satisfies).
 
 A project without a checkout is read from GitHub, so its config is kept for `HOME_TTL` seconds: the scheduler reads
 the members on every pass, and each event (hydrate, run end, sync) runs several. A project whose config cannot be read
@@ -47,6 +47,8 @@ class Member:
     pool: str = DEFAULT_POOL
     incompatible: str = ""
     paused: bool = False  # the scheduler starts none of its tasks
+    # `incompatible` is a factory problem (a pool the settings lack, a range only a newer fact satisfies): see Home
+    factory_problem: bool = False
 
 
 async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
@@ -83,10 +85,11 @@ async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = Fal
     try:
         project_pool(config, settings)
     except ConfigError as exc:
-        return Member(ref.name, config.runner_pool, str(exc), paused)
+        return Member(ref.name, config.runner_pool, str(exc), paused, factory_problem=True)
     mismatch = incompatible(config)
     refused = str(mismatch) if mismatch else refused_incompatible(settings.data_dir, ref.name)
-    return Member(ref.name, config.runner_pool, refused, paused)
+    above = mismatch is not None and mismatch.direction == "above"
+    return Member(ref.name, config.runner_pool, refused, paused, factory_problem=above)
 
 
 async def members(settings: Settings, session: AsyncSession) -> list[Member]:

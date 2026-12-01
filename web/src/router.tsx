@@ -9,6 +9,7 @@ import { InsightsPage } from "@/routes/insights";
 import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
+import { OnboardingPage } from "@/routes/onboarding";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
@@ -64,7 +65,9 @@ const newProjectRoute = createRoute({
     const navigate = newProjectRoute.useNavigate();
     return (
       <NewProjectPage
-        onRegistered={(project) => navigate({ to: "/projects/$project", params: { project } })}
+        onRegistered={(project) =>
+          navigate({ to: "/projects/$project/onboarding", params: { project } })
+        }
       />
     );
   },
@@ -241,6 +244,19 @@ const projectSettingsRoute = createRoute({
   },
 });
 
+// An onboarding project's one page (`ProjectLayout` sends every other page of it here until it is active).
+const projectOnboardingRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "onboarding",
+  component: function ProjectOnboarding() {
+    const { project } = projectOnboardingRoute.useParams();
+    const navigate = projectOnboardingRoute.useNavigate();
+    return (
+      <OnboardingPage project={project} onAbandoned={() => void navigate({ to: "/projects" })} />
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   homeRoute,
@@ -256,6 +272,7 @@ const routeTree = rootRoute.addChildren([
     projectRunRoute,
     projectInsightsRoute,
     projectSettingsRoute,
+    projectOnboardingRoute,
   ]),
 ]);
 

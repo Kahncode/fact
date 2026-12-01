@@ -31,5 +31,6 @@ test("every project's runs are at /runs", async ({ page }) => {
   await page.keyboard.press("g");
   await page.keyboard.press("r");
   await expect(page).toHaveURL(/\/runs$/);
-  await expect(page.getByRole("table", { name: "Runs" }).getByRole("row")).toHaveCount(16);
+  // demo's runs and the onboarding run of `widgets`, in `factory` (`seeded_onboarding.py`), with the header row
+  await expect(page.getByRole("table", { name: "Runs" }).getByRole("row")).toHaveCount(17);
 });

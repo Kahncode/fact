@@ -562,6 +562,38 @@
         "title": "DayRuns",
         "type": "object"
       },
+      "DraftIn": {
+        "properties": {
+          "message": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "DraftIn",
+        "type": "object"
+      },
+      "DraftStarted": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunStarted"
+          }
+        },
+        "required": [
+          "key",
+          "run"
+        ],
+        "title": "DraftStarted",
+        "type": "object"
+      },
       "Figures": {
         "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
         "properties": {
@@ -997,7 +1029,8 @@
           "failure_cap",
           "cap",
           "runners",
-          "incompatible"
+          "incompatible",
+          "factory"
         ],
         "title": "Hold",
         "type": "string"
@@ -3457,6 +3490,18 @@
             ],
             "title": "Pool"
           },
+          "project": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
           "sandbox": {
             "anyOf": [
               {
@@ -4678,7 +4723,8 @@
       "RunTrigger": {
         "enum": [
           "manual",
-          "scheduler"
+          "scheduler",
+          "plan"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -9225,6 +9271,56 @@
         "summary": "Activate Project"
       }
     },
+    "/api/v1/projects/{project}/drafts": {
+      "post": {
+        "description": "Create a draft (New task) whose body is the person's first message, and start its planning run at once.",
+        "operationId": "new_task_api_v1_projects__project__drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Task"
+      }
+    },
     "/api/v1/projects/{project}/github/check": {
       "post": {
         "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).",
@@ -9635,6 +9731,24 @@
             }
           },
           {
+            "description": "True: only the drafts (New task's); false: none of them",
+            "in": "query",
+            "name": "draft",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: only the drafts (New task's); false: none of them",
+              "title": "Draft"
+            }
+          },
+          {
             "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
             "in": "query",
             "name": "closed_since",
@@ -9822,6 +9936,55 @@
           }
         },
         "summary": "Set Task Labels"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/plan": {
+      "post": {
+        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.",
+        "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Task"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/ready": {

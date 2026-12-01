@@ -1,8 +1,10 @@
 import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { useLocation, useParams } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import type { Schemas } from "@/api/client";
+import { FACTORY_PROJECT } from "@/lib/factory";
+import { isOnboardingPath } from "@/lib/onboarding";
 
 // The app's one `EventSource` (docs/spec/11-ui-and-notifications.md, Frontend tech): `/api/v1/stream` sends a hint
 // `{type, id, project, run}` for each changed run, step, notification or project; the client refetches what shows it.
@@ -40,22 +42,26 @@ function refetch(client: QueryClient, type: ChangeType) {
  * The stream topics of the page at these route parameters: a run page's run (its steps included), a project page's
  * project, else `home` (every project's hints: Home, the global inbox, the Runs and Projects pages). Every page but
  * `home`, which has them already, adds `notifications`: the shell's badge and desktop notifications are about every
- * project, whatever page shows.
+ * project, whatever page shows. An onboarding view adds the factory project's: its run is the factory's.
  */
 export function pageTopics(params: {
   project?: string | undefined;
   runId?: string | undefined;
+  onboarding?: boolean;
 }): string[] {
   if (params.runId) {
     return [`run:${params.runId}`, "notifications"];
   }
-  return params.project ? [`project:${params.project}`, "notifications"] : ["home"];
+  if (!params.project) return ["home"];
+  const factory = params.onboarding ? [`project:${FACTORY_PROJECT}`] : [];
+  return [`project:${params.project}`, ...factory, "notifications"];
 }
 
 /** Follows the topics of the page the router shows, reconnecting when they change. */
 export function usePageLiveUpdates() {
   const { project, runId } = useParams({ strict: false });
-  useLiveUpdates(pageTopics({ project, runId }));
+  const { pathname } = useLocation();
+  useLiveUpdates(pageTopics({ project, runId, onboarding: isOnboardingPath(pathname) }));
 }
 
 function streamUrl(topics: readonly string[]): URL {

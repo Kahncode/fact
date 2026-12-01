@@ -55,3 +55,11 @@ export function useProjectSummaries() {
 export function mergedCount(activity: ProjectActivity): number {
   return activity.merged_days.reduce((sum, day) => sum + day.prs, 0);
 }
+
+export type ProjectState = "Active" | "Onboarding" | "Paused";
+
+/** Where the project stands: onboarding until it is active, then active or paused. */
+export function projectState(project: ProjectSummary["project"]): ProjectState {
+  if (project.status === "onboarding") return "Onboarding";
+  return project.paused ? "Paused" : "Active";
+}

@@ -7,8 +7,7 @@ land on the default branch, only under the project's planning paths (`planning.d
 a commit outside them pushes nothing, and the agent hears of it with the next message. Every reply may carry the
 current proposal (the tasks to create and the edits to existing ones); Apply writes it through the task source (the
 `apply_proposal` control activity), as many times as the person likes; Finish ends the run. A project names this
-workflow as its planner with `workflows.plan` in `.fact/project.yaml` (fact's own does not set it yet: `main`'s
-parser refuses the field; `tasks/backlog.md`, Planning).
+workflow as its planner with `workflows.plan` in `.fact/project.yaml`.
 """
 
 from fact.sdk import Interactive, Proposal, Workflow, workflow

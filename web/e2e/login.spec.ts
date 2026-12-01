@@ -22,6 +22,9 @@ test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("every page sends you to the login page", async ({ page }) => {
+    // One test loads every page in turn: on a busy CI runner (the dev server compiling, the other workers' scenarios
+    // running) that takes most of the default 30 s, so the budget grows with the pages, as a test per page would get.
+    test.setTimeout(PAGES.length * 10_000);
     for (const path of PAGES) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login(\?|$)/);

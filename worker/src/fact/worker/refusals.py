@@ -118,6 +118,7 @@ def refusal_of(item: Refused, who: Who) -> Refusal:
         sandbox=item.sandbox,
         file=item.file,
         line=item.line,
+        project=item.project if item.refusal_class == RefusalClass.FACTORY else None,
     )
 
 

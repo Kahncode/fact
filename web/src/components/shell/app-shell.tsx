@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { projectsQuery } from "@/api/queries";
 import { Header } from "@/components/shell/header";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
@@ -29,6 +31,9 @@ function SignedInShell() {
   useDesktopNotifications();
   const { project } = useParams({ strict: false });
   const [help, setHelp] = useState(false);
+  // an onboarding project has no tabs: its one page is the onboarding view
+  const projects = useQuery({ ...projectsQuery, enabled: project !== undefined });
+  const onboarding = projects.data?.find((each) => each.name === project)?.status === "onboarding";
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex min-h-24 items-stretch border-b bg-paper-raised">
@@ -55,7 +60,7 @@ function SignedInShell() {
               setHelp(true);
             }}
           />
-          {project && <ProjectTabs project={project} />}
+          {project && !onboarding && <ProjectTabs project={project} />}
         </div>
       </header>
       <Outlet />

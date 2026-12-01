@@ -40,6 +40,9 @@ class Hold(StrEnum):
     CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`, across every project on it
     RUNNERS = "runners"  # no runner of its pool is connected with a free slot (or every one is paused on its usage)
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
+    # a factory problem refuses its project (a runner pool the factory lacks, a `fact` range only a newer fact
+    # satisfies): no change in the project fixes it, whoever runs the factory does (its card is on Home)
+    FACTORY = "factory"
 
 
 class _Model(BaseModel):
@@ -58,9 +61,11 @@ class ReadyTask(_Model):
     gated_by: str | None = None  # the nearest ancestor not marked ready
     failed_runs: int = 0  # failed runs in a row, counted since the last run a person started
     last_run_id: str | None = None  # its newest counted run, if any
-    hold: Hold | None = None  # PAUSED, INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
+    hold: Hold | None = (
+        None  # PAUSED, FACTORY, INCOMPATIBLE, NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP, from the mirror
+    )
     # the task's own hold (NEEDS_HUMAN, PARENT, DEPENDENCY or FAILURE_CAP), whatever holds its whole project: `hold`
-    # names the project's first (PAUSED, INCOMPATIBLE), which is what the scheduler reads; this is for display
+    # names the project's first (PAUSED, FACTORY, INCOMPATIBLE), which is what the scheduler reads; this is for display
     task_hold: Hold | None = None
     incompatible: str = ""  # why this fact cannot run its project (`project_config.incompatible`), with INCOMPATIBLE
 
@@ -139,7 +144,7 @@ def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tupl
         if record.outcome != RunOutcome.FAILED:
             break
         failed += 1
-        if record.trigger == RunTrigger.MANUAL:
+        if record.trigger != RunTrigger.SCHEDULER:  # a person started it
             break
     return True, failed, Hold.FAILURE_CAP if failed >= max_failed else None
 
@@ -150,9 +155,12 @@ def start_order(task: ReadyTask) -> tuple[int, int, str]:
     return PRIORITIES.index(task.effective_priority), number, task.task_id
 
 
+FACTORY_HELD = "held by a factory problem: see Home"  # the Refusals card, on Home, says what and who fixes it
+
 _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
     Hold.PAUSED: lambda t: f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page",
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
+    Hold.FACTORY: lambda _: FACTORY_HELD,
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",
     Hold.PARENT: lambda t: f"waits for its ancestor {t.gated_by} to be marked ready",
     Hold.DEPENDENCY: lambda t: "waits on " + ", ".join(t.waiting_on),

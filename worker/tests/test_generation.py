@@ -1,21 +1,17 @@
 """A worker serving a generation loads its recorded home SHAs; only the newest one makes its versions current."""
 
-import json
 import subprocess
 import uuid
-from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
-import httpx
 import pytest
 from fact.core import generations
-from fact.core.refusals import RefusalClass, RefusalWorker
+from fact.core.refusals import RefusalClass
 from fact.core.settings import ProjectRef, Settings
 from fact.core.version import VERSION
 from fact.worker.generation import (
     GenerationMismatchError,
-    Refused,
     Served,
     make_current,
     record_drained,
@@ -24,7 +20,6 @@ from fact.worker.generation import (
     still_newest,
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
-from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.runners import LocalRunner
 
 HELLO = """
@@ -171,60 +166,6 @@ async def test_a_worker_refuses_another_pins_generation(
         await serve(settings, runner, other.id, refs)
 
 
-async def test_a_refused_version_sends_one_error_notification_per_version() -> None:
-    sent: list[dict] = []
-    paths: list[str] = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        sent.append(json.loads(request.content))
-        paths.append(request.url.path)
-        return httpx.Response(201, json={"id": len(sent)})
-
-    sha = "a" * 40
-    build = "sandbox 'base' failed to build: #5 DONE 0.4s"
-    first = Refused("acme", build, sha, "base", RefusalClass.PROJECT, file=".fact/sandboxes/base/Dockerfile")
-    restart = replace(first, error=build.replace("0.4s", "0.7s"))  # build output differs
-    runner = Who(RefusalWorker.RUNNER, "kryopc", "docker")
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        await notify_refused(http, "http://api.test", [first])
-        await notify_refused(http, "http://api.test", [restart], runner)  # a runner's own route
-
-    assert paths == ["/api/v1/notifications", "/api/v1/runner/notifications"]
-    assert (sent[0]["kind"], sent[0]["project"], sent[0]["body"]) == ("error", "acme", first.error)
-    assert sent[0]["dedupe_key"] == sent[1]["dedupe_key"]  # the API keeps one per key: a restart repeats nothing
-    assert sent[1]["refusal"] == {
-        "class": "project",
-        "worker": "runner",
-        "machine_id": "kryopc",
-        "pool": "docker",
-        "home_sha": sha,
-        "sandbox": "base",
-        "file": ".fact/sandboxes/base/Dockerfile",
-        "line": None,
-    }
-
-
-async def test_a_factory_problem_is_one_notification_with_no_project_named_by_its_machine() -> None:
-    sent: list[dict] = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        sent.append(json.loads(request.content))
-        return httpx.Response(204)
-
-    docker = [Refused(p, "Docker is not available", "a" * 40, cause="docker", pool="docker") for p in ("a", "b")]
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        await notify_refused(http, "http://api.test", docker, Who(RefusalWorker.RUNNER, "kryopc"))
-        await notify_refused(http, "http://api.test", docker[:1])  # the control worker: never its host name
-
-    assert {s["dedupe_key"] for s in sent[:2]} == {"machine_refused:runner:kryopc:docker"}
-    assert [s["project"] for s in sent] == [None, None, None]
-    assert sent[0]["title"] == "Runner `kryopc` (pool `docker`): Docker is not available"
-    assert (sent[2]["dedupe_key"], sent[2]["title"]) == (
-        "machine_refused:control:docker",
-        "Worker `control`: Docker is not available",
-    )
-
-
 async def test_the_newest_generation_records_the_projects_it_refuses_as_incompatible_until_they_load(
     settings: Settings, refs: list[ProjectRef], project: str, home: Home, runner: LocalRunner
 ) -> None:
@@ -249,32 +190,6 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
     assert generations.refused_incompatible(settings.data_dir, project) == ""
     recorded = generations.read(_dir(settings), created.id)
     assert (recorded.projects, recorded.draining) == ({project: head}, {})
-
-
-async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox() -> None:
-    resolved: list[str] = []
-    listed = [
-        {"id": 1, "project_id": 7, "dedupe_key": "version_refused:acme:abc:"},
-        {
-            "id": 2,
-            "project_id": 8,
-            "dedupe_key": "version_refused:acme-two:def:",
-        },  # another project, sharing the prefix
-        {"id": 3, "project_id": None, "dedupe_key": "version_refused:acme:0123:"},  # an older worker sent no project
-    ]
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            by_project = "project" in request.url.params
-            items = [n for n in listed if not by_project or n["project_id"] is not None]
-            return httpx.Response(200, json={"items": items, "count": len(items)})
-        resolved.append(request.url.path)
-        return httpx.Response(200, json={})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        await resolve_refusals(http, "http://api.test", "acme")
-
-    assert resolved == ["/api/v1/notifications/1/resolve", "/api/v1/notifications/3/resolve"]
 
 
 def test_only_the_newest_generation_keeps_watching_its_projects(settings: Settings) -> None:

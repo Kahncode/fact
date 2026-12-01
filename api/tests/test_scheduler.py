@@ -141,6 +141,25 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     assert "declares fact '~0.0'" in refused.json()["detail"]
 
 
+@pytest.mark.parametrize(
+    "change",
+    [("runner_pool: local", "runner_pool: gpu"), ('fact: "~0.9"', 'fact: ">=99.0"')],
+    ids=["a pool the factory lacks", "a range only a newer fact satisfies"],
+)
+async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(
+    client: AsyncClient, checkout: Path, change: tuple[str, str]
+) -> None:
+    """No change in the project fixes it: its tasks say so and send the person to Home, where its card is."""
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace(*change)})
+
+    preview = (await client.get(PREVIEW)).json()
+    assert {(p["hold"], p["detail"]) for p in preview["tasks"]} == {("factory", "held by a factory problem: see Home")}
+    tasks = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
+    held = [t for t in tasks if t["queue"] == "held" and t["task_hold"] is None]
+    assert held
+    assert {(t["hold"], t["hold_detail"]) for t in held} == {("factory", "held by a factory problem: see Home")}
+
+
 async def test_active_runs(client: AsyncClient) -> None:
     await add_run(client, 1, "gh:acme/app#6", status="waiting")  # paused on the usage limit: counts
     await add_run(client, 2, "gh:acme/app#4", **FAILED)

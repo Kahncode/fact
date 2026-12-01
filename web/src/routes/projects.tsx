@@ -2,7 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { ProjectsTable } from "@/components/projects/projects-table";
-import { useProjectSummaries, type ProjectSummary } from "@/components/projects/summary";
+import {
+  projectState,
+  useProjectSummaries,
+  type ProjectSummary,
+} from "@/components/projects/summary";
 import { Page } from "@/components/page";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -12,12 +16,13 @@ import { Segmented } from "@/components/ui/segmented";
 // its name and home repository and filtered by state, in one table sorted by what needs you, with its last 7 days. New
 // project, the page's one primary action, sits at the right of the title.
 
-type StateFilter = "all" | "active" | "paused";
+type StateFilter = "all" | "active" | "onboarding" | "paused";
 
 const STATES: Record<StateFilter, { label: string; keep: (row: ProjectSummary) => boolean }> = {
   all: { label: "All", keep: () => true },
-  active: { label: "Active", keep: (row) => !row.project.paused },
-  paused: { label: "Paused", keep: (row) => row.project.paused },
+  active: { label: "Active", keep: (row) => projectState(row.project) === "Active" },
+  onboarding: { label: "Onboarding", keep: (row) => projectState(row.project) === "Onboarding" },
+  paused: { label: "Paused", keep: (row) => projectState(row.project) === "Paused" },
 };
 
 function matches(row: ProjectSummary, text: string) {

@@ -20,6 +20,7 @@ MACHINE = {
     "sandbox": None,
     "file": None,
     "line": None,
+    "project": None,
 }
 PROJECT = {**MACHINE, "class": "project", "worker": "control", "machine_id": None, "home_sha": "a" * 40}
 PROJECT |= {"file": ".fact/project.yaml", "line": 3}
@@ -55,6 +56,16 @@ async def test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the
 
     assert (again.status_code, again.json()["id"], again.json()["resolved_at"]) == (HTTPStatus.OK, first["id"], None)
     assert again.json()["body"] == "it failed again"
+
+
+async def test_a_factory_problem_is_in_no_projects_inbox(client: AsyncClient) -> None:
+    body = {"kind": "error", "title": "Docker", "dedupe_key": "machine_refused:control:docker", "refusal": MACHINE}
+    await client.post("/api/v1/notifications", json=body)
+
+    every = (await client.get("/api/v1/notifications")).json()["items"]
+    projects = (await client.get("/api/v1/notifications", params={"project": "fact"})).json()["items"]
+
+    assert ([n["dedupe_key"] for n in every], projects) == (["machine_refused:control:docker"], [])
 
 
 async def test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machine(
