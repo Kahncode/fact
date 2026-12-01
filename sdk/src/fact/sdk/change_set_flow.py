@@ -19,6 +19,9 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
   requesting changes gets a `review_reply` session, whose `implement` runs the workflow's `rework` and loops CI again,
   then review is asked again.
+- **One ask per review round**: each round waiting on a person's review sends its own `prs_ready` (the first keyed
+  `prs_ready`, each review asked again after a round `prs_ready:<n>`, with the same reasons); the API resolves it once
+  that round's `wait_for_review` step ends (`fact.api.notification_resolve`), as a review answered it.
 
 A loop out of attempts ends the run `needs_human` with the PRs open, with no gate.
 """
@@ -63,6 +66,8 @@ class ChangeSetFlow:
         self.step = step
         self.run = run
         self.review = review
+        self.reasons: Sequence[str] = ()  # why a person reviews, from classify: told again on every ask
+        self.asks = 0  # the review rounds asked of a person, each its own `prs_ready`
 
     async def ship(self) -> RunOutput:
         """Open the change set, loop CI, then merge or wait for review; return the change set output."""
@@ -181,8 +186,15 @@ class ChangeSetFlow:
 
     async def until_closed(self, prs: list[PRRef], reasons: Sequence[str]) -> None:
         """Tell a person the PRs are ready, and follow their review until every PR is merged or closed."""
-        await self.run.human.notify_prs_ready(prs, reasons=reasons)
+        self.reasons = reasons
+        await self.ask_review(prs)
         await self.run.reviews.until_reviewed(prs, self.on_review)
+
+    async def ask_review(self, prs: Sequence[PRRef]) -> None:
+        """Tell a person the PRs wait for their review: a `prs_ready` of its own for each round."""
+        self.asks += 1
+        key = "" if self.asks == 1 else f"prs_ready:{self.asks}"
+        await self.run.human.notify_prs_ready(prs, reasons=self.reasons, key=key)
 
     async def on_review(self, event: ReviewEvent) -> None:
         """Merge an approved PR alone (`merge_approved`); a review requesting changes gets a round."""
@@ -236,3 +248,4 @@ class ChangeSetFlow:
             await self.push()
             await self.ci_loop(list(run.prs))
         await run.reviews.request_review(event.pr, [event.reviewer])
+        await self.ask_review(run.prs)

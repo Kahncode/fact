@@ -5,7 +5,9 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 
 - `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended.
 - `prs_ready`: the run's change set is `merged` or `closed`, recorded by its workflow or, once the run ended, by the
-  task sync's pull requests phase (`fact.api.sync.pull_requests`).
+  task sync's pull requests phase (`fact.api.sync.pull_requests`); or a review answered it: a `wait_for_review` gate
+  step of the run finished (approved, changes requested, a PR merged or closed). A round asking for review again sends
+  its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `usage_wait`: its run runs again (resumed), or ended `stopped`.
 - `run_failed`, `usage_wait` and `task_held`: a later run of the same task was created (Run now releases a hold).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
@@ -26,6 +28,7 @@ API clients and the worker.
 """
 
 from fact.api.events import ChangeType, changed
+from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
     INFORMATIONAL_KINDS,
     ChangeSetState,
@@ -89,9 +92,17 @@ async def notification_created(session: AsyncSession, notification: Notification
 
 
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:
-    """Resolve the `gate_waiting` (key `<run id>:gate:<gate id>`) of a gate step that just finished."""
+    """
+    Resolve what a gate step that just finished answered.
+
+    Its `gate_waiting` (key `<run id>:gate:<gate id>`), and for a `wait_for_review` step the run's `prs_ready`.
+    """
+    if step.kind != StepKind.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
+        return
+    if step.stage_id == WAIT_FOR_REVIEW:
+        await resolve(session, Notification.run_id == step.run_id, Notification.kind == NotificationKind.PRS_READY)
     gate_id = (step.outputs or {}).get("gate_id")
-    if step.kind != StepKind.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED or not gate_id:
+    if not gate_id:
         return
     await resolve(
         session,

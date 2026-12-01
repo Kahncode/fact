@@ -53,6 +53,20 @@ async def test_prs_ready_resolves_once_the_change_set_merged_or_closed(client: A
         assert await _inbox(client) == left
 
 
+async def test_a_finished_review_wait_resolves_the_rounds_prs_ready_and_a_later_round_asks_again(
+    client: AsyncClient,
+) -> None:
+    run_id = await _run(client)
+    await _notify(client, run_id, "prs_ready", "prs_ready")
+    step = {"stage_id": "wait_for_review", "kind": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
+    step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
+
+    await _patch(client, f"/steps/{step_id}", {"status": "finished", "outcome": "needs_human"})  # changes requested
+    assert await _inbox(client) == set()
+    await _notify(client, run_id, "prs_ready", "prs_ready:2")  # review asked again after the round
+    assert await _inbox(client) == {"prs_ready:2"}
+
+
 async def test_a_resumed_run_resolves_its_usage_wait(client: AsyncClient) -> None:
     run_id = await _run(client)
     await _patch(client, f"/runs/{run_id}", {"status": "waiting"})
