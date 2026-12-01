@@ -7,7 +7,7 @@ import { shortKey, taskRepo } from "@/lib/task-key";
 // sentence from the API): while a run goes, the run's own words (Starting, its stage, Waiting for you, for review or
 // CI, Paused on usage limit); else its place in the queue (Ready, #n in queue), what holds it, Planned, or Done and
 // Closed. An optional detail line holds only links or a number: a PR, the tasks it waits on, its place in the queue.
-// Things that hold the whole project (paused, an incompatible fact) read in one word: the page's banner says why.
+// Things that hold the whole project (paused, an incompatible fact, a factory problem) read in one word: the page's banner says why.
 
 type Task = Schemas["TaskOut"];
 type TaskRun = NonNullable<Task["last_run"]>;
@@ -113,6 +113,8 @@ function heldStatus(task: Task): TaskStatus {
       return { label: "Paused", ...waiting };
     case "incompatible":
       return { label: "Incompatible", tone: TONES.failed };
+    case "factory":
+      return { label: "Factory problem", tone: TONES.failed };
     case "cap":
     case "runners":
       return { label: "Ready", tone: TONES.passed };
@@ -167,6 +169,7 @@ export const HELD_GROUPS = [
   "Parent not ready",
   "Paused",
   "Incompatible fact version",
+  "Held by a factory problem",
   "Not started again",
 ] as const;
 
@@ -184,6 +187,8 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
       return "Paused";
     case "incompatible":
       return "Incompatible fact version";
+    case "factory":
+      return "Held by a factory problem";
     default:
       return "Not started again";
   }

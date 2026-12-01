@@ -55,6 +55,9 @@ class Refusal(BaseModel):
     sandbox: str | None = Field(default=None, max_length=200)
     file: str | None = Field(default=None, max_length=500)  # relative to the home repository's root
     line: int | None = Field(default=None, ge=1)
+    # a `factory` refusal's project, whose `.fact/project.yaml` could name another pool or harness (its card links it);
+    # None for the others, whose notification names its project, and for a `machine` refusal, which is of no project
+    project: str | None = Field(default=None, max_length=200)
 
 
 def machine_key(worker: RefusalWorker, machine_id: str | None, cause: str) -> str:

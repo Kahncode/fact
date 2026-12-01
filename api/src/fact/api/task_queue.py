@@ -10,7 +10,7 @@ mirror's ready tasks) gives the start order and why each ready task waits. A tas
 - `next`: the scheduler would start it in this order (`position`, from 1), as soon as a slot of its runner pool is free
   (`hold` CAP) or a runner of its pool has a free slot (`hold` RUNNERS), or now (`hold` None).
 - `held`: ready, but something holds it (`hold`: paused, needs a person, a dependency, its parent, the failure cap,
-  incompatible; a paused or incompatible project first, as the scheduler reads it, while `task_hold` and
+  incompatible, a factory problem; a paused, incompatible or factory-held project first, as the scheduler reads it, while `task_hold` and
   `task_hold_detail` name the task's own hold whatever holds its project), or the scheduler does not offer it at all (`hold` None, `hold_detail` says why: a
   parent without a work type).
 - `not_ready`: not marked ready (`fact:planned`, or no `fact:ready`).

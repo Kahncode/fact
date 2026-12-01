@@ -42,6 +42,11 @@ export interface InboxProps {
   onSelect: (id: number | undefined) => void;
 }
 
+/** Whether the row is addressed to the factory, not a project: shown only in Home's inbox, under Factory. */
+function isFactory(row: InboxRow): boolean {
+  return row.items[0]?.project_id == null;
+}
+
 /** Whether the row's newest item is of the chosen kind. */
 function ofKind(row: InboxRow, kind: KindChoice): boolean {
   if (kind === "all") return true;
@@ -77,7 +82,7 @@ function useRows(scope: NotificationQuery, kind: KindChoice, resolved: boolean, 
     [list.data, done.data, resolved],
   );
   const taskOf = useInboxTasks([...openRows, ...doneRows]);
-  const rows = [
+  const sorted = [
     ...sortRows(
       openRows.filter((row) => ofKind(row, kind)),
       sort,
@@ -89,6 +94,10 @@ function useRows(scope: NotificationQuery, kind: KindChoice, resolved: boolean, 
       taskOf,
     ),
   ];
+  // across projects, the factory's own items (no project: a factory or machine problem) lead, under Factory
+  const rows = scope.project
+    ? sorted
+    : [...sorted.filter(isFactory), ...sorted.filter((row) => !isFactory(row))];
   const counts = list.data ? countKinds(openRows) : undefined;
   const total = list.data ? openRows.length : undefined;
   return {
@@ -227,9 +236,9 @@ function InboxList({
   if (rows.length === 0) {
     return <Empty title={empty} />;
   }
-  return (
-    <ul aria-label="Items" className="flex flex-col gap-0.5">
-      {rows.map((row) => {
+  const itemList = (label: string, shown: readonly InboxRow[]) => (
+    <ul aria-label={label} className="flex flex-col gap-0.5">
+      {shown.map((row) => {
         const [newest] = row.items;
         if (!newest) return null;
         const ids = new Set(row.items.map((each) => each.id));
@@ -247,5 +256,19 @@ function InboxList({
         );
       })}
     </ul>
+  );
+  const factory = rows.filter(isFactory);
+  if (factory.length === 0) return itemList("Items", rows);
+  const others = rows.filter((row) => !isFactory(row));
+  return (
+    <div className="flex flex-col gap-3">
+      <section aria-labelledby="inbox-factory" className="flex flex-col gap-1">
+        <h3 id="inbox-factory" className="px-3 text-xs font-medium text-muted-foreground">
+          Factory
+        </h3>
+        {itemList("Factory items", factory)}
+      </section>
+      {others.length > 0 && itemList("Items", others)}
+    </div>
   );
 }

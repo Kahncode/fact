@@ -992,7 +992,8 @@
           "failure_cap",
           "cap",
           "runners",
-          "incompatible"
+          "incompatible",
+          "factory"
         ],
         "title": "Hold",
         "type": "string"
@@ -3450,6 +3451,18 @@
               }
             ],
             "title": "Pool"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
           },
           "sandbox": {
             "anyOf": [
