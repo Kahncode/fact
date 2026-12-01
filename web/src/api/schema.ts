@@ -573,6 +573,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Task Labels
+         * @description Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it.
+         */
+        patch: operations["set_task_labels_api_v1_projects__project__tasks__key__labels_patch"];
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/ready": {
         parameters: {
             query?: never;
@@ -827,6 +847,26 @@ export interface paths {
         patch: operations["update_run_api_v1_runs__run_id__patch"];
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversation
+         * @description Read the run's task's whole conversation, across all its runs, oldest first.
+         */
+        get: operations["conversation_api_v1_runs__run_id__conversation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
         parameters: {
             query?: never;
@@ -867,6 +907,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/messages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Message
+         * @description Add a message to the run's task's conversation, once per key: recording it again returns the first.
+         */
+        put: operations["record_message_api_v1_runs__run_id__messages__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/outputs": {
         parameters: {
             query?: never;
@@ -900,6 +960,86 @@ export interface paths {
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Status
+         * @description Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.
+         */
+        get: operations["session_status_api_v1_runs__run_id__session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply
+         * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
+         */
+        post: operations["apply_api_v1_runs__run_id__session_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish
+         * @description End the interactive step: it returns its last output and the run goes on.
+         */
+        post: operations["finish_api_v1_runs__run_id__session_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).
+         */
+        post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1514,6 +1654,11 @@ export interface components {
          */
         AuthClass: "user" | "runner" | "service" | "webhook" | "presigned" | "public";
         /**
+         * AuthorKind
+         * @enum {string}
+         */
+        AuthorKind: "person" | "agent" | "fact";
+        /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
          *
@@ -1985,6 +2130,40 @@ export interface components {
             /** Loops To */
             loops_to?: string | null;
         };
+        /** MessageIn */
+        MessageIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * MessageOut
+         * @description One message of a task's conversation, with its author and source.
+         */
+        MessageOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string;
+            author_kind: components["schemas"]["AuthorKind"];
+            /** Body */
+            body: string;
+            /** Id */
+            id: number;
+            /** Run Id */
+            run_id: string;
+            source: components["schemas"]["MessageSource"];
+            /** Stage Id */
+            stage_id: string | null;
+        };
+        /**
+         * MessageSource
+         * @description Where a message was given; the Inbox, the issue and approval notes join later.
+         * @enum {string}
+         */
+        MessageSource: "session";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -2595,6 +2774,22 @@ export interface components {
             /** Waiting On */
             waiting_on?: string[];
         };
+        /** RecordedMessageIn */
+        RecordedMessageIn: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string;
+            author_kind: components["schemas"]["AuthorKind"];
+            /** Body */
+            body: string;
+            source: components["schemas"]["MessageSource"];
+            /** Stage Id */
+            stage_id?: string | null;
+        };
         /** RepositoryAccess */
         RepositoryAccess: {
             /** Account */
@@ -3147,6 +3342,41 @@ export interface components {
             /** Provider */
             provider?: string | null;
         };
+        /**
+         * SessionState
+         * @enum {string}
+         */
+        SessionState: "thinking" | "applying" | "waiting";
+        /**
+         * SessionStatus
+         * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
+         */
+        SessionStatus: {
+            /**
+             * Can Apply
+             * @default false
+             */
+            can_apply: boolean;
+            /** Output */
+            output?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Reply
+             * @default
+             */
+            reply: string;
+            /** Session Id */
+            session_id?: string | null;
+            /** Stage Id */
+            stage_id: string;
+            state: components["schemas"]["SessionState"];
+            /**
+             * Turns
+             * @default 0
+             */
+            turns: number;
+        };
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -3496,6 +3726,20 @@ export interface components {
             url: string | null;
             /** Waiting On */
             waiting_on?: string[];
+        };
+        /**
+         * TaskLabelsIn
+         * @description The fields to set; one left out (or null) keeps its labels.
+         */
+        TaskLabelsIn: {
+            /** Complexity */
+            complexity?: ("trivial" | "standard" | "complex") | null;
+            /** Priority */
+            priority?: ("urgent" | "high" | "medium" | "low") | null;
+            /** Ready */
+            ready?: boolean | null;
+            /** Type */
+            type?: ("feature" | "chore" | "bug") | null;
         };
         /**
          * TaskNeeds
@@ -4004,6 +4248,7 @@ export interface components {
             instructions?: string[];
             /** Outcomes */
             outcomes?: components["schemas"]["StageOutcome"][];
+            session?: components["schemas"]["SessionStatus"] | null;
             /** Stage */
             stage?: string | null;
             /** Waiting */
@@ -5095,6 +5340,42 @@ export interface operations {
             };
         };
     };
+    set_task_labels_api_v1_projects__project__tasks__key__labels_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLabelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_ready_api_v1_projects__project__tasks__key__ready_post: {
         parameters: {
             query?: never;
@@ -5547,6 +5828,37 @@ export interface operations {
             };
         };
     };
+    conversation_api_v1_runs__run_id__conversation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     answer_gate_api_v1_runs__run_id__gates__gate_id__post: {
         parameters: {
             query?: never;
@@ -5618,6 +5930,42 @@ export interface operations {
             };
         };
     };
+    record_message_api_v1_runs__run_id__messages__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_outputs_api_v1_runs__run_id__outputs_get: {
         parameters: {
             query?: never;
@@ -5672,6 +6020,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_status_api_v1_runs__run_id__session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_api_v1_runs__run_id__session_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_api_v1_runs__run_id__session_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_v1_runs__run_id__session_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
                 };
             };
             /** @description Validation Error */

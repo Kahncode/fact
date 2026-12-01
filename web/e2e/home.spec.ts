@@ -12,7 +12,7 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
   await expect(page.getByRole("status").filter({ hasText: /^Paused/ })).toContainText(
     "the scheduler starts none of demo's tasks",
   );
-  await expect(page.getByRole("heading", { name: /^Needs you/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Inbox/ })).toBeVisible();
   await expect(page.getByRole("group", { name: "Runs" })).toContainText("6");
   await expect(page.getByRole("img", { name: /^Runs per day: 6 runs over 7 days/ })).toBeVisible();
   // the seeded change set is still open: nothing merged

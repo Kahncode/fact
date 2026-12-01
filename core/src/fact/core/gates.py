@@ -1,5 +1,7 @@
 """
-What a person sends a running workflow, and what it tells them: gates, steering, the status query, and `github_event`.
+What a person sends a running workflow, and what it tells them: gates, steering, actions, status and `github_event`.
+
+The actions are an interactive step's (`send_message`: send, apply, finish).
 
 `github_event` is the signal a webhook delivery sends a run waiting on GitHub.
 
@@ -10,6 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS
 from fact.core.enums import StepOutcome
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +21,8 @@ STATUS = "status"  # query: `WorkflowStatus`
 STEER = "steer"  # signal: extra instructions (str) for the next agent session
 SLOT_GRANTED = "slot_granted"  # signal, no argument: `start_next` gave the run asking for a slot one of its pool's
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
+# update: `SessionAction` in, nothing out, accepted at once; refused unless an interactive step waits for the person
+SEND_MESSAGE = "send_message"
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
@@ -53,6 +58,38 @@ class StageOutcome(_Model):
     outcome: StepOutcome
 
 
+class SessionActionKind(StrEnum):
+    SEND = "send"  # a message: the agent's next turn answers it
+    APPLY = "apply"  # the workflow's apply callable, on the current output; repeatable
+    FINISH = "finish"  # end the step: it returns the last output
+
+
+class SessionAction(_Model):
+    """What a person does in an interactive step (`send_message`)."""
+
+    action: SessionActionKind
+    text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
+    author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
+
+
+class SessionState(StrEnum):
+    THINKING = "thinking"  # a turn runs
+    APPLYING = "applying"  # the apply callable runs
+    WAITING = "waiting"  # waiting for you
+
+
+class SessionStatus(_Model):
+    """The interactive step a run is in: its state, its last reply and output, and what the person may do."""
+
+    stage_id: str
+    state: SessionState
+    turns: int = 0  # turns the agent took so far, the opening one included
+    reply: str = ""  # the agent's last reply
+    output: dict[str, Any] | None = None  # its last structured output, as JSON data; None before the first
+    session_id: str | None = None  # the harness session every turn resumes
+    can_apply: bool = False  # the step has an apply callable and an output to apply
+
+
 class WorkflowStatus(_Model):
     stage: str | None = None  # the stage of the latest step, running or done; None before the first
     attempt: int | None = None
@@ -60,6 +97,7 @@ class WorkflowStatus(_Model):
     waiting: str | None = None  # why the run waits without a gate, such as `usage limit until <time>`
     outcomes: list[StageOutcome] = Field(default_factory=list)  # every step that ended, in order
     instructions: list[str] = Field(default_factory=list)  # steering queued for the next agent session, oldest first
+    session: SessionStatus | None = None  # the interactive step the run is in, if any
 
 
 class GitHubEvent(_Model):

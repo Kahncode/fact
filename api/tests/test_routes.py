@@ -10,6 +10,23 @@ from fact.core.settings import Settings
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
+    ("/api/v1/runs/{run_id}/session/messages", "POST"): [
+        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/apply", "POST"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
+    ("/api/v1/runs/{run_id}/session/finish", "POST"): [
+        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session", "GET"): [
+        "test_interactive.test_send_apply_finish_and_the_sessions_state",
+        "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
+    ],
+    ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
+        "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
+    ],
+    ("/api/v1/runs/{run_id}/conversation", "GET"): [
+        "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
+    ],
     ("/api/v1/auth/local/codes", "POST"): ["test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in"],
     ("/auth/local", "GET"): [
         "test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in",
@@ -129,6 +146,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
         "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
+        "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",

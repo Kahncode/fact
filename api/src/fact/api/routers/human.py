@@ -70,7 +70,7 @@ class Stopped(Touched):
     hold_error: str = ""  # a forced stop: why the task's hold could not be applied; empty once it is
 
 
-async def _handle(request: Request, session: AsyncSession, run_id: str) -> tuple[Run, WorkflowHandle]:
+async def run_handle(request: Request, session: AsyncSession, run_id: str) -> tuple[Run, WorkflowHandle]:
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
@@ -78,7 +78,7 @@ async def _handle(request: Request, session: AsyncSession, run_id: str) -> tuple
     return run, client.get_workflow_handle(run.workflow_id)
 
 
-def _rpc_error(run: Run, exc: RPCError) -> HTTPException:
+def rpc_error(run: Run, exc: RPCError) -> HTTPException:
     """Map a Temporal refusal: a finished or unknown workflow is a conflict, anything else is Temporal failing."""
     if exc.status == RPCStatusCode.DEADLINE_EXCEEDED:
         detail = f"No worker answered for {run.workflow_id}: is the project's worker running?"
@@ -88,7 +88,7 @@ def _rpc_error(run: Run, exc: RPCError) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, f"Temporal refused the call for {run.workflow_id}: {exc}")
 
 
-async def _touch(session: AsyncSession, run: Run) -> Touched:
+async def touch(session: AsyncSession, run: Run) -> Touched:
     """Count one human touch atomically: two answers at once must both count."""
     await session.execute(update(Run).where(Run.id == run.id).values(human_touches=Run.human_touches + 1))
     changed(session, ChangeType.RUN, [run.id], run.project_id)
@@ -100,7 +100,7 @@ async def _touch(session: AsyncSession, run: Run) -> Touched:
 @router.post("/runs/{run_id}/gates/{gate_id}")
 async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
     """Answer an open gate; 409 with the workflow's message when that gate is not open."""
-    run, handle = await _handle(request, session, run_id)
+    run, handle = await run_handle(request, session, run_id)
     answer = GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note)
     try:
         await handle.execute_update(ANSWER_GATE, answer, rpc_timeout=WORKER_TIMEOUT)
@@ -108,35 +108,35 @@ async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Re
         message = exc.cause.message if isinstance(exc.cause, FailureError) else str(exc)
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
     except RPCError as exc:
-        raise _rpc_error(run, exc) from exc
+        raise rpc_error(run, exc) from exc
     log.info("gate_answered", run_id=run.id, gate_id=gate_id, decision=body.decision)
-    return await _touch(session, run)
+    return await touch(session, run)
 
 
 @router.post("/runs/{run_id}/instructions")
 async def steer(run_id: str, body: InstructionIn, request: Request, session: Session) -> Touched:
     """Queue instructions for the run's next agent session."""
-    run, handle = await _handle(request, session, run_id)
+    run, handle = await run_handle(request, session, run_id)
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Instructions are blank")
     try:
         await handle.signal(STEER, body.text)
     except RPCError as exc:
-        raise _rpc_error(run, exc) from exc
+        raise rpc_error(run, exc) from exc
     log.info("run_steered", run_id=run.id, chars=len(body.text))
-    return await _touch(session, run)
+    return await touch(session, run)
 
 
 @router.get("/runs/{run_id}/status")
 async def live_status(run_id: str, request: Request, session: Session) -> WorkflowStatus:
     """Query the workflow's own view: current stage and attempt, the open gate, why it waits, outcomes so far."""
-    run, handle = await _handle(request, session, run_id)
+    run, handle = await run_handle(request, session, run_id)
     try:
         return await handle.query(STATUS, result_type=WorkflowStatus, rpc_timeout=WORKER_TIMEOUT)
     except WorkflowQueryFailedError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Status query failed for {run.workflow_id}: {exc}") from exc
     except RPCError as exc:
-        raise _rpc_error(run, exc) from exc
+        raise rpc_error(run, exc) from exc
 
 
 @router.post("/runs/{run_id}/stop", status_code=status.HTTP_202_ACCEPTED)
@@ -150,7 +150,7 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
     With `force`, the workflow is terminated instead, which needs no worker: the run is recorded `stopped` and the
     task held here, at once, with no handoff note and the workspace left on disk.
     """
-    run, handle = await _handle(request, session, run_id)
+    run, handle = await run_handle(request, session, run_id)
     if run.status == RunStatus.FINISHED:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} already ended {run.outcome}")
     if body.force:
@@ -162,9 +162,9 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
     try:
         await handle.cancel(reason=body.reason)
     except RPCError as exc:
-        raise _rpc_error(run, exc) from exc
+        raise rpc_error(run, exc) from exc
     log.info("run_stopped", run_id=run.id, reason=body.reason)
-    return Stopped(**(await _touch(session, run)).model_dump())
+    return Stopped(**(await touch(session, run)).model_dump())
 
 
 async def _force_stop(
@@ -175,9 +175,9 @@ async def _force_stop(
         await handle.terminate(reason=note or FORCED)
     except RPCError as exc:
         if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal (ended, terminated by hand): record it
-            raise _rpc_error(run, exc) from exc
+            raise rpc_error(run, exc) from exc
         log.info("run_force_stop_not_in_temporal", run_id=run.id, error=str(exc))
     await record_stopped(settings, session, run, datetime.now(UTC))
     log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)
-    touched = await _touch(session, run)
+    touched = await touch(session, run)
     return Stopped(**touched.model_dump(), hold_error=await hold_stopped(settings, session, run, note))

@@ -6,6 +6,7 @@ import { liveStatusQuery, runQuery } from "@/api/run-queries";
 import { RunNeedsYou } from "@/components/needs-you/run-needs";
 import { ClassificationSection } from "@/components/run/classification";
 import { QueuedInstructions, RunActions } from "@/components/run/run-actions";
+import { RunAgain } from "@/components/run/run-again";
 import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
 import { HandoffNote, PreviousRuns } from "@/components/run/run-history";
@@ -135,6 +136,7 @@ function RunBody({
           <RunHeader run={run} live={live.data} project={project} now={now} />
           <RunNeedsYou run={run} project={project} />
           <RunActions run={run} />
+          <RunAgain run={run} project={project} />
           <QueuedInstructions instructions={live.data?.instructions ?? []} />
           <MainColumn run={run} project={project} now={now} selected={selected} onSelect={toggle} />
         </>

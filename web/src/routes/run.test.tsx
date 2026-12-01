@@ -285,3 +285,56 @@ test("a run waiting for review asks for the review on its page and in its step's
   expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull(); // GitHub ends a review, not fact
   expect(screen.queryByRole("link", { name: "Open the run" })).toBeNull(); // this is the run's page
 });
+
+test("the task's newest run, failed, starts the task again with Run now", async () => {
+  serve();
+  const failed: Schemas["RunDetail"] = { ...RUN, status: "finished", outcome: "failed", steps: [] };
+  const task: Schemas["TaskDetail"] = {
+    key: "gh:o/r#12",
+    id: "12",
+    title: "Run detail page",
+    state: "ready",
+    blocked_by: [],
+    labels: ["fact:ready"],
+    type: "feature",
+    complexity: "standard",
+    priority: "medium",
+    effective_priority: "medium",
+    depends_on: [],
+    parent: null,
+    sub_issues: [],
+    url: null,
+    last_run: null,
+    queue: "next",
+    position: 1,
+    hold: null,
+    hold_detail: "",
+    failed_runs: 1,
+    task_hold: null,
+    task_hold_detail: "",
+    body: "",
+    acceptance_criteria: [],
+    needs: null,
+    runs: [failed],
+  };
+  let started: unknown;
+  server.use(
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(failed)),
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) => response(200).json(task)),
+    http.post("/api/v1/runs", async ({ request, response }) => {
+      started = await request.json();
+      return response(201).json({
+        project: "demo",
+        run_id: "r2",
+        temporal_url: "",
+        workflow_id: "run-gh-12-2",
+        workflow_type: "standard",
+      });
+    }),
+  );
+  renderWithRouter(<Harness />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
+
+  await expect.poll(() => started).toMatchObject({ task_key: "gh:o/r#12", project: "demo" });
+});

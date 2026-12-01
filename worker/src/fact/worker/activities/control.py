@@ -10,6 +10,8 @@ Control activities: bookkeeping a workflow needs around its steps.
   (`POST /runs/{id}/slot`); it returns whether the run holds one now (else the `slot_granted` signal brings it).
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
   replaces it, so a retry is harmless.
+- `record_message`: a message joins the task's conversation (`fact.core.conversation`), by run and key; recording it
+  again changes nothing, so a retry is harmless.
 - `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
   `Script` whose result does not match its output model); patching it again changes nothing.
 """
@@ -19,12 +21,14 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import (
+    RECORD_MESSAGE,
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
     RECORD_RUN_WAITING,
     RECORD_STEP_OUTCOME,
+    RecordMessageInput,
     RecordOutputInput,
     RunFinishedInput,
     RunSlotInput,
@@ -103,6 +107,13 @@ class ControlActivities:
         await self._send(spec.run_id, "put", f"{self._base}/runs/{spec.run_id}/outputs/{output.key}", body)
         with bind_run(spec.run_id):
             log.info("output_recorded", key=output.key, kind=output.kind, state=output.state)
+
+    @activity.defn(name=RECORD_MESSAGE)
+    async def record_message(self, spec: RecordMessageInput) -> None:
+        body = spec.model_dump(mode="json", exclude={"run_id", "key"})
+        await self._send(spec.run_id, "put", f"{self._base}/runs/{spec.run_id}/messages/{spec.key}", body)
+        with bind_run(spec.run_id):
+            log.info("message_recorded", key=spec.key, author_kind=spec.author_kind, source=spec.source)
 
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:

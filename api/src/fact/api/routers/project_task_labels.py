@@ -1,0 +1,86 @@
+"""
+Editing fact's labels on a task from its page: ready or planned, priority, work type and complexity.
+
+`11-ui-and-notifications.md`, Tasks; the labels are in `12-integrations.md`, Labels. `PATCH /projects/{project}/tasks/{key}/labels` sets each field it is given and leaves the others: `ready` swaps
+`fact:ready` and `fact:planned`; `priority`, `type` and `complexity` replace every label of their prefix with the one
+chosen (`type:epic` is not a work type and stays). One task source reads the issue and writes the labels in one call,
+then the issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does.
+A file task keeps these fields in its file and an internal task in its schedule's file (422); a closed issue is 409.
+"""
+
+from fact.api.auth import USER
+from fact.api.routers.project_tasks import (
+    Session,
+    _check_key,
+    _open_issue,
+    _running,
+    _source,
+    _view,
+    _write_through,
+)
+from fact.api.task_schemas import TaskOut
+from fact.core.logging import get_logger
+from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from fact.core.types import Complexity, Priority, TaskType
+from fastapi import APIRouter, BackgroundTasks, Request
+from pydantic import BaseModel
+
+log = get_logger(__name__)
+
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
+
+EPIC_LABEL = "type:epic"
+
+
+class TaskLabelsIn(BaseModel):
+    """The fields to set; one left out (or null) keeps its labels."""
+
+    ready: bool | None = None
+    priority: Priority | None = None
+    type: TaskType | None = None
+    complexity: Complexity | None = None
+
+
+def _replace(labels: tuple[str, ...], prefix: str, value: str | None) -> tuple[list[str], list[str]]:
+    """Return what to add and remove so `prefix:value` is the only label of its prefix (`type:epic` aside)."""
+    if value is None:
+        return [], []
+    wanted = f"{prefix}:{value}"
+    same = [n for n in labels if n.lower().startswith(f"{prefix}:") and n.lower() != EPIC_LABEL]
+    remove = [n for n in same if n.lower() != wanted]
+    add = [] if any(n.lower() == wanted for n in same) else [wanted]
+    return add, remove
+
+
+def label_changes(labels: tuple[str, ...], change: TaskLabelsIn) -> tuple[list[str], list[str]]:
+    """Return the labels to add and to remove for `change`, from the issue's `labels`; both empty when it holds them."""
+    have = {n.lower() for n in labels}
+    add: list[str] = []
+    remove: list[str] = []
+    if change.ready is not None:
+        on, off = (READY_LABEL, PLANNED_LABEL) if change.ready else (PLANNED_LABEL, READY_LABEL)
+        add += [on] if on not in have else []
+        remove += [n for n in labels if n.lower() == off]
+    for prefix, value in (("priority", change.priority), ("type", change.type), ("complexity", change.complexity)):
+        more, fewer = _replace(labels, prefix, value)
+        add += more
+        remove += fewer
+    return add, remove
+
+
+@router.patch("/projects/{project}/tasks/{key:path}/labels")
+async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependencies
+    project: str, key: str, body: TaskLabelsIn, *, request: Request, session: Session, background: BackgroundTasks
+) -> TaskOut:
+    """Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it."""
+    _check_key(key)
+    running = await _running(session, project)
+    async with _source(request.app.state.settings, session, project) as source:
+        view = await _open_issue(source, project, key, running, "edit its fields in its file")
+        add, remove = label_changes(view.labels, body)
+        if add or remove:
+            await source.set_labels(view.task.key, add=add, remove=remove)
+    if add or remove:
+        await _write_through(request, session, background, view.task.key)
+        log.info("task_labels_set", task_key=view.task.key, add=add, remove=remove)
+    return TaskOut.of(await _view(request, session, project, view.task.key))
