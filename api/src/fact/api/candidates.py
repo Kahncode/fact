@@ -1,15 +1,15 @@
 """
 What `start_next` may start, read from the task mirror alone: no task source, no GitHub.
 
-A project's tasks are its ready rows (an open file task, or an open issue labelled `fact:ready`), each with why it
+A project's tasks are its ready rows (an open issue labelled `fact:ready`, or a due internal task), each with why it
 waits, if it does: PAUSED (its project is paused, `projects.paused`), INCOMPATIBLE (the project names a runner pool the factory settings lack, or its `fact` range excludes
 this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's record), NEEDS_HUMAN (the label), PARENT (an
 ancestor not ready), DEPENDENCY (the stored `waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
-with a run in progress (or, for a file task, one that ended any way but `failed`) and holds a failure-capped one
+with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`).
 
 `candidates` is, for each project of the pool, the one with the fewest active runs first, its first `CANDIDATES` tasks
-nothing holds, in start order (`fact.core.scheduler.start_order`: effective priority, depth, id). The mirror may be
+nothing holds, in start order (`fact.core.scheduler.start_order`: effective priority, then id). The mirror may be
 stale: `start_next` re-reads each before starting it.
 """
 
@@ -24,7 +24,7 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask
 from fact.core.scheduler import Hold, ReadyTask, ReadyTasks, RunRecord, run_history_hold, start_order
 from fact.core.settings import Settings
-from fact.core.tasks import is_issue, is_labelled, parse_key
+from fact.core.tasks import is_issue, parse_key
 from sqlalchemy.ext.asyncio import AsyncSession
 
 CANDIDATES = 10  # read from the mirror per project and `start_next`; each is re-read in turn until one starts
@@ -59,7 +59,6 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
         task_id=parse_key(row.key).id,
         priority=row.priority,  # type: ignore[arg-type]
         effective_priority=row.effective_priority,  # type: ignore[arg-type]
-        depth=row.depth,
         waiting_on=list(row.waiting_on or []),
         gated_by=gated_by,
         hold=_project_hold(member) or own,
@@ -70,7 +69,7 @@ def _task(row: MirroredTask, rows: Rows, member: Member) -> ReadyTask:
 
 def apply_history(task: ReadyTask, history: list[RunRecord], max_failed: int) -> ReadyTask | None:
     """Return the task as the scheduler sees it after its runs; None when it is not offered."""
-    offered, failed, hold = run_history_hold(history, max_failed, labelled=is_labelled(task.task_key))
+    offered, failed, hold = run_history_hold(history, max_failed)
     if not offered:
         return None
     last = history[0].run_id if history else None

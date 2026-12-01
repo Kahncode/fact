@@ -51,25 +51,17 @@ function mayJoin(task: QueueTask): boolean {
   );
 }
 
-const MILESTONE_ID = /^M(\d+)-(\d+)$/;
 const LAST = 2 ** 30;
 
-/** The scheduler's order (`fact.core.scheduler.start_order`) without the depth the list does not carry. */
-function startOrder(task: QueueTask): [number, number, number, string] {
-  const milestone = MILESTONE_ID.exec(task.id);
-  const [major, minor] = milestone
-    ? [Number(milestone[1]), Number(milestone[2])]
-    : [LAST, /^\d+$/.test(task.id) ? Number(task.id) : LAST];
-  return [priorityRank(task.effective_priority ?? task.priority), major, minor, task.id];
+/** The scheduler's order (`fact.core.scheduler.start_order`): priority, the issue number, then id. */
+function startOrder(task: QueueTask): [number, number, string] {
+  const number = /^\d+$/.test(task.id) ? Number(task.id) : LAST;
+  return [priorityRank(task.effective_priority ?? task.priority), number, task.id];
 }
 
 function before(a: QueueTask, b: QueueTask): number {
   const [x, y] = [startOrder(a), startOrder(b)];
-  for (let at = 0; at < 3; at += 1) {
-    const diff = (x[at] as number) - (y[at] as number);
-    if (diff !== 0) return diff;
-  }
-  return x[3].localeCompare(y[3]);
+  return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
 }
 
 /** The tasks that join the queue after Next up, in the order they would start, each after what it waits on. */

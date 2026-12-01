@@ -4,7 +4,7 @@ A project's task tracker, for the Tasks page (`11-ui-and-notifications.md`, Task
 Where its tasks are, and the tracker's own search for what the page searches in fact's copy (`fact.api.tracker_links`).
 
 `GET /projects/{project}/tracker` takes the page's text and filters and answers the tracker's list of the project's
-tasks and the same search in the tracker; both None for file tasks.
+tasks and the same search in the tracker; all None for a project that names no task source.
 """
 
 from typing import Annotated
@@ -24,7 +24,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class TrackerLinks(BaseModel):
-    kind: str  # the project's task source: `github`, `files`
+    kind: str | None  # the project's task source: `github`; None when it names none
     tasks_url: str | None  # the tracker's list of the project's tasks
     search_url: str | None  # the tracker's search for the page's text and filters
 
@@ -41,4 +41,6 @@ async def project_tracker(
         source = (await project_settings(request.app.state.settings, ref)).task_source
     except HomeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return TrackerLinks(kind=source.kind, tasks_url=tasks_url(source), search_url=search_url(source, query))
+    return TrackerLinks(
+        kind=source.kind if source else None, tasks_url=tasks_url(source), search_url=search_url(source, query)
+    )

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 class RunExtras(BaseModel):
     task_title: str | None  # from the task mirror; None before its task is mirrored
-    task_url: str | None  # the task's page in its tracker; None for a file task
+    task_url: str | None  # the task's page in its tracker; None for an internal task
     temporal_url: str
     prs: list[RunPR]
     handoff_ref: str | None  # the artifact key of the note a stopped run left, once it is written

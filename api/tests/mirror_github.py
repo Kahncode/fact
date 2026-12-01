@@ -208,6 +208,8 @@ class MirrorGitHub:
     def handle(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/graphql":
             response = self._graphql(request)
+        elif "/contents/" in request.url.path:  # no repository serves files: a home without a checkout is unread
+            response = httpx.Response(404, json={"message": "Not Found"})
         else:
             parts = request.url.path.strip("/").split("/")
             if parts[3:] == ["issues"] and request.method == "GET":

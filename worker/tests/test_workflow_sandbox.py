@@ -50,7 +50,7 @@ async def test_workspace_spec_carries_the_sandbox(workflow_name: str, sandbox: s
         return WorkspaceHandle(run_id=spec.run_id, root="/ws", task_queue="sandbox")
 
     env = await time_skipping_env()
-    task = Task(key="task:X-1", id="X-1", title="t")
+    task = Task(key="gh:acme/widget#1", id="X-1", title="t")
     run_input = RunInput(run_id=f"run-{uuid.uuid4().hex[:8]}", project="acme", task=task)
     async with (
         Worker(env.client, task_queue=runner_queue(run_input.runner_pool), activities=[prepare]),
@@ -84,7 +84,7 @@ async def test_prepare_workspace_maps_no_sandbox_to_its_versions_default(
     runner = _RecordingRunner()
     reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
     activities = WorkspaceActivities(runner, reporter, default_sandbox="base")  # type: ignore[arg-type]
-    spec = WorkspaceSpec(run_id=run_id, task_key="task:X-1", repos=[], sandbox=named)
+    spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#1", repos=[], sandbox=named)
 
     await ActivityEnvironment().run(activities.prepare_workspace, spec)
 

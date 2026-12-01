@@ -112,6 +112,15 @@ def test_an_out_of_range_fact_version_fails(tmp_path: Path) -> None:
     assert f"declares fact '~0.0' in .fact/project.yaml, but this is fact {VERSION}" in _messages(fact_dir)
 
 
+def test_a_task_source_other_than_github_fails(tmp_path: Path) -> None:
+    """Tasks are GitHub issues or fact's own: the removed `files` source is refused."""
+    fact_dir = _project(tmp_path)
+    project = fact_dir / "project.yaml"
+    project.write_text(project.read_text(encoding="utf-8") + "task_source: {kind: 'files'}\n", encoding="utf-8")
+
+    assert "task_source.kind" in _messages(fact_dir)
+
+
 def test_a_workflow_that_does_not_import_fails(tmp_path: Path) -> None:
     fact_dir = _project(tmp_path, WORKFLOW + "\nraise RuntimeError('boom')\n")
 

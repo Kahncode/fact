@@ -9,7 +9,7 @@ since the question; each time new ones arrive, an `answer` session (`converse`, 
 every such comment since and decides: `continue` answers the gate (approve, `fact:needs-human` removed) and the blocked
 session is resumed with its `instructions` and the thread; `ask` posts its `reply` and waits again; `stop` answers the
 gate (reject), and the step stays `needs_human`. Approving or rejecting it in fact's inbox answers the gate too, and wins: the wait is
-cancelled and no `answer` session starts after it; its note is the instructions. A file task (no issue), or an issue
+cancelled and no `answer` session starts after it; its note is the instructions. An internal task (no issue), or an issue
 fact cannot watch (no App, a permanent GitHub error, the wait's 30 days spent), waits on `answer_gate` only.
 
 `AskSteps` uses the run's `input`, `conversations.converse`, `human` (its gates) and `activity`; `AgentSteps.session`

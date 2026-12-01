@@ -24,11 +24,10 @@ HANDLE = WorkspaceHandle(run_id="r1", root="/ws/r1", task_queue="q", repos={"acm
 
 def _task(**extra: object) -> Task:
     values = {
-        "key": "task:M1-11",
-        "id": "M1-11",
+        "key": "fact:widget/nightly",
+        "id": "nightly",
         "title": "Push the branch and open the PR",
         "acceptance_criteria": ["Tests pass", "Costs $5 at most"],
-        "path": "tasks/M1/11-open-change-set.md",
         **extra,
     }
     return Task.model_validate(values)
@@ -48,17 +47,16 @@ def test_default_body_has_every_section_and_the_framework_adds_its_footer() -> N
     body = _described(summary="Adds $things to the push path.", check_results=checks)
     assert full_body(body, task=_task(), run_url="http://localhost:8000/runs/r1") == (
         "Adds $things to the push path.\n\n## Task\n\n"
-        "[M1-11](https://github.com/acme/widget/blob/main/tasks/M1/11-open-change-set.md): Push the branch and open the PR\n\n"
+        "nightly: Push the branch and open the PR\n\n"
         "### Acceptance criteria\n\n- [ ] Tests pass\n- [ ] Costs $5 at most\n\n"
         "## Checks\n\n- **lint**: passed\n- **test**: failed_checks (`pytest` exited with 1)\n\n"
         f"---\n\n{FOOTER_MARKER}\n\n[fact run](http://localhost:8000/runs/r1)\n"
     )
 
 
-def test_body_without_path_checks_or_run() -> None:
-    task = _task(path=None, acceptance_criteria=[])
+def test_body_without_criteria_checks_or_run() -> None:
+    task = _task(acceptance_criteria=[])
     body = full_body(_described(summary="", task=task), task=task, run_url="")
-    assert "/blob/" not in body
     assert "(none listed)" in body
     assert "(no checks ran)" in body
     assert "(no summary)" in body
@@ -84,7 +82,7 @@ def test_reviewed_criteria_are_a_table() -> None:
 @pytest.mark.parametrize(("pr_count", "reference"), [(1, "Closes acme/tracker#12"), (2, "Part of acme/tracker#12")])
 def test_issue_task_links_its_issue_fully_qualified(pr_count: int, reference: str) -> None:
     """The issue lives in acme/tracker, the PR in acme/widget: only `owner/repo#n` reaches it, from the footer."""
-    task = _task(key="gh:acme/tracker#12", id="12", path=None)
+    task = _task(key="gh:acme/tracker#12", id="12")
     body = _described(task=task)
     assert "## Task\n\nacme/tracker#12: Push the branch and open the PR\n\n### Acceptance" in body
     assert full_body(body, task=task, run_url="", pr_count=pr_count).endswith(

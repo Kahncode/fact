@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from temporalio.contrib.pydantic import pydantic_data_converter
 
 _TASK = Task(
-    key="task:M1-01",
+    key="gh:acme/widget#101",
     id="M1-01",
     title="Shared types",
     body="body",

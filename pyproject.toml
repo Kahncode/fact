@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.8.0"
+version = "0.9.0"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -87,12 +87,6 @@ name = "Clients call workflow handlers by name and never import fact.sdk"
 type = "forbidden"
 source_modules = ["fact.api", "fact.cli"]
 forbidden_modules = ["fact.sdk"]
-
-[[tool.importlinter.contracts]]
-name = "Only fact.core.tasks imports FileTaskSource; others go through source_for"
-type = "protected"
-protected_modules = ["fact.core.tasks.files"]
-allowed_importers = ["fact.core.tasks"]
 
 [tool.pytest.ini_options]
 testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "scripts/tests"]

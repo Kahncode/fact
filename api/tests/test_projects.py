@@ -17,10 +17,11 @@ from fact.core.models import Project, Run
 from fact.core.settings import CONFIG_VAR, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from mirror_github import MirrorGitHub
 from run_start_env import Connection, FailingClient
 from sqlalchemy import select
 from structlog.testing import capture_logs
-from task_repo import PROJECT, PROJECT_YAML
+from task_repo import PROJECT, PROJECT_YAML, TASK_REPO
 
 HOME = "acme/home"
 
@@ -35,9 +36,10 @@ class FakeHomes:
     """GitHub as the App sees it: the homes it is installed on, each with its `.fact/project.yaml` (None: none)."""
 
     files: dict[str, str | None] = field(default_factory=dict)
+    issues: MirrorGitHub | None = None  # serves acme's task repository
 
     async def installation_token(self, full_name: str) -> _Token:
-        if full_name not in self.files:
+        if full_name not in self.files and full_name != TASK_REPO:
             msg = f"the App is not installed on {full_name}"
             raise GitHubNotFoundError(msg, 404)
         return _Token(f"tok-{full_name}")
@@ -46,6 +48,8 @@ class FakeHomes:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
+        if self.issues is not None and "/contents/" not in request.url.path:
+            return self.issues.handle(request)
         home = next((h for h in self.files if request.url.path == f"/repos/{h}/contents/.fact/project.yaml"), None)
         text = self.files.get(home) if home else None
         if text is None:
@@ -54,8 +58,8 @@ class FakeHomes:
 
 
 @pytest.fixture
-def github(monkeypatch: pytest.MonkeyPatch) -> FakeHomes:
-    fake = FakeHomes({HOME: PROJECT_YAML})
+def github(monkeypatch: pytest.MonkeyPatch, acme_github: MirrorGitHub) -> FakeHomes:
+    fake = FakeHomes({HOME: PROJECT_YAML}, acme_github)
     monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: fake)
     return fake
 
@@ -94,13 +98,13 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
         "runners": [],
         "hold": "no runner of pool local is connected",
     }
-    assert detail["settings"]["task_source"] == {"kind": "files", "path": "tasks", "repo": None}
+    assert detail["settings"]["task_source"] == {"kind": "github", "repo": TASK_REPO}
     temporal = FailingClient()
     app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
-    started = await client.post("/api/v1/runs", json={"task_key": "task:M1-02"})
+    started = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})
     assert started.status_code == HTTPStatus.CREATED, started.text
     assert started.json()["project"] == PROJECT
-    assert [i.task.key for i in temporal.inputs] == ["task:M1-02"]
+    assert [i.task.key for i in temporal.inputs] == ["gh:acme/app#6"]
 
 
 async def test_a_project_without_a_checkout_reads_its_settings_from_github(
@@ -176,7 +180,7 @@ async def test_a_deleted_project_can_be_created_again_with_no_history(app: FastA
     body = {"name": PROJECT, "home": HOME}
     created = (await client.post("/api/v1/projects", json=body)).json()
     async with app.state.sessions() as session:
-        ended = {"task_key": "task:M1-02", "workflow_type": "std", "status": RunStatus.FINISHED}
+        ended = {"task_key": "gh:acme/app#6", "workflow_type": "std", "status": RunStatus.FINISHED}
         session.add(Run(workflow_id="wf-1", project_id=created["id"], **ended))
         await session.commit()
 

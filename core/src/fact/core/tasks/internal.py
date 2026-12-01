@@ -10,7 +10,6 @@ it open and free) and it is closed only once its row is gone. `fact:running` is 
 
 from collections.abc import Collection
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Protocol
 
 from fact.core.holds import NEEDS_HUMAN
@@ -111,8 +110,3 @@ class InternalTaskSource:
     async def close(self, key: str) -> None:
         """Do nothing: a scheduled task is never closed, so a `merged` end leaves it open and free for its next fire."""
         log.info("task_write_back_skipped", source="internal", action="close", task_key=key)
-
-    def mark_done(self, worktree: Path, key: str) -> str | None:
-        """None: nothing in the change records an internal task's completion."""
-        del worktree, key
-        return None

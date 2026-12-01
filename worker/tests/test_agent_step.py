@@ -38,7 +38,7 @@ from temporalio.testing import ActivityEnvironment
 HOME = "acme/widget"
 USAGE = Usage(tokens_in=1200, tokens_out=340, cost_usd=0.25, turns=110, peak_context_tokens=900)
 MAX_TURNS = 7
-TASK = Task(key="task:T-1", id="T-1", title="Add a thing", body="Do it", acceptance_criteria=["works"])
+TASK = Task(key="gh:acme/widget#1", id="T-1", title="Add a thing", body="Do it", acceptance_criteria=["works"])
 MESSAGES = [
     {"type": "system", "subtype": "init", "session_id": "s-1"},
     {
@@ -230,7 +230,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nfact: '~0.8'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        f"name: widget\nfact: '~0.9'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
         "defaults:\n  harness: fake\n  model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")

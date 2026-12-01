@@ -16,7 +16,7 @@ from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
 FULL_NAME = "acme/widget"
-REPO = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch="fact/task-m1-99")
+REPO = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch="fact/gh-199")
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -51,7 +51,7 @@ def runner(settings: Settings, tmp_path: Path, seed: Path) -> LocalRunner:  # no
 
 @pytest.fixture
 async def workspace(runner: LocalRunner, run_id: str) -> WorkspaceHandle:
-    return await runner.prepare(WorkspaceSpec(run_id=run_id, task_key="task:M1-99", repos=[REPO]))
+    return await runner.prepare(WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#199", repos=[REPO]))
 
 
 @pytest.fixture
