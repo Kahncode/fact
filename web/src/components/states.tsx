@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { HandEmptyTray } from "@/components/hand-drawn";
+import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 // One loading, empty and error pattern for every page (docs/spec/11-ui-and-notifications.md, Shared patterns).
@@ -33,6 +34,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <span className="min-w-0 wrap-anywhere text-status-failed">{message}</span>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
+          <Icon name="retry" />
           Try again
         </Button>
       )}

@@ -30,6 +30,18 @@ import {
   TriangleAlert,
   User,
   X,
+  CircleStop,
+  Download,
+  MessageSquarePlus,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  ThumbsDown,
+  ThumbsUp,
+  Trash,
+  Mail,
+  ListPlus,
   type LucideIcon,
 } from "lucide-react";
 
@@ -70,6 +82,19 @@ export const Icons = {
   shortcuts: Keyboard,
   signOut: LogOut,
   user: User, // a session without an account: local `fact dev`
+  // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
+  start: Play, // starts work now: Run now, Resume project
+  ready: ListPlus, // Mark ready: the task joins the scheduler's queue
+  stop: CircleStop,
+  instruct: MessageSquarePlus, // Add instruction
+  approve: ThumbsUp,
+  reject: ThumbsDown,
+  retry: RotateCcw, // do it again: Reschedule a held task, Try again
+  sync: RefreshCw,
+  add: Plus,
+  delete: Trash,
+  download: Download,
+  mail: Mail, // sends an email (a sign-in link)
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;

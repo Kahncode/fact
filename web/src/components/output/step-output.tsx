@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { FilesEditedView } from "@/components/output/files-edited-view";
 import { LogView } from "@/components/output/log-view";
 import { JsonBlock } from "@/components/output/fields-view";
-import { InputsView } from "@/components/output/step-inputs";
+import { InputsView, PromptView } from "@/components/output/step-inputs";
 import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
 import { filesEdited, findCall, type CallPlace } from "@/lib/files-edited";
@@ -13,15 +13,16 @@ import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/st
 import { buildTranscript, parseMessage } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
-// A step attempt's output in its side panel, as tabs from what it received to what it gave: its inputs, for an agent
-// step its transcript (the first shown), the log, the files the agent edited and its answer; for another step the log
-// and its outputs. A tab with nothing to show for the step is left out. The transcript and log follow the output
-// stream; the download is the artifact file itself.
+// A step attempt's output in its side panel, as tabs from what it received to what it gave: for an agent step its
+// prompt (as the agent got it), its inputs, its transcript (the first shown), the log, the files the agent edited and
+// its answer; for another step its inputs, the log and its outputs. A tab with nothing to show for the step is left
+// out. The transcript and log follow the output stream; the download is the artifact file itself.
 
 type Step = Schemas["StepOut"];
-type Tab = "inputs" | "transcript" | "log" | "files" | "answer";
+type Tab = "prompt" | "inputs" | "transcript" | "log" | "files" | "answer";
 
 const LABELS: Record<Tab, string> = {
+  prompt: "Prompt",
   inputs: "Inputs",
   transcript: "Transcript",
   log: "Log",
@@ -99,6 +100,7 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   // a file opened from Files edited: the transcript mounts afresh at its first call
   const [focus, setFocus] = useState<{ place: CallPlace; n: number }>();
   const tabs = shownTabs([
+    ["prompt", inputs.prompt !== undefined],
     ["inputs", hasInputs(inputs)],
     ["transcript", true],
     ["log", true],
@@ -113,6 +115,7 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   const live = step.status !== "finished";
   return (
     <Tabs tabs={tabs} shown={shown} onSelect={select}>
+      {shown === "prompt" && inputs.prompt !== undefined && <PromptView text={inputs.prompt} />}
       {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "transcript" && (
         <TranscriptView
