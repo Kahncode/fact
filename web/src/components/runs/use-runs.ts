@@ -15,7 +15,7 @@ async function fetchPage(search: RunsSearch, project: string | undefined) {
   return { rows: data.slice(0, PAGE_SIZE), more: data.length > PAGE_SIZE };
 }
 
-/** One page of runs, in progress first; the key starts with `runs`, so the stream's run and step hints refetch it. */
+/** One page of runs, in progress first; the key starts with `runs`, so the stream's run hints refetch it. */
 export function useRuns(search: RunsSearch, project: string | undefined) {
   return useQuery({
     queryKey: ["runs", "list", { ...search, project }],

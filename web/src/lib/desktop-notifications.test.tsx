@@ -4,7 +4,7 @@ import { sse } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
-import { useLiveUpdates } from "@/lib/live-updates";
+import { COALESCE_MS, useLiveUpdates } from "@/lib/live-updates";
 import { notification } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -85,7 +85,7 @@ test("more new notifications than one page all show, paged back to the last one 
   items = [...created, ...items]; // newest first, 45 new over three pages
   send?.();
 
-  await expect.poll(() => shown.length).toBe(45);
+  await expect.poll(() => shown.length, { timeout: COALESCE_MS + 2_000 }).toBe(45); // the hint refetches at the end of its window
   expect(shown.map((each) => each.title)).toEqual(
     Array.from({ length: 45 }, (_, at) => `new ${String(at + 2)}`),
   );
@@ -134,7 +134,9 @@ test("a notification created while the app is open shows on the desktop, and cli
   items = [created, before];
   send?.();
 
-  await expect.poll(() => shown.map((each) => each.title)).toEqual(["gh:Kahncode/fact#30 failed"]);
+  await expect
+    .poll(() => shown.map((each) => each.title), { timeout: COALESCE_MS + 2_000 })
+    .toEqual(["gh:Kahncode/fact#30 failed"]);
   shown[0]?.onclick?.();
   await expect.poll(() => router.state.location.href).toBe("/projects/demo/inbox?item=2");
 });
