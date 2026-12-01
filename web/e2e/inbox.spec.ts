@@ -26,7 +26,9 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
   await page.getByRole("button", { name: /Run failed: Checks failed/ }).click();
 
   const pane = page.getByRole("complementary", { name: "Notification" });
-  await expect(pane.getByRole("region", { name: "Needs you" })).toBeVisible();
+  // a failed run only informs: the pane says what happened and shows the task, with no Needs you card
+  await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("failed");
+  await expect(pane.getByRole("region", { name: "Task" })).toBeVisible();
   const box = await pane.boundingBox();
   expect(box && box.y + box.height).toBeLessThanOrEqual(720); // never cropped by the window
 });
