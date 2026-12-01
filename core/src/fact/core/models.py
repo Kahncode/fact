@@ -18,7 +18,7 @@ from typing import Any
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
-from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
+from fact.core.enums import NotificationSeverity, ProjectStatus, RunStatus, RunTrigger, StartedBy, StepStatus
 from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.usage_models import UsageAccount  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
@@ -90,6 +90,8 @@ class Project(Base):
     )  # its local checkout, if any (relative: to fact.yaml's folder)
     # paused: the scheduler starts none of its tasks (runs going continue; Run now still starts one)
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # `onboarding` (`fact.core.enums.ProjectStatus`): nothing of it is loaded or scheduled until it is activated
+    status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 

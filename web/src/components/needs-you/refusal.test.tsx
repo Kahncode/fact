@@ -24,6 +24,7 @@ function serveProjects() {
           home_repo: "example/acme",
           path: null,
           paused: false,
+          status: "active",
           repositories: [],
           held: [],
           open_runs: 0,

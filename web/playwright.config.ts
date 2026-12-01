@@ -19,19 +19,20 @@ export default defineConfig({
   workers: 4,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: webUrl, trace: "retain-on-failure" },
-  // `tasks.spec.ts` starts a run, which the runs lists and Home would show, so it runs once the others are done.
+  // `tasks.spec.ts` and `new-project.spec.ts` start runs, which the runs lists and Home would show, so they run once the
+  // others are done.
   projects: [
     { name: "sign-in", use: { ...devices["Desktop Chrome"] }, testMatch: /\.setup\.ts/ },
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: STORAGE_STATE },
-      testIgnore: /tasks\.spec\.ts/,
+      testIgnore: /(tasks|new-project)\.spec\.ts/,
       dependencies: ["sign-in"],
     },
     {
       name: "chromium-starts-runs",
       use: { ...devices["Desktop Chrome"], storageState: STORAGE_STATE },
-      testMatch: /tasks\.spec\.ts/,
+      testMatch: /(tasks|new-project)\.spec\.ts/,
       dependencies: ["chromium"],
     },
   ],

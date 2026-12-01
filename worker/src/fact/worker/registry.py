@@ -5,6 +5,9 @@ A runner reads `GET /api/v1/runner/projects` instead, a `runner` route its pool 
 
 Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
 activities that need a project's local checkout.
+
+An `onboarding` project (`GET /projects` says its `status`) is skipped: it is a name and a home, with no config to load
+until its onboarding run activates it; the round after that loads it. The runners' list holds active projects only.
 """
 
 from collections.abc import Sequence
@@ -15,6 +18,7 @@ import httpx
 from fact.core.settings import ProjectRef
 
 API_PREFIX = "/api/v1"
+ONBOARDING = "onboarding"
 
 
 class Registry(Protocol):
@@ -37,7 +41,7 @@ class ApiRegistry:
     async def projects(self) -> list[ProjectRef]:
         response = await self._http.get(self._base + self._path)
         response.raise_for_status()
-        return [_ref(p) for p in response.json()]
+        return [_ref(p) for p in response.json() if p.get("status") != ONBOARDING]
 
     async def get(self, name: str) -> ProjectRef | None:
         # the list, not `GET /projects/{project}`: that one also reads the project's settings, maybe from GitHub

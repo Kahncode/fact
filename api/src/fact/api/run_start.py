@@ -5,7 +5,7 @@ An internal task (`fact:<project>/<name>`) is read from its mirror row instead (
 the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body, on a
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 `serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
-project's repositories.
+project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read.
 """
 
 import asyncio
@@ -19,13 +19,13 @@ from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.enums import RunOutcome, RunStatus, StartedBy
+from fact.core.enums import ProjectStatus, RunOutcome, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Run
-from fact.core.project_config import ConfigError, ProjectConfig
+from fact.core.models import MirroredTask, Project, Repository, Run
+from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import branch_name, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput
@@ -50,7 +50,7 @@ class Subject:
     """The project an internal task works on when not its own: its repositories make the run's workspace."""
 
     ref: ProjectRef
-    config: ProjectConfig
+    repositories: list[RepositoryConfig]
 
 
 @dataclass(frozen=True)
@@ -218,18 +218,31 @@ async def find_internal(
         workflow=row.workflow,
         due_since=row.due_since,
         scheduled=row.cron is not None,
-        subject=await _subject(settings, registered, row.subject),
+        subject=await _subject(settings, session, registered, row.subject),
     )
 
 
-async def _subject(settings: Settings, registered: list[ProjectRef], name: str | None) -> Subject | None:
+async def _subject(
+    settings: Settings, session: AsyncSession, registered: list[ProjectRef], name: str | None
+) -> Subject | None:
+    """Return the subject with its repositories: an onboarding one's registered rows, else its config's."""
     if name is None:
         return None
     ref = next((r for r in registered if r.name.lower() == name.lower()), None)
     if ref is None:
         raise StartError(404, f"The task's subject, project {name}, is not registered")
+    project = await session.scalar(select(Project).where(Project.name == ref.name))
+    if project is not None and project.status == ProjectStatus.ONBOARDING:
+        rows = await session.scalars(select(Repository).where(Repository.project_id == project.id))
+        return Subject(ref, [_repository(r) for r in rows])
     config, _ = await project_files(settings, ref)
-    return Subject(ref, config)
+    return Subject(ref, config.repositories)
+
+
+def _repository(row: Repository) -> RepositoryConfig:
+    return RepositoryConfig(
+        full_name=row.full_name, role=row.role or "", default_branch=row.default_branch, merge_order=row.merge_order
+    )
 
 
 def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
@@ -254,10 +267,10 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     """
     task = found.check.task
     branch = branch_name(task.key, number if found.scheduled else None)
-    workspace = found.subject or Subject(found.ref, found.config)
+    workspace = found.subject or Subject(found.ref, found.config.repositories)
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)
-        for r in sorted(workspace.config.repositories, key=lambda r: r.merge_order)
+        for r in sorted(workspace.repositories, key=lambda r: r.merge_order)
     ]
     home = next((r.full_name for r in repos if r.full_name.lower() == workspace.ref.home.lower()), None)
     return RunInput(
