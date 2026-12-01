@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
+import { TaskLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import {
   CardActions,
@@ -71,6 +71,7 @@ export function Shell({
 export function Opened({
   text,
   editable,
+  canEdit = true,
   pending,
   onSave,
   onAsk,
@@ -78,6 +79,8 @@ export function Opened({
 }: {
   text: CardText;
   editable: boolean;
+  /** Edit is off until what the form starts from is known. */
+  canEdit?: boolean;
   pending: boolean;
   onSave: (text: CardText) => void;
   onAsk: () => void;
@@ -104,6 +107,7 @@ export function Opened({
       <Body body={text.body} criteria={text.criteria} />
       <CardActions
         disabled={!editable}
+        editDisabled={!canEdit}
         onEdit={() => {
           setEditing(true);
         }}
@@ -149,14 +153,10 @@ export function CreateCard({
     <Shell label={task.title} depth={depth}>
       <div className="flex flex-wrap items-center gap-2">
         {createdKey ? (
-          <Link
-            to="/projects/$project/tasks/$key"
-            params={{ project, key: createdKey }}
-            className="hover:underline"
-          >
+          <>
             <CardBadge badge="created" />
-            <span className="ml-1 font-mono text-xs">{createdKey}</span>
-          </Link>
+            <TaskLink project={project} taskKey={createdKey} />
+          </>
         ) : (
           <CardBadge badge="new" />
         )}

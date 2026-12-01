@@ -31,9 +31,9 @@ test("New task opens the planning view; a message brings a proposal, which Apply
 
   await expect(page.getByRole("button", { name: "Update 2" })).toBeVisible();
   await expect(
-    tasks.getByRole("listitem", { name: "feat(api): the CSV export route" }).getByRole("link", {
-      name: /created/,
-    }),
-  ).toContainText("gh:example/demo#101");
+    tasks
+      .getByRole("listitem", { name: "feat(api): the CSV export route" })
+      .getByRole("link", { name: "gh:example/demo#101", exact: true }),
+  ).toBeVisible();
   await expect(conversation.getByText(/Created gh:example\/demo#100/)).toBeVisible();
 });

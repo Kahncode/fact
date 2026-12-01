@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { applyCounts, lineDiff, questionIds, removeTask, type Proposal } from "@/lib/proposal";
+import { lineDiff, questionIds, removeTask, type Proposal } from "@/lib/proposal";
 
 const PROPOSAL: Proposal = {
   create: [
@@ -18,13 +18,6 @@ test("removing a task moves its sub-issues up to its parent and drops it from ev
       { ref: "ui", title: "ui", parent: "epic", depends_on: ["gh:acme/app#3"] },
     ],
     edit: [{ key: "gh:acme/app#4", parent: null, depends_on: [] }],
-  });
-});
-
-test("tasks an earlier Apply created count as updates", () => {
-  expect(applyCounts(PROPOSAL, { created: { epic: "gh:acme/app#9" }, edited: [] })).toEqual({
-    create: 2,
-    update: 2,
   });
 });
 

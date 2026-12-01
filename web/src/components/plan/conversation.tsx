@@ -6,6 +6,7 @@ import { Markdown } from "@/components/markdown";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { landings, type Landing } from "@/lib/landings";
 import { questionIds } from "@/lib/proposal";
 import { cn } from "@/lib/utils";
@@ -86,17 +87,17 @@ function Choices({
         Take every recommendation
       </Button>
       {ids.map((id) => (
-        <Button
-          key={id}
-          size="sm"
-          variant="outline"
-          title={`Take the recommended answer to ${id}`}
-          onClick={() => {
-            onPick(id);
-          }}
-        >
-          {id} yes
-        </Button>
+        <Tooltip key={id} content={`Take the recommended answer to ${id}`}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              onPick(id);
+            }}
+          >
+            {id} yes
+          </Button>
+        </Tooltip>
       ))}
     </li>
   );

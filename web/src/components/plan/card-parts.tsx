@@ -70,18 +70,20 @@ export function Chip({ children }: { children: ReactNode }) {
 
 export function CardActions({
   disabled,
+  editDisabled = false,
   onEdit,
   onAsk,
   onRemove,
 }: {
   disabled: boolean;
+  editDisabled?: boolean;
   onEdit: () => void;
   onAsk: () => void;
   onRemove: () => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={disabled} onClick={onEdit}>
+      <Button size="sm" variant="outline" disabled={disabled || editDisabled} onClick={onEdit}>
         <Icon name="edit" />
         Edit
       </Button>

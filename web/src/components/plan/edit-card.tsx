@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { taskQuery } from "@/api/task-queries";
-import { CardBadge, ReadyToggle } from "@/components/plan/card-parts";
+import { TaskLink } from "@/components/links";
+import { CardBadge, ReadyToggle, type CardText } from "@/components/plan/card-parts";
 import { Chips, OpenButton, Opened, Shell, type CardProps } from "@/components/plan/proposal-cards";
 import { lineDiff, type TaskEdit } from "@/lib/proposal";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,17 @@ function BodyDiff({ before, after }: { before: string; after: string }) {
   );
 }
 
+/** Only what the person changed: a field left as it was stays out of the edit, so Apply leaves it alone. */
+function changedText(text: CardText, before: CardText): Partial<TaskEdit> {
+  const change: Partial<TaskEdit> = {};
+  if (text.title !== before.title) change.title = text.title;
+  if (text.body !== before.body) change.body = text.body;
+  if (text.criteria.join("\n") !== before.criteria.join("\n")) {
+    change.acceptance_criteria = text.criteria;
+  }
+  return change;
+}
+
 export function EditCard({
   project,
   edit,
@@ -50,6 +61,8 @@ export function EditCard({
 }) {
   const [open, setOpen] = useState(false);
   const current = useQuery(taskQuery(project, edit.key)).data;
+  const body = edit.body ?? current?.body ?? "";
+  const criteria = edit.acceptance_criteria ?? current?.acceptance_criteria ?? [];
   const title = edit.title ?? current?.title ?? edit.key;
   const ready = edit.ready ?? current?.labels.includes("fact:ready") ?? false;
   const labels = [...(edit.add_labels ?? []), ...(edit.remove_labels ?? []).map((l) => `-${l}`)];
@@ -57,13 +70,7 @@ export function EditCard({
     <Shell label={title} depth={depth}>
       <div className="flex flex-wrap items-center gap-2">
         <CardBadge badge="edited" />
-        <Link
-          to="/projects/$project/tasks/$key"
-          params={{ project, key: edit.key }}
-          className="font-mono text-xs hover:underline"
-        >
-          {edit.key}
-        </Link>
+        <TaskLink project={project} taskKey={edit.key} />
         <span className="flex min-w-0 flex-1 flex-wrap gap-x-2 font-medium">
           {edit.title && current && current.title !== edit.title && (
             <s className="text-muted-foreground">{current.title}</s>
@@ -88,15 +95,13 @@ export function EditCard({
       />
       {open && (
         <Opened
-          text={{
-            title,
-            body: edit.body ?? current?.body ?? "",
-            criteria: edit.acceptance_criteria ?? current?.acceptance_criteria ?? [],
-          }}
+          text={{ title, body, criteria }}
           editable={editable}
+          // the form starts from the task as its tracker has it: until that is read, a save would blank it
+          canEdit={current !== undefined}
           pending={pending}
           onSave={(text) => {
-            onChange({ title: text.title, body: text.body, acceptance_criteria: text.criteria });
+            onChange(changedText(text, { title, body, criteria }));
           }}
           onAsk={() => {
             onAsk(`About the edit of ${edit.key}: `);

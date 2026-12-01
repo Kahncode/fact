@@ -199,6 +199,59 @@ test("editing a card sends its new title, body and criteria", async () => {
   });
 });
 
+test("editing an existing task's title leaves its body and criteria to its tracker", async () => {
+  const edits = serve({ ...SESSION, output: { create: [], edit: [{ key: "gh:acme/app#4" }] } });
+  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+
+  const edited = await screen.findByRole("listitem", { name: TASK.title });
+  fireEvent.click(within(edited).getByRole("button", { name: "Details" }));
+  fireEvent.click(within(edited).getByRole("button", { name: "Edit" }));
+  fireEvent.change(within(edited).getByRole("textbox", { name: "Title" }), {
+    target: { value: "Export items as CSV and JSON" },
+  });
+  fireEvent.click(within(edited).getByRole("button", { name: "Save" }));
+
+  await vi.waitFor(() => {
+    expect(edits).toHaveLength(1);
+  });
+  expect(edits[0]).toEqual({
+    create: [],
+    edit: [{ key: "gh:acme/app#4", title: "Export items as CSV and JSON" }],
+  });
+});
+
+test("once the run finished, the Tasks tab lists what its Applies wrote", async () => {
+  serve();
+  const finished = {
+    ...RUN,
+    status: "finished",
+    outputs: [
+      {
+        kind: "tasks",
+        key: "tasks",
+        data: { created: { route: "gh:acme/app#11" }, edited: [] },
+        pushed: true,
+        state: null,
+        url: null,
+        created_at: "2026-11-29T08:10:00Z",
+        updated_at: "2026-11-29T08:10:00Z",
+      },
+    ],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json({ ...TASK, runs: [{ ...RUN, status: "finished" }] }),
+    ),
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(finished)),
+  );
+  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+
+  expect(await screen.findByRole("link", { name: "gh:acme/app#11" })).toHaveAttribute(
+    "href",
+    "/projects/acme/tasks/gh%3Aacme%2Fapp%2311",
+  );
+});
+
 test("Apply writes the proposal; the tasks it created show their keys and count as updates", async () => {
   serve();
   const applied = vi.fn();
@@ -226,7 +279,10 @@ test("Apply writes the proposal; the tasks it created show their keys and count 
   expect(await screen.findByRole("button", { name: /Update 2/ })).toBeInTheDocument();
   expect(applied).toHaveBeenCalledOnce();
   expect(
-    within(card("feat(api): the CSV route")).getByRole("link", { name: /created/ }),
+    within(card("feat(api): the CSV route")).getByRole("link", {
+      name: "gh:acme/app#11",
+      exact: true,
+    }),
   ).toHaveAttribute("href", "/projects/acme/tasks/gh%3Aacme%2Fapp%2311");
 });
 
