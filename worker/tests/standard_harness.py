@@ -82,6 +82,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     review_reply: list[StepResult] = field(default_factory=list)  # each `review_reply` session, in order
     test_failures_after_address: int = 0  # `test` failures once `address_review` has run
     checked_out: str = BRANCH  # the branch `prepare_workspace` reports, as when another workspace holds `BRANCH`
+    behind_base: bool = False  # whether `prepare_workspace` reports the resumed branch behind its base
     fix_ci_outcome: StepOutcome = StepOutcome.PASSED
     resolve_outcome: StepOutcome = StepOutcome.PASSED  # how each `resolve_conflicts` session ends
     test_failures_after_resolve: int = 0  # `test` failures once a `resolve_conflicts` session has run
@@ -154,7 +155,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         root = f"{self.workspaces}/{spec.run_id}"
         repos = {r.full_name: f"{root}/widget" for r in spec.repos}
         branches = dict.fromkeys(repos, self.checked_out)
-        return WorkspaceHandle(run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches)
+        behind = list(repos) if self.behind_base else []
+        return WorkspaceHandle(
+            run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches, behind_base=behind
+        )
 
     @activity.defn(name=TEARDOWN_WORKSPACE)
     async def teardown_workspace(self, handle: WorkspaceHandle) -> None:
