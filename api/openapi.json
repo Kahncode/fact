@@ -343,6 +343,18 @@
         "title": "ClassifyRules",
         "type": "object"
       },
+      "Closing": {
+        "properties": {
+          "reason": {
+            "default": "completed",
+            "maxLength": 30,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "Closing",
+        "type": "object"
+      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -11667,6 +11679,56 @@
           }
         },
         "summary": "Publish Changes"
+      }
+    },
+    "/api/v1/tasks/{key}/close": {
+      "post": {
+        "description": "Close a created internal task's row with `reason`; a scheduled task's stays open; 404 when it has no row.",
+        "operationId": "close_internal_task_api_v1_tasks__key__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Closing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MirroredTaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Internal Task"
       }
     },
     "/api/v1/tasks/{key}/fire": {

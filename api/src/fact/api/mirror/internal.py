@@ -3,13 +3,15 @@ Internal tasks on the task mirror (`fact.core.tasks.internal`): their source is 
 
 An internal task's row is its truth, so its source reads and writes the database.
 
-`MirrorInternalTasks` is the `InternalTasks` of the API: a row's task and labels, and its label writes; `read_internal`
+`MirrorInternalTasks` is the `InternalTasks` of the API: a row's task and labels, its label writes and its closing (a
+created task's; a scheduled task's row, with a cron, stays open); `read_internal`
 and `release_internal` are the Tasks page's read and Release of one. A write that
 releases the hold (`fact:needs-human` removed) resolves the task's `task_held`, as an issue's upsert does; one that adds
 it sends nothing here, as the run end or the failure cap that holds it records its own `task_held`.
 """
 
 from collections.abc import Collection
+from datetime import UTC, datetime
 
 from fact.api.held_notifications import is_held
 from fact.api.mirror.compute import is_ready
@@ -19,6 +21,7 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskView, is_internal, parse_key
+from fact.core.tasks.github_fields import acceptance_criteria
 from fact.core.types import Task
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +30,11 @@ log = get_logger(__name__)
 
 
 def task_of(row: MirroredTask) -> Task:
-    """Return the task an internal row describes; a body from a prompt file is read when a run starts, not here."""
+    """
+    Return the task an internal row describes, its acceptance criteria parsed from its body as an issue's are.
+
+    A body from a prompt file (a scheduled task's) is read when a run starts, not here.
+    """
     labels = row.labels or []
     return Task.model_validate(
         {
@@ -35,6 +42,7 @@ def task_of(row: MirroredTask) -> Task:
             "id": parse_key(row.key).id,
             "title": row.title,
             "body": row.body or "",
+            "acceptance_criteria": acceptance_criteria(row.body or ""),
             "type": row.work_type or "chore",
             "complexity": row.complexity or "standard",
             "priority": row.priority,
@@ -65,7 +73,8 @@ class MirrorInternalTasks:
         row = await self._row(key)
         if row is None:
             return None
-        return InternalTask(task=task_of(row), labels=tuple(row.labels or []), ready=is_ready(row))
+        closed = row.state == "closed"
+        return InternalTask(task=task_of(row), labels=tuple(row.labels or []), ready=is_ready(row), closed=closed)
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
         row = await self._row(key)
@@ -76,6 +85,14 @@ class MirrorInternalTasks:
         row.labels = merged_labels(list(row.labels or []), add, remove)
         if was_held and not is_held(row):
             await task_released(self._session, row.key)
+        await self._session.flush()
+
+    async def close(self, key: str, reason: str) -> None:
+        row = await self._row(key)
+        if row is None or row.cron is not None:  # a scheduled task is never closed: free for its next fire
+            log.info("internal_task_close_skipped", task_key=key, reason="no row" if row is None else "scheduled")
+            return
+        row.state, row.close_reason, row.closed_at = "closed", reason, datetime.now(UTC)
         await self._session.flush()
 
 

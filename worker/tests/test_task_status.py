@@ -163,8 +163,17 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
         assert err.value.non_retryable  # type: ignore[union-attr]
 
 
-async def test_an_internal_task_is_held_through_the_api(tmp_path: Path) -> None:
-    """A scheduled task has no tracker: its run end writes `fact:needs-human` on its row through the API."""
+@pytest.mark.parametrize(
+    ("event", "calls"),
+    [
+        ("needs_human", [("labels", {"add": [NEEDS_HUMAN], "remove": []})]),
+        ("merged", [("close", {"reason": "completed"}), ("labels", {"add": [], "remove": [NEEDS_HUMAN]})]),
+    ],
+)
+async def test_an_internal_task_is_written_through_the_api(
+    tmp_path: Path, event: str, calls: list[tuple[str, dict[str, object]]]
+) -> None:
+    """An internal task has no tracker: its run end writes its row through the API (which keeps a schedule open)."""
     sent: list[tuple[str, bytes]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -174,9 +183,9 @@ async def test_an_internal_task_is_held_through_the_api(tmp_path: Path) -> None:
     settings = Settings(api_url="http://api")
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         activities = TaskStatusActivities(settings, http_client=http, registry=_project(tmp_path))
-        spec = ReportStatusInput(run_id="r1", project="acme", task_key="fact:acme/nightly", event="needs_human")
+        spec = ReportStatusInput(run_id="r1", project="acme", task_key="fact:acme/nightly", event=event)
         await activities.report_status(spec)
 
     assert [(path, json.loads(body)) for path, body in sent] == [
-        ("/api/v1/tasks/fact:acme/nightly/labels", {"add": [NEEDS_HUMAN], "remove": []})
+        (f"/api/v1/tasks/fact:acme/nightly/{action}", body) for action, body in calls
     ]

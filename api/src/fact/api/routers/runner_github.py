@@ -2,7 +2,8 @@
 GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong): the App's key stays with the API.
 
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
-runner names, each one of the run's project (`repositories` in its `.fact/project.yaml`), with `read` or `write`
+runner names, each one of the run's project (`repositories` in its `.fact/project.yaml`; an internal task with a
+subject: the subject project's, which its workspace holds), with `read` or `write`
 permissions (`fact.core.github.run_access`). It is granted only for an active run (409 once it has ended) of the
 caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`). `GET /api/v1/runner/github-identity`
 (`runner`) is the App's bot user, which the runner's clones commit as. 503 while the API has no GitHub App.
@@ -15,6 +16,7 @@ from typing import Annotated
 from fact.api.auth import RUNNER
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
+from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
@@ -24,8 +26,10 @@ from fact.core.github import app as github_app
 from fact.core.github.run_access import PERMISSIONS, Access
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
+from fact.core.tasks import is_internal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[RUNNER])
@@ -67,7 +71,7 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     await require_run_pool(request, session, run)
     if run.status == RunStatus.FINISHED:
         raise HTTPException(HTTPStatus.CONFLICT, f"run {run_id} has ended: it gets no GitHub token")
-    project = await session.get(Project, run.project_id)
+    project = await _workspace_project(session, run)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
     try:
@@ -75,6 +79,14 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     except HomeError as exc:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
     return {repo.full_name.lower() for repo in config.repositories}
+
+
+async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:
+    """Return the project whose repositories the run's workspace holds: its task's subject, else its own."""
+    task = await mirror_store.find(session, run.task_key) if is_internal(run.task_key) else None
+    if task is not None and task.subject is not None:
+        return await session.scalar(select(Project).where(func.lower(Project.name) == task.subject.lower()))
+    return await session.get(Project, run.project_id)
 
 
 @router.post("/runner/runs/{run_id}/github-token")

@@ -133,6 +133,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_schedule_firing.test_a_fire_marks_the_task_due_and_a_second_one_coalesces",
         "test_schedule_firing.test_firing_anything_but_a_scheduled_task_is_404",
     ],
+    ("/api/v1/tasks/{key:path}/close", "POST"): [
+        "test_created_internal_tasks.test_a_merged_end_closes_a_created_task_and_leaves_a_scheduled_one_open",
+    ],
     ("/api/v1/tasks/{key:path}/labels", "POST"): [
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
         "test_internal_tasks.test_labels_go_only_to_an_internal_task_with_a_row",

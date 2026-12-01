@@ -6,8 +6,9 @@ returns; the worker never touches the database. `key` is a `gh:` key, its `#` se
 the scheduler reads of a task (its state, labels, what it waits on, its priority) fills its project's pool after the
 response (`start_project_pool`): a merged run frees its dependents at once.
 
-`POST /tasks/{key}/labels` writes an internal task's labels (`fact:<project>/<name>`) on its row, its truth: the
-worker's `report_status` reports an internal task's events through it.
+`POST /tasks/{key}/labels` writes an internal task's labels (`fact:<project>/<name>`) on its row, its truth, and
+`POST /tasks/{key}/close` closes a created internal task's row with its reason (a scheduled task's stays open): the
+worker's `report_status` reports an internal task's events through them.
 
 `POST /tasks/{key}/fire` marks a scheduled task due (`due_since`; one already due stays as it is: fires coalesce) and
 fills its project's pool after the response. `fire_schedule`, the factory workflow its Temporal Schedule starts, calls
@@ -111,6 +112,18 @@ class LabelsChange(BaseModel):
 @router.post("/tasks/{key:path}/labels")
 async def set_internal_labels(key: str, body: LabelsChange, session: Session) -> MirroredTaskOut:
     """Add and remove labels on an internal task's row (its source is the factory); 404 when it has no row."""
+    row = await _internal_row(session, key)
+    await internal_source(session).set_labels(row.key, body.add, body.remove)
+    await session.commit()
+    return MirroredTaskOut.model_validate(row)
+
+
+class Closing(BaseModel):
+    reason: str = Field(default="completed", max_length=30)  # the row's `close_reason`
+
+
+async def _internal_row(session: AsyncSession, key: str) -> MirroredTask:
+    """Return internal task `key`'s row; 422 for another key, 404 when it has none."""
     try:
         parse_key(key)
     except ValueError as exc:
@@ -120,7 +133,14 @@ async def set_internal_labels(key: str, body: LabelsChange, session: Session) ->
     row = await mirror_store.find(session, key)
     if row is None or row.minimal:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Task {key} is not in the mirror")
-    await internal_source(session).set_labels(row.key, body.add, body.remove)
+    return row
+
+
+@router.post("/tasks/{key:path}/close")
+async def close_internal_task(key: str, body: Closing, session: Session) -> MirroredTaskOut:
+    """Close a created internal task's row with `reason`; a scheduled task's stays open; 404 when it has no row."""
+    row = await _internal_row(session, key)
+    await internal_source(session).close(row.key, body.reason)
     await session.commit()
     return MirroredTaskOut.model_validate(row)
 

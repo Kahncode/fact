@@ -152,8 +152,9 @@ class MirroredTask(Base):
     """
     One task of the task mirror, as last read from its tracker (`fact.api.mirror`); a cache, never the truth.
 
-    An internal task's row (`fact:<project>/<name>`, a scheduled task) is the exception: its source is the factory, so
-    the row is its truth, its labels written by fact alone (`fact.core.tasks.internal`).
+    An internal task's row (`fact:<project>/<name>`: a scheduled task, with a cron, or one fact created, without) is the
+    exception: its source is the factory, so the row is its truth, its labels written by fact alone
+    (`fact.core.tasks.internal`).
 
     A full row is an issue carrying a `fact:*` label in a project's task repository (or an internal task); a
     `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
@@ -176,7 +177,7 @@ class MirroredTask(Base):
     close_reason: Mapped[str | None] = mapped_column(String(30))  # `completed`, `not_planned`, `duplicate`
     closed_at: Mapped[datetime | None] = (
         _ts()
-    )  # the tracker's, on a full issue row; None while open or for an internal task
+    )  # the tracker's, on a full issue row; fact's, on a created internal task's; None while open
     labels: Mapped[list[str]] = mapped_column(JSON, default=list)
     priority: Mapped[str] = mapped_column(String(10), default="medium")
     work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
@@ -199,6 +200,9 @@ class MirroredTask(Base):
     workflow: Mapped[str | None] = mapped_column(String(100))  # the workflow its runs take
     source_path: Mapped[str | None] = mapped_column(String(300))  # `.fact/schedules/<name>.yaml`
     due_since: Mapped[datetime | None] = _ts()  # the fire not consumed yet; None: not due
+    # an internal task fact created (no cron): the project it works on when not its own, whose repositories its runs
+    # clone; None: its own project
+    subject: Mapped[str | None] = mapped_column(String(200))
 
 
 class TaskCursor(Base):

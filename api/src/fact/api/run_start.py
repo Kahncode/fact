@@ -1,8 +1,11 @@
 """
 Start a run: find the task's project, read the task from its default branch, and build the workflow input.
 
-An internal task (a scheduled task, `fact:<project>/<name>`) is read from its mirror row instead (`find_internal`): it
-runs the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body.
+An internal task (`fact:<project>/<name>`) is read from its mirror row instead (`find_internal`). A scheduled task runs
+the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body, on a
+fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
+`serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
+project's repositories.
 """
 
 import asyncio
@@ -24,7 +27,7 @@ from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.project_config import ConfigError, ProjectConfig
 from fact.core.settings import ProjectRef, Settings, project_path
-from fact.core.tasks import branch_name, is_internal, parse_key, safe_key
+from fact.core.tasks import branch_name, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput
 from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
@@ -43,6 +46,14 @@ class StartError(Exception):
 
 
 @dataclass(frozen=True)
+class Subject:
+    """The project an internal task works on when not its own: its repositories make the run's workspace."""
+
+    ref: ProjectRef
+    config: ProjectConfig
+
+
+@dataclass(frozen=True)
 class FoundTask:
     ref: ProjectRef
     config: ProjectConfig
@@ -50,6 +61,8 @@ class FoundTask:
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)  # the project's workflow files, by name
     workflow: str | None = None  # the workflow it runs, named by its schedule file; None: `serves` routes it
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
+    scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
+    subject: Subject | None = None  # an internal task's subject project, when not its own
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -73,7 +86,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     """
     Key of the newest handoff note left by the task's last runs, if they were stopped; else None.
 
-    An internal task (a scheduled task) gets none: each of its runs is new work, on a fresh branch.
+    A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh branch.
 
     Runs that never started (a failed start) are skipped; the first other run back that was not stopped ends the
     search, so a merged or failed run in between means the note is stale. A stopped run with no note (its plan was
@@ -85,8 +98,6 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
         .where(Run.started_at.is_not(None))
         .order_by(Run.created_at.desc(), Run.id.desc())
     )
-    if is_internal(task_key):
-        return None
     for run_id, outcome in (await session.execute(query)).all():
         if outcome != RunOutcome.STOPPED:
             return None
@@ -186,7 +197,12 @@ async def _internal_body(settings: Settings, ref: ProjectRef, row: MirroredTask)
 async def find_internal(
     settings: Settings, session: AsyncSession, registered: list[ProjectRef], task_key: str, project: str | None
 ) -> FoundTask:
-    """Find internal task `task_key` by its mirror row, in the project its key names; 404 when it has none."""
+    """
+    Find internal task `task_key` by its mirror row, in the project its key names; 404 when it has none.
+
+    A closed one is found closed (`TaskCheck.closed`). Its subject must be a registered project (404 otherwise), whose
+    config gives the run's repositories.
+    """
     owner = (parse_key(task_key).project or "").lower()
     ref = next((r for r in registered if r.name.lower() == owner), None)
     row = await find(session, task_key)
@@ -195,8 +211,25 @@ async def find_internal(
     config, workflows = await project_files(settings, ref)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
     return FoundTask(
-        ref, config, TaskCheck(task=task, missing_deps=[]), workflows, workflow=row.workflow, due_since=row.due_since
+        ref,
+        config,
+        TaskCheck(task=task, missing_deps=[], closed=row.state == "closed"),
+        workflows,
+        workflow=row.workflow,
+        due_since=row.due_since,
+        scheduled=row.cron is not None,
+        subject=await _subject(settings, registered, row.subject),
     )
+
+
+async def _subject(settings: Settings, registered: list[ProjectRef], name: str | None) -> Subject | None:
+    if name is None:
+        return None
+    ref = next((r for r in registered if r.name.lower() == name.lower()), None)
+    if ref is None:
+        raise StartError(404, f"The task's subject, project {name}, is not registered")
+    config, _ = await project_files(settings, ref)
+    return Subject(ref, config)
 
 
 def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
@@ -214,17 +247,23 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     webhooks: bool = False,
     number: int | None = None,
 ) -> RunInput:
-    """Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which an internal task's branch needs."""
+    """
+    Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
+
+    The repositories are the task's subject's when it has one, else its project's.
+    """
     task = found.check.task
-    branch = branch_name(task.key, number)
+    branch = branch_name(task.key, number if found.scheduled else None)
+    workspace = found.subject or Subject(found.ref, found.config)
     repos = [
         RepoCheckout(full_name=r.full_name, default_branch=r.default_branch, branch=branch, role=r.role)
-        for r in sorted(found.config.repositories, key=lambda r: r.merge_order)
+        for r in sorted(workspace.config.repositories, key=lambda r: r.merge_order)
     ]
-    home = next((r.full_name for r in repos if r.full_name.lower() == found.ref.home.lower()), None)
+    home = next((r.full_name for r in repos if r.full_name.lower() == workspace.ref.home.lower()), None)
     return RunInput(
         run_id=run_id,
         project=found.ref.name,
+        subject=found.subject.ref.name if found.subject else None,
         task=task,
         repos=repos,
         complexity=task.complexity,

@@ -126,7 +126,7 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
     key = found.check.task.key
     if await is_paused(session, found.ref.name):
         return f"project {found.ref.name} is paused: resume it, or start {key} with Run now on its Tasks page"
-    if is_internal(key) and found.due_since is None:
+    if found.scheduled and found.due_since is None:
         return f"{key} is not due: it starts at its next fire, or with Run now on its Tasks page"
     if found.check.task.needs_human:
         return f"{key} carries `{NEEDS_HUMAN}`: {RELEASE_HINT}"
@@ -239,7 +239,8 @@ async def start_task(state: State, body: RunStart, session: AsyncSession) -> Run
         await _release(settings, session, found)
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(session, found, wf_type, scheduled=body.scheduled)
-        handoff = await latest_handoff(session, store, run.project_id, run.task_key) if body.handoff else None
+        wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
+        handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         spec = run_input(found, run.id, link, handoff, started_by, webhooks=settings.github_webhooks, number=number)
