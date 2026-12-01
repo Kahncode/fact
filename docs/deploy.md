@@ -384,7 +384,8 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
    and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
 4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
-   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`). It prints the API and
+   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`; in VS Code, open the
+   clone and run the launch configuration `fact runner (cloud)`, which runs it for the `docker` pool). It prints the API and
    the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
    pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<pool>`. Once its token is
    revoked the API refuses each of its calls (401): create another (step 10).
