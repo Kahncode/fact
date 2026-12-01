@@ -11,6 +11,16 @@ failure is retried by the activity's policy; the last attempt reports it as a `w
 Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
 wait keeps a workspace whose teardown would lose them.
 
+`checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/08-planning.md`, The planner): it lands the
+clones' work on each repository's default branch instead of a task branch. With nothing uncommitted, no rebase stopped
+and no commit off `origin/<default branch>` it records no step. Otherwise, as a `checkpoint` step: it commits what each
+clone holds, fetches the default branch and lists the paths the commits off it touch; one outside the planning paths
+(`planning_paths`) fails the step before any push (`refused`). Then each repository rebases onto the default branch and
+pushes to it, fetching and rebasing again when the remote refuses it as not a fast-forward (`git_push.land_on_default`).
+A rebase conflict pushes nothing of that repository and stays in progress in its clone for the agent (`conflict`, also
+reported while the agent has not finished it), so the step's next turn is told to resolve it. Its `dirty` is read after
+the push, so a stopped rebase keeps the workspace.
+
 The commands run through `Runner.exec` (`git_push.push_branch`), so with the `docker` pool the push happens inside the
 run's container. It is the only command of a run given a write installation token (`contents` and `workflows`), limited to the run's
 repositories, asked of the API for the run (`fact.worker.run_github`), in its environment alone. `open_change_set` then opens or updates the PR from what GitHub holds.
@@ -26,8 +36,20 @@ from fact.core.activity_contract import (
     PushBranchInput,
 )
 from fact.core.enums import StepKind, StepOutcome
+from fact.core.project_config import planning_path_allowed
 from fact.core.types import RepoCheckout
-from fact.worker.git_push import PushError, PushRefusedError, PushRejectedError, push_branch
+from fact.worker.git_push import (
+    PushError,
+    PushRefusedError,
+    PushRejectedError,
+    ahead_of_default,
+    commit_pending,
+    fetch_default,
+    land_on_default,
+    push_branch,
+    rebase_conflict,
+    touched_paths,
+)
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
@@ -73,6 +95,8 @@ class PushActivities:
     @activity.defn(name=CHECKPOINT)
     async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:
         """Push every task branch with commits the run has not pushed (module docstring); record a step if any."""
+        if spec.planning:
+            return await self._planning(spec)
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
         dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
@@ -83,6 +107,105 @@ class PushActivities:
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepKind.SHELL, spec.attempt) as step:
             result = await self._push_all(spec, unpushed, step)
         return result.model_copy(update={"dirty": dirty})
+
+    async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
+        """Land each clone's work on its default branch (module docstring); record a step if there is any."""
+        clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
+        pending = [c for c in clones if await self._planning_pending(c)]
+        if not pending:
+            return CheckpointResult(dirty=[repo.full_name for repo in spec.repos if await self._dirty(spec, repo)])
+        inputs = {"mode": "planning", "planning_paths": spec.planning_paths}
+        async with self._reporter.step(
+            spec.run_id, CHECKPOINT_STAGE, StepKind.SHELL, spec.attempt, inputs=inputs
+        ) as step:
+            try:
+                result = await self._land_all(spec, pending, step)
+            except PushError as exc:
+                if not _last_attempt():
+                    raise
+                warning = f"warning: the planning checkpoint failed, the run goes on: {exc}"
+                step.log(warning)
+                step.finish(StepOutcome.FAILED_ERROR, warning, outputs={"warning": warning})
+                result = CheckpointResult(recorded=True, warning=warning)
+        dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
+        return result.model_copy(update={"dirty": dirty})
+
+    async def _planning_pending(self, clone: _Clone) -> bool:
+        """Whether a clone holds planning work to land: uncommitted changes, a stopped rebase, commits off `main`."""
+        code, lines = await clone.git("status", "--porcelain")
+        if code != 0 or any(line.strip() for line in lines):
+            return True
+        return await rebase_conflict(clone.git) is not None or await ahead_of_default(
+            clone.git, clone.repo.default_branch
+        )
+
+    async def _land_all(self, spec: CheckpointInput, clones: list[_Clone], step: StepContext) -> CheckpointResult:
+        """Commit, fetch and check every clone before any push, then land each; conflicts and refusals push nothing."""
+        token = await self._write_token(spec.run_id, list(spec.handle.repos))
+        conflicts: dict[str, list[str]] = {}
+        outside: dict[str, list[str]] = {}
+        landing: list[_Clone] = []
+        for clone in clones:
+            name, default = clone.repo.full_name, clone.repo.default_branch
+            step.log(f"## {name}: onto {default}")
+            stopped = await rebase_conflict(clone.git)
+            if stopped is not None:
+                step.log(f"a rebase onto {default} is still in progress: nothing pushed")
+                conflicts[name] = stopped
+                continue
+            await commit_pending(clone.git, step.log)
+            await fetch_default(clone.git, default, token, step.log)
+            paths = await touched_paths(clone.git, default)
+            if bad := [p for p in paths if not planning_path_allowed(p, spec.planning_paths)]:
+                outside[name] = bad
+            elif await ahead_of_default(clone.git, default):
+                landing.append(clone)
+        if outside:
+            listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
+            allowed = ", ".join(spec.planning_paths) or "none"
+            refused = f"commits touch paths outside the planning paths ({allowed}), nothing was pushed: {listed}"
+            step.log(refused)
+            step.finish(StepOutcome.FAILED_ERROR, refused, outputs={"refused": outside})
+            return CheckpointResult(recorded=True, refused=refused)
+        return await self._push_landing(landing, conflicts, token, step)
+
+    async def _push_landing(
+        self, landing: list[_Clone], conflicts: dict[str, list[str]], token: str | None, step: StepContext
+    ) -> CheckpointResult:
+        """Land each checked clone; a failure on the last attempt still reports the heads pushed before it."""
+        pushed: dict[str, str] = {}
+        for clone in landing:
+            name, default = clone.repo.full_name, clone.repo.default_branch
+            step.log(f"## {name}: pushing to {default}")
+            try:
+                landed = await land_on_default(clone.git, default, token=token, log=step.log)
+            except PushError as exc:
+                if not _last_attempt():
+                    raise
+                warning = f"warning: the planning checkpoint of {name} failed, the run goes on: {exc}"
+                step.log(warning)
+                step.finish(StepOutcome.FAILED_ERROR, warning, outputs={"pushed": pushed, "warning": warning})
+                return CheckpointResult(pushed=pushed, recorded=True, warning=warning)
+            if landed.head is not None:
+                pushed[name] = landed.head
+            else:
+                conflicts[name] = landed.conflict
+        heads = ", ".join(f"{name} at {sha[:12]}" for name, sha in pushed.items())
+        if conflicts:
+            listed = "; ".join(f"{name}: {', '.join(files) or 'see git status'}" for name, files in conflicts.items())
+            conflict = f"a rebase onto the default branch stopped on a conflict, resolve it and continue: {listed}"
+            summary = f"{conflict}; pushed {heads}" if heads else f"{conflict}; nothing pushed"
+            step.log(conflict)
+            step.finish(StepOutcome.FAILED_ERROR, summary, outputs={"pushed": pushed, "conflict": conflicts})
+            return CheckpointResult(pushed=pushed, recorded=True, conflict=conflict)
+        step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs={"pushed": pushed})
+        return CheckpointResult(pushed=pushed, recorded=True)
+
+    def _clone(self, spec: CheckpointInput, repo: RepoCheckout) -> _Clone | None:
+        worktree = spec.handle.repos.get(repo.full_name)
+        if worktree is None:
+            return None
+        return _Clone(repo=repo, git=WorkspaceGit(self._runner, spec.handle, worktree))
 
     async def _dirty(self, spec: CheckpointInput, repo: RepoCheckout) -> bool:
         """Whether the clone holds uncommitted changes; an unreadable status counts as dirty, losing nothing."""
@@ -149,6 +272,14 @@ class _Branch:
     head: str
     remote: str | None  # `origin/<branch>`: where the remote branch was at the last fetch or push; None if never
     on_default: bool  # the head is already on `origin/<default branch>`: no commit of the run to push
+
+
+@dataclass(frozen=True)
+class _Clone:
+    """A clone a planning checkpoint lands on its repository's default branch."""
+
+    repo: RepoCheckout
+    git: WorkspaceGit
 
 
 def _last_attempt() -> bool:
