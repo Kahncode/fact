@@ -167,11 +167,25 @@ class PushActivities:
             step.log(refused)
             step.finish(StepOutcome.FAILED_ERROR, refused, outputs={"refused": outside})
             return CheckpointResult(recorded=True, refused=refused)
+        return await self._push_landing(landing, conflicts, token, step)
+
+    async def _push_landing(
+        self, landing: list[_Clone], conflicts: dict[str, list[str]], token: str | None, step: StepContext
+    ) -> CheckpointResult:
+        """Land each checked clone; a failure on the last attempt still reports the heads pushed before it."""
         pushed: dict[str, str] = {}
         for clone in landing:
             name, default = clone.repo.full_name, clone.repo.default_branch
             step.log(f"## {name}: pushing to {default}")
-            landed = await land_on_default(clone.git, default, token=token, log=step.log)
+            try:
+                landed = await land_on_default(clone.git, default, token=token, log=step.log)
+            except PushError as exc:
+                if not _last_attempt():
+                    raise
+                warning = f"warning: the planning checkpoint of {name} failed, the run goes on: {exc}"
+                step.log(warning)
+                step.finish(StepOutcome.FAILED_ERROR, warning, outputs={"pushed": pushed, "warning": warning})
+                return CheckpointResult(pushed=pushed, recorded=True, warning=warning)
             if landed.head is not None:
                 pushed[name] = landed.head
             else:

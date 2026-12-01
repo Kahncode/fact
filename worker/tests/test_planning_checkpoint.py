@@ -4,6 +4,8 @@ A planning run's `checkpoint` on `LocalRunner` against a local bare remote: its 
 Only under the planning paths; a concurrent push is rebased over, a conflicting one leaves the rebase to the agent.
 """
 
+import dataclasses
+import shutil
 import subprocess
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -18,6 +20,8 @@ from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from fact.worker.runners.base import ExecOutput
+from fact.worker.runners.workspace_files import make_writable_and_retry
+from temporalio.common import RetryPolicy
 from temporalio.testing import ActivityEnvironment
 
 REPO = "acme/one"
@@ -217,3 +221,42 @@ async def test_a_conflicting_push_reports_a_conflict_left_for_the_agent(  # noqa
     assert _git("show", "main:docs/spec/plan.md", cwd=remote) == "first\ntheirs\nours"
     steps = await _checkpoint_steps(client, handle.run_id)
     assert [s["outcome"] for s in steps] == ["failed_error", "failed_error", "passed"]
+
+
+async def test_a_later_repository_failing_keeps_the_heads_already_landed(  # noqa: PLR0913, PLR0917
+    settings: Settings,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    run_id: str,
+    tmp_path: Path,
+    remote: Path,
+    other: Path,
+) -> None:
+    del other  # it seeds the first remote's `main`
+    second = tmp_path / "two.git"
+    _git("init", "--bare", "-b", "main", str(second), cwd=tmp_path)
+    seed = tmp_path / "seed-two"
+    _git("clone", str(second), str(seed), cwd=tmp_path)
+    _commit(seed, "README.md")
+    _git("push", "origin", "HEAD:main", cwd=seed)
+    remotes = {REPO: remote, "acme/two": second}
+    runner = LocalRunner(settings, remote_url=lambda name: remotes[name].as_uri())
+    repos = [RepoCheckout(full_name=n, default_branch="main", branch="fact/draft-1") for n in remotes]
+    spec = WorkspaceSpec(run_id=run_id, task_key="fact:acme/draft-1", repos=repos)
+    handle = await ActivityEnvironment().run(WorkspaceActivities(runner, reporter).prepare_workspace, spec)
+    for name in remotes:
+        _commit(Path(handle.repos[name]), "docs/plan.md")
+    push = PushActivities(runner, None, reporter)
+    # The second remote goes away after every fetch, just before the first repository's push.
+    _before_first_push(runner, lambda: shutil.rmtree(second, onexc=make_writable_and_retry))
+
+    env = ActivityEnvironment()
+    env.info = dataclasses.replace(env.info, attempt=1, retry_policy=RetryPolicy(maximum_attempts=1))
+    checkpoint = CheckpointInput(run_id=run_id, handle=handle, repos=repos, planning=True, planning_paths=PATHS)
+    result = await env.run(push.checkpoint, checkpoint)
+
+    assert result.warning is not None
+    assert "acme/two" in result.warning
+    assert result.pushed == {REPO: _main(remote)}
+    (step,) = await _checkpoint_steps(client, run_id)
+    assert step["outputs"]["pushed"] == result.pushed
