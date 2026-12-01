@@ -88,6 +88,8 @@ A design that has been looked at and approved is not described again in a task: 
 - The task names the file and the elements in an `## Approved mockup` section (`docs/agents/issue-tracker.md`) and must reproduce them: the same markup, classes and styles, translated into the site's components, with the same copy where the copy is approved. A difference needs a stated reason in the PR.
 - An element not marked approved is a sketch; the task may choose.
 
+A mockup is temporary: it is committed with the spec so the tasks can carry its HTML, and the last task of the epic deletes it once the page is built, so it cannot go stale beside the site (the components and `site/DESIGN.md` are the reference after that).
+
 The first mockup is `docs/mockups/landing/index.html` (1 Dec 2026): the hero is approved (layout and copy); the other sections are approved in layout and order, their copy is not final.
 
 ## Open for the next planning session
