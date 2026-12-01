@@ -39,6 +39,7 @@ class ProjectOut(BaseModel):
     held: list[RunsHeld] = Field(
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit
+    open_runs: int = 0  # its runs queued, running or waiting: while any is open it cannot be deleted
 
 
 class ProjectDetail(ProjectOut):

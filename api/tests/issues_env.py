@@ -11,7 +11,7 @@ from task_repo import write
 
 PROJECT = "issues"
 PROJECT_YAML = """name: issues
-fact: "~0.8"
+fact: "~0.9"
 repositories:
   - full_name: acme/app
     role: app
@@ -101,7 +101,7 @@ class FakeApp:
 
 
 def write_issues_config(tmp_path: Path) -> Path:
-    home = tmp_path / "home"  # a GitHub source reads no task files: no git needed
+    home = tmp_path / "home"  # the checkout holds only `.fact/`: no git needed
     write(home, {".fact/project.yaml": PROJECT_YAML})
     config = tmp_path / "fact.yaml"
     config.write_text(

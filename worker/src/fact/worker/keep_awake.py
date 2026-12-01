@@ -68,8 +68,8 @@ async def watch_active_runs(
 
 
 def api_active_runs(api_base_url: str, http: httpx.AsyncClient) -> Callable[[], Awaitable[int]]:
-    """Count runs queued, running or waiting through `GET /api/v1/scheduler/active`."""
-    url = api_base_url.rstrip("/") + "/api/v1/scheduler/active"
+    """Count the runs queued, running or waiting of the runner's pool through `GET /api/v1/runner/active-runs`."""
+    url = api_base_url.rstrip("/") + "/api/v1/runner/active-runs"
 
     async def count() -> int:
         response = await http.get(url)

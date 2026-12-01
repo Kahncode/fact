@@ -1,7 +1,7 @@
 """Project config: `.fact/project.yaml` in a project's home repository and `.fact/repo.yaml` in each repository."""
 
-from pathlib import Path
-from typing import Any, Literal, Self
+from pathlib import Path, PurePosixPath
+from typing import Any, Literal
 
 import yaml
 from fact.core.experiments import ExperimentConfig
@@ -10,7 +10,7 @@ from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
 from fact.core.types import DEFAULT_ROUTE, Route
 from fact.core.version import VERSION, in_range, parse_range
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 FACT_DIR = ".fact"
 PROJECT_FILE = "project.yaml"
@@ -42,16 +42,10 @@ class RepositoryConfig(_Model):
 
 
 class TaskSourceConfig(_Model):
-    kind: Literal["files", "github"] = "files"
-    path: str = "tasks"  # for `files`: folder holding the task files
-    repo: str | None = None  # for `github`: the repository whose issues are the tasks
+    """Where the project's tracker tasks live: the issues of one GitHub repository."""
 
-    @model_validator(mode="after")
-    def _github_needs_repo(self) -> Self:
-        if self.kind == "github" and not self.repo:
-            msg = "repo is required when kind is github"
-            raise ValueError(msg)
-        return self
+    kind: Literal["github"]
+    repo: str  # the repository whose issues are the tasks, "owner/repo"
 
 
 class WorkflowsConfig(_Model):
@@ -64,11 +58,27 @@ class WorkflowsConfig(_Model):
     default: str
 
 
+class PlanningConfig(_Model):
+    """
+    What a planning run may push straight to the default branch (`docs/spec/08-planning.md`, The planner).
+
+    `direct_paths` are globs over repository paths, matched whole (`PurePosixPath.full_match`): `*` stays within one
+    folder, `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
+    """
+
+    direct_paths: list[str] = []
+
+
+def planning_path_allowed(path: str, globs: list[str]) -> bool:
+    """Whether a planning run may push a commit touching `path` (repository-relative, `/`-separated)."""
+    return any(PurePosixPath(path).full_match(glob) for glob in globs)
+
+
 class ProjectConfig(_Model):
     name: str
     fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
-    task_source: TaskSourceConfig = TaskSourceConfig()
+    task_source: TaskSourceConfig | None = None  # None: the project has internal tasks only (`.fact/schedules/`)
     runner_pool: str = Field(default=DEFAULT_POOL, pattern=POOL_NAME)  # a pool of the factory settings, by name
     # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, on a `docker` pool
     default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
@@ -79,6 +89,7 @@ class ProjectConfig(_Model):
     defaults: Route = DEFAULT_ROUTE
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
+    planning: PlanningConfig = PlanningConfig()  # the paths a planning run pushes to the default branch
 
     @field_validator("runner_pool", mode="before")
     @classmethod

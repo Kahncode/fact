@@ -163,7 +163,7 @@ async def find_task(settings: Settings, registered: list[ProjectRef], task_key: 
     found, skipped = await _search(settings, refs, task_key, strict=project is not None)
     if not found:
         where = f"project {project}" if project else "any project"
-        detail = f"Task {task_key} not found on the default branch of {where}"
+        detail = f"Task {task_key} not found in the task source of {where}"
         if skipped:
             detail += " (skipped: " + "; ".join(skipped) + ")"
         raise StartError(404, detail)
@@ -237,6 +237,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         experiments=run_experiments(found, run_id),
         started_by=started_by,
         runner_pool=found.config.runner_pool,
+        planning_paths=found.config.planning.direct_paths,
         webhooks=webhooks,
     )
 

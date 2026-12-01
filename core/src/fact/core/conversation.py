@@ -1,0 +1,43 @@
+"""
+The task's conversation: every message a person, an agent or fact said about a task, across all its runs.
+
+Each message keeps its author and its source (`07-reference-workflow.md`, The task's conversation; the trust rule of
+`14-dogfooding-and-safety.md`). An interactive step (`fact.sdk.interactive`) records each one through the
+`record_message` control activity, which stores it by run and key (`PUT /api/v1/runs/{id}/messages/{key}`), so a
+retried attempt records it once.
+"""
+
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+MESSAGE_MAX_CHARS = 16000  # of a person's message; an agent's reply is kept whole
+AUTHOR_MAX_CHARS = 200
+
+
+class AuthorKind(StrEnum):
+    PERSON = "person"  # a person, named by their sign-in (`author`)
+    AGENT = "agent"  # the agent of a step, named by its stage's label
+    FACT = "fact"  # fact itself, such as what an Apply did
+
+
+class MessageSource(StrEnum):
+    """Where a message was given; the Inbox, the issue and approval notes join later."""
+
+    SESSION = "session"  # an interactive step
+
+
+class RecordMessageInput(BaseModel):
+    """A message joins the task's conversation: stored once per run and `key`."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: str
+    key: str = Field(max_length=100)  # unique within the run, such as `m3`
+    author_kind: AuthorKind
+    author: str = Field(max_length=AUTHOR_MAX_CHARS)
+    source: MessageSource
+    body: str
+    stage_id: str | None = None  # the step it was said in, if any
+    at: datetime  # when it was said, the workflow's clock

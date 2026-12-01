@@ -6,7 +6,8 @@ import { InsightsPage } from "@/routes/insights";
 import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Seeded numbers for both views; each test checks the page shows them as the API gave them.
+// The project overview's seeded numbers; the test checks the page shows them as the API gave them (a workflow's
+// dashboard is tested in `components/insights/workflow-insights.test.tsx`).
 
 function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageInsight"] {
   return {
@@ -22,6 +23,8 @@ function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageInsight"
     machine_seconds_per_run: 450,
     failed_runs: 1,
     tokens: { uncached_input: 1200, cache_read: 50000, cache_write: 8000, output: 3000 },
+    attempt_runs: { once: 3, twice: 0, three_times: 1, four_or_more: 0 },
+    days: [],
     ...fields,
   };
 }
@@ -100,36 +103,6 @@ const PROJECT: Schemas["ProjectInsights"] = {
   models: MODELS,
 };
 
-const WORKFLOW: Schemas["WorkflowInsights"] = {
-  from: "2026-11-27T00:00:00Z",
-  to: "2026-11-29T12:00:00Z",
-  project: "acme",
-  workflow_type: "standard",
-  runs: 5,
-  days: [{ day: "2026-11-27", merged_by_fact: 1, merged_after_review: 0, failed: 0, other: 4 }],
-  merged_days: [{ day: "2026-11-27", no_person: 0, needed_person: 3 }],
-  stages: STAGES,
-  tokens: TOKENS,
-  models: MODELS,
-  builds: [
-    {
-      worker_version: "3f2a9c41d0be+8e1d4b7a20c9",
-      fact_version: "0.5.2",
-      config_version: "8e1d4b7a20c9", // pragma: allowlist secret (a config version, not a secret)
-      home_sha: "c41d0be93f2a", // pragma: allowlist secret (a commit SHA)
-      runs: 4,
-      finished: 4,
-      succeeded: 3,
-      success_rate: 0.75,
-    },
-    { worker_version: null, runs: 1, finished: 0, succeeded: 0, success_rate: null },
-  ],
-  manifest: [
-    { id: "implement", label: "Implement", kind: "agent" },
-    { id: "checks", label: "Checks", kind: "shell", loops_to: "implement" },
-  ],
-};
-
 const WORKFLOWS: Schemas["ProjectWorkflows"] = {
   error: null,
   workflows: [
@@ -150,9 +123,6 @@ function serve() {
       response(200).json(WORKFLOWS),
     ),
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(PROJECT)),
-    http.get("/api/v1/projects/{project}/workflows/{workflow_type}/insights", ({ response }) =>
-      response(200).json(WORKFLOW),
-    ),
   );
 }
 
@@ -230,101 +200,6 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   ]);
 });
 
-test("a workflow's dashboard puts each stage's numbers on the graph and in a sortable table", async () => {
-  serve();
-  renderWithQuery(
-    <InsightsPage
-      project="acme"
-      search={{ workflow: "standard" }}
-      onSearchChange={() => undefined}
-    />,
-  );
-
-  expect(
-    await screen.findByRole("button", {
-      name: "Implement, $3.50 · 30m 00s, 6 attempts · 25% failed",
-    }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Checks, $0.00 · 5m 00s, 5 attempts · 67% failed" }),
-  ).toBeInTheDocument();
-  expect(screen.getByRole("img", { name: "Checks loops back to Implement" })).toBeInTheDocument();
-  // the workflow's own per-day charts
-  expect(
-    screen.getByRole("img", { name: "PRs merged per day: 3 PRs over 1 days" }),
-  ).toBeInTheDocument();
-  expect(screen.getByRole("img", { name: "Runs per day: 5 runs over 1 days" })).toBeInTheDocument();
-
-  const stages = screen.getByRole("table", { name: "Stages" });
-  const checks = within(stages).getByRole("row", { name: /^Checks/ });
-  expect(checks).toHaveTextContent(
-    /^Checks\s*3\s*5\s*2\s*\$0\.00\s*\$0\.00\s*5m 00s\s*1m 40s\s*0\s*0\s*0\s*0\s*2 \(67%\)$/,
-  );
-  const names = () =>
-    within(stages)
-      .getAllByRole("row")
-      .slice(1)
-      .map((row) => row.firstChild?.textContent);
-  fireEvent.click(within(stages).getByRole("button", { name: "Total machine time" }));
-  expect(names()).toEqual(["Checks", "Implement"]); // ascending
-  fireEvent.click(within(stages).getByRole("button", { name: "Total machine time" }));
-  expect(names()).toEqual(["Implement", "Checks"]); // descending
-  // each stage's tokens, beside its cost and time
-  expect(within(stages).getByRole("row", { name: /^Implement/ })).toHaveTextContent(
-    /7m 30s\s*1,200\s*50,000\s*8,000\s*3,000/,
-  );
-  expect(screen.getByRole("table", { name: "Tokens per harness and model" })).toBeInTheDocument();
-});
-
-test("each version shows its fact version and its hashes shortened", async () => {
-  serve();
-  renderWithQuery(
-    <InsightsPage
-      project="acme"
-      search={{ workflow: "standard" }}
-      onSearchChange={() => undefined}
-    />,
-  );
-
-  const versions = within(await screen.findByRole("table", { name: "Versions" })).getAllByRole(
-    "row",
-  );
-  expect(versions[1]).toHaveTextContent(/^0\.5\.2\s*3f2a9c4\s*8e1d4b7\s*c41d0be\s*4\s*4\s*75%$/);
-  expect(versions[2]).toHaveTextContent(/^Not recorded\s*—\s*—\s*1\s*0\s*—$/);
-});
-
-test("the graph and the stage table point at and pick the same stage", async () => {
-  serve();
-  renderWithQuery(
-    <InsightsPage
-      project="acme"
-      search={{ workflow: "standard" }}
-      onSearchChange={() => undefined}
-    />,
-  );
-  const node = await screen.findByRole("button", { name: /^Checks, / });
-  const row = within(screen.getByRole("table", { name: "Stages" })).getByRole("row", {
-    name: /^Checks/,
-  });
-
-  fireEvent.focus(row); // focus counts as pointing at it
-  expect(node.className).toContain("ring-sage/60");
-  fireEvent.blur(row);
-  expect(node.className).not.toContain("ring-sage");
-
-  fireEvent.click(node);
-  expect(node).toHaveAttribute("aria-pressed", "true");
-  expect(row).toHaveAttribute("aria-selected", "true");
-  fireEvent.click(row); // a second click lets it go
-  expect(node).toHaveAttribute("aria-pressed", "false");
-  expect(row).toHaveAttribute("aria-selected", "false");
-
-  fireEvent.keyDown(row, { key: "Enter" });
-  expect(node).toHaveAttribute("aria-pressed", "true");
-  fireEvent.keyDown(document, { key: "Escape" });
-  expect(row).toHaveAttribute("aria-selected", "false");
-});
-
 test("choosing a range or a dashboard changes the search", async () => {
   serve();
   const changes: unknown[] = [];
@@ -344,6 +219,6 @@ test("choosing a range or a dashboard changes the search", async () => {
 
   expect(changes).toEqual([
     { range: "7d", workflow: undefined },
-    { range: undefined, workflow: "standard" },
+    { range: undefined, workflow: "standard", version: undefined },
   ]);
 });

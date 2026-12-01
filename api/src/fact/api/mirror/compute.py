@@ -5,7 +5,7 @@ The rules are the GitHub Issues source's (`fact.core.tasks.github_issues`), read
 
 - A task's dependencies are its blocked-by links and `Depends on` lines, its open sub-issues, and every ancestor's
   blocked-by links and `Depends on` lines. One is done when its row is closed as completed (or with no reason); a
-  dependency the mirror lacks, or has not read yet, is not done. A file task's `waiting_on` is its source's own.
+  dependency the mirror lacks, or has not read yet, is not done. An internal task's `waiting_on` is as stored.
 - A task's effective priority is the highest of its own and that of every ready task (open, `fact:ready`) of its
   project waiting on it, directly or through other tasks (`fact.core.scheduler.effective_priorities`).
 
@@ -36,13 +36,13 @@ def is_ready(row: MirroredTask) -> bool:
     """
     Tell whether the row is an open task fact may run once nothing holds it.
 
-    A file task, a `fact:ready` issue, or a due internal task (a scheduled task whose fire no run consumed yet).
+    A `fact:ready` issue, or a due internal task (a scheduled task whose fire no run consumed yet).
     """
     if row.minimal or row.state != "open":
         return False
     if is_internal(row.key):
         return row.due_since is not None
-    return not is_issue(row.key) or has_label(row, READY_LABEL)
+    return is_issue(row.key) and has_label(row, READY_LABEL)
 
 
 def is_done(row: MirroredTask | None) -> bool:
@@ -85,7 +85,7 @@ def dependencies(row: MirroredTask, rows: Rows) -> list[str]:
 
 def _waiting_on(row: MirroredTask, rows: Rows) -> list[str]:
     if not is_issue(row.key):
-        return list(row.waiting_on or [])  # a file task's comes from its source
+        return list(row.waiting_on or [])  # an internal task's, as stored
     return [d for d in dependencies(row, rows) if not is_done(rows.get(d.lower()))]
 
 

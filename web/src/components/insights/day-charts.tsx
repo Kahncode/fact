@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { DayMarks, type Highlight } from "@/components/insights/day-marks";
 import { HEIGHT, WIDTH, dayLabel, topRounded } from "@/lib/day-chart";
 import { BUCKETS, MERGE_BUCKETS, dayTotal, type Bucket, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
@@ -147,10 +148,12 @@ function Gridlines() {
 function Bars<K extends string>({
   chart,
   days,
+  highlight,
   onHover,
 }: {
   chart: Chart<K>;
   days: readonly Day<K>[];
+  highlight: Highlight;
   onHover: (index: number) => void;
 }) {
   const top = axisTop(days, chart.buckets);
@@ -159,7 +162,7 @@ function Bars<K extends string>({
   return (
     <>
       {days.map((day, index) => (
-        <g key={day.day}>
+        <g key={day.day} opacity={highlight && !highlight(day.day) ? 0.3 : undefined}>
           <Bar
             chart={chart}
             day={day}
@@ -184,7 +187,15 @@ function Bars<K extends string>({
   );
 }
 
-function Plot<K extends string>({ chart, days }: { chart: Chart<K>; days: readonly Day<K>[] }) {
+function Plot<K extends string>({
+  chart,
+  days,
+  highlight,
+}: {
+  chart: Chart<K>;
+  days: readonly Day<K>[];
+  highlight: Highlight;
+}) {
   const [hovered, setHovered] = useState<number | null>(null);
   const total = days.reduce((sum, day) => sum + dayTotal(day, chart.buckets), 0);
   const hoveredDay = hovered === null ? undefined : days[hovered];
@@ -205,8 +216,9 @@ function Plot<K extends string>({ chart, days }: { chart: Chart<K>; days: readon
           }}
         >
           <Gridlines />
-          <Bars chart={chart} days={days} onHover={setHovered} />
+          <Bars chart={chart} days={days} highlight={highlight} onHover={setHovered} />
         </svg>
+        <DayMarks days={days} highlight={highlight} />
         {hoveredDay && hovered !== null && (
           <Tooltip chart={chart} day={hoveredDay} index={hovered} count={days.length} />
         )}
@@ -219,14 +231,22 @@ function Plot<K extends string>({ chart, days }: { chart: Chart<K>; days: readon
   );
 }
 
-function DayChart<K extends string>({ chart, days }: { chart: Chart<K>; days: readonly Day<K>[] }) {
+function DayChart<K extends string>({
+  chart,
+  days,
+  highlight,
+}: {
+  chart: Chart<K>;
+  days: readonly Day<K>[];
+  highlight: Highlight;
+}) {
   return (
     <section aria-labelledby={chart.id} className="flex min-w-0 flex-col gap-3">
       <h2 id={chart.id} className="text-lg font-semibold">
         {chart.title}
       </h2>
       <Legend chart={chart} days={days} />
-      <Plot chart={chart} days={days} />
+      <Plot chart={chart} days={days} highlight={highlight} />
     </section>
   );
 }
@@ -239,18 +259,23 @@ const MERGES = {
   buckets: MERGE_BUCKETS,
 };
 
-/** PRs merged per day beside runs per day, side by side on a wide window. */
+/**
+ * PRs merged per day beside runs per day, side by side on a wide window; with `highlight` (a workflow version's days),
+ * those days in full colour and marked under the axis, the others faded.
+ */
 export function DayCharts({
   days,
   merged,
+  highlight,
 }: {
   days: readonly Schemas["DayRuns"][];
   merged: readonly Schemas["DayMerges"][];
+  highlight?: Highlight;
 }) {
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
-      <DayChart chart={MERGES} days={merged} />
-      <DayChart chart={RUNS} days={days} />
+      <DayChart chart={MERGES} days={merged} highlight={highlight} />
+      <DayChart chart={RUNS} days={days} highlight={highlight} />
     </div>
   );
 }

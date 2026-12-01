@@ -38,7 +38,7 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
 
     assert finished(fakes) == RunOutcome.FAILED
     (ended,) = fakes.of(NOTIFY)
-    assert (ended.kind, ended.title) == (NotificationKind.RUN_FAILED, "task:M1-99 ended failed")
+    assert (ended.kind, ended.title) == (NotificationKind.RUN_FAILED, "fact:acme/widget ended failed")
     assert "the harness broke" in ended.body
     assert [c.prs for c in fakes.of(POST_COST_COMMENT)] == [[PR]]
     names = [n for n, _ in fakes.calls]

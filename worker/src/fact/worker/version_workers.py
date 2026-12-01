@@ -38,7 +38,6 @@ from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
-from fact.worker.activities.task_done import TaskDoneActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity, activity_workers
@@ -124,13 +123,13 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
     push = PushActivities(runner, run_github, reporter)
+    registry = ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner reads its pool's projects
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
         workspace.sync_base,
         push.push_branch,
         push.checkpoint,
-        TaskDoneActivities(runner).mark_task_done,
         shell.shell_step,
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,
@@ -155,9 +154,10 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         control.record_run_slot,
         control.record_run_finished,
         control.record_output,
+        control.record_message,
         control.record_step_outcome,
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
-        ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url), checkouts).classify_signals,
+        ClassifyActivities(runner, settings, registry, checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,

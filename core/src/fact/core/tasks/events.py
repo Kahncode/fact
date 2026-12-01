@@ -1,7 +1,7 @@
 """
 What each run event does to the task in its source: labels, comments, PR links, status and closing.
 
-The `report_status` activity calls `report`; a source that keeps no state of its own (files) only logs each write.
+The `report_status` activity calls `report`; a source without a place for a write only logs it.
 A run end the scheduler does not retry (`HELD_ENDS`) holds the task: `hold` adds `fact:needs-human`, keeps
 `fact:ready`, and comments why and how to release it. No event removes `fact:needs-human` but a gate's answer.
 Only `run_started` (to in progress) and `prs_opened` (to in review) move the status, after the event's other writes.

@@ -21,7 +21,7 @@ from fact.worker.runners import ExecOutput, LocalRunner
 from fact.worker.workspace_git import WorkspaceGit
 
 TOKEN = "ghs_push_secret_123"  # noqa: S105 - fake
-BRANCH = "fact/task-m1-11"
+BRANCH = "fact/gh-111"
 SECRETS = [TOKEN, auth_header(TOKEN).rpartition(" ")[2]]
 
 

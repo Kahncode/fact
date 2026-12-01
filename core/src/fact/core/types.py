@@ -64,7 +64,7 @@ class _Model(BaseModel):
 
 
 class Task(_Model):
-    key: str  # such as "task:M1-01"
+    key: str  # such as "gh:owner/repo#12"
     id: str
     title: str
     body: str = ""
@@ -73,7 +73,6 @@ class Task(_Model):
     complexity: Complexity = "standard"
     priority: Priority = "medium"
     depends_on: list[str] = Field(default_factory=list)
-    path: str | None = None  # for file tasks
     needs_human: bool = False  # an issue carrying `fact:needs-human`: held until a person releases it
 
 
@@ -203,6 +202,7 @@ class RunInput(_Model):
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
+    planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
 
 

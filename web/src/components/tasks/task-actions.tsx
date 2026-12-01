@@ -1,42 +1,48 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { canMarkReady, runNowBlocker, useMarkReady, useStartRun } from "@/api/task-queries";
+import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
+import { useRunNow } from "@/components/tasks/use-run-now";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 
 type TaskDetail = Schemas["TaskDetail"];
+type RunNow = ReturnType<typeof useRunNow>;
 
 // A task page's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the Tasks page's rows have
-// none, so a run starts only where the task is in view.
+// none, so a run starts only where the task is in view: its page, and a failed run's page (`RunNowButton`).
+
+/** The Run now button, off with why in its tooltip while the task cannot start. */
+export function RunNowButton({ runNow }: { runNow: RunNow }) {
+  const { hint, start } = runNow;
+  return (
+    <Tooltip content={hint}>
+      {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
+      <TooltipTarget>
+        <Button disabled={hint !== undefined} pending={start.isPending} onClick={runNow.runNow}>
+          Run now
+        </Button>
+      </TooltipTarget>
+    </Tooltip>
+  );
+}
 
 /** Run now and Mark ready. Neither is in the header's command box: it offers nothing that starts work (`page-actions.ts`). */
 function useTaskPageActions(project: string, task: TaskDetail) {
-  const navigate = useNavigate();
-  const start = useStartRun(project);
+  const runNow = useRunNow(project, task);
   const ready = useMarkReady(project);
-  const going = task.runs.find((run) => run.status !== "finished");
-  const hint = going ? undefined : runNowBlocker(task);
-  const runNow = () => {
-    start.mutate(task.key, {
-      onSuccess: (started) =>
-        void navigate({
-          to: "/projects/$project/runs/$runId",
-          params: { project, runId: started.run_id },
-        }),
-    });
-  };
   const markReady = () => {
     ready.mutate(task.key);
   };
-  return { start, ready, going, hint, runNow, markReady, error: start.error ?? ready.error };
+  return { runNow, ready, markReady, error: runNow.start.error ?? ready.error };
 }
 
 /** A task page's actions, at the right of its header: Run now (Go to the run while one is going), Mark ready, Open in task tracker. */
 export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
-  const { start, ready, going, hint, runNow, markReady, error } = useTaskPageActions(project, task);
+  const { runNow, ready, markReady, error } = useTaskPageActions(project, task);
+  const { going, hint } = runNow;
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">
@@ -48,14 +54,7 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
             </Link>
           </Button>
         ) : (
-          <Tooltip content={hint}>
-            {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
-            <TooltipTarget>
-              <Button disabled={hint !== undefined} pending={start.isPending} onClick={runNow}>
-                Run now
-              </Button>
-            </TooltipTarget>
-          </Tooltip>
+          <RunNowButton runNow={runNow} />
         )}
         {canMarkReady(task) && (
           <Button variant="outline" pending={ready.isPending} onClick={markReady}>

@@ -67,7 +67,6 @@ class ChangeSetFlow:
     async def ship(self) -> RunOutput:
         """Open the change set, loop CI, then merge or wait for review; return the change set output."""
         run = self.run
-        await run.tasks.mark_done()
         prs = await self.push()
         await run.tasks.report("prs_opened", prs=prs)
         await self.ci_loop(prs)

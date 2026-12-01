@@ -58,6 +58,19 @@
         ],
         "type": "object"
       },
+      "PlanningConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "direct_paths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "RepositoryConfig": {
         "additionalProperties": false,
         "properties": {
@@ -132,29 +145,17 @@
         "additionalProperties": false,
         "properties": {
           "kind": {
-            "default": "files",
-            "enum": [
-              "files",
-              "github"
-            ],
-            "type": "string"
-          },
-          "path": {
-            "default": "tasks",
+            "const": "github",
             "type": "string"
           },
           "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
+            "type": "string"
           }
         },
+        "required": [
+          "kind",
+          "repo"
+        ],
         "type": "object"
       },
       "VariantConfig": {
@@ -240,6 +241,12 @@
       "name": {
         "type": "string"
       },
+      "planning": {
+        "$ref": "#/$defs/PlanningConfig",
+        "default": {
+          "direct_paths": []
+        }
+      },
       "repositories": {
         "items": {
           "$ref": "#/$defs/RepositoryConfig"
@@ -266,12 +273,15 @@
         }
       },
       "task_source": {
-        "$ref": "#/$defs/TaskSourceConfig",
-        "default": {
-          "kind": "files",
-          "path": "tasks",
-          "repo": null
-        }
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TaskSourceConfig"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "workflows": {
         "$ref": "#/$defs/WorkflowsConfig"
@@ -493,6 +503,20 @@
         "REJECT": "reject"
       }
     },
+    "Interactive": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
+        "needs_workspace": "attribute: bool",
+        "prompt": "property -> str",
+        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None) -> O | None"
+      },
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True) -> None"
+    },
     "PRDescription": {
       "kind": "class",
       "members": {
@@ -666,6 +690,7 @@
         "rework": "async def (self, context: str) -> Review | None",
         "sandbox": "attribute: ClassVar[str | None]",
         "sandbox_args": "attribute: ClassVar[tuple[str, ...]]",
+        "send_message": "def (self, action: SessionAction) -> None",
         "slot_granted": "def (self) -> None",
         "stage_manifest": "attribute: ClassVar[tuple[ManifestStage, ...]]",
         "status": "def (self) -> WorkflowStatus",
@@ -783,5 +808,5 @@
       "passed": 0
     }
   },
-  "version": "0.8.0"
+  "version": "0.9.0"
 }

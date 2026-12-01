@@ -1,0 +1,96 @@
+import type { Schemas } from "@/api/client";
+import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
+import { formatDuration, formatUsd } from "@/lib/format";
+import { formatDecimal, formatShare } from "@/lib/insights";
+import { formatChange, type ChangeKind } from "@/lib/workflow-versions";
+
+// A workflow's headline numbers (docs/spec/11-ui-and-notifications.md, Workflow dashboard), in plain words: runs, the
+// share that succeeded, median total time (start to end, every wait included), median machine time (while its steps
+// run), average cost per run (marked when some runs reported no cost) and attempts per stage, each with its change
+// against the previous window of the same length, or against the previous version when a version is picked.
+
+type Headline = Schemas["Headline"];
+type Figures = Schemas["Figures"];
+
+interface Figure {
+  label: string;
+  value: (figures: Figures) => string;
+  number: (figures: Figures) => number | null;
+  kind: ChangeKind;
+}
+
+const seconds = (value: number | null) => (value === null ? "—" : formatDuration(value));
+
+const FIGURES: Figure[] = [
+  { label: "Runs", value: (f) => String(f.runs), number: (f) => f.runs, kind: "count" },
+  {
+    label: "Succeeded",
+    value: (f) => formatShare(f.success_rate),
+    number: (f) => f.success_rate,
+    kind: "share",
+  },
+  {
+    label: "Median total time",
+    value: (f) => seconds(f.median_total_seconds),
+    number: (f) => f.median_total_seconds,
+    kind: "relative",
+  },
+  {
+    label: "Median machine time",
+    value: (f) => seconds(f.median_machine_seconds),
+    number: (f) => f.median_machine_seconds,
+    kind: "relative",
+  },
+  {
+    label: "Avg cost per run",
+    value: (f) =>
+      f.cost_per_run_usd === null
+        ? "—"
+        : `${formatUsd(f.cost_per_run_usd)}${f.cost_unknown_runs > 0 ? "+" : ""}`,
+    number: (f) => (f.cost_per_run_usd === null ? null : Number(f.cost_per_run_usd)),
+    kind: "relative",
+  },
+  {
+    label: "Attempts per stage",
+    value: (f) => formatDecimal(f.attempts_per_stage),
+    number: (f) => f.attempts_per_stage,
+    kind: "ratio",
+  },
+];
+
+function note(figure: Figure, headline: Headline, against: string) {
+  const change = headline.previous
+    ? formatChange(figure.number(headline), figure.number(headline.previous), figure.kind)
+    : null;
+  const unknown =
+    figure.label === "Avg cost per run" && headline.cost_unknown_runs > 0
+      ? `${String(headline.cost_unknown_runs)} ${headline.cost_unknown_runs === 1 ? "run" : "runs"} with unknown cost`
+      : null;
+  return (
+    <>
+      {change === null ? (
+        "—"
+      ) : (
+        <span className="font-mono font-semibold text-foreground">{change}</span>
+      )}{" "}
+      {against}
+      {unknown && <span className="block">{unknown}</span>}
+    </>
+  );
+}
+
+export function HeadlineNumbers({
+  headline,
+  against,
+}: {
+  headline: Headline;
+  /** What the changes compare with: "vs previous 30 days", "vs v1". */
+  against: string;
+}) {
+  const tiles: Tile[] = FIGURES.map((figure) => ({
+    label: figure.label,
+    value: figure.value(headline),
+    note: note(figure, headline, against),
+  }));
+  return <StatTiles tiles={tiles} />;
+}

@@ -1,3 +1,5 @@
+import { createContext } from "react";
+
 import type { Schemas } from "@/api/client";
 import { gateOf, type Notification } from "@/components/inbox/model";
 
@@ -5,6 +7,9 @@ import { gateOf, type Notification } from "@/components/inbox/model";
 // of the Needs you card wherever it shows.
 
 export type Need = Schemas["TaskNeeds"];
+
+/** The kind of the need a Needs you card is about, for its icon (`NeedsYou` provides it). */
+export const NeedKind = createContext<string | undefined>(undefined);
 
 /** An inbox item as a need. */
 export function needOf(item: Notification): Need {

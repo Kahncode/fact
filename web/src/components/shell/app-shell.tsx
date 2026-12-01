@@ -8,7 +8,6 @@ import { VersionLine } from "@/components/shell/version-line";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
 import { usePageLiveUpdates } from "@/lib/live-updates";
 import { LOGIN_PATH } from "@/lib/session";
-import { cn } from "@/lib/utils";
 
 const LOGOMARK_SRCSET = [64, 96, 128, 192, 288]
   .map((size) => `/brand/logomark-${String(size)}.png ${String(size)}w`)
@@ -32,24 +31,19 @@ function SignedInShell() {
   const [help, setHelp] = useState(false);
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-stretch border-b bg-paper-raised">
-        {/* The logomark spans both rows: the breadcrumb, search and notifications, then a project's tabs. It fills its
-            square cell edge to edge, as wide as the header is tall (52 px for the top row alone, 96 px with the tabs):
-            the image covers whatever height the rows stretch the cell to. It is painted on the page's paper, so its
-            cell takes the page's shade and runs into the page below (over the header's bottom border), the header's
-            raised paper starting at its right edge. */}
-        <div
-          className={cn(
-            "relative z-10 -mb-px shrink-0 border-r bg-paper",
-            project ? "w-24" : "w-13",
-          )}
-        >
+      <header className="flex min-h-24 items-stretch border-b bg-paper-raised">
+        {/* The logomark spans both rows: the breadcrumb, search and notifications, then a project's tabs. The header is
+            as tall on every page (96 px, `min-h-24`), the tab row left empty where there is no project, so the page
+            below never moves; the logomark fills its square cell edge to edge. It is painted on the page's paper, so
+            its cell takes the page's shade and runs into the page below (over the header's bottom border), the
+            header's raised paper starting at its right edge. */}
+        <div className="relative z-10 -mb-px w-24 shrink-0 border-r bg-paper">
           <Link to="/" className="absolute inset-0" aria-label="fact home">
             {/* Pre-scaled with Lanczos (scripts/logomark_sizes.py): the browser shrinking the 1024 px source aliases. */}
             <img
               src="/brand/logomark-96.png"
               srcSet={LOGOMARK_SRCSET}
-              sizes={project ? "96px" : "52px"}
+              sizes="96px"
               alt=""
               className="size-full object-cover"
             />

@@ -100,7 +100,7 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
 
     async def refused(item: Refused) -> None:
         if item.sandbox is not None:
-            await notify_refused(workers.http, workers.settings.api_url, [item])
+            await notify_refused(workers.http, workers.settings.api_url, [item], runner=True)
 
     return {"make_current": make_current, "refused": refused, "replaced": lambda *_: None, "forgot": lambda _: None}
 

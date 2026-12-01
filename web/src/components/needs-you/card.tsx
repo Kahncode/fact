@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { KindIcon } from "@/components/inbox/kind-icon";
 import { LinkifiedText } from "@/components/linkified-text";
+import { NeedKind } from "@/components/needs-you/need";
 import { cn } from "@/lib/utils";
 
 // The Needs you card (docs/spec/11-ui-and-notifications.md, Inbox): what a task or a run needs from a person, in one
 // line, and the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
-// and in the step's panel; framed as Home's banners are.
+// and in the step's panel, with its need's kind icon; framed as Home's banners are.
 
 export function NeedsYouCard({
   reason,
@@ -22,10 +24,15 @@ export function NeedsYouCard({
   body?: ReactNode;
   error?: string | undefined;
 }) {
+  const kind = useContext(NeedKind);
   // the 14rem basis is a width only beside the buttons: in the column it would be a height
   const line = (basis: string) => (
     <p className={cn("flex min-w-0 items-center gap-2.5 wrap-anywhere", basis)}>
-      <Icon name="gate" className="text-status-waiting" />
+      {kind ? (
+        <KindIcon kind={kind} className="size-5" />
+      ) : (
+        <Icon name="gate" className="text-status-waiting" />
+      )}
       <span>
         <span className="font-semibold">Needs you</span>: <LinkifiedText text={reason} />
       </span>

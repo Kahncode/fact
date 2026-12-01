@@ -48,7 +48,7 @@ class TaskOut(BaseModel):
     One task of the Tasks page: a row of the list, read from the task mirror, or a task's page, read from its tracker.
 
     `blocked_by` holds the nearest ancestor not marked ready, then the dependencies not done, whatever the state;
-    `sub_issues` are the open ones; `url` is the task's page in its tracker (None for a file task); `last_run` is its
+    `sub_issues` are the open ones; `url` is the task's page in its tracker (None for an internal task); `last_run` is its
     newest run (None for a task fact never ran, and in Mark ready's answer). `effective_priority` and its place in the
     queue (`queue`, `position`, `hold`, `hold_detail`, `task_hold`, `task_hold_detail`: `fact.api.task_queue`) come from the mirror and the scheduler's
     preview; None (and "") where the mirror does not have the task. `totals` adds up every run of it (`fact.api.task_totals`;
@@ -84,7 +84,7 @@ class TaskOut(BaseModel):
     failed_runs: int = 0  # its failed runs in a row, toward the failure cap, while it is in the scheduler's preview
     max_failed_runs: int | None = None  # the failure cap, with `failed_runs`
     # a closed task's, from the mirror (the list only): `completed`, `not_planned` or `duplicate`, and when its tracker
-    # closed it (None for a file task, and for a row mirrored before fact kept it)
+    # closed it (None for an internal task, and for a row mirrored before fact kept it)
     close_reason: str | None = None
     closed_at: datetime | None = None
     schedule: TaskSchedule | None = None  # a scheduled task's (`fact:<project>/<name>`); None for any other task

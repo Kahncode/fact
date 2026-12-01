@@ -1,5 +1,5 @@
 """
-`Standard` with a person in the loop on a file task: a blocked agent's question opens a gate only the inbox answers.
+`Standard` with a person in the loop on an internal task: a blocked agent's question opens a gate only the inbox answers.
 
 Also the status query and steering. Asking on an issue is in `test_standard_questions.py`.
 """
@@ -58,7 +58,7 @@ async def test_approve_resumes_the_blocked_session_with_the_note() -> None:
     assert "v2" in resumed.context
     (answered,) = fakes.gates(RECORD_GATE_ANSWERED)
     assert (answered.decision, answered.note, answered.outcome) == ("approve", "v2", StepOutcome.PASSED)
-    assert fakes.of(APP_SLUG) == fakes.of(WAIT_FOR_ANSWER) == []  # a file task has no issue to watch
+    assert fakes.of(APP_SLUG) == fakes.of(WAIT_FOR_ANSWER) == []  # an internal task has no issue to watch
     opened = next(r for r in fakes.of("report_status") if r.event == "gate_opened")
     assert QUESTION in opened.detail
     assert "Approve or reject it in fact's inbox." in opened.detail

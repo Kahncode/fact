@@ -1,28 +1,37 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { SettingsPage } from "@/routes/settings";
+import { task } from "@/test/fixtures";
 import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
-  task_source: { kind: "github", path: "tasks", repo: "acme/home" },
+  task_source: { kind: "github", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
   defaults: { harness: "claude-code", model: "sonnet" },
   runner_pool: "docker",
 };
 
-function project(paused: boolean): Schemas["ProjectDetail"] {
+interface State {
+  name?: string;
+  paused: boolean;
+  openRuns?: number;
+  calls: string[];
+}
+
+function project(paused: boolean, openRuns = 0, name = "acme"): Schemas["ProjectDetail"] {
   return {
     id: 1,
-    name: "acme",
+    name,
     home_repo: "acme/home",
     path: null,
     repositories: [
       { full_name: "acme/home", role: "backend", default_branch: "trunk", merge_order: 0 },
     ],
     paused,
+    open_runs: openRuns,
     held: [],
     settings: SETTINGS,
     settings_error: null,
@@ -68,31 +77,63 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
   ],
 };
 
-function serve(state: { paused: boolean; calls: string[] }) {
+const INSIGHTS: Schemas["ProjectInsights"] = {
+  from: "1970-01-01T00:00:00Z",
+  to: "2026-12-01T12:00:00Z",
+  project: "acme",
+  runs: 12,
+  days: [],
+  merged_days: [],
+  cost_days: [],
+  action_days: [],
+  tasks_done: 4,
+  cost_usd: "42.50",
+  cost_unknown_steps: 0,
+  cost_per_task_usd: null,
+  needed_person_share: null,
+  auto_merged_share: null,
+  stages: [],
+  tokens: { uncached_input: 0, cache_read: 0, cache_write: 0, output: 0 },
+  models: [],
+};
+
+function serve(state: State) {
+  const current = () => project(state.paused, state.openRuns, state.name);
   server.use(
-    http.get("/api/v1/projects/{project}", ({ response }) =>
-      response(200).json(project(state.paused)),
-    ),
+    http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(current())),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
       response(200).json(WORKFLOWS),
     ),
     http.post("/api/v1/projects/{project}/pause", ({ response }) => {
       state.calls.push("pause");
       state.paused = true;
-      return response(200).json(project(true));
+      return response(200).json(current());
     }),
     http.post("/api/v1/projects/{project}/resume", ({ response }) => {
       state.calls.push("resume");
       state.paused = false;
-      return response(200).json(project(false));
+      return response(200).json(current());
+    }),
+    http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
+    ),
+    http.delete("/api/v1/projects/{project}", async ({ request, response }) => {
+      const body = await request.json();
+      state.calls.push(`delete ${body.name}`);
+      return response(204).empty();
     }),
   );
 }
 
+const NO_DELETE = () => {
+  throw new Error("not deleted");
+};
+
 test("the danger zone pauses the project, then resumes it", async () => {
   const state = { paused: false, calls: [] as string[] };
   serve(state);
-  renderWithQuery(<SettingsPage project="acme" />);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Pause project" }));
   fireEvent.click(await screen.findByRole("button", { name: "Resume project" }));
@@ -101,9 +142,61 @@ test("the danger zone pauses the project, then resumes it", async () => {
   expect(state.calls).toEqual(["pause", "resume"]);
 });
 
+test("with no open run, typing the project's name enables Delete, which deletes it and leaves", async () => {
+  const state: State = { paused: false, calls: [] };
+  serve(state);
+  const onDeleted = vi.fn();
+  renderWithQuery(<SettingsPage project="acme" onDeleted={onDeleted} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Delete project" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete acme" });
+  expect(
+    await within(dialog).findByText(/12 runs .* and 2 tasks, its costs \(\$42\.50\)/),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByText(/Nothing on GitHub changes/)).toBeInTheDocument();
+  const confirm = within(dialog).getByRole("button", { name: "Delete project" });
+  const name = within(dialog).getByRole("textbox", { name: "Type acme to confirm" });
+  fireEvent.change(name, { target: { value: "acm" } });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(name, { target: { value: "acme" } });
+  fireEvent.click(confirm);
+
+  await vi.waitFor(() => {
+    expect(onDeleted).toHaveBeenCalledWith("acme");
+  });
+  expect(state.calls).toEqual(["delete acme"]);
+});
+
+test("with open runs, the delete row pauses the project, then offers a disabled Delete", async () => {
+  const state: State = { paused: false, openRuns: 2, calls: [] };
+  serve(state);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  const row = await screen.findByRole("group", { name: "Delete this project" });
+  expect(
+    within(row).getByText("You can only delete a project when it no longer has active runs."),
+  ).toBeInTheDocument();
+  fireEvent.click(within(row).getByRole("button", { name: "Pause project" }));
+
+  expect(await within(row).findByRole("button", { name: "Delete project" })).toBeDisabled();
+  expect(
+    within(row).getByText("You can only delete a project when it no longer has active runs."),
+  ).toBeInTheDocument();
+  expect(state.calls).toEqual(["pause"]);
+});
+
+test("the factory project's danger zone has no delete row", async () => {
+  serve({ name: "factory", paused: false, calls: [] });
+  renderWithQuery(<SettingsPage project="factory" onDeleted={NO_DELETE} />);
+
+  expect(await screen.findByRole("button", { name: "Pause project" })).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Delete this project" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete project" })).not.toBeInTheDocument();
+});
+
 test("the header edits the project file on GitHub; each pencil shows its section's lines", async () => {
   serve({ paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="acme" />);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   expect(await screen.findByLabelText("Default model")).toHaveTextContent("sonnet");
   expect(screen.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" })).toHaveAttribute(
@@ -135,7 +228,7 @@ test("the header edits the project file on GitHub; each pencil shows its section
 
 test("merging and classify rules show under the workflow's change set, not the project", async () => {
   serve({ paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="acme" />);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   const step = await screen.findByRole("region", { name: "Change set ship" });
   expect(within(screen.getByRole("article", { name: "standard" })).getByRole("region")).toBe(step);
@@ -148,7 +241,7 @@ test("merging and classify rules show under the workflow's change set, not the p
 
 test("the runner pool shows by name with its cap and the load of every project on it", async () => {
   serve({ paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="acme" />);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   const pool = await screen.findByRole("region", { name: "Runner pool" });
   expect(within(pool).getByLabelText("Pool")).toHaveTextContent("docker");

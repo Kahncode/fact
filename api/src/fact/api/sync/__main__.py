@@ -49,7 +49,7 @@ async def run(max_seconds: float | None) -> int:
     app: GitHubApp | None
     try:
         app = github_app.shared_app(settings)
-    except GitHubAppConfigError as exc:  # issues cannot be read; file tasks still can
+    except GitHubAppConfigError as exc:  # issues cannot be read; schedules still can
         log.warning("task_sync_without_github", error=str(exc))
         app = None
     engine = create_engine(database_url(settings))

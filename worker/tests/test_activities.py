@@ -74,7 +74,7 @@ def shell(settings: Settings, reporter: StepReporter) -> ShellActivities:
 async def handle(settings: Settings, remote: Path, reporter: StepReporter, run_id: str) -> WorkspaceHandle:
     runner = LocalRunner(settings, remote_url=lambda _n: remote.as_uri())
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch="fact/t")
-    spec = WorkspaceSpec(run_id=run_id, task_key="task:M1-07", repos=[repo])
+    spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#107", repos=[repo])
     return await ActivityEnvironment().run(WorkspaceActivities(runner, reporter).prepare_workspace, spec)
 
 
@@ -197,7 +197,7 @@ class _RecordingRunner(LocalRunner):
 async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PLR0917
     settings: Settings, reporter: StepReporter, run_id: str, handle: WorkspaceHandle, role: str, command: list[str]
 ) -> None:
-    project = f"name: acme\nfact: '~0.8'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
+    project = f"name: acme\nfact: '~0.9'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     runner = _RecordingRunner(settings)
 

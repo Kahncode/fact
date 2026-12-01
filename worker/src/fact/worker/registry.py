@@ -1,6 +1,8 @@
 """
 The project registry, as the worker reads it: `GET /api/v1/projects` (the worker never touches the database).
 
+A runner reads `GET /api/v1/runner/projects` instead, a `runner` route its pool token passes: the projects on its pool.
+
 Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
 activities that need a project's local checkout.
 """
@@ -28,11 +30,12 @@ def _ref(body: dict) -> ProjectRef:
 class ApiRegistry:
     """Read through the API; an unreachable API raises `httpx.HTTPError` (the client retries while it restarts)."""
 
-    def __init__(self, http: httpx.AsyncClient, api_url: str) -> None:
+    def __init__(self, http: httpx.AsyncClient, api_url: str, *, runner: bool = False) -> None:
         self._http, self._base = http, f"{api_url.rstrip('/')}{API_PREFIX}"
+        self._path = "/runner/projects" if runner else "/projects"
 
     async def projects(self) -> list[ProjectRef]:
-        response = await self._http.get(f"{self._base}/projects")
+        response = await self._http.get(self._base + self._path)
         response.raise_for_status()
         return [_ref(p) for p in response.json()]
 

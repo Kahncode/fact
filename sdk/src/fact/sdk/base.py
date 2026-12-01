@@ -21,11 +21,13 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import (
         ANSWER_GATE,
         GITHUB_EVENT,
+        SEND_MESSAGE,
         SLOT_GRANTED,
         STATUS,
         STEER,
         GateAnswer,
         GitHubEvent,
+        SessionAction,
         WorkflowStatus,
     )
     from fact.core.types import PRRef, RunInput, RunResult
@@ -95,9 +97,18 @@ class FactWorkflow:
     def _validate_answer(self, answer: GateAnswer) -> None:
         self.fact_run.human.validate_answer(answer)
 
+    @workflow.update(name=SEND_MESSAGE)
+    def send_message(self, action: SessionAction) -> None:
+        """Act in the interactive step the run is in: send a message, apply, or finish (`fact.sdk.interactive`)."""
+        self.fact_run.interactive.act(action)
+
+    @send_message.validator
+    def _validate_send_message(self, action: SessionAction) -> None:
+        self.fact_run.interactive.validate(action)
+
     @workflow.query(name=STATUS)
     def status(self) -> WorkflowStatus:
-        return self.fact_run.human.status()
+        return self.fact_run.human.status().model_copy(update={"session": self.fact_run.interactive.status()})
 
     @workflow.signal(name=STEER)
     def steer(self, text: str) -> None:

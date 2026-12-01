@@ -13,7 +13,12 @@ from http import HTTPStatus
 import httpx
 
 LIVE_RUN = {"workflow_id": "seed-live", "task_key": "task:seed-live"}
-LIVE_MANIFEST = [{"id": "implement", "label": "Implement", "kind": "agent"}]
+# the current version of `standard`, as the loop run's and the history's v2 (`seeded_history.py`)
+LIVE_MANIFEST = [
+    {"id": "implement", "label": "Implement", "kind": "agent"},
+    {"id": "checks", "label": "Checks", "kind": "shell", "loops_to": "implement"},
+    {"id": "wait_for_review", "label": "Wait for review", "kind": "github"},
+]
 SESSION = "seed-live-session"
 TRANSCRIPT = [
     {"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-opus-5-5"},

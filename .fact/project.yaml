@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.7 too while fact `main`'s check, which runs on this file, is 0.7 (0.8 removed the plan approval switch).
-fact: "~0.7 || ~0.8"
+# 0.8 too while fact `main`'s check, which runs on this file, is 0.8 (0.9 removed the `files` task source).
+fact: "~0.8 || ~0.9"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -13,6 +13,10 @@ workflows:
   default: standard
 # The runner pool runs execute on is a pool of the factory settings (`pools` in fact.yaml): its kind, limits and
 # max_concurrent_runs are the pool's, shared with every project naming it.
+# What a planning run commits straight to the default branch at each checkpoint (`planning.direct_paths`, globs matched
+# whole: `*` within one folder, `**` across folders) is left unset so fact `main`'s check, which runs on this file and
+# predates the field, accepts it: once `main` has it, set `planning: {direct_paths: ["docs/**", tasks/backlog.md,
+# "*.md", AGENTS.md]}`. Unset, a planning checkpoint refuses any commit and pushes nothing.
 runner_pool: docker # one hardened container per run (Docker Desktop)
 default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workflow names its sandbox itself
 # Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
