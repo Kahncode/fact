@@ -10,6 +10,13 @@ class RunStatus(StrEnum):
     FINISHED = "finished"
 
 
+class ProjectStatus(StrEnum):
+    """Where a project stands (`12-integrations.md`, Onboarding a project)."""
+
+    ONBOARDING = "onboarding"  # a name and a home: nothing of it is loaded or scheduled until its run activates it
+    ACTIVE = "active"
+
+
 class RunOutcome(StrEnum):
     """How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`)."""
 

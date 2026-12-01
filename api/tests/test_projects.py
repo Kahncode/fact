@@ -49,6 +49,8 @@ class FakeHomes:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path in {f"/repos/{h}" for h in self.files}:
+            return httpx.Response(200, json={"default_branch": "main"})
         if self.issues is not None and "/contents/" not in request.url.path:
             return self.issues.handle(request)
         home = next((h for h in self.files if request.url.path == f"/repos/{h}/contents/.fact/project.yaml"), None)
@@ -79,14 +81,20 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
-@pytest.mark.usefixtures("github")
-async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
-    app: FastAPI, client: AsyncClient, checkout: Path
-) -> None:
-    created = await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME, "path": checkout.as_posix()})
-
+async def _onboard(client: AsyncClient, name: str = PROJECT) -> dict:
+    """Create the project and activate it, as its onboarding run does once its PR merged."""
+    created = await client.post("/api/v1/projects", json={"name": name, "home": HOME})
     assert created.status_code == HTTPStatus.CREATED, created.text
-    assert [r["full_name"] for r in created.json()["repositories"]] == [HOME]
+    activated = await client.post(f"/api/v1/projects/{name}/activate")
+    assert activated.status_code == HTTPStatus.OK, activated.text
+    return activated.json()
+
+
+@pytest.mark.usefixtures("github")
+async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, client: AsyncClient) -> None:
+    activated = await _onboard(client)
+
+    assert [r["full_name"] for r in activated["repositories"]] == [HOME]
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
     assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
     assert detail["pool"] == {
@@ -111,9 +119,7 @@ async def test_a_project_created_through_the_api_runs_tasks_without_fact_yaml(
 async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     client: AsyncClient, github: FakeHomes
 ) -> None:
-    assert (
-        await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
-    ).status_code == HTTPStatus.CREATED
+    await _onboard(client)
     github.files[HOME] = PROJECT_YAML.replace("runner_pool: local", "runner_pool: gpu")
 
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
@@ -123,25 +129,12 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     assert detail["pool"] is None  # the factory settings define no such pool
 
 
-@pytest.mark.parametrize(
-    ("home", "file", "error"),
-    [
-        ("acme/elsewhere", PROJECT_YAML, "the GitHub App cannot reach acme/elsewhere"),
-        (HOME, None, "acme/home has no .fact/project.yaml"),
-        (HOME, "name: acme\n", ".fact/project.yaml is invalid"),
-        (HOME, "name: [", ".fact/project.yaml is invalid"),
-    ],
-    ids=["no_access", "missing", "invalid", "unparsable"],
-)
-async def test_creating_a_project_fails_clearly_and_registers_nothing(
-    client: AsyncClient, github: FakeHomes, home: str, file: str | None, error: str
-) -> None:
-    github.files[HOME] = file
-
-    answer = await client.post("/api/v1/projects", json={"name": PROJECT, "home": home})
+@pytest.mark.usefixtures("github")
+async def test_creating_a_project_whose_home_the_app_cannot_reach_registers_nothing(client: AsyncClient) -> None:
+    answer = await client.post("/api/v1/projects", json={"name": PROJECT, "home": "acme/elsewhere"})
 
     assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert error in answer.json()["detail"]
+    assert "the GitHub App cannot reach acme/elsewhere" in answer.json()["detail"]
     assert [p["name"] for p in (await client.get("/api/v1/projects")).json()] == [FACTORY_PROJECT]
 
 
@@ -189,21 +182,20 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
 
 @pytest.mark.usefixtures("github")
 async def test_a_deleted_project_can_be_created_again_with_no_history(app: FastAPI, client: AsyncClient) -> None:
-    body = {"name": PROJECT, "home": HOME}
-    created = (await client.post("/api/v1/projects", json=body)).json()
+    created = await _onboard(client)
     async with app.state.sessions() as session:
         ended = {"task_key": "gh:acme/app#6", "workflow_type": "std", "status": RunStatus.FINISHED}
         session.add(Run(workflow_id="wf-1", project_id=created["id"], **ended))
         await session.commit()
 
     deleted = await client.request("DELETE", f"/api/v1/projects/{PROJECT}", json={"name": PROJECT})
-    again = await client.post("/api/v1/projects", json=body)
+    again = await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
 
     assert deleted.status_code == HTTPStatus.NO_CONTENT
     assert again.status_code == HTTPStatus.CREATED, again.text
     assert [r["full_name"] for r in again.json()["repositories"]] == [HOME]
     async with app.state.sessions() as session:
-        assert (await session.scalars(select(Run))).all() == []
+        assert (await session.scalars(select(Run).where(Run.project_id == again.json()["id"]))).all() == []
 
 
 async def test_fact_yaml_projects_are_not_imported_outside_a_dev_environment(

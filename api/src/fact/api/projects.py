@@ -10,10 +10,15 @@ still lists comes back there at the next start.
 The factory project (`factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
 pointing at the `factory/` folder of the checkout the API runs from; each start points it there again, so a pinned
 API names its own pin. `POST /api/v1/projects` refuses the name.
+
+A project created by New project is `onboarding` (`fact.core.enums.ProjectStatus`) until its onboarding run activates
+it: a name and a home, nothing of it read. `registered` and `lookup`, which the scheduler, the task sync, the runs'
+starts and the runners' project list read, give the active projects only; `registered_ref` finds either by name.
 """
 
 from pathlib import Path
 
+from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT, factory_ref, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
@@ -29,14 +34,24 @@ def ref_of(project: Project) -> ProjectRef:
     return ProjectRef(name=project.name, home=project.home_repo, path=Path(project.path) if project.path else None)
 
 
-async def registered(session: AsyncSession) -> list[ProjectRef]:
-    """Every registered project, by name."""
-    return [ref_of(p) for p in await session.scalars(select(Project).order_by(Project.name))]
+def is_onboarding(project: Project) -> bool:
+    return project.status == ProjectStatus.ONBOARDING
 
 
-async def registered_ref(session: AsyncSession, name: str) -> ProjectRef | None:
+async def registered(session: AsyncSession, *, onboarding: bool = False) -> list[ProjectRef]:
+    """Every active project, by name; with `onboarding`, the onboarding ones too."""
+    query = select(Project).order_by(Project.name)
+    if not onboarding:
+        query = query.where(Project.status == ProjectStatus.ACTIVE)
+    return [ref_of(p) for p in await session.scalars(query)]
+
+
+async def registered_ref(session: AsyncSession, name: str, *, onboarding: bool = True) -> ProjectRef | None:
+    """Return the project named `name`, onboarding or active; without `onboarding`, None for an onboarding one."""
     project = await session.scalar(select(Project).where(Project.name == name))
-    return ref_of(project) if project is not None else None
+    if project is None or (not onboarding and is_onboarding(project)):
+        return None
+    return ref_of(project)
 
 
 async def paused_projects(session: AsyncSession) -> set[str]:
@@ -49,15 +64,15 @@ async def is_paused(session: AsyncSession, name: str) -> bool:
 
 
 async def registry(sessions: async_sessionmaker[AsyncSession]) -> list[ProjectRef]:
-    """Return `registered`, in a session of its own."""
+    """Return `registered` (the active projects), in a session of its own."""
     async with sessions() as session:
         return await registered(session)
 
 
 async def lookup(sessions: async_sessionmaker[AsyncSession], name: str) -> ProjectRef | None:
-    """Return `registered_ref`, in a session of its own."""
+    """Return `registered_ref` of an active project, in a session of its own; None for an onboarding one."""
     async with sessions() as session:
-        return await registered_ref(session, name)
+        return await registered_ref(session, name, onboarding=False)
 
 
 async def set_repositories(session: AsyncSession, project: Project, repos: list[RepositoryConfig]) -> None:
@@ -109,8 +124,8 @@ async def _register_factory(session: AsyncSession, settings: Settings) -> bool:
 
 
 async def _refresh_repositories(session: AsyncSession) -> None:
-    """Read each project's repositories from its local checkout; one without a readable config keeps its rows."""
-    for project in await session.scalars(select(Project)):
+    """Read each active project's repositories from its local checkout; one without a readable config keeps its rows."""
+    for project in await session.scalars(select(Project).where(Project.status == ProjectStatus.ACTIVE)):
         path = project_path(ref_of(project))
         if path is None:
             continue

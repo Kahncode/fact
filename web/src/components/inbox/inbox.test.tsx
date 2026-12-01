@@ -59,6 +59,7 @@ function serve(items: Item[]) {
           id: 1,
           name: "demo",
           home_repo: "Kahncode/fact",
+          status: "active",
           path: null,
           paused: false,
           repositories: [],

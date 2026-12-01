@@ -26,6 +26,7 @@ function project(paused: boolean, openRuns = 0, name = "acme"): Schemas["Project
     id: 1,
     name,
     home_repo: "acme/home",
+    status: "active",
     path: null,
     repositories: [
       { full_name: "acme/home", role: "backend", default_branch: "trunk", merge_order: 0 },
