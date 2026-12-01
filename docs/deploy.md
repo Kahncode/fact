@@ -304,6 +304,10 @@ A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly pa
 Add the `TXT` records Railway asks for to verify each custom domain. Set **SSL/TLS > Overview** to **Full (strict)**:
 Railway serves its own certificates.
 
+Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both
+answer `403` (error 1010) to clients that are not browsers, and every client of the API but the UI is one: the PC's
+runner (httpx), the GitHub App's webhook deliveries, the pool token command (step 10).
+
 Cloudflare caches the UI's static files, `/brand/*.png` included, past a deploy: after a deploy that fixes an image,
 purge them (**Caching > Configuration > Purge Cache**, custom purge by URL, or **Purge Everything**).
 
@@ -354,6 +358,11 @@ tokens; if one leaks, `DELETE /api/v1/pools/<pool>/tokens/<id>` revokes it.
 
 To read a service's logs outside the dashboard, export them as JSON (or `railway logs --service <service> --json`): the
 plain-text export keeps only the level and drops structlog's message and fields.
+
+If `control-worker` keeps running the previous version after a deploy (its log shows it starting the old factory
+SHA, which `GET /api/v1/version` no longer names as current, and never the new one), restart it (**Restart** on its
+latest deployment): it starts again from the API's current version. This is a bug of the supervisor (`fact control`),
+not of the configuration.
 
 ## 12. Connecting `fact runner` from the PC
 
