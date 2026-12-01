@@ -55,7 +55,7 @@ flowchart LR
 | Email | Resend | Supabase Auth's emails in M5; notification email waits for user accounts |
 | Runner worker | Your PC (`fact runner`) | Workspaces, agents, checks; your Claude Code login |
 
-Dockerfiles and `railway.toml` live in the repository. The first deploy is by hand; after it CI deploys every version bump (below).
+Dockerfiles and the Railway project (`.railway/railway.py`, Railway's Infrastructure as Code: every service, its build, networking and variables, secrets declared but held by Railway) live in the repository. The first deploy is applied by hand; after it CI deploys every version bump (below).
 
 **Upgrades (decided 29 Nov 2026).** The cloud upgrades itself, with nobody at the runner's machine, and never stops all execution:
 

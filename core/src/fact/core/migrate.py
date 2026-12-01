@@ -2,7 +2,7 @@
 Run Alembic migrations from code (the API at its start, and tests).
 
 `python -m fact.core.migrate` migrates the settings' factory DB to head and exits: the hosted API's pre-deploy command
-(`railway.toml`), so a deploy whose migration fails never starts.
+(`.railway/railway.py`), so a deploy whose migration fails never starts.
 """
 
 from pathlib import Path
