@@ -87,6 +87,33 @@
         "title": "ArtifactUrlRequest",
         "type": "object"
       },
+      "AttemptRuns": {
+        "description": "The runs that ran a stage once, twice, three times, and four times or more.",
+        "properties": {
+          "four_or_more": {
+            "default": 0,
+            "title": "Four Or More",
+            "type": "integer"
+          },
+          "once": {
+            "default": 0,
+            "title": "Once",
+            "type": "integer"
+          },
+          "three_times": {
+            "default": 0,
+            "title": "Three Times",
+            "type": "integer"
+          },
+          "twice": {
+            "default": 0,
+            "title": "Twice",
+            "type": "integer"
+          }
+        },
+        "title": "AttemptRuns",
+        "type": "object"
+      },
       "AuthClass": {
         "enum": [
           "user",
@@ -98,87 +125,6 @@
         ],
         "title": "AuthClass",
         "type": "string"
-      },
-      "BuildInsight": {
-        "description": "One build (`worker_version`) that ran the workflow; None for runs that recorded none.\n\nIts versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the\nhome's `.fact/` tree hash) and the home commit, which can differ between runs of one build.",
-        "properties": {
-          "config_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Config Version"
-          },
-          "fact_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fact Version"
-          },
-          "finished": {
-            "title": "Finished",
-            "type": "integer"
-          },
-          "home_sha": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Home Sha"
-          },
-          "runs": {
-            "title": "Runs",
-            "type": "integer"
-          },
-          "succeeded": {
-            "title": "Succeeded",
-            "type": "integer"
-          },
-          "success_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Success Rate"
-          },
-          "worker_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Worker Version"
-          }
-        },
-        "required": [
-          "worker_version",
-          "runs",
-          "finished",
-          "succeeded",
-          "success_rate"
-        ],
-        "title": "BuildInsight",
-        "type": "object"
       },
       "ChangeEvent": {
         "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.\n\n`run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.",
@@ -477,6 +423,85 @@
         "title": "DayRuns",
         "type": "object"
       },
+      "Figures": {
+        "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
+        "properties": {
+          "attempts_per_stage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Per Stage"
+          },
+          "cost_per_run_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Run Usd"
+          },
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "median_machine_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Machine Seconds"
+          },
+          "median_total_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Total Seconds"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          }
+        },
+        "required": [
+          "runs",
+          "success_rate",
+          "median_total_seconds",
+          "median_machine_seconds",
+          "cost_per_run_usd",
+          "cost_unknown_runs",
+          "attempts_per_stage"
+        ],
+        "title": "Figures",
+        "type": "object"
+      },
       "Fired": {
         "properties": {
           "coalesced": {
@@ -726,6 +751,96 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Headline": {
+        "description": "The headline numbers and the same over the previous window, or over the previous version's runs.",
+        "properties": {
+          "attempts_per_stage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Per Stage"
+          },
+          "cost_per_run_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Run Usd"
+          },
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "median_machine_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Machine Seconds"
+          },
+          "median_total_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Total Seconds"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          }
+        },
+        "required": [
+          "runs",
+          "success_rate",
+          "median_total_seconds",
+          "median_machine_seconds",
+          "cost_per_run_usd",
+          "cost_unknown_runs",
+          "attempts_per_stage",
+          "previous"
+        ],
+        "title": "Headline",
         "type": "object"
       },
       "Hold": {
@@ -4595,9 +4710,62 @@
         "title": "SlotRequest",
         "type": "object"
       },
+      "Spread": {
+        "description": "The median of some values and the 25th and 75th percentiles around it (linear interpolation).",
+        "properties": {
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "p25": {
+            "title": "P25",
+            "type": "number"
+          },
+          "p75": {
+            "title": "P75",
+            "type": "number"
+          }
+        },
+        "required": [
+          "median",
+          "p25",
+          "p75"
+        ],
+        "title": "Spread",
+        "type": "object"
+      },
+      "StageDay": {
+        "description": "A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "seconds"
+        ],
+        "title": "StageDay",
+        "type": "object"
+      },
       "StageInsight": {
         "description": "How one stage behaved over the window's runs; cost and time count finished steps only.",
         "properties": {
+          "attempt_runs": {
+            "$ref": "#/components/schemas/AttemptRuns"
+          },
           "attempts": {
             "title": "Attempts",
             "type": "integer"
@@ -4614,9 +4782,28 @@
             "title": "Cost Usd",
             "type": "string"
           },
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StageDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
           "failed_runs": {
             "title": "Failed Runs",
             "type": "integer"
+          },
+          "first_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Version"
           },
           "label": {
             "title": "Label",
@@ -4629,6 +4816,17 @@
           "machine_seconds_per_run": {
             "title": "Machine Seconds Per Run",
             "type": "number"
+          },
+          "previous_machine_seconds_per_run": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Machine Seconds Per Run"
           },
           "retries": {
             "title": "Retries",
@@ -4658,7 +4856,8 @@
           "machine_seconds",
           "machine_seconds_per_run",
           "failed_runs",
-          "tokens"
+          "tokens",
+          "attempt_runs"
         ],
         "title": "StageInsight",
         "type": "object"
@@ -6093,6 +6292,59 @@
         "title": "TemporalTokenOut",
         "type": "object"
       },
+      "TimeDay": {
+        "description": "The runs that ended on one UTC day: their total time, machine time and time waiting for a person.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "machine_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "total_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "runs",
+          "total_seconds",
+          "machine_seconds",
+          "waiting_seconds"
+        ],
+        "title": "TimeDay",
+        "type": "object"
+      },
       "TokenTotals": {
         "description": "Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).\n\nUncached input is the prompt tokens neither read from nor written to the cache; cache read counts the cached\nprompt again on every turn; cache write is new input the harness cached; output is what the model wrote.",
         "properties": {
@@ -6333,6 +6585,94 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VersionInsight": {
+        "description": "One workflow version: the shape of its stage manifest (ids, kinds and `loops_to`, labels aside).\n\nIts first and last run are over all its runs; the numbers over its runs in the window.",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/VersionStage"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "attempts_per_stage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Per Stage"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "first_run_at": {
+            "format": "date-time",
+            "title": "First Run At",
+            "type": "string"
+          },
+          "last_run_at": {
+            "format": "date-time",
+            "title": "Last Run At",
+            "type": "string"
+          },
+          "median_total_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Total Seconds"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/VersionStage"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          }
+        },
+        "required": [
+          "number",
+          "current",
+          "first_run_at",
+          "last_run_at",
+          "added",
+          "removed",
+          "runs",
+          "success_rate",
+          "median_total_seconds",
+          "attempts_per_stage"
+        ],
+        "title": "VersionInsight",
+        "type": "object"
+      },
       "VersionOut": {
         "properties": {
           "fact_version": {
@@ -6357,6 +6697,24 @@
           "open"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "VersionStage": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "VersionStage",
         "type": "object"
       },
       "VersionState": {
@@ -6541,14 +6899,8 @@
         "type": "object"
       },
       "WorkflowInsights": {
+        "description": "One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs.",
         "properties": {
-          "builds": {
-            "items": {
-              "$ref": "#/components/schemas/BuildInsight"
-            },
-            "title": "Builds",
-            "type": "array"
-          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/DayRuns"
@@ -6560,6 +6912,9 @@
             "format": "date-time",
             "title": "From",
             "type": "string"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/Headline"
           },
           "manifest": {
             "anyOf": [
@@ -6604,6 +6959,13 @@
             "title": "Stages",
             "type": "array"
           },
+          "time_days": {
+            "items": {
+              "$ref": "#/components/schemas/TimeDay"
+            },
+            "title": "Time Days",
+            "type": "array"
+          },
           "to": {
             "format": "date-time",
             "title": "To",
@@ -6611,6 +6973,13 @@
           },
           "tokens": {
             "$ref": "#/components/schemas/TokenTotals"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionInsight"
+            },
+            "title": "Versions",
+            "type": "array"
           },
           "workflow_type": {
             "title": "Workflow Type",
@@ -6628,7 +6997,9 @@
           "stages",
           "tokens",
           "models",
-          "builds",
+          "headline",
+          "time_days",
+          "versions",
           "manifest"
         ],
         "title": "WorkflowInsights",
@@ -8633,7 +9004,7 @@
     },
     "/api/v1/projects/{project}/workflows/{workflow_type}/insights": {
       "get": {
-        "description": "One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest.",
+        "description": "One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest.\n\nWith `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).",
         "operationId": "get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get",
         "parameters": [
           {
@@ -8690,6 +9061,25 @@
               ],
               "description": "Runs created before; default now",
               "title": "To"
+            }
+          },
+          {
+            "description": "Count only this workflow version's runs in the headline numbers and stages",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count only this workflow version's runs in the headline numbers and stages",
+              "title": "Version"
             }
           }
         ],

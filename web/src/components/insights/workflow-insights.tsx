@@ -14,7 +14,7 @@ type Stage = Schemas["ManifestStage"];
 // A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Pages, refined: Workflows): its PRs merged and runs per
 // day, the workflow's stage graph
 // with cost, time, attempts and failure rate on each stage, the same numbers as a table (with each stage's tokens), the
-// tokens per harness and model, and the versions that ran it.
+// tokens per harness and model, and the workflow versions that ran in the window.
 // The graph and the table are linked: pointing at a stage (or focusing its row) lights it in both, and a click on
 // either picks it in both and brings its row into view; a second click, or Escape, lets it go.
 
@@ -79,7 +79,7 @@ export function WorkflowInsightsView({ insights, now }: { insights: WorkflowInsi
         <h2 id="workflow-versions" className="text-lg font-semibold">
           Versions
         </h2>
-        <VersionsTable versions={insights.builds} />
+        <VersionsTable versions={insights.versions} />
       </section>
     </>
   );

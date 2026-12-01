@@ -42,6 +42,6 @@ test("the workflow view draws its stages with their numbers and the versions tha
   await expect(page).toHaveURL(/[?&]workflow=standard/);
   await expect(page.getByRole("button", { name: /^Implement, .*3 attempts/ })).toBeVisible();
   const versions = page.getByRole("table", { name: "Versions" });
-  await expect(versions).toContainText("0.5.2"); // the loop run's
-  await expect(versions).toContainText("Not recorded");
+  await expect(versions).toContainText("v1"); // the loop run's manifest, the only one
+  await expect(versions).toContainText("Current");
 });

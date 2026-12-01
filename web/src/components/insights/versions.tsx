@@ -1,44 +1,34 @@
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { Tooltip } from "@/components/ui/tooltip";
+import { formatExact } from "@/lib/format";
 import { formatShare } from "@/lib/insights";
 import type { Column } from "@/lib/table";
 
-// The versions that ran a workflow (docs/spec/11-ui-and-notifications.md, Insights): one row per build its runs
-// recorded (`<factory SHA[:12]>+<config version>`), named by its fact version, with the factory commit, the project
-// config version (the home's `.fact/` tree hash) and the home commit. Hashes are shortened; the tooltip has them whole.
+// The workflow versions that ran in the window (docs/spec/11-ui-and-notifications.md, Workflow dashboard): one row per
+// shape of the stage graph, newest first, the current one marked, with when it first ran, its runs in the window and
+// the share that succeeded. The dashboard's full table (what changed, times, attempts) is the dashboard's task.
 
-type Version = Schemas["BuildInsight"];
+type Version = Schemas["VersionInsight"];
 
-const SHORT = 7;
+const firstRun = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-/** A hash shortened to its first characters, whole in its tooltip. */
-function Hash({ value }: { value: string | null | undefined }) {
-  if (!value) return <span className="text-muted-foreground">—</span>;
+function VersionCell({ version }: { version: Version }) {
   return (
-    <Tooltip content={<code className="break-all">{value}</code>}>
-      <code tabIndex={0} className="rounded-sm">
-        {value.slice(0, SHORT)}
-      </code>
-    </Tooltip>
+    <span className="inline-flex items-baseline gap-2">
+      <span className="font-mono font-bold">v{version.number}</span>
+      {version.current && <span className="text-xs text-muted-foreground">Current</span>}
+    </span>
   );
 }
 
-/** The factory commit: the build id's part before `+`. */
-function factoryCommit(build: string | null): string | null {
-  return build?.split("+")[0] ?? null;
-}
-
-function VersionCell({ version }: { version: Version }) {
-  if (!version.worker_version) return <span className="text-muted-foreground">Not recorded</span>;
+function FirstRunCell({ at }: { at: string }) {
+  const date = new Date(at);
   return (
-    <Tooltip content={<code className="break-all">{version.worker_version}</code>}>
-      <span tabIndex={0} className="inline-flex items-baseline gap-2 rounded-sm">
-        <span className="font-mono font-bold">{version.fact_version ?? "Unknown"}</span>
-        <code className="text-xs text-muted-foreground">
-          {factoryCommit(version.worker_version)?.slice(0, SHORT)}
-        </code>
-      </span>
+    <Tooltip content={formatExact(date)}>
+      <time tabIndex={0} dateTime={at} className="rounded-sm">
+        {firstRun.format(date)}
+      </time>
     </Tooltip>
   );
 }
@@ -50,30 +40,19 @@ const COLUMNS: Column<Version>[] = [
     id: "version",
     header: "Version",
     cell: (version) => <VersionCell version={version} />,
-    sort: (version) => version.fact_version ?? version.worker_version,
+    sort: (version) => version.number,
   },
   {
-    id: "config",
-    header: "Project config",
-    cell: (version) => <Hash value={version.config_version} />,
-  },
-  {
-    id: "home",
-    header: "Home commit",
-    cell: (version) => <Hash value={version.home_sha} />,
+    id: "first_run",
+    header: "First run",
+    cell: (version) => <FirstRunCell at={version.first_run_at} />,
+    sort: (version) => version.first_run_at,
   },
   {
     id: "runs",
     header: "Runs",
     cell: (version) => version.runs,
     sort: (version) => version.runs,
-    ...NUMBER,
-  },
-  {
-    id: "finished",
-    header: "Finished",
-    cell: (version) => version.finished,
-    sort: (version) => version.finished,
     ...NUMBER,
   },
   {
@@ -94,8 +73,8 @@ export function VersionsTable({ versions }: { versions: readonly Version[] }) {
       label="Versions"
       columns={COLUMNS}
       rows={versions}
-      rowKey={(version) => version.worker_version ?? ""}
-      minWidth="min-w-[40rem]"
+      rowKey={(version) => String(version.number)}
+      minWidth="min-w-[32rem]"
     />
   );
 }
