@@ -9,8 +9,8 @@ The task sync's notification sweep, once per pass: what an event missed, read fr
 - the `usage_wait` of any finished run: it waits no more;
 - the `prs_ready` of a run whose change set output is recorded `merged` or `closed`.
 
-It never touches a `gate_waiting`: its gate step or its run's end resolves it. A task the mirror has no row for (a
-file task no longer ready) is left as it is. `notify_held_tasks` (`fact.api.held_notifications`) is its other half:
+It never touches a `gate_waiting`: its gate step or its run's end resolves it. A task the mirror has no row for is
+left as it is. `notify_held_tasks` (`fact.api.held_notifications`) is its other half:
 the `task_held` of every held task without one.
 """
 

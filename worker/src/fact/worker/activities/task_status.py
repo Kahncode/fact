@@ -101,18 +101,15 @@ class TaskStatusActivities:
         if is_internal(key):  # its row is its source: written through the API
             return InternalTaskSource(ApiInternalTasks(self._http, settings)) if self._http is not None else None
         ref = await self._registry.get(project)
-        local = project_path(ref) if ref else None
-        path = local or self._checkouts.get(project)
+        path = (project_path(ref) if ref else None) or self._checkouts.get(project)
         if path is None:
             return None
         try:
             config = await asyncio.to_thread(load_project_config, path)
         except ConfigError as exc:
             raise ApplicationError(str(exc), non_retryable=True) from exc
-        if local is None and config.task_source.kind == "files":  # file tasks are written in the project's own checkout
-            return None
         try:
-            return source_for(config, settings, path)
+            return source_for(config, settings)
         except GitHubAppConfigError as exc:  # reporting is bookkeeping: skip it rather than retry forever
             log.warning("task_source_unavailable", project=project, error=str(exc))
             return None

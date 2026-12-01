@@ -49,7 +49,7 @@ class StickyRun:
 
     @workflow.run
     async def run(self, run_id: str) -> None:
-        spec = WorkspaceSpec(run_id=run_id, task_key="task:X-1", repos=[])
+        spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#1", repos=[])
         handle = await call_activity(PREPARE_WORKSPACE, spec, WorkspaceHandle, handle=None, pool=POOL)
         self.prepared = True
         await workflow.wait_condition(lambda: self.going)

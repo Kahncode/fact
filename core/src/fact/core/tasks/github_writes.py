@@ -105,8 +105,7 @@ class GitHubIssueWrites:
         """
         Open a client on the key's repository; yield it with the issue's API path (`/repos/o/r/issues/n`).
 
-        Yield None for a key that is not a GitHub issue (a file task run on a project whose source is GitHub): its
-        state lives elsewhere, so the write is only logged, as the file source does.
+        Yield None for a key that is not a GitHub issue: its state lives elsewhere, so the write is only logged.
         """
         parsed = parse_key(key)
         if parsed.kind != "gh" or parsed.repo is None:

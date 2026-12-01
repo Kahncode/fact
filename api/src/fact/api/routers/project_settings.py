@@ -179,11 +179,9 @@ async def sync_project_labels(project: str, request: Request, session: Session) 
         config = await project_settings(settings, ref_of(row))
     except HomeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    if config.task_source is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{project} names no task source: it has no GitHub issues")
     repo = config.task_source.repo
-    if config.task_source.kind != "github" or repo is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"{project}'s tasks are {config.task_source.kind}, not GitHub issues"
-        )
     app = github_app.shared_app(settings)
     try:
         token = await app.installation_token(repo)

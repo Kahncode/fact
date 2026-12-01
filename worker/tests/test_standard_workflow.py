@@ -7,7 +7,6 @@ from fact.core.activity_contract import (
     CLASSIFY_SIGNALS,
     DESCRIBE_CHANGE_SET,
     LABEL_CHANGE_SET,
-    MARK_TASK_DONE,
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
@@ -58,17 +57,15 @@ async def test_green_path() -> None:
     (started,) = fakes.of(RECORD_RUN_STARTED)
     assert [e.model_dump() for e in started.manifest or []] == STANDARD.manifest()  # the graph the UI draws
     assert order.index(PREPARE_WORKSPACE) < order.index(AGENT_STEP)
-    assert (
-        order.index(MARK_TASK_DONE) < order.index(PUSH_BRANCH) < order.index(OPEN_CHANGE_SET) < order.index(WAIT_FOR_CI)
-    )
+    assert order.index(PUSH_BRANCH) < order.index(OPEN_CHANGE_SET) < order.index(WAIT_FOR_CI)
     assert order.index(WAIT_FOR_CI) < order.index(CLASSIFY_SIGNALS) < order.index(LABEL_CHANGE_SET)
     assert order.index(LABEL_CHANGE_SET) < order.index(MERGE_CHANGE_SET)
     assert order[-2:] == [TEARDOWN_WORKSPACE, POST_COST_COMMENT]  # the cost comment covers every step
     assert NOTIFY not in order  # fact merged it: no one needs telling
     assert [(r.task_key, r.event) for r in fakes.of(REPORT_STATUS)] == [
-        ("task:M1-99", "run_started"),
-        ("task:M1-99", "prs_opened"),
-        ("task:M1-99", "merged"),
+        ("fact:acme/widget", "run_started"),
+        ("fact:acme/widget", "prs_opened"),
+        ("fact:acme/widget", "merged"),
     ]
     assert fakes.of(REPORT_STATUS)[1].prs == [PR]
     assert agent_sessions(fakes) == [
@@ -78,7 +75,7 @@ async def test_green_path() -> None:
         ("classify", 1, "classify"),  # once CI is green
     ]
     agents = [i for i, n in enumerate(order) if n == AGENT_STEP]
-    assert agents[2] < order.index(MARK_TASK_DONE) < order.index(WAIT_FOR_CI) < agents[3]  # learn, then classify
+    assert agents[2] < order.index(PUSH_BRANCH) < order.index(WAIT_FOR_CI) < agents[3]  # learn, then classify
     (labelled,) = fakes.of(LABEL_CHANGE_SET)
     assert (labelled.stage_id, labelled.prs) == ("label_prs", [PR])
     assert labelled.change_set.classification.route == "auto_merge"
@@ -135,7 +132,6 @@ async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
     assert "test" in result.summary
     assert len(fakes.of(AGENT_STEP)) == 1 + MAX_FIX_ATTEMPTS
     assert len(checks(fakes)) == 2 * (MAX_FIX_ATTEMPTS + 1)
-    assert fakes.of(MARK_TASK_DONE) == []
     assert fakes.of(OPEN_CHANGE_SET) == []
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert finished(fakes) == RunOutcome.NEEDS_HUMAN
@@ -214,7 +210,6 @@ async def test_run_ending_before_checks_opens_no_pr(
     assert result.outcome == outcome
     assert len(fakes.of(AGENT_STEP)) == agent_steps
     assert checks(fakes) == []
-    assert fakes.of(MARK_TASK_DONE) == []
     assert fakes.of(OPEN_CHANGE_SET) == []
     assert finished(fakes) == outcome
 

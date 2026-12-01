@@ -25,7 +25,6 @@ from fact.core.models import Notification, Run
 from fact.core.project_config import ConfigError
 from fact.core.scheduler import Hold, ReadyTask, run_history_hold
 from fact.core.settings import ProjectRef, Settings
-from fact.core.tasks import is_labelled
 from fact.core.tasks.events import hold
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -53,7 +52,7 @@ async def released(session: AsyncSession, tasks: Sequence[ReadyTask]) -> list[Re
 
     A labelled issue shows NEEDS_HUMAN instead, so FAILURE_CAP on an issue means the label is not there.
     """
-    capped = [t for t in tasks if t.task_hold == Hold.FAILURE_CAP and is_labelled(t.task_key)]
+    capped = [t for t in tasks if t.task_hold == Hold.FAILURE_CAP]
     done = await held_runs(session, (t.last_run_id for t in capped))
     return [_release(t) if t in capped and t.last_run_id in done else t for t in tasks]
 
@@ -93,10 +92,10 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
 async def hold_failure_capped(settings: Settings, session: AsyncSession, project: str, task_key: str) -> bool:
     """Hold the issue (or internal task) if its last runs reached the failure cap and this streak is not held yet; best effort."""
     ref = await registered_ref(session, project)
-    if ref is None or not is_labelled(task_key):
+    if ref is None:
         return False
     history = (await run_histories(session, project, task_key)).get((project, task_key), [])
-    _, failed, capped = run_history_hold(history, settings.concurrency.max_failed_runs, labelled=True)
+    _, failed, capped = run_history_hold(history, settings.concurrency.max_failed_runs)
     if capped != Hold.FAILURE_CAP or history[0].run_id in await held_runs(session, [history[0].run_id]):
         return False
     try:

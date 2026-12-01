@@ -1,7 +1,7 @@
 """
-One sync pass: the files sources and schedules, the changes and relations phases, the actions, the pull requests.
+One sync pass: the schedules, the changes and relations phases, the actions, the pull requests.
 
-Each project's `.fact/schedules/` is read whole, as a `files` source is (`fact.api.sync.schedules`), and Temporal's
+Each project's `.fact/schedules/` is read whole (`fact.api.sync.schedules`), and Temporal's
 Schedules are brought in step with the rows it leaves (`fact.api.schedule_firing`), given a Temporal connection.
 
 The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The pass
@@ -35,7 +35,6 @@ from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.closed_runs import record_closed_runs
-from fact.api.sync.files import read_files
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
 from fact.api.sync.relations import Relations, read_relations
 from fact.api.sync.schedules import read_schedules_into_mirror
@@ -110,7 +109,7 @@ async def sync_pass(
     temporal: TemporalConnection | None = None,
 ) -> SyncReport:
     """
-    Run one pass within `deadline`; without `app`, only the `files` sources and local schedule files.
+    Run one pass within `deadline`; without `app`, only the local schedule files.
 
     Without `temporal`, the scheduled tasks' Temporal Schedules are left as they are.
     """
@@ -119,14 +118,12 @@ async def sync_pass(
     synced = await synced_repos(settings, refs, app)
     max_age = timedelta(seconds=settings.task_sync.relations_max_age_seconds)
     async with sessions() as session:
-        for ref in synced.files:
-            await read_files(session, settings, ref)
         for ref in refs:
             await read_schedules_into_mirror(session, settings, ref, app)
         await session.commit()
         if temporal is not None:
             report.schedules = await sync_schedules(session, temporal)
-        if app is not None:  # None: the GitHub App is not configured, only file tasks are read
+        if app is not None:  # None: the GitHub App is not configured, issues are not read
             ctx = SyncContext(session, app, synced, Budgets(settings.task_sync.rate_floor), deadline)
             await _github(ctx, report, max_age)
         await refresh(session)

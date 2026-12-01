@@ -3,7 +3,8 @@
 from fact.core.types import PRRef, RepoCheckout, RunInput, Task
 
 REPO = "acme/widget"
-BRANCH = "fact/task-m1-99"
+KEY = "fact:acme/widget"  # an internal task: no issue to ask on, so a question waits on the inbox
+BRANCH = "fact/fact-acme-widget-1"
 PR = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha="abc123")
 RUN_URL = "http://ui.test/namespaces/default/workflows/run-1"
 MET = {"text": "The widget renders", "met": True, "evidence": "test_widget passes"}
@@ -25,7 +26,7 @@ LEARNED = {"status": "done", "title": "feat(widget): widget, documented", "summa
 
 
 def run_input(run_id: str = "run-1") -> RunInput:
-    task = Task(key="task:M1-99", id="M1-99", title="Add a widget", path="tasks/M1/99-widget.md")
+    task = Task(key=KEY, id="widget", title="Add a widget")
     repo = RepoCheckout(full_name=REPO, default_branch="main", branch=BRANCH)
     return RunInput(run_id=run_id, project="acme", task=task, repos=[repo], run_url=RUN_URL)
 

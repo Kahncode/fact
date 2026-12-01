@@ -7,7 +7,7 @@ from fact.core.settings import REPO_ROOT
 from fact.core.types import Task
 from fact.worker.prompts import PromptError, output_schema, render, render_prompt
 
-TASK = Task(key="task:T-1", id="T-1", title="Add a thing", body="Body text", acceptance_criteria=["one", "two"])
+TASK = Task(key="gh:acme/widget#1", id="T-1", title="Add a thing", body="Body text", acceptance_criteria=["one", "two"])
 
 
 def _write(root: Path, name: str, text: str) -> None:

@@ -44,16 +44,9 @@ def _issue(task: Task) -> str | None:
     return f"{parsed.repo}#{parsed.id}" if parsed.kind == "gh" else None
 
 
-def task_link(task: Task, repo_url: str, default_branch: str) -> str:
-    """
-    `owner/repo#12: title` for an issue, `M1-11: title` for a file task.
-
-    A file task's id links to its file on the default branch.
-    """
-    label = _issue(task) or task.id
-    if task.path:
-        label = f"[{task.id}]({repo_url.rstrip('/')}/blob/{default_branch}/{task.path.lstrip('/')})"
-    return f"{label}: {task.title}"
+def task_link(task: Task) -> str:
+    """`owner/repo#12: title` for an issue, `<id>: title` for any other task (an internal task's name)."""
+    return f"{_issue(task) or task.id}: {task.title}"
 
 
 def issue_reference(task: Task, pr_count: int = 1) -> str | None:
@@ -140,13 +133,12 @@ def _review(classification: Classification | None) -> str:
 
 def describe_values(spec: DescribeChangeSetInput) -> dict[str, str]:
     """Return what a PR template's placeholders stand for: the run's data and what its agents answered."""
-    repo_url = f"https://github.com/{spec.repo.full_name}"
     task = spec.task
     return {
         "title": spec.title,
         "summary": spec.summary.strip() or "(no summary)",
         "assumptions": _assumptions(spec.assumptions, spec_ambiguous=spec.spec_ambiguous),
-        "task": task_link(task, repo_url, spec.repo.default_branch),
+        "task": task_link(task),
         "task_id": task.id,
         "task_title": task.title,
         "acceptance_criteria": _criteria(task, spec.criteria),

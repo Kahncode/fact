@@ -43,7 +43,7 @@ class ReadsExperiments(FactWorkflow):
 @pytest.mark.parametrize("experiments", [LABELLED, {}])
 async def test_workflow_and_activities_read_the_runs_experiments(experiments: RunExperiments) -> None:
     env = await time_skipping_env()
-    task = Task(key="task:X-1", id="X-1", title="t")
+    task = Task(key="gh:acme/widget#1", id="X-1", title="t")
     run_input = RunInput(run_id=f"run-{uuid.uuid4().hex[:8]}", project="acme", task=task, experiments=experiments)
     async with Worker(
         env.client,

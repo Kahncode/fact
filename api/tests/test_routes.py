@@ -72,7 +72,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/labels/sync", "POST"): [
         "test_project_settings.test_labels_are_synced_on_the_task_repository",
-        "test_project_settings.test_a_project_whose_tasks_are_files_has_no_labels_to_sync",
+        "test_project_settings.test_a_project_without_a_task_source_has_no_labels_to_sync",
     ],
     ("/api/v1/github/repositories", "GET"): [
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
@@ -176,7 +176,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/scheduler/preview", "GET"): [
         "test_scheduler.test_preview_order_reasons_and_runners",
-        "test_scheduler.test_failure_cap_and_its_reset_by_a_manual_run",
+        "test_scheduler.test_the_failure_cap_holds_the_issue_by_its_label",
         "test_start_next_issues.test_status_answers_from_the_mirror_without_calling_github",
     ],
     ("/api/v1/scheduler/active", "GET"): ["test_scheduler.test_active_runs"],

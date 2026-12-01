@@ -10,7 +10,7 @@ import { spanOf } from "@/lib/github";
 // every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
 
 interface ProjectSettings {
-  task_source: { kind: "files" | "github"; path: string; repo: string | null };
+  task_source: { kind: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
   defaults: { harness: string; model: string };
   runner_pool: string; // a runner pool of the factory settings, by name
@@ -54,14 +54,12 @@ function FileSection({
 }
 
 function tracker(source: ProjectSettings["task_source"]) {
-  return source.kind === "github" ? (
+  return source ? (
     <>
       GitHub Issues on <code>{source.repo}</code>
     </>
   ) : (
-    <>
-      Task files in <code>{source.path}</code>
-    </>
+    "None: scheduled tasks only"
   );
 }
 

@@ -214,7 +214,7 @@ async def test_a_script_in_the_describe_slot_writes_the_pr_title_and_body(
 
     assert result.outcome == RunOutcome.SUCCEEDED
     (opened,) = fakes.of(OPEN_CHANGE_SET)
-    assert (opened.title, opened.body) == ("docs: Add a widget", "Done for task:M1-99: implement done")
+    assert (opened.title, opened.body) == ("docs: Add a widget", "Done for fact:acme/widget: implement done")
     assert "describe" in [s.id for s in DescribedByAScript.stage_manifest]
 
 

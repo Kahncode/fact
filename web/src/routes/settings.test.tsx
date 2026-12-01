@@ -7,7 +7,7 @@ import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
-  task_source: { kind: "github", path: "tasks", repo: "acme/home" },
+  task_source: { kind: "github", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
   defaults: { harness: "claude-code", model: "sonnet" },
   runner_pool: "docker",

@@ -87,7 +87,7 @@ async def hold_stopped(settings: Settings, session: AsyncSession, run: Run, note
     try:
         async with key_source(settings, session, ref, run.task_key) as source:
             if source is None:
-                return f"project {ref.name} has file tasks and no local checkout: its task source cannot be reached"
+                return f"project {ref.name} names no task source: there is no tracker to hold the task in"
             await report(source, spec)
         await session.commit()  # an internal task's label is written on its mirror row
     except (ConfigError, TaskReadError) as exc:

@@ -25,7 +25,7 @@ from fact.worker.runners import LocalRunner
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
-BRANCH = "fact/task-m1-11"
+BRANCH = "fact/gh-111"
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -87,7 +87,7 @@ async def _prepare(settings: Settings, remote: Path, reporter: StepReporter, run
     runner = LocalRunner(settings, remote_url=lambda _n: remote.as_uri(), **kw)
     spec = WorkspaceSpec(
         run_id=run_id,
-        task_key="task:M1-11",
+        task_key="gh:acme/widget#111",
         repos=[RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)],
     )
     handle = await ActivityEnvironment().run(WorkspaceActivities(runner, reporter).prepare_workspace, spec)
@@ -107,7 +107,7 @@ def _handle(run_id: str, worktree: Path) -> WorkspaceHandle:
 
 
 def _input(run_id: str, worktree: Path, branch: str = BRANCH) -> OpenChangeSetInput:
-    task = Task(key="task:M1-11", id="M1-11", title="Open the PR", acceptance_criteria=["It works"], path="t.md")
+    task = Task(key="gh:acme/widget#111", id="M1-11", title="Open the PR", acceptance_criteria=["It works"])
     return OpenChangeSetInput(
         run_id=run_id,
         task=task,
@@ -157,7 +157,8 @@ async def test_pushes_then_creates_then_reuses_pr(  # noqa: PLR0913, PLR0917
     assert (created["head"], created["base"], created["title"]) == (BRANCH, "main", "Open the PR")
     assert created["body"].startswith("Pushes and opens.")
     assert "- [ ] It works" in created["body"]
-    assert created["body"].endswith(f"{FOOTER_MARKER}\n\n[fact run](http://fact.test/runs/1)\n")  # the framework's
+    footer = f"{FOOTER_MARKER}\n\nCloses acme/widget#111\n\n[fact run](http://fact.test/runs/1)\n"
+    assert created["body"].endswith(footer)  # the framework's
 
     _commit(worktree, "two.txt")
     await _push(push, run_id, worktree, attempt=2)
@@ -256,7 +257,7 @@ async def test_restart_after_a_stop_reuses_the_branch_and_the_pr(  # noqa: PLR09
     (pr,) = await ActivityEnvironment().run(activities.open_change_set, _input(run_id, stopped))
     await runner.teardown(_handle(run_id, stopped))
 
-    body = {"workflow_id": "wf-2", "project": "fact", "task_key": "task:M1-11", "workflow_type": "standard"}
+    body = {"workflow_id": "wf-2", "project": "fact", "task_key": "gh:acme/widget#111", "workflow_type": "standard"}
     restart = (await client.post("/api/v1/run-records", json=body)).json()["id"]
     worktree = await _prepare(settings, remote, reporter, restart, github=AppRunGitHub(github))
     assert _git("rev-parse", "--abbrev-ref", "HEAD", cwd=worktree) == BRANCH  # free again, not a suffixed branch
