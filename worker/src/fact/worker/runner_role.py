@@ -8,8 +8,9 @@ joins its build id: for each, every workspace activity on its machine's queue `r
 machine's queue in their handle, so they stick to the machine that prepared its workspace until teardown. It holds at
 most `--slots` workspaces of a pool at once (default: the pool's `max_concurrent_runs`), polls the pool's queue only
 while one is free, and frees it at teardown (`slots.py`). It advertises its free slots to the API every 30 s, none
-while its harness account is inside its usage reserve, and reports the account's usage windows (`capacity.py`). Like the control worker it loads each project's new `.fact/`
-versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
+while its harness account is inside its usage reserve, read from the windows the factory stores for the account, whose
+endpoint it reads only when the API grants it the account's read and no newer generation runs (`capacity.py`). Like
+the control worker it loads each project's new `.fact/` versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
 it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
 its pool's runs are active it keeps Windows awake (`keep_awake.py`); without Docker, a `docker` version makes it exit
 naming it.
@@ -31,7 +32,7 @@ from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.logging import configure_logging, get_logger
 from fact.core.runner_auth import default_machine_id, runner_headers
 from fact.core.settings import Settings, get_settings
-from fact.worker.capacity import Account, Advertiser, usage_reader
+from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.generation import serve, still_newest
@@ -43,6 +44,7 @@ from fact.worker.run_github import api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
+from fact.worker.usage_account import Account, claude_login
 from fact.worker.version_workers import Machine, VersionWorkers
 from temporalio.client import Client
 
@@ -115,7 +117,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         machine_ = machine(settings, client, options, generation)
         run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
         local = LocalRunner(settings, github=run_github)
-        account = Account(settings.claude, usage_reader(settings))
+        account = Account(settings.claude, claude_login(settings))
         for slots in machine_.slots.values():
             slots.paused = account.pauser()  # inside its reserve the runner polls for no new run
         advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, account)
@@ -125,6 +127,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
+        account.may_claim = lambda: still_newest(settings, served)  # a draining generation reads what others stored
         workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)
         versions = ConfigVersions(
             version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)

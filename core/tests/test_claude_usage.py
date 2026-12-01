@@ -9,6 +9,7 @@ from typing import Any, Self
 import pytest
 from fact.core.claude_usage import (
     ClaudeUsage,
+    UsageRefusedError,
     UsageUnavailableError,
     UsageWindow,
     fetch_claude_usage,
@@ -160,6 +161,17 @@ def test_fetch_claude_usage_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert fetch_claude_usage("secret-token").windows[0].name == "five_hour"
     assert seen[0].get_header("Authorization") == "Bearer secret-token"
     assert seen[0].get_header("Anthropic-beta") == "oauth-2025-04-20"
+
+
+@pytest.mark.parametrize(("header", "retry_after"), [("600", 600.0), (None, None), ("soon", None)])
+def test_a_refused_read_says_its_status_and_retry_after(
+    monkeypatch: pytest.MonkeyPatch, header: str | None, retry_after: float | None
+) -> None:
+    headers = {"Retry-After": header} if header else {}
+    _stub_urlopen(monkeypatch, urllib.error.HTTPError("https://x", 429, "Too Many Requests", headers, None))  # type: ignore[arg-type]
+    with pytest.raises(UsageRefusedError) as info:
+        fetch_claude_usage("secret-token")
+    assert (info.value.status, info.value.retry_after) == (429, retry_after)
 
 
 @pytest.mark.parametrize(

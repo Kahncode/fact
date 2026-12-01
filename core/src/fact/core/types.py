@@ -98,6 +98,8 @@ class WorkspaceHandle(_Model):
     repos: dict[str, str] = Field(default_factory=dict)  # full name -> worktree path
     # full name -> the branch checked out, which is the requested one or `<branch>-<n>` when another workspace holds it
     branches: dict[str, str] = Field(default_factory=dict)
+    # full names whose branch, as prepared, lacks its default branch's head: a resumed branch `main` moved past
+    behind_base: list[str] = Field(default_factory=list)
 
 
 class Usage(_Model):

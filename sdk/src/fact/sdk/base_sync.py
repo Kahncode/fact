@@ -16,6 +16,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.types import StepResult
     from fact.sdk.component import Component
+    from fact.sdk.outcomes import needs_human
 
 SYNC_STAGE = "sync_base"
 RESOLVE_STAGE = "resolve_conflicts"
@@ -37,6 +38,28 @@ def conflict_context(result: StepResult) -> str:
 
 
 class BaseSyncSteps(Component):
+    catching_up = False  # `catch_up` is running: the steps it calls get the workspace as it is, before setup
+
+    async def catch_up(self) -> None:
+        """
+        Merge the base into a workspace whose resumed branch is behind it, before its setup runs.
+
+        A run works on top of the current base, whose setup, prompts and checks may have changed since the branch was
+        last pushed; nothing is pushed here (the next step that writes does). Conflicts still unresolved after the
+        resolve sessions end the run `needs_human`.
+        """
+        handle = self.run.handle
+        if handle is None or not handle.behind_base:
+            return
+        self.catching_up = True
+        try:
+            synced = await self.sync_with_base()
+        finally:
+            self.catching_up = False
+        if synced == "needs_human":
+            msg = "the task branch conflicts with the base branch, still unresolved after the resolve sessions"
+            raise needs_human(msg)
+
     async def sync_base(self, stage_id: str = SYNC_STAGE, *, verify_only: bool = False) -> StepResult:
         """
         Merge the default branch into every repository's branch: `passed`, or `failed_checks` on a conflict.

@@ -1,9 +1,14 @@
-"""`Standard` merges the base only when GitHub says so: a PR that conflicts with it, or a merge refused as out of date."""
+"""
+`Standard` merges the base into a resumed branch behind it, and into a PR when GitHub says so.
+
+A resumed branch takes it before setup; a PR only when it conflicts with the base or its merge is refused as out of date.
+"""
 
 from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
+    SHELL_STEP,
     SYNC_BASE,
     WAIT_FOR_CI,
     NotifyInput,
@@ -145,3 +150,26 @@ async def test_a_merge_still_out_of_date_after_the_syncs_waits_for_a_person() ->
     assert len(fakes.of(MERGE_CHANGE_SET)) == MAX_BASE_SYNCS + 1
     assert [a for a, _ in _syncs(fakes)] == list(range(1, MAX_BASE_SYNCS + 1))
     assert next(n.kind for n in fakes.of(NOTIFY)) == NotificationKind.PRS_READY
+
+
+def _first(fakes: FakeActivities, name: str, check: str | None = None) -> int:
+    """Index of the first call of activity `name` (of shell check `check`), to order calls."""
+    return next(i for i, (n, spec) in enumerate(fakes.calls) if n == name and getattr(spec, "check", check) == check)
+
+
+async def test_a_resumed_branch_behind_the_base_takes_it_before_setup() -> None:
+    fakes = FakeActivities(merges=True, behind_base=True, sync_script=["merged"])
+    result, _ = await run_standard(fakes, "run-sync-prepare")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert _syncs(fakes) == [(1, False)]
+    assert _first(fakes, SYNC_BASE) < _first(fakes, SHELL_STEP, "setup")  # setup runs the base's `repo.yaml`
+
+
+async def test_a_resumed_branch_whose_conflicts_stay_unresolved_needs_a_person_before_setup() -> None:
+    fakes = FakeActivities(behind_base=True, sync_script=["conflicted"] * 3, resolve_outcome=StepOutcome.NEEDS_HUMAN)
+    result, _ = await run_standard(fakes, "run-sync-prepare-conflict")
+
+    assert _needs_a_person(fakes, result)
+    assert len(_resolves(fakes)) == 1
+    assert [s for s in fakes.of(SHELL_STEP) if s.check == "setup"] == []
