@@ -453,6 +453,22 @@ async def test_resume_sends_the_resume_prompt_and_keeps_the_schema(env: Env) -> 
     assert "title" in request.output_schema["properties"]
 
 
+async def test_a_persons_message_is_the_resumed_prompt_and_the_step_adds_to_the_schema(env: Env) -> None:
+    extra = {
+        "properties": {"reply": {"type": "string"}, "output": {"$ref": "#/$defs/Plan"}},
+        "required": ["reply"],
+        "$defs": {"Plan": {"type": "object"}},
+    }
+    harness = FakeHarness()
+    await env.run(harness, resume_session_id="s-0", context="Split it in two", message=True, output_schema=extra)
+    (request,) = harness.requests
+    assert (request.resume_session_id, request.prompt) == ("s-0", "Split it in two")
+    schema = request.output_schema
+    assert schema is not None
+    assert {"reply", "output", "status"} <= set(schema["properties"])
+    assert (schema["required"], schema["$defs"]) == (["status", "summary", "reply"], extra["$defs"])
+
+
 class NeverStarts(FakeHarness):
     """Fails before Claude Code sends a single message, as when `claude` is not on PATH."""
 

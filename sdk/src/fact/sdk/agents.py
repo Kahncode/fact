@@ -11,7 +11,9 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 `activity` and `pull_requests.remember`.
 """
 
+from dataclasses import dataclass, replace
 from datetime import UTC, timedelta
+from typing import Any
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -44,6 +46,21 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.step_defaults import resolve, timeout_s
 
 
+@dataclass(frozen=True)
+class Turn:
+    """An interactive step's turn: the answer schema its `reply` and `output` add, and whether it checkpoints."""
+
+    output_schema: dict[str, Any]
+    writes: bool = True
+
+
+@dataclass(frozen=True)
+class _Options:
+    writes: bool = True
+    turn: Turn | None = None
+    message: bool = False  # `context` is the person's message to the resumed session
+
+
 def _limit_exhausted(result: StepResult) -> StepResult:
     summary = f"the usage limit stopped the session {MAX_LIMIT_PAUSES + 1} times: {result.summary}"
     return result.model_copy(update={"outcome": StepOutcome.NEEDS_HUMAN, "summary": summary})
@@ -74,7 +91,7 @@ class AgentSteps(Component):
         signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
         branch head gets a warning on its step.
         """
-        result = await self._resumed(stage_id, prompt, context, None, writes=writes)
+        result = await self._resumed(stage_id, prompt, context, None, _Options(writes=writes))
         while ask and (question := question_of(result)) is not None:
             answered = await self.run.asking.ask_person(stage_id, question, result.session_id)
             if answered.answer.decision != GateDecision.APPROVE:
@@ -83,40 +100,57 @@ class AgentSteps(Component):
             reply = resume_context(question, answered)
             session = result.session_id
             again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
-            result = await self._resumed(stage_id, prompt, again, session, writes=writes)
+            result = await self._resumed(stage_id, prompt, again, session, _Options(writes=writes))
         if result.outcome == StepOutcome.PASSED:
             self.run.pull_requests.remember(result, pr_text=pr_text)
         return result
 
+    async def turn(self, stage_id: str, prompt: str, message: str, resume: str | None, turn: Turn) -> StepResult:
+        """
+        One turn of an interactive step (`fact.sdk.interactive`): resume session `resume` with the person's `message`.
+
+        Without a session to resume, the prompt starts one, `message` its context (the opening turn). The turn is
+        resumed and retried as any session is (`_resumed`), but never asks a person: one is already there.
+        """
+        options = _Options(writes=turn.writes, turn=turn, message=resume is not None)
+        return await self._resumed(stage_id, prompt, message, resume, options)
+
     async def _resumed(
-        self, stage_id: str, prompt: str, context: str, resume: str | None, *, writes: bool = True
+        self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options
     ) -> StepResult:
-        """Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result."""
+        """
+        Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result.
+
+        A person's `message` is sent once; the resumes that follow use the resume prompt, but a usage pause sends it again.
+        """
         first_context = context
         resumes = pauses = errors = 0
         while True:
             try:
-                result = await self._agent_session(stage_id, prompt, context, resume, writes=writes)
+                result = await self._agent_session(stage_id, prompt, context, resume, options)
             except ActivityError as exc:
                 resume = interrupted_session(exc)
                 if resume is None or resumes == MAX_RESUMES:
                     raise
                 resumes += 1
                 workflow.logger.warning("%s: worker stopped during the session; resuming %s", stage_id, resume)
-                context = INTERRUPTED
+                context, options = INTERRUPTED, replace(options, message=False)
                 continue
             if result.outcome == StepOutcome.RATE_LIMITED:
                 if pauses == MAX_LIMIT_PAUSES:
                     return _limit_exhausted(result)
                 pauses += 1
-                resume = await self.wait_out_limit(stage_id, result)
-                context = LIMIT_PAUSED if resume else first_context  # no session to resume: start it over
+                limited = await self.wait_out_limit(stage_id, result)
+                if options.message:  # never answered: the message goes again to the session it was for
+                    resume = limited or resume
+                else:
+                    resume, context = limited, LIMIT_PAUSED if limited else first_context  # no session: start over
                 continue
             retry = error_retry_context(result)
             if retry is not None and errors < MAX_ERROR_RETRIES:
                 errors += 1
                 workflow.logger.warning("%s: step ended failed_error; trying once more", stage_id)
-                resume = result.session_id
+                resume, options = result.session_id, replace(options, message=False)
                 context = retry if resume else f"{first_context}\n\n{retry}"  # no session to resume: start it over
                 continue
             reason = retry_reason(result)
@@ -126,6 +160,7 @@ class AgentSteps(Component):
             workflow.logger.info("%s: agent reported a temporary problem; resuming after %s", stage_id, RESUME_DELAY)
             await workflow.sleep(RESUME_DELAY)
             resume, context = result.session_id, f"you reported a temporary problem: {reason}"
+            options = replace(options, message=False)
 
     async def wait_out_limit(self, stage_id: str, result: StepResult) -> str | None:
         """Sleep until a `rate_limited` step's `resume_at`, the run marked waiting and notified; return its session."""
@@ -148,7 +183,7 @@ class AgentSteps(Component):
         return limit_session(result)
 
     async def _agent_session(
-        self, stage_id: str, prompt: str, context: str, resume: str | None, *, writes: bool = True
+        self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options
     ) -> StepResult:
         run = self.run.input
         handle = await self.run.workspace()
@@ -168,7 +203,9 @@ class AgentSteps(Component):
             home_repo=run.home_repo,
             resume_session_id=resume,
             handoff_ref=run.handoff_ref,
-            writes=writes,
+            writes=options.writes,
+            message=options.message,
+            output_schema=options.turn.output_schema if options.turn else None,
         )
         duration = timedelta(seconds=timeout_s(limits))
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

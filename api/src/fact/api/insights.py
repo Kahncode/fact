@@ -1,7 +1,8 @@
 """
 The Insights numbers (`docs/spec/11-ui-and-notifications.md`, Insights): cost, time, failures and human blockers.
 
-Both views read the runs created in a window [`from`, `to`) (default: the 30 days to now) and their steps:
+Both views (a workflow's in `fact.api.insight_workflow`) read the runs created in a window [`from`, `to`) (default:
+the 30 days to now) and their steps:
 
 - PRs merged per day count the change sets merged in the window instead, by their merge day
   (`fact.api.insight_merges`); cost per day counts the steps that ended in the window, and human actions the
@@ -20,17 +21,16 @@ Both views read the runs created in a window [`from`, `to`) (default: the 30 day
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fact.api.insight_days import action_days, cost_days
 from fact.api.insight_merges import merged_days
-from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights, WorkflowInsights
-from fact.api.insight_stages import FAILED, build_insights, per, stage_insights
+from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights
+from fact.api.insight_stages import FAILED, per, stage_insights, utc
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_rows import classification_labels
-from fact.api.run_schemas import ManifestStage
 from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, RunStatus, StepKind, StepStatus
 from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import Run, Step
@@ -39,10 +39,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 DEFAULT_DAYS = 30
 MAX_DAYS = 366
-
-
-def utc(moment: datetime) -> datetime:
-    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -69,7 +65,7 @@ class Window:
 
 
 @dataclass(frozen=True)
-class _Seen:
+class Seen:
     """What the window's runs did: their steps, change set states and classification labels."""
 
     runs: Sequence[Run]
@@ -79,7 +75,7 @@ class _Seen:
     gated: frozenset[str]  # runs with a finished `gate` step: a person answered it
 
 
-async def _read(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> _Seen:
+async def read_runs(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> Seen:
     query = select(Run).where(Run.created_at >= window.start, Run.created_at < window.end)
     if project_id is not None:
         query = query.where(Run.project_id == project_id)
@@ -95,21 +91,21 @@ async def _read(session: AsyncSession, project_id: int | None, window: Window, w
         if any(o.kind == OutputKind.CHANGE_SET for o in found)
     }
     gated = frozenset(s.run_id for s in steps if s.kind == StepKind.GATE and s.status == StepStatus.FINISHED)
-    return _Seen(runs, steps, change_sets, await classification_labels(session, list(change_sets)), gated)
+    return Seen(runs, steps, change_sets, await classification_labels(session, list(change_sets)), gated)
 
 
-def _bucket(run: Run, seen: _Seen) -> str:
+def _bucket(run: Run, seen: Seen) -> str:
     if seen.change_sets.get(run.id) == ChangeSetState.MERGED:
         return "merged_by_fact" if seen.labels.get(run.id) == AUTO_MERGE_LABEL else "merged_after_review"
     return "failed" if run.outcome in FAILED else "other"
 
 
-def _done(run: Run, seen: _Seen) -> bool:
+def _done(run: Run, seen: Seen) -> bool:
     merged = seen.change_sets.get(run.id, ChangeSetState.MERGED) == ChangeSetState.MERGED
     return run.outcome == RunOutcome.SUCCEEDED and merged
 
 
-def _needed_person(run: Run, seen: _Seen) -> bool:
+def _needed_person(run: Run, seen: Seen) -> bool:
     reviewed = seen.labels.get(run.id) == NEEDS_REVIEW_LABEL
     return run.id in seen.gated or run.human_touches > 0 or run.outcome == RunOutcome.STOPPED or reviewed
 
@@ -118,7 +114,7 @@ def _share(part: int, whole: int) -> float | None:
     return part / whole if whole else None
 
 
-def _days(window: Window, seen: _Seen) -> list[DayRuns]:
+def run_days(window: Window, seen: Seen) -> list[DayRuns]:
     counts: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for run in seen.runs:
         counts[utc(run.created_at).date()][_bucket(run, seen)] += 1
@@ -127,7 +123,7 @@ def _days(window: Window, seen: _Seen) -> list[DayRuns]:
 
 async def insights(session: AsyncSession, project_id: int | None, window: Window) -> Insights:
     """Count one project's runs in the window, or every project's (`project_id` None)."""
-    seen = await _read(session, project_id, window, None)
+    seen = await read_runs(session, project_id, window, None)
     buckets = [_bucket(r, seen) for r in seen.runs]
     finished = [r for r in seen.runs if r.status == RunStatus.FINISHED]
     tasks_done = len({r.task_key for r in seen.runs if _done(r, seen)})
@@ -137,7 +133,7 @@ async def insights(session: AsyncSession, project_id: int | None, window: Window
         from_=window.start,
         to=window.end,
         runs=len(seen.runs),
-        days=_days(window, seen),
+        days=run_days(window, seen),
         merged_days=await merged_days(session, window, project_id=project_id, workflow_type=None),
         cost_days=await cost_days(session, window, project_id=project_id),
         action_days=await action_days(session, window, project_id=project_id),
@@ -156,34 +152,3 @@ async def insights(session: AsyncSession, project_id: int | None, window: Window
 async def project_insights(session: AsyncSession, project: str, project_id: int, window: Window) -> ProjectInsights:
     found = await insights(session, project_id, window)
     return ProjectInsights(**dict(found), project=project)
-
-
-async def workflow_insights(
-    session: AsyncSession, project: str, project_id: int, workflow_type: str, window: Window
-) -> WorkflowInsights:
-    seen = await _read(session, project_id, window, workflow_type)
-    return WorkflowInsights(
-        from_=window.start,
-        to=window.end,
-        project=project,
-        workflow_type=workflow_type,
-        runs=len(seen.runs),
-        days=_days(window, seen),
-        merged_days=await merged_days(session, window, project_id=project_id, workflow_type=workflow_type),
-        stages=stage_insights(seen.runs, seen.steps),
-        tokens=token_totals(seen.steps),
-        models=model_usage(seen.steps),
-        builds=build_insights(seen.runs),
-        manifest=await _latest_manifest(session, project_id, workflow_type),
-    )
-
-
-async def _latest_manifest(session: AsyncSession, project_id: int, workflow_type: str) -> list[ManifestStage] | None:
-    query = (
-        select(Run.manifest)
-        .where(Run.project_id == project_id, Run.workflow_type == workflow_type, Run.manifest.is_not(None))
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    manifest = await session.scalar(query)
-    return [ManifestStage.model_validate(stage) for stage in manifest] if manifest else None

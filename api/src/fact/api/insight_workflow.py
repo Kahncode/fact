@@ -1,0 +1,131 @@
+"""
+One workflow's Insights (`docs/spec/11-ui-and-notifications.md`, Workflow dashboard).
+
+Over the window's runs, as the project's (`fact.api.insights`), plus its workflow versions (`fact.api.insight_versions`),
+its headline numbers and its time day by day (`fact.api.insight_figures`). With `version`, the headline numbers, the
+stages and the manifest count only that version's runs in the window, compared with the previous version's runs in the
+window; without it, compared with the previous window of the same length. The days (`time_days`, each stage's `days`)
+always count every run that ended in the window, whenever it was created.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from fact.api.insight_figures import figures, stage_days, time_days
+from fact.api.insight_merges import merged_days
+from fact.api.insight_schemas import Headline, StageDay, StageInsight, WorkflowInsights
+from fact.api.insight_stages import stage_insights
+from fact.api.insight_usage import model_usage, token_totals
+from fact.api.insight_versions import History, read_history, version_insights
+from fact.api.insights import Seen, Window, read_runs, run_days
+from fact.api.run_schemas import ManifestStage
+from fact.core.models import Run, Step
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class UnknownVersionError(LookupError):
+    """The workflow has no version of that number."""
+
+
+@dataclass(frozen=True)
+class Slice:
+    runs: Sequence[Run]
+    steps: Sequence[Step]
+
+
+def _of_version(seen: Seen, history: History, number: int) -> Slice:
+    runs = [r for r in seen.runs if history.of_run.get(r.id) == number]
+    ids = {r.id for r in runs}
+    return Slice(runs, [s for s in seen.steps if s.run_id in ids])
+
+
+@dataclass(frozen=True)
+class _Scope:
+    session: AsyncSession
+    project_id: int
+    workflow_type: str
+    window: Window
+
+
+async def _compared(scope: _Scope, seen: Seen, history: History, version: int | None) -> tuple[Slice, Slice | None]:
+    """Return the runs the filtered numbers count, and those they are compared with (None for v1)."""
+    if version is None:
+        window = scope.window
+        earlier = Window(window.start - (window.end - window.start), window.start)
+        previous = await read_runs(scope.session, scope.project_id, earlier, scope.workflow_type)
+        return Slice(seen.runs, seen.steps), Slice(previous.runs, previous.steps)
+    current = _of_version(seen, history, version)
+    return current, _of_version(seen, history, version - 1) if version > 1 else None
+
+
+async def _ended(scope: _Scope) -> Slice:
+    """Read the workflow's runs that ended in the window, whenever they were created, and their steps."""
+    query = select(Run).where(
+        Run.project_id == scope.project_id,
+        Run.workflow_type == scope.workflow_type,
+        Run.ended_at >= scope.window.start,
+        Run.ended_at < scope.window.end,
+    )
+    runs = (await scope.session.scalars(query)).all()
+    ids = [r.id for r in runs]
+    steps = (await scope.session.scalars(select(Step).where(Step.run_id.in_(ids)))).all() if ids else []
+    return Slice(runs, steps)
+
+
+def _stages(
+    current: Slice, previous: Slice | None, history: History, days: dict[str, list[StageDay]], window: list[date]
+) -> list[StageInsight]:
+    before = (
+        {s.stage_id: s.machine_seconds_per_run for s in stage_insights(previous.runs, previous.steps)}
+        if previous
+        else {}
+    )
+    first = history.first_versions()
+    empty = [StageDay(day=day, seconds=None) for day in window]
+    return [
+        stage.model_copy(
+            update={
+                "first_version": first.get(stage.stage_id),
+                "days": days.get(stage.stage_id, empty),
+                "previous_machine_seconds_per_run": before.get(stage.stage_id),
+            }
+        )
+        for stage in stage_insights(current.runs, current.steps)
+    ]
+
+
+def _manifest(history: History, version: int | None) -> list[ManifestStage] | None:
+    found = history.latest_manifest if version is None else history.versions[version - 1].manifest
+    return [ManifestStage.model_validate(stage) for stage in found] if found else None
+
+
+async def workflow_insights(  # noqa: PLR0913 - the route's parameters; `version` a keyword
+    session: AsyncSession, project: str, project_id: int, workflow_type: str, window: Window, *, version: int | None
+) -> WorkflowInsights:
+    """Raise `UnknownVersionError` when `version` names no version of the workflow."""
+    scope = _Scope(session, project_id, workflow_type, window)
+    history = await read_history(session, project_id, workflow_type)
+    if version is not None and history.get(version) is None:
+        raise UnknownVersionError(version)
+    seen = await read_runs(session, project_id, window, workflow_type)
+    current, previous = await _compared(scope, seen, history, version)
+    ended, days = await _ended(scope), window.days()
+    headline = figures(current.runs, current.steps)
+    return WorkflowInsights(
+        from_=window.start,
+        to=window.end,
+        project=project,
+        workflow_type=workflow_type,
+        runs=len(seen.runs),
+        days=run_days(window, seen),
+        merged_days=await merged_days(session, window, project_id=project_id, workflow_type=workflow_type),
+        stages=_stages(current, previous, history, stage_days(days, ended.runs, ended.steps), days),
+        tokens=token_totals(seen.steps),
+        models=model_usage(seen.steps),
+        headline=Headline(**dict(headline), previous=figures(previous.runs, previous.steps) if previous else None),
+        time_days=time_days(days, ended.runs),
+        versions=version_insights(history, seen.runs, seen.steps),
+        manifest=_manifest(history, version),
+    )

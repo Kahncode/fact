@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import NotificationSeverity, RunStatus, RunTrigger, StartedBy, StepStatus
 from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)

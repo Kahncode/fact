@@ -153,6 +153,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         control.record_run_slot,
         control.record_run_finished,
         control.record_output,
+        control.record_message,
         control.record_step_outcome,
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
         ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url), checkouts).classify_signals,

@@ -1,0 +1,144 @@
+"""The `Interactive` step: turns resuming one session, Apply and Finish through `send_message`, the conversation."""
+
+import asyncio
+
+import pytest
+from fact.core.activity_contract import AGENT_STEP, RECORD_MESSAGE, AgentStepInput, RecordMessageInput
+from fact.core.conversation import AuthorKind, MessageSource
+from fact.core.enums import StepOutcome
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionKind, SessionState, SessionStatus
+from fact.core.types import RunResult, StepResult
+from gate_harness import until_status
+from interactive_workflows import Planning
+from standard_env import WORKFLOW_QUEUE
+from standard_harness import FakeActivities, workers
+from standard_inputs import run_input
+from temporal_env import terminate_if_running, time_skipping_env
+from temporalio import activity
+from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
+
+# what each turn answers, in order: the opening turn, then one per message
+TURNS = [
+    {"reply": "What should it do?"},
+    {"reply": "One task, then.", "output": {"tasks": ["a"]}},
+    {"reply": "Two tasks.", "output": {"tasks": ["a", "b"]}},
+    {"reply": "Three tasks.", "output": {"tasks": ["a", "b", "c"]}},
+]
+
+
+class Turns:
+    def __init__(self) -> None:
+        self.specs: list[AgentStepInput] = []
+        self.messages: list[RecordMessageInput] = []
+
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        outputs = {"status": "done", "summary": "turn", **TURNS[len(self.specs)]}
+        self.specs.append(spec)
+        return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
+
+    @activity.defn(name=RECORD_MESSAGE)
+    async def record_message(self, spec: RecordMessageInput) -> None:
+        self.messages.append(spec)
+
+
+async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:
+    def ready(status: object) -> bool:
+        session = getattr(status, "session", None)
+        return session is not None and session.state == SessionState.WAITING and session.turns == turns
+
+    status = await until_status(handle, ready, idle=True)
+    assert status.session is not None
+    return status.session
+
+
+async def _act(handle: WorkflowHandle, action: SessionActionKind, text: str = "") -> None:
+    await handle.execute_update(SEND_MESSAGE, SessionAction(action=action, text=text, author="Ada"))
+
+
+async def test_an_interactive_step_converses_applies_and_returns_the_last_output_at_finish() -> None:
+    turns = Turns()
+    env = await time_skipping_env()
+    async with workers(env.client, FakeActivities(), Planning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            Planning.run, run_input(), id="run-interactive", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            opened = await _waiting(handle, 1)
+            assert (opened.reply, opened.output, opened.can_apply) == ("What should it do?", None, False)
+            with pytest.raises(WorkflowUpdateFailedError):  # nothing to apply yet
+                await _act(handle, SessionActionKind.APPLY)
+            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionKind.SEND, "Split it")
+            split = await _waiting(handle, 3)
+            assert (split.output, split.can_apply, split.session_id) == ({"tasks": ["a", "b"]}, True, "s-1")
+            await _act(handle, SessionActionKind.APPLY)
+            await _waiting(handle, 3)
+            await _act(handle, SessionActionKind.SEND, "One more")
+            await _waiting(handle, 4)
+            await _act(handle, SessionActionKind.FINISH)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.summary == "a,b,c"
+    opening, *replies = turns.specs
+    assert (opening.prompt_name, opening.resume_session_id, opening.message) == ("plan", None, False)
+    assert "an idea" in opening.context
+    assert "output" in (opening.output_schema or {})["properties"]
+    assert [(t.resume_session_id, t.message) for t in replies] == [("s-1", True)] * 3
+    assert [t.context for t in replies[:2]] == ["Plan the widget", "Split it"]
+    assert "created a, b" in replies[2].context  # the agent hears of the Apply with the next message
+    assert replies[2].context.endswith("One more")
+    said = [(m.author_kind, m.author, m.body) for m in turns.messages]
+    assert said == [
+        (AuthorKind.AGENT, "Plan", "What should it do?"),
+        (AuthorKind.PERSON, "Ada", "Plan the widget"),
+        (AuthorKind.AGENT, "Plan", "One task, then."),
+        (AuthorKind.PERSON, "Ada", "Split it"),
+        (AuthorKind.AGENT, "Plan", "Two tasks."),
+        (AuthorKind.FACT, "fact", "created a, b"),
+        (AuthorKind.PERSON, "Ada", "One more"),
+        (AuthorKind.AGENT, "Plan", "Three tasks."),
+    ]
+    assert {m.source for m in turns.messages} == {MessageSource.SESSION}
+    assert len({m.key for m in turns.messages}) == len(turns.messages)
+
+
+class HeldMessage(Turns):
+    """Holds the recording of the person's message until released."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.held, self.release = asyncio.Event(), asyncio.Event()
+
+    @activity.defn(name=RECORD_MESSAGE)
+    async def record_message(self, spec: RecordMessageInput) -> None:
+        if spec.author_kind == AuthorKind.PERSON:
+            self.held.set()
+            await self.release.wait()
+        self.messages.append(spec)
+
+
+async def test_a_second_send_is_refused_while_the_first_is_being_recorded() -> None:
+    turns = HeldMessage()
+    env = await time_skipping_env()
+    async with workers(env.client, FakeActivities(), Planning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            Planning.run, run_input(), id="run-interactive-held", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await asyncio.wait_for(turns.held.wait(), timeout=10)
+            with pytest.raises(WorkflowUpdateFailedError):
+                await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            turns.release.set()
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionKind.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert [t.message for t in turns.specs] == [False, True]  # the opening turn and one answer: no second turn

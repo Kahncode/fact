@@ -484,6 +484,20 @@
         "REJECT": "reject"
       }
     },
+    "Interactive": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
+        "needs_workspace": "attribute: bool",
+        "prompt": "property -> str",
+        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None) -> O | None"
+      },
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True) -> None"
+    },
     "PRDescription": {
       "kind": "class",
       "members": {
@@ -657,6 +671,7 @@
         "rework": "async def (self, context: str) -> Review | None",
         "sandbox": "attribute: ClassVar[str | None]",
         "sandbox_args": "attribute: ClassVar[tuple[str, ...]]",
+        "send_message": "def (self, action: SessionAction) -> None",
         "slot_granted": "def (self) -> None",
         "stage_manifest": "attribute: ClassVar[tuple[ManifestStage, ...]]",
         "status": "def (self) -> WorkflowStatus",

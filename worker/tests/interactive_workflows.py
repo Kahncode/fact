@@ -1,0 +1,22 @@
+"""A workflow with an `Interactive` step whose Apply says what it would create."""
+
+from fact.core.enums import RunOutcome
+from fact.core.types import RunResult
+from fact.sdk import Interactive, Workflow, workflow
+from pydantic import BaseModel
+
+
+class Proposal(BaseModel):
+    tasks: list[str]
+
+
+@workflow("planning")
+class Planning(Workflow):
+    plan = Interactive("Plan", prompt="plan", output=Proposal)
+
+    async def steps(self) -> RunResult:
+        proposal = await self.plan("an idea", apply=self.create)
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=",".join(proposal.tasks) if proposal else "none")
+
+    async def create(self, proposal: Proposal) -> str:
+        return f"created {', '.join(proposal.tasks)}"

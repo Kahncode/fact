@@ -10,7 +10,7 @@ import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { HeldCard } from "@/components/needs-you/held";
-import { questionOf, type Need } from "@/components/needs-you/need";
+import { NeedKind, questionOf, type Need } from "@/components/needs-you/need";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 import { heldReason } from "@/lib/holds";
@@ -126,6 +126,14 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
 }
 
 export function NeedsYou(props: NeedsYouProps) {
+  return (
+    <NeedKind.Provider value={props.need.kind}>
+      <NeedCard {...props} />
+    </NeedKind.Provider>
+  );
+}
+
+function NeedCard(props: NeedsYouProps) {
   const { need, project, here, gate } = props;
   const fetched = useQuery({
     ...runQuery(need.run_id ?? ""),

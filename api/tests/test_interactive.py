@@ -1,0 +1,155 @@
+"""An interactive step through the API: its actions and state against a small workflow, and the task's conversation."""
+
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+
+import pytest
+from fact.core.gates import (
+    SEND_MESSAGE,
+    STATUS,
+    SessionAction,
+    SessionActionKind,
+    SessionState,
+    SessionStatus,
+    WorkflowStatus,
+)
+from fastapi import FastAPI
+from httpx import AsyncClient
+from temporalio import workflow
+from temporalio.client import Client
+from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.testing import WorkflowEnvironment
+from temporalio.worker import Worker
+
+QUEUE = "wf-test"
+
+
+@workflow.defn(name="one_session", sandboxed=False)
+class OneSession:
+    """Waits in an interactive step, taking every action until Finish; returns them as `<action>:<author>:<text>`."""
+
+    def __init__(self) -> None:
+        self._actions: list[SessionAction] = []
+
+    @workflow.run
+    async def run(self) -> list[str]:
+        await workflow.wait_condition(lambda: any(a.action == SessionActionKind.FINISH for a in self._actions))
+        return [f"{a.action}:{a.author}:{a.text}" for a in self._actions]
+
+    @workflow.update(name=SEND_MESSAGE)
+    def send_message(self, action: SessionAction) -> None:
+        self._actions.append(action)
+
+    @send_message.validator
+    def _validate(self, action: SessionAction) -> None:
+        if action.action == SessionActionKind.APPLY and not self._actions:
+            msg = "there is no output to apply yet"
+            raise ValueError(msg)
+
+    @workflow.query(name=STATUS)
+    def status(self) -> WorkflowStatus:
+        session = SessionStatus(stage_id="plan", state=SessionState.WAITING, turns=len(self._actions) + 1)
+        return WorkflowStatus(stage="plan", attempt=1, session=session)
+
+
+@workflow.defn(name="no_session", sandboxed=False)
+class NoSession:
+    """Runs until terminated, in a step that is not interactive."""
+
+    @workflow.run
+    async def run(self) -> None:
+        await workflow.wait_condition(lambda: False)
+
+    @workflow.query(name=STATUS)
+    def status(self) -> WorkflowStatus:
+        return WorkflowStatus(stage="implement", attempt=1)
+
+
+class _Connection:
+    address = "test"
+
+    def __init__(self, client: Client) -> None:
+        self._client = client
+
+    async def client(self) -> Client:
+        return self._client
+
+
+@pytest.fixture(scope="module")  # one test server per module: starting one costs about half a second
+async def env() -> AsyncIterator[WorkflowEnvironment]:
+    async with await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as e:
+        yield e
+
+
+async def _run(client: AsyncClient, workflow_id: str, task_key: str = "task:M9-01") -> str:
+    body = {"workflow_id": workflow_id, "project": "fact", "task_key": task_key, "workflow_type": "one_session"}
+    response = await client.post("/api/v1/run-records", json=body)
+    assert response.status_code == HTTPStatus.CREATED, response.text
+    return response.json()["id"]
+
+
+async def test_send_apply_finish_and_the_sessions_state(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-session-1")
+    base = f"/api/v1/runs/{run_id}/session"
+    async with Worker(env.client, task_queue=QUEUE, workflows=[OneSession]):
+        handle = await env.client.start_workflow(OneSession.run, id="run-session-1", task_queue=QUEUE)
+
+        early = await client.post(f"{base}/apply")
+        assert early.status_code == HTTPStatus.CONFLICT
+        assert "no output to apply" in early.json()["detail"]
+        blank = await client.post(f"{base}/messages", json={"text": "  "})
+        assert blank.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+
+        sent = await client.post(f"{base}/messages", json={"text": "plan the widget"})
+        assert sent.json() == {"run_id": run_id, "human_touches": 1}
+        live = await client.get(base)
+        assert (live.json()["state"], live.json()["turns"]) == ("waiting", 2)
+        assert (await client.post(f"{base}/apply")).status_code == HTTPStatus.OK
+        assert (await client.post(f"{base}/finish")).status_code == HTTPStatus.OK
+
+        assert await handle.result() == ["send:you:plan the widget", "apply:you:", "finish:you:"]
+
+
+async def test_a_run_not_in_an_interactive_step_has_no_session(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-no-session-1")
+    async with Worker(env.client, task_queue=QUEUE, workflows=[NoSession]):
+        handle = await env.client.start_workflow(NoSession.run, id="run-no-session-1", task_queue=QUEUE)
+        response = await client.get(f"/api/v1/runs/{run_id}/session")
+        await handle.terminate()
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert "not in an interactive step" in response.json()["detail"]
+
+
+async def test_messages_join_the_tasks_conversation_once_across_its_runs(client: AsyncClient) -> None:
+    first, second = await _run(client, "run-talk-1"), await _run(client, "run-talk-2")
+    other = await _run(client, "run-talk-3", task_key="task:M9-02")
+    at = datetime(2026, 12, 1, 12, tzinfo=UTC)
+
+    async def record(run_id: str, key: str, body: str, minutes: int, kind: str = "person") -> int:
+        message = {"author_kind": kind, "author": "Ada", "source": "session", "body": body, "stage_id": "plan"}
+        when = (at + timedelta(minutes=minutes)).isoformat()
+        response = await client.put(f"/api/v1/runs/{run_id}/messages/{key}", json={**message, "at": when})
+        assert response.status_code == HTTPStatus.OK, response.text
+        return response.json()["id"]
+
+    asked = await record(first, "m1", "plan the widget", 0)
+    assert await record(first, "m1", "recorded again", 5) == asked  # a retried record adds nothing
+    await record(second, "m1", "and the gadget", 10)
+    await record(first, "m2", "Two tasks.", 1, kind="agent")
+    await record(other, "m1", "another task", 2)
+
+    said = (await client.get(f"/api/v1/runs/{second}/conversation")).json()
+    assert [(m["run_id"], m["author_kind"], m["author"], m["source"], m["body"]) for m in said] == [
+        (first, "person", "Ada", "session", "plan the widget"),
+        (first, "agent", "Ada", "session", "Two tasks."),
+        (second, "person", "Ada", "session", "and the gadget"),
+    ]
+    assert datetime.fromisoformat(said[0]["at"]) == at

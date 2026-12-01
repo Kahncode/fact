@@ -573,6 +573,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Task Labels
+         * @description Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it.
+         */
+        patch: operations["set_task_labels_api_v1_projects__project__tasks__key__labels_patch"];
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/ready": {
         parameters: {
             query?: never;
@@ -664,7 +684,9 @@ export interface paths {
         };
         /**
          * Get Workflow Insights
-         * @description One workflow type's stages over the window's runs, the builds that ran it, and its latest manifest.
+         * @description One workflow type's numbers over the window's runs: headline, time per day, stages, versions and manifest.
+         *
+         *     With `version`, the headline numbers, the stages and the manifest are that version's (404 for an unknown one).
          */
         get: operations["get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get"];
         put?: never;
@@ -825,6 +847,26 @@ export interface paths {
         patch: operations["update_run_api_v1_runs__run_id__patch"];
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversation
+         * @description Read the run's task's whole conversation, across all its runs, oldest first.
+         */
+        get: operations["conversation_api_v1_runs__run_id__conversation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
         parameters: {
             query?: never;
@@ -865,6 +907,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/messages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Message
+         * @description Add a message to the run's task's conversation, once per key: recording it again returns the first.
+         */
+        put: operations["record_message_api_v1_runs__run_id__messages__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/outputs": {
         parameters: {
             query?: never;
@@ -898,6 +960,86 @@ export interface paths {
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Status
+         * @description Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.
+         */
+        get: operations["session_status_api_v1_runs__run_id__session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply
+         * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
+         */
+        post: operations["apply_api_v1_runs__run_id__session_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish
+         * @description End the interactive step: it returns its last output and the run goes on.
+         */
+        post: operations["finish_api_v1_runs__run_id__session_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).
+         */
+        post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1481,35 +1623,41 @@ export interface components {
             method: "GET" | "PUT";
         };
         /**
+         * AttemptRuns
+         * @description The runs that ran a stage once, twice, three times, and four times or more.
+         */
+        AttemptRuns: {
+            /**
+             * Four Or More
+             * @default 0
+             */
+            four_or_more: number;
+            /**
+             * Once
+             * @default 0
+             */
+            once: number;
+            /**
+             * Three Times
+             * @default 0
+             */
+            three_times: number;
+            /**
+             * Twice
+             * @default 0
+             */
+            twice: number;
+        };
+        /**
          * AuthClass
          * @enum {string}
          */
         AuthClass: "user" | "runner" | "service" | "webhook" | "presigned" | "public";
         /**
-         * BuildInsight
-         * @description One build (`worker_version`) that ran the workflow; None for runs that recorded none.
-         *
-         *     Its versions are those its newest run recorded (`record_run_started`): the fact version, the config version (the
-         *     home's `.fact/` tree hash) and the home commit, which can differ between runs of one build.
+         * AuthorKind
+         * @enum {string}
          */
-        BuildInsight: {
-            /** Config Version */
-            config_version?: string | null;
-            /** Fact Version */
-            fact_version?: string | null;
-            /** Finished */
-            finished: number;
-            /** Home Sha */
-            home_sha?: string | null;
-            /** Runs */
-            runs: number;
-            /** Succeeded */
-            succeeded: number;
-            /** Success Rate */
-            success_rate: number | null;
-            /** Worker Version */
-            worker_version: string | null;
-        };
+        AuthorKind: "person" | "agent" | "fact";
         /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
@@ -1701,6 +1849,30 @@ export interface components {
              */
             other: number;
         };
+        /**
+         * Figures
+         * @description A workflow's headline numbers over a set of runs.
+         *
+         *     Shares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs
+         *     that ended; machine time and cost count finished runs, and the average cost only those whose every agent step
+         *     reported a cost (an unknown cost is never 0).
+         */
+        Figures: {
+            /** Attempts Per Stage */
+            attempts_per_stage: number | null;
+            /** Cost Per Run Usd */
+            cost_per_run_usd: string | null;
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            /** Median Machine Seconds */
+            median_machine_seconds: number | null;
+            /** Median Total Seconds */
+            median_total_seconds: number | null;
+            /** Runs */
+            runs: number;
+            /** Success Rate */
+            success_rate: number | null;
+        };
         /** Fired */
         Fired: {
             /** Coalesced */
@@ -1798,6 +1970,27 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * Headline
+         * @description The headline numbers and the same over the previous window, or over the previous version's runs.
+         */
+        Headline: {
+            /** Attempts Per Stage */
+            attempts_per_stage: number | null;
+            /** Cost Per Run Usd */
+            cost_per_run_usd: string | null;
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            /** Median Machine Seconds */
+            median_machine_seconds: number | null;
+            /** Median Total Seconds */
+            median_total_seconds: number | null;
+            previous: components["schemas"]["Figures"] | null;
+            /** Runs */
+            runs: number;
+            /** Success Rate */
+            success_rate: number | null;
         };
         /**
          * Hold
@@ -1937,6 +2130,40 @@ export interface components {
             /** Loops To */
             loops_to?: string | null;
         };
+        /** MessageIn */
+        MessageIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * MessageOut
+         * @description One message of a task's conversation, with its author and source.
+         */
+        MessageOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string;
+            author_kind: components["schemas"]["AuthorKind"];
+            /** Body */
+            body: string;
+            /** Id */
+            id: number;
+            /** Run Id */
+            run_id: string;
+            source: components["schemas"]["MessageSource"];
+            /** Stage Id */
+            stage_id: string | null;
+        };
+        /**
+         * MessageSource
+         * @description Where a message was given; the Inbox, the issue and approval notes join later.
+         * @enum {string}
+         */
+        MessageSource: "session";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -2542,6 +2769,22 @@ export interface components {
             /** Waiting On */
             waiting_on?: string[];
         };
+        /** RecordedMessageIn */
+        RecordedMessageIn: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string;
+            author_kind: components["schemas"]["AuthorKind"];
+            /** Body */
+            body: string;
+            source: components["schemas"]["MessageSource"];
+            /** Stage Id */
+            stage_id?: string | null;
+        };
         /** RepositoryAccess */
         RepositoryAccess: {
             /** Account */
@@ -3094,6 +3337,41 @@ export interface components {
             /** Provider */
             provider?: string | null;
         };
+        /**
+         * SessionState
+         * @enum {string}
+         */
+        SessionState: "thinking" | "applying" | "waiting";
+        /**
+         * SessionStatus
+         * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
+         */
+        SessionStatus: {
+            /**
+             * Can Apply
+             * @default false
+             */
+            can_apply: boolean;
+            /** Output */
+            output?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Reply
+             * @default
+             */
+            reply: string;
+            /** Session Id */
+            session_id?: string | null;
+            /** Stage Id */
+            stage_id: string;
+            state: components["schemas"]["SessionState"];
+            /**
+             * Turns
+             * @default 0
+             */
+            turns: number;
+        };
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -3136,10 +3414,35 @@ export interface components {
             task_key: string;
         };
         /**
+         * Spread
+         * @description The median of some values and the 25th and 75th percentiles around it (linear interpolation).
+         */
+        Spread: {
+            /** Median */
+            median: number;
+            /** P25 */
+            p25: number;
+            /** P75 */
+            p75: number;
+        };
+        /**
+         * StageDay
+         * @description A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.
+         */
+        StageDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            seconds: components["schemas"]["Spread"] | null;
+        };
+        /**
          * StageInsight
          * @description How one stage behaved over the window's runs; cost and time count finished steps only.
          */
         StageInsight: {
+            attempt_runs: components["schemas"]["AttemptRuns"];
             /** Attempts */
             attempts: number;
             /** Cost Per Run Usd */
@@ -3148,14 +3451,23 @@ export interface components {
             cost_unknown_steps: number;
             /** Cost Usd */
             cost_usd: string;
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["StageDay"][];
             /** Failed Runs */
             failed_runs: number;
+            /** First Version */
+            first_version?: number | null;
             /** Label */
             label: string;
             /** Machine Seconds */
             machine_seconds: number;
             /** Machine Seconds Per Run */
             machine_seconds_per_run: number;
+            /** Previous Machine Seconds Per Run */
+            previous_machine_seconds_per_run?: number | null;
             /** Retries */
             retries: number;
             /** Runs */
@@ -3411,6 +3723,20 @@ export interface components {
             waiting_on?: string[];
         };
         /**
+         * TaskLabelsIn
+         * @description The fields to set; one left out (or null) keeps its labels.
+         */
+        TaskLabelsIn: {
+            /** Complexity */
+            complexity?: ("trivial" | "standard" | "complex") | null;
+            /** Priority */
+            priority?: ("urgent" | "high" | "medium" | "low") | null;
+            /** Ready */
+            ready?: boolean | null;
+            /** Type */
+            type?: ("feature" | "chore" | "bug") | null;
+        };
+        /**
          * TaskNeeds
          * @description What a task or run needs from a person: its newest open inbox item asking for something.
          *
@@ -3607,6 +3933,22 @@ export interface components {
             token: string;
         };
         /**
+         * TimeDay
+         * @description The runs that ended on one UTC day: their total time, machine time and time waiting for a person.
+         */
+        TimeDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            machine_seconds: components["schemas"]["Spread"] | null;
+            /** Runs */
+            runs: number;
+            total_seconds: components["schemas"]["Spread"] | null;
+            waiting_seconds: components["schemas"]["Spread"] | null;
+        };
+        /**
          * TokenTotals
          * @description Tokens a harness reported, in the four parts billed at different rates (`fact.core.step_usage`).
          *
@@ -3701,6 +4043,40 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VersionInsight
+         * @description One workflow version: the shape of its stage manifest (ids, kinds and `loops_to`, labels aside).
+         *
+         *     Its first and last run are over all its runs; the numbers over its runs in the window.
+         */
+        VersionInsight: {
+            /** Added */
+            added: components["schemas"]["VersionStage"][];
+            /** Attempts Per Stage */
+            attempts_per_stage: number | null;
+            /** Current */
+            current: boolean;
+            /**
+             * First Run At
+             * Format: date-time
+             */
+            first_run_at: string;
+            /**
+             * Last Run At
+             * Format: date-time
+             */
+            last_run_at: string;
+            /** Median Total Seconds */
+            median_total_seconds: number | null;
+            /** Number */
+            number: number;
+            /** Removed */
+            removed: components["schemas"]["VersionStage"][];
+            /** Runs */
+            runs: number;
+            /** Success Rate */
+            success_rate: number | null;
+        };
         /** VersionOut */
         VersionOut: {
             /** Fact Version */
@@ -3709,6 +4085,13 @@ export interface components {
             factory_sha: string;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
+        };
+        /** VersionStage */
+        VersionStage: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /**
          * VersionState
@@ -3781,10 +4164,11 @@ export interface components {
             /** Running */
             running: boolean;
         };
-        /** WorkflowInsights */
+        /**
+         * WorkflowInsights
+         * @description One workflow's numbers; with `version`, `headline`, `stages` and `manifest` count only that version's runs.
+         */
         WorkflowInsights: {
-            /** Builds */
-            builds: components["schemas"]["BuildInsight"][];
             /** Days */
             days: components["schemas"]["DayRuns"][];
             /**
@@ -3792,6 +4176,7 @@ export interface components {
              * Format: date-time
              */
             from: string;
+            headline: components["schemas"]["Headline"];
             /** Manifest */
             manifest: components["schemas"]["ManifestStage"][] | null;
             /** Merged Days */
@@ -3804,12 +4189,16 @@ export interface components {
             runs: number;
             /** Stages */
             stages: components["schemas"]["StageInsight"][];
+            /** Time Days */
+            time_days: components["schemas"]["TimeDay"][];
             /**
              * To
              * Format: date-time
              */
             to: string;
             tokens: components["schemas"]["TokenTotals"];
+            /** Versions */
+            versions: components["schemas"]["VersionInsight"][];
             /** Workflow Type */
             workflow_type: string;
         };
@@ -3854,6 +4243,7 @@ export interface components {
             instructions?: string[];
             /** Outcomes */
             outcomes?: components["schemas"]["StageOutcome"][];
+            session?: components["schemas"]["SessionStatus"] | null;
             /** Stage */
             stage?: string | null;
             /** Waiting */
@@ -4945,6 +5335,42 @@ export interface operations {
             };
         };
     };
+    set_task_labels_api_v1_projects__project__tasks__key__labels_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLabelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_ready_api_v1_projects__project__tasks__key__ready_post: {
         parameters: {
             query?: never;
@@ -5084,6 +5510,8 @@ export interface operations {
                 from?: string | null;
                 /** @description Runs created before; default now */
                 to?: string | null;
+                /** @description Count only this workflow version's runs in the headline numbers and stages */
+                version?: number | null;
             };
             header?: never;
             path: {
@@ -5395,6 +5823,37 @@ export interface operations {
             };
         };
     };
+    conversation_api_v1_runs__run_id__conversation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     answer_gate_api_v1_runs__run_id__gates__gate_id__post: {
         parameters: {
             query?: never;
@@ -5466,6 +5925,42 @@ export interface operations {
             };
         };
     };
+    record_message_api_v1_runs__run_id__messages__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordedMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_outputs_api_v1_runs__run_id__outputs_get: {
         parameters: {
             query?: never;
@@ -5520,6 +6015,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_status_api_v1_runs__run_id__session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_api_v1_runs__run_id__session_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_api_v1_runs__run_id__session_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_v1_runs__run_id__session_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
                 };
             };
             /** @description Validation Error */
