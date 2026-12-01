@@ -76,6 +76,8 @@ class AgentStepInput(_Input):
     # properties added to the prompt's answer schema, as its `.schema.json` would (an interactive step's `reply` and
     # `output`): `{"properties": {...}, "required": [...], "$defs": {...}}`
     output_schema: dict[str, Any] | None = None
+    # when the person's message was taken (workflow time): the step logs how long it took to its first answer
+    message_at: datetime | None = None
 
 
 class ShellStepInput(_Input):
@@ -275,6 +277,7 @@ class RunSlotInput(_Input):
 
     run_id: str
     ask: bool
+    past_cap: bool = False  # asking, a person waits on the run: it gets a slot at once, past its pool's cap
 
 
 class GateOpenedInput(_Input):

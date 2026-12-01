@@ -12,7 +12,7 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 """
 
 from dataclasses import dataclass, replace
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from temporalio import workflow
@@ -52,6 +52,7 @@ class Turn:
 
     output_schema: dict[str, Any]
     writes: bool = True
+    message_at: datetime | None = None  # when the person's message was taken: the step logs its time to a first answer
 
 
 @dataclass(frozen=True)
@@ -206,6 +207,7 @@ class AgentSteps(Component):
             writes=options.writes,
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,
+            message_at=options.turn.message_at if options.turn and options.message else None,
         )
         duration = timedelta(seconds=timeout_s(limits))
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

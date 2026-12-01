@@ -14,7 +14,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
-from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
@@ -230,6 +230,7 @@ class VersionWorkers:
             workspace_queue=runner.task_queue,
             pool_queue=runner_queue(pool),
             slots=slots,
+            past_cap_queue=past_cap_queue(pool),
         )
 
     @asynccontextmanager

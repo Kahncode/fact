@@ -7,7 +7,9 @@ supplier): a poll counts against the slots from before it is sent until its task
 slots are free, and a task polled for the last slot is the only one. `prepare_workspace` turns its reservation into the
 run's slot (`Slots.claim`) before it prepares anything, and the slot is freed when the workspace is torn down
 (`Slots.release`). Polls waiting for a slot are served in turn, so a version whose poll is out (until the server ends
-it, about a minute, when no task comes for that version) cannot starve another. A claim that finds no slot (only after
+it, about a minute, when no task comes for that version) cannot starve another. A light workspace a person waits on
+(planning, onboarding) comes on the pool's past-cap queue (`past-cap-<pool>`) instead, polled without a slot: its
+claim holds one past the size, so it starts and resumes while the pool is full. A claim that finds no slot (only after
 a restart that forgot a reservation) fails retryably (`SLOTS_FULL`) and Temporal hands the task on.
 
 While the runner's harness account is inside its usage reserve (`paused`, from `fact.worker.capacity.Account`) no slot
@@ -134,14 +136,20 @@ class Slots:
     def unreserve(self, permit: SlotPermit) -> None:
         self._reserved.discard(permit)
 
-    def claim(self, run_id: str, workflow_id: str) -> bool:
+    def claim(self, run_id: str, workflow_id: str, *, past_cap: bool = False) -> bool:
         """
         Hold a slot for `run_id`, the one its poll reserved; return whether it is new (False: the run holds one).
 
-        Raise `SlotsFullError` when every slot is held already, or the runner is paused.
+        Raise `SlotsFullError` when every slot is held already, or the runner is paused. `past_cap`: a light workspace
+        a person waits on (the pool's past-cap queue, polled without a reservation) holds one even then.
         """
         if run_id in self.held:
             return False
+        if past_cap:
+            self.held[run_id] = workflow_id
+            self._write()
+            log.info("slot_claimed_past_cap", pool=self.pool, run_id=run_id, held=len(self.held), size=self.size)
+            return True
         if self.paused():
             msg = f"runner's harness account is inside its usage reserve: it takes no new run of pool {self.pool}"
             raise SlotsFullError(msg)

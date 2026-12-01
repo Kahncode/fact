@@ -12,6 +12,7 @@ command as they do with the local runner.
 """
 
 import os
+import posixpath
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -26,6 +27,7 @@ from fact.worker.runners.process import spawn, stream
 log = get_logger(__name__)
 
 DOCKER = "docker"  # the CLI, found on PATH
+REPOS = PurePosixPath("/repos")  # a light container's repository cache (`repo_cache`)
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
 CLI_TIMEOUT = 300.0  # `docker run` may wait on a busy daemon
@@ -39,11 +41,14 @@ _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); do
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
 
-def run_args(run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str]) -> list[str]:
+def run_args(
+    run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str], repos_volume: str | None = None
+) -> list[str]:
     """
     `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
 
-    The only mount is the run's named volume: no bind mount, no Docker socket.
+    The only mounts are the run's named volume and, for a light workspace, its repository cache volume at `/repos`
+    (`repo_cache`): no bind mount, no Docker socket.
     """
     hardening = [
         "--cap-drop", "ALL",
@@ -60,6 +65,8 @@ def run_args(run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Se
         "--mount", f"type=volume,source={volume_name(run_id)},target={WORKSPACE}",
         "--workdir", str(WORKSPACE),
     ]  # fmt: skip
+    if repos_volume is not None:
+        own += ["--mount", f"type=volume,source={repos_volume},target={REPOS}"]
     return ["run", "--detach", *hardening, *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
 
 
@@ -145,3 +152,15 @@ async def _kill_group(container: str, pidfile: str, *, wait: bool) -> None:
     code, lines = await docker(["exec", container, "sh", "-c", script, pidfile], KILL_TIMEOUT)
     if code != 0:
         log.warning("exec_kill_failed", container=container, exit_code=code, output=lines[-5:])
+
+
+def workdir(cwd: Path | str | None) -> PurePosixPath:
+    """Resolve `cwd` (relative to `/workspace`, or a container path under it); `RunnerError` when it leaves it."""
+    if cwd is None or str(cwd) in {"", "."}:
+        return WORKSPACE
+    raw = cwd.as_posix() if isinstance(cwd, Path) else str(cwd).replace("\\", "/")
+    resolved = PurePosixPath(posixpath.normpath(posixpath.join(str(WORKSPACE), raw)))
+    if not resolved.is_relative_to(WORKSPACE):
+        msg = f"cwd {str(cwd)!r} is outside the workspace"
+        raise RunnerError(msg)
+    return resolved

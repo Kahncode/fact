@@ -23,7 +23,7 @@ from fact.core.project_config import (
     project_pool,
 )
 from fact.core.refusals import RefusalClass
-from fact.core.sandboxes import SANDBOXES_SUBDIR
+from fact.core.sandboxes import LIGHT_SANDBOX, SANDBOXES_SUBDIR
 from fact.core.settings import Settings
 from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import DOCKER, IncompatibleProjectError, WorkflowLoadError
@@ -76,9 +76,16 @@ def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig
 def sandbox_names(
     project: str, checkout: Path, default_sandbox: str | None, workflows: tuple[type[FactWorkflow], ...]
 ) -> set[str]:
-    """Return every sandbox the workflows name (or the project's default for those naming none), each folder there."""
+    """
+    Return every sandbox the workflows name (or the project's default for those naming none), each folder there.
+
+    A light workspace naming none takes fact's stock light image (`LIGHT_SANDBOX`), which has no folder in the project.
+    """
     names: set[str] = set()
     for cls in workflows:
+        if cls.light_workspace and cls.sandbox is None:
+            names.add(LIGHT_SANDBOX)
+            continue
         name = cls.sandbox or default_sandbox
         if name is None:
             msg = f"project {project}: workflow {cls.__name__} names no sandbox and the project has no default_sandbox"

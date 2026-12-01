@@ -3820,6 +3820,11 @@ export interface components {
         SlotChange: {
             /** Ask */
             ask: boolean;
+            /**
+             * Past Cap
+             * @default false
+             */
+            past_cap: boolean;
         };
         /**
          * SlotRequest

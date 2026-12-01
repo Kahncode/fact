@@ -4,7 +4,9 @@ Sandbox images: built from a project version's home checkout when the worker loa
 A sandbox is `.fact/sandboxes/<name>/` (a Docker build context with its `Dockerfile`), named by a workflow class
 (`FactWorkflow.sandbox`) or by the pool's `default_sandbox`. Its image is tagged `fact-sandbox/<project>/<name>:<hash>`,
 the hash covering the folder's file paths and contents, and labelled as fact's (`fact.core.sandboxes`), so cleanup can
-recognise it. A tag that already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
+recognise it. fact's stock light image (`LIGHT_SANDBOX`, every light workspace's) is built from fact's own folder
+(`fact.core.sandboxes.STOCK_SANDBOXES`) instead, tagged `fact-sandbox/fact-stock/light:<hash>`, and shared by every
+project. A tag that already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
 losing it costs only the `docker image inspect` calls.
 """
 
@@ -12,7 +14,16 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from fact.core.logging import get_logger
-from fact.core.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, SANDBOXES_SUBDIR, image_tag
+from fact.core.sandboxes import (
+    LABEL_NAME,
+    LABEL_PROJECT,
+    LABEL_SANDBOX,
+    LIGHT_SANDBOX,
+    SANDBOXES_SUBDIR,
+    STOCK_PROJECT,
+    STOCK_SANDBOXES,
+    image_tag,
+)
 from fact.worker.runners.base import ExecExit, ExecLine
 from fact.worker.runners.process import build_env, spawn, stream
 
@@ -87,13 +98,18 @@ async def _build(project: str, name: str, folder: Path, tag: str) -> None:
     log.info("sandbox_built", project=project, sandbox=name, tag=tag)
 
 
+def _folder(checkout: Path, name: str) -> Path:
+    """Return sandbox `name`'s build context: fact's own for the stock light image, else the project's."""
+    return STOCK_SANDBOXES / name if name == LIGHT_SANDBOX else checkout / SANDBOXES_SUBDIR / name
+
+
 async def build_sandboxes(project: str, checkout: Path, names: Iterable[str]) -> Mapping[str, str]:
     """
     Build each named sandbox of `checkout` whose tag does not exist yet; return each name's tag.
 
     Raise `DockerUnavailableError` when `docker info` fails, and `SandboxError` for a missing folder or failed build.
     """
-    folders = {name: checkout / SANDBOXES_SUBDIR / name for name in sorted(set(names))}
+    folders = {name: _folder(checkout, name) for name in sorted(set(names))}
     for name, folder in folders.items():
         if not folder.is_dir():
             msg = f"project {project}: sandbox {name!r} has no folder {SANDBOXES_SUBDIR.as_posix()}/{name}/"
@@ -103,11 +119,12 @@ async def build_sandboxes(project: str, checkout: Path, names: Iterable[str]) ->
     await check_docker(checkout)
     tags: dict[str, str] = {}
     for name, folder in folders.items():
-        tag = image_tag(project, name, folder)
+        owner = STOCK_PROJECT if name == LIGHT_SANDBOX else project
+        tag = image_tag(owner, name, folder)
         code, _ = await _docker(["image", "inspect", "--format", "{{.Id}}", tag], checkout, INSPECT_TIMEOUT_S)
         if code == 0:
-            log.info("sandbox_reused", project=project, sandbox=name, tag=tag)
+            log.info("sandbox_reused", project=owner, sandbox=name, tag=tag)
         else:
-            await _build(project, name, folder, tag)
+            await _build(owner, name, folder, tag)
         tags[name] = tag
     return tags

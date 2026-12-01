@@ -1,10 +1,14 @@
-"""Local runner: one full clone per repository in the run's workspace, running as your user."""
+"""
+Local runner: one full clone per repository in the run's workspace, running as your user.
+
+A light workspace's repositories are worktrees of the runner's repository cache (`<data_dir>/repos/cache/`,
+`repo_cache`) instead: a fetch and a worktree, never a fresh clone.
+"""
 
 import asyncio
-import re
 import shutil
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import httpx
 from fact.core.activity_contract import machine_queue, runner_queue
@@ -15,9 +19,12 @@ from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.process import build_env, spawn, stream
+from fact.worker.runners.repo_cache import CachedCheckout, cache_name, check_out
 from fact.worker.runners.workspace_files import (
     SHALLOW_CLONE,
     WORKSPACE_MD,
+    check_repos,
+    check_run_id,
     folder,
     make_writable_and_retry,
     run_lock,
@@ -26,45 +33,14 @@ from fact.worker.runners.workspace_files import (
 
 log = get_logger(__name__)
 
-_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PROFILE = "local"
 GIT_TIMEOUT = 600.0
 _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
+REPO_CACHE = Path("repos") / "cache"  # under `data_dir`: the repository cache light workspaces are worktrees of
 
 
 def github_url(full_name: str) -> str:
     return f"https://github.com/{full_name}.git"
-
-
-_SAFE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
-
-
-def check_full_name(full_name: str) -> None:
-    """Refuse anything but `owner/repo` with safe parts: the name becomes a folder of the workspace."""
-    owner, _, repo = full_name.partition("/")
-    if not all(_SAFE_NAME.match(part) for part in (owner, repo)):
-        msg = f"repository must be 'owner/repo', got {full_name!r}"
-        raise RunnerError(msg)
-
-
-def check_repos(spec: WorkspaceSpec) -> None:
-    """Refuse repositories sharing a folder name, unsafe names and branch names that git would read as options."""
-    names = [folder(r.full_name) for r in spec.repos]
-    if len(set(names)) != len(names):
-        msg = "two repositories share a folder name; the workspace needs distinct repo names"
-        raise RunnerError(msg)
-    for repo in spec.repos:
-        check_full_name(repo.full_name)
-        for branch in (repo.branch, repo.default_branch):
-            if branch.startswith("-") or not branch.strip():
-                msg = f"invalid branch name {branch!r}"
-                raise RunnerError(msg)
-
-
-def check_run_id(run_id: str) -> None:
-    if not _RUN_ID.match(run_id):
-        msg = f"invalid run id {run_id!r}"
-        raise RunnerError(msg)
 
 
 async def commit_identity(github: RunGitHub | None, settings: Settings) -> tuple[str, str]:
@@ -168,7 +144,7 @@ class LocalRunner:
         branches: dict[str, str] = {}
         for repo in spec.repos:
             clone = root / folder(repo.full_name)
-            if not (clone / ".git").is_dir():
+            if not (clone / ".git").exists():  # a folder in a clone, a file in a worktree of the repository cache
                 return None
             try:
                 branch = (await self._git("branch", "--show-current", cwd=clone)).strip()
@@ -189,7 +165,10 @@ class LocalRunner:
             for repo in spec.repos:
                 clone = root / folder(repo.full_name)
                 repos[repo.full_name] = str(clone)
-                branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
+                if spec.light:
+                    branches[repo.full_name] = await self._worktree(repo, clone, blobless=spec.shallow)
+                else:
+                    branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
             write_workspace_md(root, spec, branches)
         except BaseException:
             await self._remove(root)
@@ -217,6 +196,19 @@ class LocalRunner:
         await self._git("config", "user.name", name, cwd=clone)
         await self._git("config", "user.email", email, cwd=clone)
         log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
+        return repo.branch
+
+    async def _worktree(self, repo: RepoCheckout, worktree: Path, *, blobless: bool) -> str:
+        """Check the task branch out as a worktree of the repository cache, after a fetch (`repo_cache`)."""
+        cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+
+        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
+            return await self._git(*args, cwd=Path(cwd))  # the host's git credentials, as a clone's
+
+        checkout = CachedCheckout(repo, cache, worktree, self.remote_url(repo.full_name), blobless)
+        resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
+        log.info("repo_worktree_added", repo=repo.full_name, branch=repo.branch, resumed=resumed, cache=str(cache))
         return repo.branch
 
     def exec(  # noqa: PLR0913 - options are keyword-only

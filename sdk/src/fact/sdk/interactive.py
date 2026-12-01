@@ -21,17 +21,24 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
 One action at a time: while a turn or an Apply runs, the update is refused. A turn that fails is said in the
-conversation and the step waits again; the next message resumes the session if it has one. The wait holds no timer and
-no activity, so the step can be left and resumed at any time; its slot and workspace stay held, as any step's.
+conversation and the step waits again; the next message resumes the session if it has one. The wait holds no
+activity, so the step can be left and resumed at any time. While a person is engaged it keeps the run's slot and
+workspace, so a turn costs only the model's time: during a turn and for `interactive.idle_release`
+(`RunInput.idle_release`, 10 minutes) after the last reply. Then it takes the long wait (`fact.sdk.long_waits`:
+checkpoint, the session saved, teardown, the slot given back), and the next message asks for a slot, which a light
+workspace's run gets past its pool's cap, prepares a fresh workspace from the repository cache and restores the
+session before its turn (`docs/spec/16-decisions.md`, Interactive sessions resume fast). Each turn's step logs how
+long the person waited for its first answer (`Turn.message_at`).
 A planning checkpoint after a turn that pushed nothing (`refused`, `conflict`: `fact.sdk.checkpoints`) is said in the
 conversation, and the agent hears of it with the next message, so its next turn fixes it.
 Every message (the person's, the agent's replies, what Apply did) is recorded with its author and source through the
 `record_message` control activity, best effort. `InteractiveSteps` uses the run's `agents.turn`, `checkpoints`,
-`stage`, `raise_if_stopped` and `record`.
+`stage`, `raise_if_stopped`, `record`, `handle`, `slots` and `long_waits`.
 """
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ValidationError
@@ -143,7 +150,7 @@ class InteractiveSteps(Component):
             await self._turn(session, context)
             while True:
                 session.state = SessionState.WAITING
-                await workflow.wait_condition(lambda: bool(self._actions))
+                await self._wait(session)
                 action = self._actions.pop(0)
                 if action.action == SessionActionKind.FINISH:
                     return session.output  # type: ignore[return-value] - always validated as `step.output`
@@ -151,13 +158,34 @@ class InteractiveSteps(Component):
                     await self._apply(session)
                     continue
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
+                taken_at = workflow.now()
                 await self._message(session, AuthorKind.PERSON, action.author or "person", action.text)
-                await self._turn(session, "\n\n".join([*session.notes, action.text]))
+                await self._turn(session, "\n\n".join([*session.notes, action.text]), taken_at)
         finally:
             self._session = None
 
     def status(self) -> SessionStatus | None:
         return None if self._session is None else self._session.status()
+
+    async def _wait(self, session: _Session) -> None:
+        """
+        Wait for the person's next action; idle past `idle_release`, release the slot and workspace first.
+
+        Released, the wait is without a timer: the next turn asks for a slot again. A workspace the long wait keeps
+        (unpushed commits, uncommitted changes, a session not saved) stays as it is until then.
+        """
+        run = self.run
+        if run.slots.holding:
+            try:
+                await workflow.wait_condition(lambda: bool(self._actions), timeout=run.input.idle_release)
+            except TimeoutError:
+                workflow.logger.info(
+                    "%s: idle for %s, releasing its slot and workspace", session.step.id, run.input.idle_release
+                )
+                await run.long_waits.enter(session.step.id, session.session_id)
+            else:
+                return
+        await workflow.wait_condition(lambda: bool(self._actions))
 
     def validate(self, action: SessionAction) -> None:
         """Refuse an action the step cannot take now (the `send_message` validator)."""
@@ -184,12 +212,12 @@ class InteractiveSteps(Component):
             return "there is no output to apply yet"
         return None
 
-    async def _turn(self, session: _Session, message: str) -> None:
+    async def _turn(self, session: _Session, message: str, taken_at: datetime | None = None) -> None:
         """Run one turn (the opening one without a session) and take its reply and output."""
         step, run = session.step, self.run
         session.state, session.notes = SessionState.THINKING, []
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
-        turn = Turn(output_schema=turn_schema(step.output), writes=step.writes)
+        turn = Turn(output_schema=turn_schema(step.output), writes=step.writes, message_at=taken_at)
         try:
             result = await run.agents.turn(step.id, prompt, message, session.session_id, turn)
         except ActivityError as exc:  # timed out, or interrupted twice: the person may try again

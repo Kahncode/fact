@@ -28,6 +28,7 @@ from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
 from fact.worker.routing import choose
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.step_inputs import record_agent
+from fact.worker.turn_timing import TurnTiming
 from fact.worker.workspace_git import branch_heads, moved_warning
 from fact.worker.workspace_read import read_text
 from temporalio import activity
@@ -51,8 +52,9 @@ class _Progress:
     distinct id; a message without one counts on its own.
     """
 
-    def __init__(self, stage_id: str) -> None:
+    def __init__(self, stage_id: str, timing: TurnTiming | None = None) -> None:
         self.stage_id = stage_id
+        self.timing = timing or TurnTiming(None)
         self.turns = 0
         self.session_id: str | None = None
         self.stream = StreamUsage()
@@ -62,6 +64,7 @@ class _Progress:
         if isinstance(sid := message.get("session_id"), str):
             self.session_id = sid
         self.stream.add(message)
+        self.timing.on_message(message)
         if message.get("type") == "assistant":
             self._count(message)
         self.report()
@@ -161,7 +164,7 @@ class AgentActivities:
             model=route.model,
             name=spec.prompt_name,
         )
-        progress = _Progress(spec.stage_id)
+        progress = _Progress(spec.stage_id, TurnTiming(spec.message_at))
         progress.report()
         try:
             async with reporter as step:
@@ -214,6 +217,8 @@ class AgentActivities:
         finally:
             if transcript.exists():
                 await step.attach_transcript(transcript)
+        for line in progress.timing.lines():
+            step.log(line)
         if result.usage_windows.windows:
             step.log(f"usage windows: {result.usage_windows.summary()}")
         if self._on_usage is not None:  # the runner's account: read again, reported, its slots advertised

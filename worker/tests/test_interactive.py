@@ -1,15 +1,30 @@
-"""The `Interactive` step: turns resuming one session, Apply and Finish through `send_message`, the conversation."""
+"""
+The `Interactive` step: turns, Apply and Finish through `send_message`, and the idle window.
+
+Turns resume one session, every message joins the conversation, and an idle session releases its slot and workspace.
+"""
 
 import asyncio
+from datetime import timedelta
 
 import pytest
-from fact.core.activity_contract import AGENT_STEP, RECORD_MESSAGE, AgentStepInput, RecordMessageInput
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    PREPARE_WORKSPACE,
+    RECORD_MESSAGE,
+    RECORD_RUN_SLOT,
+    RESTORE_SESSION,
+    SAVE_SESSION,
+    TEARDOWN_WORKSPACE,
+    AgentStepInput,
+    RecordMessageInput,
+)
 from fact.core.conversation import AuthorKind, MessageSource
 from fact.core.enums import StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionKind, SessionState, SessionStatus
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
-from interactive_workflows import Planning
+from interactive_workflows import LightPlanning, Planning
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import run_input
@@ -47,7 +62,7 @@ async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:
         session = getattr(status, "session", None)
         return session is not None and session.state == SessionState.WAITING and session.turns == turns
 
-    status = await until_status(handle, ready, idle=True)
+    status = await until_status(handle, ready, idle=True, timer=True)  # the idle window's timer runs
     assert status.session is not None
     return status.session
 
@@ -142,3 +157,38 @@ async def test_a_second_send_is_refused_while_the_first_is_being_recorded() -> N
             await terminate_if_running(handle)
 
     assert [t.message for t in turns.specs] == [False, True]  # the opening turn and one answer: no second turn
+
+
+async def test_an_idle_session_releases_its_slot_and_workspace_and_a_message_resumes_it_in_a_fresh_one() -> None:
+    turns, fakes = Turns(), FakeActivities()
+    env = await time_skipping_env()
+    run = run_input().model_copy(update={"idle_release": timedelta(minutes=10)})
+    async with workers(env.client, fakes, LightPlanning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            LightPlanning.run, run, id="run-interactive-idle", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+            await env.sleep(timedelta(minutes=9))  # within the window: nothing given back
+            await _waiting(handle, 1)
+            assert fakes.of(TEARDOWN_WORKSPACE) == []
+            await env.sleep(timedelta(minutes=2))
+            await until_status(handle, lambda _: bool(fakes.of(TEARDOWN_WORKSPACE)), idle=True)
+            released = len(fakes.calls)
+            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionKind.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]  # saved before the teardown
+    assert [(s.ask, s.past_cap) for s in fakes.of(RECORD_RUN_SLOT)] == [(False, False), (True, True)]
+    first, fresh = fakes.of(PREPARE_WORKSPACE)
+    assert first.light
+    assert fresh.light
+    assert (PREPARE_WORKSPACE, fresh) in fakes.calls[released:]  # prepared again for the message
+    assert [s.session_id for s in fakes.of(RESTORE_SESSION)] == ["s-1"]
+    resumed = turns.specs[1]
+    assert (resumed.resume_session_id, resumed.message) == ("s-1", True)
+    assert resumed.message_at is not None

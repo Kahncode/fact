@@ -4,7 +4,9 @@ Workspace activities.
 `prepare_workspace`: create the run's workspace on a runner, reported as a `shell` step in stage `prepare`. Like every
 activity it heartbeats (the worker's wrapper), so a retry starts only once Temporal has given up on (and cancelled) a
 stale attempt. On a runner with slots (`fact.worker.slots`) it first claims the run's slot, failing retryably
-(`SLOTS_FULL`) when none is free; its handle names the runner machine's queue, so the run's later steps go there.
+(`SLOTS_FULL`) when none is free, unless it is a light workspace, which a person waits on: it comes on the pool's
+past-cap queue and holds a slot past the runner's size. Its handle names the runner machine's queue, so the run's
+later steps go there.
 
 `sync_base`: fetch, then merge each repository's default branch into the run's branch, all through `Runner.exec`,
 reported as a `shell` step.
@@ -40,13 +42,13 @@ class WorkspaceActivities:
         self._default_sandbox = default_sandbox  # the pool default of the version these activities serve
         self._slots = slots  # the runner's slots on the pool, shared by every version it serves; None: no cap
 
-    def _claim(self, run_id: str) -> bool:
-        """Claim the run's slot; return whether this attempt claimed it (and so frees it if it fails)."""
+    def _claim(self, run_id: str, *, past_cap: bool) -> bool:
+        """Claim the run's slot (past the size for a light workspace); return whether this attempt claimed it."""
         if self._slots is None:
             return False
         workflow_id = activity.info().workflow_id if activity.in_activity() else run_id
         try:
-            return self._slots.claim(run_id, workflow_id or run_id)
+            return self._slots.claim(run_id, workflow_id or run_id, past_cap=past_cap)
         except SlotsFullError as exc:
             raise ApplicationError(str(exc), type=SLOTS_FULL) from exc
 
@@ -55,7 +57,7 @@ class WorkspaceActivities:
         attempt = activity.info().attempt if activity.in_activity() else 1
         if spec.sandbox is None:  # the workflow names none: its own version's default, never another's
             spec = spec.model_copy(update={"sandbox": self._default_sandbox})
-        claimed = self._claim(spec.run_id)
+        claimed = self._claim(spec.run_id, past_cap=spec.light)
         try:
             return await self._prepare(spec, attempt)
         except BaseException:

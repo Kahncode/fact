@@ -30,14 +30,18 @@ async def _last_event(handle: WorkflowHandle) -> EventType.ValueType:
 
 
 async def until_status(
-    handle: WorkflowHandle, predicate: Callable[[WorkflowStatus], bool], *, idle: bool = False
+    handle: WorkflowHandle, predicate: Callable[[WorkflowStatus], bool], *, idle: bool = False, timer: bool = False
 ) -> WorkflowStatus:
     """
     Poll the status query until `predicate` holds; return that status.
 
     With `idle`, also wait until the workflow is blocked with nothing in flight (its last event is a completed
     workflow task: no activity, timer or workflow task pending), so every activity it ran before has been called.
+    With `timer` too, a timer it started last may be pending (a wait with a timeout).
     """
+    settled = {EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED}
+    if timer:
+        settled.add(EventType.EVENT_TYPE_TIMER_STARTED)
     status: WorkflowStatus | None = None
     try:
         async with asyncio.timeout(WAIT_S):
@@ -47,7 +51,7 @@ async def until_status(
                 if last in CLOSED:
                     msg = f"workflow closed ({EventType.Name(last)}) while waiting; last status {status}"
                     raise AssertionError(msg)
-                if predicate(status) and (not idle or last == EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED):
+                if predicate(status) and (not idle or last in settled):
                     return status
                 await asyncio.sleep(POLL_S)
     except TimeoutError:
