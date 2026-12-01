@@ -1,6 +1,6 @@
 """Project config: `.fact/project.yaml` in a project's home repository and `.fact/repo.yaml` in each repository."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Self
 
 import yaml
@@ -64,6 +64,22 @@ class WorkflowsConfig(_Model):
     default: str
 
 
+class PlanningConfig(_Model):
+    """
+    What a planning run may push straight to the default branch (`docs/spec/08-planning.md`, The planner).
+
+    `direct_paths` are globs over repository paths, matched whole (`PurePosixPath.full_match`): `*` stays within one
+    folder, `**` spans any number, so `*.md` is a top-level file and `docs/**` everything under `docs/`.
+    """
+
+    direct_paths: list[str] = []
+
+
+def planning_path_allowed(path: str, globs: list[str]) -> bool:
+    """Whether a planning run may push a commit touching `path` (repository-relative, `/`-separated)."""
+    return any(PurePosixPath(path).full_match(glob) for glob in globs)
+
+
 class ProjectConfig(_Model):
     name: str
     fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
@@ -79,6 +95,7 @@ class ProjectConfig(_Model):
     defaults: Route = DEFAULT_ROUTE
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
+    planning: PlanningConfig = PlanningConfig()  # the paths a planning run pushes to the default branch
 
     @field_validator("runner_pool", mode="before")
     @classmethod
