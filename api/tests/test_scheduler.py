@@ -46,8 +46,9 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
     got = await _ready(app)
     # #1 is done, #7 waits on #6 (listed, held)
     assert [(t.task_id, t.hold) for t in got.tasks] == [("4", None), ("5", None), ("6", None), ("7", "dependency")]
-    # remote's home is not served, and broken's config is invalid: neither is on the pool
-    assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == [("local", 0, 3, ["acme"])]
+    # remote's home is not served, and broken's config is invalid: neither is on the pool; factory is, by default
+    want = [("local", 0, 3, ["acme", "factory"])]
+    assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == want
 
 
 async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: AsyncClient) -> None:
