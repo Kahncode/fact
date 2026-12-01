@@ -4,10 +4,15 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from fact.core.factory_project import FACTORY_PROJECT, factory_home
 from fact.core.pools import RunnerPoolSettings
-from fact.core.settings import REPO_ROOT, Settings
+from fact.core.settings import REPO_ROOT, ProjectRef, Settings
+from fact.worker import generation
 from fact.worker.factory_loader import load_factory_project
+from fact.worker.generation import Refused, load_projects
 from fact.worker.loader import IncompatibleProjectError, version_id
+from fact.worker.runners import LocalRunner
+from home_repo import HELLO, HomeRepo
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -26,7 +31,9 @@ def factory(tmp_path: Path) -> tuple[Path, str]:
             target.write_bytes(source.read_bytes())
     _git("init", "-b", "main", cwd=tmp_path)
     _git("add", ".", cwd=tmp_path)
-    _git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "factory", cwd=tmp_path)
+    _git("config", "user.name", "t", cwd=tmp_path)
+    _git("config", "user.email", "t@example.com", cwd=tmp_path)
+    _git("commit", "-m", "factory", cwd=tmp_path)
     return tmp_path, _git("rev-parse", "HEAD", cwd=tmp_path)
 
 
@@ -54,3 +61,31 @@ async def test_a_factory_pool_the_settings_do_not_define_is_refused(factory: tup
 
     with pytest.raises(IncompatibleProjectError, match=r"factory\.runner_pool"):
         await load_factory_project(sha, _settings("gpu"), root)
+
+
+async def test_the_factory_project_shares_its_home_with_the_project_working_on_the_factory(
+    factory: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _ = factory
+    _git("commit", "--allow-empty", "-m", "another factory SHA", cwd=root)  # its own workflow module names
+    sha = _git("rev-parse", "HEAD", cwd=root)
+    settings = _settings("local").model_copy(update={"data_dir": tmp_path / "data"})
+    (tmp_path / "home").mkdir()
+    home = HomeRepo(tmp_path / "home")
+    home.push({".fact/workflows/hello.py": HELLO})
+    runner = LocalRunner(settings, remote_url=lambda _name: home.bare.as_uri())
+    monkeypatch.setattr(
+        generation,
+        "load_factory_project",
+        lambda f, s, build_sandboxes: load_factory_project(f, s, root, build_sandboxes=build_sandboxes),
+    )
+    refs = [
+        ProjectRef(name="fact", home=factory_home(settings)),
+        ProjectRef(name=FACTORY_PROJECT, home=factory_home(settings)),
+    ]
+    refused: list[Refused] = []
+
+    served = await load_projects(settings, runner, sha, refs, refused=refused)
+
+    assert [p.project for p in served] == ["fact", FACTORY_PROJECT]
+    assert refused == []
