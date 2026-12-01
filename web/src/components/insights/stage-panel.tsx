@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { SpreadChart } from "@/components/insights/spread-chart";
 import { CloseButton } from "@/components/ui/close-button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { formatDuration } from "@/lib/format";
 import { ATTEMPT_BUCKETS, formatCost } from "@/lib/insights";
 import { USAGE_HINTS } from "@/lib/usage";
@@ -42,8 +43,18 @@ function Pairs({
       {pairs.map((pair) => (
         <div key={pair.term} className="flex flex-col rounded-md border px-3 py-2">
           <dd className="font-mono text-lg font-bold">{pair.value}</dd>
-          <dt className="order-first text-xs text-muted-foreground" title={pair.hint}>
-            {pair.term}
+          <dt className="order-first text-xs text-muted-foreground">
+            {/* a term with a hint is underlined with dots, and its tooltip opens on hover and on focus */}
+            <Tooltip content={pair.hint}>
+              <span
+                tabIndex={pair.hint ? 0 : undefined}
+                className={cn(
+                  pair.hint && "rounded-sm underline decoration-dotted underline-offset-4",
+                )}
+              >
+                {pair.term}
+              </span>
+            </Tooltip>
           </dt>
         </div>
       ))}

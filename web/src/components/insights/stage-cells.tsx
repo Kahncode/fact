@@ -41,7 +41,6 @@ export function AttemptsCell({ stage }: { stage: StageInsight }) {
       <span
         role="img"
         aria-label={`Runs by attempts: ${said}`}
-        title={said}
         className="flex h-2 w-16 gap-px overflow-hidden rounded-sm bg-paper-sunken"
       >
         {runs > 0 &&

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -329,4 +329,35 @@ test("a picked version asks for its numbers, fills the bar and goes back to ever
   expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   expect(changes.map((change) => change.version)).toEqual([undefined, 1, 1]);
   scroll.mockRestore();
+});
+
+test("the graph and the stage table point at and pick the same stage, and a node click opens its panel", async () => {
+  serve();
+  open();
+  const node = await screen.findByRole("button", { name: /^Checks, / });
+  const row = within(screen.getByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Checks/,
+  });
+
+  fireEvent.focus(row); // focus counts as pointing at it
+  expect(node.className).toContain("ring-sage/60");
+  fireEvent.blur(row);
+  expect(node.className).not.toContain("ring-sage");
+
+  fireEvent.click(node);
+  expect(node).toHaveAttribute("aria-pressed", "true");
+  expect(row).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("complementary", { name: "Stage Checks" })).toBeInTheDocument();
+  fireEvent.click(row); // a second click lets it go
+  expect(node).toHaveAttribute("aria-pressed", "false");
+  expect(row).toHaveAttribute("aria-selected", "false");
+  // it closes after its closing animation
+  await waitFor(() => {
+    expect(screen.queryByRole("complementary", { name: "Stage Checks" })).toBeNull();
+  });
+
+  fireEvent.keyDown(row, { key: "Enter" });
+  expect(node).toHaveAttribute("aria-pressed", "true");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(row).toHaveAttribute("aria-selected", "false");
 });
