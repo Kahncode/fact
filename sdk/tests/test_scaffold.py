@@ -52,7 +52,10 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget", "acme/widget-api"]
     assert config["task_source"] == {"kind": "github", "repo": "acme/widget"}
     assert (config["runner_pool"], config["defaults"]["model"]) == ("docker", "opus")
-    assert ".fact/workflows/standard.py" in result.written
+    assert config["workflows"] == {"default": "standard", "plan": "plan"}
+    assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
+    stock = [".fact/workflows/standard.py", ".fact/workflows/plan.py", ".fact/workflows/plan.yaml"]
+    assert {*stock, ".fact/prompts/plan.md"} <= set(result.written)
     assert "+name: widget" in result.diff
 
 
