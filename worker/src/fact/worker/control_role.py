@@ -3,8 +3,8 @@
 
 One workflow worker per served project version on `wf-<project>` (versioned and pinned, `deployments.py`), with the
 version's control activities on the `control` queue (`version_workers.py`). It loads the registered projects (the
-project registry, read from the API, `registry.py`) and builds their sandbox images (a version whose images do not
-build is refused; without Docker, a `docker` version makes it exit before its start), makes their versions current
+project registry, read from the API, `registry.py`), checks that each sandbox a `docker` version names has its folder
+but builds no image and needs no Docker (the runners build them), makes their versions current
 (the newest generation only), notifies the versions it refused, and while it runs loads each project's new `.fact/`
 versions beside the old ones and drains the old ones (`config_versions.py`). With `--generation`, it records the
 home SHAs the generation's first start loads, then marks the generation started, which the generation's runner waits
@@ -43,7 +43,7 @@ async def run_control(generation: str | None = None) -> None:
     async with api_http(settings, HTTP_TIMEOUT_S) as http, AsyncExitStack() as stack:
         registry = ApiRegistry(http, settings.api_url)
         refs = await registry.projects()  # the project registry, the API's: fact.yaml names none
-        served = await serve(settings, local, generation, refs)
+        served = await serve(settings, local, generation, refs, build_sandboxes=False)
         projects = served.projects
         # a transient failure is retried (and notified if it lasts) by the config rounds of the worker that watches
         await notify_refused(

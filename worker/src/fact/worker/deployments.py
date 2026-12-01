@@ -4,16 +4,21 @@ Worker Deployment Versioning for project workflow workers: one deployment per pr
 Each project's workflow worker polls `wf-<project>` as version `<factory SHA>+<home SHA>` of deployment
 `wf-<project>`, with `PINNED` as the default behaviour, so a run finishes on the version it started on. On start the
 worker makes its version the deployment's current one, so new runs go to it. A version replaced as current is
-`DRAINING` while runs are pinned to it, then `DRAINED` (`version_drained`): its worker may stop then.
+`DRAINING` while runs are pinned to it, then `DRAINED` (`version_drained`): its worker may stop then. A project the
+registry no longer lists has its whole deployment deleted (`delete_deployment`).
 """
 
 import asyncio
+from collections.abc import Awaitable
 
 from fact.core.logging import get_logger
 from fact.worker.loader import ProjectWorkflows
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion as VersionMessage
 from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
 from temporalio.api.workflowservice.v1 import (
+    DeleteWorkerDeploymentRequest,
+    DeleteWorkerDeploymentVersionRequest,
+    DescribeWorkerDeploymentRequest,
     DescribeWorkerDeploymentVersionRequest,
     SetWorkerDeploymentCurrentVersionRequest,
 )
@@ -87,3 +92,54 @@ async def version_drained(client: Client, loaded: ProjectWorkflows) -> bool:
         WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING,
     )
     return not serving and info.drainage_info.status == VersionDrainageStatus.VERSION_DRAINAGE_STATUS_DRAINED
+
+
+async def delete_deployment(client: Client, deployment_name: str) -> None:
+    """
+    Delete a deleted project's deployment: unset its current version, delete every version, then the deployment.
+
+    Nothing drains: the API refuses to delete a project while one of its runs is open. Temporal refuses to delete a
+    version that still has pollers (for a few minutes after its workers stopped): the `RPCError` is raised and the
+    caller tries again later. A deployment already gone is done.
+    """
+    namespace = client.namespace
+    try:
+        described = await client.workflow_service.describe_worker_deployment(
+            DescribeWorkerDeploymentRequest(namespace=namespace, deployment_name=deployment_name)
+        )
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:
+            return
+        raise
+    info = described.worker_deployment_info
+    if info.routing_config.current_deployment_version.build_id:  # to unversioned: a current version is not deleted
+        await client.workflow_service.set_worker_deployment_current_version(
+            SetWorkerDeploymentCurrentVersionRequest(
+                namespace=namespace, deployment_name=deployment_name, build_id="", identity=IDENTITY
+            )
+        )
+    for summary in info.version_summaries:
+        await _ignore_not_found(
+            client.workflow_service.delete_worker_deployment_version(
+                DeleteWorkerDeploymentVersionRequest(
+                    namespace=namespace,
+                    deployment_version=summary.deployment_version,
+                    skip_drainage=True,
+                    identity=IDENTITY,
+                )
+            )
+        )
+    await _ignore_not_found(
+        client.workflow_service.delete_worker_deployment(
+            DeleteWorkerDeploymentRequest(namespace=namespace, deployment_name=deployment_name, identity=IDENTITY)
+        )
+    )
+    log.info("deployment_deleted", deployment=deployment_name)
+
+
+async def _ignore_not_found(call: Awaitable[object]) -> None:
+    try:
+        await call
+    except RPCError as exc:
+        if exc.status != RPCStatusCode.NOT_FOUND:
+            raise

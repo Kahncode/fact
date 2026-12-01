@@ -1964,7 +1964,8 @@
         "description": "What a run's step recorded the run produced (`fact.core.types.RunOutput`).",
         "enum": [
           "change_set",
-          "deployment"
+          "deployment",
+          "tasks"
         ],
         "title": "OutputKind",
         "type": "string"

@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { CloseButton } from "@/components/ui/close-button";
@@ -57,6 +58,7 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
           }}
           className={DANGER_OUTLINE}
         >
+          <Icon name={paused ? "start" : "held"} />
           {paused ? "Resume project" : "Pause project"}
         </Button>
       </div>
@@ -268,6 +270,7 @@ function DeleteRow({
             }}
             className={DANGER_OUTLINE}
           >
+            <Icon name="held" />
             Pause project
           </Button>
         ) : (
@@ -279,6 +282,7 @@ function DeleteRow({
             }}
             className={DANGER_OUTLINE}
           >
+            <Icon name="delete" />
             Delete project
           </Button>
         )}

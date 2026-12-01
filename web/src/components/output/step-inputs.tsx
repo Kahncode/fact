@@ -6,10 +6,13 @@ import {
   JsonBlock,
   type FieldsView,
 } from "@/components/output/fields-view";
+import { CopyBox } from "@/components/ui/copy-button";
 import type { StepInputs } from "@/lib/step-input";
 
 // The Inputs tab of a step's output: the structured inputs on its row, whole (Fields or JSON, as the Answer card shows
-// its answer), then a Script step's input file when too large for the row (`useStepInputs`).
+// its answer), then a Script step's input file when too large for the row (`useStepInputs`). An agent step's prompt
+// has its own tab, as the agent got it: plain text, since a prompt's XML-like tags and comments are part of what it
+// read, which rendered Markdown would hide.
 
 function parsed(text: string): unknown {
   try {
@@ -37,6 +40,17 @@ function File({ text }: { text: string }) {
   const json = parsed(text);
   if (json !== undefined) return <JsonBlock value={json} label="Copy input" />;
   return <pre className="font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>;
+}
+
+/** The Prompt tab: the rendered prompt, whole, with its copy button. */
+export function PromptView({ text }: { text: string }) {
+  return (
+    <div className="min-h-0 flex-1 overflow-auto rounded-md border bg-paper-raised p-3">
+      <CopyBox text={text} label="Copy prompt" className="rounded-md bg-paper-sunken">
+        <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>
+      </CopyBox>
+    </div>
+  );
 }
 
 export function InputsView({ inputs }: { inputs: StepInputs }) {

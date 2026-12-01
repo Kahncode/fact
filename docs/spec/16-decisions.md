@@ -144,3 +144,6 @@
   fact targets Python 3.15 (final since 9 Oct 2026). temporalio 1.36.1, claude-agent-sdk 0.2.188 and every core dependency install from binary wheels on it; the template moves to 3.15 too.
 - [ ] Generated logos (M9 stretch): image provider, storage and serving, the backend cron that runs it; see `17-future-ideas.md`.
 - [ ] GitHub native issue metadata: read the Priority issue field (GA July 2026) and native issue types when a repository has them, with the field or type winning over the `priority:*` / `type:*` label. Both are aimed at organisations; revisit when fact serves an organisation repository.
+- [x] Sandbox images from a registry, resolved 1 Dec 2026
+
+  A project option, `sandbox_registry`: the project's CI builds each image once and pushes it (GHCR first), the control worker makes a version current only once its images are in the registry, and runners pull with a credential from the API. Without the option each runner builds locally. Details in `09-runners-and-harnesses.md`, Sandbox registry.

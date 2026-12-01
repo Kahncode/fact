@@ -5,6 +5,7 @@ import { projectWorkflowsQuery } from "@/api/queries";
 import { ProjectInsightsView } from "@/components/insights/project-insights";
 import { RangeSwitch } from "@/components/insights/range-switch";
 import { WorkflowInsightsView } from "@/components/insights/workflow-insights";
+import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
@@ -19,8 +20,8 @@ import {
 import { useNow } from "@/lib/use-now";
 
 // A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights): a dashboard
-// picker, the project overview or one workflow's dashboard (`?workflow=<type>`: its per-stage numbers), over a time
-// range (`?range=7d|30d|90d`, 30 days by default), in one row above the charts.
+// picker, the project overview or one workflow's dashboard (`?workflow=<type>`, and `?version=<n>` for one of its
+// versions), over a time range (`?range=7d|30d|90d`, 30 days by default), in one row above the charts.
 
 /** The dashboard picker: the project overview, or one workflow's dashboard (a workflow's per-stage numbers). */
 function Dashboards({
@@ -51,7 +52,7 @@ function Dashboards({
             aria-pressed={active}
             aria-label={choice.workflow ? `Workflow ${choice.workflow}` : choice.label}
             onClick={() => {
-              onSearchChange({ ...search, workflow: choice.workflow });
+              onSearchChange({ ...search, workflow: choice.workflow, version: undefined });
             }}
           >
             {choice.workflow ? (
@@ -106,23 +107,54 @@ function WorkflowBody({
   project,
   workflow,
   range,
+  version,
+  header,
+  onVersion,
 }: {
   project: string;
   workflow: string;
   range: Range;
+  version: number | undefined;
+  header: ReactNode;
+  onVersion: (version: number | undefined) => void;
 }) {
   const now = useNow(60_000); // the graph draws no running step: no need to tick every second
-  const insights = useQuery(workflowInsightsQuery(project, workflow, range));
-  if (insights.isPending) return <Loading label="Loading insights…" />;
-  if (insights.isError) {
+  const insights = useQuery(workflowInsightsQuery(project, workflow, range, version));
+  if (insights.isPending || insights.isError) {
     return (
-      <ErrorState
-        message={`Could not load the insights of ${workflow}.`}
-        onRetry={() => void insights.refetch()}
-      />
+      <Page title="Insights">
+        {header}
+        {insights.isPending ? (
+          <Loading label="Loading insights…" />
+        ) : (
+          <ErrorState
+            message={`Could not load the insights of ${workflow}.`}
+            onRetry={() => void insights.refetch()}
+          />
+        )}
+      </Page>
     );
   }
-  return <WorkflowInsightsView insights={insights.data} now={now} />;
+  return (
+    <WorkflowInsightsView
+      insights={insights.data}
+      now={now}
+      range={range}
+      header={
+        <>
+          <h1 className="text-3xl font-semibold">Insights</h1>
+          {header}
+        </>
+      }
+      pick={{
+        version,
+        onVersion: (picked, scroll) => {
+          onVersion(picked);
+          if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+      }}
+    />
+  );
 }
 
 export function InsightsPage({
@@ -135,17 +167,31 @@ export function InsightsPage({
   onSearchChange: (search: InsightsSearch) => void;
 }) {
   const range = search.range ?? DEFAULT_RANGE;
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+      <Dashboards project={project} search={search} onSearchChange={onSearchChange} />
+      <Ranges search={search} onSearchChange={onSearchChange} />
+    </div>
+  );
+  if (search.workflow) {
+    // a workflow's dashboard opens a stage in the split view, so it lays the page out itself
+    return (
+      <WorkflowBody
+        project={project}
+        workflow={search.workflow}
+        range={range}
+        version={search.version}
+        header={toolbar}
+        onVersion={(version) => {
+          onSearchChange({ ...search, version });
+        }}
+      />
+    );
+  }
   return (
     <Page title="Insights">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <Dashboards project={project} search={search} onSearchChange={onSearchChange} />
-        <Ranges search={search} onSearchChange={onSearchChange} />
-      </div>
-      {search.workflow ? (
-        <WorkflowBody project={project} workflow={search.workflow} range={range} />
-      ) : (
-        <ProjectBody project={project} range={range} />
-      )}
+      {toolbar}
+      <ProjectBody project={project} range={range} />
     </Page>
   );
 }

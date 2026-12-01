@@ -65,6 +65,7 @@ A scheduled task (`05-domain-model.md`) is an internal task: declared in the pro
 | --- | --- | --- | --- |
 | fact | `fact:ready` | You, or the planner for leaf issues | The factory may pick this issue up (a sub-issue also needs every ancestor ready, and waits on every ancestor's dependencies) |
 | fact | `fact:planned` | The planner | Planned, not approved; a parent stays `fact:planned` until you approve its plan by setting it `fact:ready` (see `08-planning.md`) |
+| fact | `fact:idea` | You or the planner | An idea outside the backlog: the task mirror keeps it and the Tasks tab lists it, but fact never runs it (the scheduler never offers it, whatever else it carries); Plan turns it into a plan (see `08-planning.md`) |
 | fact | `fact:needs-human` | The factory; removed by you or Run now | Waiting on a person; the factory will not touch the issue until a person answers. Every issue the scheduler will not start for a reason only a person can lift carries it |
 | fact | `fact:running` | The factory (retired, see Status) | A run is in progress |
 | fact | `fact:auto-merge`, `fact:needs-review` | The factory, on PRs | How classify routed the PR's change set; a PR carries exactly one (see Classify in `06-workflow-authoring.md`) |

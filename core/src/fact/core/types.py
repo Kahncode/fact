@@ -226,6 +226,7 @@ class RunOutput(_Model):
 
 
 CHANGE_SET_KEY = "change_set"
+TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
 
 
 def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:

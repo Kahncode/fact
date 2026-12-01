@@ -14,6 +14,7 @@ importing more of fact than `fact.sdk`, a prompt or script it names missing, an 
 `.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`.
 """
 
+import contextlib
 import importlib
 import importlib.abc
 import importlib.machinery
@@ -30,6 +31,7 @@ from types import ModuleType
 from fact.core.activity_contract import workflow_queue
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
+from fact.core.pins import PROJECTS_SUBDIR, TRASH_PREFIX
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
@@ -41,6 +43,7 @@ from fact.core.project_config import (
     load_project_config,
     project_pool,
 )
+from fact.core.sandboxes import SANDBOXES_SUBDIR
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
@@ -167,6 +170,46 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
     return path
 
 
+def pinned_projects(pinned_dir: Path) -> set[str]:
+    """Return each project with a folder under `pinned_dir/projects/`, pinned or being removed."""
+    folder = pinned_dir / PROJECTS_SUBDIR
+    if not folder.is_dir():
+        return set()
+    return {p.name for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".")}
+
+
+def remove_project_pins(pinned_dir: Path, project: str) -> None:
+    """
+    Delete `pinned_dir/projects/<project>/`: each checkout renamed `.trash-<name>.<pid>` first, then the folder.
+
+    The rename keeps a checkout deleted half way from being taken for a pin; another process removing the same
+    folder (the control worker and a runner share `pinned_dir` in dev) is not an error. Raise `OSError` when a
+    checkout cannot be renamed or deleted (a file still held on Windows): the caller tries again later.
+    """
+    folder = pinned_dir / PROJECTS_SUBDIR / project
+    if not folder.is_dir():
+        return
+    for child in sorted(folder.iterdir()):
+        trash = child
+        if not child.name.startswith(TRASH_PREFIX):
+            trash = child.with_name(f"{TRASH_PREFIX}{child.name}.{os.getpid()}")
+            try:
+                child.rename(trash)
+            except FileNotFoundError:
+                continue  # another process took it
+        if trash.is_dir() and not trash.is_symlink():
+            shutil.rmtree(trash, onexc=_writable_unless_gone)
+        else:
+            trash.unlink(missing_ok=True)
+    with contextlib.suppress(FileNotFoundError):
+        folder.rmdir()
+
+
+def _writable_unless_gone(func: Callable[[str], object], path: str, exc: BaseException) -> None:
+    if not isinstance(exc, FileNotFoundError):
+        make_writable_and_retry(func, path, exc)
+
+
 class _WorkflowFinder(importlib.abc.MetaPathFinder):
     """Finds the loaded workflow modules by their unique names, in the host and inside the workflow sandbox."""
 
@@ -245,12 +288,15 @@ async def load_project(  # noqa: PLR0913
     *,
     sha: str | None = None,
     settings: Settings | None = None,
+    build_sandboxes: bool = True,
 ) -> ProjectWorkflows:
     """
     Load `project`'s workflows from a checkout of its home repository at `sha`.
 
     Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). The
-    pool it names is one of `settings.pools` (the process's settings by default).
+    pool it names is one of `settings.pools` (the process's settings by default). On a `docker` pool a runner
+    (`build_sandboxes`) builds or finds its sandbox images; the control worker never runs a container, so it only
+    checks each sandbox's folder exists and needs no Docker (`docs/spec/09-runners-and-harnesses.md`).
     """
     if not _PROJECT.match(project):
         msg = f"invalid project name {project!r}"
@@ -271,7 +317,10 @@ async def load_project(  # noqa: PLR0913
         default_sandbox = config.default_sandbox if config is not None else None
         config_version = await config_version_of(checkout, sha)
         workflows = checked_workflows(project, checkout, sha, config)
-        images = await _sandbox_images(project, checkout, default_sandbox, workflows) if pool.kind == "docker" else {}
+        images: Mapping[str, str] = {}
+        if pool.kind == "docker":
+            names = _sandbox_names(project, checkout, default_sandbox, workflows)
+            images = await _sandbox_images(project, checkout, names) if build_sandboxes else {}
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
@@ -329,10 +378,10 @@ async def config_version_of(checkout: Path, sha: str) -> str:
     return tree
 
 
-async def _sandbox_images(
+def _sandbox_names(
     project: str, checkout: Path, default_sandbox: str | None, workflows: tuple[type[FactWorkflow], ...]
-) -> Mapping[str, str]:
-    """Build every sandbox the workflows name (or the project's default for those naming none); refuse if one fails."""
+) -> set[str]:
+    """Return every sandbox the workflows name (or the project's default for those naming none), each folder there."""
     names: set[str] = set()
     for cls in workflows:
         name = cls.sandbox or default_sandbox
@@ -342,7 +391,15 @@ async def _sandbox_images(
         if not re.match(SANDBOX_NAME, name):
             msg = f"project {project}: workflow {cls.__name__} names an invalid sandbox {name!r}"
             raise WorkflowLoadError(msg)
+        if not (checkout / SANDBOXES_SUBDIR / name).is_dir():
+            msg = f"project {project}: sandbox {name!r} has no folder {SANDBOXES_SUBDIR.as_posix()}/{name}/"
+            raise WorkflowLoadError(msg, sandbox=name)
         names.add(name)
+    return names
+
+
+async def _sandbox_images(project: str, checkout: Path, names: set[str]) -> Mapping[str, str]:
+    """Build (or find) each named sandbox's image and return its tag; refuse the version if one fails."""
     try:
         return await build_sandboxes(project, checkout, names)
     except SandboxError as exc:

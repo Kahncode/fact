@@ -2432,7 +2432,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputKind: "change_set" | "deployment";
+        OutputKind: "change_set" | "deployment" | "tasks";
         /**
          * OutputName
          * @description A step's output files: its log, and an agent step's transcript.

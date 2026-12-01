@@ -22,7 +22,7 @@ It probably builds on the gate and notification work in M2 (M2-01 to M2-03).
 
 ## Planning
 
-- fact's own `.fact/project.yaml` does not set `planning.direct_paths` yet (#319): fact `main`'s check, which runs on that file, refuses the field until #319 is on `main`. Once it is, set `planning: {direct_paths: ["docs/**", tasks/backlog.md, "*.md", AGENTS.md]}` and drop the comment saying to; until then a planning checkpoint in fact itself refuses every commit.
+- fact's own `.fact/project.yaml` does not set `workflows.plan` yet: the worker reads that file with fact `main`'s parser, which refuses the field until the SDK that adds it (0.9.1, the stock `plan` workflow) is on `main`. Once it is, set `plan: plan` under `workflows` and drop the comment saying to; until then Plan and New task have no planner in fact's own project.
 
 ## Workflow routing
 

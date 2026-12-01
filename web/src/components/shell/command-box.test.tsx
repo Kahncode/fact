@@ -40,7 +40,7 @@ test("typing a task key finds the task, and Enter opens its page rather than sta
 
   const option = await screen.findByRole("option", { name: /Tasks\s*gh:acme\/app#12/ });
   expect(option).toHaveTextContent("Search box");
-  expect(screen.getByRole("option", { name: /Start a run for gh:acme\/app#12/ })).toBeVisible();
+  expect(screen.queryByRole("option", { name: /Start a run/ })).toBeNull();
   expect(queries).toEqual(["#12"]);
 
   fireEvent.keyDown(box, { key: "Enter" });
@@ -130,30 +130,17 @@ test("the empty box lists the tasks and runs opened last, newest first", async (
   await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-42");
 });
 
-test("on a task's page the box offers Run now, which starts the run as the page's button does", async () => {
-  const started: string[] = [];
-  server.use(
-    http.post("/api/v1/runs", async ({ request, response }) => {
-      started.push((await request.json()).task_key);
-      return response(201).json({
-        project: "acme",
-        run_id: "r-new",
-        temporal_url: "",
-        workflow_id: "wf",
-        workflow_type: "standard",
-      });
-    }),
-  );
+test("on a task's page the box offers neither Run now nor Mark ready", async () => {
   const task = {
     key: TASK.key,
     title: TASK.title,
-    state: "ready",
-    labels: ["fact:ready"],
+    state: "planned",
+    labels: ["fact:planned"],
     blocked_by: [],
     runs: [],
     url: null,
   } as unknown as Schemas["TaskDetail"];
-  const { router } = renderWithRouter(
+  renderWithRouter(
     <>
       <CommandBox />
       <TaskPageActions project="acme" task={task} />
@@ -161,14 +148,12 @@ test("on a task's page the box offers Run now, which starts the run as the page'
   );
   const box = await screen.findByRole("combobox", { name: "Search" });
   fireEvent.focus(box);
-  fireEvent.change(box, { target: { value: "run" } });
-  fireEvent.click(await screen.findByRole("option", { name: /Actions\s*Run now/ }));
 
-  await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");
-  expect(started).toEqual([TASK.key]);
+  expect(screen.getByRole("button", { name: "Mark ready" })).toBeVisible();
+  expect(screen.queryByRole("option", { name: /Run now|Mark ready/ })).toBeNull();
 });
 
-test("on a running run's page the box offers Stop, which opens the page's stop form", async () => {
+test("on a running run's page the box offers Add instruction but never Stop", async () => {
   renderWithRouter(
     <>
       <CommandBox />
@@ -177,8 +162,8 @@ test("on a running run's page the box offers Stop, which opens the page's stop f
   );
   const box = await screen.findByRole("combobox", { name: "Search" });
   fireEvent.focus(box);
-  expect(screen.getByRole("option", { name: /Add instruction/ })).toBeVisible();
-  fireEvent.click(screen.getByRole("option", { name: /Actions\s*Stop/ }));
+  expect(screen.queryByRole("option", { name: /Stop/ })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: /Actions\s*Add instruction/ }));
 
-  expect(await screen.findByRole("form", { name: "Stop the run" })).toBeVisible();
+  expect(await screen.findByRole("form", { name: /instruction/i })).toBeVisible();
 });

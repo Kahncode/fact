@@ -9,14 +9,18 @@ task_source:
   kind: github
   repo: Kahncode/fact
 # The workflow of a task no workflow file serves (each file's `serves` picks the tasks it takes).
+# `workflows.plan`, the planning workflow Plan and New task start (.fact/workflows/plan.py), is left unset so fact
+# `main`'s parser, which predates the field, reads this file: the worker reads it to tell fact's own repository (role
+# `factory`), whose `fact_check` runs the workspace's SDK, from a project checked with `main`'s. Once `main` has it,
+# set `plan: plan` below.
 workflows:
   default: standard
 # The runner pool runs execute on is a pool of the factory settings (`pools` in fact.yaml): its kind, limits and
 # max_concurrent_runs are the pool's, shared with every project naming it.
-# What a planning run commits straight to the default branch at each checkpoint (`planning.direct_paths`, globs matched
-# whole: `*` within one folder, `**` across folders) is left unset so fact `main`'s check, which runs on this file and
-# predates the field, accepts it: once `main` has it, set `planning: {direct_paths: ["docs/**", tasks/backlog.md,
-# "*.md", AGENTS.md]}`. Unset, a planning checkpoint refuses any commit and pushes nothing.
+# What a planning run commits straight to the default branch at each checkpoint (globs matched whole: `*` within one
+# folder, `**` across folders); a checkpoint touching anything else pushes nothing.
+planning:
+  direct_paths: ["docs/**", tasks/backlog.md, "*.md"]
 runner_pool: docker # one hardened container per run (Docker Desktop)
 default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workflow names its sandbox itself
 # Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the

@@ -11,15 +11,17 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import RECORD_RUN_FINISHED, RECORD_RUN_STARTED
+from fact.core.activity_contract import RECORD_RUN_FINISHED, RECORD_RUN_STARTED, workflow_queue
 from fact.core.enums import RunOutcome
 from fact.core.types import RunInput, RunResult, Task
 from fact.worker.activity_workers import activity_workers
 from fact.worker.config_versions import ConfigVersions, VersionOps
-from fact.worker.deployments import deployment_config, set_current_version, version_drained
+from fact.worker.deployments import delete_deployment, deployment_config, set_current_version, version_drained
 from fact.worker.loader import ProjectWorkflows, load_workflows, sandbox_runner, version_id
+from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentRequest
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.service import RPCError, RPCStatusCode
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 from test_pinned_run import PINNED, TEMPORAL, Build
@@ -31,6 +33,8 @@ FAST_DRAINAGE = [
     'matching.wv.VersionDrainageStatusRefreshInterval="1s"',
     "--dynamic-config-value",
     'matching.wv.VersionDrainageStatusVisibilityGracePeriod="1s"',
+    "--dynamic-config-value",
+    'matching.PollerHistoryTTL="0s"',  # a stopped worker's version can be deleted at once
 ]
 
 
@@ -46,7 +50,11 @@ def _version(project: str, root: Path, sha: str) -> ProjectWorkflows:
 
 
 def _ops(
-    client: Client, builds: dict[str, Build], versions: dict[str, ProjectWorkflows], head: list[str]
+    client: Client,
+    builds: dict[str, Build],
+    versions: dict[str, ProjectWorkflows],
+    head: list[str],
+    registry: dict[str, str] | None = None,
 ) -> VersionOps:
     @asynccontextmanager
     async def start(v: ProjectWorkflows) -> AsyncIterator[None]:
@@ -77,6 +85,9 @@ def _ops(
     async def nothing(*_args: object) -> None:
         return None
 
+    async def homes() -> dict[str, str]:
+        return dict(registry or {})
+
     return VersionOps(
         start=start,
         head=get_head,
@@ -87,6 +98,8 @@ def _ops(
         refused=nothing,
         replaced=lambda _old, _new: None,
         forgot=lambda _v: None,
+        homes=None if registry is None else homes,
+        drop=lambda project: delete_deployment(client, workflow_queue(project)),
     )
 
 
@@ -140,3 +153,33 @@ async def test_a_new_config_version_takes_new_runs_while_an_earlier_run_ends_on_
     assert {build for _, build in ran_old} == {old.version}  # the earlier run ended on the old version
     assert [name for name, _ in ran_old].count(RECORD_RUN_FINISHED) == 1
     assert [name for name, _ in ran_new].count(RECORD_RUN_FINISHED) == 1
+
+
+@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
+async def test_a_deleted_project_has_its_workers_stopped_and_its_deployment_deleted(tmp_path: Path) -> None:
+    project = f"del-{uuid.uuid4().hex[:8]}"
+    old, current = (_version(project, tmp_path, sha) for sha in ("a" * 40, "b" * 40))
+    builds = {v.version: Build(v.version) for v in (old, current)}
+    registry = {project: current.home}
+
+    env_cm = await WorkflowEnvironment.start_local(
+        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
+    )
+    async with env_cm as env:
+        ops = _ops(env.client, builds, {}, [current.home_sha], registry)
+        manager = ConfigVersions(ops, watch=lambda: True)
+        try:
+            await manager.start([current], [old])  # `old` draining beside it: both versions go
+            await set_current_version(env.client, old)
+            await set_current_version(env.client, current)
+            registry.clear()  # `DELETE /api/v1/projects/{project}`
+            await manager.check()  # one round: workers stopped, then the deployment deleted
+            assert project not in manager.current
+            assert not manager.draining
+            assert not manager.dropping
+        finally:
+            await manager.aclose()
+        request = DescribeWorkerDeploymentRequest(namespace=env.client.namespace, deployment_name=old.deployment_name)
+        with pytest.raises(RPCError) as gone:
+            await env.client.workflow_service.describe_worker_deployment(request)
+    assert gone.value.status == RPCStatusCode.NOT_FOUND

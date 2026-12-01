@@ -41,10 +41,10 @@ uv run --no-project python scripts/image_smoke.py fact-api
 
 The hosted pieces below are later tasks. Until they land, the stopgaps in brackets apply; this guide says where.
 
-- **The control worker builds a `docker` project's sandbox images** at load (`fact.worker.generation.serve`), and
-  Railway has no Docker: a project on the `docker` pool is refused by the hosted control worker
-  (`workflow_load_failed`). [None: projects on the `local` pool load; the `docker` pool needs the build left to the
-  runners.]
+- **No gate on a sandbox image that does not build** (#355, sandbox registry): only the runners build images, so the
+  hosted control worker can make a version current whose Dockerfile fails; the runner that tried notifies it
+  (`error`), and that version's runs wait until a fixed one is current. [Build `.fact/sandboxes/` in the project's
+  CI before merging.]
 - **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
   serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
   version on its run page; its task starts again on the current version.]
@@ -329,8 +329,8 @@ lead nowhere; follow a run on its page in the UI instead.
 ## 9. The first project
 
 **New project** in the UI: pick the project's home repository; fact checks the App reaches it and its
-`.fact/project.yaml` parses. Its `runner_pool` must be a pool of `fact.production.yaml` (`local` or `docker`), and
-until the control worker leaves sandbox images to the runners, `local` (Not built yet, above). Then, in its Settings
+`.fact/project.yaml` parses. Its `runner_pool` must be a pool of `fact.production.yaml` (`local` or `docker`; on
+`docker` the PC's runner builds its sandbox images, the control worker builds none). Then, in its Settings
 tab, **Sync labels** creates fact's labels on its task repository.
 
 ## 10. The first pool token
@@ -397,7 +397,8 @@ shows it). Commit the change, so the next plan stays up to date (step 11). It se
    `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
    and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
 4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
-   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`). It prints the API and
+   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`; in VS Code, open the
+   clone and run the launch configuration `fact runner (cloud)`, which runs it for the `docker` pool). It prints the API and
    the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
    pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<pool>`. Once its token is
    revoked the API refuses each of its calls (401): create another (step 10).

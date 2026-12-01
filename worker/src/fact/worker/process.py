@@ -4,9 +4,13 @@ What both worker roles (`control_role.py`, `runner_role.py`) share as a process:
 Started by `fact dev`, a worker stops once its stop file appears (`fact.core.stop_file`), or on Windows on Ctrl-Break:
 like Ctrl-C, the main task is cancelled and the workers shut down gracefully, so a running agent step ends
 `AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
-roles load the new version, its sandbox images built, and run its workers; only the control worker makes it current
-(so a version whose images do not build is refused and the current one stays), records the swap in its generation
-and notifies a refusal; a runner notifies only a sandbox that does not build on its own machine.
+roles load the new version and run its workers, and only a runner builds its sandbox images (the control worker needs
+no Docker); only the control worker makes it current, records the swap in its generation and notifies a refusal; a
+runner notifies only a sandbox that does not build on its own machine, a version the control worker may still have
+made current (`generation.serve`). A project the
+registry no longer lists, or that one of them still keeps pins of (or the control worker's generation record still
+holds) without the registry listing it, is dropped by both: the control worker deletes its Temporal deployment, then
+each removes its own pins, and the control worker forgets it in its generation last, once the rest is gone.
 """
 
 import asyncio
@@ -15,14 +19,29 @@ import signal
 import sys
 from typing import Any
 
+from fact.core import generations
+from fact.core.activity_contract import workflow_queue
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.config_versions import VersionOps
-from fact.worker.deployments import set_current_version, version_drained
-from fact.worker.generation import Refused, Served, record_drained, record_replaced
-from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
+from fact.worker.deployments import delete_deployment, set_current_version, version_drained
+from fact.worker.generation import (
+    Refused,
+    Served,
+    record_drained,
+    record_dropped,
+    record_replaced,
+)
+from fact.worker.loader import (
+    ProjectWorkflows,
+    config_tree,
+    default_branch_sha,
+    load_project,
+    pinned_projects,
+    remove_project_pins,
+)
 from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import Registry
 from fact.worker.version_workers import VersionWorkers
@@ -84,9 +103,23 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
 
+    async def drop(project: str) -> None:  # the record forgets it last: until then, a restart finds it to drop again
+        await delete_deployment(workers.client, workflow_queue(project))
+        await asyncio.to_thread(remove_project_pins, settings.pinned_dir, project)
+        record_dropped(settings, served.generation, project)
+
+    async def kept() -> set[str]:
+        pinned = await asyncio.to_thread(pinned_projects, settings.pinned_dir)
+        if served.generation is None:
+            return pinned
+        record = generations.read(generations.generations_dir(settings.data_dir), served.generation)
+        return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible}
+
     return {
         "make_current": make_current,
         "refused": refused,
+        "drop": drop,
+        "kept": kept,
         "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
         "forgot": lambda version: record_drained(settings, served.generation, version),
     }
@@ -102,7 +135,20 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
         if item.sandbox is not None:
             await notify_refused(workers.http, workers.settings.api_url, [item], runner=True)
 
-    return {"make_current": make_current, "refused": refused, "replaced": lambda *_: None, "forgot": lambda _: None}
+    async def drop(project: str) -> None:  # its own pins: the control worker deletes the Temporal deployment
+        await asyncio.to_thread(remove_project_pins, workers.settings.pinned_dir, project)
+
+    async def kept() -> set[str]:
+        return await asyncio.to_thread(pinned_projects, workers.settings.pinned_dir)
+
+    return {
+        "make_current": make_current,
+        "refused": refused,
+        "drop": drop,
+        "kept": kept,
+        "replaced": lambda *_: None,
+        "forgot": lambda _: None,
+    }
 
 
 def version_ops(workers: VersionWorkers, served: Served, factory: str, registry: Registry) -> VersionOps:
@@ -117,9 +163,16 @@ def version_ops(workers: VersionWorkers, served: Served, factory: str, registry:
         return await config_tree(local.remote_url(current.home), current.checkout, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
-        # both roles build (or find) its sandbox images: the control worker refuses one that does not build
+        # only a runner builds (or finds) its sandbox images: the control worker runs no container
         return await load_project(
-            project, home, local.remote_url, settings.pinned_dir, factory, sha=sha, settings=settings
+            project,
+            home,
+            local.remote_url,
+            settings.pinned_dir,
+            factory,
+            sha=sha,
+            settings=settings,
+            build_sandboxes=not control,
         )
 
     async def homes() -> dict[str, str]:

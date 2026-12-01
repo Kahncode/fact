@@ -49,7 +49,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.agents import AgentSteps
     from fact.sdk.asking import AskSteps
     from fact.sdk.base_sync import BaseSyncSteps
-    from fact.sdk.checkpoints import CheckpointSteps
+    from fact.sdk.checkpoints import CHECKPOINT_STAGE, CheckpointSteps
     from fact.sdk.checks import shell_step
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
@@ -121,6 +121,7 @@ class Run:
         self.classifier = ClassifySteps(self)
         self.base_sync = BaseSyncSteps(self)
         self.checkpoints = CheckpointSteps(self)
+        self.checkpoints.planning = type(owner).planning
         self.long_waits = LongWaitSteps(self)
         self.wakes = Wakes(self)
 
@@ -171,6 +172,8 @@ class Run:
         """
         Return the run's default workspace, preparing it and running each repository's `setup` the first time.
 
+        A light workspace (`FactWorkflow.light_workspace`) runs no `setup`: nothing of the repositories is executed.
+
         Its branches and PR never change. It lasts until the run ends or enters a long wait, which tears it down
         (`fact.sdk.long_waits`): the next call prepares a fresh one from the pushed task branches, puts back the agent
         sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `failed`.
@@ -182,6 +185,8 @@ class Run:
             self.checked_out = True
             await self.long_waits.restore()
         self.set_up = True
+        if type(self.workflow).light_workspace:
+            return self.handle
         for repo in self.handle.repos:
             step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
             if step.outcome != StepOutcome.PASSED:
@@ -198,7 +203,7 @@ class Run:
         none will.
         """
         if self.handle is None:
-            checkout = any(s.id == SETUP_STAGE for s in type(self.workflow).stage_manifest)
+            checkout = any(s.id in {SETUP_STAGE, CHECKPOINT_STAGE} for s in type(self.workflow).stage_manifest)
             self.handle = await self._prepare(checkout=checkout)
             self.checked_out = checkout
             if checkout:
