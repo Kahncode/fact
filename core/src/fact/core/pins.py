@@ -12,6 +12,7 @@ from pathlib import Path
 CURRENT_FILE = "current"
 FACTORY_SUBDIR = "factory"
 PROJECTS_SUBDIR = "projects"
+TRASH_PREFIX = ".trash-"  # a checkout being deleted is renamed `.trash-<name>` first, so it is never taken for a pin
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
 

@@ -246,6 +246,23 @@ def record_drained(settings: Settings, generation_id: str | None, version: Proje
         generations.write(directory, replace(generation, draining=draining))
 
 
+def record_dropped(settings: Settings, generation_id: str | None, project: str) -> None:
+    """Forget a project the registry no longer lists: its home SHA, config version, draining versions and refusal."""
+    if generation_id is None:
+        return
+    directory = generations.generations_dir(settings.data_dir)
+    generation = generations.read(directory, generation_id)
+    updated = replace(
+        generation,
+        projects={p: sha for p, sha in generation.projects.items() if p != project},
+        configs={p: c for p, c in generation.configs.items() if p != project},
+        draining={p: s for p, s in generation.draining.items() if p != project},
+        incompatible={p: why for p, why in generation.incompatible.items() if p != project},
+    )
+    if updated != generation:
+        generations.write(directory, updated)
+
+
 def _record(
     directory: Path, generation: Generation, projects: list[ProjectWorkflows], refused: list[Refused] | None
 ) -> None:
