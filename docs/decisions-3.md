@@ -560,6 +560,14 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 
 **Limits:** `tasks.depth` (migration `c5f1a7b93d06`) stays in the schema, unused, because a migration dropping a column is breaking. Past entries in the decision logs still describe file tasks as they were.
 
+### [2026-12-01 23:59] Delete project in the Danger zone: counts from insights and tasks, Home's notice from the URL
+
+**What:** #333 (faf8532). The Danger zone's last row (`DeleteRow` in `web/src/components/settings/danger-zone.tsx`, absent for `factory`) reads `ProjectOut.open_runs`: none, **Delete project** opens a dialog; open and not paused, **Pause project**; open and paused, a disabled Delete; with open runs the micro copy says why. The dialog's counts come from `GET .../insights` (from the epoch: runs and cost) and `GET .../tasks?scope=all`, and its button sends `DELETE /api/v1/projects/{name}` with the name once typed. On success it removes the project's own queries (`["projects", <name>, ...]`), invalidates the projects list, `runs` and `notifications`, and `SettingsPage`'s `onDeleted` navigates to `/?deleted=<name>`, which `UserHome` shows as a dismissable notice.
+
+**Why:** `docs/spec/11-ui-and-notifications.md`, Delete project. Reusing the insights and tasks endpoints avoids a dedicated count endpoint; removing rather than invalidating the project's queries keeps them from refetching into 404s. The notice rides on the URL so it needs no global state.
+
+**Limits:** if the counts fail to load the dialog falls back to the uncounted wording. The notice stays while `?deleted=` is in the URL, until dismissed.
+
 ### [2026-12-01 23:59] The worker that makes versions current drops a project the registry no longer lists
 
 **What:** #332 (9abca32, 15606f8). Each config round of the worker that makes its versions current (`fact.worker.config_versions.ConfigVersions`) reads what it keeps on disk (`VersionOps.kept`: its `pinned/projects/` folders, `loader.pinned_projects`, and for the control worker the projects its generation record holds), then the registry (`GET /api/v1/projects`), and drops every project in either that the registry does not list: that round the workers of its current and draining versions stop and it is no longer watched; then `VersionOps.drop` removes what the worker kept. The control worker deletes the Temporal deployment `wf-<project>` (`deployments.delete_deployment`: current version unset, every version deleted, then the deployment), removes its pins (`loader.remove_project_pins`, each checkout renamed `.trash-` first, `fact.core.pins.TRASH_PREFIX` now shared with `fact cleanup`) and forgets the project in its generation record last (`generation.record_dropped`); a runner removes only its own pins. A failed removal is logged (`project_removal_failed`) and tried again every round; other projects are served as before, and a project registered again meanwhile is no longer removed.

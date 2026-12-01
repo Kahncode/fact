@@ -108,10 +108,23 @@ function inboxSearch(search: Record<string, unknown>): { item?: number } {
   return Number.isInteger(item) && item > 0 ? { item } : {};
 }
 
-/** The user home's search: the opened item, and the project its inbox is filtered to. */
-function homeSearch(search: Record<string, unknown>): { item?: number; project?: string } {
-  const project = typeof search.project === "string" && search.project ? search.project : undefined;
-  return { ...inboxSearch(search), ...(project && { project }) };
+/** A non-empty string search parameter, else nothing. */
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
+/**
+ * The user home's search: the opened item, the project its inbox is filtered to, and the project just deleted (its
+ * notice).
+ */
+function homeSearch(search: Record<string, unknown>): {
+  item?: number;
+  project?: string;
+  deleted?: string;
+} {
+  const project = text(search.project);
+  const deleted = text(search.deleted);
+  return { ...inboxSearch(search), ...(project && { project }), ...(deleted && { deleted }) };
 }
 
 const homeRoute = createRoute({
@@ -217,7 +230,13 @@ const projectSettingsRoute = createRoute({
   path: "settings",
   component: function ProjectSettings() {
     const { project } = projectSettingsRoute.useParams();
-    return <SettingsPage project={project} />;
+    const navigate = projectSettingsRoute.useNavigate();
+    return (
+      <SettingsPage
+        project={project}
+        onDeleted={(deleted) => void navigate({ to: "/", search: { deleted } })}
+      />
+    );
   },
 });
 
