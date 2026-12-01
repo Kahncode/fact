@@ -1,0 +1,53 @@
+"""The factory project loads from `factory/.fact/` of the worker's own factory checkout, versioned by its tree hash."""
+
+import subprocess
+from pathlib import Path
+
+import pytest
+from fact.core.pools import RunnerPoolSettings
+from fact.core.settings import REPO_ROOT, Settings
+from fact.worker.factory_loader import load_factory_project
+from fact.worker.loader import IncompatibleProjectError, version_id
+
+
+def _git(*args: str, cwd: Path) -> str:
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603, S607
+    return result.stdout.strip()
+
+
+@pytest.fixture
+def factory(tmp_path: Path) -> tuple[Path, str]:
+    """Return a factory checkout holding a committed copy of the shipped `factory/.fact/`: its root and SHA."""
+    fact_dir = tmp_path / "factory" / ".fact"
+    for source in (REPO_ROOT / "factory" / ".fact").rglob("*"):
+        if source.is_file():
+            target = fact_dir / source.relative_to(REPO_ROOT / "factory" / ".fact")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+    _git("init", "-b", "main", cwd=tmp_path)
+    _git("add", ".", cwd=tmp_path)
+    _git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "factory", cwd=tmp_path)
+    return tmp_path, _git("rev-parse", "HEAD", cwd=tmp_path)
+
+
+def _settings(pool: str) -> Settings:
+    return Settings(pools=[RunnerPoolSettings(name="local")], factory={"runner_pool": pool})
+
+
+async def test_the_shipped_factory_project_loads_from_the_pin_with_no_workflow(factory: tuple[Path, str]) -> None:
+    root, sha = factory
+
+    loaded = await load_factory_project(sha, _settings("local"), root)
+
+    tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
+    assert (loaded.project, loaded.task_queue, loaded.workflows) == ("factory", "wf-factory", ())
+    assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
+    assert loaded.checkout == root / "factory"
+    assert loaded.pool.name == "local"  # the factory setting, not a key of its project.yaml
+
+
+async def test_a_factory_pool_the_settings_do_not_define_is_refused(factory: tuple[Path, str]) -> None:
+    root, sha = factory
+
+    with pytest.raises(IncompatibleProjectError, match=r"factory\.runner_pool"):
+        await load_factory_project(sha, _settings("gpu"), root)

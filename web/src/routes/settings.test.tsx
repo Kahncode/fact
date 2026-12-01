@@ -185,15 +185,6 @@ test("with open runs, the delete row pauses the project, then offers a disabled 
   expect(state.calls).toEqual(["pause"]);
 });
 
-test("the factory project's danger zone has no delete row", async () => {
-  serve({ name: "factory", paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="factory" onDeleted={NO_DELETE} />);
-
-  expect(await screen.findByRole("button", { name: "Pause project" })).toBeInTheDocument();
-  expect(screen.queryByRole("group", { name: "Delete this project" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Delete project" })).not.toBeInTheDocument();
-});
-
 test("the header edits the project file on GitHub; each pencil shows its section's lines", async () => {
   serve({ paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
@@ -224,6 +215,18 @@ test("the header edits the project file on GitHub; each pencil shows its section
   );
   const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
+});
+
+test("the factory project's settings are read-only: no edit action and no danger zone", async () => {
+  serve({ name: "factory", paused: false, calls: [] });
+  renderWithQuery(<SettingsPage project="factory" onDeleted={NO_DELETE} />);
+
+  expect(await screen.findByLabelText("Default model")).toHaveTextContent("sonnet");
+  expect(screen.queryByRole("link", { name: /on GitHub/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "AI edit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pause project" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete project" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 });
 
 test("merging and classify rules show under the workflow's change set, not the project", async () => {

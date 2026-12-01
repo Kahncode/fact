@@ -187,7 +187,8 @@ def config_names_problems(config: ProjectConfig, workflows: Sequence[type[FactWo
     problems = [
         Problem(f"{FACT_DIR}/{WORKFLOWS}", f"workflow {n!r} is defined twice") for n in set(names) if names.count(n) > 1
     ]
-    named = {"default": config.workflows.default, "plan": config.workflows.plan}
+    plan = config.workflows.plan if config.workflows is not None else None
+    named = {"default": config.default_workflow, "plan": plan}
     for field, name in named.items():
         if name is not None and name not in names:
             message = f"workflows.{field} names workflow {name!r}, which no workflow defines"

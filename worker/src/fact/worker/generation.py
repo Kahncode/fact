@@ -2,6 +2,7 @@
 The projects a worker serves: every registered project at its head, or a worker generation's recorded home SHAs.
 
 The registered projects come from the project registry (`fact.worker.registry`, the API's), never from `fact.yaml`.
+The factory project among them is loaded from the worker's own pin (`factory_loader.py`), never from a home clone.
 
 `python -m fact.worker --generation <id>` serves generation `<id>` (`fact.core.generations`): each project is loaded
 at the home SHA the record holds. A project the record does not hold yet is loaded at its head and recorded, but only
@@ -20,10 +21,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fact.core import generations
+from fact.core.factory_project import is_factory
 from fact.core.generations import Generation
 from fact.core.logging import get_logger
 from fact.core.settings import ProjectRef, Settings
 from fact.worker.deployments import set_current_version
+from fact.worker.factory_loader import load_factory_project
 from fact.worker.loader import (
     IncompatibleProjectError,
     ProjectWorkflows,
@@ -75,6 +78,8 @@ async def _load(
 ) -> ProjectWorkflows:
     """Load (project, home, SHA or None for its head), its sandbox images built when `build` (a runner)."""
     (project, home, sha), url, pinned = what, runner.remote_url, settings.pinned_dir
+    if is_factory(project):  # from this worker's own pin, whatever the registry or the generation says
+        return await load_factory_project(factory, settings, build_sandboxes=build)
     return await load_project(project, home, url, pinned, factory, sha=sha, settings=settings, build_sandboxes=build)
 
 
@@ -109,8 +114,9 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
                 fails_check = isinstance(exc, IncompatibleProjectError)
                 refused.append(Refused(ref.name, str(exc), home_sha, sandbox, incompatible=fails_check))
             continue
-        if not project.workflows:
-            log.warning("no_workflows", project=ref.name, checkout=str(project.checkout))
+        if not project.workflows:  # the factory project before its first workflow: loaded, nothing to serve
+            level = log.info if is_factory(ref.name) else log.warning
+            level("no_workflows", project=ref.name, checkout=str(project.checkout))
             continue
         _check_duplicates(loaded, project)
         loaded.append(project)
