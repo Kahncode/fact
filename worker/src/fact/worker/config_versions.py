@@ -9,7 +9,11 @@ its Temporal workers in this process under its own build id and is made current,
 becomes draining: its workers keep polling until Temporal reports no run pinned to it
 (`deployments.version_drained`), then stop. A project with no current version (refused at start) is watched too: its
 first version that loads is made current, and its `incompatible` record cleared. Each round reads the project
-registry again (`VersionOps.homes`), so a project created since the start is watched, and loaded, from then on.
+registry again (`VersionOps.homes`), so a project created since the start is watched, and loaded, from then on, and
+a project it no longer lists (deleted) is dropped: its versions' workers stop that round, then `VersionOps.drop`
+removes what the worker kept of it (its Temporal deployment, its pins), tried again every round until it succeeds.
+What the worker still keeps on disk (`VersionOps.kept`: its pins, its generation record) is read each round too, so a
+removal a restart cut short, or a project deleted while the worker was down, is dropped all the same. Nothing drains: the API refuses to delete a project while one of its runs is open.
 A version that fails to load (or cannot be made current) is refused: the current one stays. One that fails its check
 (`IncompatibleProjectError`: `fact.sdk.check`, its `fact` range included) is not tried again, the next commit is, and
 one `error` notification says why. Any other failure (a clone that failed, git or the file system, Docker stopped) is
@@ -52,6 +56,8 @@ class VersionOps:
     replaced: Callable[[ProjectWorkflows | None, ProjectWorkflows], None]  # record (old, or None for a first, new)
     forgot: Callable[[ProjectWorkflows], None]  # record a drained version gone
     homes: Callable[[], Awaitable[dict[str, str]]] | None = None  # every registered project's home, read now
+    drop: Callable[[str], Awaitable[None]] | None = None  # remove what is kept of a deleted project; raise to retry
+    kept: Callable[[], Awaitable[set[str]]] | None = None  # the projects the worker still keeps something of on disk
 
 
 class ConfigVersions:
@@ -66,6 +72,7 @@ class ConfigVersions:
         self._seen: dict[str, str] = {}  # project name to the last home SHA settled (loaded, or failing its check)
         self._notified: dict[str, str] = {}  # project name to the refusal last notified, so a retry notifies once
         self._failures: dict[str, tuple[str | None, int]] = {}  # project name to (SHA, rounds in a row) failing
+        self.dropping: set[str] = set()  # deleted projects whose removal is not done yet
         self._watching = True
 
     async def start(
@@ -126,7 +133,8 @@ class ConfigVersions:
     async def check(self) -> None:
         """One round: look for a new version of each project (when watching), then stop the drained versions."""
         if self._still_watching():
-            await self._add_registered()
+            await self._read_registry()
+            await self._remove_dropped()
             for project, home in list(self._homes.items()):
                 try:
                     await self._check_project(project, home)
@@ -142,11 +150,13 @@ class ConfigVersions:
         self._watching = watching
         return watching
 
-    async def _add_registered(self) -> None:
-        """Watch the projects registered since the last round; an unreadable registry waits for the next one."""
+    async def _read_registry(self) -> None:
+        """Watch the projects registered since the last round, drop those deleted; an unreadable registry waits."""
         if self._ops.homes is None:
             return
         try:
+            # read before the registry, so a project registered (and pinned) meanwhile is never taken for a deleted one
+            kept = await self._ops.kept() if self._ops.kept is not None else set()
             homes = await self._ops.homes()
         except Exception as exc:  # noqa: BLE001 - the API restarting: asked again next round
             log.warning("project_registry_unreadable", error=str(exc))
@@ -155,6 +165,37 @@ class ConfigVersions:
             if project not in self._homes:
                 log.info("project_registered", project=project, home=home)
                 self._homes[project] = home
+                self.dropping.discard(project)  # registered again: nothing more to remove
+        for project in sorted((set(self._homes) | kept) - homes.keys()):
+            if project in self._homes or project not in self.dropping:  # a leftover: dropped before a restart
+                await self._drop(project)
+
+    async def _drop(self, project: str) -> None:
+        """Stop serving a project the registry no longer lists: stop its versions' workers, then forget it."""
+        log.info("project_unregistered", project=project)
+        for known in (self._homes, self._seen, self._notified, self._failures):
+            known.pop(project, None)
+        versions = [v for v in (self.current.pop(project, None), *self.draining.values()) if v and v.project == project]
+        for version in versions:
+            self.draining.pop(version.version, None)
+            try:
+                await self._stop_workers(version)
+            except Exception:
+                log.exception("dropped_workers_not_stopped", project=project, version=version.version)
+        if self._ops.drop is not None:
+            self.dropping.add(project)
+
+    async def _remove_dropped(self) -> None:
+        """Remove what is kept of each dropped project; a failure is logged and tried again next round."""
+        drop = self._ops.drop
+        for project in sorted(self.dropping) if drop is not None else []:
+            try:
+                await drop(project)
+            except Exception as exc:  # noqa: BLE001 - Temporal refusing (pollers), a file held: next round
+                log.warning("project_removal_failed", project=project, error=str(exc))
+                continue
+            self.dropping.discard(project)
+            log.info("project_removed", project=project)
 
     async def _refuse(self, item: Refused) -> None:
         """Send the `error` notification, once per project and refusal however often a retry fails the same way."""
