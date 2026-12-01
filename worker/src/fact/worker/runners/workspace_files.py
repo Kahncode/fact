@@ -14,6 +14,10 @@ from filelock import AsyncFileLock
 
 WORKSPACE_MD = "WORKSPACE.md"
 
+# a light workspace's clone (`WorkspaceSpec.shallow`): the tip of every branch, its files fetched as they are read,
+# so a resumed task branch is found and a repository of any size clones in seconds
+SHALLOW_CLONE = ("--depth", "1", "--no-single-branch", "--filter=blob:none")
+
 
 def folder(full_name: str) -> str:
     return full_name.partition("/")[2]

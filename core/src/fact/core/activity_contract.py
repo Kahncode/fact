@@ -73,6 +73,7 @@ from fact.core.session_inputs import SessionFileInput
 from fact.core.types import MergeMethod
 
 __all__ = [
+    "ACTIVATE_PROJECT",
     "ACTIVITY_SPECS",
     "AGENT_INTERRUPTED",
     "AGENT_STEP",
@@ -85,6 +86,7 @@ __all__ = [
     "CONTROL_DURATION",
     "CONTROL_QUEUE",
     "DESCRIBE_CHANGE_SET",
+    "DETECT_HOME",
     "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
     "FALLBACK_POLL",
@@ -123,6 +125,7 @@ __all__ = [
     "REVIEW_TIMEOUT",
     "SAVE_SESSION",
     "SCRIPT_STEP",
+    "SEED_HOME",
     "SHELL_STEP",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
@@ -246,6 +249,11 @@ REQUEST_REVIEW = "request_review"
 WAIT_FOR_ANSWER = "wait_for_answer"
 APP_SLUG = "app_slug"
 FIRE_SCHEDULED_TASK = "fire_scheduled_task"  # `fire_schedule`'s one activity: tells the API the task is due
+# the factory's `onboard` workflow (`fact.core.onboarding`): read the home on GitHub, give an empty one its first
+# commit, and make the project active once its `.fact/` is merged
+DETECT_HOME = "detect_home"
+SEED_HOME = "seed_home"
+ACTIVATE_PROJECT = "activate_project"
 
 # `agent_step` fails with this ApplicationError type when the worker stops during the session; `details[0]` is the
 # session id to resume. A worker that dies outright surfaces as a heartbeat timeout whose last heartbeat details carry
@@ -353,6 +361,9 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     WAIT_FOR_ANSWER: ActivitySpec("control", ANSWER_TIMEOUT, LONG_WAIT_RETRY),
     APP_SLUG: _CONTROL,
     FIRE_SCHEDULED_TASK: _CONTROL,  # on `FACTORY_QUEUE`, beside its workflow: one call to the API
+    DETECT_HOME: _CONTROL,  # reads only
+    SEED_HOME: _CONTROL,  # idempotent: a home with a commit is left as it is
+    ACTIVATE_PROJECT: _CONTROL,  # idempotent: activating again records the repositories again
 }
 
 

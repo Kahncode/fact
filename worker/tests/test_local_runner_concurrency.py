@@ -47,8 +47,8 @@ async def test_a_second_attempt_never_deletes_the_workspace_the_first_returns(
     inside, release = asyncio.Event(), asyncio.Event()
     clone = stale._clone  # noqa: SLF001
 
-    async def slow_clone(repo: RepoCheckout, path: Path) -> str:
-        branch = await clone(repo, path)
+    async def slow_clone(repo: RepoCheckout, path: Path, *, shallow: bool = False) -> str:
+        branch = await clone(repo, path, shallow=shallow)
         inside.set()
         await release.wait()  # Temporal has given up on this attempt, which still runs
         return branch

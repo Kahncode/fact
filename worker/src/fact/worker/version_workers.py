@@ -34,6 +34,7 @@ from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
+from fact.worker.activities.onboarding import OnboardingActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
@@ -125,6 +126,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     shell = ShellActivities(runner, reporter)
     push = PushActivities(runner, run_github, reporter)
     registry = ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner reads its pool's projects
+    onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
@@ -164,6 +166,9 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,
         HandoffActivities(settings.api_url, http).write_handoff,
+        onboarding.detect_home,
+        onboarding.seed_home,
+        onboarding.activate_project,
     ]
 
 

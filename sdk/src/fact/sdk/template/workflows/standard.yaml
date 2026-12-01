@@ -1,0 +1,15 @@
+# Settings of the `standard` workflow (standard.py).
+# The tasks it serves: every type and complexity (it is also the project's default workflow).
+serves:
+  types: [feature, chore, bug]
+  complexities: [trivial, standard, complex]
+# Per stage id: harness, model, prompt (.fact/prompts/<name>.md) and max_fixes. "*" sets the harness and model of
+# every stage; a field left unset falls through to "*", then to `defaults` in .fact/project.yaml.
+stages:
+  implement:
+    prompt: implement
+  checks:
+    prompt: fix_checks
+    max_fixes: 3
+  wait_for_ci:
+    max_fixes: 2

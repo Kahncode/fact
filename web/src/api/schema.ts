@@ -2120,6 +2120,10 @@ export interface components {
         };
         /** GateAnswerIn */
         GateAnswerIn: {
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
             decision: components["schemas"]["GateDecision"];
             /**
              * Note
@@ -2604,7 +2608,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputKind: "change_set" | "deployment" | "tasks";
+        OutputKind: "change_set" | "deployment" | "tasks" | "project";
         /**
          * OutputName
          * @description A step's output files: its log, and an agent step's transcript.

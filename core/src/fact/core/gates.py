@@ -41,6 +41,7 @@ class GateAnswer(_Model):
     gate_id: str
     decision: GateDecision
     note: str = Field(default="", max_length=NOTE_MAX_CHARS)
+    data: dict[str, Any] = Field(default_factory=dict)  # what the gate asks for, such as onboarding's choices
 
 
 class OpenGate(_Model):

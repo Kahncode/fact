@@ -16,6 +16,7 @@ from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.workspace_files import (
+    SHALLOW_CLONE,
     WORKSPACE_MD,
     folder,
     make_writable_and_retry,
@@ -188,7 +189,7 @@ class LocalRunner:
             for repo in spec.repos:
                 clone = root / folder(repo.full_name)
                 repos[repo.full_name] = str(clone)
-                branches[repo.full_name] = await self._clone(repo, clone)
+                branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
             write_workspace_md(root, spec, branches)
         except BaseException:
             await self._remove(root)
@@ -196,14 +197,16 @@ class LocalRunner:
         log.info("workspace_ready", run_id=spec.run_id, root=str(root), repos=list(repos), branches=branches)
         return self._handle(spec.run_id, root, repos, branches)
 
-    async def _clone(self, repo: RepoCheckout, clone: Path) -> str:
+    async def _clone(self, repo: RepoCheckout, clone: Path, *, shallow: bool = False) -> str:
         """
         Clone the repository (LFS included) and check out its task branch: from `origin/<branch>` if pushed, else new.
 
         The branch is always the task's own: a task has one active run at a time, and a workspace left behind keeps
-        its unpushed commits in its own clone.
+        its unpushed commits in its own clone. `shallow`: only each branch's tip, its files fetched as they are read.
         """
-        await self._git("clone", "--no-checkout", self.remote_url(repo.full_name), str(clone), cwd=clone.parent)
+        depth = SHALLOW_CLONE if shallow else ()
+        url = self.remote_url(repo.full_name)
+        await self._git("clone", "--no-checkout", *depth, url, str(clone), cwd=clone.parent)
         await self._install_lfs(clone)  # before the checkout, which then downloads the LFS files
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         resumed = await self._git_ok("rev-parse", "--verify", "--quiet", remote_branch, cwd=clone)

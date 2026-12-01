@@ -25,7 +25,7 @@ from fact.worker.runners import docker_cli
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.docker_cli import WORKSPACE, container_name
 from fact.worker.runners.local import check_repos, check_run_id, commit_identity, github_url
-from fact.worker.runners.workspace_files import WORKSPACE_MD, folder, run_lock, workspace_md
+from fact.worker.runners.workspace_files import SHALLOW_CLONE, WORKSPACE_MD, folder, run_lock, workspace_md
 
 log = get_logger(__name__)
 
@@ -124,7 +124,7 @@ class DockerRunner:
             helper = ["config", "--global", "credential.https://github.com.helper", _CREDENTIAL_HELPER]
             await self._git(spec.run_id, helper, WORKSPACE, {})
             full_names = [repo.full_name for repo in spec.repos]
-            branches = {repo.full_name: await self._clone(spec.run_id, repo, full_names) for repo in spec.repos}
+            branches = {repo.full_name: await self._clone(spec, repo, full_names) for repo in spec.repos}
             await self._write(spec.run_id, WORKSPACE / WORKSPACE_MD, workspace_md(spec, branches))
         except BaseException:
             await docker_cli.remove(spec.run_id)
@@ -132,18 +132,19 @@ class DockerRunner:
         log.info("workspace_ready", run_id=spec.run_id, image=image, repos=[r.full_name for r in spec.repos])
         return self._handle(spec, branches)
 
-    async def _clone(self, run_id: str, repo: RepoCheckout, full_names: Sequence[str]) -> str:
+    async def _clone(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
         """
         Clone in full (LFS included) and check out the task branch: from `origin/<branch>` if pushed, else new.
 
         Each network command (the clone, the checkout that downloads LFS objects) gets its own fresh token, so a long
-        prepare never outlives the one it started with.
+        prepare never outlives the one it started with. A shallow spec clones only each branch's tip, blobless.
         """
+        run_id = spec.run_id
         clone = _clone(repo.full_name)
         url = self.remote_url(repo.full_name)
-        await self._git(
-            run_id, ["clone", "--no-checkout", url, str(clone)], WORKSPACE, await self._token_env(run_id, full_names)
-        )
+        depth = list(SHALLOW_CLONE) if spec.shallow else []
+        argv = ["clone", "--no-checkout", *depth, url, str(clone)]
+        await self._git(run_id, argv, WORKSPACE, await self._token_env(run_id, full_names))
         await self._git(run_id, ["lfs", "install", "--local"], clone, {})
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         try:

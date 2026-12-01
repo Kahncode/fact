@@ -52,6 +52,8 @@ class FactWorkflow:
     sandbox_args: ClassVar[tuple[str, ...]] = ()  # extra `docker run` arguments, after the pool's `run_args`
     # a light workspace (planning, onboarding): the repositories checked out, no `setup` run, nothing of them executed
     light_workspace: ClassVar[bool] = False
+    # each repository cloned shallow and blobless (`--depth 1 --filter=blob:none`): onboarding reads only the tip
+    shallow_clone: ClassVar[bool] = False
     # a planning run: checkpoints land on the default branch, only under the planning paths (`fact.sdk.checkpoints`)
     planning: ClassVar[bool] = False
 

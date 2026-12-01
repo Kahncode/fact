@@ -1,0 +1,6 @@
+# Settings of the `onboard` workflow (onboard.py): it serves the onboarding tasks fact opens for a new project
+# (`fact:factory/onboard-<name>`, work type `onboard`). No stage sets a harness or model: its agents (`write` and the
+# check's fix) come later; the change set's own sessions take the built-in defaults.
+serves:
+  types: [onboard]
+  complexities: [trivial, standard, complex]
