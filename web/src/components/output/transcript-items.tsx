@@ -8,6 +8,8 @@ import {
   type FieldsView,
 } from "@/components/output/fields-view";
 import { CopyBox } from "@/components/ui/copy-button";
+import { Heading } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
 import { agentSeconds, agentStatus, callLabel, workSummary } from "@/lib/work-summary";
@@ -15,7 +17,8 @@ import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
 
-// The rows of a transcript: an agent's message in full, a folded work row, a subagent's one line, the answer card.
+// The rows of a transcript: an agent's message in full, a folded work row (a Disclosure line: mono 12 px, the card
+// fill and a border once open), a subagent's one line, the answer card.
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -53,7 +56,7 @@ function Block({ label, text, capped }: { label: string; text: string; capped: b
 function CallRow({ call }: { call: ToolCall }) {
   const failed = call.result?.isError === true;
   return (
-    <details className="group rounded-md px-2 py-1 open:bg-card">
+    <details className="group rounded-md border border-transparent px-2 py-1 open:border-border open:bg-card">
       <summary className="cursor-pointer truncate font-mono text-xs">
         <span className={cn(failed && "text-status-failed")}>{callLabel(call)}</span>
         {!call.result && <span className="text-muted-foreground"> · running</span>}
@@ -78,18 +81,20 @@ export function WorkRow({
   onToggle: () => void;
 }) {
   return (
-    <div className="py-1">
+    <div
+      className={cn("my-1 rounded-md border border-transparent", open && "border-border bg-card")}
+    >
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground hover:bg-accent"
+        className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
         {workSummary(calls)}
       </button>
       {open && (
-        <div role="group" aria-label="Tool calls" className="ml-5 flex flex-col border-l pl-2">
+        <div role="group" aria-label="Tool calls" className="mb-1 ml-6 flex flex-col border-l pl-2">
           {calls.map((call) => (
             <CallRow key={call.id} call={call} />
           ))}
@@ -123,8 +128,8 @@ export function SubagentLine({
         aria-pressed={open}
         onClick={onOpen}
         className={cn(
-          "flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:bg-accent",
-          open && "border-sage bg-paper-sunken",
+          "flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+          open && "border-sage-ink bg-sage-soft hover:bg-sage-soft",
         )}
       >
         <StatusDot status={AGENT_STATUS[status]} size={8} pulse={status === "running"} />
@@ -169,17 +174,18 @@ export function AnswerCard({ answer }: { answer: Answer }) {
     <section
       aria-label="Answer"
       className={cn(
-        "my-2 flex flex-col gap-2 rounded-md border bg-card p-3 text-sm",
+        CARD,
+        "my-2 flex flex-col gap-2 p-3 text-sm",
         answer.isError && "border-status-failed/50",
       )}
     >
       <div className="flex items-center gap-2">
-        <h3 className="flex items-center gap-2 font-semibold">
+        <Heading level="subsection" className="flex items-center gap-2">
           Answer
           <span className="rounded-md bg-paper-sunken px-1.5 font-mono text-xs font-normal">
             {status ?? (answer.isError ? `error: ${answer.subtype}` : answer.subtype)}
           </span>
-        </h3>
+        </Heading>
         {answer.structured && (
           <FieldsSwitch label="Answer view" value={view} onChange={setView} className="ml-auto" />
         )}
@@ -197,8 +203,8 @@ export function AnswerCard({ answer }: { answer: Answer }) {
 export function ReturnedCard({ call }: { call: ToolCall }) {
   if (!call.result) return null;
   return (
-    <section aria-label="Returned" className="my-2 rounded-md border bg-card p-3 text-sm">
-      <h3 className="font-semibold">{call.result.isError ? "Failed" : "Returned"}</h3>
+    <section aria-label="Returned" className={cn(CARD, "my-2 flex flex-col gap-2 p-3 text-sm")}>
+      <Heading level="subsection">{call.result.isError ? "Failed" : "Returned"}</Heading>
       <CopyBox text={call.result.text} label="Copy what it returned">
         <p className="reading break-words whitespace-pre-wrap">{call.result.text}</p>
       </CopyBox>

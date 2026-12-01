@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DetailHeader, Figure } from "@/components/detail-header";
+import { Callout } from "@/components/ui/callout";
 import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { StatusChip } from "@/components/ui/chip";
@@ -44,9 +45,9 @@ function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
     <div className="flex flex-wrap items-center gap-2">
       <StatusChip status={runStatus(run)}>{runState(run)}</StatusChip>
       {reason && (
-        <span role="status" className="rounded-md bg-status-waiting/20 px-2 py-1 text-sm">
+        <Callout tone="attention" role="status" className="py-1">
           {reason}
-        </span>
+        </Callout>
       )}
     </div>
   );

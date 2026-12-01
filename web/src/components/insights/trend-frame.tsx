@@ -1,5 +1,7 @@
 import { useState, type ReactNode, type RefObject } from "react";
 
+import { Heading } from "@/components/ui/heading";
+import { ChartTooltip, type ChartTooltipRow } from "@/components/ui/tooltip";
 import { WIDTH, dayLabel } from "@/lib/day-chart";
 import { columns, labelEvery, weekTicks, type Columns } from "@/lib/trend-chart";
 import { useElementWidth } from "@/lib/use-element-width";
@@ -21,6 +23,12 @@ export interface LegendEntry {
   color: string; // a `bg-*` class for bar and area, `border-*` for line and ring
 }
 
+/** A day's tooltip: its series rows (swatch, name, mono value), and a line under them. */
+export interface TipContent {
+  rows: readonly ChartTooltipRow[];
+  footer?: ReactNode;
+}
+
 export interface PlotProps<T extends { day: string }> {
   days: readonly T[];
   hovered: number | null;
@@ -39,7 +47,7 @@ interface TrendChartProps<T extends { day: string }> {
   plot: (props: PlotProps<T>) => ReactNode;
   /** Drawn over the plot, outside its image, for marks of its own to click (a version line). */
   overlay?: (props: PlotProps<T>) => ReactNode;
-  tooltip: (day: T) => ReactNode;
+  tooltip: (day: T) => TipContent;
   /** Beside the title, such as a switch between views of the chart. */
   controls?: ReactNode;
   /** The heading's level: 2 on a page, 3 in a panel. */
@@ -51,7 +59,7 @@ function Figures({ title, figures }: { title: string; figures: readonly Figure[]
     <dl aria-label={`${title} figures`} className="flex flex-wrap gap-x-6 gap-y-2">
       {figures.map((figure) => (
         <div key={figure.label} className="flex flex-col">
-          <dd className="font-mono text-xl font-bold tabular-nums">
+          <dd className="font-mono text-lg font-bold tabular-nums">
             {figure.value}
             {figure.note && (
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">
@@ -67,10 +75,10 @@ function Figures({ title, figures }: { title: string; figures: readonly Figure[]
 }
 
 const MARKS: Record<LegendEntry["mark"], string> = {
-  bar: "size-2.5 rounded-sm",
-  area: "size-2.5 rounded-sm opacity-40",
+  bar: "size-2.5 rounded-xs",
+  area: "size-2.5 rounded-xs opacity-40",
   line: "h-0 w-3.5 border-t-2",
-  ring: "size-2.5 rounded-full border-2",
+  ring: "size-2.5 rounded-xs border-2",
 };
 
 function Legend({ title, entries }: { title: string; entries: readonly LegendEntry[] }) {
@@ -83,17 +91,6 @@ function Legend({ title, entries }: { title: string; entries: readonly LegendEnt
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A tooltip line: a swatch, what it is, its value. */
-export function TipRow({ swatch, label, value }: { swatch: string; label: string; value: string }) {
-  return (
-    <p className="flex items-center gap-2">
-      <span aria-hidden="true" className={cn("size-2.5 rounded-sm", swatch)} />
-      <span className="text-muted-foreground">{label}</span>
-      <span className="ml-auto pl-3 font-mono font-bold">{value}</span>
-    </p>
   );
 }
 
@@ -123,7 +120,7 @@ export function YGrid({
         x={at.left - 8}
         y={y(tick) + 4}
         textAnchor="end"
-        className="fill-muted-foreground font-mono text-[11px]"
+        className="fill-muted-foreground font-mono text-xs"
       >
         {format(tick)}
       </text>
@@ -147,7 +144,7 @@ export function EndLabel({
     <text
       x={at.right + 6}
       y={y + 4}
-      className={cn("fill-foreground font-mono text-[11px] font-semibold", className)}
+      className={cn("fill-foreground font-mono text-xs font-semibold", className)}
     >
       {children}
     </text>
@@ -162,7 +159,7 @@ function DateTicks({ days, at, y }: { days: readonly { day: string }[]; at: Colu
       x={index === 0 ? at.x(0) : index === last && last > 0 ? at.x(last + 1) : at.cx(index)}
       y={y}
       textAnchor={index === 0 ? "start" : index === last ? "end" : "middle"}
-      className="fill-muted-foreground font-mono text-[11px]"
+      className="fill-muted-foreground font-mono text-xs"
     >
       {dayLabel(days[index]?.day ?? "")}
     </text>
@@ -202,24 +199,23 @@ function Tooltip({
   index,
   count,
   title,
-  children,
+  content,
 }: {
   at: Columns;
   index: number;
   count: number;
   title: string;
-  children: ReactNode;
+  content: TipContent;
 }) {
   const right = index < count / 2;
   return (
-    <div
-      role="tooltip"
+    <ChartTooltip
+      title={title}
+      rows={content.rows}
+      footer={content.footer}
       style={right ? { left: at.x(index + 1) + 6 } : { right: at.width - at.x(index) + 6 }}
-      className="pointer-events-none absolute top-0 z-10 w-max rounded-md border bg-popover px-3 py-2 text-xs shadow-sm"
-    >
-      <p className="mb-1 font-medium">{title}</p>
-      {children}
-    </div>
+      className="top-0"
+    />
   );
 }
 
@@ -266,23 +262,23 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
         </svg>
       )}
       {day && hovered !== null && (
-        <Tooltip at={at} index={hovered} count={days.length} title={dayLabel(day.day)}>
-          {props.tooltip(day)}
-        </Tooltip>
+        <Tooltip
+          at={at}
+          index={hovered}
+          count={days.length}
+          title={dayLabel(day.day)}
+          content={props.tooltip(day)}
+        />
       )}
     </div>
   );
 }
 
 export function TrendChart<T extends { day: string }>(props: TrendChartProps<T>) {
-  const Heading = props.level === 3 ? "h3" : "h2";
   return (
     <section aria-labelledby={props.id} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading
-          id={props.id}
-          className={props.level === 3 ? "text-base font-semibold" : "text-lg font-semibold"}
-        >
+        <Heading id={props.id} level={props.level === 3 ? "subsection" : "section"}>
           {props.title}
         </Heading>
         {props.controls}

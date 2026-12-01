@@ -5,6 +5,24 @@
     <link rel="icon" type="image/png" href="/brand/avatar.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>fact</title>
+    <!--
+      The theme before first paint (docs/web/design/DESIGN.md, Dark theme): the choice saved by the user menu
+      (src/lib/theme.ts, the same key), else the system's. Inline, so the page never flashes the other theme.
+    -->
+    <script>
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("fact-theme");
+        } catch (error) {
+          saved = null;
+        }
+        var dark =
+          saved === "dark" ||
+          (saved !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

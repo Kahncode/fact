@@ -95,7 +95,7 @@ export function StageNodeView({ data }: NodeProps<StageNode>) {
   const box = cn(
     "flex h-full w-full flex-col justify-center gap-1 rounded-md border-2 bg-card px-2.5 text-left shadow-sm",
     node.status ? NODE_STYLES[node.status] : "border-border",
-    cursor && node.status && "shadow-md",
+    cursor && node.status && "shadow-popover",
     selected && "ring-2 ring-ink",
     linked === "highlighted" && "ring-2 ring-sage/60",
     linked === "selected" && "bg-sage-soft ring-2 ring-sage",

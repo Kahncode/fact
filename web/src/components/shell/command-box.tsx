@@ -5,6 +5,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { projectsQuery, searchQuery } from "@/api/queries";
 import { useSyncTask } from "@/api/task-label-queries";
+import { Kbd } from "@/components/ui/chip";
+import { Input } from "@/components/ui/input";
+import { MENU_ROW } from "@/components/ui/menu";
+import { POPOVER_SURFACE } from "@/components/ui/surface";
 import { commandItems, type Command, type CommandItem } from "@/lib/commands";
 import { usePageActionList } from "@/lib/page-actions";
 import { useRecent } from "@/lib/recent";
@@ -162,7 +166,7 @@ export function CommandBox() {
   useFocusKeys(input);
   return (
     <div className="relative flex min-w-0 flex-1 items-center sm:max-w-80">
-      <input
+      <Input
         ref={input}
         type="search"
         role="combobox"
@@ -185,11 +189,9 @@ export function CommandBox() {
           box.setOpen(false);
         }}
         onKeyDown={box.onKeyDown}
-        className="h-9 w-full min-w-0 rounded-md border bg-card pr-8 pl-3 text-sm placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="pr-8"
       />
-      <kbd className="pointer-events-none absolute right-2 rounded-sm border px-1.5 text-xs text-muted-foreground">
-        /
-      </kbd>
+      <Kbd className="pointer-events-none absolute right-2">/</Kbd>
       {box.open && (
         <CommandList
           id={listId}
@@ -224,10 +226,15 @@ function CommandList({
       id={id}
       role="listbox"
       aria-label="Results"
-      className="shadow-md absolute top-full right-0 z-50 mt-1 max-h-96 w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border bg-popover py-1 text-sm"
+      className={cn(
+        POPOVER_SURFACE,
+        "absolute top-full right-0 z-30 mt-1 flex max-h-96 w-[min(28rem,calc(100vw-2rem))] flex-col gap-0.5 overflow-y-auto p-1 text-sm",
+      )}
     >
       {items.length === 0 && (
-        <li className="px-3 py-2 text-muted-foreground">{searching ? "Searching…" : "No match"}</li>
+        <li className="px-2 py-1.5 text-muted-foreground">
+          {searching ? "Searching…" : "No match"}
+        </li>
       )}
       {items.map((item, index) => (
         <li
@@ -245,10 +252,7 @@ function CommandList({
           onClick={() => {
             onChoose(item);
           }}
-          className={cn(
-            "flex cursor-pointer items-baseline gap-2 px-3 py-1.5",
-            index === active && "bg-accent",
-          )}
+          className={cn(MENU_ROW, "cursor-pointer items-baseline", index === active && "bg-accent")}
         >
           {(index === 0 || items[index - 1]?.group !== item.group) && (
             <span className="w-16 shrink-0 text-xs text-muted-foreground">{item.group}</span>

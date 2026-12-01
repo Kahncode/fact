@@ -1,5 +1,8 @@
 import { useId, type ReactNode } from "react";
 
+import { Section as PageSection } from "@/components/ui/heading";
+import { Surface } from "@/components/ui/surface";
+
 // Read-only settings as label and value rows; each value is labeled by its term, so it can be found by it.
 
 export function Fields({ children }: { children: ReactNode }) {
@@ -33,7 +36,7 @@ export function CodeList({ items }: { items: readonly string[] }) {
     <ul className="flex flex-wrap gap-1.5">
       {items.map((item) => (
         <li key={item}>
-          <code className="rounded bg-muted px-1.5 py-0.5 text-sm">{item}</code>
+          <code className="rounded-md bg-muted px-1.5 py-0.5 text-sm">{item}</code>
         </li>
       ))}
     </ul>
@@ -52,14 +55,8 @@ export function Section({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="text-xl">
-          {title}
-        </h2>
-        {action}
-      </div>
-      <div className="flex flex-col gap-4 rounded-md border bg-card px-4 py-4">{children}</div>
-    </section>
+    <PageSection id={id} title={title} actions={action}>
+      <Surface className="flex flex-col gap-4">{children}</Surface>
+    </PageSection>
   );
 }

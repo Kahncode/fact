@@ -55,10 +55,10 @@ export function MenuItem({
   children,
   ...props
 }: ComponentProps<"button"> & {
-  icon?: IconName;
-  kbd?: string;
+  icon?: IconName | undefined;
+  kbd?: string | undefined;
   danger?: boolean;
-  checked?: boolean;
+  checked?: boolean | undefined;
   asChild?: boolean;
 }) {
   const Row = asChild ? Slot : "button";

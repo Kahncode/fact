@@ -16,6 +16,8 @@ import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
+import { Heading } from "@/components/ui/heading";
+import { Surface } from "@/components/ui/surface";
 
 // A project Home's Queue (docs/spec/11-ui-and-notifications.md, Home), one card: what runs (one row per task, with
 // what its run does), what is up next in the scheduler's order (a task waiting only on tasks running or up next is
@@ -73,10 +75,10 @@ function Part({
 }) {
   return (
     <div className={cn("flex flex-col", !first && "mt-1 border-t pt-1")}>
-      <h3 className="flex items-center gap-1.5 px-3 pt-1.5 pb-0.5 font-sans text-xs font-medium text-muted-foreground">
+      <Heading level="label" className="flex items-center gap-1.5 px-3 pt-1.5 pb-0.5">
         <Icon name={icon} />
         {title} <span className="font-mono font-bold">{count}</span>
-      </h3>
+      </Heading>
       {children}
     </div>
   );
@@ -173,7 +175,7 @@ export function Queue({ project }: { project: string }) {
         />
       )}
       {!pending && !tasks.isError && !runs.isError && (
-        <div className="flex grow flex-col rounded-md border bg-card py-1">
+        <Surface padding="none" className="flex grow flex-col py-1">
           <Part icon="runs" title="Running" count={running.length} first>
             {running.length === 0 ? (
               <p className="px-3 py-1.5 text-sm text-muted-foreground">Nothing is running.</p>
@@ -195,7 +197,7 @@ export function Queue({ project }: { project: string }) {
             <More hidden={next.length - HOME_SHOWN} link={link} />
           </Part>
           <Held project={project} held={held} />
-        </div>
+        </Surface>
       )}
     </HomeSection>
   );

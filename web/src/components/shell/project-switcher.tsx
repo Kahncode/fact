@@ -1,40 +1,18 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ProjectMenuRow } from "@/components/projects/project-summary";
 import { useProjectSummaries } from "@/components/projects/summary";
+import { Input } from "@/components/ui/input";
+import { Menu, MenuFooter, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { Popover } from "@/components/ui/popover";
 import { OPEN_SWITCHER } from "@/lib/shortcuts";
 import { tabRoute } from "@/lib/switch-tab";
 
 // The project switcher (docs/spec/11-ui-and-notifications.md, Pages and URLs): first in the header on every page. It
 // names where you are (Home, or the project with how many of its tasks need you) and opens Home, every project as the
-// user home's cards show it, and All projects. Picking a project keeps the tab you are on. `g p` opens it.
-
-function useDismiss(open: boolean, close: () => void) {
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) {
-        close();
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        close();
-      }
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, close]);
-  return root;
-}
+// user home's cards show it, and All projects. Picking a project keeps the tab you are on. `g p` opens it. It is the
+// switcher shape of the shared menu (a search field, the list, a footer action) in a `Popover`.
 
 function Caret() {
   return (
@@ -46,7 +24,7 @@ function Caret() {
 
 function Count({ value }: { value: number }) {
   return value > 0 ? (
-    <span className="rounded-full bg-sage px-1.5 font-mono text-xs font-bold text-primary-foreground">
+    <span className="rounded-md bg-sage px-1.5 font-mono text-xs font-bold text-primary-foreground">
       {value}
       <span className="sr-only"> need you</span>
     </span>
@@ -72,19 +50,15 @@ function HomeItem({
   onPick: () => void;
 }) {
   return (
-    <Link
-      to="/"
-      role="menuitem"
-      aria-current={current ? "true" : undefined}
-      onClick={onPick}
-      className="flex items-center gap-2 rounded-sm px-3 py-2 hover:bg-accent aria-[current=true]:bg-sage-soft"
-    >
-      <span className="flex-1">
-        <span className="block font-heading font-semibold">Home</span>
-        <span className="text-xs text-ink-muted">Your inbox across projects</span>
-      </span>
-      <Count value={total} />
-    </Link>
+    <MenuItem asChild className="aria-[current=true]:bg-sage-soft">
+      <Link to="/" aria-current={current ? "true" : undefined} onClick={onPick}>
+        <span className="flex-1">
+          <span className="block font-heading font-semibold">Home</span>
+          <span className="text-xs text-ink-muted">Your inbox across projects</span>
+        </span>
+        <Count value={total} />
+      </Link>
+    </MenuItem>
   );
 }
 
@@ -109,13 +83,13 @@ function ProjectList({
   return (
     <>
       {projects.isPending && (
-        <p className="px-3 py-1.5 text-muted-foreground">Loading the projects…</p>
+        <p className="px-2 py-1.5 text-muted-foreground">Loading the projects…</p>
       )}
       {projects.isError && (
-        <p className="px-3 py-1.5 text-status-failed">Could not load the projects.</p>
+        <p className="px-2 py-1.5 text-status-failed">Could not load the projects.</p>
       )}
       {projects.data && shown.length === 0 && (
-        <p className="px-3 py-1.5 text-muted-foreground">No project matches.</p>
+        <p className="px-2 py-1.5 text-muted-foreground">No project matches.</p>
       )}
       <div className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
         {shown.map((summary) => (
@@ -145,12 +119,9 @@ function SwitcherMenu({
   const [filter, setFilter] = useState("");
   const total = summaries.summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
   return (
-    <div
-      role="menu"
-      aria-label="Switch project"
-      className="shadow-md absolute top-full left-0 z-20 mt-1 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-md border bg-popover p-1.5 text-sm"
-    >
-      <input
+    <Menu label="Switch project">
+      <Input
+        size="sm"
         autoFocus
         aria-label="Find a project"
         placeholder="Find a project…"
@@ -158,21 +129,23 @@ function SwitcherMenu({
         onChange={(event) => {
           setFilter(event.target.value);
         }}
-        className="mb-1 h-8 rounded-md border bg-paper px-2.5 text-sm placeholder:text-ink-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        // Home and End stay the field's own; the arrow keys go on to the menu's rows
+        onKeyDown={(event) => {
+          if (event.key === "Home" || event.key === "End") event.stopPropagation();
+        }}
+        className="mb-1"
       />
       <HomeItem current={current === undefined} total={total} onPick={onPick} />
-      <div className="my-1 border-t" />
+      <MenuSeparator />
       <ProjectList summaries={summaries} filter={filter} current={current} onPick={onPick} />
-      <div className="my-1 border-t" />
-      <Link
-        to="/projects"
-        role="menuitem"
-        onClick={onPick}
-        className="rounded-sm px-3 py-1.5 font-medium text-sage-ink hover:bg-accent"
-      >
-        All projects →
-      </Link>
-    </div>
+      <MenuFooter className="p-1">
+        <MenuItem asChild className="font-medium text-sage-ink">
+          <Link to="/projects" onClick={onPick}>
+            All projects →
+          </Link>
+        </MenuItem>
+      </MenuFooter>
+    </Menu>
   );
 }
 
@@ -184,27 +157,33 @@ export function ProjectSwitcher({ current }: { current: string | undefined }) {
   const show = useCallback(() => {
     setOpen(true);
   }, []);
-  const root = useDismiss(open, close);
   const summaries = useProjectSummaries();
   useOpenEvent(show);
   const here = summaries.summaries.find((summary) => summary.project.name === current);
   const total = summaries.summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
   return (
-    <div ref={root} className="relative min-w-0">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-        className="flex max-w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 font-heading text-lg font-semibold hover:bg-accent"
-      >
-        <span className="truncate">{current ?? "Home"}</span>
-        <Count value={current === undefined ? total : (here?.needsYou ?? 0)} />
-        <Caret />
-      </button>
-      {open && <SwitcherMenu current={current} summaries={summaries} onPick={close} />}
-    </div>
+    <Popover
+      open={open}
+      onClose={close}
+      rootClassName="min-w-0"
+      className="w-80"
+      trigger={
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+          className="flex max-w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 font-heading text-lg font-semibold hover:bg-accent"
+        >
+          <span className="truncate">{current ?? "Home"}</span>
+          <Count value={current === undefined ? total : (here?.needsYou ?? 0)} />
+          <Caret />
+        </button>
+      }
+    >
+      <SwitcherMenu current={current} summaries={summaries} onPick={close} />
+    </Popover>
   );
 }

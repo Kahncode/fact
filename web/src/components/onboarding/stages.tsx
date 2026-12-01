@@ -19,7 +19,7 @@ export function OnboardingStages({ stages }: { stages: readonly WizardStage[] })
             aria-current={stage.place === "current" ? "step" : undefined}
             aria-label={`${stage.label}: ${PLACES[stage.place]}, ${NODE_STATUS_LABELS[stage.status]}`}
             className={cn(
-              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm",
+              "flex items-center gap-2 rounded-md px-3 py-2 text-sm",
               stage.place === "current" && "bg-paper-sunken font-semibold",
               stage.place === "to_come" && "text-ink-muted",
             )}

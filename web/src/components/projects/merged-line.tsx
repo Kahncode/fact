@@ -17,7 +17,7 @@ export function MergedLine({
       {days.map((day) => (
         <span
           key={day.day}
-          className={cn("w-1 rounded-[1px]", day.prs ? "bg-sage" : "bg-line")}
+          className={day.prs ? "w-1 bg-sage" : "w-1 bg-line"}
           style={{ height: day.prs ? `${String(Math.max(20, (day.prs / peak) * 100))}%` : "2px" }}
         />
       ))}

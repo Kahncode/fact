@@ -45,7 +45,7 @@ function File({ text }: { text: string }) {
 /** The Prompt tab: the rendered prompt, whole, with its copy button. */
 export function PromptView({ text }: { text: string }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-md border bg-paper-raised p-3">
+    <div className="min-h-0 flex-1 overflow-auto rounded-md border bg-card p-3">
       <CopyBox text={text} label="Copy prompt" className="rounded-md bg-paper-sunken">
         <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>
       </CopyBox>
@@ -55,7 +55,7 @@ export function PromptView({ text }: { text: string }) {
 
 export function InputsView({ inputs }: { inputs: StepInputs }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto rounded-md border bg-paper-raised p-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto rounded-md border bg-card p-3">
       {inputs.fields && <Fields fields={inputs.fields} />}
       {inputs.file !== undefined && <File text={inputs.file} />}
     </div>

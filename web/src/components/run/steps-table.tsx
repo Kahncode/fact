@@ -154,7 +154,7 @@ export function StepsTable({
       rowKey={(step) => step.id}
       rowProps={(step) => ({
         "data-step": step.id,
-        className: step.id === selected ? "bg-paper-sunken" : undefined,
+        className: step.id === selected ? "bg-sage-soft" : undefined,
       })}
       linked
       rowKeys="Run"

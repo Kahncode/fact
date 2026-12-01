@@ -49,7 +49,7 @@ export function VersionBar({
       role="region"
       aria-label="Workflow version"
       className={cn(
-        "shadow-xs sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border px-3 py-2",
+        "sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border px-3 py-2",
         picked === undefined ? "bg-paper" : "border-sage bg-sage-soft",
       )}
     >

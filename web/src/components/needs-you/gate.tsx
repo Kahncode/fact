@@ -5,6 +5,9 @@ import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/chip";
+import { Field } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 // A gate's card: its question, a reply, then Approve or Reject. The inbox drives it (its `a`/`x` shortcuts and its own
 // answer); everywhere else it answers the gate itself.
@@ -39,18 +42,16 @@ export function GateCard({ question, controls }: { question: string; controls: G
           <LinkifiedText text={question} />
         </p>
       )}
-      <label className="flex flex-col gap-1 font-medium">
-        Reply
-        <textarea
+      <Field label="Reply">
+        <Textarea
           value={note}
           onChange={(event) => {
             onNote(event.target.value);
           }}
           rows={3}
           placeholder="For the run, such as why you reject"
-          className="rounded-md border bg-paper px-3 py-2 text-sm font-normal focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         />
-      </label>
+      </Field>
     </form>
   );
   return (
@@ -63,7 +64,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
         pending={answering === "approve"}
       >
         <Icon name="approve" />
-        Approve {shortcuts && <kbd className="text-xs opacity-70">a</kbd>}
+        Approve {shortcuts && <Kbd>a</Kbd>}
       </Button>
       <Button
         type="button"
@@ -76,7 +77,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
         }}
       >
         <Icon name="reject" />
-        Reject {shortcuts && <kbd className="text-xs opacity-70">x</kbd>}
+        Reject {shortcuts && <Kbd>x</Kbd>}
       </Button>
     </NeedsYouCard>
   );

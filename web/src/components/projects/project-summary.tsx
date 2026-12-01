@@ -3,6 +3,8 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { RelativeTime } from "@/components/relative-time";
 import { MergedLine } from "@/components/projects/merged-line";
 import { mergedCount, type ProjectSummary } from "@/components/projects/summary";
+import { MENU_ROW } from "@/components/ui/menu";
+import { CARD } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 // A project's summary, one component for the user home's cards and the project switcher's rows
@@ -11,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export function PausedChip() {
   return (
-    <span className="rounded-sm border border-status-waiting/50 px-1.5 text-xs text-status-waiting">
+    <span className="rounded-md border border-status-waiting/50 px-1.5 text-xs text-status-waiting">
       paused
     </span>
   );
@@ -72,7 +74,10 @@ export function ProjectCard({ summary }: { summary: ProjectSummary }) {
     <Link
       to="/projects/$project"
       params={{ project: summary.project.name }}
-      className="group flex flex-col gap-2 rounded-md border bg-card px-4 py-3 transition-[border-color,box-shadow] hover:border-sage hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className={cn(
+        CARD,
+        "group flex flex-col gap-2 px-4 py-3 transition-colors hover:border-sage focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+      )}
     >
       <span className="flex items-center gap-2">
         <Name summary={summary} className="text-lg" />
@@ -107,7 +112,7 @@ export function ProjectMenuRow({
       role="menuitem"
       aria-current={current ? "true" : undefined}
       onClick={onPick}
-      className="flex flex-col gap-1 rounded-sm px-3 py-2 hover:bg-accent aria-[current=true]:bg-sage-soft"
+      className={cn(MENU_ROW, "flex-col items-start gap-1 aria-[current=true]:bg-sage-soft")}
     >
       <Name summary={summary} />
       <Load summary={summary} />

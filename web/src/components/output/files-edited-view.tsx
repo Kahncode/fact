@@ -1,5 +1,6 @@
 import type { FileEdit } from "@/lib/files-edited";
 import { cn } from "@/lib/utils";
+import { CARD } from "@/components/ui/surface";
 
 // The files an agent step edited, one row each with the lines added and removed; a row opens the transcript at the
 // first call that touched it. The PR shows the change itself.
@@ -17,7 +18,7 @@ function Row({ file, onOpen }: { file: FileEdit; onOpen: () => void }) {
         type="button"
         onClick={onOpen}
         title={`${file.path}: open in the transcript`}
-        className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+        className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
         {file.written && (
@@ -59,10 +60,7 @@ export function FilesEditedView({
       <p className="text-sm text-muted-foreground">
         {`${plural(files.length, "file", "files")} · +${count.format(added)} −${count.format(removed)} lines`}
       </p>
-      <ul
-        aria-label="Files edited"
-        className="min-h-0 flex-1 overflow-auto rounded-md border bg-paper-raised p-1"
-      >
+      <ul aria-label="Files edited" className={cn(CARD, "min-h-0 flex-1 overflow-auto p-1")}>
         {files.map((file) => (
           <Row
             key={file.path}

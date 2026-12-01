@@ -62,15 +62,16 @@ export function ViewOnGitHub({
         lines ? `${path}, lines ${String(lines.start)}–${String(lines.end)}` : `Add it to ${path}`
       }
     >
-      <a
-        href={viewOnGitHubUrl(project, path, lines)}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`View ${path} on GitHub at this section`}
-        className="inline-grid size-7 place-items-center rounded-md text-ink-muted hover:bg-accent hover:text-ink"
-      >
-        <Icon name="edit" />
-      </a>
+      <Button variant="ghost" size="icon-xs" asChild>
+        <a
+          href={viewOnGitHubUrl(project, path, lines)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`View ${path} on GitHub at this section`}
+        >
+          <Icon name="edit" />
+        </a>
+      </Button>
     </Tooltip>
   );
 }

@@ -12,6 +12,7 @@ import { formatDuration } from "@/lib/format";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { optimisticQueue } from "@/lib/optimistic-queue";
 import { isInternalKey } from "@/lib/task-key";
+import { KeyValue } from "@/components/ui/key-value";
 import { Tooltip } from "@/components/ui/tooltip";
 
 type Detail = Schemas["TaskDetail"];
@@ -151,24 +152,28 @@ function Relations({
 function Totals({ totals }: { totals: Detail["totals"] }) {
   if (!totals?.runs) return <span className="text-muted-foreground">Never run</span>;
   return (
-    <dl aria-label="Run totals" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-      <dt className="text-muted-foreground">Runs</dt>
-      <dd className="font-mono">{totals.runs}</dd>
-      <dt className="text-muted-foreground">Machine time</dt>
-      <dd>
-        <span className="font-mono">{formatDuration(totals.machine_seconds)}</span>
-        {totals.human_wait_seconds > 0 && (
-          <span className="text-xs text-muted-foreground">
-            {" "}
-            · human wait {formatDuration(totals.human_wait_seconds)}
-          </span>
-        )}
-      </dd>
-      <dt className="text-muted-foreground">Cost</dt>
-      <dd>
-        <TotalCost totals={totals} />
-      </dd>
-    </dl>
+    <KeyValue
+      label="Run totals"
+      rows={[
+        { key: "Runs", value: totals.runs },
+        {
+          key: "Machine time",
+          mono: false,
+          value: (
+            <>
+              <span className="font-mono">{formatDuration(totals.machine_seconds)}</span>
+              {totals.human_wait_seconds > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {" "}
+                  · human wait {formatDuration(totals.human_wait_seconds)}
+                </span>
+              )}
+            </>
+          ),
+        },
+        { key: "Cost", mono: false, value: <TotalCost totals={totals} /> },
+      ]}
+    />
   );
 }
 

@@ -9,7 +9,9 @@ import {
 } from "@/components/projects/summary";
 import { Page } from "@/components/page";
 import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
+import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 
 // `/projects` (docs/spec/11-ui-and-notifications.md, Projects and New project): every project, found by a search over
@@ -55,15 +57,17 @@ function Toolbar({
   }));
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <input
+      <Input
         type="search"
+        size="sm"
+        icon={<Icon name="search" />}
         aria-label="Search projects"
         placeholder="Search by name or repository"
         value={text}
         onChange={(event) => {
           onText(event.target.value);
         }}
-        className="h-8 w-72 max-w-full rounded-md border bg-card px-2.5 text-sm placeholder:text-ink-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="w-72 max-w-full"
       />
       <Segmented label="State" segments={segments} value={state} onChange={onState} />
     </div>

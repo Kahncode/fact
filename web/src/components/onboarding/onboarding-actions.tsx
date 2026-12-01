@@ -6,7 +6,10 @@ import { useStartRun } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { StopForm } from "@/components/run/run-actions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CARD } from "@/components/ui/surface";
 import { FACTORY_PROJECT } from "@/lib/factory";
+import { cn } from "@/lib/utils";
 
 // The onboarding view's actions (docs/spec/12-integrations.md, Onboarding a project, Recovery): Stop while the run
 // goes; once it ended, Restart (a new run of the same task, which picks up what the last one left on GitHub) and
@@ -31,7 +34,7 @@ function AbandonForm({
   return (
     <form
       aria-label="Abandon the onboarding"
-      className="flex flex-col gap-2 rounded-md border bg-card p-3 text-sm"
+      className={cn(CARD, "flex flex-col gap-2 p-3 text-sm")}
       onSubmit={(event) => {
         event.preventDefault();
         abandon.mutate(closePr, { onSuccess: onAbandoned });
@@ -41,16 +44,14 @@ function AbandonForm({
         Abandon deletes the project <strong>{project}</strong> and closes its onboarding task. The
         name is free again.
       </p>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={closePr}
-          onChange={(event) => {
-            setClosePr(event.target.checked);
-          }}
-        />
+      <Checkbox
+        checked={closePr}
+        onChange={(event) => {
+          setClosePr(event.target.checked);
+        }}
+      >
         Also close the onboarding PR on GitHub
-      </label>
+      </Checkbox>
       {abandon.error && (
         <p role="alert" className="text-status-failed">
           {abandon.error.message}

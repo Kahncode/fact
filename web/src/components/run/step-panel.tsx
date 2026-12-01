@@ -4,8 +4,11 @@ import type { Schemas } from "@/api/client";
 import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
 import { RelativeTime } from "@/components/relative-time";
+import { Callout } from "@/components/ui/callout";
 import { CloseButton } from "@/components/ui/close-button";
+import { ContentTabs } from "@/components/ui/content-tabs";
 import { CopyBox } from "@/components/ui/copy-button";
+import { Heading } from "@/components/ui/heading";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { stepState, stepStatus } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
@@ -90,7 +93,7 @@ function Outputs({ step }: { step: Step }) {
   if (!step.outputs || Object.keys(step.outputs).length === 0) return null;
   return (
     <section aria-label="Outputs" className="flex flex-col gap-1">
-      <h3 className="text-base font-semibold">Outputs</h3>
+      <Heading level="subsection">Outputs</Heading>
       <CopyBox
         text={JSON.stringify(step.outputs, null, 2)}
         label="Copy outputs"
@@ -111,7 +114,7 @@ function hasOutput(step: Step): boolean {
 /** The details, folded under a summary line when the output takes the panel; open when there is no output. */
 function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) {
   return (
-    <details open={open} className="group shrink-0 rounded-md border bg-paper-raised text-sm">
+    <details open={open} className="group shrink-0 rounded-md border bg-card text-sm">
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">
         <StatusDot status={stepStatus(step)} />
         <span>{stepState(step)}</span>
@@ -137,18 +140,19 @@ function Warnings({ step }: { step: Step }) {
   const warnings = step.inputs?.warnings;
   if (!Array.isArray(warnings) || warnings.length === 0) return null;
   return (
-    <section
-      aria-label="Warnings"
-      className="shrink-0 rounded-md border border-status-waiting/50 bg-status-waiting/15 px-3 py-2 text-sm"
-    >
-      <h3 className="font-semibold">Input cut before the step got it</h3>
-      <ul className="list-disc pl-5">
-        {warnings.map((warning) => (
-          <li key={String(warning)} className="break-words">
-            {String(warning)}
-          </li>
-        ))}
-      </ul>
+    <section aria-label="Warnings" className="shrink-0">
+      <Callout tone="attention">
+        <Heading level="label" className="text-ink">
+          Input cut before the step got it
+        </Heading>
+        <ul className="list-disc pl-6">
+          {warnings.map((warning) => (
+            <li key={String(warning)} className="break-words">
+              {String(warning)}
+            </li>
+          ))}
+        </ul>
+      </Callout>
     </section>
   );
 }
@@ -171,44 +175,6 @@ function Attempt({
       <Warnings step={step} />
       <Details step={step} now={now} open={!output} />
       {output && <StepOutput key={step.id} step={step} />}
-    </div>
-  );
-}
-
-function Tabs({
-  attempts,
-  step,
-  onSelect,
-}: {
-  attempts: Step[];
-  step: Step;
-  onSelect: (step: Step) => void;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Attempts"
-      className="flex shrink-0 flex-wrap gap-1 border-b pb-2"
-    >
-      {attempts.map((attempt) => (
-        <button
-          key={attempt.id}
-          type="button"
-          role="tab"
-          id={`tab-${attempt.id}`}
-          aria-selected={attempt.id === step.id}
-          aria-controls={`attempt-${attempt.id}`}
-          onClick={() => {
-            onSelect(attempt);
-          }}
-          className={cn(
-            "rounded-md px-2 py-1 text-sm hover:bg-accent",
-            attempt.id === step.id && "bg-paper-sunken font-semibold",
-          )}
-        >
-          Attempt {attempt.attempt}
-        </button>
-      ))}
     </div>
   );
 }
@@ -238,10 +204,23 @@ export function StepPanel({
     // as tall as its frame (the split view's right side, or the sheet), its output scrolling inside it
     <aside aria-label={`Step ${label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex shrink-0 items-start justify-between gap-2">
-        <h2 className="text-xl font-semibold">{label}</h2>
+        <Heading level="section">{label}</Heading>
         <CloseButton label="Close the step panel" onClick={onClose} className="-mt-1 -mr-1" />
       </div>
-      <Tabs attempts={attempts} step={step} onSelect={onSelect} />
+      <ContentTabs
+        label="Attempts"
+        tabs={attempts.map((attempt) => ({
+          id: attempt.id,
+          label: `Attempt ${String(attempt.attempt)}`,
+        }))}
+        value={step.id}
+        onChange={(id) => {
+          const attempt = attempts.find((other) => other.id === id);
+          if (attempt) onSelect(attempt);
+        }}
+        tabId={(id) => `tab-${id}`}
+        panelId={(id) => `attempt-${id}`}
+      />
       <div
         role="tabpanel"
         id={`attempt-${step.id}`}

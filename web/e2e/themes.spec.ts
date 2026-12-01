@@ -1,0 +1,160 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
+// before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
+// in both themes, the run graph, a step's log and the Insights charts included.
+
+const THEMES = ["light", "dark"] as const;
+type Theme = (typeof THEMES)[number];
+
+// tokens.json: the page (`paper`), a card (`paper-raised`) and a field (`paper-sunken`), as the browser computes them
+const PAPER: Record<Theme, string> = { light: "rgb(240, 236, 225)", dark: "rgb(29, 28, 25)" };
+const RAISED: Record<Theme, string> = { light: "rgb(248, 246, 239)", dark: "rgb(39, 38, 34)" };
+const SUNKEN: Record<Theme, string> = { light: "rgb(230, 225, 211)", dark: "rgb(22, 21, 18)" };
+
+/** Starts the page with `theme` as the system's setting and no saved choice; returns the errors the page throws. */
+async function withSystemTheme(page: Page, theme: Theme): Promise<Error[]> {
+  await page.emulateMedia({ colorScheme: theme });
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error);
+  });
+  return errors;
+}
+
+async function background(page: Page, selector: string): Promise<string> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
+test("with no saved choice, the system's dark setting is on <html> before the body exists", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  // runs before the page's own scripts: records the theme the moment <body> is created, before anything is painted
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      if (document.body) {
+        document.documentElement.dataset.themeAtBody =
+          document.documentElement.getAttribute("data-theme") ?? "none";
+        seen.disconnect();
+      }
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/projects/demo");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-at-body", "dark");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await background(page, "body")).toBe(PAPER.dark);
+});
+
+test("choosing Dark in the user menu turns the app dark and persists across reloads", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/projects/demo");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  await page.getByRole("button", { name: /^Account menu/ }).click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await background(page, "body")).toBe(PAPER.dark);
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  // System goes back to the system's (light) setting and forgets the choice
+  await page.getByRole("button", { name: /^Account menu/ }).click();
+  await page.getByRole("menuitemradio", { name: "System" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+for (const theme of THEMES) {
+  test(`the key pages render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    const pages: [string, string][] = [
+      ["/", "Home"],
+      ["/projects", "Projects"],
+      ["/projects/demo", "demo"],
+      ["/projects/demo/inbox", "Inbox"],
+      ["/projects/demo/tasks", "Tasks"],
+      ["/projects/demo/runs", "Runs"],
+      ["/projects/demo/settings", "Settings"],
+    ];
+    for (const [path] of pages) {
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      expect(await background(page, "body")).toBe(PAPER[theme]);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`the run graph and a step's log render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    await page.goto("/projects/demo/runs");
+    await page
+      .getByRole("row")
+      .filter({ hasText: "task:seed-live" })
+      .getByText("Implement")
+      .click();
+
+    const graph = page.getByRole("region", { name: "Run graph" });
+    await expect(graph.locator(".react-flow__node").first()).toBeVisible();
+    // the canvas follows the theme, never React Flow's own scheme
+    expect(await background(page, ".react-flow")).toBe(RAISED[theme]);
+
+    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
+    const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {
+      name: "Output",
+    });
+    await output.getByRole("tab", { name: "log" }).click();
+    await expect(output).toContainText("session started");
+    await test.info().attach(`run-${theme}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+
+  test(`the Insights charts render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    await page.goto("/projects/demo/insights");
+    await expect(page.locator("main svg").first()).toBeVisible();
+    await page.goto("/projects/demo/insights?workflow=standard");
+    await expect(page.locator("main svg").first()).toBeVisible();
+    await test.info().attach(`insights-${theme}.png`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+
+  test(`a field on a card is an inset well in the ${theme} theme`, async ({ page }) => {
+    await withSystemTheme(page, theme);
+    await page.goto("/projects/demo");
+    await page.getByRole("button", { name: "New task" }).click();
+    const form = page.getByRole("form", { name: "New task" });
+    const field = form.getByRole("textbox", { name: "First message" });
+    await expect(field).toBeVisible();
+    // the form floats on the card colour; its field is the sunken paper, not the card with a 1 px border
+    const surface = await form.evaluate((element) => {
+      let at: Element | null = element;
+      while (at && getComputedStyle(at).backgroundColor === "rgba(0, 0, 0, 0)")
+        at = at.parentElement;
+      return at ? getComputedStyle(at).backgroundColor : "";
+    });
+    expect(surface).toBe(RAISED[theme]);
+    expect(await field.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+      SUNKEN[theme],
+    );
+    await test.info().attach(`field-on-card-${theme}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+}

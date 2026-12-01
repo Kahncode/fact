@@ -6,6 +6,11 @@ import { Icon } from "@/components/icons";
 import type { IconName } from "@/lib/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Heading } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
@@ -47,14 +52,10 @@ function ActionForm({
     onSubmit(text.trim());
   };
   return (
-    <form
-      aria-label={name}
-      onSubmit={submit}
-      className="flex flex-col gap-2 rounded-md border bg-card p-3"
-    >
+    <form aria-label={name} onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
       <label className="flex flex-col gap-1 text-sm">
         {prompt}
-        <textarea
+        <Textarea
           required
           autoFocus
           value={text}
@@ -62,7 +63,6 @@ function ActionForm({
             setText(event.target.value);
           }}
           rows={3}
-          className="w-full rounded-md border bg-card px-3 py-2 text-sm"
         />
       </label>
       {children}
@@ -124,17 +124,15 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
         onDone();
       }}
     >
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={force}
-          onChange={(event) => {
-            setForce(event.target.checked);
-          }}
-        />
+      <Checkbox
+        checked={force}
+        onChange={(event) => {
+          setForce(event.target.checked);
+        }}
+      >
         Terminate at once, only when no worker runs this run's version. No handoff note is written
         and the workspace stays
-      </label>
+      </Checkbox>
     </ActionForm>
   );
 }
@@ -168,7 +166,9 @@ export function QueuedInstructions({ instructions }: { instructions: readonly st
   if (instructions.length === 0) return null;
   return (
     <section aria-label="Queued instructions" className="flex flex-col gap-1 text-sm">
-      <h2 className="text-base font-semibold">Queued for the next agent step</h2>
+      <Heading level="subsection" as="h2">
+        Queued for the next agent step
+      </Heading>
       <ul className="flex flex-col gap-1">
         {instructions.map((text, index) => (
           <li
