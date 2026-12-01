@@ -195,7 +195,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
   expect(runs).toHaveTextContent("5+1 vs previous 30 days");
   expect(screen.getByRole("group", { name: "Succeeded" })).toHaveTextContent("80%+30 pts");
   expect(screen.getByRole("group", { name: "Median total time" })).toHaveTextContent("-25%");
-  expect(screen.getByRole("group", { name: "Avg cost per run" })).toHaveTextContent(
+  expect(screen.getByRole("group", { name: "Average cost per run" })).toHaveTextContent(
     "$2.48++24% vs previous 30 days1 run with unknown cost",
   );
   expect(document.body).not.toHaveTextContent(/wall time|human wait/i);
@@ -211,7 +211,7 @@ test("the stage graph and its seven columns show time and attempts per run, new 
   const stages = screen.getByRole("table", { name: "Stages" });
   const rows = within(stages).getAllByRole("row");
   expect(rows[0]?.textContent).toBe(
-    "StageRunsAttempts per runAvg time per runTime day by dayAvg cost per runFailed here",
+    "StageRunsAttempts per runAverage time per runTime day by dayAverage cost per runFailed here",
   );
   expect(rows[1]).toHaveTextContent(
     /^Implement\s*4 \(80%\)\s*1\.5\s*7m 30s\s*-25%\s*\$0\.88\s*1 \(25%\)$/,

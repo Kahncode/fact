@@ -70,7 +70,7 @@ export function ViewControls({
       </ControlButton>
       <ControlButton
         label="Recenter"
-        tip="Centre the view on the stage the run is at, and follow it again"
+        tip="Center the view on the stage the run is at, and follow it again"
         onClick={() => {
           onCenter();
           onFollow(true);
@@ -83,8 +83,8 @@ export function ViewControls({
           label="Follow"
           tip={
             follow
-              ? "Following the run: the view pans to keep its stage centred"
-              : "Follow the run: the view pans to keep its stage centred"
+              ? "Following the run: the view pans to keep its stage centered"
+              : "Follow the run: the view pans to keep its stage centered"
           }
           pressed={follow}
           onClick={() => {

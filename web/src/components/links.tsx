@@ -8,7 +8,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 
 // How the UI refers to a task and to a pull request, the same everywhere. A task's main link is fact's own page of it;
 // beside it a small icon opens it in the task tracker (whatever the tracker, it is "the task tracker"). A PR reads as
-// GitHub's issue list shows a linked one: a small icon coloured by its state, and its number.
+// GitHub's issue list shows a linked one: a small icon colored by its state, and its number.
 
 /** The external link to the task in its tracker, beside the task's key. */
 export function TrackerIcon({ url, taskKey }: { url: string; taskKey: string }) {

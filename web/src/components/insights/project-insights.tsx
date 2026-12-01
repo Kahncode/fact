@@ -25,19 +25,19 @@ function tiles(insights: Schemas["Insights"]): Tile[] {
       }),
     },
     {
-      label: "Avg cost per task",
+      label: "Average cost per task",
       value: insights.cost_per_task_usd === null ? "—" : formatUsd(insights.cost_per_task_usd),
       ...(insights.cost_per_task_usd === null && { note: "No task done" }),
     },
     {
-      label: "Needed Human",
+      label: "Needed a human",
       value: formatShare(insights.needed_person_share),
       note: "of finished runs",
     },
     {
-      label: "Auto-Merged",
+      label: "Merged by fact",
       value: formatShare(insights.auto_merged_share),
-      note: "of merged change sets",
+      note: "of merged PRs",
     },
   ];
 }

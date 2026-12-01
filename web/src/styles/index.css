@@ -1,6 +1,7 @@
 /*
  * fact's design tokens: defined once here, as CSS variables, and exposed to Tailwind
- * through @theme. Light only for now (dark mode comes with user accounts).
+ * through @theme. Light only for now (dark mode comes with user accounts). The design system, with the dark values,
+ * is docs/web/design/ (tokens.json; scripts/design_system.py --check fails when a light token here drifts from it).
  * Palette from the logo (docs/spec/11-ui-and-notifications.md, Look and feel).
  */
 @import "tailwindcss";
@@ -16,16 +17,16 @@
   --paper: #f0ece1;
   --paper-raised: #f8f6ef;
   --paper-sunken: #e6e1d3;
-  --sage: #748d78;
+  --sage: #5a7560;
   --sage-ink: #4f6553;
   --sage-soft: #dfe7dc; /* a selected row's fill */
   --ink: #2f2e2b;
-  --ink-muted: #6b6760;
+  --ink-muted: #66625b;
   --line: #d5cebf;
 
   /*
    * Run and step status. Each differs in lightness as well as hue, so they stay
-   * distinguishable without colour: queued (lightest) to failed (darkest).
+   * distinguishable without color: queued (lightest) to failed (darkest).
    */
   --status-queued: oklch(0.8 0.02 85);
   --status-waiting: oklch(0.72 0.14 70);
@@ -35,7 +36,7 @@
 
   /*
    * Insights: how a run ended, one hue per bucket, each at its own OKLCH lightness (checked with the dataviz
-   * skill's validator against --paper-raised: lightness band, chroma, colour-blind and normal-vision separation
+   * skill's validator against --paper-raised: lightness band, chroma, color-blind and normal-vision separation
    * on every pair). Below 3:1 contrast, so the chart always has a legend with each bucket's total, and a tooltip.
    */
   --chart-merged-by-fact: oklch(0.56 0.12 150);
@@ -50,7 +51,7 @@
   --chart-opened: oklch(0.647 0.119 57);
   --chart-resolved: oklch(0.528 0.104 251);
 
-  /* A pull request's state, as GitHub colours it: open, merged, closed (each at its own lightness). */
+  /* A pull request's state, as GitHub colors it: open, merged, closed (each at its own lightness). */
   --pr-open: oklch(0.52 0.12 150);
   --pr-merged: oklch(0.5 0.15 300);
   --pr-closed: oklch(0.5 0.16 28);

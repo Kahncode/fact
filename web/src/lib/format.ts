@@ -7,6 +7,11 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+/** The text with its first letter capitalized, to start a sentence. */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** `$1.42` from the API's decimal string (or a number). */
 export function formatUsd(value: string | number): string {
   return usd.format(Number(value));

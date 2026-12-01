@@ -179,7 +179,7 @@ class AgentSteps(Component):
         title = f"{self.run.input.task.key}: waiting for Claude usage limit until {resume_at:%Y-%m-%d %H:%M} UTC"
         try:
             await self.run.human.notify(NotificationKind.USAGE_WAIT, title, key=f"usage_wait:{resume_at:%Y%m%dT%H%M}")
-            self.run.raise_if_stopped()  # a stop that cancelled the record above is not delivered again
+            self.run.raise_if_stopped()  # a stop that canceled the record above is not delivered again
             # a long wait: the session's file is saved, and the resumed session asks for a slot and a fresh workspace
             await self.run.long_waits.enter(stage_id, limit_session(result))
             await workflow.sleep(max(resume_at - workflow.now(), timedelta(0)))

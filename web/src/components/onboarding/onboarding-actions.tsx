@@ -145,7 +145,7 @@ export function OnboardingActions({
       )}
       {restart.error && (
         <p role="alert" className="text-sm text-status-failed">
-          Could not restart it: {restart.error.message}
+          Could not restart the onboarding: {restart.error.message}
         </p>
       )}
       {notice && (

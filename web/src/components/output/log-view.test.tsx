@@ -5,7 +5,7 @@ import { LogView } from "@/components/output/log-view";
 import { serveOutput } from "@/test/output";
 import { server } from "@/test/server";
 
-test("a live log shows its colours and line numbers, finds a line, and takes appended lines", async () => {
+test("a live log shows its colors and line numbers, finds a line, and takes appended lines", async () => {
   const stream = serveOutput("log", ["$ pytest\n\x1b[31mFAILED\x1b[0m test_widget\n"], false);
   server.use(stream.handler);
 

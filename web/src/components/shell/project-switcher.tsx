@@ -108,8 +108,12 @@ function ProjectList({
   const to = tabRoute(pathname, current);
   return (
     <>
-      {projects.isPending && <p className="px-3 py-1.5 text-muted-foreground">Loading…</p>}
-      {projects.isError && <p className="px-3 py-1.5 text-status-failed">Could not load.</p>}
+      {projects.isPending && (
+        <p className="px-3 py-1.5 text-muted-foreground">Loading the projects…</p>
+      )}
+      {projects.isError && (
+        <p className="px-3 py-1.5 text-status-failed">Could not load the projects.</p>
+      )}
       {projects.data && shown.length === 0 && (
         <p className="px-3 py-1.5 text-muted-foreground">No project matches.</p>
       )}

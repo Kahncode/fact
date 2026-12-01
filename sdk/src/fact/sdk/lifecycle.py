@@ -77,7 +77,7 @@ class LifecycleSteps(Component):
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
             ended = await self._steps()
-        except (FailureError, asyncio.CancelledError) as exc:  # a cancelled activity may raise either
+        except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
             if run.stop_requested():
                 return await run.stops.stop()
             if isinstance(exc, FailureError):

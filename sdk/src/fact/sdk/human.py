@@ -153,7 +153,8 @@ class HumanSteps(Component):
         self, prs: Sequence[PRRef], body: str = "", reasons: Sequence[str] = (), key: str = ""
     ) -> None:
         """Tell a person the PRs are ready for review (`prs_ready`), once per run and `key`, with why they need one."""
-        title = f"{self.run.input.task.key}: {len(prs) or 'no'} PR(s) ready for review"
+        count = f"{len(prs)} PR{'' if len(prs) == 1 else 's'}" if prs else "no PRs"
+        title = f"{self.run.input.task.key}: {count} ready for review"
         link = prs[0].url if prs else None
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:

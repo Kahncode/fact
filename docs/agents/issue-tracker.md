@@ -1,11 +1,12 @@
 # Issue tracker: GitHub Issues on `Kahncode/fact`
 
-fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`). The factory's scheduler starts open issues labelled `fact:ready`, so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repo from `git remote -v`.
+fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`). The factory's scheduler starts open issues labeled `fact:ready`, so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repo from `git remote -v`.
 
 ## Writing an issue (a ticket)
 
 - **The spec lives in the issue body**, as the latest plan (`docs/spec/16-decisions.md`, "Where specs live"). Keep it current by editing the body, not by adding comments.
 - **Body sections**, in this order: `## Goal`, `## Read first` (exact files and spec sections), `## Do`, `## Out of scope`, `## Acceptance criteria`. The factory reads the acceptance criteria from the `- [ ]` checklist under the `Acceptance criteria` heading, so every item must be checkable: an observable behavior a reviewer can confirm by a test, a `file:line` or a command. Which criteria get a test is the `testing` skill's call, not the issue's.
+- **Approved mockups** (`docs/mockups/`): when a design was approved as an HTML mockup, the issue has an `## Approved mockup` section after `## Do`: the file, the elements by their `data-approved` attribute (or selector), and, for each, the literal HTML (a fenced block, trimmed to what the task builds) or the exact path and line range. The task reproduces the markup, classes, styles and approved copy, translated into the project's components; a difference needs a reason in the PR. Never replace the HTML with a description of it: the description would be built differently. An element the mockup does not mark approved is a sketch. A mockup is temporary: the epic's last task deletes it once everything it shows is built (`docs/mockups/README.md`), so write that task whenever you plan work from one.
 - **Labels**: one `fact:*` (below), one work type (`type:feature`, `bug`, `chore` or `incident`) and one `complexity:*` (`trivial`, `standard`, `complex`) for anything that runs; `type:epic` on parents (below); optionally one `priority:*` (`urgent`, `high`, `medium`, `low`; none means `medium`), which orders the scheduler's starts within the project and raises the issues it waits on. See `docs/agents/triage-labels.md`.
 - **`fact:ready` or `fact:planned`** (until the M5 planner): a leaf issue, standalone or a sub-issue, is created `fact:ready`; a parent issue (one with sub-issues) is created `fact:planned`. The person approves a plan by setting its parent `fact:ready`; a sub-issue runs only once every ancestor is ready (`docs/spec/08-planning.md`, Parent issues and sub-issues). Create issues only after the person confirmed the breakdown in the conversation. Never set a parent `fact:ready` yourself.
 - **Status follows the `fact:*` label you set**: Backlog with `fact:planned`, Todo with `fact:ready` (see Commands). Set it when you create the issue and whenever you change its `fact:*` label, and only from Backlog, Todo or no status: never move one back or touch In progress, In review, Done, Not planned or Duplicate. Runs move it further (`docs/spec/12-integrations.md`, Issue status).
@@ -41,7 +42,7 @@ fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.y
 Where a skill's instructions differ from this file, this file wins.
 
 - **`/grill-with-docs`**: write decisions into `docs/spec/` as they are made (`docs/agents/domain.md`), never into `GLOSSARY.md`, `docs/adr/` or `docs/decisions*.md`. Push the spec changes to `main` (`docs/agents/domain.md`, Planning goes straight to `main`) before creating any issue, so `## Read first` points at sections that exist and no run starts without them.
-- **`/to-spec`**: publish one parent issue labelled `fact:planned`, never `fact:ready` (ignore the skill's `ready-for-agent`), and `type:epic`; if the parent has work of its own after its sub-issues, also give it its work type, a `complexity:*` and `## Acceptance criteria`. Point at the `docs/spec/` sections it relies on. Skip `/to-spec` for work that fits in one leaf issue.
+- **`/to-spec`**: publish one parent issue labeled `fact:planned`, never `fact:ready` (ignore the skill's `ready-for-agent`), and `type:epic`; if the parent has work of its own after its sub-issues, also give it its work type, a `complexity:*` and `## Acceptance criteria`. Point at the `docs/spec/` sections it relies on. Skip `/to-spec` for work that fits in one leaf issue.
 - **`/to-tickets`**: pass the parent issue number; every ticket becomes its sub-issue. Write each ticket with this file's body sections (`## Goal`, `## Read first`, `## Do`, `## Out of scope`, `## Acceptance criteria`), not the skill's template, and do list exact files and spec sections in `## Read first`. Label each ticket `fact:ready` plus its `type:*` and `complexity:*` (and `priority:*` when it should not be `medium`), and add blocked-by links between tickets in dependency order.
 - **`/implement` and `/implement-spec`**: not used for fact's own issues; the factory runs them.
 
@@ -65,8 +66,8 @@ Add them to `tasks/backlog.md` as a `##` section rather than opening an issue.
 
 Used by `/wayfinder`. The **map** is one issue and each **child** is a sub-issue. Wayfinding issues never get `fact:*` labels, so the scheduler never runs them. The `wayfinder:*` labels are the only ones you may create by hand (`gh label create wayfinder:map`, and so on), the first time you need them.
 
-- **Map**: an issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: a sub-issue of the map, labelled `wayfinder:<type>` (`research`, `prototype`, `grilling` or `task`). Once claimed, it is assigned to the person driving.
+- **Map**: an issue labeled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
+- **Child ticket**: a sub-issue of the map, labeled `wayfinder:<type>` (`research`, `prototype`, `grilling` or `task`). Once claimed, it is assigned to the person driving.
 - **Blocking**: blocked-by links (see **Commands**), or a `Blocked by: #<n>, #<n>` line where links aren't available. A ticket is unblocked when every blocker is closed.
 - **Frontier**: the map's open sub-issues with no open blocker and no assignee. The first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, before any other write.

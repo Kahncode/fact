@@ -123,8 +123,8 @@ async def test_an_ambiguous_spec_forces_a_review_only_when_the_step_asks(*, forc
     fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=ambiguous)])
     await run_standard(fakes, f"run-ambiguous-{forced}", workflow_cls=ReviewsAmbiguous if forced else STANDARD)
 
-    (labelled,) = fakes.of(LABEL_CHANGE_SET)
-    assert labelled.change_set.classification.route == route
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert labeled.change_set.classification.route == route
 
 
 async def test_a_refused_merge_falls_back_to_needs_review_and_notifies() -> None:

@@ -54,7 +54,9 @@ export function CheckAccess({ project }: { project: string }) {
         Check GitHub access
       </Button>
       {check.data && <AccessResult access={check.data} />}
-      {check.isError && <ErrorState message={`Could not check: ${check.error.message}`} />}
+      {check.isError && (
+        <ErrorState message={`Could not check GitHub access: ${check.error.message}`} />
+      )}
     </div>
   );
 }
@@ -90,7 +92,7 @@ export function SyncLabels({ project }: { project: string }) {
           <code>{sync.data.repo}</code>
         </p>
       )}
-      {sync.isError && <ErrorState message={`Could not sync: ${sync.error.message}`} />}
+      {sync.isError && <ErrorState message={`Could not sync the labels: ${sync.error.message}`} />}
     </div>
   );
 }

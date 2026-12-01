@@ -107,7 +107,7 @@ Ask thorough questions. Keep going until the scope is clear.
 
 **Technical & Design Constraints:**
 
-7. What's the technical scope? (API endpoint, UI component, migration, etc.)
+7. What's the technical scope? (API endpoint, UI component, migration, etc.) For anything the web app shows, the issue's acceptance criteria point to `docs/web/design/DESIGN.md` (tokens, components, both themes).
 8. Does this touch multiple systems? (frontend, backend, database, deployment)
 9. Performance or scalability concerns?
 10. Security or compliance implications?
@@ -145,6 +145,8 @@ Then:
 Use `ISSUE_TEMPLATE` as the skeleton.
 
 **Title:** clear, imperative, max 80 chars (e.g. "Add dark mode toggle").
+
+**Approved mockups:** if the design was approved as a mockup (`docs/mockups/`, elements marked `data-approved`), add an `## Approved mockup` section with the file, the elements and their literal HTML (`docs/agents/issue-tracker.md`); never describe an approved element instead of passing it.
 
 **Body:** fill the template. Acceptance criteria must be checkable checkboxes, each an observable behavior; a criterion is not a demand for a test. Reference related issues as `#N`.
 

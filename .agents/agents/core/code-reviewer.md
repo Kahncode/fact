@@ -76,6 +76,7 @@ Always start by determining which changes to review using the above logic.
 
 ### 5. Architecture & Maintainability
 
+- Changes under `web/` follow `docs/web/design/DESIGN.md`: tokens only (no raw colour, off-scale shadow, radius or spacing), the shared component for each meaning (no one-off heading, field, banner, popover or button recipe), no pill shapes, every call to action filled or bordered, both themes considered.
 - Follow architectural rules from `AGENTS.md`, `@docs/ARCHITECTURE.md` and relevant files
 - No circular dependencies
 - No dead code — no commented-out blocks, no unreachable code, no unused imports

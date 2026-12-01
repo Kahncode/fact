@@ -181,7 +181,7 @@ function NextUp({
           joined={joined}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">Nothing is ready to start.</p>
+        <p className="text-sm text-muted-foreground">No task is ready.</p>
       )}
     </Group>
   );
@@ -217,7 +217,7 @@ export function TasksQueue({ project }: { project: string }) {
   const tasks = useQuery(tasksQuery(project));
   return (
     <div className="flex flex-col gap-6">
-      {tasks.isPending && <Loading label="Loading tasks…" />}
+      {tasks.isPending && <Loading label="Loading the tasks…" />}
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}

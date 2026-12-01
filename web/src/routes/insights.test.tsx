@@ -138,16 +138,16 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   expect(tile("Tasks done").getByText("3")).toBeInTheDocument();
   expect(tile("Total cost").getByText("$12.40+")).toBeInTheDocument();
   expect(tile("Total cost").getByText("2 steps reported no cost")).toBeInTheDocument();
-  expect(tile("Avg cost per task").getByText("$4.13")).toBeInTheDocument();
-  expect(tile("Needed Human").getByText("50%")).toBeInTheDocument();
-  expect(tile("Auto-Merged").getByText("67%")).toBeInTheDocument();
+  expect(tile("Average cost per task").getByText("$4.13")).toBeInTheDocument();
+  expect(tile("Needed a human").getByText("50%")).toBeInTheDocument();
+  expect(tile("Merged by fact").getByText("67%")).toBeInTheDocument();
 
   const merges = screen.getByRole("list", { name: "PRs merged per day legend" });
   expect(
     within(merges)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["No Human Action3", "Human Actions1"]);
+  ).toEqual(["No human action3", "Human action1"]);
   expect(
     screen.getByRole("img", { name: "PRs merged per day: 4 PRs over 3 days" }),
   ).toBeInTheDocument();
@@ -156,7 +156,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
     within(legend)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Auto-Merged2", "Human Review1", "Other1", "Failed3"]);
+  ).toEqual(["Merged by fact2", "Merged after human review1", "Other1", "Failed3"]);
   expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
   // an unknown cost is never 0: the total says so, and the legend names the rings marking those days
   const cost = within(screen.getByLabelText("Cost per day figures"));
@@ -174,7 +174,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
     within(screen.getByRole("list", { name: "Cost per day legend" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Daily cost", "7-day average", "Steps reported no cost"]);
+  ).toEqual(["Daily cost", "7-day average", "No cost reported"]);
   const actions = within(screen.getByLabelText("Human actions per day figures"));
   expect(actions.getAllByRole("definition").map((value) => value.textContent)).toEqual([
     "3",
@@ -182,7 +182,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
     "3",
   ]);
   expect(actions.getAllByRole("term").map((label) => label.textContent)).toEqual([
-    "Waiting on you now",
+    "Waiting for you now",
     "Opened",
     "Resolved",
   ]);

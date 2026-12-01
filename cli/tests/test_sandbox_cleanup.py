@@ -7,7 +7,7 @@ from fact.core.sandboxes import image_tag
 from fact.core.settings import Settings
 
 OLD, NEW = "1" * 40, "2" * 40
-OTHERS = {"fact-sandbox/acme/box:unlabelled", "acme/retagged:1", "sha256:c41d"}  # not fact's: never removed
+OTHERS = {"fact-sandbox/acme/box:unlabeled", "acme/retagged:1", "sha256:c41d"}  # not fact's: never removed
 
 
 class FakeDocker(DockerCli):
@@ -49,12 +49,12 @@ def _pin(settings: Settings, sha: str, dockerfile: str) -> str:
     return image_tag("Acme", "box", folder)
 
 
-def _image(ref: str, *, labelled: bool = True) -> Image:
+def _image(ref: str, *, labeled: bool = True) -> Image:
     repository, tag = ref.rsplit(":", 1)
-    return Image(repository, tag, f"sha256:{abs(hash(ref)):x}", labelled)
+    return Image(repository, tag, f"sha256:{abs(hash(ref)):x}", labeled)
 
 
-CHILD = Image("<none>", "<none>", "sha256:c41d", labelled=True)  # built `FROM` a sandbox by someone: inherits the label
+CHILD = Image("<none>", "<none>", "sha256:c41d", labeled=True)  # built `FROM` a sandbox by someone: inherits the label
 
 
 @pytest.fixture
@@ -70,9 +70,9 @@ def docker(tags: tuple[str, str]) -> FakeDocker:
             _image(old),
             _image(new),
             _image("fact-sandbox/acme/box:gone"),  # its version was removed long ago
-            _image("ubuntu:24.04", labelled=False),
-            _image("someone/fact-sandbox:1", labelled=False),
-            _image("fact-sandbox/acme/box:unlabelled", labelled=False),
+            _image("ubuntu:24.04", labeled=False),
+            _image("someone/fact-sandbox:1", labeled=False),
+            _image("fact-sandbox/acme/box:unlabeled", labeled=False),
             _image("acme/retagged:1"),  # a fact image tagged again by someone: it carries the label
             CHILD,
         ],

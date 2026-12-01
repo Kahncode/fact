@@ -20,10 +20,10 @@ type Step = Schemas["StepOut"];
 type Stage = Schemas["ManifestStage"];
 
 // The run graph (docs/spec/11-ui-and-notifications.md, Run graph) on a pan and zoom canvas, like a map: drag to pan,
-// wheel to zoom, no scrollbars. It opens at zoom 1 centred on the run's cursor (the stage running or waiting, else
-// the one that ran last) and, while "Follow" is on, pans (never zooms) to keep the cursor centred as the run moves.
+// wheel to zoom, no scrollbars. It opens at zoom 1 centered on the run's cursor (the stage running or waiting, else
+// the one that ran last) and, while "Follow" is on, pans (never zooms) to keep the cursor centered as the run moves.
 // Panning or zooming by hand turns Follow off, and while the pointer is over the canvas the view stays still; Follow
-// or Recenter turns it back on. The edges the run took are drawn in the accent colour. Without a run (Insights) the
+// or Recenter turns it back on. The edges the run took are drawn in the accent color. Without a run (Insights) the
 // nodes carry no status; Insights gives each node lines of numbers instead (`annotations`) and links them to its stage
 // table: the stage it points at (`highlighted`) and the one it picked (`picked`) are marked in sage, and a node
 // reports the pointer or focus over it (`onHover`) and a click on it (`onPick`).
@@ -117,17 +117,17 @@ function flowNodes(graph: Graph, placed: Placed, size: Size, options: Options): 
 }
 
 /**
- * Where the view centres on a stage: on it, but across on the graph's middle while the rows fit the canvas (they are
+ * Where the view centers on a stage: on it, but across on the graph's middle while the rows fit the canvas (they are
  * wrapped to), so following the run or picking a stage only moves the view between rows.
  */
-function centreOn(placed: Placed, size: Size, available: number, stage: string | undefined) {
+function centerOn(placed: Placed, size: Size, available: number, stage: string | undefined) {
   const at = stage ? placed.positions.get(stage) : undefined;
   if (!at) return undefined;
   const x = placed.width <= available ? placed.width / 2 : at.x + size.width / 2;
   return { x, y: at.y + size.height / 2 };
 }
 
-/** Where the view centres: a run's cursor stage, or the workflow alone's middle (Insights). */
+/** Where the view centers: a run's cursor stage, or the workflow alone's middle (Insights). */
 function viewCenter(
   graph: Graph,
   placed: Placed,
@@ -136,7 +136,7 @@ function viewCenter(
   followsRun: boolean,
 ) {
   if (!followsRun) return { x: placed.width / 2, y: placed.height / 2 };
-  return centreOn(placed, size, available, graph.cursor);
+  return centerOn(placed, size, available, graph.cursor);
 }
 
 const MARGIN = 32; // around the graph, inside the canvas
@@ -190,7 +190,7 @@ function Canvas({ graph, size, options }: { graph: Graph; size: Size; options: O
         <GraphBackground />
         <Viewport
           cursor={viewCenter(graph, placed, size, inner, Boolean(options.run))}
-          focus={centreOn(placed, size, inner, options.selected?.stage_id)}
+          focus={centerOn(placed, size, inner, options.selected?.stage_id)}
           follow={follow}
           still={hovered}
           onFollow={setFollow}

@@ -1,5 +1,5 @@
-// ANSI colours in a log line: SGR codes (`ESC[...m`) become styled segments; every other escape sequence (cursor
-// moves, OSC titles and links) is dropped. Each line starts unstyled: tools reset their colours per line.
+// ANSI colors in a log line: SGR codes (`ESC[...m`) become styled segments; every other escape sequence (cursor
+// moves, OSC titles and links) is dropped. Each line starts unstyled: tools reset their colors per line.
 
 export interface AnsiStyle {
   color?: string | undefined;
@@ -15,7 +15,7 @@ export interface AnsiSegment {
   style: AnsiStyle;
 }
 
-// The 16 terminal colours, dark enough to read on the paper background (bright ones a step lighter).
+// The 16 terminal colors, dark enough to read on the paper background (bright ones a step lighter).
 const PALETTE = [
   "#2f2e2b",
   "#a33a2a",
@@ -51,7 +51,7 @@ function cube(n: number): string {
   return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
 }
 
-/** `38;5;n` or `38;2;r;g;b` from `codes[at]` on: the colour and how many codes it took. */
+/** `38;5;n` or `38;2;r;g;b` from `codes[at]` on: the color and how many codes it took. */
 function extended(codes: number[], at: number): [string | undefined, number] {
   const mode = codes[at + 1];
   if (mode === 5) return [cube(codes[at + 2] ?? 0), 2];
@@ -86,8 +86,8 @@ function applySgr(style: AnsiStyle, params: string): AnsiStyle {
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i] ?? 0;
     if (code === 38 || code === 48) {
-      const [colour, used] = extended(codes, i);
-      if (colour) next = code === 38 ? { ...next, color: colour } : { ...next, background: colour };
+      const [color, used] = extended(codes, i);
+      if (color) next = code === 38 ? { ...next, color: color } : { ...next, background: color };
       i += used;
     } else {
       next = basic(next, code);

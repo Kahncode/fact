@@ -36,7 +36,7 @@ KILL_TIMEOUT = 30.0
 # its pid
 _WRAPPER = 'echo $$ > "$0"; "$@"'
 _KILL_GROUP = '[ -s "$0" ] && kill -KILL -- "-$(cat "$0")" 2>/dev/null; rm -f "$0"; true'
-# a stopped or cancelled command may not have written its pid yet: wait up to 5 s for it
+# a stopped or canceled command may not have written its pid yet: wait up to 5 s for it
 _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; ' + _KILL_GROUP
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
@@ -143,7 +143,7 @@ async def exec_stream(  # noqa: PLR0913 - options are keyword-only
                 ended = True
             yield item
     finally:
-        if not ended:  # cancelled, or the caller stopped reading
+        if not ended:  # canceled, or the caller stopped reading
             await _kill_group(container, pidfile, wait=True)
 
 

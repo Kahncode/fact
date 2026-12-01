@@ -27,10 +27,13 @@ function Week({
   insights: UseQueryResult<Schemas["Insights"]>;
   project?: string;
 }) {
-  if (insights.isPending) return <Loading label="Loading the numbers…" />;
+  if (insights.isPending) return <Loading label="Loading the last 7 days…" />;
   if (insights.isError) {
     return (
-      <ErrorState message="Could not load the numbers." onRetry={() => void insights.refetch()} />
+      <ErrorState
+        message="Could not load the last 7 days."
+        onRetry={() => void insights.refetch()}
+      />
     );
   }
   const link = project

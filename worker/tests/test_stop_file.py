@@ -7,7 +7,7 @@ from fact.worker import process
 
 
 async def test_the_stop_file_cancels_the_worker_as_ctrl_c_does(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Cancelling `run` exits the workers' context, whose graceful shutdown ends an agent step AGENT_INTERRUPTED.
+    # Canceling `run` exits the workers' context, whose graceful shutdown ends an agent step AGENT_INTERRUPTED.
     path = tmp_path / "worker.stop"
     monkeypatch.setenv(STOP_FILE_VAR, str(path))
     running = asyncio.Event()

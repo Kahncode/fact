@@ -11,7 +11,7 @@ import { bottomRounded, niceScale, stepLine, type Columns } from "@/lib/trend-ch
 
 // Human actions per day (docs/spec/11-ui-and-notifications.md, Insights): what waits on a person at each day's end
 // is the main plot, a step area; under it a strip of the day's flow, opened rising from its zero line and resolved
-// hanging below it, so direction as well as colour tells them apart. Each has its own scale; they share the columns.
+// hanging below it, so direction as well as color tells them apart. Each has its own scale; they share the columns.
 
 type DayActions = Schemas["DayActions"];
 
@@ -125,14 +125,14 @@ export function ActionsChart({ days }: { days: readonly DayActions[] }) {
       summary={`Human actions per day: ${String(opened)} opened, ${String(resolved)} resolved, ${String(now)} outstanding`}
       days={days}
       figures={[
-        { label: "Waiting on you now", value: String(now) },
+        { label: "Waiting for you now", value: String(now) },
         { label: "Opened", value: String(opened) },
         { label: "Resolved", value: String(resolved) },
       ]}
       legend={[
-        { label: "Waiting at day's end", mark: "area", colour: "bg-foreground" },
-        { label: "Opened", mark: "bar", colour: OPENED.swatch },
-        { label: "Resolved", mark: "bar", colour: RESOLVED.swatch },
+        { label: "Waiting at day's end", mark: "area", color: "bg-foreground" },
+        { label: "Opened", mark: "bar", color: OPENED.swatch },
+        { label: "Resolved", mark: "bar", color: RESOLVED.swatch },
       ]}
       height={HEIGHT}
       gutters={{ left: 36, right: 40 }}

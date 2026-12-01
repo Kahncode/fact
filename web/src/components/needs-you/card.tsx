@@ -16,7 +16,7 @@ export function NeedsYouCard({
   body,
   error,
 }: {
-  /** Why, after "Needs you: ". */
+  /** Why, as one or more full sentences after "Needs you." */
   reason: string;
   /** Its buttons, the primary first. */
   children?: ReactNode;
@@ -34,7 +34,7 @@ export function NeedsYouCard({
         <Icon name="gate" className="text-status-waiting" />
       )}
       <span>
-        <span className="font-semibold">Needs you</span>: <LinkifiedText text={reason} />
+        <span className="font-semibold">Needs you.</span> <LinkifiedText text={reason} />
       </span>
     </p>
   );

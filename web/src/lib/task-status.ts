@@ -44,6 +44,12 @@ function openPR(run: TaskRun | null | undefined): StatusDetail | undefined {
   return pr ? { kind: "pr", pr } : undefined;
 }
 
+/** Whether the only things the task waits on are its own open sub-issues: a parent being worked, not a blocked task. */
+function isParentAtWork(task: Task, keys: readonly string[]): boolean {
+  const subs = new Set(task.sub_issues.map((key) => key.toLowerCase()));
+  return keys.length > 0 && keys.every((key) => subs.has(key.toLowerCase()));
+}
+
 function plural(count: number, one: string): string {
   return `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 }
@@ -74,14 +80,14 @@ export function runStatus(run: TaskRun): TaskStatus {
 /** Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. */
 function needsYouDetail(task: Task): StatusDetail {
   const run = task.last_run;
-  if (!run) return { kind: "text", text: "a task for a human" };
+  if (!run) return { kind: "text", text: "a task for you" };
   if (run.outcome === "failed" && task.failed_runs > 1) {
     return { kind: "text", text: `failed ${String(task.failed_runs)} times in a row` };
   }
   const prClosed = run.prs?.some((pr) => pr.state === "closed");
   const ended: Record<string, string> = {
     stopped: "run stopped",
-    needs_human: "run needs a human",
+    needs_human: "run needs you",
     failed: "run failed",
     nothing_to_do: "nothing to do",
     succeeded: prClosed ? "PR closed" : "PR not merged",
@@ -103,11 +109,15 @@ function heldStatus(task: Task): TaskStatus {
       };
     case "dependency": {
       const keys = task.waiting_on?.length ? task.waiting_on : task.blocked_by;
-      return { label: "Waits on", ...waiting, detail: { kind: "keys", keys } };
+      if (isParentAtWork(task, keys)) {
+        const text = plural(task.sub_issues.length, "open sub-issue");
+        return { label: "Parent", ...waiting, detail: { kind: "text", text } };
+      }
+      return { label: "Waiting on", ...waiting, detail: { kind: "keys", keys } };
     }
     case "parent": {
       const keys = task.gated_by ? [task.gated_by] : task.blocked_by.slice(0, 1);
-      return { label: "Waits on parent", ...waiting, detail: { kind: "keys", keys } };
+      return { label: "Waiting on parent", ...waiting, detail: { kind: "keys", keys } };
     }
     case "paused":
       return { label: "Paused", ...waiting };
@@ -130,7 +140,7 @@ function heldStatus(task: Task): TaskStatus {
   }
   const outcome = task.last_run?.outcome;
   const label = outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "Ended";
-  return { label, ...waiting, detail: { kind: "text", text: "not restarted" } };
+  return { label, ...waiting, detail: { kind: "text", text: "not started yet" } };
 }
 
 function closedStatus(task: Task): TaskStatus {
@@ -166,11 +176,12 @@ export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
 export const HELD_GROUPS = [
   "Needs you",
   "Waiting on other tasks",
+  "Parents with open sub-issues",
   "Parent not ready",
   "Paused",
   "Incompatible fact version",
   "Held by a factory problem",
-  "Not started again",
+  "Not started yet",
 ] as const;
 
 /** The held group a held task is listed under. */
@@ -180,7 +191,9 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
     case "failure_cap":
       return "Needs you";
     case "dependency":
-      return "Waiting on other tasks";
+      return isParentAtWork(task, task.waiting_on ?? [])
+        ? "Parents with open sub-issues"
+        : "Waiting on other tasks";
     case "parent":
       return "Parent not ready";
     case "paused":
@@ -190,7 +203,7 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
     case "factory":
       return "Held by a factory problem";
     default:
-      return "Not started again";
+      return "Not started yet";
   }
 }
 

@@ -12,7 +12,7 @@ import { useWindowWidth } from "@/lib/use-window-width";
 import { cn } from "@/lib/utils";
 
 // The run page with a step open (docs/spec/11-ui-and-notifications.md, Run graph): from 1280 px a split view across
-// the whole window, the page on the left (centred in its room, as wide as it is without the panel at most) and the
+// the whole window, the page on the left (centered in its room, as wide as it is without the panel at most) and the
 // step's panel on the right, sliding open and closed, as tall as the window below the header
 // and resizable with its drag handle (480 px to 75% of the window, about half by default, remembered in this
 // browser per kind of panel: the run page's step panel, Insights' stage panel); below 1280 px the panel is a sheet
@@ -186,7 +186,7 @@ function usePresence(open: boolean): { present: boolean; closing: boolean } {
 }
 
 /**
- * The page alone, or with a step open: split from 1280 px, a sheet over it below. The page keeps the same centred
+ * The page alone, or with a step open: split from 1280 px, a sheet over it below. The page keeps the same centered
  * width either way, so it only gives room to the panel as it opens and takes it back as it closes.
  */
 export function StepLayout({

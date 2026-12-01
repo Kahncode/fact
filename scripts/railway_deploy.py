@@ -4,9 +4,9 @@ Deploy a version bump of `main` to Railway: what CI's `deploy` and `railway-appl
     uv run --group deploy python scripts/railway_deploy.py [<commit>] [--confirm-destructive]
 
 The jobs share one concurrency group, where GitHub keeps one job running and one pending, and cancels the pending one
-when another queues: a version bump's deploy can be cancelled before it starts. So each run deploys the newest of
-`<commit>` (the `deploy` job's own push) and every version bump whose `deploy` job was cancelled with the rest of its
-CI green (`lost_deploys`), and a cancelled deploy is never lost: the next job in the group picks it up. A commit older
+when another queues: a version bump's deploy can be canceled before it starts. So each run deploys the newest of
+`<commit>` (the `deploy` job's own push) and every version bump whose `deploy` job was canceled with the rest of its
+CI green (`lost_deploys`), and a canceled deploy is never lost: the next job in the group picks it up. A commit older
 than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
 
 It applies `.railway/railway.py` with `FACT_DEPLOY_SHA=<that commit>` (`scripts/railway_config.py`), so `api` and
@@ -68,16 +68,16 @@ def should_deploy(commit: str, deployed: str | None, status: Callable[[str, str]
 
 def lost_deploys(runs: list[dict], jobs: Callable[[int], list[dict]]) -> list[str]:
     """
-    Return the commits of `runs` (CI's push runs on `main`) whose `deploy` job was cancelled, every other job green.
+    Return the commits of `runs` (CI's push runs on `main`) whose `deploy` job was canceled, every other job green.
 
-    Only a version bump has a `deploy` job that is not skipped. One still queued deploys itself; one cancelled while
+    Only a version bump has a `deploy` job that is not skipped. One still queued deploys itself; one canceled while
     pending (another job queued in the group) is what this returns, for the job running now to deploy.
     """
     lost = []
     for run in runs:
         run_jobs = {job["name"]: job for job in jobs(run["id"])}
         deploy = run_jobs.get(DEPLOY_JOB)
-        if deploy is None or deploy["conclusion"] != "cancelled":
+        if deploy is None or deploy["conclusion"] != "cancelled":  # GitHub spells the conclusion this way
             continue
         ci = [job for name, job in run_jobs.items() if name not in NOT_CI]
         if ci and all(job["conclusion"] == "success" for job in ci):
@@ -92,7 +92,7 @@ def newest(commits: list[str], history: list[str]) -> str | None:
 
 
 def recent_lost_deploys() -> list[str]:
-    """Return the version bumps of `main` whose deploy was cancelled, among CI's recent push runs."""
+    """Return the version bumps of `main` whose deploy was canceled, among CI's recent push runs."""
     runs = github(f"actions/workflows/{WORKFLOW}/runs?branch=main&event=push&per_page={RECENT_RUNS}")["workflow_runs"]
     return lost_deploys(runs, lambda run_id: github(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"])
 
@@ -119,7 +119,7 @@ def main(args: list[str]) -> int:
         print("railway_deploy: no version bump to deploy")
         return 0
     if commit != options.commit:
-        print(f"railway_deploy: deploying {commit}, a version bump whose deploy was cancelled")
+        print(f"railway_deploy: deploying {commit}, a version bump whose deploy was canceled")
     if not should_deploy(commit, railway_config.deployed_sha(), compare):
         print(f"railway_deploy: the API already runs {commit} or a later commit; nothing to deploy")
         return 0

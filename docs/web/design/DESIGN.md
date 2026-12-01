@@ -1,0 +1,128 @@
+# Web app design system
+
+The rules for how the web app (`web/`) looks. Read this before you design, plan or change any UI; follow it over what a page happens to do today. See it rendered, light and dark side by side, in `index.html` (open it from the disk).
+
+| File | What it is |
+| --- | --- |
+| `DESIGN.md` | This file: the rules, for agents and people. |
+| `tokens.json` | Every token, light and dark. The source of truth for the design. |
+| `index.html` | The preview: every token and component in both themes, with measured contrast. Self-contained; the token CSS inside is generated. |
+| `scripts/design_system.py` | `uv run python scripts/design_system.py` regenerates the token block of `index.html` from `tokens.json`; `--check` fails when it is stale or when a light token differs from `web/src/styles/index.css` (CI runs it through `scripts/tests/test_design_system.py`). |
+
+Scope: the web app only. The landing page and the docs site get their own design systems. The brand (voice, personality, palette origin) is `docs/brand/`; the product's look and feel decision is `docs/spec/11-ui-and-notifications.md` (Look and feel, UI rules). Where this file and the spec disagree on how it looks, change this file or the spec on purpose, not by drift.
+
+**Changing it:** edit `tokens.json` (and `index.css` for a light token, as the app has them), run `scripts/design_system.py`, look at `index.html` in both themes. A new component or variant is added to `index.html` in the same change as the code.
+
+## Principles
+
+1. **Paper, sage, ink.** One warm neutral family and one accent. Colour carries meaning (status, PR state, chart series) and nothing else. Never a Tailwind palette colour (`bg-red-500`) or a raw hex in a component.
+2. **Calm, hand-made, crisp data.** A coffee shop, not a tech app (brand book). The pencil touches only the active tab's loop, the inbox badge blob, heading underlines and the empty states' sketches. Never on data, tables, charts or the workflow graph.
+3. **One component per meaning.** A heading, a field, a banner, a status dot is the same component on every page. If you need a variant, add it to the component and to `index.html`; do not write a one-off recipe in a page.
+4. **Desktop first, phone usable.** 16:9 desktop window, 1280 px pages; what answers or unblocks (inbox, gates, run header, stop, instruction) works on a phone.
+5. **Dark is the same room with the lights down.** Same hues, lightness inverted, never pure black, never a different personality.
+
+## Colour
+
+Tokens are CSS variables on `:root` (light) and `[data-theme="dark"]`, exposed to Tailwind through `@theme inline` (`web/src/styles/index.css`). Use the **semantic** names in components (`bg-card`, `text-muted-foreground`, `border-border`, `bg-primary`) and the **brand** names where they read better (`bg-paper-sunken`, `text-ink-muted`, `text-sage-ink`).
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `paper` (`background`) | `#f0ece1` | `#1d1c19` | Page. |
+| `paper-raised` (`card`, `popover`) | `#f8f6ef` | `#272622` | Cards, tables, fields, popovers. In dark this lighter paper, not the shadow, is what lifts a surface. |
+| `paper-sunken` (`muted`, `secondary`, `accent`) | `#e6e1d3` | `#161512` | Tracks (segmented control), wells, hover fill. |
+| `sage` (`primary`, `ring`) | `#5a7560` | `#86a28b` | Accent **fill**: primary button, focus ring, hand-drawn loop. Never small text. |
+| `sage-ink` | `#4f6553` | `#a9c5ae` | Accent **text and lines**: links, active icon, taken graph edges. |
+| `sage-soft` | `#dfe7dc` | `#2b372e` | A selected row. |
+| `ink` (`foreground`) | `#2f2e2b` | `#ece7da` | Text. |
+| `ink-muted` (`muted-foreground`) | `#66625b` | `#a49e91` | Secondary text. |
+| `line` (`border`, `input`) | `#d5cebf` | `#3c3a34` | Every border. |
+| `field` | `paper-sunken` | `paper-sunken` | A field's fill (see Components, Fields). |
+| `badge-fill` | `status-waiting` | amber at 38% over `paper` | The inbox badge's blob; full amber glares on charcoal. |
+| `destructive-foreground` | `#ffffff` | `paper` | Text on a destructive fill (never `text-white`). |
+
+**Status** (a run, step, task or project), each differing in lightness as well as hue: `status-queued` (also not started, skipped, stopped), `status-waiting` (also anything that needs a person), `status-running`, `status-passed`, `status-failed` (also errors and destructive). A status dot is never the only carrier: pair it with its word or a tooltip. In dark the lightness spread is narrower, so hue plus the word carry it.
+**Pull requests:** `pr-open`, `pr-merged`, `pr-closed`. **Charts:** `chart-*` (one hue per series; below 3:1 contrast a chart needs a legend with totals and a tooltip). **Run graph:** `graph-dot`, `graph-taken`, `graph-untaken` on a `paper-raised` canvas. **Logs:** 16 ANSI colours (`tokens.json` `color.ansi`).
+
+Tints: a callout's fill is its status colour at 10–15% over the surface (`bg-status-waiting/15`), its border at 40–50%. Same formula in both themes.
+
+**Contrast rules:** text 4.5:1, large text and meaningful UI marks 3:1; `index.html` computes them from the live tokens. Every pair in both themes passes.
+
+### Notes on the values
+
+- `sage` is `#5a7560`: darkened so text on the primary button reads 4.68:1. `sage` and `sage-ink` are close in lightness; they are told apart by use (a fill, or a text colour; never small text in `sage`). The logomark's sage disc must match this tint (to be redrawn, with a dark version).
+- `ink-muted` is `#66625b`: muted text and placeholders on the sunken paper read 4.64:1 (5.61:1 on a card).
+
+## Typography
+
+Fraunces (headings), DM Sans (text), JetBrains Mono (keys, ids, SHAs, numbers, tags, logs), self-hosted variable fonts. Eight styles carry the app (tooltips use Small):
+
+| Style | Size / line | Font, weight | Tailwind | Use |
+| --- | --- | --- | --- | --- |
+| Page title | 30 / 36 | Fraunces 600 | `text-3xl font-semibold` | The page's `h1`, once. |
+| Section | 18 / 28 | Fraunces 600 | `text-lg font-semibold` | `h2`: a page's sections, a panel's or dialog's title. |
+| Subsection | 16 / 24 | Fraunces 600 | `text-base font-semibold` | `h3`. |
+| Body | 14 / 20 | DM Sans 400 | `text-sm` | Everything else. |
+| Label | 12 / 16 | DM Sans 500, muted | `text-xs font-medium text-muted-foreground` | Field labels, sidebar group titles, column headers. |
+| Small | 12 / 16 | DM Sans 400 | `text-xs` | Captions, timestamps, hints. |
+| Stat | 24 / 32 | JetBrains Mono 700 | `font-mono text-2xl font-bold` | A headline number (Insights' stat tiles). |
+| Mono | 12–14 | JetBrains Mono, 700 for numbers | `font-mono` | Keys, ids, counts. |
+
+A heading is a **level**, not a size: use the level's component and never put `text-xl` (retired) or `font-heading text-lg` on an `h2` by hand. A section's count is mono bold beside the title (`Needs you 3`). Prose is capped at 72 characters (`.reading`). Words for numbers follow the spec (Total, Avg).
+
+## Shape, elevation, space
+
+- **Radius:** one, 6 px (`rounded-md`; `sm`, `lg`, `xl` map to the same). **No pills.** Nothing is `rounded-full` but a status dot, an avatar and a radio button: every chip, badge, count, filter chip and switch is a square-cornered mark (6 px; 4 px for marks inside a control such as a checkbox, a switch knob or a key cap). No `rounded` (4 px), `rounded-[5px]`, `rounded-[8px]` (a nested radius is the outer minus the padding, e.g. the segmented control's inner 5 px).
+- **Elevation:** a surface is flat and bordered. `shadow-sm` only for a small raised thing inside a surface (the selected segment, a graph node); `shadow-popover` for tooltips, menus and dropdowns; `shadow-modal` for dialogs and the step panel's sheet. No `shadow`, `shadow-xs`, `shadow-xl`. Shadows are tokens (deeper in dark), never an inline `rgba`.
+- **Space:** 4 px scale: `0.5 1 1.5 2 3 4 6 8` (2, 4, 6, 8, 12, 16, 24, 32 px); no `5`, `7`, `10+` steps. Icon and label `gap-2` (`gap-1.5` in a small chip); cards or rows in a group `gap-3`; a page's sections `gap-6`. Surface padding: compact `p-3`, default `px-4 py-3`, dialog `p-6`. Page padding `px-4 sm:px-6`, `py-6 sm:py-8`.
+- **Control heights:** 32 px (`h-8`: filters, toolbars, dense forms), 36 px (`h-9`: a form's field, a button), 40 px (`h-10`: a page's one big action). Icons 16 px beside a label, 20 px as a row's kind icon.
+- **Layers (z-index):** sticky 20, dropdown 30, side panel 40, modal 50, tooltip 60.
+- **Motion:** colour changes 150 ms (`transition-colors`); the step panel opens in 280 ms and closes in 220 ms; nothing else animates but the spinner and the loading pulse. `prefers-reduced-motion` turns all off.
+
+## Layout
+
+Pages are centred in `Page` (`web/src/components/page.tsx`): `wide` 1280 px (data pages, pane layouts), `narrow` 896 px (a page with little to show). Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer lines. Below 1280 px a sidebar moves under its main column and the step panel becomes a sheet; the Inbox's list and item pane stay side by side. One table per page fills its column so tables line up.
+
+## Components
+
+Each row: the component (existing one in `web/src/components/`, or **new** if it is to be made), its rule. All are shown in `index.html`.
+
+| Component | Rule |
+| --- | --- |
+| `Button` (`ui/button`) | Four levels: **primary** `default` (the page's one main action), **secondary** (the usual action: `card` fill, border), **tertiary** (a quiet action such as Mark ready: sunken fill, border) and `destructive`; plus `ghost` (icon-only toolbar buttons, nothing else) and `link` (inside a sentence). (`ui/button.tsx`'s `outline` is this secondary and its `secondary` this tertiary until renamed.) Sizes `sm lg icon icon-sm` (new: `icon-xs` 28 px). **Every call to action has a fill or a border**: a text-only "Cancel" does not exist (a confirm pair is secondary Cancel and a primary or destructive action; only a disabled button loses its border). A button that calls the API passes `pending`. Hover: 10% fade on primary and destructive, `accent` on secondary and icon buttons. Focus: 3 px ring, `ring/50`. Starting work, stopping a run and answering a gate are buttons only; the command box never offers them. |
+| `StatusChip` / `Tag` (`ui/chip`) | A square chip: dot and word (`default`, `sm`). A tag names a tracker label, mono. No pills. |
+| `FilterChip` (**new**) | A filter toggle: square 32 px, border on `card`, pressed `sage-soft` with a `sage-ink` border, an optional mono count. |
+| `CountBadge` (**new**; the inbox badge is the model) | The hand-drawn amber blob with a mono bold 12 px number: 24 px high, as wide as its digits need (`3`, `12`, `99+`), `badge-fill`. |
+| `StatusDot` (**new**) | `status="queued\|waiting\|running\|passed\|failed"` (typed), sizes 8, 10, 12. Components take a status, never a `bg-status-*` class string. |
+| `Segmented` (`ui/segmented`) | One of a few views, the chosen one raised on a sunken track; count in mono bold. |
+| `Select` (`ui/select`) | Native select with our caret; `field` and `ghost`. |
+| `Input`, `Textarea` (**new**, `ui/input`, `ui/textarea`) | One field recipe, filled with `field` (the sunken paper) so it reads as an inset well on the page, a card, a dialog or a side panel; a `card` fill would leave a field in a card or side panel only a 1 px border. `border-input`, 6 px, sizes 32 and 36, `mono` for ids; hover darkens the border, focus lifts the fill to `card` with the ring; `error` is `border-status-failed/60` with a `help err` line. `Select`, `Checkbox` and `Radio` share the fill. A label above is the Label style. |
+| `Checkbox`, `Radio`, `Switch` (**new**) | Native inputs, restyled: a 16 px checkbox (4 px corners, `primary` when checked), a radio (a circle: the one round control), a square switch (28×16, 4 px corners, `sage` when on) with its words on the left. |
+| `DataTable` (`data-table`) | The only table: row hover, whole-row link, sortable headers, header tooltip (dotted underline) for a column that needs explaining, group heading rows, a total in the last row. Selected row `sage-soft`. |
+| `Section` (**new**; `home/section` is the model) | Heading with its count and an optional "all" link or actions. |
+| `Heading` (**new**) | `level="page\|section\|subsection\|label"`; the only place type sizes for headings live. |
+| `Surface` / `Card` (**new**) | Flat, bordered, `bg-card`; `compact` and default padding. |
+| `Callout` (**new**) | `tone="neutral\|attention\|error\|success"`, an icon, a line, optional actions. The paused banner, the amber and red notes, `ErrorState`'s box and `RefreshFailed` are all this. The page-level paused banner is a Callout without radius, full width. `NeedsYouCard` stays (its kind icon and body are specific) but takes its frame from Callout `attention`. |
+| `Popover`, `Menu`, `Dialog` (**new**) | One surface with `shadow-popover` / `shadow-modal`, the z-index layers, Escape and outside click, focus handling. Four menu shapes: the select's list (selected row ticked), an action menu (icon, label, key hint, group titles, a separator before the destructive item), a switcher (search field, list, a footer action) and a multi-select (checkbox rows, Clear and a count). Rows `px-2 py-1.5`, the hovered row `accent`. |
+| `Tooltip` (`ui/tooltip`) | One tooltip: popover surface, the Small style (12 px), at most 288 px, no arrow, radius 6, `shadow-popover`. A chart's tooltip is the same surface with a title and series rows (swatch, name, mono value). |
+| `ContentTabs` (**new**) | The tabs inside a panel (a step's Prompt, Inputs, Transcript, Log): square 6 px buttons on an underline rule, selected `secondary` fill. Not the project tabs. |
+| `Disclosure` | A `details` line in mono 12 px (the transcript's "Worked 7 s · ran 2 commands"); open it gets the card fill and a border. |
+| `StatTile` | Label (Label style), value (Stat style), a note (Small, `status-passed` or `status-failed` for a change). |
+| `KeyValue` (the task sidebar) | Group title (Label style), then rows: muted key left, mono value right. |
+| `Empty`, `NoMatch`, `ErrorState`, `Loading`, `Refreshing` (`states`) | One pattern for loading, empty and error. An empty state has its sketch (one per meaning, `sketches.tsx`); a list a filter emptied gets one quiet line with Clear filters, never a sketch. |
+| `TaskLink`, `PullRequestLink` (`links`) | A task always links to fact's page with a small tracker badge; a PR is a state-coloured icon and its number. |
+| `ProjectTabs`, `HandCircle` | The active tab is circled by hand; Settings sits apart. |
+| Run graph (`run/graph-*`) | A node's 2 px border is its status; dashed when not started; taken edges `graph-taken`, untaken dashed. No hand-drawn touch. |
+| Log / transcript | Mono 12 px on `card`; ANSI colours from tokens. |
+| Charts (`insights/*`) | `chart-*` tokens, legend with totals, tooltip, no table view. |
+
+## Dark theme
+
+Derived from the light theme as the tokens above; rules that are not just "swap the variables":
+
+- Activate with `data-theme="dark"` on `<html>` (set before first paint from the saved choice, else `prefers-color-scheme`); declare semantic tokens inside each theme block (a `var()` declared on `:root` would resolve once, in light). `color-scheme: dark` makes form controls and scrollbars follow; React Flow's `color-scheme` and `--xy-*` variables take the theme's (`index.css` pins them light today).
+- Lift with paper, not shadow: a raised surface is `paper-raised` (lighter than the page). Shadows stay for floating things only, deeper (`rgb(0 0 0 / .5)`).
+- The inbox badge uses `badge-fill` (the amber at 38% over the page in dark) with ordinary `ink` for its number; the full-brightness amber glares on charcoal. Text on any other full `status-*` fill needs checking in dark.
+- Destructive button text is `destructive-foreground`, not `text-white`.
+- Third-party palettes must have a dark pair: the ANSI colours in `lib/ansi.ts` (black on dark is invisible), markdown code blocks, the graph canvas.
+- The logomark is a pencil drawing on a pale ground. In dark the header's logo cell needs a dark-ground version, or sit on `paper` with the drawing as is (the preview shows the pale tile); decide with the brand owner.
+- The dark chart series are lifted by the same rule as light but still need the dataviz validator when built.

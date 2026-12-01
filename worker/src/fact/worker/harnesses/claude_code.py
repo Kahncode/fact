@@ -286,7 +286,7 @@ class ClaudeCodeHarness:
         try:
             stream = self._runner.exec(request.handle, argv, env=env, stdin=prompt, merge_stderr=False)
             with transcript_path.open("w", encoding="utf-8", newline="\n") as transcript:
-                async for item in stream:  # cancelling it kills the process tree, inside a container too
+                async for item in stream:  # canceling it kills the process tree, inside a container too
                     if isinstance(item, ExecExit):
                         exit_code = item.exit_code
                     elif item.stderr:
@@ -308,7 +308,7 @@ def _entrypoint_env() -> dict[str, str]:
 
 def _on_line(line: ExecLine, transcript: IO[str], collector: _Collector, on_message: OnMessage | None) -> None:
     transcript.write(line.text + "\n")
-    transcript.flush()  # a cancelled or crashed run still leaves its transcript
+    transcript.flush()  # a canceled or crashed run still leaves its transcript
     if (message := parse_line(line.text)) is not None:
         collector.add(message)
         if on_message is not None:

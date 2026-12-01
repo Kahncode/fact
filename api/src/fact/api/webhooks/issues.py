@@ -1,7 +1,7 @@
 """
 An issue event: hydrate the issues it names into the task mirror, then fill their projects' pools (`start_next`).
 
-`issues` (opened, edited, labelled, closed, deleted, transferred, ...), `sub_issues` (both the parent and the sub-issue)
+`issues` (opened, edited, labeled, closed, deleted, transferred, ...), `sub_issues` (both the parent and the sub-issue)
 and `issue_dependencies` (both the blocked and the blocking issue) name their issues; a `label` deleted or renamed in a
 repository changes every mirrored issue there carrying it. Only issues the mirror follows are read: in a project's task
 repository, or already mirrored (an issue a task references). A transferred issue leaves the mirror under its old key

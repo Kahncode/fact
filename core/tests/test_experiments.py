@@ -44,7 +44,7 @@ def test_payload_is_any_mapping_and_probabilities_may_add_up_to_one(tmp_path: Pa
 
 def test_facts_own_config_runs_claude_entrypoint_on_half_the_runs() -> None:
     config = load_project_config(REPO_ROOT).experiments["claude_entrypoint"]
-    assert config.variants == {"labelled": VariantConfig(probability=0.5, payload={"entrypoint": "fact"})}
+    assert config.variants == {"labeled": VariantConfig(probability=0.5, payload={"entrypoint": "fact"})}
 
 
 def test_assignment_is_the_same_for_the_same_experiment_and_run() -> None:

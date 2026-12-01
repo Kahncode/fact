@@ -37,7 +37,7 @@ HANDOFF = "runs/run-0/handoff.md"
 
 @dataclass
 class ReviewWaits(FakeActivities):
-    """Nobody reviews the PR: `wait_for_review` heartbeats until it is cancelled."""
+    """Nobody reviews the PR: `wait_for_review` heartbeats until it is canceled."""
 
     waiting: asyncio.Event = field(default_factory=asyncio.Event)  # set once the wait runs, after its teardown
 
@@ -51,7 +51,7 @@ class ReviewWaits(FakeActivities):
 
 
 class AgentWorks(FakeActivities):
-    """The implement session runs until it is cancelled, then records that it stopped."""
+    """The implement session runs until it is canceled, then records that it stopped."""
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:

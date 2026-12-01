@@ -6,6 +6,7 @@ import type { Schemas } from "@/api/client";
 import { projectsQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 
@@ -77,7 +78,7 @@ function ProjectRefusal({ refusal, project }: { refusal: Refusal; project: strin
   const file = refusal.file ?? FACT_DIR;
   return (
     <NeedsYouCard
-      reason={`fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}; this ends once a fixed version loads.`}
+      reason={`Fix \`.fact/\` in ${known?.home_repo ?? project ?? "its home"}. This ends once a fixed version loads.`}
     >
       {known && (
         <External href={githubUrl(known, refusal.home_sha, file, refusal.line)} primary>
@@ -90,7 +91,7 @@ function ProjectRefusal({ refusal, project }: { refusal: Refusal; project: strin
 
 function AccessRefusal({ project }: { project: string | undefined }) {
   return (
-    <NeedsYouCard reason="GitHub refuses the factory one of the project's repositories: check the GitHub App's access to them.">
+    <NeedsYouCard reason="GitHub does not let fact reach one of the project's repositories. Check the GitHub App's access to them.">
       {project && (
         <Button size="sm" asChild>
           <Link to="/projects/$project/settings" params={{ project }}>
@@ -149,7 +150,7 @@ function FactoryRefusal({
   const other = (cause === "pool" || cause === "harness") && known;
   return (
     <NeedsYouCard
-      reason={`${problem}. It is in the factory: no change in a project fixes it.`}
+      reason={`${sentence(problem)}. It is in the factory: no change in a project fixes it.`}
       body={
         <p>
           {FIXED_BY}: {fixes.join(", ")}.
@@ -201,7 +202,7 @@ function MachineRefusal({
   const problem = MACHINE_PROBLEMS[cause] ?? "a project version cannot be loaded";
   return (
     <NeedsYouCard
-      reason={`${worker}: ${problem}. It is in the factory: no change in a project fixes it.`}
+      reason={`${sentence(worker)}: ${problem}. It is in the factory: no change in a project fixes it.`}
       body={
         <p>
           {FIXED_BY} on that machine: {machineFix(cause, machine)}.

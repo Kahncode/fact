@@ -42,7 +42,7 @@ const FIGURES: Figure[] = [
     kind: "relative",
   },
   {
-    label: "Avg cost per run",
+    label: "Average cost per run",
     value: (f) =>
       f.cost_per_run_usd === null
         ? "—"
@@ -63,7 +63,7 @@ function note(figure: Figure, headline: Headline, against: string) {
     ? formatChange(figure.number(headline), figure.number(headline.previous), figure.kind)
     : null;
   const unknown =
-    figure.label === "Avg cost per run" && headline.cost_unknown_runs > 0
+    figure.label === "Average cost per run" && headline.cost_unknown_runs > 0
       ? `${String(headline.cost_unknown_runs)} ${headline.cost_unknown_runs === 1 ? "run" : "runs"} with unknown cost`
       : null;
   return (

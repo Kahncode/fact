@@ -44,7 +44,7 @@ class GitHubIssueCreates:
         """
         Key of the issue of this repository whose body holds each marker, open or closed; a marker none holds is left out.
 
-        Reads every issue labelled `fact:planned` or `fact:ready` once (the listing, never the search, which lags behind).
+        Reads every issue labeled `fact:planned` or `fact:ready` once (the listing, never the search, which lags behind).
         """
         owner, name = split_full_name(self.repo)
         found: dict[str, str] = {}

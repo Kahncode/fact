@@ -137,7 +137,7 @@ test("Stop asks for a reason and sends it", async () => {
   renderWithRouter(<Harness />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
-  const form = screen.getByRole("form", { name: "Stop the run" });
+  const form = screen.getByRole("form", { name: "Stop run" });
   const confirm = within(form).getByRole("button", { name: "Stop run" });
   expect(confirm).toBeDisabled();
   fireEvent.change(within(form).getByRole("textbox"), { target: { value: "newer workflow" } });
@@ -152,7 +152,7 @@ test("an added instruction shows queued until a step takes it", async () => {
   renderWithRouter(<Harness />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Add instruction" }));
-  const form = screen.getByRole("form", { name: "Add an instruction" });
+  const form = screen.getByRole("form", { name: "Add instruction" });
   fireEvent.change(within(form).getByRole("textbox"), { target: { value: "use the fixture" } });
   fireEvent.click(within(form).getByRole("button", { name: "Queue instruction" }));
 
@@ -257,7 +257,7 @@ test("a run waiting for review asks for the review on its page and in its step's
     notification_id: 9,
     run_id: "r1",
     kind: "prs_ready",
-    title: "gh:o/r#12: 1 PR(s) ready for review",
+    title: "gh:o/r#12: 1 PR ready for review",
     body: pr.url,
     task_key: "gh:o/r#12",
     link: pr.url,

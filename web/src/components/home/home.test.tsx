@@ -206,7 +206,7 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
   ]);
   expect(within(next).getAllByRole("link", { name: "#5" })).toHaveLength(2); // its row, and "after #5"
   expect(screen.getByText(/^Held/).parentElement).toHaveTextContent(
-    "Held 2:1 needs human1 waits on a dependency",
+    "Held 2:1 needs you1 waiting on other tasks",
   );
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
   // a project's week adds its cost and human actions per day, which the user home leaves to each project

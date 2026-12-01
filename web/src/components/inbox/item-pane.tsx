@@ -124,7 +124,7 @@ export function ItemPane(props: PaneProps) {
   return (
     <aside
       ref={fillRef}
-      aria-label="Notification"
+      aria-label="Inbox item"
       style={{ height }}
       className="flex min-h-60 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
     >

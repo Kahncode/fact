@@ -94,10 +94,10 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
     "Waiting on other tasks",
     "gh:acme/app#2", // #5 joins Next up instead
   ]);
-  expect(rows[1]).toHaveTextContent("Needs youa task for a human");
+  expect(rows[1]).toHaveTextContent("Needs youa task for you");
   expect(held).not.toHaveTextContent("carries"); // no sentence from the API
   const waitsOn = await row("Blocked task");
-  expect(waitsOn).toHaveTextContent("Waits on#3docs#12"); // another repository keeps its name
+  expect(waitsOn).toHaveTextContent("Waiting on#3docs#12"); // another repository keeps its name
   const planned = within(waitsOn).getByRole("link", { name: "#3" });
   expect(planned.closest("[data-waits-on]")).toContainElement(
     within(waitsOn).getByLabelText("Planned"),

@@ -12,7 +12,7 @@ needs the Docker socket; "later, if wanted" is this.
 | Today (host processes)                                                                          | In Docker                                                                                          |
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `fact use`: a worktree at `pinned/factory/<sha>`, LFS, `uv sync`, `pnpm build`                  | An image `fact:<sha>`; ideally CI builds and pushes one per `main` commit, so a pin is a `docker pull` |
-| A generation is a process from its pin's `.venv`, recorded in `<data_dir>/run/`                  | A generation is a container from its image, labelled with its id                                   |
+| A generation is a process from its pin's `.venv`, recorded in `<data_dir>/run/`                  | A generation is a container from its image, labeled with its id                                   |
 | Adoption, stop files, the `relaunch` launcher, processes outliving `fact dev`                    | Containers outlive the CLI by default; stopping one is `docker stop`                               |
 | `fact cleanup` of pins, `.trash-` leftovers, `git worktree prune`                                | `docker image prune` by label                                                                      |
 | Temporal CLI, Python 3.15, Node and pnpm on the host                                             | Docker alone, which the `docker` pool already needs                                                |

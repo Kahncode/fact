@@ -175,7 +175,7 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
     }
     await _send(client, "PUT", f"/api/v1/runs/{runs['seed-passed']}/outputs/change_set", change_set)
     body = f"{PR_URL}\n\nWhy a review:\n- touches the API"
-    ready = {"kind": "prs_ready", "title": "task:seed-passed: 1 PR(s) ready for review", "body": body}
+    ready = {"kind": "prs_ready", "title": "task:seed-passed: 1 PR ready for review", "body": body}
     await _notify(client, runs["seed-passed"], "prs_ready", ready)
     await _open_gate(client, runs["seed-running"])
 

@@ -2,12 +2,12 @@
 The names and labels fact gives what it makes in Docker, shared by the worker (which makes them) and `fact cleanup`.
 
 A sandbox image is tagged `fact-sandbox/<project>/<name>:<hash>`, the hash covering the sandbox folder's file paths and
-contents, and labelled `fact.sandbox=true`. A run's container is `fact-run-<run_id>` and its volume `fact-ws-<run_id>`,
-both labelled `fact.run=<run_id>`. Anything in Docker without these names or labels is not fact's.
+contents, and labeled `fact.sandbox=true`. A run's container is `fact-run-<run_id>` and its volume `fact-ws-<run_id>`,
+both labeled `fact.run=<run_id>`. Anything in Docker without these names or labels is not fact's.
 
 fact ships one stock sandbox, `light` (`stock_sandboxes/light/` beside this module): the sandbox of every light
 workspace (planning, onboarding), tagged `fact-sandbox/fact-stock/light:<hash>`. A runner's repository cache on a
-`docker` pool is one volume per set of repositories, `fact-repos-<pool>-<hash>` labelled `fact.repos`, mounted at
+`docker` pool is one volume per set of repositories, `fact-repos-<pool>-<hash>` labeled `fact.repos`, mounted at
 `/repos` in each light container: a run sees no repository it may not read.
 """
 
