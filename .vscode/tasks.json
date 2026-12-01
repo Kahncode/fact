@@ -10,6 +10,26 @@
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": [],
       "presentation": { "panel": "shared", "clear": true }
+    },
+    {
+      "label": "git: clean up worktrees",
+      "detail": "Remove worktrees and local branches whose PR is merged or closed (scripts/worktree_cleanup.py)",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "python", "scripts/worktree_cleanup.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "panel": "shared", "clear": true }
+    },
+    {
+      "label": "git: clean up worktrees (dry run)",
+      "detail": "List the worktrees and branches the cleanup would remove",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "python", "scripts/worktree_cleanup.py", "--dry-run"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "panel": "shared", "clear": true }
     }
   ]
 }
