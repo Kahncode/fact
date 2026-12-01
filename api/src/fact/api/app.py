@@ -33,6 +33,7 @@ from fact.api.routers import (
     run_start,
     runner_github,
     runner_heartbeat,
+    runner_projects,
     runs,
     scheduler,
     search,
@@ -122,6 +123,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, pool_tokens.router)
     mount(app, runner_heartbeat.router)
     mount(app, runner_github.router)
+    mount(app, runner_projects.router)
     mount(app, temporal_tokens.router)
     mount(app, version.router)
     mount(app, upgrades.router)

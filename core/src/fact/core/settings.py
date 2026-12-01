@@ -245,6 +245,9 @@ class Settings(BaseSettings):
     # The `service` credential of internal callers outside dev (the control worker, the task sync): the API accepts it
     # and every client sends it (`fact.core.local_auth.auth_headers`); `FACT_SERVICE_TOKEN`. Locally the local token is it
     service_token: SecretStr | None = None
+    # A runner's pool token (`fact runner --token`, `FACT_POOL_TOKEN`): only `fact runner` and its runner processes
+    # send it, with their machine id (`fact.core.runner_auth`); a runner holding one needs no service token
+    pool_token: SecretStr | None = None
     # The RSA key (PEM) the API signs runners' Temporal JWTs with and publishes the public half of
     # (`GET /api/v1/temporal/jwks`); a secret, `FACT_TEMPORAL_JWT_KEY`. None: the API issues none
     temporal_jwt_key: SecretStr | None = None

@@ -34,11 +34,12 @@ async def connect(settings: Settings, api_key: str | None = None) -> Client:
     )
 
 
-def api_http(settings: Settings, timeout_s: float) -> httpx.AsyncClient:
+def api_http(settings: Settings, timeout_s: float, headers: dict[str, str] | None = None) -> httpx.AsyncClient:
     """
     HTTP client for the factory API: retries connection errors and 502/503/504 while the API restarts.
 
-    Every call carries the worker's credential: locally, `fact dev`'s token (`fact.core.local_auth`).
+    Every call carries the worker's credential: `headers` (a runner's, `fact.core.runner_auth.runner_headers`), else
+    the factory's own, locally `fact dev`'s token (`fact.core.local_auth`).
     """
-    headers = auth_headers(settings)
+    headers = auth_headers(settings) if headers is None else headers
     return httpx.AsyncClient(timeout=timeout_s, headers=headers, transport=AsyncRetryTransport(WORKER_POLICY))

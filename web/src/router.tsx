@@ -207,7 +207,8 @@ const projectRunRoute = createRoute({
   },
 });
 
-// The Insights tab: the project view, or one workflow's (`?workflow=`), over a time range (`?range=`).
+// The Insights tab: the project view, or one workflow's (`?workflow=`, `?version=`), over a time range (`?range=`).
+// The page scrolls itself where a change of view asks it to (a version picked further down goes back to the top).
 const projectInsightsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "insights",
@@ -219,7 +220,7 @@ const projectInsightsRoute = createRoute({
       <InsightsPage
         project={project}
         search={projectInsightsRoute.useSearch()}
-        onSearchChange={(search) => void navigate({ search })}
+        onSearchChange={(search) => void navigate({ search, resetScroll: false })}
       />
     );
   },

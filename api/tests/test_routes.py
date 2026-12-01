@@ -274,6 +274,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runner/github-identity", "GET"): [
         "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
     ],
+    ("/api/v1/runner/projects", "GET"): [
+        "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/active-runs", "GET"): [
+        "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/notifications", "POST"): [
+        "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
     ("/api/v1/runner/temporal-token", "POST"): [
         "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",
         "test_temporal_tokens.test_without_a_key_no_jwt_is_issued",

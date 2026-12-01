@@ -1,13 +1,17 @@
+import type { KeyboardEvent } from "react";
+
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { Tooltip } from "@/components/ui/tooltip";
-import { formatExact } from "@/lib/format";
-import { formatShare } from "@/lib/insights";
+import { formatDuration, formatExact } from "@/lib/format";
+import { formatDecimal, formatShare } from "@/lib/insights";
 import type { Column } from "@/lib/table";
+import { cn } from "@/lib/utils";
 
 // The workflow versions that ran in the window (docs/spec/11-ui-and-notifications.md, Workflow dashboard): one row per
-// shape of the stage graph, newest first, the current one marked, with when it first ran, its runs in the window and
-// the share that succeeded. The dashboard's full table (what changed, times, attempts) is the dashboard's task.
+// shape of the stage graph, newest first, the current one marked, with when it first ran, what changed from the
+// version before (stages added and removed, by label), its runs in the window, the share that succeeded, its median
+// total time and attempts per stage. A click on a row (or Enter, Space) picks the version.
 
 type Version = Schemas["VersionInsight"];
 
@@ -33,7 +37,29 @@ function FirstRunCell({ at }: { at: string }) {
   );
 }
 
-const NUMBER = { align: "right", className: "font-mono" } as const;
+function ChangesCell({ version }: { version: Version }) {
+  if (version.added.length === 0 && version.removed.length === 0) {
+    return <span className="text-muted-foreground">{version.number === 1 ? "First" : "—"}</span>;
+  }
+  return (
+    <span className="flex flex-col">
+      {version.added.length > 0 && (
+        <span>
+          <span className="text-muted-foreground">Added </span>
+          {version.added.map((stage) => stage.label).join(", ")}
+        </span>
+      )}
+      {version.removed.length > 0 && (
+        <span>
+          <span className="text-muted-foreground">Removed </span>
+          {version.removed.map((stage) => stage.label).join(", ")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
 
 const COLUMNS: Column<Version>[] = [
   {
@@ -44,9 +70,14 @@ const COLUMNS: Column<Version>[] = [
   },
   {
     id: "first_run",
-    header: "First run",
+    header: "First ran",
     cell: (version) => <FirstRunCell at={version.first_run_at} />,
     sort: (version) => version.first_run_at,
+  },
+  {
+    id: "changes",
+    header: "What changed",
+    cell: (version) => <ChangesCell version={version} />,
   },
   {
     id: "runs",
@@ -57,14 +88,59 @@ const COLUMNS: Column<Version>[] = [
   },
   {
     id: "success",
-    header: "Success rate",
+    header: "Succeeded",
     cell: (version) => formatShare(version.success_rate),
     sort: (version) => version.success_rate,
     ...NUMBER,
   },
+  {
+    id: "total_time",
+    header: "Median total time",
+    hint: "From a run's start to its end, every wait included",
+    cell: (version) =>
+      version.median_total_seconds === null ? "—" : formatDuration(version.median_total_seconds),
+    sort: (version) => version.median_total_seconds,
+    ...NUMBER,
+  },
+  {
+    id: "attempts",
+    header: "Attempts per stage",
+    hint: "Attempts averaged over each stage a run reached",
+    cell: (version) => formatDecimal(version.attempts_per_stage),
+    sort: (version) => version.attempts_per_stage,
+    ...NUMBER,
+  },
 ];
 
-export function VersionsTable({ versions }: { versions: readonly Version[] }) {
+function pickableRow(version: Version, picked: number | undefined, onPick: (n: number) => void) {
+  const selected = version.number === picked;
+  return {
+    tabIndex: 0,
+    "aria-selected": selected,
+    className: cn(
+      "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sage",
+      selected && "bg-sage-soft hover:bg-sage-soft",
+    ),
+    onClick: () => {
+      onPick(version.number);
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      onPick(version.number);
+    },
+  };
+}
+
+export function VersionsTable({
+  versions,
+  picked,
+  onPick,
+}: {
+  versions: readonly Version[];
+  picked: number | undefined;
+  onPick: (version: number) => void;
+}) {
   if (versions.length === 0) {
     return <p className="text-sm text-muted-foreground">No version ran it in this range.</p>;
   }
@@ -74,7 +150,8 @@ export function VersionsTable({ versions }: { versions: readonly Version[] }) {
       columns={COLUMNS}
       rows={versions}
       rowKey={(version) => String(version.number)}
-      minWidth="min-w-[32rem]"
+      rowProps={(version: Version) => pickableRow(version, picked, onPick)}
+      minWidth="min-w-[56rem]"
     />
   );
 }

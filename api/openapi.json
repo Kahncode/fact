@@ -4451,6 +4451,69 @@
         "title": "RunnerPoolOut",
         "type": "object"
       },
+      "RunnerProject": {
+        "properties": {
+          "home_repo": {
+            "title": "Home Repo",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "required": [
+          "name",
+          "home_repo",
+          "path"
+        ],
+        "title": "RunnerProject",
+        "type": "object"
+      },
+      "RunnerRefusal": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "dedupe_key": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Dedupe Key",
+            "type": "string"
+          },
+          "project": {
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "title",
+          "dedupe_key"
+        ],
+        "title": "RunnerRefusal",
+        "type": "object"
+      },
       "RunnerSeen": {
         "description": "A connected runner of a pool, as its last heartbeat advertised it.",
         "properties": {
@@ -9545,6 +9608,25 @@
         "summary": "Create Run"
       }
     },
+    "/api/v1/runner/active-runs": {
+      "get": {
+        "description": "Count the runs queued, running or waiting of the runner's pool's projects (every project's for the factory).",
+        "operationId": "runner_active_runs_api_v1_runner_active_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveRuns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runner Active Runs"
+      }
+    },
     "/api/v1/runner/github-identity": {
       "get": {
         "description": "Return the App's bot user, the author of the runner's commits.",
@@ -9601,6 +9683,61 @@
           }
         },
         "summary": "Runner Heartbeat"
+      }
+    },
+    "/api/v1/runner/notifications": {
+      "post": {
+        "description": "Record the `error` notification of a project version the runner refused; once per `dedupe_key`.",
+        "operationId": "runner_notification_api_v1_runner_notifications_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerRefusal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Notification"
+      }
+    },
+    "/api/v1/runner/projects": {
+      "get": {
+        "description": "List the projects the runner loads, by name: its pool's with a pool token, else every one.",
+        "operationId": "runner_projects_api_v1_runner_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunnerProject"
+                  },
+                  "title": "Response Runner Projects Api V1 Runner Projects Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runner Projects"
       }
     },
     "/api/v1/runner/runs/{run_id}/github-token": {

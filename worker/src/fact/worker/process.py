@@ -132,7 +132,7 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
 
     async def refused(item: Refused) -> None:
         if item.sandbox is not None:
-            await notify_refused(workers.http, workers.settings.api_url, [item])
+            await notify_refused(workers.http, workers.settings.api_url, [item], runner=True)
 
     async def drop(project: str) -> None:  # its own pins: the control worker deletes the Temporal deployment
         await asyncio.to_thread(remove_project_pins, workers.settings.pinned_dir, project)

@@ -123,6 +123,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
     push = PushActivities(runner, run_github, reporter)
+    registry = ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner reads its pool's projects
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
@@ -156,7 +157,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         control.record_message,
         control.record_step_outcome,
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
-        ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url), checkouts).classify_signals,
+        ClassifyActivities(runner, settings, registry, checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,
