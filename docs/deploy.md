@@ -304,11 +304,18 @@ A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly pa
 Add the `TXT` records Railway asks for to verify each custom domain. Set **SSL/TLS > Overview** to **Full (strict)**:
 Railway serves its own certificates.
 
+Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both
+answer `403` (error 1010) to clients that are not browsers, and every client of the API but the UI is one: the PC's
+runner (httpx), the GitHub App's webhook deliveries, the pool token command (step 10).
+
 Cloudflare caches the UI's static files, `/brand/*.png` included, past a deploy: after a deploy that fixes an image,
 purge them (**Caching > Configuration > Purge Cache**, custom purge by URL, or **Purge Everything**).
 
 Cloudflare Access for `temporal-admin.sofact.dev` comes with the Tunnel to `temporal-ui` (Not built yet, above): no
-Temporal UI is hosted until then.
+Temporal UI is hosted until then, so there is no `temporal-admin` record. Delete one left from an earlier setup: it
+points at a Railway domain no service holds any more (Railway answers `Application not found`). Until the Tunnel
+exists, the Temporal links fact posts (`temporal.ui_url` in `fact.production.yaml`, such as the issue's "fact started
+run" comment) lead nowhere; follow a run on its page in the UI instead.
 
 ## 8. Accounts and signing in
 
@@ -352,14 +359,21 @@ tokens; if one leaks, `DELETE /api/v1/pools/<pool>/tokens/<id>` revokes it.
 To read a service's logs outside the dashboard, export them as JSON (or `railway logs --service <service> --json`): the
 plain-text export keeps only the level and drops structlog's message and fields.
 
+If `control-worker` keeps running the previous version after a deploy (its log shows it starting the old factory
+SHA, which `GET /api/v1/version` no longer names as current, and never the new one), restart it (**Restart** on its
+latest deployment): it starts again from the API's current version. This is a bug of the supervisor (`fact control`),
+not of the configuration (`tasks/backlog.md`, Cloud deploy).
+
 ## 12. Connecting `fact runner` from the PC
 
 The runner runs every workspace activity (clones, checks, agent sessions) on your PC. It opens outbound connections
 only: the API over HTTPS, and Temporal over the TCP proxy.
 
 1. Set `TEMPORAL_PUBLIC = True` in `.railway/railway.py` and apply (step 4): `temporal` gets a TCP proxy to port
-   `7233`. Point the `temporal` CNAME at its host (step 7), and note its port. It serves TLS and refuses a call without a valid JWT (`deploy/temporal/README.md`, which checks it): the
-   runner pins fact's CA and asks the API for a JWT it refreshes before it expires.
+   `7233`. Point the `temporal` CNAME at its host (step 7), and note its port (the service's **Settings > Networking**
+   shows it). Commit the change, so the next plan stays up to date (step 11). It serves TLS and refuses a call without
+   a valid JWT (`deploy/temporal/README.md`, which checks it): the runner pins fact's CA and asks the API for a JWT it
+   refreshes before it expires.
 2. Clone fact into a folder of its own (not the checkout you develop in): `git clone
    https://github.com/Kahncode/fact fact-runner`, `cd fact-runner`, `uv sync --locked`. Any commit will do: `fact
    runner` follows the API's version, fetching each version it runs into its own pin under `FACT_DATA_DIR`.

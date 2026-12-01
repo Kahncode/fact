@@ -79,8 +79,9 @@ redeploy.
    PASS  worker JWT: terminate a workflow: refused
    ```
 
-The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and `TEMPORAL_PUBLIC =
-False` until a runner needs the proxy, and apply.
+The test key can sign any role, `admin` included: once done, put `TEMPORAL_JWKS_URL` back and apply. Leave
+`TEMPORAL_PUBLIC = True` while a runner connects from outside Railway (the PC's runner does, `docs/deploy.md` step 12);
+set it back to `False` only when none does.
 
 ## Trying it on a PC
 

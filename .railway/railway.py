@@ -18,8 +18,9 @@ REPOSITORY = "Kahncode/fact"
 REGION = "europe-west4-drams3a"
 
 # Temporal's public frontend (7233, TLS and JWT) gets a TCP proxy only while a runner connects from outside Railway
-# (`docs/deploy.md`, step 12). The internal frontend 7236 never gets one.
-TEMPORAL_PUBLIC = False
+# (`docs/deploy.md`, step 12): on since the PC's runner joined, as its host is what the `temporal` CNAME names. Commit
+# the value applied, or the next plan is not up to date. The internal frontend 7236 never gets one.
+TEMPORAL_PUBLIC = True
 
 # The secrets set on `api` and nowhere else: the other services reference them (`api.env.<NAME>`)
 API_SECRETS = (
