@@ -188,3 +188,11 @@ Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, H
 ## `fact runner` as an OS service
 
 `fact runner` runs in the foreground (M5). Later, for machines you enroll: install it as a Windows service, launchd agent or systemd unit that starts at login and restarts on a crash. Only useful on personal machines; cloud pools spawn their own runners.
+
+## AI edit in Settings
+
+`11-ui-and-notifications.md`, Editing config: Settings' **AI edit** (an agent makes the change and opens a PR, on the interactive step, built with the planner) was left out of M6 (#315). A refused version's **Fix with AI** (`11-ui-and-notifications.md`, Refusals) opens it with a prefilled prompt, so its issue waits on this. Plan it with Settings: which workflow it runs (the factory project's, or the project's own), its light workspace, how the prompt is passed in, and `fact-check` at the factory's version in the session.
+
+## Pools page
+
+A page for the factory's runner pools and their connected runners (`GET /api/v1/pools` has the data: kind, cap, slots, runners with machine id, last seen, paused until, `PoolLoad.hold`). It becomes the link of a `machine` refusal's card (`11-ui-and-notifications.md`, Refusals), which links nowhere until it exists. Pool tokens (`POST /api/v1/pools/{pool}/tokens`) could be managed there too.
