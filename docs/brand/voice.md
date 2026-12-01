@@ -27,14 +27,15 @@ We talk to engineers as individuals, one person to another, never to companies o
 
 ### Landing page, public docs, blog: the hot take
 
-- **Vision first.** Most readers do not know what a software factory is yet. Sell the idea (there is a better way than what you do today), then show fact as one example of it.
+- **"Software factory" lives in the tagline only.** Everywhere else, the copy talks about fact by name: "fact builds itself", "fact asks you only for what matters". The category is said once; after that, fact speaks for itself.
+- **Vision first.** Most readers do not know what a software factory is yet. Sell the idea (there is a better way than what you do today) by showing what fact does, not by naming the category again.
 - **The human leads, the proof follows.** The hero says what fact is for: "A software factory for humans." The first section under it is the proof: fact building itself in public, with the way into the public instance. Most calls to action are some form of "see it for yourself". Copy never has to win an argument the instance can win. "Self-host it" and "Not happy? Fork it." belong low on the page, after the features, never in the hero.
 - **Calls to action, by place:** the hero has two, "See it for yourself" (the public instance) and, while sofact.dev sign-ups are closed, a way to stay in touch, such as joining the community or the mailing list (not a waitlist; mechanism and wording open), then "Sign up". The proof section, where we tell you to see it for yourself, has "Read the code" (GitHub). Every feature section ends with "See it for yourself", linking to the page of the public instance that shows that feature (the run page for runs, Insights for metrics, the Inbox for what needs you), so a generated page always points at the live thing it describes.
 - **Cocky about the engineering, honest about the risk.** Hot takes are welcome: "Writing code is a job of the past." Aim them at the job and the industry, never at people.
 - **Jokes that are true.** Dry, a little provocative, self-aware about the risk fact takes. A joke that needs a false claim is cut.
 - **Say the uncomfortable thing first, then what we do about it**: the risk, red runs, missing integrations, the markup.
 - **Mechanism is supporting detail.** Workflows as code, measurement and self-improvement are what every factory claims; mention them under the proof, never as the headline.
-- **The blog** is "we": how humans should think about building software factories. Unsigned.
+- **The blog** is "we": how humans should think about building software factories. Unsigned. As the one place about the category itself, the blog may name it.
 
 ### App: the instrument
 
@@ -101,7 +102,7 @@ Use them as they are, or as the measure for new ones:
 - "Not happy? Fork it."
 - "See it for yourself."
 - "A software factory for humans." (the tagline and trueline)
-- "fact builds itself, in public." / "A software factory you can watch build itself." (the first proof, never the headline)
+- "fact builds itself." (the first proof, never the headline)
 - "One good architect with a factory beats a team of developers without one."
 - "Writing code is a job of the past. Engineering isn't."
 - "fact has built 100% of its code itself."

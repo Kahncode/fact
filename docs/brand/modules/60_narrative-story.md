@@ -77,7 +77,7 @@ Burnt by working with harnesses, unable to take on every project he wanted, and 
 
 Alternatives kept for copy:
 
-- "fact is a software factory you can watch build itself." (the first proof)
+- "fact builds itself." (the first proof)
 - "It keeps you in flow and asks you only for what matters."
 - "Turn developers back into architects, in the open."
 

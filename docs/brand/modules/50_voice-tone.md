@@ -113,6 +113,11 @@ Lead with the vision, then back it up. Candid about the risks, confident about t
 - fact[bot]'s fixed texts: the app's instrument voice.
 - Mechanics: 24-hour times; "fact" lowercase even at the start of a sentence.
 
+### Q8. Where the category name goes (end of session 1)
+
+- The founder: "Better proof line: 'fact builds itself'. let's only use the 'software factory' term in the tagline, everything else jus talks about fact. This is important to record i feel."
+- Decided: "software factory" appears in the tagline only ("A software factory for humans."); all other copy says "fact". The proof line is "fact builds itself."
+
 ---
 
 ## Synthesis

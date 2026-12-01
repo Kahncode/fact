@@ -40,7 +40,7 @@ The emotional side, for the landing page: fact brings back the joy of building. 
 > - **Candid about risk:** competitors answer security with certificates; fact says it is scary and shows its work.
 > - **Calm:** Warp is playful lowercase tech, Factory is formal enterprise. Nobody is a coffee shop.
 
-**The landing page:** the hero carries the positioning, "A software factory for humans"; the first section under it is the proof, fact building itself in public, with "See it for yourself" (module 20, Q6). Hero CTAs: "See it for yourself" and a way to join the community or the mailing list (not a waitlist; "Sign up" once sofact.dev opens; mechanism and wording open); the proof section's is "Read the code"; every feature section ends with "See it for yourself", deep-linked to that feature in the public instance; "Self-host it" and "Not happy? Fork it." close the page.
+**The landing page:** the hero carries the positioning, "A software factory for humans"; the first section under it is the proof, "fact builds itself", with "See it for yourself" (module 20, Q6). Hero CTAs: "See it for yourself" and a way to join the community or the mailing list (not a waitlist; "Sign up" once sofact.dev opens; mechanism and wording open); the proof section's is "Read the code"; every feature section ends with "See it for yourself", deep-linked to that feature in the public instance; "Self-host it" and "Not happy? Fork it." close the page.
 
 Mechanism (workflows as code, measurement, self-improvement) is table stakes: Warp claims nearly the same words. Mention it; never lead with it.
 
@@ -127,6 +127,7 @@ The reader is the hero (burnt to flow, developer to architect); fact is the guid
 | "you" vs "humans" | "you" addresses the reader; "humans" names the role in metrics and the thesis (module 50, Q2). |
 | "Developers will die" | Said publicly, aimed at the job, never the people (module 50, Q5). |
 | British (the repo) vs American | American spelling; European dates and metric units (module 50, Q6). |
+| Where "software factory" appears | In the tagline only; everywhere else the copy says "fact" ("fact builds itself") (founder, end of session 1). |
 | "Builds itself" vs "for humans" as the headline | "For humans" is the positioning and tagline; "builds itself" is the first proof (module 20, Q6). |
 | Founder visible vs product speaks | Product speaks; one "Built by Kahncode" footnote (module 70, Q2). |
 | Burnt vs up all night building | Not burnout: flow. Told publicly as the joy of building regained (module 60, Q2). |
