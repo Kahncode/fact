@@ -70,8 +70,25 @@ class WorkspaceActivities:
             handle = await self._runner.prepare(spec)  # a stale attempt is cancelled at its next heartbeat
             for repo in spec.repos:
                 step.log(f"{repo.full_name} -> {handle.repos[repo.full_name]} on {handle.branches[repo.full_name]}")
-            step.finish(StepOutcome.PASSED, outputs={"root": handle.root, "branches": handle.branches})
+            handle = await self._behind_base(spec, handle, step)
+            outputs = {"root": handle.root, "branches": handle.branches, "behind_base": handle.behind_base}
+            step.finish(StepOutcome.PASSED, outputs=outputs)
         return handle
+
+    async def _behind_base(self, spec: WorkspaceSpec, handle: WorkspaceHandle, step: StepContext) -> WorkspaceHandle:
+        """
+        Name the repositories whose branch lacks `origin/<default_branch>`, for the run to merge it before setup.
+
+        Only a resumed branch can be: a new one starts at the default branch. A failed check counts as behind, so the
+        merge step runs and reports what is wrong.
+        """
+        behind: list[str] = []
+        for repo in spec.repos:
+            git = WorkspaceGit(self._runner, handle, handle.repos[repo.full_name])
+            if not await git.ok("merge-base", "--is-ancestor", f"origin/{repo.default_branch}", "HEAD"):
+                step.log(f"{repo.full_name}: {handle.branches[repo.full_name]} is behind origin/{repo.default_branch}")
+                behind.append(repo.full_name)
+        return handle.model_copy(update={"behind_base": behind})
 
     @activity.defn(name=SYNC_BASE)
     async def sync_base(self, spec: SyncBaseInput) -> StepResult:
