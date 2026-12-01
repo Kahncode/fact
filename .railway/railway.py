@@ -66,6 +66,12 @@ CONTROL_WORKER_IMAGE = [*PYTHON_IMAGE, "cli/**", "docker/control-worker.Dockerfi
 TEMPORAL_IMAGE = ["deploy/temporal/**", "docker/temporal.Dockerfile"]
 
 
+# A service's private host is `<its name>.railway.internal`, Railway's default, which `fact.production.yaml` names
+# (`api.railway.internal:8000`, `temporal.railway.internal:7236`): so a service is never renamed, and never given
+# another private name (`networking.privateNetworkEndpoint`, which Railway does not report back when it is the default,
+# so the plan would never settle).
+
+
 def from_repository(dockerfile: str, watch: list[str]) -> dict:
     """Build from `dockerfile` on `main`, and deploy once CI is green on the commit (Wait for CI)."""
     return {
@@ -92,8 +98,6 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         healthcheckTimeout=120,
         deploy={"restartPolicyType": "ON_FAILURE", "restartPolicyMaxRetries": 10},
         domains=[{"domain": "app.sofact.dev", "port": 8000}],
-        # `api.railway.internal`, the address `fact.production.yaml` gives the control worker and the task sync
-        networking={"privateNetworkEndpoint": "api"},
         volumeMounts={"/data": data},
         env={
             # The healthcheck's port: Railway picks one itself unless it is set, and the API binds 8000
@@ -128,8 +132,6 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         "temporal",
         **from_repository("docker/temporal.Dockerfile", TEMPORAL_IMAGE),
         deploy={"restartPolicyType": "ALWAYS"},
-        # `temporal.railway.internal:7236`, the internal frontend `fact.production.yaml` names
-        networking={"privateNetworkEndpoint": "temporal"},
         tcp=[7233] if TEMPORAL_PUBLIC else [],
         env=temporal_env(temporal_db),
     )

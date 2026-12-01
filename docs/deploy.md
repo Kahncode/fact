@@ -174,7 +174,13 @@ with the `default` namespace registered), `api` (the pre-deploy migrations, then
 
 **Changing the project**: edit `.railway/railway.py`, plan, apply. A change made on the dashboard is drift: the next
 plan lists it and the next apply reverts it, so settings never change there (secret values aside). Temporal's TCP
-proxy, for example, is `TEMPORAL_PUBLIC = True` and an apply (step 12).
+proxy, for example, is `TEMPORAL_PUBLIC = True` and an apply (step 12). Turning it off again is `TEMPORAL_PUBLIC =
+False`, but the first applies did not remove a proxy that was there: delete it under the service's **Settings >
+Networking** too, then check the plan is up to date.
+
+Never rename a service: its private host is its name (`api.railway.internal`, `temporal.railway.internal`), which
+`fact.production.yaml` names. The file sets no private name of its own: Railway does not report the default back, so
+the plan would never settle.
 
 Don't create services from Railway's templates (its Temporal and Postgres templates): they add variables fact does not
 read (`DBNAME`, `VISIBILITY_DBNAME`, which `deploy/temporal/start.py` would then take as the database names), a public
