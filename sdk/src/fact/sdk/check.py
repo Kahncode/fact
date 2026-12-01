@@ -12,6 +12,7 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
   stages such as `classify`) and every repository file a `Script` names in its command exists;
 - the step declarations are valid, and `workflows.default` (and `workflows.plan`, when set) in `.fact/project.yaml`
   names a workflow that exists;
+- the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and
@@ -26,6 +27,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from fact.core.factory_project import factory_root
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
@@ -55,6 +57,7 @@ __all__ = [
     "config_names_problems",
     "config_problems",
     "import_problem",
+    "is_factory_dir",
     "main",
     "repo_config_problems",
     "schedule_problems",
@@ -67,11 +70,16 @@ __all__ = [
 ]
 
 
+def is_factory_dir(fact_dir: Path) -> bool:
+    """Whether `fact_dir` is the factory project's `factory/.fact/` in this fact's own checkout, by where it is."""
+    return fact_dir.resolve() == (factory_root() / FACT_DIR).resolve()
+
+
 def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConfig | None, list[Problem]]:
     """Load `.fact/project.yaml` and check its `fact` range includes `version`; the config, or None, and the problems."""
     where = f"{FACT_DIR}/{PROJECT_FILE}"
     try:
-        config = load_project_config(fact_dir.parent)
+        config = load_project_config(fact_dir.parent, factory=is_factory_dir(fact_dir))
     except ConfigError as exc:
         return None, [Problem(where, str(exc), exc.line)]
     mismatch = incompatible(config, version)
@@ -94,7 +102,7 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     config, problems = config_problems(fact_dir, version)
     problems += repo_config_problems(fact_dir)
     problems += static_problems(fact_dir)
-    if not workflow_files(fact_dir):
+    if not workflow_files(fact_dir) and not is_factory_dir(fact_dir):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
     workflows, failed = import_workflows(fact_dir)
     problems += failed + workflow_problems(workflows, fact_dir)

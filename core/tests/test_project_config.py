@@ -4,6 +4,7 @@ import pytest
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
     ConfigError,
+    for_project,
     load_project_config,
     load_repo_config,
     planning_path_allowed,
@@ -23,6 +24,24 @@ def _write(root: Path, name: str, text: str) -> Path:
 def test_committed_config_files_validate() -> None:
     project_pool(load_project_config(REPO_ROOT), Settings())  # its pool is one the committed fact.yaml defines
     load_repo_config(REPO_ROOT)
+
+
+def test_the_factory_project_needs_no_repository_nor_workflow_and_runs_on_the_factory_pool() -> None:
+    config = load_project_config(REPO_ROOT / "factory", factory=True)  # the shipped `factory/.fact/project.yaml`
+    settings = Settings()
+
+    assert (config.repositories, config.default_workflow) == ([], None)
+    assert for_project("factory", config, settings).runner_pool == settings.factory.runner_pool
+    project_pool(for_project("factory", config, settings), settings)  # a pool the committed fact.yaml defines
+
+
+@pytest.mark.parametrize("name", ["acme", "factory"])  # a home naming itself `factory` is no factory project
+def test_any_other_project_still_needs_its_repositories_and_default_workflow(tmp_path: Path, name: str) -> None:
+    _write(tmp_path, "project.yaml", f'name: {name}\nfact: "~0.1"\n')
+    with pytest.raises(ConfigError) as exc:
+        load_project_config(tmp_path)
+    assert "repositories" in str(exc.value)
+    assert "workflows" in str(exc.value)
 
 
 def test_project_missing_name(tmp_path: Path) -> None:

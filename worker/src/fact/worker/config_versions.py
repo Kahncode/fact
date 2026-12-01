@@ -9,7 +9,8 @@ one drains: its workers poll until Temporal reports no run pinned to it (`deploy
 project with no current version (refused at start) is watched too, its `incompatible` record cleared once one loads.
 Each round reads the registry again (`VersionOps.homes`): a project created since is loaded, one deleted is dropped
 (its workers stop, then `VersionOps.drop` removes its deployment and pins, tried every round until it succeeds), as is
-one the worker still keeps on disk (`VersionOps.kept`) without the registry listing it.
+one the worker still keeps on disk (`VersionOps.kept`) without the registry listing it. Nothing drains: the API
+refuses to delete a project while one of its runs is open.
 A version that fails to load (or cannot be made current) is refused (`load_errors.Refused`, by where its fix is made):
 the current one stays. What a commit settles (`project`, `factory`) is not tried again before the next commit and is
 notified at once, as is `access`; a `machine` failure is retried every round and notified once it lasts; a factory
@@ -19,7 +20,8 @@ back to a draining version makes that one current again. Only the worker that ma
 it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so older
 generations only drain and never race on the same clones); a generation's worker records each swap and each drained
 version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
-A new fact version still needs `fact use` and a new generation.
+A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is
+the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
 """
 
 import asyncio
@@ -27,6 +29,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from dataclasses import dataclass
 
+from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
 from fact.core.refusals import RefusalClass
 from fact.worker.generation import Refused, check_duplicates
@@ -88,11 +91,12 @@ class ConfigVersions:
         `refused` at start by what a commit settles is not loaded again at the same SHA. Every refusal but a `machine`
         one is notified now; those are retried by the rounds, and notified once they last.
         """
-        self._homes = dict(homes or {})
+        self._homes = {p: h for p, h in (homes or {}).items() if not is_factory(p)}
         for version in current:
             self.current[version.project] = version
-            self._homes[version.project] = version.home
             self._seen[version.project] = version.home_sha
+            if not is_factory(version.project):
+                self._homes[version.project] = version.home
         for item in refused or []:
             if item.project is None or item.project in self.current:
                 continue
@@ -170,7 +174,7 @@ class ConfigVersions:
             log.warning("project_registry_unreadable", error=str(exc))
             return
         for project, home in homes.items():
-            if project not in self._homes:
+            if project not in self._homes and not is_factory(project):
                 log.info("project_registered", project=project, home=home)
                 self._homes[project] = home
                 self.dropping.discard(project)  # registered again: nothing more to remove

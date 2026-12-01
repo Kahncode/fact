@@ -28,12 +28,14 @@ from pathlib import Path
 from types import ModuleType
 
 from fact.core.activity_contract import workflow_queue
+from fact.core.factory_project import is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     ProjectConfig,
+    for_project,
 )
 from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, Settings, get_settings
@@ -246,21 +248,46 @@ async def load_project(  # noqa: PLR0913
     pinned_dir.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - one directory, instant
     if sha is None:
         sha = await default_branch_sha(url, pinned_dir)
-    config: ProjectConfig | None = None
     try:
         checkout = await pinned_checkout(url, pinned_dir, project, sha)
-        config = project_config_of(checkout)
+        config_version = await config_version_of(checkout, sha)
+        return await load_checkout(
+            project, home, checkout, (sha, config_version, factory), settings, build_sandboxes=build_sandboxes
+        )
+    except WorkflowLoadError as exc:
+        exc.home_sha = sha
+        raise
+
+
+async def load_checkout(  # noqa: PLR0913 - options are keyword-only
+    project: str,
+    home: str,
+    checkout: Path,
+    shas: tuple[str, str, str],
+    settings: Settings | None,
+    *,
+    build_sandboxes: bool = True,
+) -> ProjectWorkflows:
+    """
+    Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
+
+    On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images.
+    """
+    sha, config_version, factory = shas
+    config: ProjectConfig | None = None
+    try:
+        config = project_config_of(checkout, factory=is_factory(project))
+        if config is not None:
+            config = for_project(project, config, settings or get_settings())
         check_range(config)
         pool = pool_of(config, settings or get_settings())
         default_sandbox = config.default_sandbox if config is not None else None
-        config_version = await config_version_of(checkout, sha)
         workflows = checked_workflows(project, checkout, sha, config)
         images: Mapping[str, str] = {}
         if pool.kind == "docker":
             names = sandbox_names(project, checkout, default_sandbox, workflows)
             images = await sandbox_images(project, checkout, names) if build_sandboxes else {}
     except WorkflowLoadError as exc:
-        exc.home_sha = sha
         exc.pool = exc.pool or (config.runner_pool if config is not None else DEFAULT_POOL)
         raise
     names = [cls.__name__ for cls in workflows]

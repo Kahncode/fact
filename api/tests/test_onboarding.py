@@ -101,7 +101,7 @@ async def test_checking_a_home_says_whether_access_or_config_is_missing(
     assert answer["ok"] is False
     assert message in answer[field]
     assert answer[{"access_error": "config_error", "config_error": "access_error"}[field]] is None
-    assert len((await client.get("/api/v1/projects")).json()) == 2  # noqa: PLR2004 - fact and remote, nothing new
+    assert len((await client.get("/api/v1/projects")).json()) == 3  # noqa: PLR2004 - fact, factory, remote: nothing new
 
 
 @pytest.mark.usefixtures("github")

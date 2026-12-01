@@ -1,0 +1,8 @@
+# The factory project: the work fact does for itself rather than for a product (onboarding a project first). It ships
+# with fact and is loaded from the factory's pin, never from a home clone, so it changes only with an upgrade
+# (docs/spec/06-workflow-authoring.md, The factory project). Reserved name: no other project may take it.
+name: factory
+# The fact versions this config and its workflows work with: it ships with fact, so always this one.
+fact: "~0.9"
+# No repositories: each run works on its subject, the project its task names. No tracker: its tasks are internal.
+# Its runner pool is the factory setting `factory.runner_pool` (fact.yaml), not a key here.
