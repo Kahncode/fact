@@ -109,6 +109,7 @@ test("a notification created while the app is open shows on the desktop, and cli
           id: 1,
           name: "demo",
           home_repo: "o/demo",
+          status: "active",
           path: null,
           paused: false,
           repositories: [],

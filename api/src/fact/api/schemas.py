@@ -35,6 +35,8 @@ class ProjectOut(BaseModel):
     home_repo: str
     path: str | None = None  # its local checkout, absolute; None without one
     repositories: list[RepositoryOut]
+    # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the task sync skip it) or `active`
+    status: Literal["onboarding", "active"] = "active"
     paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
     held: list[RunsHeld] = Field(
         default_factory=list

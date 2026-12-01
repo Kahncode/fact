@@ -368,26 +368,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/project-checks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check Home
-         * @description Check a home as registering it would, registering nothing; what is wrong is in the answer, not an HTTP error.
-         */
-        post: operations["check_home_api_v1_project_checks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -398,7 +378,10 @@ export interface paths {
         /** List Projects */
         get: operations["list_projects_api_v1_projects_get"];
         put?: never;
-        /** Create Project */
+        /**
+         * Create Project
+         * @description Register the project `onboarding`, open its onboarding task and start it, past the pool's cap.
+         */
         post: operations["create_project_api_v1_projects_post"];
         delete?: never;
         options?: never;
@@ -422,6 +405,46 @@ export interface paths {
          * @description Delete the project and everything fact holds of it at once; its files and Schedules go after, best effort.
          */
         delete: operations["delete_project_api_v1_projects__project__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandon
+         * @description Stop the onboarding run if it goes, close its PRs (`close_pr`), close the task not planned, delete the project.
+         */
+        post: operations["abandon_api_v1_projects__project__abandon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate Project
+         * @description Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
+         */
+        post: operations["activate_project_api_v1_projects__project__activate_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -483,6 +506,26 @@ export interface paths {
          * @description Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).
          */
         post: operations["sync_project_labels_api_v1_projects__project__labels_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Onboarding
+         * @description Return the project's onboarding task and its latest run; 404 when the project or the task is unknown.
+         */
+        get: operations["get_onboarding_api_v1_projects__project__onboarding_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1696,6 +1739,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AbandonIn */
+        AbandonIn: {
+            /**
+             * Close Pr
+             * @default false
+             */
+            close_pr: boolean;
+        };
+        /** Abandoned */
+        Abandoned: {
+            /** Closed Prs */
+            closed_prs?: string[];
+            /** Pr Errors */
+            pr_errors?: string[];
+            /** Stopped Run */
+            stopped_run?: string | null;
+            /** Task Key */
+            task_key: string;
+        };
         /** @enum {string} */
         Access: "read" | "write";
         /**
@@ -2144,34 +2206,6 @@ export interface components {
          * @enum {string}
          */
         Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "incompatible";
-        /**
-         * HomeCheck
-         * @description Whether the home can be registered: `ok` when the App reaches it and its `.fact/project.yaml` parses.
-         */
-        HomeCheck: {
-            /** Access Error */
-            access_error?: string | null;
-            /** Config Error */
-            config_error?: string | null;
-            /** Home */
-            home: string;
-            /** Name */
-            name?: string | null;
-            /** Ok */
-            ok: boolean;
-            /** Project */
-            project?: string | null;
-            /**
-             * Repositories
-             * @default []
-             */
-            repositories: string[];
-        };
-        /** HomeCheckIn */
-        HomeCheckIn: {
-            /** Home */
-            home: string;
-        };
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -2457,6 +2491,31 @@ export interface components {
          * @enum {string}
          */
         NotificationSeverity: "info" | "warning" | "error";
+        /**
+         * Onboarding
+         * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
+         */
+        Onboarding: {
+            /** Project */
+            project: string;
+            run?: components["schemas"]["RunOut"] | null;
+            /** Status */
+            status: string;
+            task: components["schemas"]["OnboardingTask"];
+        };
+        /** OnboardingTask */
+        OnboardingTask: {
+            /** Close Reason */
+            close_reason?: string | null;
+            /** Key */
+            key: string;
+            /** Labels */
+            labels?: string[];
+            /** State */
+            state: string;
+            /** Title */
+            title: string | null;
+        };
         /** OpenGate */
         OpenGate: {
             /** Attempt */
@@ -2702,6 +2761,25 @@ export interface components {
             home: string;
             /** Name */
             name: string;
+        };
+        /**
+         * ProjectCreated
+         * @description The project, `onboarding`, with its onboarding task and the run started for it.
+         */
+        ProjectCreated: {
+            /** Held */
+            held?: components["schemas"]["RunsHeld"][];
+            /** Home Repo */
+            home_repo: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Open Runs
+             * @default 0
+             */
+            open_runs: number;
             /** Path */
             path?: string | null;
             /**
@@ -2709,6 +2787,20 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            /** Repositories */
+            repositories: components["schemas"]["RepositoryOut"][];
+            /** Run Id */
+            run_id?: string | null;
+            /** Start Error */
+            start_error?: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "onboarding" | "active";
+            /** Task Key */
+            task_key: string;
         };
         /** ProjectDeletion */
         ProjectDeletion: {
@@ -2753,6 +2845,12 @@ export interface components {
             settings_lines?: {
                 [key: string]: components["schemas"]["LineRange"];
             };
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "onboarding" | "active";
         };
         /** ProjectInsights */
         ProjectInsights: {
@@ -2829,6 +2927,12 @@ export interface components {
             paused: boolean;
             /** Repositories */
             repositories: components["schemas"]["RepositoryOut"][];
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "onboarding" | "active";
         };
         /** ProjectVersionOut */
         ProjectVersionOut: {
@@ -3929,7 +4033,7 @@ export interface components {
             /** Ready */
             ready?: boolean | null;
             /** Type */
-            type?: ("feature" | "chore" | "bug") | null;
+            type?: ("feature" | "chore" | "bug" | "onboard") | null;
         };
         /**
          * TaskNeeds
@@ -5151,39 +5255,6 @@ export interface operations {
             };
         };
     };
-    check_home_api_v1_project_checks_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HomeCheckIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HomeCheck"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_projects_api_v1_projects_get: {
         parameters: {
             query?: never;
@@ -5223,7 +5294,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectDetail"];
+                    "application/json": components["schemas"]["ProjectCreated"];
                 };
             };
             /** @description Validation Error */
@@ -5289,6 +5360,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abandon_api_v1_projects__project__abandon_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbandonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Abandoned"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_project_api_v1_projects__project__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -5386,6 +5523,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelSync"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_onboarding_api_v1_projects__project__onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
                 };
             };
             /** @description Validation Error */

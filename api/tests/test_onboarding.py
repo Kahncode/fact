@@ -1,4 +1,4 @@
-"""New project onboarding: the repositories the App reaches, the home check, and registering a project paused."""
+"""New project: the repositories the App reaches, to pick a home from."""
 
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -79,39 +79,3 @@ async def test_reachable_repositories_say_when_the_app_is_not_configured(
 
     assert answer.status_code == HTTPStatus.OK
     assert answer.json()["error"] == "the GitHub App is not configured: set FACT_GITHUB_APP_ID"
-
-
-@pytest.mark.parametrize(
-    ("home", "file", "error"),
-    [
-        ("acme/elsewhere", None, ("access_error", "the GitHub App cannot reach acme/elsewhere")),
-        (HOME, None, ("config_error", "acme/home has no .fact/project.yaml")),
-        (HOME, "name: [", ("config_error", ".fact/project.yaml is invalid")),
-    ],
-    ids=["no_access", "missing", "invalid"],
-)
-async def test_checking_a_home_says_whether_access_or_config_is_missing(
-    client: AsyncClient, github: FakeApp, home: str, file: str | None, error: tuple[str, str]
-) -> None:
-    github.files[HOME] = file
-    field, message = error
-
-    answer = (await client.post("/api/v1/project-checks", json={"home": home})).json()
-
-    assert answer["ok"] is False
-    assert message in answer[field]
-    assert answer[{"access_error": "config_error", "config_error": "access_error"}[field]] is None
-    assert len((await client.get("/api/v1/projects")).json()) == 3  # noqa: PLR2004 - fact, factory, remote: nothing new
-
-
-@pytest.mark.usefixtures("github")
-async def test_a_checked_home_registers_paused_under_its_configured_name(client: AsyncClient) -> None:
-    check = (await client.post("/api/v1/project-checks", json={"home": HOME})).json()
-    assert (check["ok"], check["name"], check["repositories"], check["project"]) == (True, "acme", [HOME], None)
-
-    created = await client.post("/api/v1/projects", json={"name": check["name"], "home": HOME, "paused": True})
-
-    assert created.status_code == HTTPStatus.CREATED, created.text
-    assert created.json()["paused"] is True
-    again = (await client.post("/api/v1/project-checks", json={"home": HOME})).json()
-    assert again["project"] == "acme"

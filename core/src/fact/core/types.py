@@ -14,7 +14,7 @@ from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ArtifactRef = str  # key in the artifact store
-TaskType = Literal["feature", "chore", "bug"]
+TaskType = Literal["feature", "chore", "bug", "onboard"]  # `onboard`: a project's onboarding (the factory's)
 Complexity = Literal["trivial", "standard", "complex"]
 Priority = Literal["urgent", "high", "medium", "low"]  # highest first
 PRIORITIES: tuple[Priority, ...] = ("urgent", "high", "medium", "low")

@@ -43,8 +43,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects", "GET"): ["test_app.test_projects_lists_fact_with_repository"],
     ("/api/v1/project-activity", "GET"): ["test_project_activity.test_activity_counts_each_project"],
     ("/api/v1/projects", "POST"): [
-        "test_projects.test_a_project_created_through_the_api_runs_tasks_without_fact_yaml",
-        "test_projects.test_creating_a_project_fails_clearly_and_registers_nothing",
+        "test_project_onboarding.test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task",
+        "test_project_onboarding.test_a_start_that_fails_keeps_the_project_and_restart_starts_it",
+        "test_projects.test_creating_a_project_whose_home_the_app_cannot_reach_registers_nothing",
     ],
     ("/api/v1/projects/{project}", "GET"): [
         "test_projects.test_a_project_without_a_checkout_reads_its_settings_from_github"
@@ -78,9 +79,16 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
         "test_onboarding.test_reachable_repositories_say_when_the_app_is_not_configured",
     ],
-    ("/api/v1/project-checks", "POST"): [
-        "test_onboarding.test_checking_a_home_says_whether_access_or_config_is_missing",
-        "test_onboarding.test_a_checked_home_registers_paused_under_its_configured_name",
+    ("/api/v1/projects/{project}/onboarding", "GET"): [
+        "test_project_onboarding.test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task",
+        "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
+    ],
+    ("/api/v1/projects/{project}/activate", "POST"): [
+        "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
+        "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
+    ],
+    ("/api/v1/projects/{project}/abandon", "POST"): [
+        "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
     ],
     ("/api/v1/stream", "GET"): ["test_stream.test_each_change_is_one_event"],
     ("/api/v1/github/webhook", "POST"): [

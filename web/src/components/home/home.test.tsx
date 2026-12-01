@@ -17,6 +17,7 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
     id: 1,
     name: "acme",
     home_repo: "example/acme",
+    status: "active",
     repositories: [],
     paused: false,
     open_runs: 0,
