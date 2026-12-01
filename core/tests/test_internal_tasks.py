@@ -1,4 +1,4 @@
-"""The internal task source: a run end holds a scheduled task on its row as it holds an issue, and never closes it."""
+"""The internal task source: a run end holds an internal task on its row as it holds an issue."""
 
 import pytest
 from fact.core.activity_contract import ReportStatusInput, TaskEvent
@@ -38,12 +38,6 @@ async def _end(event: TaskEvent, labels: list[str]) -> tuple[Rows, InternalTaskS
 async def test_a_holding_end_adds_the_label_to_the_row(event: TaskEvent) -> None:
     rows, _ = await _end(event, [])
     assert rows.labels == [NEEDS_HUMAN]
-
-
-async def test_a_merged_end_neither_holds_nor_closes() -> None:
-    rows, source = await _end("merged", [])
-    assert rows.labels == []
-    assert not await source.is_closed(KEY)
 
 
 async def test_a_run_start_writes_no_running_label() -> None:

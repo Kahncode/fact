@@ -4,7 +4,7 @@ The task source interface: how fact reads work from a tracker and reports back t
 Every caller (the scheduler, a person's Run now, the worker's activities) goes through `TaskSource` and `source_for`, so it
 does not care which tracker a task lives in. Keys carry their source: `gh:owner/repo#12` is a GitHub issue
 (`GitHubIssuesSource`), and `fact:<project>/<name>` an internal task, whose source is the factory itself
-(`fact.core.tasks.internal`), such as a scheduled task.
+(`fact.core.tasks.internal`): a scheduled task, or one fact created.
 """
 
 import re
@@ -100,15 +100,14 @@ def branch_name(key: str, run_number: int | None = None) -> str:
     """
     Return the run's task branch: `gh:owner/repo#12` is `fact/gh-12`.
 
-    An internal task's run cuts a fresh branch per run, `fact/<safe key>-<run number>` (`fact:app/nightly` run 3 is
-    `fact/fact-app-nightly-3`): each run is new work, so `run_number` is required for it.
+    A scheduled task's run cuts a fresh branch per run, `fact/<safe key>-<run number>` (`fact:app/nightly` run 3 is
+    `fact/fact-app-nightly-3`): each run is new work, so its caller passes `run_number`. Every run of an internal task
+    fact created shares the task's branch, `fact/<safe key>`, as an issue's runs do: `run_number` is None for it.
     """
     parsed = parse_key(key)
     if parsed.kind == "fact":
-        if run_number is None:
-            msg = f"{key} is an internal task: its branch needs the run number"
-            raise ValueError(msg)
-        return f"fact/{safe_key(key).lower()}-{run_number}"
+        suffix = "" if run_number is None else f"-{run_number}"
+        return f"fact/{safe_key(key).lower()}{suffix}"
     return f"fact/{parsed.kind}-{parsed.id.lower()}"
 
 
@@ -172,7 +171,9 @@ class TaskSource(Protocol):
 
     async def link_prs(self, key: str, prs: list[PRRef]) -> None: ...
 
-    async def close(self, key: str) -> None: ...
+    async def close(self, key: str) -> None:
+        """Close the task as done; a source whose task is never closed (a scheduled task) only logs it."""
+        ...
 
 
 def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubApp | None = None) -> TaskSource | None:

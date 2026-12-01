@@ -73,11 +73,10 @@ def test_branch_name() -> None:
     assert branch_name("gh:acme/app#12") == "fact/gh-12"
 
 
-def test_an_internal_task_gets_a_fresh_branch_per_run() -> None:
+def test_a_scheduled_task_gets_a_fresh_branch_per_run_and_a_created_one_shares_one() -> None:
     assert branch_name("fact:acme/Nightly", 3) == "fact/fact-acme-nightly-3"
     assert branch_name("fact:acme/Nightly", 2) != branch_name("fact:acme/Nightly", 3)
-    with pytest.raises(ValueError, match="run number"):
-        branch_name("fact:acme/Nightly")
+    assert branch_name("fact:factory/onboard-Widget") == "fact/fact-factory-onboard-widget"
 
 
 def test_dependency_key() -> None:
