@@ -695,3 +695,10 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **What:** #373. `fact.worker.generation.check_duplicates` leaves the factory project out of the shared-home comparison, on either side, and keeps the build id comparison. The config rounds (`config_versions.py`) call the same function, so the rule holds there too.
 **Why:** the factory project's home is the factory repository, the home of the project working on fact itself (`fact`, `Kahncode/fact`), but it loads from the pin's `factory/.fact/`, not its home's `.fact/`: its build id and queue (`wf-factory`) differ, so nothing clashes, and neither project may be deleted as the refusal advised. Refused, `factory` would never be served once it has a workflow.
 **Limits:** two ordinary projects sharing a home are still refused.
+
+### [2026-12-02 05:00] Onboarding scaffolds the stock `plan` workflow
+
+**Commit:** db21508 feat(sdk): onboarding scaffolds the stock plan workflow
+**What:** #323. `fact.sdk.scaffold`'s template (`sdk/src/fact/sdk/template/`) gains `workflows/plan.py`, `workflows/plan.yaml` (stage `plan`, model `opus`) and `prompts/plan.md`; `project.yaml` gets `workflows.plan: plan` and `planning.direct_paths: [docs/**, "*.md"]` (`PLANNING_PATHS`). Like the `standard` workflow, they are written only where the clone has none, and a `.fact/` with workflows of its own gets none.
+**Why:** every project's Plan and New task start the workflow `workflows.plan` names (`docs/spec/16-decisions.md`, 30 Nov and 1 Dec 2026, M6), so every onboarded project needs one; the docs and top-level Markdown are where a planning run writes the spec and the backlog.
+**Limits:** the template's `prompts/plan.md` is a copy of fact's own `.fact/prompts/plan.md`, kept in step by hand.
