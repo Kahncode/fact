@@ -29,6 +29,17 @@ export const KIND_DOT: Record<string, string> = {
   step_notice: "bg-status-running",
 };
 
+/**
+ * The kinds that only inform (`fact.core.enums.INFORMATIONAL_KINDS`): read, they leave the inbox. A failed run and a
+ * usage pause ask nothing: the scheduler retries a failure, a hold asks what a person must do, a pause resumes.
+ */
+export const INFORMS: ReadonlySet<string> = new Set([
+  "run_finished",
+  "step_notice",
+  "run_failed",
+  "usage_wait",
+]);
+
 /** Each kind in a few words, for the pane's line of what is asked. */
 export const KIND_LABELS: Record<string, string> = {
   gate_waiting: "Question",
