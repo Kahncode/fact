@@ -1,5 +1,5 @@
 """
-How stages behave across runs (`StageInsight`) and the builds that ran a workflow (`BuildInsight`).
+How stages behave across runs (`StageInsight`).
 
 Cost and machine time count finished steps only, as the run totals do (`fact.api.run_totals`); a cost the harness did
 not report is counted apart, never as 0. A failed run (`failed` or `needs_human`) failed at the stage of its last step
@@ -11,10 +11,10 @@ from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from fact.api.insight_schemas import BuildInsight, StageInsight
+from fact.api.insight_schemas import AttemptRuns, StageInsight
 from fact.api.insight_usage import token_totals
 from fact.api.run_totals import step_machine_seconds
-from fact.core.enums import RunOutcome, RunStatus, StepOutcome, StepStatus
+from fact.core.enums import RunOutcome, StepOutcome, StepStatus
 from fact.core.models import Run, Step
 
 FAILED = (RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN)
@@ -27,11 +27,13 @@ def per(total: Decimal, count: int) -> Decimal:
     return (total / count).quantize(CENT_FRACTION) if count else Decimal(0)
 
 
+def utc(moment: datetime) -> datetime:
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 def _when(step: Step) -> datetime:
     moment = step.ended_at or step.started_at or step.queued_at
-    if moment is None:
-        return FLOOR
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return FLOOR if moment is None else utc(moment)
 
 
 def failed_stage(steps: Sequence[Step]) -> str | None:
@@ -95,35 +97,17 @@ def _stage(stage_id: str, steps: Sequence[Step], label: str, failed_runs: int) -
         machine_seconds_per_run=seconds / runs if runs else 0.0,
         failed_runs=failed_runs,
         tokens=token_totals(finished),
+        attempt_runs=attempt_runs(steps),
     )
 
 
-def _newest(group: Sequence[Run], field: str) -> str | None:
-    """Return the newest recorded value of `field` among the runs, else None."""
-    recorded = [r for r in group if getattr(r, field) is not None]
-    return getattr(max(recorded, key=lambda r: (r.created_at, r.id)), field) if recorded else None
-
-
-def build_insights(runs: Sequence[Run]) -> list[BuildInsight]:
-    """One row per `worker_version`, the most runs first, then by version."""
-    by_build: dict[str | None, list[Run]] = defaultdict(list)
-    for run in runs:
-        by_build[run.worker_version].append(run)
-    rows = []
-    for version, group in by_build.items():
-        finished = sum(1 for r in group if r.status == RunStatus.FINISHED)
-        succeeded = sum(1 for r in group if r.outcome in SUCCEEDED)
-        rate = succeeded / finished if finished else None
-        rows.append(
-            BuildInsight(
-                worker_version=version,
-                fact_version=_newest(group, "fact_version"),
-                config_version=_newest(group, "config_version"),
-                home_sha=_newest(group, "home_sha"),
-                runs=len(group),
-                finished=finished,
-                succeeded=succeeded,
-                success_rate=rate,
-            )
-        )
-    return sorted(rows, key=lambda b: (-b.runs, b.worker_version or ""))
+def attempt_runs(steps: Sequence[Step]) -> AttemptRuns:
+    """Count the stage's runs by how many attempts (step rows) each made of it: 1, 2, 3, 4 or more."""
+    per_run: dict[str, int] = defaultdict(int)
+    for step in steps:
+        per_run[step.run_id] += 1
+    counts = [0, 0, 0, 0]
+    for attempts in per_run.values():
+        counts[min(attempts, len(counts)) - 1] += 1
+    once, twice, three_times, four_or_more = counts
+    return AttemptRuns(once=once, twice=twice, three_times=three_times, four_or_more=four_or_more)
