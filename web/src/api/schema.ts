@@ -2168,7 +2168,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "incompatible";
+        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "incompatible" | "factory";
         /**
          * HomeCheck
          * @description Whether the home can be registered: `ok` when the App reaches it and its `.fact/project.yaml` parses.
@@ -3002,6 +3002,8 @@ export interface components {
             machine_id?: string | null;
             /** Pool */
             pool?: string | null;
+            /** Project */
+            project?: string | null;
             /** Sandbox */
             sandbox?: string | null;
             worker: components["schemas"]["RefusalWorker"];

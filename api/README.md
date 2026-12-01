@@ -47,7 +47,7 @@ It grants or starts at most one and returns a `NextStart` (what it started or th
 - `fact scheduler on` (`POST /scheduler/on`, dev only);
 - `fact scheduler run-next` (`POST /scheduler/run-next`): one `start_next` per pool, ignoring only the switch, in every environment.
 
-`fact scheduler status` (`GET /scheduler`, `GET /scheduler/preview`) shows the switch, each pool's slots held and active runs, its connected runners and why they take no new run (`PoolLoad.runners`, `PoolLoad.hold`), the runs asking for a slot (`SchedulerPreview.requests`, oldest first, held `cap` when the pool has no slot free) and then the same candidates in start order with why each waits (`fact.core.scheduler.queue`: `paused`, `needs_human`, `parent`, `dependency`, `failure_cap`, `cap`, `runners`, `incompatible`), from the mirror and the heartbeats alone: it never calls GitHub.
+`fact scheduler status` (`GET /scheduler`, `GET /scheduler/preview`) shows the switch, each pool's slots held and active runs, its connected runners and why they take no new run (`PoolLoad.runners`, `PoolLoad.hold`), the runs asking for a slot (`SchedulerPreview.requests`, oldest first, held `cap` when the pool has no slot free) and then the same candidates in start order with why each waits (`fact.core.scheduler.queue`: `paused`, `needs_human`, `parent`, `dependency`, `failure_cap`, `cap`, `runners`, `incompatible`, `factory`: a factory problem refuses the project, a pool the settings lack or a `fact` range only a newer fact satisfies), from the mirror and the heartbeats alone: it never calls GitHub.
 
 ### Slots
 

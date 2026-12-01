@@ -11,6 +11,7 @@ import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { HeldCard } from "@/components/needs-you/held";
 import { NeedKind, questionOf, type Need } from "@/components/needs-you/need";
+import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 import { heldReason } from "@/lib/holds";
@@ -60,7 +61,10 @@ function RunLink({
   );
 }
 
-/** What an `error` asks to fix: its link, else the project's `.fact/` on its home's default branch. */
+/**
+ * What an `error` sent before refusals had a class asks to fix: its link, else the project's `.fact/` on its home's
+ * default branch. A refusal's card says whose problem it is (`RefusalCard`).
+ */
 function ErrorFix({ need, project }: { need: Need; project: string | undefined }) {
   const projects = useQuery(projectsQuery);
   const known = projects.data?.find((each) => each.name === project);
@@ -141,7 +145,13 @@ function NeedCard(props: NeedsYouProps) {
     enabled: Boolean(need.run_id) && props.run?.id !== need.run_id,
   });
   const run = props.run?.id === need.run_id ? props.run : fetched.data;
-  if (need.kind === "error") return <ErrorFix need={need} project={project} />;
+  if (need.kind === "error") {
+    return need.refusal ? (
+      <RefusalCard refusal={need.refusal} refusalKey={need.dedupe_key} project={project} />
+    ) : (
+      <ErrorFix need={need} project={project} />
+    );
+  }
   if (need.kind === "gate_waiting") return <Gate need={need} gate={gate} />;
   if (!project) return null;
   if (need.kind === "task_held") {

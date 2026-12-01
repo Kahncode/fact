@@ -2,8 +2,10 @@
 What `start_next` may start, read from the task mirror alone: no task source, no GitHub.
 
 A project's tasks are its ready rows (an open issue labelled `fact:ready`, or a due internal task), each with why it
-waits, if it does: PAUSED (its project is paused, `projects.paused`), INCOMPATIBLE (the project names a runner pool the factory settings lack, or its `fact` range excludes
-this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's record), NEEDS_HUMAN (the label), PARENT (an
+waits, if it does: PAUSED (its project is paused, `projects.paused`), FACTORY (a factory problem refuses it: the project
+names a runner pool the factory settings lack, or its `fact` range only allows newer versions), INCOMPATIBLE (its
+`fact` range excludes this version, from its `.fact/project.yaml` (checkout or home) or the newest worker generation's
+record), NEEDS_HUMAN (the label), PARENT (an
 ancestor not ready), DEPENDENCY (the stored `waiting_on`). A ready parent without a work type is not offered: the task sync closes it. Run history then drops a task
 with a run in progress and holds a failure-capped one
 (`run_history_hold`), unless a person released it (`failure_cap.released`).
@@ -42,7 +44,9 @@ def _own_hold(row: MirroredTask, gated_by: str | None) -> Hold | None:
 def _project_hold(member: Member) -> Hold | None:
     if member.paused:
         return Hold.PAUSED
-    return Hold.INCOMPATIBLE if member.incompatible else None
+    if not member.incompatible:
+        return None
+    return Hold.FACTORY if member.factory_problem else Hold.INCOMPATIBLE
 
 
 def _offered(row: MirroredTask, member: Member) -> bool:

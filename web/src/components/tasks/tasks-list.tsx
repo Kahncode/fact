@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useMemo, type ReactNode } from "react";
 
 import { tasksQuery, type Task } from "@/api/task-queries";
@@ -16,7 +17,7 @@ import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 // comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
 // task mirror), each placed in the queue by the API from the scheduler's own preview: running, next up in start
 // order, held (one table, a heading row per what holds the task itself), and the planned tasks not marked ready.
-// A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact) is
+// A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact, a factory problem) is
 // said once, in a banner, not on each row.
 
 function Group({
@@ -120,8 +121,22 @@ function NotReady({
 const OPTIMISTIC_NOTE =
   "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
-/** Says once what holds every task of the project: a fact version that cannot run it (a paused one has its own). */
+/**
+ * Says once what holds every task of the project: a factory problem, whose card is on Home (no change in the project
+ * fixes it), or a fact version that cannot run it (a paused one has its own).
+ */
 function IncompatibleBanner({ tasks }: { tasks: readonly Task[] }) {
+  if (tasks.some((task) => task.hold === "factory")) {
+    return (
+      <p role="status" className="rounded-md border bg-status-failed/10 px-3 py-2 text-sm">
+        Its tasks are held by a factory problem: see{" "}
+        <Link to="/" className="font-medium underline">
+          Home
+        </Link>
+        .
+      </p>
+    );
+  }
   if (!tasks.some((task) => task.hold === "incompatible")) return null;
   return (
     <p role="status" className="rounded-md border bg-status-failed/10 px-3 py-2 text-sm">

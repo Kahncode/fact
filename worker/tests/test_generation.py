@@ -201,6 +201,7 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
         "sandbox": "base",
         "file": ".fact/sandboxes/base/Dockerfile",
         "line": None,
+        "project": None,  # its notification names its project
     }
 
 
@@ -223,6 +224,22 @@ async def test_a_factory_problem_is_one_notification_with_no_project_named_by_it
         "machine_refused:control:docker",
         "Worker `control`: Docker is not available",
     )
+    assert sent[0]["refusal"]["project"] is None  # a machine is of no project
+
+
+async def test_a_factory_refusal_names_the_project_whose_config_could_name_another_pool() -> None:
+    sent: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(201, json={"id": 1})
+
+    pool = Refused("acme", "names pool gpu", "a" * 40, None, RefusalClass.FACTORY, "pool", "gpu", ".fact/project.yaml")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await notify_refused(http, "http://api.test", [pool])
+
+    assert (sent[0]["project"], sent[0]["dedupe_key"]) == (None, "factory_refused:pool:gpu")
+    assert (sent[0]["refusal"]["project"], sent[0]["refusal"]["file"]) == ("acme", ".fact/project.yaml")
 
 
 async def test_the_newest_generation_records_the_projects_it_refuses_as_incompatible_until_they_load(

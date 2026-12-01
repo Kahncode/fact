@@ -6,7 +6,12 @@ import { gateOf, type Notification } from "@/components/inbox/model";
 // What a task or run needs from a person (`TaskNeeds`: its newest open inbox item asking for something), the one input
 // of the Needs you card wherever it shows.
 
-export type Need = Schemas["TaskNeeds"];
+export type Need = Schemas["TaskNeeds"] & {
+  /** A refused version's: whose problem it is (an inbox item's `refusal`). */
+  refusal?: Schemas["Refusal"] | null;
+  /** Its notification's key: a factory problem's cause and subject. */
+  dedupe_key?: string;
+};
 
 /** The kind of the need a Needs you card is about, for its icon (`NeedsYou` provides it). */
 export const NeedKind = createContext<string | undefined>(undefined);
@@ -22,6 +27,8 @@ export function needOf(item: Notification): Need {
     task_key: item.task_key ?? null,
     link: item.link ?? null,
     gate_id: gateOf(item) ?? null,
+    refusal: item.refusal ?? null,
+    dedupe_key: item.dedupe_key,
   };
 }
 
