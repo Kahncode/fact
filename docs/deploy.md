@@ -9,7 +9,7 @@ PC and then changed and deployed by CI: a version bump of `main` deploys the API
 
 | Railway service | Built from | Public at |
 | --- | --- | --- |
-| `api` | `docker/api.Dockerfile` (the API and the built UI) | `app.sofact.dev` (Cloudflare proxied) |
+| `api` | `docker/api.Dockerfile` (the API and the built UI) | `app.sofact.dev` for browsers and `api.sofact.dev` for the webhook, runners and CI (both Cloudflare proxied) |
 | `control-worker` | `docker/control-worker.Dockerfile` | private |
 | `sync` | `docker/api.Dockerfile` (cron, hourly) | private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal server) | TCP proxy, `temporal.sofact.dev` (DNS only), only while a runner connects |
@@ -155,13 +155,13 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
    would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
    service, a volume, a variable).
 4. **Apply**: `FACT_DEPLOY_SHA=<the commit of main to deploy> uv run --group deploy python scripts/railway_config.py
-   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume and its custom domain
-   `app.sofact.dev`, `control-worker` and the `sync` cron, each built from its Dockerfile in the repository, and
-   deploys `api` and `sync` at that commit. No service has a branch trigger, so a push deploys nothing by itself
-   (Deploys, below). Deploy `temporal` and `control-worker` once from a checkout of `main`: `railway up --service
-   temporal`, then `railway up --service control-worker`. Once the API answers, `scripts/railway_config.py` reads the
-   commit it runs (`GET /api/v1/version`) whenever `FACT_DEPLOY_SHA` is not set, so a plan or an apply from your PC
-   never moves it.
+   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume and its custom domains
+   `app.sofact.dev` and `api.sofact.dev`, `control-worker` and the `sync` cron, each built from its Dockerfile in the
+   repository, and deploys `api` and `sync` at that commit. No service has a branch trigger, so a push deploys nothing
+   by itself (Deploys, below). Deploy `temporal` and `control-worker` once from a checkout of `main`: `railway up
+   --service temporal`, then `railway up --service control-worker`. Once the API answers, `scripts/railway_config.py`
+   reads the commit it runs (`GET /api/v1/version`) whenever `FACT_DEPLOY_SHA` is not set, so a plan or an apply from
+   your PC never moves it.
 5. **Set the secrets** (step 6): the file declares each with `preserve()`, so an apply keeps the value Railway holds and
    never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
    --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
@@ -323,11 +323,16 @@ A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly pa
 
 | Name | Type | Target | Proxy |
 | --- | --- | --- | --- |
-| `app` | CNAME | the target Railway shows for the `api` custom domain | proxied |
+| `app` | CNAME | the target Railway shows for the `api` service's `app.sofact.dev` domain | proxied |
+| `api` | CNAME | the target Railway shows for the `api` service's `api.sofact.dev` domain (the same as `app`'s) | proxied |
 | `temporal` | CNAME | the `temporal` TCP proxy's host (step 12) | DNS only: Cloudflare's proxy does not pass raw TCP |
 
-Add the `TXT` records Railway asks for to verify each custom domain. Set **SSL/TLS > Overview** to **Full (strict)**:
-Railway serves its own certificates.
+Add the `TXT` records Railway asks for to verify each custom domain, `app` and `api` alike. Set **SSL/TLS > Overview**
+to **Full (strict)**: Railway serves its own certificates.
+
+Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the GitHub App's webhook, the runners
+(`FACT_API__URL`) and CI (`scripts/railway_config.py`'s `VERSION_URL`) move to `api.sofact.dev` once it is live, each
+in its own issue. Until they do, they still call `app.sofact.dev`, which keeps answering them.
 
 Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both
 answer `403` (error 1010) to clients that are not browsers, and every client of the API but the UI is one: the PC's
