@@ -82,7 +82,9 @@ Leave out what is not a lab result: multipliers with no source ("3x faster deliv
 
 ## Mechanics
 
-- American spelling (color, labeled, canceled, behavior); European dates ("1 Dec 2026"), 24-hour times and metric units.
+- American spelling (color, labeled, canceled, behavior) in the UI, code, comments, docs and prompts; identifiers a library or GitHub defines keep theirs. Metric units.
+- In the app, dates and times follow the browser's locale; the app pins no format. Elsewhere (docs, the site, server texts) European dates ("1 Dec 2026") and 24-hour times.
+- In the app, **you** is the person being asked to act ("Needs you"); **human** is the role, in metrics ("Needed a human"). "Waiting for" a person or an event, "waiting on" another task. The glossary and message patterns are in [web-copy.md](web-copy.md).
 - "fact" is always lowercase, including at the start of a sentence.
 - App messages are full sentences ending in a period: "Could not load the projects." "Nothing is running."
 - Buttons are verbs: Run now, Mark ready, Stop.
