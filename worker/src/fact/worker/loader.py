@@ -43,6 +43,7 @@ from fact.core.project_config import (
     load_project_config,
     project_pool,
 )
+from fact.core.sandboxes import SANDBOXES_SUBDIR
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
@@ -287,12 +288,15 @@ async def load_project(  # noqa: PLR0913
     *,
     sha: str | None = None,
     settings: Settings | None = None,
+    build_sandboxes: bool = True,
 ) -> ProjectWorkflows:
     """
     Load `project`'s workflows from a checkout of its home repository at `sha`.
 
     Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). The
-    pool it names is one of `settings.pools` (the process's settings by default).
+    pool it names is one of `settings.pools` (the process's settings by default). On a `docker` pool a runner
+    (`build_sandboxes`) builds or finds its sandbox images; the control worker never runs a container, so it only
+    checks each sandbox's folder exists and needs no Docker (`docs/spec/09-runners-and-harnesses.md`).
     """
     if not _PROJECT.match(project):
         msg = f"invalid project name {project!r}"
@@ -313,7 +317,10 @@ async def load_project(  # noqa: PLR0913
         default_sandbox = config.default_sandbox if config is not None else None
         config_version = await config_version_of(checkout, sha)
         workflows = checked_workflows(project, checkout, sha, config)
-        images = await _sandbox_images(project, checkout, default_sandbox, workflows) if pool.kind == "docker" else {}
+        images: Mapping[str, str] = {}
+        if pool.kind == "docker":
+            names = _sandbox_names(project, checkout, default_sandbox, workflows)
+            images = await _sandbox_images(project, checkout, names) if build_sandboxes else {}
     except WorkflowLoadError as exc:
         exc.home_sha = sha
         raise
@@ -371,10 +378,10 @@ async def config_version_of(checkout: Path, sha: str) -> str:
     return tree
 
 
-async def _sandbox_images(
+def _sandbox_names(
     project: str, checkout: Path, default_sandbox: str | None, workflows: tuple[type[FactWorkflow], ...]
-) -> Mapping[str, str]:
-    """Build every sandbox the workflows name (or the project's default for those naming none); refuse if one fails."""
+) -> set[str]:
+    """Return every sandbox the workflows name (or the project's default for those naming none), each folder there."""
     names: set[str] = set()
     for cls in workflows:
         name = cls.sandbox or default_sandbox
@@ -384,7 +391,15 @@ async def _sandbox_images(
         if not re.match(SANDBOX_NAME, name):
             msg = f"project {project}: workflow {cls.__name__} names an invalid sandbox {name!r}"
             raise WorkflowLoadError(msg)
+        if not (checkout / SANDBOXES_SUBDIR / name).is_dir():
+            msg = f"project {project}: sandbox {name!r} has no folder {SANDBOXES_SUBDIR.as_posix()}/{name}/"
+            raise WorkflowLoadError(msg, sandbox=name)
         names.add(name)
+    return names
+
+
+async def _sandbox_images(project: str, checkout: Path, names: set[str]) -> Mapping[str, str]:
+    """Build (or find) each named sandbox's image and return its tag; refuse the version if one fails."""
     try:
         return await build_sandboxes(project, checkout, names)
     except SandboxError as exc:
