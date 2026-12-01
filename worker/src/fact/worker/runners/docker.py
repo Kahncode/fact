@@ -2,30 +2,40 @@
 Docker runner: one hardened container per run, the workspace on a Docker volume, every repository cloned inside.
 
 No command of a run touches the host's disk: the worker drives the container through the `docker` CLI
-(`docker_cli.py`), and `WorkspaceHandle` paths are container paths (`/workspace/<repo name>`).
+(`docker_cli.py`), and `WorkspaceHandle` paths are container paths (`/workspace/<repo name>`). A light workspace's
+repositories are local clones of the repository cache volume mounted at `/repos` instead (`repo_cache`).
 
 GitHub access inside is a `contents: read` installation token for the run's repositories, asked of the API for the run
 (`fact.worker.run_github`; reused while fresh) for each command, prepare's network git commands included, and handed
-to it in its environment as `GITHUB_TOKEN`; the runner holds no App key. Git reads it through a credential helper set in the container user's global git config, which holds
-the helper, never the token.
+to it in its environment as `GITHUB_TOKEN`; the runner holds no App key. Git reads it through a credential helper set
+in the container user's global git config, which holds the helper, never the token.
 """
 
-import posixpath
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 
 from fact.core.activity_contract import runner_queue
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
+from fact.core.sandboxes import LABEL_REPOS, repos_volume
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import docker_cli
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
-from fact.worker.runners.docker_cli import WORKSPACE, container_name
-from fact.worker.runners.local import check_repos, check_run_id, commit_identity, github_url
-from fact.worker.runners.workspace_files import SHALLOW_CLONE, WORKSPACE_MD, folder, run_lock, workspace_md
+from fact.worker.runners.docker_cli import REPOS, WORKSPACE, container_name
+from fact.worker.runners.local import commit_identity, github_url
+from fact.worker.runners.repo_cache import CachedCheckout, cache_name, check_out
+from fact.worker.runners.workspace_files import (
+    SHALLOW_CLONE,
+    WORKSPACE_MD,
+    check_repos,
+    check_run_id,
+    folder,
+    run_lock,
+    workspace_md,
+)
 
 log = get_logger(__name__)
 
@@ -120,11 +130,14 @@ class DockerRunner:
         try:
             volume = docker_cli.volume_name(spec.run_id)
             await docker_cli.docker_ok(["volume", "create", "--label", f"{docker_cli.LABEL_RUN}={spec.run_id}", volume])
-            await docker_cli.docker_ok(docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args))
+            full_names = [repo.full_name for repo in spec.repos]
+            cache = await self._repos_volume(full_names) if spec.light else None
+            run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache)
+            await docker_cli.docker_ok(run)
             helper = ["config", "--global", "credential.https://github.com.helper", _CREDENTIAL_HELPER]
             await self._git(spec.run_id, helper, WORKSPACE, {})
-            full_names = [repo.full_name for repo in spec.repos]
-            branches = {repo.full_name: await self._clone(spec, repo, full_names) for repo in spec.repos}
+            clone = self._worktree if spec.light else self._clone
+            branches = {repo.full_name: await clone(spec, repo, full_names) for repo in spec.repos}
             await self._write(spec.run_id, WORKSPACE / WORKSPACE_MD, workspace_md(spec, branches))
         except BaseException:
             await docker_cli.remove(spec.run_id)
@@ -161,6 +174,26 @@ class DockerRunner:
         await self._git(run_id, ["config", "user.name", name], clone, {})
         await self._git(run_id, ["config", "user.email", email], clone, {})
         log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
+        return repo.branch
+
+    async def _repos_volume(self, full_names: Sequence[str]) -> str:
+        """Create (or find) the repository cache volume of exactly these repositories (`repos_volume`)."""
+        volume = repos_volume(self._pool.name, full_names)
+        await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_REPOS}=true", volume])
+        return volume
+
+    async def _worktree(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
+        """Check the task branch out in a clone of the cache at `/repos` sharing its objects, after a fetch (`repo_cache`)."""
+        run_id = spec.run_id
+
+        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+            env = await self._token_env(run_id, full_names) if network else {}
+            return await self._git(run_id, args, PurePosixPath(cwd), env)
+
+        cache, url = REPOS / cache_name(repo.full_name), self.remote_url(repo.full_name)
+        checkout = CachedCheckout(repo, cache, _clone(repo.full_name), url, blobless=spec.shallow)
+        resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
+        log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
     async def _write(self, run_id: str, path: PurePosixPath, text: str) -> None:
@@ -213,7 +246,7 @@ class DockerRunner:
             msg = "argv is empty"
             raise RunnerError(msg)
         options = _ExecOptions(timeout, stdin, merge_stderr=merge_stderr)
-        return self._exec_with_token(handle, argv, _workdir(cwd), dict(env or {}), options)
+        return self._exec_with_token(handle, argv, docker_cli.workdir(cwd), dict(env or {}), options)
 
     async def _exec_with_token(
         self,
@@ -258,15 +291,3 @@ class _ExecOptions:
 
 def _clone(full_name: str) -> PurePosixPath:
     return WORKSPACE / folder(full_name)
-
-
-def _workdir(cwd: Path | str | None) -> PurePosixPath:
-    """Resolve `cwd` (relative to `/workspace`, or a container path under it); `RunnerError` when it leaves it."""
-    if cwd is None or str(cwd) in {"", "."}:
-        return WORKSPACE
-    raw = cwd.as_posix() if isinstance(cwd, Path) else str(cwd).replace("\\", "/")
-    resolved = PurePosixPath(posixpath.normpath(posixpath.join(str(WORKSPACE), raw)))
-    if not resolved.is_relative_to(WORKSPACE):
-        msg = f"cwd {str(cwd)!r} is outside the workspace"
-        raise RunnerError(msg)
-    return resolved

@@ -5,6 +5,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 `ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
 """
 
+from datetime import timedelta
 from typing import Any, Literal
 
 from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StartedBy, StepOutcome
@@ -90,6 +91,9 @@ class WorkspaceSpec(_Model):
     sandbox: str | None = None  # the workflow's sandbox (`.fact/sandboxes/<name>/`); None: its version's pool default
     sandbox_args: list[str] = Field(default_factory=list)  # the workflow's extra `docker run` arguments
     shallow: bool = False  # clone each repository shallow and blobless (`--depth 1 --filter=blob:none`)
+    # a light workspace: each repository a worktree of the runner's repository cache, after a fetch, never a fresh
+    # clone; prepared past the pool's cap (`past_cap_queue`), since a person waits on it
+    light: bool = False
 
 
 class WorkspaceHandle(_Model):
@@ -209,6 +213,8 @@ class RunInput(_Model):
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
+    # an interactive step keeps its slot and workspace this long after its last reply (`interactive.idle_release`)
+    idle_release: timedelta = timedelta(minutes=10)
 
 
 class RunOutput(_Model):

@@ -93,6 +93,8 @@ class InteractiveSettings(_Section):
 
     # the sync's sweep stops a planning run no person sent a message to for this long (YAML: seconds or ISO 8601)
     expire_after: timedelta = Field(default=timedelta(days=14), gt=timedelta(0))
+    # a session keeps its slot and workspace this long after its last reply, then releases them (the long wait)
+    idle_release: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
 
 
 class ClaudeReserve(_Section):  # share of each Claude usage window a runner leaves to the person (0..1)

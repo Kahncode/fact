@@ -29,8 +29,9 @@ We talk to engineers as individuals, one person to another, never to companies o
 
 - **"Software factory" lives in the tagline only.** Everywhere else, the copy talks about fact by name: "fact builds itself", "fact asks you only for what matters". The category is said once; after that, fact speaks for itself.
 - **Vision first.** Most readers do not know what a software factory is yet. Sell the idea (there is a better way than what you do today) by showing what fact does, not by naming the category again.
-- **The human leads, the proof follows.** The hero says what fact is for: "A software factory for humans." The first section under it is the proof: fact building itself in public, with the way into the public instance. Most calls to action are some form of "see it for yourself". Copy never has to win an argument the instance can win. "Self-host it" and "Not happy? Fork it." belong low on the page, after the features, never in the hero.
-- **Calls to action, by place:** the hero has two, "See it for yourself" (the public instance) and, while sofact.dev sign-ups are closed, a way to stay in touch, such as joining the community or the mailing list (not a waitlist; mechanism and wording open), then "Sign up". The proof section, where we tell you to see it for yourself, has "Read the code" (GitHub). Every feature section ends with "See it for yourself", linking to the page of the public instance that shows that feature (the run page for runs, Insights for metrics, the Inbox for what needs you), so a generated page always points at the live thing it describes.
+- **The human leads, the proof follows.** The hero says what fact is for: "A software factory for humans." The sections under it say how big it is (the whole development lifecycle as a process, spec-driven development, every signal becoming work, built for humans who are asked only for what matters), then the proof: fact building itself in public, with the way into the public instance. Most calls to action are some form of "see it for yourself". Copy never has to win an argument the instance can win. "Not happy? Fork it." closes the page, after the features, never in the hero.
+- **Think bigger than code.** fact is not a code writer; it runs a team's development process (spec, issues, code, checks, review, merge, learning) with a human steering. Say it that way, and keep it true: GitHub Issues is the source today and Linear is next; Sentry, bug trackers, incident reports and customer feedback are sources someone adds as a small adapter. Say what exists, say what is missing, and say it is quick to add.
+- **Calls to action, by place:** the hero has two, "See it for yourself" (the public instance) and "Join the community", which leads to the last section (the Discord, and "Keep me posted", the list for news and, once sign-ups exist, "Tell me when it opens"; never "waitlist", never "Sign up" before sign-ups exist). The proof section has "See it for yourself" and "Read the code" (GitHub). Every feature section ends with "See it for yourself", linking to the page of the public instance that shows that feature. "Not happy? Fork it." closes the page with one explanation and one button to GitHub: fact is open source (Apache 2.0), free to host, modify and adapt to your own workflows, and it makes us happy if you find it useful. No "Self-host it" call to action and no hosting guide on the landing page.
 - **Cocky about the engineering, honest about the risk.** Hot takes are welcome: "Writing code is a job of the past." Aim them at the job and the industry, never at people.
 - **Jokes that are true.** Dry, a little provocative, self-aware about the risk fact takes. A joke that needs a false claim is cut.
 - **Say the uncomfortable thing first, then what we do about it**: the risk, red runs, missing integrations, the markup.
@@ -109,7 +110,8 @@ Use them as they are, or as the measure for new ones:
 - "Writing code is a job of the past. Engineering isn't."
 - "fact has built 100% of its code itself."
 - "fact produces great applications because we apply state-of-the-art software engineering to it: steering architecture, improving security and controlling the amount of slop."
-- "From burnt to flow." / "Stay in your flow; fact asks you only for what matters."
+- "Be the creative engineer you always wanted to be." (the hero's promise) / "Stay in your flow; fact asks you only for what matters."
+- Candidates, not final (`docs/spec/20-site.md`, Open for the next planning session): "Write the spec. fact does the rest." / "Your whole development team, run as a process." / "Every signal becomes work."
 - Footer: "Built by Kahncode", linking to kahncode.com. The founder appears nowhere else on sofact.dev.
 
 fact is calm, never laid-back: the calm is in how it talks, not in how hard it works. Meme-ish lines in the spirit of "keep calm and steer your agents" fit.
@@ -163,7 +165,7 @@ Banned Moves
 - hustle and urgency; sales KPIs; enterprise and hype words; swearing; jokes on technical context in the app; "I" for fact
 
 CTA Rules
-- hero: "See it for yourself" plus a way to join the community or mailing list ("Sign up" once open); proof section: "Read the code"; every feature: "See it for yourself", deep-linked to the live instance; "Self-host it" and "Not happy? Fork it." at the end of the page
+- hero: "See it for yourself" and "Join the community" (to the Discord and "Keep me posted"); proof section: "See it for yourself" and "Read the code"; every feature: "See it for yourself", deep-linked to the live instance; the page ends with "Not happy? Fork it." (one explanation, one GitHub button) and the community section
 
 Channel Notes
 - Landing / blog: cocky, funny, vision first, "we" and "you"

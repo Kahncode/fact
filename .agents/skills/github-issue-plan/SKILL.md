@@ -146,6 +146,8 @@ Use `ISSUE_TEMPLATE` as the skeleton.
 
 **Title:** clear, imperative, max 80 chars (e.g. "Add dark mode toggle").
 
+**Approved mockups:** if the design was approved as a mockup (`docs/mockups/`, elements marked `data-approved`), add an `## Approved mockup` section with the file, the elements and their literal HTML (`docs/agents/issue-tracker.md`); never describe an approved element instead of passing it.
+
 **Body:** fill the template. Acceptance criteria must be checkable checkboxes, each an observable behavior; a criterion is not a demand for a test. Reference related issues as `#N`.
 
 **Metadata:**

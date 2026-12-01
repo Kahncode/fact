@@ -1,8 +1,9 @@
-# The `onboard` workflow's sandbox: one container per onboarding run (factory/.fact/workflows/onboard.py).
-# git and git-lfs for the shallow clone, Python 3.15 and uv for its scripts (`uvx ... fact-scaffold`, `fact-check`),
-# which install fact's SDK at run time; Node and the Claude Code CLI for the agent sessions of its change set. Nothing
-# of the onboarded repository runs here but its `.fact/` workflows, imported by the check. The worker runs everything
-# as `fact` (uid 1000) in /workspace, a Docker volume.
+# fact's stock light image: the sandbox of every light workspace on a `docker` pool (`FactWorkflow.light_workspace`:
+# planning, onboarding), one container per run, whatever the project's own sandboxes are (fact.core.sandboxes).
+# git and git-lfs for the worktrees of the runner's repository cache (mounted at /repos), Node and the Claude Code CLI
+# for the agent sessions, Python 3.15 and uv for onboarding's scripts (`uvx ... fact-scaffold`, `fact-check`), which
+# install fact's SDK at run time. Nothing of the repositories runs here but an onboarded `.fact/`, imported by the
+# check. The worker runs everything as `fact` (uid 1000) in /workspace, a Docker volume.
 ARG UV_VERSION=0.13.9
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
@@ -25,8 +26,8 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # the base image's own `ubuntu` user holds uid 1000
 RUN userdel --remove ubuntu \
     && useradd --create-home --uid 1000 --shell /bin/bash fact \
-    && mkdir /workspace \
-    && chown fact:fact /workspace
+    && mkdir /workspace /repos \
+    && chown fact:fact /workspace /repos
 
 USER fact
 ENV PATH=/home/fact/.local/bin:$PATH \

@@ -146,6 +146,8 @@ async def test_inside_its_reserve_a_runner_polls_for_no_run_until_the_reset(tmp_
             await slots.reserve()
     with pytest.raises(SlotsFullError):  # a poll already out when the pause began takes no run either
         slots.claim("run-1", "wf-1")
+    with pytest.raises(SlotsFullError):  # nor a light workspace: past the cap, not past the reserve
+        slots.claim("run-2", "wf-2", past_cap=True)
 
     clock.now = RESET + RESET_MARGIN
     assert slots.try_reserve() is not None

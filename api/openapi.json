@@ -5476,6 +5476,11 @@
           "ask": {
             "title": "Ask",
             "type": "boolean"
+          },
+          "past_cap": {
+            "default": false,
+            "title": "Past Cap",
+            "type": "boolean"
           }
         },
         "required": [

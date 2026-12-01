@@ -3,7 +3,8 @@ Runners: a run's workspace steps stick to the machine that prepared it, and a ru
 
 Each machine is a runner built by hand in the shape `version_workers` gives one (that wiring has its own test in
 `test_activity_workers.py`): `prepare_workspace` on the pool's queue behind the real slot gate (`pool_tuner`), every
-workspace activity on its machine's queue, the real `WorkspaceActivities` claiming and freeing its slots.
+workspace activity on its machine's queue, `prepare_workspace` again on the pool's past-cap queue with no gate, the
+real `WorkspaceActivities` claiming and freeing its slots.
 """
 
 import asyncio
@@ -20,6 +21,7 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     FactDirChangedInput,
     machine_queue,
+    past_cap_queue,
     runner_queue,
 )
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
@@ -37,6 +39,7 @@ from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 POOL = "test"
 QUEUE = "wf-runner-test"
 STEPS = 3  # workspace steps each run takes after its prepare
+LIGHT = "light-"  # a run id starting so prepares a light workspace
 
 
 @workflow.defn(name="sticky_run")
@@ -49,7 +52,8 @@ class StickyRun:
 
     @workflow.run
     async def run(self, run_id: str) -> None:
-        spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#1", repos=[])
+        light = run_id.startswith(LIGHT)  # a light workspace, which a person waits on
+        spec = WorkspaceSpec(run_id=run_id, task_key="gh:acme/widget#1", repos=[], light=light)
         handle = await call_activity(PREPARE_WORKSPACE, spec, WorkspaceHandle, handle=None, pool=POOL)
         self.prepared = True
         await workflow.wait_condition(lambda: self.going)
@@ -121,6 +125,7 @@ class Machine:
                 tuner=pool_tuner(slots),
                 **options,
             ),
+            Worker(client, task_queue=past_cap_queue(POOL), activities=[activities.prepare_workspace], **options),
         ]
 
 
@@ -212,6 +217,23 @@ async def test_a_runner_with_one_slot_prepares_the_next_workspace_only_after_the
         (PREPARE_WORKSPACE, "r2"),
         (TEARDOWN_WORKSPACE, "r2"),
     ]
+
+
+async def test_a_light_workspace_is_prepared_past_a_full_runners_slots(tmp_path: Path) -> None:
+    env = await time_skipping_env()
+    events: list[tuple[str, str]] = []
+    only = Machine("only", events)
+    async with runners(env.client, [only], tmp_path, size=1):
+        first = await _start(env.client, "r1")
+        await _until_prepared(first)
+        light = await _start(env.client, f"{LIGHT}r2")
+        try:
+            await _until_prepared(light)  # r1 holds the only slot: a person waits on this one
+            assert only.slots is not None
+            assert set(only.slots.held) == {"r1", f"{LIGHT}r2"}
+        finally:
+            for handle in (first, light):
+                await terminate_if_running(handle)
 
 
 class _Described:

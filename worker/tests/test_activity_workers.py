@@ -80,5 +80,5 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
             project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
             return sorted(w.task_queue for w in workers._workers(project))  # noqa: SLF001 - what `run` enters
 
-        assert queues(served) == ["runner-p", "runner-p-m1"]  # no control queue, no workflow worker
+        assert queues(served) == ["past-cap-p", "runner-p", "runner-p-m1"]  # no control queue, no workflow worker
         assert queues(RunnerPoolSettings(name="other", kind="local")) == []  # a pool it does not serve

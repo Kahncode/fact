@@ -4,7 +4,8 @@ The activity workers of one project version: each activity on the queue of its z
 Every registered activity needs an `ActivitySpec` in `fact.core.activity_contract` (`by_zone` raises otherwise). A
 `control` activity runs on the control queue (the control worker's); a `workspace` one on the queue of the runner
 machine its run's handle names (`runner-<pool>-<machine id>`), and `prepare_workspace` also on its pool's queue
-(`runner-<pool>`), which the runner polls only while it has a free slot (`slots.py`). Every worker joins the project's
+(`runner-<pool>`), which the runner polls only while it has a free slot (`slots.py`), and on its past-cap queue
+(`past-cap-<pool>`), which it polls always. Every worker joins the project's
 worker deployment version (`deployments.py`), so a run pinned to that version runs its activities on workers of the
 same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor` and `ExperimentsInterceptor`.
 
@@ -61,13 +62,15 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     workspace_queue: str | None = None,
     pool_queue: str | None = None,
     slots: Slots | None = None,
+    past_cap_queue: str | None = None,
 ) -> list[Worker]:
     """
     Return the activity workers of `project`'s version, each joining its deployment version.
 
     `control`: the control activities on the control queue (the control worker's). `workspace_queue`: every workspace
     activity on the runner machine's queue; `pool_queue`: `prepare_workspace` alone on its pool's queue, polled only
-    while `slots` has one free (the runner's).
+    while `slots` has one free (the runner's); `past_cap_queue`: `prepare_workspace` alone again, on the pool's
+    past-cap queue, polled whatever the slots (a light workspace a person waits on).
     """
     zones = by_zone(activities)
     common: dict[str, Any] = {
@@ -83,4 +86,6 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     if pool_queue is not None and prepare:
         tuner = {} if slots is None else {"tuner": pool_tuner(slots)}
         workers.append(Worker(client, activities=prepare, task_queue=pool_queue, **common, **tuner))
+    if past_cap_queue is not None and prepare:
+        workers.append(Worker(client, activities=prepare, task_queue=past_cap_queue, **common))
     return workers
