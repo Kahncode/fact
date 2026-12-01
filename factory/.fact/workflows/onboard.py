@@ -9,9 +9,11 @@ on the factory's runner pool, with no setup command and nothing of the repositor
   it, nothing is written); otherwise the run starts from what is on the default branch.
 - `configure` (a gate, for a home without `.fact/project.yaml`) takes the person's choices in its answer's `data`
   (`OnboardingChoices`), prefilled from `detect`; an empty home then gets its first commit (`seed_home`).
-- `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes fact's template where `.fact/` lacks it.
+- `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes fact's template where `.fact/` lacks it, and
+  `project.yaml` from this run's choices even where a restarted run's branch has one already.
 - `check` (`Checks`) runs `fact-check .fact` as a `Script` in the sandbox, as this `.fact/` is not trusted yet; with no
-  fix agent yet, a failing check asks at the `needs_human` gate (approve checks again, reject ends the run).
+  fix agent yet (`max_fixes=0`), a failing check asks at the `needs_human` gate (approve checks again, reject ends
+  the run).
 - `setup`: the repository setup checklist, a no-op until issue 230 fills it.
 - `review` (a gate) shows the `.fact/` diff: approving opens the onboarding PR, or, when the default branch's `.fact/`
   needed no change, activates the project at once; rejecting ends the run `needs_human` (the `write` agent it is to
@@ -74,7 +76,9 @@ class Onboard(Workflow):
     detect = Detect("Detect the repository")
     configure = Stage("Configure the project", StepKind.GATE)
     scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
-    check = Checks("Check .fact/", [], script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False))
+    check = Checks(
+        "Check .fact/", [], max_fixes=0, script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False)
+    )
     setup = Stage("Repository setup", StepKind.GITHUB)  # the setup checklist (issue 230): nothing yet
     review = Stage("Review .fact/", StepKind.GATE)
     ship = ChangeSet("Onboarding PR", ci_fix=no_ci_fix, max_ci_fixes=0, on_green="wait", describe=describe)

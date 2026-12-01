@@ -103,6 +103,7 @@ async def test_a_shallow_workspace_holds_only_the_tips_and_resumes_the_task_bran
     clone = Path(handle.repos[FULL_NAME])
     assert _git("rev-parse", "--is-shallow-repository", cwd=clone) == "true"
     assert _git("log", "--format=%s", cwd=clone) == "wip"  # resumed, its history cut at the tip
+    assert "--skip" in _git("config", "--local", "filter.lfs.smudge", cwd=clone)  # LFS files stay pointers
     await runner.teardown(handle)
 
 

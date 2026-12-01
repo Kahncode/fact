@@ -215,3 +215,4 @@ async def test_a_failing_check_asks_at_the_needs_human_gate() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert _asked(onboarding) == ["needs_human"]
+    assert "after 0 fix sessions" in onboarding.gates[0].details["summary"]  # no fix agent ran

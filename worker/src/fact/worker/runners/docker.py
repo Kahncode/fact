@@ -137,7 +137,8 @@ class DockerRunner:
         Clone in full (LFS included) and check out the task branch: from `origin/<branch>` if pushed, else new.
 
         Each network command (the clone, the checkout that downloads LFS objects) gets its own fresh token, so a long
-        prepare never outlives the one it started with. A shallow spec clones only each branch's tip, blobless.
+        prepare never outlives the one it started with. A shallow spec clones only each branch's tip, blobless, and
+        skips LFS smudging, so its checkout downloads no LFS object.
         """
         run_id = spec.run_id
         clone = _clone(repo.full_name)
@@ -145,7 +146,8 @@ class DockerRunner:
         depth = list(SHALLOW_CLONE) if spec.shallow else []
         argv = ["clone", "--no-checkout", *depth, url, str(clone)]
         await self._git(run_id, argv, WORKSPACE, await self._token_env(run_id, full_names))
-        await self._git(run_id, ["lfs", "install", "--local"], clone, {})
+        skip = ["--skip-smudge"] if spec.shallow else []  # a light clone leaves LFS files as pointers
+        await self._git(run_id, ["lfs", "install", "--local", *skip], clone, {})
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         try:
             await self._git(run_id, ["rev-parse", "--verify", "--quiet", remote_branch], clone, {})

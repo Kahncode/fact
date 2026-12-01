@@ -1,12 +1,14 @@
 """`python -m fact.sdk.scaffold`: onboarding's template, written where `.fact/` lacks it, passes the check."""
 
+import json
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 from fact.core.onboarding import OnboardingChoices, RepoChoice, ScaffoldInput
 from fact.sdk import check
-from fact.sdk.scaffold import scaffold
+from fact.sdk.scaffold import main, scaffold
 
 SPEC = ScaffoldInput(
     project="widget",
@@ -71,3 +73,31 @@ def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_p
     assert first.written == [".fact/project.yaml"]  # its own workflows and repo.yaml stay as they are
     assert (clone / ".fact" / "repo.yaml").read_text() == "test:\n  - [pytest]\n"
     assert (again.written, again.changed) == ([], False)
+
+
+def test_choices_answered_again_rewrite_the_project_yaml_a_stopped_run_pushed(tmp_path: Path) -> None:
+    clone = _clone(tmp_path)
+    scaffold(clone, SPEC)  # the stopped run's branch
+    choices = SPEC.choices.model_copy(update={"model": "sonnet"})
+
+    rewritten = scaffold(clone, SPEC.model_copy(update={"choices": choices}))
+
+    assert rewritten.written == [".fact/project.yaml"]  # main has none: the choices are this run's
+    assert yaml.safe_load((clone / ".fact" / "project.yaml").read_text())["defaults"]["model"] == "sonnet"
+    assert _git(clone, "status", "--porcelain") == ""
+
+
+def test_a_failed_git_command_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clone = tmp_path / "not-a-clone"
+    clone.mkdir()
+    spec = tmp_path / "input.json"
+    spec.write_text(json.dumps(SPEC.model_dump(mode="json")))
+    monkeypatch.setenv("FACT_INPUT", str(spec))
+    monkeypatch.setenv("FACT_RESULT", str(tmp_path / "result.json"))
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.chdir(clone)
+
+    assert main() == 1
+    assert "not a git repository" in capsys.readouterr().err.lower()

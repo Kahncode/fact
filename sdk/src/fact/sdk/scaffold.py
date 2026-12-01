@@ -7,7 +7,9 @@ repository's clone (`docs/spec/12-integrations.md`, Onboarding a project), by th
 names, its result (`ScaffoldResult`) goes to `FACT_RESULT`.
 
 It writes `.fact/project.yaml` from the choices, `.fact/repo.yaml`, and the stock `standard` workflow with its
-settings and prompts (`template/`, beside this module), each file only where the clone has none, so a `.fact/` a
+settings and prompts (`template/`, beside this module), each file only where the clone has none (but
+`project.yaml` again when the default branch has none: its choices were answered in this run, while a restarted run
+resumes from the branch an earlier run pushed, whose `project.yaml` holds the earlier choices), so a `.fact/` a
 person wrote keeps every file of its own; one with workflows of its own gets no stock workflow or prompt. It commits what it wrote and returns the files and the diff of `.fact/`
 against the default branch, which the `review` gate shows; no diff means the default branch's `.fact/` is the whole
 config already.
@@ -76,12 +78,12 @@ def wanted(clone: Path, files: dict[str, str]) -> dict[str, str]:
     return {name: text for name, text in files.items() if not name.startswith(("workflows/", "prompts/"))}
 
 
-def write_missing(clone: Path, files: dict[str, str]) -> list[str]:
-    """Write each file the clone's `.fact/` lacks; return their paths, relative to the clone."""
+def write_missing(clone: Path, files: dict[str, str], rewrite: frozenset[str] = frozenset()) -> list[str]:
+    """Write each file the clone's `.fact/` lacks, or those in `rewrite` that differ; return their paths."""
     written: list[str] = []
     for name, text in files.items():
         path = clone / FACT_DIR / name
-        if path.exists():
+        if path.exists() and (name not in rewrite or path.read_text(encoding="utf-8") == text):
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
@@ -105,9 +107,21 @@ def fact_diff(clone: Path, default_branch: str) -> str:
     return _git(clone, "diff", base if known.returncode == 0 else EMPTY_TREE, "HEAD", "--", FACT_DIR)
 
 
+def on_default_branch(clone: Path, default_branch: str) -> bool:
+    """
+    Whether the default branch holds `.fact/project.yaml` already.
+
+    When it does not, `configure` asked for the person's choices in this run, and a `project.yaml` on the clone's
+    branch is one an earlier, stopped or rejected run pushed from older choices: it is written again from these.
+    """
+    tip = f"refs/remotes/origin/{default_branch}:{FACT_DIR}/{PROJECT_FILE}"
+    return _run(clone, "cat-file", "-e", tip, check=False).returncode == 0
+
+
 def scaffold(clone: Path, spec: ScaffoldInput) -> ScaffoldResult:
     """Write the missing template files in `clone`, commit them, and return them with the `.fact/` diff."""
-    written = write_missing(clone, wanted(clone, template_files(spec)))
+    rewrite = frozenset() if on_default_branch(clone, spec.default_branch) else frozenset({PROJECT_FILE})
+    written = write_missing(clone, wanted(clone, template_files(spec)), rewrite)
     if written:
         _git(clone, "add", "--", *written)
         _git(clone, "commit", "--no-verify", "-m", COMMIT_MESSAGE)
@@ -120,7 +134,8 @@ def main() -> int:
     spec = ScaffoldInput.model_validate_json(Path(os.environ[INPUT_ENV]).read_text(encoding="utf-8"))
     try:
         result = scaffold(Path.cwd(), spec)
-    except subprocess.CalledProcessError:
+    except subprocess.CalledProcessError as exc:
+        sys.stderr.write(f"{' '.join(map(str, exc.cmd))} failed: {exc.stderr or ''}\n")  # the step's log says why
         return 1
     Path(os.environ[RESULT_ENV]).write_text(json.dumps(result.model_dump(mode="json")), encoding="utf-8")
     return 0
