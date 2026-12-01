@@ -7,8 +7,9 @@ like Ctrl-C, the main task is cancelled and the workers shut down gracefully, so
 roles load the new version, its sandbox images built, and run its workers; only the control worker makes it current
 (so a version whose images do not build is refused and the current one stays), records the swap in its generation
 and notifies a refusal; a runner notifies only a sandbox that does not build on its own machine. A project the
-registry no longer lists is dropped by both: each removes its own pins, and the control worker also forgets it in its
-generation and deletes its Temporal deployment.
+registry no longer lists, or that one of them still keeps pins of (or the control worker's generation record still
+holds) without the registry listing it, is dropped by both: the control worker deletes its Temporal deployment, then
+each removes its own pins, and the control worker forgets it in its generation last, once the rest is gone.
 """
 
 import asyncio
@@ -17,6 +18,7 @@ import signal
 import sys
 from typing import Any
 
+from fact.core import generations
 from fact.core.activity_contract import workflow_queue
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
@@ -24,8 +26,21 @@ from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.config_versions import VersionOps
 from fact.worker.deployments import delete_deployment, set_current_version, version_drained
-from fact.worker.generation import Refused, Served, record_drained, record_dropped, record_replaced
-from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project, remove_project_pins
+from fact.worker.generation import (
+    Refused,
+    Served,
+    record_drained,
+    record_dropped,
+    record_replaced,
+)
+from fact.worker.loader import (
+    ProjectWorkflows,
+    config_tree,
+    default_branch_sha,
+    load_project,
+    pinned_projects,
+    remove_project_pins,
+)
 from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import Registry
 from fact.worker.version_workers import VersionWorkers
@@ -87,15 +102,23 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
 
-    async def drop(project: str) -> None:
-        record_dropped(settings, served.generation, project)
+    async def drop(project: str) -> None:  # the record forgets it last: until then, a restart finds it to drop again
         await delete_deployment(workers.client, workflow_queue(project))
         await asyncio.to_thread(remove_project_pins, settings.pinned_dir, project)
+        record_dropped(settings, served.generation, project)
+
+    async def kept() -> set[str]:
+        pinned = await asyncio.to_thread(pinned_projects, settings.pinned_dir)
+        if served.generation is None:
+            return pinned
+        record = generations.read(generations.generations_dir(settings.data_dir), served.generation)
+        return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible}
 
     return {
         "make_current": make_current,
         "refused": refused,
         "drop": drop,
+        "kept": kept,
         "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
         "forgot": lambda version: record_drained(settings, served.generation, version),
     }
@@ -114,10 +137,14 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
     async def drop(project: str) -> None:  # its own pins: the control worker deletes the Temporal deployment
         await asyncio.to_thread(remove_project_pins, workers.settings.pinned_dir, project)
 
+    async def kept() -> set[str]:
+        return await asyncio.to_thread(pinned_projects, workers.settings.pinned_dir)
+
     return {
         "make_current": make_current,
         "refused": refused,
         "drop": drop,
+        "kept": kept,
         "replaced": lambda *_: None,
         "forgot": lambda _: None,
     }

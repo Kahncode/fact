@@ -42,6 +42,7 @@ class World:
     registry: dict[str, str] = field(default_factory=lambda: {"acme": "o/acme"})  # the projects the API lists
     dropped: list[str] = field(default_factory=list)  # each removal of a deleted project tried
     drop_failing: list[Exception] = field(default_factory=list)  # what the next removals raise, one each
+    on_disk: set[str] = field(default_factory=set)  # the projects whose pins or record the worker still keeps
 
     def ops(self) -> VersionOps:
         @asynccontextmanager
@@ -89,12 +90,17 @@ class World:
             forgot=lambda v: self.records.append(("drained", v.home_sha)),
             homes=self.homes,
             drop=self.drop,
+            kept=self.kept,
         )
 
     async def drop(self, project: str) -> None:
         self.dropped.append(project)
         if self.drop_failing:
             raise self.drop_failing.pop(0)
+        self.on_disk.discard(project)
+
+    async def kept(self) -> set[str]:
+        return set(self.on_disk)
 
     async def homes(self) -> dict[str, str]:
         return dict(self.registry)
@@ -264,3 +270,13 @@ async def test_a_deleted_project_is_dropped_in_one_round_and_a_failed_removal_tr
 
     assert world.dropped == ["acme", "acme"]
     assert world.loads == []  # acme is no longer watched
+
+
+async def test_a_project_deleted_before_a_restart_is_removed_from_what_the_worker_keeps() -> None:
+    world = World(on_disk={"acme", "gone"})  # `gone`'s removal cut short by a restart, or deleted while down
+    versions = await _started(world)
+
+    await versions.check()
+
+    assert world.dropped == ["gone"]  # acme, still registered, keeps its pins
+    assert world.polling == {version(OLD_SHA).version}

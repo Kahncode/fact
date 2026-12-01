@@ -34,7 +34,7 @@ FAST_DRAINAGE = [
     "--dynamic-config-value",
     'matching.wv.VersionDrainageStatusVisibilityGracePeriod="1s"',
     "--dynamic-config-value",
-    'matching.PollerHistoryTTL="1s"',  # a stopped worker's version can be deleted a second later
+    'matching.PollerHistoryTTL="0s"',  # a stopped worker's version can be deleted at once
 ]
 
 
@@ -173,13 +173,10 @@ async def test_a_deleted_project_has_its_workers_stopped_and_its_deployment_dele
             await set_current_version(env.client, old)
             await set_current_version(env.client, current)
             registry.clear()  # `DELETE /api/v1/projects/{project}`
-            await manager.check()
+            await manager.check()  # one round: workers stopped, then the deployment deleted
             assert project not in manager.current
             assert not manager.draining
-            async with asyncio.timeout(30):  # Temporal refuses while it still counts the stopped workers' polls
-                while manager.dropping:
-                    await asyncio.sleep(0.5)
-                    await manager.check()
+            assert not manager.dropping
         finally:
             await manager.aclose()
         request = DescribeWorkerDeploymentRequest(namespace=env.client.namespace, deployment_name=old.deployment_name)

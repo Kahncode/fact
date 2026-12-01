@@ -12,7 +12,8 @@ first version that loads is made current, and its `incompatible` record cleared.
 registry again (`VersionOps.homes`), so a project created since the start is watched, and loaded, from then on, and
 a project it no longer lists (deleted) is dropped: its versions' workers stop that round, then `VersionOps.drop`
 removes what the worker kept of it (its Temporal deployment, its pins), tried again every round until it succeeds.
-Nothing drains: the API refuses to delete a project while one of its runs is open.
+What the worker still keeps on disk (`VersionOps.kept`: its pins, its generation record) is read each round too, so a
+removal a restart cut short, or a project deleted while the worker was down, is dropped all the same. Nothing drains: the API refuses to delete a project while one of its runs is open.
 A version that fails to load (or cannot be made current) is refused: the current one stays. One that fails its check
 (`IncompatibleProjectError`: `fact.sdk.check`, its `fact` range included) is not tried again, the next commit is, and
 one `error` notification says why. Any other failure (a clone that failed, git or the file system, Docker stopped) is
@@ -56,6 +57,7 @@ class VersionOps:
     forgot: Callable[[ProjectWorkflows], None]  # record a drained version gone
     homes: Callable[[], Awaitable[dict[str, str]]] | None = None  # every registered project's home, read now
     drop: Callable[[str], Awaitable[None]] | None = None  # remove what is kept of a deleted project; raise to retry
+    kept: Callable[[], Awaitable[set[str]]] | None = None  # the projects the worker still keeps something of on disk
 
 
 class ConfigVersions:
@@ -153,6 +155,8 @@ class ConfigVersions:
         if self._ops.homes is None:
             return
         try:
+            # read before the registry, so a project registered (and pinned) meanwhile is never taken for a deleted one
+            kept = await self._ops.kept() if self._ops.kept is not None else set()
             homes = await self._ops.homes()
         except Exception as exc:  # noqa: BLE001 - the API restarting: asked again next round
             log.warning("project_registry_unreadable", error=str(exc))
@@ -162,8 +166,9 @@ class ConfigVersions:
                 log.info("project_registered", project=project, home=home)
                 self._homes[project] = home
                 self.dropping.discard(project)  # registered again: nothing more to remove
-        for project in [p for p in self._homes if p not in homes]:
-            await self._drop(project)
+        for project in sorted((set(self._homes) | kept) - homes.keys()):
+            if project in self._homes or project not in self.dropping:  # a leftover: dropped before a restart
+                await self._drop(project)
 
     async def _drop(self, project: str) -> None:
         """Stop serving a project the registry no longer lists: stop its versions' workers, then forget it."""

@@ -169,6 +169,14 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
     return path
 
 
+def pinned_projects(pinned_dir: Path) -> set[str]:
+    """Return each project with a folder under `pinned_dir/projects/`, pinned or being removed."""
+    folder = pinned_dir / PROJECTS_SUBDIR
+    if not folder.is_dir():
+        return set()
+    return {p.name for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".")}
+
+
 def remove_project_pins(pinned_dir: Path, project: str) -> None:
     """
     Delete `pinned_dir/projects/<project>/`: each checkout renamed `.trash-<name>.<pid>` first, then the folder.
