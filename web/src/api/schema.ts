@@ -854,6 +854,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/usage/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Account Usage
+         * @description Return the account's stored windows, which every runner of it decides its pause from, and its read's state.
+         */
+        get: operations["account_usage_api_v1_runner_usage__account__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/usage/{account}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim Read
+         * @description Grant the account's usage read to this caller: one per interval for the factory, none before `next_read_at`.
+         */
+        post: operations["claim_read_api_v1_runner_usage__account__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -1565,7 +1605,7 @@ export interface paths {
         get?: never;
         /**
          * Report Usage
-         * @description Record the windows a run saw for `account`; windows it did not mention keep their last state.
+         * @description Record the windows a runner saw for `account`, and its read's outcome; windows not mentioned stay.
          */
         put: operations["report_usage_api_v1_usage__account__put"];
         post?: never;
@@ -1638,6 +1678,24 @@ export interface components {
     schemas: {
         /** @enum {string} */
         Access: "read" | "write";
+        /**
+         * AccountUsage
+         * @description An account's stored windows and its shared read: when it was last read, when it may be read next.
+         */
+        AccountUsage: {
+            /** Account */
+            account: string;
+            /** Last Error */
+            last_error?: string | null;
+            /** Next Read At */
+            next_read_at?: string | null;
+            /** Read At */
+            read_at?: string | null;
+            /** Read Claimed Until */
+            read_claimed_until?: string | null;
+            /** Windows */
+            windows: components["schemas"]["WindowOut"][];
+        };
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -2786,6 +2844,32 @@ export interface components {
             full_name: string;
             /** Project */
             project?: string | null;
+        };
+        /** ReadClaim */
+        ReadClaim: {
+            /** Granted */
+            granted: boolean;
+            /** Next Read At */
+            next_read_at?: string | null;
+            /** Read Claimed Until */
+            read_claimed_until?: string | null;
+        };
+        /**
+         * ReadOutcome
+         * @description How the granted read went: `ok`, or refused (`status` 429 or 403, `retry_after`) or failed (`error`).
+         */
+        ReadOutcome: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "ok" | "refused" | "failed";
+            /** Retry After */
+            retry_after?: number | null;
+            /** Status */
+            status?: number | null;
         };
         /**
          * ReadyTask
@@ -4110,6 +4194,7 @@ export interface components {
         };
         /** UsageReport */
         UsageReport: {
+            read?: components["schemas"]["ReadOutcome"] | null;
             /** Windows */
             windows: components["schemas"]["WindowIn"][];
         };
@@ -4207,6 +4292,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Rejected
+             * @default false
+             */
+            rejected: boolean;
+            /**
              * Resets At
              * Format: date-time
              */
@@ -4218,6 +4308,11 @@ export interface components {
         WindowOut: {
             /** Account */
             account: string;
+            /**
+             * Rejected
+             * @default false
+             */
+            rejected: boolean;
             /**
              * Resets At
              * Format: date-time
@@ -5833,6 +5928,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemporalTokenOut"];
+                };
+            };
+        };
+    };
+    account_usage_api_v1_runner_usage__account__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountUsage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_read_api_v1_runner_usage__account__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadClaim"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

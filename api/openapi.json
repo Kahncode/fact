@@ -8,6 +8,75 @@
         ],
         "type": "string"
       },
+      "AccountUsage": {
+        "description": "An account's stored windows and its shared read: when it was last read, when it may be read next.",
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "next_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Read At"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "read_claimed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Claimed Until"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/WindowOut"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "windows"
+        ],
+        "title": "AccountUsage",
+        "type": "object"
+      },
       "ActiveRuns": {
         "properties": {
           "active": {
@@ -2886,6 +2955,98 @@
           "full_name"
         ],
         "title": "ReachableRepository",
+        "type": "object"
+      },
+      "ReadClaim": {
+        "properties": {
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "next_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Read At"
+          },
+          "read_claimed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Claimed Until"
+          }
+        },
+        "required": [
+          "granted"
+        ],
+        "title": "ReadClaim",
+        "type": "object"
+      },
+      "ReadOutcome": {
+        "description": "How the granted read went: `ok`, or refused (`status` 429 or 403, `retry_after`) or failed (`error`).",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "refused",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "retry_after": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "ReadOutcome",
         "type": "object"
       },
       "ReadyTask": {
@@ -6883,6 +7044,16 @@
       },
       "UsageReport": {
         "properties": {
+          "read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "windows": {
             "items": {
               "$ref": "#/components/schemas/WindowIn"
@@ -7161,6 +7332,11 @@
             "title": "Name",
             "type": "string"
           },
+          "rejected": {
+            "default": false,
+            "title": "Rejected",
+            "type": "boolean"
+          },
           "resets_at": {
             "format": "date-time",
             "title": "Resets At",
@@ -7185,6 +7361,11 @@
           "account": {
             "title": "Account",
             "type": "string"
+          },
+          "rejected": {
+            "default": false,
+            "title": "Rejected",
+            "type": "boolean"
           },
           "resets_at": {
             "format": "date-time",
@@ -9810,6 +9991,88 @@
         "summary": "Temporal Token"
       }
     },
+    "/api/v1/runner/usage/{account}": {
+      "get": {
+        "description": "Return the account's stored windows, which every runner of it decides its pause from, and its read's state.",
+        "operationId": "account_usage_api_v1_runner_usage__account__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,50}$",
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountUsage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Account Usage"
+      }
+    },
+    "/api/v1/runner/usage/{account}/claim": {
+      "post": {
+        "description": "Grant the account's usage read to this caller: one per interval for the factory, none before `next_read_at`.",
+        "operationId": "claim_read_api_v1_runner_usage__account__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9_-]{1,50}$",
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadClaim"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim Read"
+      }
+    },
     "/api/v1/runs": {
       "get": {
         "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.",
@@ -11485,7 +11748,7 @@
     },
     "/api/v1/usage/{account}": {
       "put": {
-        "description": "Record the windows a run saw for `account`; windows it did not mention keep their last state.",
+        "description": "Record the windows a runner saw for `account`, and its read's outcome; windows not mentioned stay.",
         "operationId": "report_usage_api_v1_usage__account__put",
         "parameters": [
           {

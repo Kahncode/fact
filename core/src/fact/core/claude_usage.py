@@ -3,8 +3,8 @@ Claude Code subscription usage: the 5-hour and weekly windows, and when they res
 
 Two sources feed the same `ClaudeUsage` model:
 
-- `fetch_claude_usage(token)` calls the account's usage endpoint with an OAuth token: the scheduler's usage gate passes
-  `read_cli_token()`, the token of the local Claude Code login. The endpoint is undocumented and may change.
+- `fetch_claude_usage(token)` calls the account's usage endpoint with an OAuth token (the runner's, once the factory
+  granted it the account's read: `fact.worker.capacity`). The endpoint is undocumented and may change.
 - `parse_rate_limit_info(info)` reads the `rate_limit_event` that `claude -p --output-format stream-json` emits, which
   needs no token and costs nothing extra when a run is already in progress.
 
@@ -12,6 +12,9 @@ Two sources feed the same `ClaudeUsage` model:
 can start a durable timer) until exactly then.
 
 `ClaudeUsage.full(thresholds)` applies one threshold per window (the scheduler's reserves).
+
+A refused read (`UsageRefusedError`) carries its status and the `Retry-After` it asked for, so the factory can stop
+every runner of the account from reading until then (`fact.api.usage_reads`).
 
 `read_cli_token()` reads the token Claude Code itself stored (a `claude setup-token` token is refused by the endpoint).
 """
@@ -21,9 +24,11 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +45,54 @@ LIMIT_FALLBACK = timedelta(minutes=30)  # how long to wait for a limit whose res
 
 class UsageUnavailableError(Exception):
     """Usage could not be read (no or expired token, network error, unexpected response)."""
+
+
+class UsageRefusedError(UsageUnavailableError):
+    """
+    The endpoint answered with an error status: 429 (read too often; `retry_after` in seconds when it said), 403.
+
+    A 403 is what a `claude setup-token` token gets: it carries only the inference scope, not `user:profile`.
+    """
+
+    def __init__(self, message: str, status: int, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.status, self.retry_after = status, retry_after
+
+
+def retry_after_s(value: str | None, now: datetime | None = None) -> float | None:
+    """Seconds a `Retry-After` header asks to wait (a number of seconds or an HTTP date); None when absent or bad."""
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(value)
+    except TypeError, ValueError:
+        return None
+    when = when if when.tzinfo else when.replace(tzinfo=UTC)
+    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+
+
+def oauth_get(url: str, token: str, *, timeout: float = 15) -> Any:  # noqa: ANN401 - any JSON
+    """
+    GET one of the OAuth endpoints with the token; return its JSON (blocking).
+
+    Raises `UsageRefusedError` for an error status, else `UsageUnavailableError` for any other failure.
+    """
+    request = urllib.request.Request(  # noqa: S310 - our https URLs only
+        url, headers={"Authorization": f"Bearer {token}", "anthropic-beta": OAUTH_BETA, "User-Agent": "fact"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+            return json.loads(response.read())
+    except urllib.error.HTTPError as exc:  # before OSError: it is one
+        msg = f"{url} answered {exc.code} {exc.reason}"
+        raise UsageRefusedError(msg, exc.code, retry_after_s(exc.headers.get("Retry-After"))) from exc
+    except (OSError, http.client.HTTPException, ValueError) as exc:  # OSError covers URLError and timeouts
+        msg = f"could not read {url}: {exc!r}"
+        raise UsageUnavailableError(msg) from exc
 
 
 class UsageWindow(BaseModel):
@@ -145,15 +198,7 @@ def parse_rate_limit_info(info: dict[str, Any]) -> ClaudeUsage:
 
 def fetch_claude_usage(token: str, *, timeout: float = 15) -> ClaudeUsage:
     """Read the account's usage windows with an OAuth token (blocking; use `asyncio.to_thread` in async code)."""
-    request = urllib.request.Request(
-        USAGE_URL, headers={"Authorization": f"Bearer {token}", "anthropic-beta": OAUTH_BETA, "User-Agent": "fact"}
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-            payload = json.loads(response.read())
-    except (OSError, http.client.HTTPException, ValueError) as exc:  # OSError covers URLError and timeouts
-        msg = f"could not read Claude usage: {exc!r}"
-        raise UsageUnavailableError(msg) from exc
+    payload = oauth_get(USAGE_URL, token, timeout=timeout)
     if not isinstance(payload, dict):
         msg = "usage response is not an object"
         raise UsageUnavailableError(msg)
