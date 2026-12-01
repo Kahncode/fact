@@ -23,8 +23,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
 test("the pane is one card that scrolls inside itself, beside the list", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/projects/demo/inbox");
-  // a review asks something, so its pane leads with its Needs you card (a failed run only informs)
-  await page.getByRole("button", { name: /Review · its PRs wait for your review/ }).click();
+  await page.getByRole("button", { name: /Run failed · Checks failed/ }).click();
 
   const pane = page.getByRole("complementary", { name: "Notification" });
   // a failed run only informs: the pane shows what failed and links to the run
