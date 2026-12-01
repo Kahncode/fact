@@ -14,6 +14,8 @@ from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
 from fact.api.auth import RUNNER, USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_artifact
 from fact.api.auth.scope import require_artifact_pool
 from fact.api.deps import get_artifacts, get_session
 from fact.core.artifacts import (
@@ -127,7 +129,7 @@ async def put_artifact(key: str, request: Request, store: Store, session: Sessio
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/artifacts/{key:path}", dependencies=[USER])
+@router.get("/artifacts/{key:path}", dependencies=[USER, project("read", by_artifact())])
 async def get_artifact(key: str, store: Store) -> Response:
     return await asyncio.to_thread(file_response, store, _key(key))
 

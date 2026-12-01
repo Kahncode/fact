@@ -16,6 +16,8 @@ from typing import Annotated
 
 import httpx
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
 from fact.api.project_home import HomeError, parse_workflows, project_settings, workflow_files
@@ -107,7 +109,7 @@ def _workflow_out(name: str, config: WorkflowConfig) -> WorkflowOut:
     )
 
 
-@router.get("/projects/{project}/workflows")
+@router.get("/projects/{project}/workflows", dependencies=[project("read", by_project())])
 async def get_project_workflows(project: str, request: Request, session: Session) -> ProjectWorkflows:
     row = await _project(session, project)
     try:
@@ -152,7 +154,7 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
     )
 
 
-@router.post("/projects/{project}/github/check")
+@router.post("/projects/{project}/github/check", dependencies=[project("write", by_project())])
 async def check_github_access(project: str, request: Request, session: Session) -> GitHubAccess:
     """Mint a token for the home and each repository of the project; say what the App reached (never the token)."""
     row = await _project(session, project)
@@ -170,7 +172,7 @@ async def check_github_access(project: str, request: Request, session: Session) 
     )
 
 
-@router.post("/projects/{project}/labels/sync")
+@router.post("/projects/{project}/labels/sync", dependencies=[project("write", by_project())])
 async def sync_project_labels(project: str, request: Request, session: Session) -> LabelSync:
     """Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues)."""
     row = await _project(session, project)
