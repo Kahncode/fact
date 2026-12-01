@@ -1,6 +1,6 @@
-import asyncio
 from http import HTTPStatus
 
+import pytest
 from fact.api.body_capture import BodyCapture, mask_secrets
 from fact.core.settings import AppEnv, Settings
 from fastapi import BackgroundTasks, FastAPI
@@ -129,18 +129,22 @@ async def test_a_runner_byte_path_logs_no_headers_or_bodies_at_debug(client: Asy
 
 
 async def test_processing_time_ends_with_the_response_and_total_time_with_its_background(
-    app: FastAPI, client: AsyncClient
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    clock = [0.0]  # seconds; only the route and its background task move it
+    monkeypatch.setattr("fact.api.middleware.time.perf_counter", lambda: clock[0])
+
     async def slow() -> None:
-        await asyncio.sleep(0.3)
+        clock[0] += 0.5
 
     @app.get("/slow-background")
     async def route(background: BackgroundTasks) -> dict[str, bool]:
+        clock[0] += 0.25
         background.add_task(slow)
         return {"ok": True}
 
     with capture_logs(processors=[merge_contextvars]) as logs:
         await client.get("/slow-background")
     (entry,) = [e for e in logs if e["event"] == "request_completed"]
-    assert entry["http_response"]["processing_time"] < 200  # noqa: PLR2004
-    assert entry["http_response"]["total_time"] >= 300  # noqa: PLR2004
+    assert entry["http_response"]["processing_time"] == 250  # noqa: PLR2004
+    assert entry["http_response"]["total_time"] == 750  # noqa: PLR2004
