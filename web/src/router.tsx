@@ -10,6 +10,7 @@ import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { OnboardingPage } from "@/routes/onboarding";
+import { PlanPage } from "@/routes/plan";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
@@ -189,6 +190,16 @@ const projectTaskRoute = createRoute({
   },
 });
 
+// A task's planning view (a draft's page opens on it).
+const projectTaskPlanRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "tasks/$key/plan",
+  component: function ProjectTaskPlan() {
+    const { project, key } = projectTaskPlanRoute.useParams();
+    return <PlanPage project={project} taskKey={key} />;
+  },
+});
+
 // One run's page; the step attempt whose side panel is open is `?step=<id>`.
 const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -268,6 +279,7 @@ const routeTree = rootRoute.addChildren([
     inboxRoute,
     projectTasksRoute,
     projectTaskRoute,
+    projectTaskPlanRoute,
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,

@@ -1256,6 +1256,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/session/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Output
+         * @description Replace the step's current output with the person's edit (a card edited in the planning view).
+         *
+         *     Apply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
+         *     reason when the step cannot take it now (it is thinking) or the output does not match its model.
+         */
+        put: operations["edit_output_api_v1_runs__run_id__session_output_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/slot": {
         parameters: {
             query?: never;
@@ -2637,26 +2660,6 @@ export interface components {
             superseded_at: string | null;
         };
         /**
-         * OutputIn
-         * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
-         */
-        OutputIn: {
-            /** Data */
-            data?: {
-                [key: string]: unknown;
-            };
-            kind: components["schemas"]["OutputKind"];
-            /**
-             * Pushed
-             * @default true
-             */
-            pushed: boolean;
-            /** State */
-            state?: string | null;
-            /** Url */
-            url?: string | null;
-        };
-        /**
          * OutputKind
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
@@ -3772,11 +3775,17 @@ export interface components {
          * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
          */
         SessionStatus: {
+            /** Applied */
+            applied?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Can Apply
              * @default false
              */
             can_apply: boolean;
+            /** Conflict */
+            conflict?: string | null;
             /** Output */
             output?: {
                 [key: string]: unknown;
@@ -4684,6 +4693,33 @@ export interface components {
             stage?: string | null;
             /** Waiting */
             waiting?: string | null;
+        };
+        /** OutputIn */
+        fact__api__routers__interactive__OutputIn: {
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * OutputIn
+         * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
+         */
+        fact__api__run_schemas__OutputIn: {
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            kind: components["schemas"]["OutputKind"];
+            /**
+             * Pushed
+             * @default true
+             */
+            pushed: boolean;
+            /** State */
+            state?: string | null;
+            /** Url */
+            url?: string | null;
         };
     };
     responses: never;
@@ -6737,7 +6773,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OutputIn"];
+                "application/json": components["schemas"]["fact__api__run_schemas__OutputIn"];
             };
         };
         responses: {
@@ -6866,6 +6902,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_output_api_v1_runs__run_id__session_output_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["fact__api__routers__interactive__OutputIn"];
             };
         };
         responses: {

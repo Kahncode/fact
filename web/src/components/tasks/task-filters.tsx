@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import {
   COMPLEXITIES,
   hasFilters,
+  KIND_LABELS,
   PRIORITIES,
   SORT_LABELS,
   STATE_LABELS,
   TASK_SORTS,
+  TASK_KINDS,
   TASK_STATES,
   TASK_TYPES,
   type TasksSearch,
@@ -160,6 +162,14 @@ export function TasksToolbar({
           onChange={set("state")}
         />
       )}
+      <Choice
+        label="Kind"
+        any="All"
+        value={search.kind}
+        options={TASK_KINDS}
+        names={KIND_LABELS}
+        onChange={set("kind")}
+      />
       <Choice label="Label" value={search.label} options={labels} onChange={set("label")} />
       <Choice label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
       <Choice

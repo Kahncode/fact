@@ -174,6 +174,7 @@ class PushActivities:
     ) -> CheckpointResult:
         """Land each checked clone; a failure on the last attempt still reports the heads pushed before it."""
         pushed: dict[str, str] = {}
+        landed_out: list[dict[str, object]] = []  # each push's commits and diff, for the planning view's Spec tab
         for clone in landing:
             name, default = clone.repo.full_name, clone.repo.default_branch
             step.log(f"## {name}: pushing to {default}")
@@ -188,6 +189,7 @@ class PushActivities:
                 return CheckpointResult(pushed=pushed, recorded=True, warning=warning)
             if landed.head is not None:
                 pushed[name] = landed.head
+                landed_out.append(landed.output(name))
             else:
                 conflicts[name] = landed.conflict
         heads = ", ".join(f"{name} at {sha[:12]}" for name, sha in pushed.items())
@@ -196,9 +198,11 @@ class PushActivities:
             conflict = f"a rebase onto the default branch stopped on a conflict, resolve it and continue: {listed}"
             summary = f"{conflict}; pushed {heads}" if heads else f"{conflict}; nothing pushed"
             step.log(conflict)
-            step.finish(StepOutcome.FAILED_ERROR, summary, outputs={"pushed": pushed, "conflict": conflicts})
+            outputs = {"pushed": pushed, "landed": landed_out, "conflict": conflicts}
+            step.finish(StepOutcome.FAILED_ERROR, summary, outputs=outputs)
             return CheckpointResult(pushed=pushed, recorded=True, conflict=conflict)
-        step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs={"pushed": pushed})
+        outputs = {"pushed": pushed, "landed": landed_out}
+        step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs=outputs)
         return CheckpointResult(pushed=pushed, recorded=True)
 
     def _clone(self, spec: CheckpointInput, repo: RepoCheckout) -> _Clone | None:
