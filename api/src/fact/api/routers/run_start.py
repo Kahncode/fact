@@ -89,11 +89,11 @@ class RunStarted(BaseModel):
 
 async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> FoundTask:
     try:
-        projects = await registered(session)
-        if is_internal(body.task_key):
+        if is_internal(body.task_key):  # its subject may be onboarding
+            projects = await registered(session, onboarding=True)
             found = await find_internal(settings, session, projects, body.task_key, body.project)
         else:
-            found = await find_task(settings, projects, body.task_key, body.project)
+            found = await find_task(settings, await registered(session), body.task_key, body.project)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:

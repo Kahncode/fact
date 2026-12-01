@@ -162,6 +162,8 @@ def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
             return answer
         if path == f"/repos/{TASKS_REPO}/issues" or path.startswith(f"/repos/{TASKS_REPO}/issues/"):
             return _issue_answer(request, issues)
+        if path in {f"/repos/{name}" for name in files}:  # a home's metadata, as New project reads it
+            return httpx.Response(200, json={"full_name": path.removeprefix("/repos/"), "default_branch": "main"})
         repo = next((name for name in files if path.startswith(f"/repos/{name}/")), None)
         if repo is None:
             return _not_found()

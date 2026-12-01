@@ -24,6 +24,7 @@ from fact.api.routers import (
     pool_tokens,
     presigned,
     project_activity,
+    project_onboarding,
     project_settings,
     project_task_labels,
     project_tasks,
@@ -104,6 +105,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, projects.router)
     mount(app, project_settings.router)
     mount(app, onboarding.router)
+    mount(app, project_onboarding.router)
     mount(app, run_start.router)
     mount(app, runs.router)
     mount(app, run_slots.router)

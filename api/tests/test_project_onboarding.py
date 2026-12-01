@@ -1,0 +1,209 @@
+"""New project's onboarding: the project `onboarding`, its factory task and run, activating it, abandoning it."""
+
+from dataclasses import dataclass, field
+from http import HTTPStatus
+
+import httpx
+import pytest
+from fact.api.mirror.store import find
+from fact.api.pools import members
+from fact.api.projects import registry
+from fact.core.activity_contract import workflow_queue
+from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.github import GitHubNotFoundError, github_client
+from fact.core.github import app as github_app
+from fact.core.models import Project, Run, RunOutputRow
+from fact.core.settings import Settings
+from fact.core.types import RunInput
+from fastapi import FastAPI
+from httpx import AsyncClient
+from run_start_env import Connection
+from sqlalchemy import select
+from task_repo import PROJECT_YAML
+
+NAME, HOME = "acme", "acme/home"  # PROJECT_YAML names acme/home, role `backend`
+KEY = f"fact:{FACTORY_PROJECT}/onboard-{NAME}"
+
+
+@dataclass(frozen=True)
+class _Token:
+    token: str
+
+
+@dataclass
+class FakeHome:
+    """The App on acme/home, default branch `trunk`: its `.fact/project.yaml` once merged (None before)."""
+
+    project_yaml: str | None = None
+    closed: list[str] = field(default_factory=list)
+
+    async def installation_token(self, full_name: str) -> _Token:
+        if full_name != HOME:
+            msg = f"the App is not installed on {full_name}"
+            raise GitHubNotFoundError(msg, 404)
+        return _Token("tok")
+
+    def api_client(self, token: str | None) -> httpx.AsyncClient:
+        return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))
+
+    def _handle(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == f"/repos/{HOME}":
+            return httpx.Response(200, json={"full_name": HOME, "default_branch": "trunk"})
+        if path == f"/repos/{HOME}/contents/.fact/project.yaml" and self.project_yaml is not None:
+            return httpx.Response(200, text=self.project_yaml)
+        if request.method == "PATCH" and path.startswith(f"/repos/{HOME}/pulls/"):
+            self.closed.append(path.rsplit("/", 1)[1])
+            return httpx.Response(200, json={"state": "closed"})
+        return httpx.Response(404, json={"message": "Not Found"})
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> FakeHome:
+    fake = FakeHome()
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: fake)
+    return fake
+
+
+class FakeTemporal:
+    """Start and terminate workflows, recording both."""
+
+    def __init__(self) -> None:
+        self.started: list[tuple[str, RunInput]] = []
+        self.terminated: list[str] = []
+
+    async def start_workflow(
+        self, _type: str, arg: RunInput, *, id: str, task_queue: str  # noqa: A002, ARG002
+    ) -> None:
+        self.started.append((task_queue, arg))
+
+    def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:
+        return FakeTemporal.Handle(self, workflow_id)
+
+    @dataclass
+    class Handle:
+        """A workflow's handle: terminating it is recorded."""
+
+        temporal: FakeTemporal
+        workflow_id: str
+
+        async def terminate(self, reason: str) -> None:  # noqa: ARG002
+            self.temporal.terminated.append(self.workflow_id)
+
+
+@pytest.fixture
+def temporal(app: FastAPI) -> FakeTemporal:
+    fake = FakeTemporal()
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    return fake
+
+
+async def _create(client: AsyncClient) -> dict:
+    created = await client.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+    assert created.status_code == HTTPStatus.CREATED, created.text
+    return created.json()
+
+
+@pytest.mark.usefixtures("github")
+async def test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    created = await _create(client)
+
+    assert (created["status"], created["task_key"], created["start_error"]) == ("onboarding", KEY, None)
+    assert [(r["full_name"], r["default_branch"]) for r in created["repositories"]] == [(HOME, "trunk")]
+    ((queue, spec),) = temporal.started
+    assert (queue, spec.project, spec.subject, spec.task.type) == (
+        workflow_queue(FACTORY_PROJECT),
+        FACTORY_PROJECT,
+        NAME,
+        "onboard",
+    )
+    assert [(r.full_name, r.default_branch) for r in spec.repos] == [(HOME, "trunk")]
+    async with app.state.sessions() as session:
+        run = await session.get(Run, created["run_id"])
+        factory = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
+        assert run is not None
+        assert factory is not None
+        assert (run.project_id, run.task_key) == (factory.id, KEY)  # its cost counts on the factory
+    onboarding = (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()
+    assert (onboarding["task"]["state"], onboarding["run"]["id"]) == ("open", created["run_id"])
+    listed = {p["name"]: p["status"] for p in (await client.get("/api/v1/projects")).json()}
+    assert listed[NAME] == "onboarding"
+    detail = (await client.get(f"/api/v1/projects/{NAME}")).json()
+    assert (detail["settings"], detail["settings_error"]) == (None, None)  # nothing of its `.fact/` is read
+
+
+@pytest.mark.usefixtures("github")
+async def test_a_start_that_fails_keeps_the_project_and_restart_starts_it(app: FastAPI, client: AsyncClient) -> None:
+    created = await _create(client)  # no Temporal in tests
+
+    assert created["run_id"] is None
+    assert "Temporal" in created["start_error"]
+    fake = FakeTemporal()
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    restarted = await client.post("/api/v1/runs", json={"task_key": KEY})
+    assert restarted.status_code == HTTPStatus.CREATED, restarted.text
+    assert [spec.subject for _, spec in fake.started] == [NAME]
+
+
+@pytest.mark.usefixtures("github", "temporal")
+async def test_nothing_reads_an_onboarding_project_until_it_is_activated(
+    app: FastAPI, client: AsyncClient, settings: Settings, github: FakeHome
+) -> None:
+    await _create(client)
+
+    async def readers() -> list[set[str]]:
+        async with app.state.sessions() as session:
+            scheduled = {m.project for m in await members(settings, session)}
+        runners = {p["name"] for p in (await client.get("/api/v1/runner/projects")).json()}
+        return [{r.name for r in await registry(app.state.sessions)}, scheduled, runners]
+
+    assert all(NAME not in names for names in await readers())  # the task sync, the scheduler, the runners
+    assert (await client.post(f"/api/v1/projects/{NAME}/activate")).status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+    github.project_yaml = PROJECT_YAML  # the onboarding PR merged
+    activated = await client.post(f"/api/v1/projects/{NAME}/activate")
+
+    assert activated.status_code == HTTPStatus.OK, activated.text
+    assert activated.json()["status"] == "active"
+    assert [(r["full_name"], r["role"]) for r in activated.json()["repositories"]] == [(HOME, "backend")]
+    assert all(NAME in names for names in await readers())
+
+
+async def test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name(
+    app: FastAPI, client: AsyncClient, github: FakeHome, temporal: FakeTemporal
+) -> None:
+    created = await _create(client)
+    pr = {"repo": HOME, "number": 3, "url": f"https://github.com/{HOME}/pull/3"}
+    async with app.state.sessions() as session:
+        session.add(
+            RunOutputRow(
+                run_id=created["run_id"], key="change_set", kind="change_set", state="open", data={"prs": [pr]}
+            )
+        )
+        await session.commit()
+
+    abandoned = await client.post(f"/api/v1/projects/{NAME}/abandon", json={"close_pr": True})
+
+    assert abandoned.status_code == HTTPStatus.OK, abandoned.text
+    assert abandoned.json() == {
+        "task_key": KEY,
+        "stopped_run": created["run_id"],
+        "closed_prs": [pr["url"]],
+        "pr_errors": [],
+    }
+    assert (temporal.terminated, github.closed) == ([f"run-fact-factory-onboard-{NAME}-1"], ["3"])
+    async with app.state.sessions() as session:
+        run = await session.get(Run, created["run_id"])
+        assert run is not None
+        assert (run.status, run.outcome) == ("finished", "stopped")
+        assert await session.scalar(select(Project).where(Project.name == NAME)) is None
+        task = await find(session, KEY)
+        assert task is not None
+        assert (task.state, task.close_reason) == ("closed", "not_planned")
+
+    again = await _create(client)
+
+    assert again["run_id"] is not None
+    assert (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()["task"]["state"] == "open"
