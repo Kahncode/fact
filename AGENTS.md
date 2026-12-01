@@ -107,6 +107,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Build the hosted images and check the API image serves `/health` and the UI (Docker; CI's `images` job) | `docker build -f docker/api.Dockerfile -t fact-api .`, then `uv run --no-project python scripts/image_smoke.py fact-api` |
 | Regenerate the OpenAPI snapshot `api/openapi.json` (after an intended API change; `api/tests/test_openapi_compat.py` fails until you do) | `uv run python scripts/openapi_snapshot.py`, then `pnpm gen:api` in `web/` |
 | Regenerate the SDK API snapshot `sdk/api-snapshot.json` (after an intended change to `fact.sdk` or the `.fact/project.yaml` or `.fact/schedules/<name>.yaml` schema, once the version in the root `pyproject.toml` moved; `sdk/tests/test_api_snapshot.py` fails until you do, and the script refuses while the version has not moved far enough) | `uv run python scripts/sdk_snapshot.py` |
+| Remove done worktrees and local branches: clean ones whose PR is merged or closed, upstream gone or nothing `origin/main` lacks, and leftover folders in `.claude/worktrees/`; never the factory's pins (VS Code: `git: clean up worktrees`) | `uv run python scripts/worktree_cleanup.py` (`--dry-run`) |
 | Lint (autofix)          | `uv run ruff check . --fix`                     |
 | Format                  | `uv run black .`                                |
 | Check package boundaries | `uv run lint-imports`                          |
