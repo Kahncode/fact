@@ -1,7 +1,7 @@
 """
 Asking on the task, a component of the run: a blocked agent's question goes to a person, whose answer resumes it.
 
-An agent session that answers `blocked` with a `question` opens a `needs_human` gate: the question is posted on the
+An agent session that answers `blocked` with a `question` (or, without one, a `blocker`, asked as it stands) opens a `needs_human` gate: the question is posted on the
 issue (`gate_opened`, which adds `fact:needs-human`), saying to answer by mentioning the App (`@<slug>`). While the
 gate is open, `wait_for_answer` polls the issue (every 60 s, heartbeating; with webhooks on every 10 minutes, and at
 once when a `github_event` on the issue wakes it, `fact.sdk.wakes`) for maintainers' comments mentioning the App
@@ -56,11 +56,21 @@ class Answered(BaseModel):
 
 
 def question_of(result: StepResult) -> str | None:
-    """Return the question of a `blocked` agent answer, or None when it asks none."""
-    question = result.outputs.get("question")
-    if result.outcome != StepOutcome.NEEDS_HUMAN or not isinstance(question, str) or not question.strip():
+    """
+    Return what a `blocked` agent answer asks a person, or None when it asks nothing.
+
+    Its `question`; without one, its `blocker` (what stopped it and what would unblock it) is asked as it stands: a
+    blocked session always needs a person, so it gets the one gate that reaches them, never a dead end.
+    """
+    if result.outcome != StepOutcome.NEEDS_HUMAN:
         return None
-    return question.strip()
+    question = result.outputs.get("question")
+    if isinstance(question, str) and question.strip():
+        return question.strip()
+    blocker = result.outputs.get("blocker")
+    if isinstance(blocker, str) and blocker.strip():
+        return f"I am blocked and cannot go on: {blocker.strip()}\n\nHow should I proceed?"
+    return None
 
 
 def resume_context(question: str, answered: Answered) -> str:
