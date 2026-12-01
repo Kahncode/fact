@@ -31,6 +31,10 @@ class World:
     pinned: dict[str, int] = field(default_factory=dict)  # build id to its open runs
     current: str | None = None
     polling: set[str] = field(default_factory=set)  # build ids whose workers run
+    serving: set[tuple[str, str]] = field(default_factory=set)  # (project, build id) whose workers run
+    starts: list[tuple[str, str]] = field(default_factory=list)  # each (project, build id) whose workers were started
+    start_failing: list[Exception] = field(default_factory=list)  # what the next worker starts raise, one each
+    heads: dict[str, str] = field(default_factory=dict)  # a home's SHA, when not `head`
     refusals: list[Refused] = field(default_factory=list)
     records: list[tuple[str, ...]] = field(default_factory=list)
     configs: dict[str, str] = field(default_factory=dict)  # home SHA to its `.fact/` tree, when not the default
@@ -48,11 +52,16 @@ class World:
     def ops(self) -> VersionOps:
         @asynccontextmanager
         async def start(v: ProjectWorkflows) -> AsyncIterator[None]:
+            self.starts.append((v.project, v.version))
+            if self.start_failing:
+                raise self.start_failing.pop(0)
             self.polling.add(v.version)
+            self.serving.add((v.project, v.version))
             try:
                 yield
             finally:
                 self.polling.discard(v.version)
+                self.serving.discard((v.project, v.version))
 
         async def tree(_v: ProjectWorkflows, sha: str) -> str:
             return self.configs.get(sha, "c" + sha[1:])
@@ -93,10 +102,10 @@ class World:
             sweep=self.sweep,
         )
 
-    async def read_head(self, _home: str) -> str:
+    async def read_head(self, home: str) -> str:
         if self.head_failing:
             raise self.head_failing.pop(0)
-        return self.head
+        return self.heads.get(home, self.head)
 
     async def resolve(self, key: str) -> None:
         self.resolved.append(key)
