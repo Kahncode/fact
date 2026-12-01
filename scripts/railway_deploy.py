@@ -1,0 +1,144 @@
+"""
+Deploy a version bump of `main` to Railway: what CI's `deploy` and `railway-apply` jobs run (`docs/deploy.md` §4).
+
+    uv run --group deploy python scripts/railway_deploy.py [<commit>] [--confirm-destructive]
+
+The jobs share one concurrency group, where GitHub keeps one job running and one pending, and cancels the pending one
+when another queues: a version bump's deploy can be cancelled before it starts. So each run deploys the newest of
+`<commit>` (the `deploy` job's own push) and every version bump whose `deploy` job was cancelled with the rest of its
+CI green (`lost_deploys`), and a cancelled deploy is never lost: the next job in the group picks it up. A commit older
+than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
+
+It applies `.railway/railway.py` with `FACT_DEPLOY_SHA=<that commit>` (`scripts/railway_config.py`), so `api` and
+`sync` build it, from the newer checkout of the job's own and that commit, then waits until the API runs it
+(`GET /api/v1/version`), so the next job in the group starts from it. `--confirm-destructive` is passed when the push
+changed `.railway/`, a change its PR's plan showed, and holds too when the deployed commit's `.railway/` differs from
+the job's; otherwise a destructive plan fails the deploy. Needs `RAILWAY_TOKEN`, and `GITHUB_TOKEN` (`actions: read`)
+and `GITHUB_REPOSITORY` to compare commits and read CI's runs, in a clone with `main`'s history.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import railway_config
+
+WAIT_SECONDS = 20 * 60
+POLL_SECONDS = 15
+WORKFLOW = "ci.yaml"
+DEPLOY_JOB = "deploy"
+# Jobs a version bump's green CI does not need: the deploy itself, and the `.railway/` apply it replaces
+NOT_CI = {DEPLOY_JOB, "railway-apply"}
+RECENT_RUNS = 30
+
+
+def github(path: str) -> dict:
+    """Return GitHub's JSON answer to `GET /repos/<this repository>/<path>`."""
+    url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
+    request = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"}
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        return json.load(response)
+
+
+def compare(base: str, head: str) -> str:
+    """Return GitHub's status of `head` against `base`: `ahead`, `behind`, `identical` or `diverged`."""
+    return github(f"compare/{base}...{head}")["status"]
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603, S607
+
+
+def should_deploy(commit: str, deployed: str | None, status: Callable[[str, str], str]) -> bool:
+    """Return whether `commit` goes out: not when the API already runs it or a commit after it."""
+    if deployed is None:
+        return True  # the API says nothing usable: deploying is how it gets back
+    return status(deployed, commit) in {"ahead", "diverged"}
+
+
+def lost_deploys(runs: list[dict], jobs: Callable[[int], list[dict]]) -> list[str]:
+    """
+    Return the commits of `runs` (CI's push runs on `main`) whose `deploy` job was cancelled, every other job green.
+
+    Only a version bump has a `deploy` job that is not skipped. One still queued deploys itself; one cancelled while
+    pending (another job queued in the group) is what this returns, for the job running now to deploy.
+    """
+    lost = []
+    for run in runs:
+        run_jobs = {job["name"]: job for job in jobs(run["id"])}
+        deploy = run_jobs.get(DEPLOY_JOB)
+        if deploy is None or deploy["conclusion"] != "cancelled":
+            continue
+        ci = [job for name, job in run_jobs.items() if name not in NOT_CI]
+        if ci and all(job["conclusion"] == "success" for job in ci):
+            lost.append(run["head_sha"])
+    return lost
+
+
+def newest(commits: list[str], history: list[str]) -> str | None:
+    """Return the newest of `commits` in `history` (`main`'s commits, newest first), or None when none is in it."""
+    on_main = set(commits)
+    return next((commit for commit in history if commit in on_main), None)
+
+
+def recent_lost_deploys() -> list[str]:
+    """Return the version bumps of `main` whose deploy was cancelled, among CI's recent push runs."""
+    runs = github(f"actions/workflows/{WORKFLOW}/runs?branch=main&event=push&per_page={RECENT_RUNS}")["workflow_runs"]
+    return lost_deploys(runs, lambda run_id: github(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"])
+
+
+def wait_for(commit: str, deployed: Callable[[], str | None], clock: Callable[[], float] = time.monotonic) -> bool:
+    """Return True once the API runs `commit`, False after `WAIT_SECONDS`."""
+    end = clock() + WAIT_SECONDS
+    while clock() < end:
+        if deployed() == commit:
+            return True
+        time.sleep(POLL_SECONDS)
+    return False
+
+
+def main(args: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
+    parser.add_argument("commit", nargs="?", help="the pushed version bump (the `deploy` job); none to catch up only")
+    parser.add_argument("--confirm-destructive", action="store_true")
+    options = parser.parse_args(args)
+    history = git("rev-list", "--first-parent", "origin/main").split()
+    lost = recent_lost_deploys()
+    commit = newest([*([options.commit] if options.commit else []), *lost], history)
+    if commit is None:
+        print("railway_deploy: no version bump to deploy")
+        return 0
+    if commit != options.commit:
+        print(f"railway_deploy: deploying {commit}, a version bump whose deploy was cancelled")
+    if not should_deploy(commit, railway_config.deployed_sha(), compare):
+        print(f"railway_deploy: the API already runs {commit} or a later commit; nothing to deploy")
+        return 0
+    confirm = options.confirm_destructive
+    head = git("rev-parse", "HEAD")
+    if newest([head, commit], history) == commit != head:
+        # a newer commit's `.railway/`: applying the job's older one would revert it
+        confirm = confirm or bool(git("diff", "--name-only", head, commit, "--", ".railway"))
+        git("checkout", "--detach", commit)
+    os.environ[railway_config.DEPLOY_SHA_VAR] = commit
+    apply = ["apply", "--yes", *(["--confirm-destructive"] if confirm else [])]
+    if code := railway_config.main(apply):
+        return code
+    if not wait_for(commit, railway_config.deployed_sha):
+        print(f"railway_deploy: the API does not run {commit} after {WAIT_SECONDS // 60} min", file=sys.stderr)
+        return 1
+    print(f"railway_deploy: the API runs {commit}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

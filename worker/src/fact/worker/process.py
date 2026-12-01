@@ -6,8 +6,9 @@ like Ctrl-C, the main task is cancelled and the workers shut down gracefully, so
 `AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
 roles load the new version and run its workers, and only a runner builds its sandbox images (the control worker needs
 no Docker); only the control worker makes it current, records the swap in its generation and notifies a refusal; a
-runner notifies only a sandbox that does not build on its own machine, a version the control worker may still have
-made current (`generation.serve`). A project the
+runner notifies only what it alone sees: a sandbox that does not build on its own machine (a version the control worker
+may still have made current, `generation.serve`) and its own machine failing (`machine_refused:runner:<id>:<cause>`),
+which it resolves itself once the cause passes. A project the
 registry no longer lists, or that one of them still keeps pins of (or the control worker's generation record still
 holds) without the registry listing it, is dropped by both: the control worker deletes its Temporal deployment, then
 each removes its own pins, and the control worker forgets it in its generation last, once the rest is gone.
@@ -17,12 +18,14 @@ import asyncio
 import contextlib
 import signal
 import sys
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fact.core import generations
 from fact.core.activity_contract import workflow_queue
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
+from fact.core.refusals import RefusalClass, RefusalWorker, runner_machine_prefix
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.config_versions import VersionOps
@@ -34,17 +37,19 @@ from fact.worker.generation import (
     record_dropped,
     record_replaced,
 )
-from fact.worker.loader import (
-    ProjectWorkflows,
-    config_tree,
-    default_branch_sha,
-    load_project,
-    pinned_projects,
-    remove_project_pins,
+from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
+from fact.worker.project_pins import pinned_projects, remove_project_pins
+from fact.worker.refusals import (
+    Who,
+    notify_refused,
+    refusal_key,
+    resolve_key,
+    resolve_refusals,
+    sweep_control,
+    sweep_runner,
 )
-from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import Registry
-from fact.worker.version_workers import VersionWorkers
+from fact.worker.version_workers import Machine, VersionWorkers
 
 HTTP_TIMEOUT_S = 30.0
 _background: set[asyncio.Task[None]] = set()  # keeps the stop-file watch referenced while it runs
@@ -115,6 +120,12 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
         record = generations.read(generations.generations_dir(settings.data_dir), served.generation)
         return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible}
 
+    async def resolve(key: str) -> None:
+        await resolve_key(workers.http, settings.api_url, key)
+
+    async def sweep(failing: set[str]) -> None:
+        await sweep_control(workers.http, settings.api_url, failing)
+
     return {
         "make_current": make_current,
         "refused": refused,
@@ -122,18 +133,39 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
         "kept": kept,
         "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
         "forgot": lambda version: record_drained(settings, served.generation, version),
+        "resolve": resolve,
+        "sweep": sweep,
     }
 
 
+def runner_who(machine: Machine | None) -> Who:
+    """Return the runner as a refusal names it: its machine id, and its pool when it serves one."""
+    pools = list(machine.slots) if machine is not None else []
+    return Who(RefusalWorker.RUNNER, machine.id if machine else None, pools[0] if len(pools) == 1 else None)
+
+
 def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
-    """Return a runner's: none but notifying a sandbox that does not build, which only it sees."""
+    """
+    Return a runner's: none but notifying what only it sees (a sandbox that does not build, its own machine failing).
+
+    The control worker notifies every other refusal of the same version.
+    """
+    who = runner_who(workers.machine)
 
     async def make_current(loaded: ProjectWorkflows) -> None:
         pass
 
     async def refused(item: Refused) -> None:
-        if item.sandbox is not None:
-            await notify_refused(workers.http, workers.settings.api_url, [item], runner=True)
+        if item.sandbox is not None or item.refusal_class == RefusalClass.MACHINE:
+            await notify_refused(workers.http, workers.settings.api_url, [item], who)
+
+    async def resolve(key: str) -> None:
+        if who.machine_id and key.startswith(runner_machine_prefix(who.machine_id)):  # its own machine's only
+            await resolve_key(workers.http, workers.settings.api_url, key, who)
+
+    async def sweep(failing: set[str]) -> None:
+        if who.machine_id:
+            await sweep_runner(workers.http, workers.settings.api_url, who, failing)
 
     async def drop(project: str) -> None:  # its own pins: the control worker deletes the Temporal deployment
         await asyncio.to_thread(remove_project_pins, workers.settings.pinned_dir, project)
@@ -148,11 +180,24 @@ def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
         "kept": kept,
         "replaced": lambda *_: None,
         "forgot": lambda _: None,
+        "resolve": resolve,
+        "sweep": sweep,
+        "key": lambda item: refusal_key(item, who),
     }
 
 
-def version_ops(workers: VersionWorkers, served: Served, factory: str, registry: Registry) -> VersionOps:
-    """Return what the version manager does, on this process's Temporal client, git and API, by its role."""
+def version_ops(
+    workers: VersionWorkers,
+    served: Served,
+    factory: str,
+    registry: Registry,
+    before_round: Callable[[], Awaitable[None]] | None = None,
+) -> VersionOps:
+    """
+    Return what the version manager does, on this process's Temporal client, git and API, by its role.
+
+    `before_round` checks the machine each round (a runner's `docker info`).
+    """
     settings, local = workers.settings, workers.local
     control = workers.machine is None
 
@@ -185,5 +230,6 @@ def version_ops(workers: VersionWorkers, served: Served, factory: str, registry:
         load=load,
         drained=lambda p: version_drained(workers.client, p),
         homes=homes,
+        before_round=before_round,
         **(_control_ops(workers, served) if control else _runner_ops(workers)),
     )

@@ -3,12 +3,14 @@
 import json
 import subprocess
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
 from fact.core import generations
+from fact.core.refusals import RefusalClass, RefusalWorker
 from fact.core.settings import ProjectRef, Settings
 from fact.core.version import VERSION
 from fact.worker.generation import (
@@ -22,7 +24,7 @@ from fact.worker.generation import (
     still_newest,
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
-from fact.worker.refusals import notify_refused, resolve_refusals
+from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.runners import LocalRunner
 
 HELLO = """
@@ -179,16 +181,48 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
         return httpx.Response(201, json={"id": len(sent)})
 
     sha = "a" * 40
-    first = Refused("acme", "sandbox 'base' failed to build: #5 DONE 0.4s", sha, "base")
-    restart = Refused("acme", "sandbox 'base' failed to build: #5 DONE 0.7s", sha, "base")  # build output differs
+    build = "sandbox 'base' failed to build: #5 DONE 0.4s"
+    first = Refused("acme", build, sha, "base", RefusalClass.PROJECT, file=".fact/sandboxes/base/Dockerfile")
+    restart = replace(first, error=build.replace("0.4s", "0.7s"))  # build output differs
+    runner = Who(RefusalWorker.RUNNER, "kryopc", "docker")
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await notify_refused(http, "http://api.test", [first])
-        await notify_refused(http, "http://api.test", [restart], runner=True)  # a runner's own route
+        await notify_refused(http, "http://api.test", [restart], runner)  # a runner's own route
 
     assert paths == ["/api/v1/notifications", "/api/v1/runner/notifications"]
-    assert sent[0]["kind"] == "error"
-    assert sent[0]["body"] == first.error
+    assert (sent[0]["kind"], sent[0]["project"], sent[0]["body"]) == ("error", "acme", first.error)
     assert sent[0]["dedupe_key"] == sent[1]["dedupe_key"]  # the API keeps one per key: a restart repeats nothing
+    assert sent[1]["refusal"] == {
+        "class": "project",
+        "worker": "runner",
+        "machine_id": "kryopc",
+        "pool": "docker",
+        "home_sha": sha,
+        "sandbox": "base",
+        "file": ".fact/sandboxes/base/Dockerfile",
+        "line": None,
+    }
+
+
+async def test_a_factory_problem_is_one_notification_with_no_project_named_by_its_machine() -> None:
+    sent: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(204)
+
+    docker = [Refused(p, "Docker is not available", "a" * 40, cause="docker", pool="docker") for p in ("a", "b")]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await notify_refused(http, "http://api.test", docker, Who(RefusalWorker.RUNNER, "kryopc"))
+        await notify_refused(http, "http://api.test", docker[:1])  # the control worker: never its host name
+
+    assert {s["dedupe_key"] for s in sent[:2]} == {"machine_refused:runner:kryopc:docker"}
+    assert [s["project"] for s in sent] == [None, None, None]
+    assert sent[0]["title"] == "Runner `kryopc` (pool `docker`): Docker is not available"
+    assert (sent[2]["dedupe_key"], sent[2]["title"]) == (
+        "machine_refused:control:docker",
+        "Worker `control`: Docker is not available",
+    )
 
 
 async def test_the_newest_generation_records_the_projects_it_refuses_as_incompatible_until_they_load(
@@ -204,7 +238,7 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
     served = await serve(settings, runner, created.id, refs)
 
     assert served.projects == []
-    assert [r.incompatible for r in served.refused] == [True]
+    assert [(r.incompatible, r.refusal_class) for r in served.refused] == [(True, RefusalClass.PROJECT)]
     reason = generations.refused_incompatible(settings.data_dir, project)
     assert "declares fact '~0.0'" in reason  # what the API holds the project's tasks on
 

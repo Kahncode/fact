@@ -126,3 +126,112 @@ jobs:
       - run: docker build --file docker/temporal.Dockerfile --tag fact-temporal:ci .
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
+
+  # Deploying to Railway (docs/deploy.md §4, docs/spec/19-cloud.md, Upgrades): until 1.0 a version bump of `main` is a
+  # deploy. Railway deploys nothing by itself (no service has a branch trigger), so these jobs are the only way one
+  # starts, and only once every job above is green on the push.
+  changes:
+    # What the push asks for: the root pyproject.toml's version moved (a patch included), `.railway/` changed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.changes.outputs.version }}
+      railway: ${{ steps.changes.outputs.railway }}
+    steps:
+      - uses: actions/checkout@v4
+      # the commit before the push; one GitHub no longer has (a force push) moves nothing
+      - run: git fetch --no-tags --depth=1 origin ${{ github.event.before }}
+        continue-on-error: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - id: changes
+        run: uv run --no-project python scripts/deploy_changes.py ${{ github.event.before }} ${{ github.sha }} >> "$GITHUB_OUTPUT"
+
+  deploy:
+    # Applies .railway/ with `api` and `sync` at the pushed commit, which Railway builds and deploys (migrations first,
+    # `api`'s preDeploy), and waits until the API runs it; `.railway/` changes in the same push apply with it, once.
+    # The control worker is not redeployed: it follows the API's version (M5.4).
+    needs: [changes, check, postgres, web, images]
+    if: needs.changes.outputs.version == 'true'
+    runs-on: ubuntu-latest
+    environment: production  # holds the RAILWAY_TOKEN secret
+    # One job of the group at a time. GitHub keeps one pending and cancels it when another queues (a newer push's, or
+    # a `railway-apply`), so scripts/railway_deploy.py also deploys the newest bump whose deploy was cancelled: a
+    # cancelled deploy is picked up by the next job of the group. It skips a commit older than the one the API runs,
+    # so two pushes whose CI ends out of order still deploy in order.
+    concurrency:
+      group: railway-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read  # CI's runs on `main`, for a cancelled deploy
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for `production`
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      # `main`'s history, to order the pushes
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - run: uv sync --locked --group deploy
+      # the Railway CLI evaluates .railway/railway.py with the `python3` on PATH: this environment's, with railway_sdk
+      - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install -g @railway/cli
+      # a `.railway/` change in the push was reviewed on its PR's plan; anything else destructive fails the deploy
+      - run: >-
+          uv run --group deploy python scripts/railway_deploy.py ${{ github.sha }}
+          ${{ needs.changes.outputs.railway == 'true' && '--confirm-destructive' || '' }}
+        timeout-minutes: 30
+
+  railway-apply:
+    # A `.railway/` change without a version bump: apply the plan pinned on its merged PR (.github/workflows/
+    # railway-plan.yaml) as reviewed. A push that never went through a PR has no plan, and fails here by design.
+    needs: [changes, check, postgres, web, images]
+    if: needs.changes.outputs.railway == 'true' && needs.changes.outputs.version != 'true'
+    runs-on: ubuntu-latest
+    environment: production  # holds the RAILWAY_TOKEN secret
+    concurrency:
+      group: railway-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read  # the plan artifact, and CI's runs on `main` for a cancelled deploy
+      pull-requests: read  # the merged PR the pushed commit came from
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      # `main`'s history, to order the pushes
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: railwayapp/config@v1
+        with:
+          command: apply
+          railway-token: ${{ secrets.RAILWAY_TOKEN }}
+      # This job queuing cancels a version bump's pending deploy (the same group): deploy it now, even when the apply
+      # failed, so it is never lost. Nothing to do when no deploy was cancelled.
+      - uses: astral-sh/setup-uv@v6
+        if: ${{ !cancelled() }}
+        with:
+          python-version: "3.15"
+      - if: ${{ !cancelled() }}
+        run: uv sync --locked --group deploy
+      - if: ${{ !cancelled() }}
+        run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 24
+      - if: ${{ !cancelled() }}
+        run: npm install -g @railway/cli
+      - if: ${{ !cancelled() }}
+        run: uv run --group deploy python scripts/railway_deploy.py
+        timeout-minutes: 30

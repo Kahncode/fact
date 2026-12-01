@@ -106,3 +106,17 @@ async def test_a_pool_token_advertises_only_its_own_pool_and_machine(app: FastAP
     other_machine = _heartbeat(free=1, machine="m2")
     assert (await client.put(HEARTBEAT, json=other_machine, headers=runner)).status_code == HTTPStatus.FORBIDDEN
     assert (await client.put(HEARTBEAT, json=_heartbeat(free=1), headers=runner)).status_code == HTTPStatus.OK
+
+
+async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_why(
+    client: AsyncClient, temporal: FakeTemporal  # noqa: ARG001 - the pool's tasks synced
+) -> None:
+    held = {"pool": POOL, "slots": 2, "free": 2, "hold": "Docker is not available on this runner"}
+    beat = {"machine_id": "kryopc", "pools": [held], "paused_until": None}
+    assert (await client.put("/api/v1/runner/heartbeat", json=beat)).json() == {"woke": []}
+
+    preview = (await client.get("/api/v1/scheduler/preview")).json()
+
+    pool = next(p for p in preview["pools"] if p["pool"] == POOL)
+    assert [(r["machine_id"], r["free"]) for r in pool["runners"]] == [("kryopc", 0)]
+    assert pool["hold"] == f"the runners of pool {POOL} have no free slot (runner kryopc: {held['hold']})"

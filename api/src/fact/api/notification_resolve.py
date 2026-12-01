@@ -17,7 +17,10 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
   once a version of it loads (`fact.worker.refusals`, those without a project included), and a newer refusal of the
-  project resolves its older ones as it is created (`notification_created`).
+  project resolves its older ones as it is created (`notification_created`). A factory problem
+  (`machine_refused:...`, `factory_refused:...`, no project; `fact.core.refusals`) is resolved by the worker that sent
+  it once the same cause passes (a runner through `POST /runner/notifications/resolve`), and sent again later it is
+  back in the inbox (`fact.api.routers.notifications`).
 
 The task sync's sweep (`fact.api.notification_sweep`) catches, from state alone, what an event missed.
 

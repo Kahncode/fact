@@ -297,6 +297,7 @@ class Notification(Base):
     read_at: Mapped[datetime | None] = _ts()
     resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
+    refusal: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # a refused version's `fact.core.refusals.Refusal`
 
 
 class UsageWindow(Base):

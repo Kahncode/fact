@@ -4,7 +4,7 @@ project status: `onboarding` from New project until its onboarding run activates
 Additive: one column with server default `active`, so every project a previous generation registered is active.
 
 Revision ID: a0c2d4e6f8b1
-Revises: f9b1c3d5e7a0
+Revises: a0c2e4f6b8d1
 Create Date: 2026-12-02 02:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a0c2d4e6f8b1"  # pragma: allowlist secret
-down_revision: str | None = "f9b1c3d5e7a0"  # pragma: allowlist secret
+down_revision: str | None = "a0c2e4f6b8d1"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
