@@ -20,10 +20,6 @@ It probably builds on the gate and notification work in M2 (M2-01 to M2-03).
 - Workspaces of runs that did not open their PR (failed, needs_human, cancelled) stay in `workspaces_dir` forever. Add `fact workspaces prune`: list them with their run status and remove the ones a person picks. A left-behind workspace no longer blocks its task (the next run clones afresh on the same branch), so this is only about disk space.
 - `fact cleanup` does not prune Docker's build cache of sandbox builds: its records carry no label, and `docker builder prune` would also remove other builds' cache. Build sandboxes on a `docker buildx` builder only fact uses (worker `sandboxes._build`, `--load`) and prune only that builder in `fact cleanup` (and remove it in `fact reset`).
 
-## Planning
-
-- fact's own `.fact/project.yaml` does not set `planning.direct_paths` yet (#319): fact `main`'s check, which runs on that file, refuses the field until #319 is on `main`. Once it is, set `planning: {direct_paths: ["docs/**", tasks/backlog.md, "*.md", AGENTS.md]}` and drop the comment saying to; until then a planning checkpoint in fact itself refuses every commit.
-
 ## Workflow routing
 
 Not for a long time (decided 29 Nov 2026): keep `serves` and `workflows.default` as built, add or remove nothing. Design it once projects run several workflows with different outputs; the questions are in `docs/spec/17-future-ideas.md`, Workflow routing. Settings shows routing as it is.

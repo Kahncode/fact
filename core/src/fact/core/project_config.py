@@ -50,12 +50,15 @@ class TaskSourceConfig(_Model):
 
 class WorkflowsConfig(_Model):
     """
-    The project's default workflow: a task no workflow file serves runs it.
+    The project's default workflow, which a task no workflow file serves runs, and its planning workflow.
 
     Which tasks each workflow serves is in its own file, `.fact/workflows/<name>.yaml` (`fact.core.workflow_config`).
+    `plan` is the workflow Plan and New task start (`docs/spec/08-planning.md`, The planner), named explicitly as a
+    scheduled task names its own; None: the project has no planner.
     """
 
     default: str
+    plan: str | None = None
 
 
 class PlanningConfig(_Model):
