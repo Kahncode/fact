@@ -22,6 +22,7 @@ from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.activities.answer_wait import AnswerWaitActivities
+from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.ci import CIActivities
 from fact.worker.activities.classify import ClassifyActivities
@@ -158,6 +159,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         control.record_message,
         control.record_step_outcome,
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
+        ApplyProposalActivities(settings, http, checkouts=checkouts).apply_proposal,
         ClassifyActivities(runner, settings, ApiRegistry(http, settings.api_url), checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,

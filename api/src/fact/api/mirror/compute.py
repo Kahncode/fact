@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from fact.api.mirror.store import delete
 from fact.core.models import MirroredTask
 from fact.core.tasks import is_internal, is_issue
-from fact.core.tasks.github_fields import READY_LABEL, unique_keys
+from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, unique_keys
 from fact.core.types import PRIORITIES
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,13 +36,16 @@ def is_ready(row: MirroredTask) -> bool:
     """
     Tell whether the row is an open task fact may run once nothing holds it.
 
-    A file task, a `fact:ready` issue, or a due internal task (a scheduled task whose fire no run consumed yet).
+    A file task, a `fact:ready` issue, or a due internal task (a scheduled task whose fire no run consumed yet). An
+    issue labelled `fact:idea` never is, whatever else it carries: fact never runs an idea.
     """
     if row.minimal or row.state != "open":
         return False
     if is_internal(row.key):
         return row.due_since is not None
-    return not is_issue(row.key) or has_label(row, READY_LABEL)
+    if not is_issue(row.key):
+        return True
+    return has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
 
 
 def is_done(row: MirroredTask | None) -> bool:

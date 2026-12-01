@@ -2,8 +2,8 @@
 GitHub Issues task source: open issues labelled `fact:ready` in one repository are tasks (`gh:owner/repo#12`).
 
 Write-backs (labels, comments, the context section between markers in the body, closing) are in `github_writes`, the
-Tasks page's listing and views in `github_views`; the issue's fields (type, complexity, priority, acceptance criteria,
-`Depends on` lines) are read in `github_fields`.
+Tasks page's listing and views in `github_views`, what applying a planning proposal writes in `github_creates`; the
+issue's fields (type, complexity, priority, acceptance criteria, `Depends on` lines) are read in `github_fields`.
 
 - Dependencies come from GitHub's blocked-by links, from `Depends on #n` lines in the body and from the issue's open
   sub-issues. A blocked-by or `Depends on` dependency is done when its issue is closed as completed; a sub-issue
@@ -30,6 +30,7 @@ from fact.core.github.client import GitHubNotFoundError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks.base import GITHUB_PREFIX, dependency_key, parse_key
+from fact.core.tasks.github_creates import GitHubIssueCreates
 from fact.core.tasks.github_fields import (
     READY_LABEL,
     acceptance_criteria,
@@ -55,7 +56,7 @@ PER_PAGE = 100
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
 
 
-class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews):
+class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates):
     """
     Issues of `repo` ("owner/repo") read and written with the App's installation token. Implements `TaskSource`.
 
