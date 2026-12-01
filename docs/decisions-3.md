@@ -515,3 +515,8 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **What:** #316 (5488150). `Standard` loses the `approve_plan` stage and gate; `require_plan_approval` leaves `RunInput`, `Task`, `ProjectConfig`, the task-file parser, `.fact/project.yaml` and the web Settings view. The SDK snapshot drops the field and fact moves from 0.7.2 to 0.8.0; `.fact/project.yaml` declares `~0.7 || ~0.8` while `main`'s check is 0.7. The OpenAPI snapshot did not change.
 
 **Why:** `docs/spec/16-decisions.md`, Plan approval belongs to the planner: the labels a planning run sets are the approval. The bump is a minor one because before 1.0 a minor version breaks: `ProjectConfig` forbids extra keys, so a `project.yaml` that still sets `require_plan_approval` no longer loads and must drop the key. `RunInput` and `Task` ignore extra keys, so a run in flight whose input still carries the field replays, and task front matter that still sets it is ignored.
+
+### [2026-12-01 03:00] The command box offers no dangerous action
+
+**What:** The header's search-and-command box no longer lists Run now or Mark ready (a task's page), "Start a run for <key>" (search results), Stop (a run's page) or Approve and Reject (an opened inbox item). The open page's actions it still lists are safe ones only (Add instruction, which opens its form). `useStartAnyRun` and the box's `start` command are gone; `GET /api/v1/search` keeps `can_start` (a published API never changes), unused by the UI.
+**Why:** The box is typed through fast and Enter runs the highlighted item: one stray key started a run. Starting, stopping and answering stay on the page's own buttons and keys, where they are deliberate (`docs/spec/11-ui-and-notifications.md`, Keyboard and search).

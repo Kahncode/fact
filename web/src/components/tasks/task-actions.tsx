@@ -6,14 +6,13 @@ import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
-import { usePageActions, type PageAction } from "@/lib/page-actions";
 
 type TaskDetail = Schemas["TaskDetail"];
 
 // A task page's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the Tasks page's rows have
 // none, so a run starts only where the task is in view.
 
-/** Run now and Mark ready, which the page's buttons and the header's command box share. */
+/** Run now and Mark ready. Neither is in the header's command box: it offers nothing that starts work (`page-actions.ts`). */
 function useTaskPageActions(project: string, task: TaskDetail) {
   const navigate = useNavigate();
   const start = useStartRun(project);
@@ -32,15 +31,6 @@ function useTaskPageActions(project: string, task: TaskDetail) {
   const markReady = () => {
     ready.mutate(task.key);
   };
-  // The header's command box offers the same actions, while the buttons below are on.
-  const actions: PageAction[] = [];
-  if (!going && hint === undefined && !start.isPending) {
-    actions.push({ id: "task:run-now", label: "Run now", detail: task.key, run: runNow });
-  }
-  if (canMarkReady(task) && !ready.isPending) {
-    actions.push({ id: "task:mark-ready", label: "Mark ready", detail: task.key, run: markReady });
-  }
-  usePageActions(actions);
   return { start, ready, going, hint, runNow, markReady, error: start.error ?? ready.error };
 }
 
