@@ -34,7 +34,7 @@ class SandboxError(RuntimeError):
 
 
 class DockerUnavailableError(RuntimeError):
-    """A project uses the `docker` pool but `docker info` fails: the worker cannot serve it, so it does not start."""
+    """`docker info` fails: a runner cannot serve the `docker` pool until it answers (it holds its slots meanwhile)."""
 
 
 async def _docker(args: list[str], cwd: Path, timeout: float) -> tuple[int, list[str]]:  # noqa: ASYNC109
@@ -60,7 +60,8 @@ async def check_docker(cwd: Path) -> None:
         detail = " ".join(lines[-TAIL_LINES:]).strip()
         msg = (
             f"Docker is not available (`docker info` exited {code}: {detail}); a project uses the docker runner pool, "
-            "so start Docker (Docker Desktop on Windows and macOS) and start the worker again"
+            "so start Docker on this machine (Docker Desktop on Windows and macOS): the runner holds its docker pool's "
+            "slots until `docker info` answers, and tries it again each config round"
         )
         raise DockerUnavailableError(msg)
 

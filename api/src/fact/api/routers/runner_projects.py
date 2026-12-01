@@ -4,7 +4,10 @@ What a runner reads and reports about its pool's projects, as `runner` routes it
 `GET /api/v1/runner/projects` lists the projects it loads (`fact.worker.registry`): with a pool token, those on its
 pool (`fact.api.auth.scope.pool_projects`). `POST /api/v1/runner/notifications` records the `error` notification of a
 project version it refused (a sandbox that does not build, which only a runner sees; `fact.worker.refusals`), keyed
-`version_refused:<project>:...`, only for a project of its pool (403); a key it sent before changes nothing.
+`version_refused:<project>:...`, only for a project of its pool (403); a key it sent before changes nothing. With no
+project it records a factory-addressed `machine` refusal of its own machine, keyed
+`machine_refused:runner:<its machine id>:<cause>` (any other key or machine id is 403), and
+`POST /api/v1/runner/notifications/resolve` resolves one once the same cause passes on it.
 `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
 (`fact.worker.keep_awake`).
 """
@@ -13,13 +16,17 @@ from http import HTTPStatus
 from typing import Annotated
 
 from fact.api.auth import RUNNER
+from fact.api.auth.authenticator import Caller
 from fact.api.auth.scope import pool_projects, require_project_pool
 from fact.api.deps import get_session
+from fact.api.notification_resolve import resolve
 from fact.api.projects import registered, registered_ref
 from fact.api.routers.notifications import NotificationCreate, create_notification
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
 from fact.core.enums import NotificationKind
+from fact.core.models import Notification
+from fact.core.refusals import MACHINE_REFUSED, Refusal, RefusalClass, runner_machine_prefix
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,10 +44,28 @@ class RunnerProject(BaseModel):
 
 
 class RunnerRefusal(BaseModel):
-    project: str = Field(min_length=1)
+    project: str | None = Field(default=None, min_length=1)  # None: a `machine` refusal of the runner's own machine
     title: str = Field(min_length=1, max_length=300)
     body: str = ""
     dedupe_key: str = Field(min_length=1, max_length=300)
+    refusal: Refusal | None = None
+
+
+class RunnerResolve(BaseModel):
+    dedupe_key: str = Field(min_length=1, max_length=300)
+
+
+def _own_machine_key(request: Request, key: str, refusal: Refusal | None = None) -> None:
+    """Refuse (403) a key that is not a `machine` refusal of the caller's own machine (any machine's, for the factory)."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    machine_id = caller.machine_id if caller is not None else None
+    prefix = runner_machine_prefix(machine_id) if machine_id else f"{MACHINE_REFUSED}runner:"
+    if not key.startswith(prefix) or len(key.split(":")) != 4:  # noqa: PLR2004 - machine_refused:runner:<id>:<cause>
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a runner refuses with no project only as {prefix}<cause>")
+    if refusal is not None and (
+        refusal.refusal_class != RefusalClass.MACHINE or refusal.machine_id != key.split(":")[2]
+    ):
+        raise HTTPException(HTTPStatus.FORBIDDEN, "a runner refuses with no project only its own machine")
 
 
 @router.get("/runner/projects")
@@ -60,10 +85,24 @@ async def runner_active_runs(request: Request, session: Session) -> ActiveRuns:
 
 @router.post("/runner/notifications", status_code=status.HTTP_204_NO_CONTENT)
 async def runner_notification(body: RunnerRefusal, request: Request, session: Session) -> Response:
-    """Record the `error` notification of a project version the runner refused; once per `dedupe_key`."""
-    if not body.dedupe_key.startswith(f"{REFUSAL_PREFIX}{body.project}:"):
-        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner's key starts with {REFUSAL_PREFIX}{body.project}:")
-    await require_project_pool(request, await registered_ref(session, body.project))
-    notification = NotificationCreate(kind=NotificationKind.ERROR, **body.model_dump())
+    """Record the `error` notification of a project version, or its own machine, the runner refused; once per key."""
+    if body.project is None:
+        _own_machine_key(request, body.dedupe_key, body.refusal)
+    else:
+        if not body.dedupe_key.startswith(f"{REFUSAL_PREFIX}{body.project}:"):
+            raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner's key starts with {REFUSAL_PREFIX}{body.project}:")
+        await require_project_pool(request, await registered_ref(session, body.project))
+    notification = NotificationCreate(
+        kind=NotificationKind.ERROR, **body.model_dump(exclude={"refusal"}), refusal=body.refusal
+    )
     await create_notification(notification, Response(), session)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/runner/notifications/resolve", status_code=status.HTTP_204_NO_CONTENT)
+async def runner_resolve(body: RunnerResolve, request: Request, session: Session) -> Response:
+    """Resolve a `machine` refusal of the runner's own machine: the same cause passes on it now."""
+    _own_machine_key(request, body.dedupe_key)
+    await resolve(session, Notification.dedupe_key == body.dedupe_key)
+    await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

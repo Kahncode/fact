@@ -11,7 +11,8 @@ and when they are due for a read, claims it (`POST /runner/usage/<account>/claim
 interval for the whole factory; only the winner calls the usage endpoint, then writes the windows with the read's
 outcome (`PUT /usage/<account>`; a 429's `Retry-After` stops every runner reading until then). Then it advertises the
 runner's capacity (`PUT /runner/heartbeat`): its machine id, and for each pool it serves its slots and the free ones
-(those no workspace holds), none while the account is paused, with `paused_until`; meanwhile its slots poll for no run
+(those no workspace holds), none while the account is paused, with `paused_until`, or while the pool is held (Docker
+unavailable on a `docker` pool, `docker_watch.py`), with the reason as its `hold`; meanwhile its slots poll for no run
 either (`Account.pauser`). After each agent step it writes the windows the step's stream reported the same way and
 runs a round at once. An API out of reach is logged and the last windows seen stand. Nothing here is a run's state.
 """
@@ -45,15 +46,23 @@ class Advertiser:
         account: Account,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        holds: Mapping[str, str] | None = None,
     ) -> None:
         self._http, self._base = http, api_url.rstrip("/") + API_PREFIX
         self._machine_id, self._slots, self._account, self._clock = machine_id, slots, account, clock
+        self._holds = holds if holds is not None else {}  # pool to why it takes no run (`docker_watch.DockerWatch`)
 
     def heartbeat(self) -> dict[str, Any]:
-        """Return the heartbeat's body now: no free slot while the account is inside its reserve."""
+        """Return the heartbeat's body now: no free slot while the account is inside its reserve or a pool is held."""
         paused = self._account.paused_until(self._clock())
         pools = [
-            {"pool": pool, "slots": s.size, "free": 0 if paused else s.open_slots()} for pool, s in self._slots.items()
+            {
+                "pool": pool,
+                "slots": s.size,
+                "free": 0 if paused or pool in self._holds else s.open_slots(),
+                "hold": self._holds.get(pool),
+            }
+            for pool, s in self._slots.items()
         ]
         return {"machine_id": self._machine_id, "pools": pools, "paused_until": paused.isoformat() if paused else None}
 

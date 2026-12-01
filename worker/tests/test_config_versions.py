@@ -2,116 +2,17 @@
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from pathlib import Path
 
+from config_world import BROKEN_SHA, FACTORY, NEW_SHA, OLD_SHA, World, _started, version
+from fact.core.refusals import RefusalClass
 from fact.sdk.base import FactWorkflow
-from fact.worker.config_versions import TRANSIENT_ROUNDS, ConfigVersions, VersionOps
+from fact.worker.config_versions import ConfigVersions
 from fact.worker.generation import Refused
-from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows, WorkflowLoadError, version_id
+from fact.worker.loader import ProjectWorkflows, WorkflowLoadError, version_id
+from fact.worker.refusal_book import TRANSIENT_ROUNDS
 from fact.worker.sandboxes import DockerUnavailableError
-
-FACTORY = "f" * 40
-OLD_SHA, NEW_SHA, BROKEN_SHA = "1" * 40, "2" * 40, "3" * 40
-
-
-def version(sha: str, config: str | None = None, project: str = "acme") -> ProjectWorkflows:
-    config = config or "c" + sha[1:]
-    workflows = (FactWorkflow,)  # never run here: only its presence counts
-    return ProjectWorkflows(
-        project, f"o/{project}", sha, Path(sha), version_id(FACTORY, config), workflows, config_version=config
-    )
-
-
-@dataclass
-class World:
-    """Git, Temporal and the API as the manager sees them."""
-
-    head: str = OLD_SHA
-    pinned: dict[str, int] = field(default_factory=dict)  # build id to its open runs
-    current: str | None = None
-    polling: set[str] = field(default_factory=set)  # build ids whose workers run
-    refusals: list[Refused] = field(default_factory=list)
-    records: list[tuple[str, ...]] = field(default_factory=list)
-    configs: dict[str, str] = field(default_factory=dict)  # home SHA to its `.fact/` tree, when not the default
-    failing: list[Exception] = field(default_factory=list)  # what the next loads raise, one each
-    loads: list[str] = field(default_factory=list)  # the SHAs loaded
-    swapped: asyncio.Event = field(default_factory=asyncio.Event)  # a version was made current
-    registry: dict[str, str] = field(default_factory=lambda: {"acme": "o/acme"})  # the projects the API lists
-    dropped: list[str] = field(default_factory=list)  # each removal of a deleted project tried
-    drop_failing: list[Exception] = field(default_factory=list)  # what the next removals raise, one each
-    on_disk: set[str] = field(default_factory=set)  # the projects whose pins or record the worker still keeps
-
-    def ops(self) -> VersionOps:
-        @asynccontextmanager
-        async def start(v: ProjectWorkflows) -> AsyncIterator[None]:
-            self.polling.add(v.version)
-            try:
-                yield
-            finally:
-                self.polling.discard(v.version)
-
-        async def head(_home: str) -> str:
-            return self.head
-
-        async def tree(_v: ProjectWorkflows, sha: str) -> str:
-            return self.configs.get(sha, "c" + sha[1:])
-
-        async def load(_project: str, _home: str, sha: str) -> ProjectWorkflows:
-            self.loads.append(sha)
-            if self.failing:
-                raise self.failing.pop(0)
-            if sha == BROKEN_SHA:
-                msg = "project acme: .fact/ fails fact.sdk.check: workflows/x.py imports temporalio"
-                raise IncompatibleProjectError(msg, home_sha=sha)
-            return version(sha, self.configs.get(sha))
-
-        async def make_current(v: ProjectWorkflows) -> None:
-            self.current = v.version
-            self.swapped.set()
-
-        async def drained(v: ProjectWorkflows) -> bool:
-            return v.version != self.current and self.pinned.get(v.version, 0) == 0
-
-        async def refused(item: Refused) -> None:
-            self.refusals.append(item)
-
-        return VersionOps(
-            start=start,
-            head=head,
-            tree=tree,
-            load=load,
-            make_current=make_current,
-            drained=drained,
-            refused=refused,
-            replaced=lambda old, new: self.records.append(("replaced", old and old.home_sha, new.home_sha)),
-            forgot=lambda v: self.records.append(("drained", v.home_sha)),
-            homes=self.homes,
-            drop=self.drop,
-            kept=self.kept,
-        )
-
-    async def drop(self, project: str) -> None:
-        self.dropped.append(project)
-        if self.drop_failing:
-            raise self.drop_failing.pop(0)
-        self.on_disk.discard(project)
-
-    async def kept(self) -> set[str]:
-        return set(self.on_disk)
-
-    async def homes(self) -> dict[str, str]:
-        return dict(self.registry)
-
-
-async def _started(world: World, *, watch: bool = True) -> ConfigVersions:
-    versions = ConfigVersions(world.ops(), watch=lambda: watch)
-    old = version(OLD_SHA)
-    await versions.start([old], [])
-    world.current = old.version
-    return versions
 
 
 async def test_a_new_version_is_current_beside_the_old_which_stops_once_its_last_run_ends() -> None:
@@ -150,7 +51,9 @@ async def test_a_version_failing_the_check_leaves_the_current_one_and_notifies_o
 
     assert world.current == old
     assert world.polling == {old}
-    assert [(r.project, r.home_sha, r.incompatible) for r in world.refusals] == [("acme", BROKEN_SHA, False)]
+    assert [(r.project, r.home_sha, r.refusal_class) for r in world.refusals] == [
+        ("acme", BROKEN_SHA, RefusalClass.PROJECT)
+    ]
     assert "imports temporalio" in world.refusals[0].error
     assert world.records == []
 
@@ -215,11 +118,13 @@ async def test_no_error_ends_the_watch() -> None:
 async def test_a_project_refused_at_start_is_watched_and_its_fix_made_current() -> None:
     world = World(head=BROKEN_SHA, current=None)
     versions = ConfigVersions(world.ops(), watch=lambda: True)
-    refused = Refused("acme", "fails fact.sdk.check", BROKEN_SHA, incompatible=True)
+    refused = Refused("acme", "fails fact.sdk.check", BROKEN_SHA, refusal_class=RefusalClass.PROJECT)
     await versions.start([], [], {"acme": "o/acme"}, [refused])
 
     await versions.check()
     assert world.loads == []  # the SHA refused at start is not loaded again
+
+    assert len(world.refusals) == 1  # notified at start, at once
 
     world.head = NEW_SHA  # the fix lands
     await versions.check()

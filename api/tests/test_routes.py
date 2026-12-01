@@ -294,6 +294,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
+    ("/api/v1/runner/notifications/resolve", "POST"): [
+        "test_refusal_notifications.test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machine",
+    ],
     ("/api/v1/runner/temporal-token", "POST"): [
         "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",
         "test_temporal_tokens.test_without_a_key_no_jwt_is_issued",

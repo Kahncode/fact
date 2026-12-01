@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, Integer, String, text
+from sqlalchemy import DateTime, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -23,4 +23,5 @@ class RunnerHeartbeat(Base):
     free: Mapped[int] = mapped_column(Integer)
     taken: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hold: Mapped[str | None] = mapped_column(Text, nullable=True)  # why it advertises no free slot (Docker down)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))

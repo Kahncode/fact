@@ -2,29 +2,26 @@
 New project config versions while the worker runs: load each one beside the old, drain the old one, then stop it.
 
 Every `worker.config_poll_seconds` the worker asks each registered project's home for its default branch's SHA
-(`git ls-remote`). When the SHA moved, it first reads that commit's `.fact/` tree hash in the current version's clone
-(`VersionOps.tree`): the same tree (a commit outside `.fact/`) keeps the version as it is, and nothing is loaded.
-Otherwise it loads that version (`loader.load_project`: checkout, `fact.sdk.check`, sandbox images). A new one starts
-its Temporal workers in this process under its own build id and is made current, so new runs go to it; the old one
-becomes draining: its workers keep polling until Temporal reports no run pinned to it
-(`deployments.version_drained`), then stop. A project with no current version (refused at start) is watched too: its
-first version that loads is made current, and its `incompatible` record cleared. Each round reads the project
-registry again (`VersionOps.homes`), so a project created since the start is watched, and loaded, from then on, and
-a project it no longer lists (deleted) is dropped: its versions' workers stop that round, then `VersionOps.drop`
-removes what the worker kept of it (its Temporal deployment, its pins), tried again every round until it succeeds.
-What the worker still keeps on disk (`VersionOps.kept`: its pins, its generation record) is read each round too, so a
-removal a restart cut short, or a project deleted while the worker was down, is dropped all the same. Nothing drains: the API refuses to delete a project while one of its runs is open.
-A version that fails to load (or cannot be made current) is refused: the current one stays. One that fails its check
-(`IncompatibleProjectError`: `fact.sdk.check`, its `fact` range included) is not tried again, the next commit is, and
-one `error` notification says why. Any other failure (a clone that failed, git or the file system, Docker stopped) is
-transient: it is logged and tried again every round, and notified only once the same SHA failed
-`TRANSIENT_ROUNDS` rounds in a row. No error ends the watch: a round that fails is logged and the next one runs. A
-home moving back to a draining version makes that one current again. Only the worker that makes its versions current
-watches, and it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so
-older generations only drain and never race on the same clones); a generation's worker records each swap and each
-drained version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions
-again. A new fact version still needs `fact use` and a new generation. The factory project is never watched: its
-`.fact/` is the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
+(`git ls-remote`). When the SHA moved, it reads that commit's `.fact/` tree hash in the current version's clone
+(`VersionOps.tree`): the same tree (a commit outside `.fact/`) keeps the version, nothing loaded. Otherwise it loads
+that version (`loader.load_project`), starts its Temporal workers under its own build id and makes it current; the old
+one drains: its workers poll until Temporal reports no run pinned to it (`deployments.version_drained`), then stop. A
+project with no current version (refused at start) is watched too, its `incompatible` record cleared once one loads.
+Each round reads the registry again (`VersionOps.homes`): a project created since is loaded, one deleted is dropped
+(its workers stop, then `VersionOps.drop` removes its deployment and pins, tried every round until it succeeds), as is
+one the worker still keeps on disk (`VersionOps.kept`) without the registry listing it. Nothing drains: the API
+refuses to delete a project while one of its runs is open.
+A version that fails to load (or cannot be made current) is refused (`load_errors.Refused`, by where its fix is made):
+the current one stays. What a commit settles (`project`, `factory`) is not tried again before the next commit and is
+notified at once, as is `access`; a `machine` failure is retried every round and notified once it lasts; a factory
+problem is resolved once no project fails on it, a previous process's after the first round (`refusal_book.py`).
+Each round first runs `VersionOps.before_round` (a runner's `docker info`). No error ends the watch. A home moving
+back to a draining version makes that one current again. Only the worker that makes its versions current watches, and
+it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so older
+generations only drain and never race on the same clones); a generation's worker records each swap and each drained
+version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
+A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is
+the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
 """
 
 import asyncio
@@ -34,12 +31,14 @@ from dataclasses import dataclass
 
 from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
-from fact.worker.generation import Refused
-from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows
+from fact.core.refusals import RefusalClass
+from fact.worker.generation import Refused, check_duplicates
+from fact.worker.load_errors import refused_of
+from fact.worker.loader import ProjectWorkflows
+from fact.worker.refusal_book import RefusalBook
+from fact.worker.refusals import refusal_key
 
 log = get_logger(__name__)
-
-TRANSIENT_ROUNDS = 3  # rounds in a row the same SHA fails transiently before it is notified
 
 
 @dataclass(frozen=True)
@@ -48,9 +47,7 @@ class VersionOps:
 
     start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]]  # run the version's Temporal workers
     head: Callable[[str], Awaitable[str]]  # a home's default-branch SHA now
-    tree: Callable[
-        [ProjectWorkflows, str], Awaitable[str]
-    ]  # the `.fact/` tree hash at a SHA, read in a version's clone
+    tree: Callable[[ProjectWorkflows, str], Awaitable[str]]  # the `.fact/` tree hash at a SHA, in a version's clone
     load: Callable[[str, str, str], Awaitable[ProjectWorkflows]]  # load (and check) a project, home, at a SHA
     make_current: Callable[[ProjectWorkflows], Awaitable[None]]
     drained: Callable[[ProjectWorkflows], Awaitable[bool]]  # no run is pinned to the version any more
@@ -60,6 +57,10 @@ class VersionOps:
     homes: Callable[[], Awaitable[dict[str, str]]] | None = None  # every registered project's home, read now
     drop: Callable[[str], Awaitable[None]] | None = None  # remove what is kept of a deleted project; raise to retry
     kept: Callable[[], Awaitable[set[str]]] | None = None  # the projects the worker still keeps something of on disk
+    key: Callable[[Refused], str] = refusal_key  # a refusal's notification key (`refusals.refusal_key`)
+    resolve: Callable[[str], Awaitable[None]] | None = None  # resolve the refusal keyed so: its cause passes now
+    before_round: Callable[[], Awaitable[None]] | None = None  # a check of the machine each round (`docker info`)
+    sweep: Callable[[set[str]], Awaitable[None]] | None = None  # resolve a past process's factory problems, but these
 
 
 class ConfigVersions:
@@ -72,8 +73,7 @@ class ConfigVersions:
         self._homes: dict[str, str] = {}  # project name to its home, for every project watched
         self._workers: dict[str, AsyncExitStack] = {}  # build id to its running workers
         self._seen: dict[str, str] = {}  # project name to the last home SHA settled (loaded, or failing its check)
-        self._notified: dict[str, str] = {}  # project name to the refusal last notified, so a retry notifies once
-        self._failures: dict[str, tuple[str | None, int]] = {}  # project name to (SHA, rounds in a row) failing
+        self._refusals = RefusalBook(ops.refused, ops.key, ops.resolve, ops.sweep)
         self.dropping: set[str] = set()  # deleted projects whose removal is not done yet
         self._watching = True
 
@@ -88,7 +88,8 @@ class ConfigVersions:
         Start the workers of the versions loaded at start; the caller makes the current ones current.
 
         `homes` maps every registered project to its home, so one without a current version is watched too; one
-        `refused` at start as incompatible is not loaded again at the same SHA.
+        `refused` at start by what a commit settles is not loaded again at the same SHA. Every refusal but a `machine`
+        one is notified now; those are retried by the rounds, and notified once they last.
         """
         self._homes = {p: h for p, h in (homes or {}).items() if not is_factory(p)}
         for version in current:
@@ -97,21 +98,22 @@ class ConfigVersions:
             if not is_factory(version.project):
                 self._homes[version.project] = version.home
         for item in refused or []:
-            if item.incompatible and item.home_sha is not None and item.project not in self.current:
+            if item.project is None or item.project in self.current:
+                continue
+            if item.settled and item.home_sha is not None:
                 self._seen[item.project] = item.home_sha
+                self._refusals.settle(item)
+            if item.refusal_class != RefusalClass.MACHINE:
+                await self._refusals.refuse(item)
         for version in draining:
             self.draining[version.version] = version
         for version in [*current, *draining]:
             await self._start_workers(version)
 
     async def _start_workers(self, version: ProjectWorkflows) -> None:
-        stack = AsyncExitStack()
-        try:
+        async with AsyncExitStack() as stack:  # closed again if the workers fail to start
             await stack.enter_async_context(self._ops.start(version))
-        except BaseException:
-            await stack.aclose()
-            raise
-        self._workers[version.version] = stack
+            self._workers[version.version] = stack.pop_all()
 
     async def _stop_workers(self, version: ProjectWorkflows) -> None:
         stack = self._workers.pop(version.version, None)
@@ -135,6 +137,11 @@ class ConfigVersions:
 
     async def check(self) -> None:
         """One round: look for a new version of each project (when watching), then stop the drained versions."""
+        if self._ops.before_round is not None:
+            try:
+                await self._ops.before_round()
+            except Exception:
+                log.exception("machine_check_failed")
         if self._still_watching():
             await self._read_registry()
             await self._remove_dropped()
@@ -143,7 +150,9 @@ class ConfigVersions:
                     await self._check_project(project, home)
                 except Exception as exc:
                     log.exception("config_check_failed", project=project)
-                    await self._transient(Refused(project, f"cannot load its new version: {exc}"))
+                    failure = RuntimeError(f"cannot load its new version: {exc}")
+                    await self._refusals.transient(refused_of(project, failure))
+            await self._refusals.round_done()
         await self._drain()
 
     def _still_watching(self) -> bool:
@@ -176,8 +185,9 @@ class ConfigVersions:
     async def _drop(self, project: str) -> None:
         """Stop serving a project the registry no longer lists: stop its versions' workers, then forget it."""
         log.info("project_unregistered", project=project)
-        for known in (self._homes, self._seen, self._notified, self._failures):
+        for known in (self._homes, self._seen):
             known.pop(project, None)
+        await self._refusals.forget(project)  # a factory problem it alone hit is resolved
         versions = [v for v in (self.current.pop(project, None), *self.draining.values()) if v and v.project == project]
         for version in versions:
             self.draining.pop(version.version, None)
@@ -200,50 +210,47 @@ class ConfigVersions:
             self.dropping.discard(project)
             log.info("project_removed", project=project)
 
-    async def _refuse(self, item: Refused) -> None:
-        """Send the `error` notification, once per project and refusal however often a retry fails the same way."""
-        key = f"{item.home_sha}:{item.sandbox}:{item.error}"
-        if self._notified.get(item.project) != key:
-            self._notified[item.project] = key
-            await self._ops.refused(item)
-
-    async def _transient(self, item: Refused) -> None:
-        """Log a failure tried again next round; notify it once the same SHA failed `TRANSIENT_ROUNDS` in a row."""
-        sha, rounds = self._failures.get(item.project, (None, 0))
-        rounds = rounds + 1 if sha == item.home_sha else 1
-        self._failures[item.project] = (item.home_sha, rounds)
-        log.warning("config_load_failed", project=item.project, home_sha=item.home_sha, rounds=rounds, error=item.error)
-        if rounds >= TRANSIENT_ROUNDS:
-            await self._refuse(item)
-
     async def _check_project(self, project: str, home: str) -> None:
         current = self.current.get(project)
         try:
             sha = await self._ops.head(home)
         except Exception as exc:  # noqa: BLE001 - the home unreachable: asked again next round
             log.warning("config_head_unreadable", project=project, error=str(exc))
+            await self._failed(refused_of(project, exc))
             return
-        if sha == self._seen.get(project):
+        if sha == self._seen.get(project):  # settled: only what its SHA's refusal is about stays open
+            await self._refusals.passed(project, settled=True)
             return
         if current is not None and await self._same_tree(current, sha):
             self._seen[project] = sha  # a commit outside `.fact/`: the same version, nothing loaded
+            await self._refusals.loaded(project)
             return
         try:
             new = await self._ops.load(project, home, sha)
-        except IncompatibleProjectError as exc:  # it fails the check: settled until the next commit
-            self._seen[project] = sha
-            log.error("config_version_refused", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
-            await self._refuse(_refusal(project, sha, exc))
-            return
-        except Exception as exc:  # noqa: BLE001 - transient (clone, git, OS, Docker): tried again next round
-            await self._transient(_refusal(project, sha, exc))
+            check_duplicates([v for v in self.current.values() if v.project != project], new)
+        except Exception as exc:  # noqa: BLE001 - classified: settled until the next commit, or tried again
+            await self._failed(refused_of(project, exc, sha))
             return
         self._seen[project] = sha
-        self._failures.pop(project, None)
+        await self._refusals.loaded(project)
         if current is None and not new.workflows:
             log.warning("no_workflows", project=project, home_sha=sha)
         elif current is None or new.version != current.version:
             await self._swap(current, new)
+
+    async def _failed(self, item: Refused) -> None:
+        """Refuse a version by class: settled at once till its next commit, `access` at once, `machine` if it lasts."""
+        if item.settled and item.home_sha is not None:
+            self._seen[item.project or ""] = item.home_sha
+            self._refusals.settle(item)
+            log.error("config_version_refused", project=item.project, home_sha=item.home_sha, error=item.error)
+            await self._refusals.refuse(item)
+            await self._refusals.passed(item.project or "", settled=True)
+        elif item.refusal_class == RefusalClass.MACHINE:
+            await self._refusals.transient(item)
+        else:
+            log.error("config_version_refused", project=item.project, home_sha=item.home_sha, error=item.error)
+            await self._refusals.refuse(item)
 
     async def _same_tree(self, current: ProjectWorkflows, sha: str) -> bool:
         """Return whether `.fact/` at `sha` is the current version's; False when unreadable (the load then says why)."""
@@ -267,12 +274,12 @@ class ConfigVersions:
             else:
                 self.draining[new.version] = again
             self._seen.pop(new.project, None)  # tried again next round
-            await self._transient(Refused(new.project, f"cannot make it current: {exc}", new.home_sha))
+            await self._refusals.transient(Refused(new.project, f"cannot make it current: {exc}", new.home_sha))
             return
         self.current[new.project] = again or new
         if old is not None:
             self.draining[old.version] = old
-        self._notified.pop(new.project, None)
+        self._refusals.current(new.project)
         self._ops.replaced(old, again or new)
         draining = None if old is None else old.version
         log.info("config_version_loaded", project=new.project, version=new.version, draining=draining)
@@ -291,8 +298,3 @@ class ConfigVersions:
                 except Exception:  # its record stays: a restart loads it, finds it drained and stops it again
                     log.exception("drained_not_recorded", project=version.project, version=version.version)
                 log.info("config_version_drained", project=version.project, version=version.version)
-
-
-def _refusal(project: str, sha: str, exc: Exception) -> Refused:
-    sandbox = getattr(exc, "sandbox", None)
-    return Refused(project, str(exc), sha, sandbox)

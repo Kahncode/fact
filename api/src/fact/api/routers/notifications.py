@@ -20,6 +20,7 @@ from fact.api.deps import get_session
 from fact.api.notification_resolve import notification_created, read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
 from fact.core.models import Notification, Project, Run, utcnow
+from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Select, func, select
@@ -42,6 +43,7 @@ class NotificationCreate(BaseModel):
     body: str = ""
     link: str | None = None
     dedupe_key: str = Field(min_length=1, max_length=300)
+    refusal: Refusal | None = None  # a refused version's: whose problem it is (`fact.core.refusals`)
 
 
 class NotificationOut(BaseModel):
@@ -60,6 +62,7 @@ class NotificationOut(BaseModel):
     resolved_at: datetime | None
     dedupe_key: str
     task_key: str | None = None  # the task it is about, which the inbox groups by: its own, else its run's
+    refusal: Refusal | None = None  # a refused version's class, worker, machine, pool, home SHA, sandbox, file, line
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
@@ -90,14 +93,37 @@ async def _addressed(session: AsyncSession, body: NotificationCreate) -> tuple[i
     return project_id, None
 
 
+async def _reopened(session: AsyncSession, existing: Notification, body: NotificationCreate) -> Notification:
+    """
+    Put a factory problem (or an `access` refusal) sent again after it was resolved back in the inbox, as sent now.
+
+    Its key is where and why (`fact.core.refusals`), so the same cause coming back reuses it. Any other repeat changes
+    nothing.
+    """
+    access = body.refusal is not None and body.refusal.refusal_class == RefusalClass.ACCESS
+    if existing.resolved_at is None or not (is_factory_problem(existing.dedupe_key) or access):
+        return existing
+    existing.title, existing.body, existing.resolved_at, existing.read_at = body.title, body.body, None, None
+    existing.refusal = body.refusal.model_dump(mode="json") if body.refusal is not None else None
+    existing.created_at = utcnow()
+    await session.commit()
+    return existing
+
+
 @router.post("/notifications", dependencies=[SERVICE], status_code=status.HTTP_201_CREATED)
 async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
+    """
+    Record a notification, once per `dedupe_key`.
+
+    A repeat returns the one recorded (200), a factory problem's reopened when it was resolved.
+    """
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
         response.status_code = status.HTTP_200_OK
-        return (await _out(session, existing))[0]
+        return (await _out(session, await _reopened(session, existing, body)))[0]
     project_id, task_key = await _addressed(session, body)
     notification = Notification(
-        **body.model_dump(exclude={"severity", "project"}),
+        **body.model_dump(exclude={"severity", "project", "refusal"}),
+        refusal=body.refusal.model_dump(mode="json") if body.refusal is not None else None,
         severity=body.severity or DEFAULT_SEVERITY[body.kind],
         project_id=project_id,
         task_key=task_key,

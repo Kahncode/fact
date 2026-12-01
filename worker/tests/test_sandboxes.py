@@ -9,12 +9,13 @@ from pathlib import Path
 
 import pytest
 from docker_env import needs_docker
+from fact.core.refusals import RefusalClass
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fact.worker import sandboxes
 from fact.worker.generation import Refused, load_projects, serve
 from fact.worker.loader import load_project
 from fact.worker.runners import LocalRunner
-from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, DockerUnavailableError, image_tag
+from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, image_tag
 
 WORKFLOW = """
 from fact.sdk import Workflow, workflow
@@ -202,13 +203,18 @@ async def test_the_control_worker_serves_a_docker_project_without_docker(
     assert served.projects[0].sandbox_images == {}
 
 
-async def test_docker_unavailable_stops_a_runner(
+async def test_docker_unavailable_refuses_a_runners_version_as_its_machines_problem(
     settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The runner stays up: the version is a `machine` refusal, retried each round, never an exit."""
     home.push(_sandbox_files())
     monkeypatch.setattr(sandboxes, "DOCKER", "docker-not-installed-here")
     runner = LocalRunner(settings, remote_url=lambda _: _url(home))
     refs = [ProjectRef(name=project, home="acme/home")]
+    refused: list[Refused] = []
 
-    with pytest.raises(DockerUnavailableError, match="Docker is not available"):
-        await load_projects(settings, runner, "f" * 40, refs)
+    assert await load_projects(settings, runner, "f" * 40, refs, refused=refused) == []
+
+    (item,) = refused
+    assert (item.refusal_class, item.cause, item.settled) == (RefusalClass.MACHINE, "docker", False)
+    assert "Docker is not available" in item.error

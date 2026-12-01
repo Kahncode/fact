@@ -18,7 +18,6 @@ from fact.core.logging import get_logger
 from fact.worker.control_role import run_control
 from fact.worker.process import cancel_on_ctrl_break, cancel_on_stop_file
 from fact.worker.runner_role import GenerationGoneError, RunnerOptions, run_runner
-from fact.worker.sandboxes import DockerUnavailableError
 
 ROLES = ("control", "runner")
 
@@ -53,9 +52,6 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(run(args.role, args.generation, options))
     except KeyboardInterrupt, asyncio.CancelledError:
         log.info("worker_stopped", role=args.role)
-    except DockerUnavailableError as exc:  # a project uses the docker pool: a runner without Docker cannot serve it
-        log.error("docker_unavailable", error=str(exc))  # noqa: TRY400 - the message is enough
-        sys.exit(f"fact worker: {exc}")
     except (GenerationGoneError, ValueError) as exc:
         log.error("worker_not_started", role=args.role, error=str(exc))  # noqa: TRY400
         sys.exit(f"fact worker: {exc}")
