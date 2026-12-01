@@ -59,8 +59,21 @@ class Resolver:
         if self.by is By.GATE:  # a gate id is unique within its run only: its run is the path's
             return str(request.path_params.get(self.run_param, "")) if value else ""
         if self.by is By.ARTIFACT:
-            return value.removeprefix(RUNS_PREFIX).partition("/")[0] if value.startswith(RUNS_PREFIX) else ""
+            return _artifact_run_id(value)
         return value
+
+
+def _artifact_run_id(key: str) -> str:
+    """
+    Return the run of an artifact key's `runs/<run>/` prefix, or "" when the key has none.
+
+    A key with an empty, `.` or `..` segment names no run: the store would resolve it elsewhere than its prefix
+    reads (`runs/r-a/../r-b/x` is `r-b`'s), so the project check would guard the wrong project.
+    """
+    segments = key.split("/")
+    if not key.startswith(RUNS_PREFIX) or any(s in ("", ".", "..") for s in segments):
+        return ""
+    return segments[1]
 
 
 async def _by_name(session: AsyncSession, name: str) -> Project | None:

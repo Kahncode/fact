@@ -117,6 +117,10 @@ async def probe(seeded: FastAPI, settings: Settings) -> AsyncIterator[AsyncClien
         ("/artifacts/runs/r-acme/handoff.md", HTTPStatus.OK),
         ("/artifacts/runs/nope/handoff.md", HTTPStatus.NOT_FOUND),
         ("/artifacts/sessions/r-acme.jsonl", HTTPStatus.NOT_FOUND),  # outside `runs/<run>/`
+        ("/artifacts/runs/r-acme/%2E%2E/r-hidden/handoff.md", HTTPStatus.NOT_FOUND),  # climbs out of its run
+        ("/artifacts/runs/r-acme/%2E/handoff.md", HTTPStatus.NOT_FOUND),  # not in normal form
+        ("/artifacts/runs/r-acme//handoff.md", HTTPStatus.NOT_FOUND),  # an empty segment
+        ("/artifacts/runs/r-acme/handoff.md/", HTTPStatus.NOT_FOUND),  # a trailing empty segment
         ("/projects/other/artifacts/runs/r-acme/handoff.md", HTTPStatus.NOT_FOUND),  # another project's artifact
     ],
 )
