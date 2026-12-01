@@ -23,6 +23,8 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
 One action at a time: while a turn or an Apply runs, the update is refused. A turn that fails is said in the
 conversation and the step waits again; the next message resumes the session if it has one. The wait holds no timer and
 no activity, so the step can be left and resumed at any time; its slot and workspace stay held, as any step's.
+A planning checkpoint after a turn that pushed nothing (`refused`, `conflict`: `fact.sdk.checkpoints`) is said in the
+conversation, and the agent hears of it with the next message, so its next turn fixes it.
 Every message (the person's, the agent's replies, what Apply did) is recorded with its author and source through the
 `record_message` control activity, best effort. `InteractiveSteps` uses the run's `agents.turn`, `checkpoints`,
 `stage`, `raise_if_stopped` and `record`.
@@ -199,6 +201,20 @@ class InteractiveSteps(Component):
         session.turns += 1
         session.session_id = result.session_id or session.session_id
         await self._take(session, result)
+        if step.writes:
+            await self._checkpoint_problem(session)
+
+    async def _checkpoint_problem(self, session: _Session) -> None:
+        """Say a planning checkpoint that pushed nothing, to the person and, with the next message, to the agent."""
+        checkpoints = self.run.checkpoints
+        if checkpoints.refused is not None:
+            note = f"Your checkpoint pushed nothing: commits outside the planning paths. {checkpoints.refused}"
+        elif checkpoints.conflict is not None:
+            note = f"Your checkpoint pushed nothing: the rebase on the default branch conflicts. {checkpoints.conflict}"
+        else:
+            return
+        session.notes.append(note)
+        await self._message(session, AuthorKind.FACT, "fact", note)
 
     async def _take(self, session: _Session, result: StepResult) -> None:
         """Record a turn's reply and keep its output if it is valid; a failed turn is said in the conversation."""

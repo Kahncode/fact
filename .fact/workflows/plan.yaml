@@ -1,0 +1,7 @@
+# Settings of the `plan` workflow (plan.py), described in README.md here. `workflows.plan` in ../project.yaml is to
+# name it as the project's planner (not set yet: fact `main`'s parser refuses the field; see the comment there); it
+# serves no task by type or complexity, so routing never picks it.
+stages:
+  plan:
+    prompt: plan
+    model: opus # planning is where a weak model costs most: every task it writes runs on it

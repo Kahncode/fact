@@ -182,16 +182,14 @@ def _names(workflows: Iterable[type[FactWorkflow]]) -> list[str]:
 
 
 def config_names_problems(config: ProjectConfig, workflows: Sequence[type[FactWorkflow]]) -> list[Problem]:
-    """Each workflow must be defined once, and `workflows.default` in `.fact/project.yaml` must name one."""
+    """Each workflow must be defined once, and `workflows.default` (and `plan`, if set) must name one."""
     names = _names(workflows)
     problems = [
         Problem(f"{FACT_DIR}/{WORKFLOWS}", f"workflow {n!r} is defined twice") for n in set(names) if names.count(n) > 1
     ]
-    default = config.workflows.default
-    if default not in names:
-        problems.append(
-            Problem(
-                f"{FACT_DIR}/{PROJECT_FILE}", f"workflows.default names workflow {default!r}, which no workflow defines"
-            )
-        )
+    named = {"default": config.workflows.default, "plan": config.workflows.plan}
+    for field, name in named.items():
+        if name is not None and name not in names:
+            message = f"workflows.{field} names workflow {name!r}, which no workflow defines"
+            problems.append(Problem(f"{FACT_DIR}/{PROJECT_FILE}", message))
     return problems

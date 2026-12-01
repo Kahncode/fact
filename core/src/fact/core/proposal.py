@@ -22,15 +22,17 @@ class ProposedTask(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    ref: str = Field(pattern=REF_PATTERN, max_length=64)  # names it within the proposal
-    title: str = Field(min_length=1, max_length=256)
-    body: str = ""
-    acceptance_criteria: list[str] = Field(default_factory=list)
-    labels: list[str] = Field(default_factory=list)
-    priority: Priority | None = None  # None: no `priority:*` label (medium)
-    parent: str | None = None  # the ref of another task to create, or an existing task's key
-    depends_on: list[str] = Field(default_factory=list)  # refs or keys of the tasks it is blocked by
-    ready: bool = False
+    ref: str = Field(pattern=REF_PATTERN, max_length=64, description="Names the task within the proposal.")
+    title: str = Field(min_length=1, max_length=256, description="A conventional commit subject.")
+    body: str = Field(default="", description="Markdown, the plan: every section but the acceptance criteria.")
+    acceptance_criteria: list[str] = Field(default_factory=list, description="Each one checkable, one per item.")
+    labels: list[str] = Field(default_factory=list, description="Its type:* and complexity:* (type:epic on a parent).")
+    priority: Priority | None = Field(default=None, description="Left out: medium.")  # None: no `priority:*` label
+    parent: str | None = Field(default=None, description="The ref of its parent in the proposal, or an existing key.")
+    depends_on: list[str] = Field(
+        default_factory=list, description="Refs or keys of the tasks it cannot be done before: only true needs."
+    )
+    ready: bool = Field(default=False, description="True when its plan is complete (fact:ready), else planned.")
 
 
 class TaskEdit(BaseModel):

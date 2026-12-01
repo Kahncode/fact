@@ -23,6 +23,7 @@ from fact.core.activity_contract import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepKind
 from fact.core.gates import GateDecision
+from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
 from fact.sdk.base import FactWorkflow as Workflow
 from fact.sdk.base import define as workflow
@@ -37,6 +38,7 @@ from fact.sdk.steps import Agent, AgentResult
 __all__ = [
     "Agent",
     "AgentResult",
+    "ApplyResult",
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
@@ -44,6 +46,7 @@ __all__ = [
     "GateDecision",
     "Interactive",
     "PRDescription",
+    "Proposal",
     "Review",
     "RunOutcome",
     "RunResult",

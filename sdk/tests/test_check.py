@@ -204,13 +204,22 @@ def test_invalid_interactive_declarations_fail(tmp_path: Path, before: str, afte
     assert found in _messages(fact_dir)
 
 
-def test_project_yaml_must_name_a_defined_workflow(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("workflows", "found"),
+    [
+        ("{default: triage}", "workflows.default names workflow 'triage', which no workflow defines"),
+        (r"{default: \1, plan: triage}", "workflows.plan names workflow 'triage', which no workflow defines"),
+    ],
+)
+def test_project_yaml_must_name_a_defined_workflow(tmp_path: Path, workflows: str, found: str) -> None:
     fact_dir = _project(tmp_path)
     project = fact_dir / "project.yaml"
-    text = re.sub(r"workflows: \{default: \w+\}", "workflows: {default: triage}", project.read_text(encoding="utf-8"))
+    text = re.sub(r"workflows: \{default: (\w+)\}", f"workflows: {workflows}", project.read_text(encoding="utf-8"))
     project.write_text(text, encoding="utf-8")
 
-    assert "workflows.default names workflow 'triage', which no workflow defines" in _messages(fact_dir)
+    messages = _messages(fact_dir)
+    assert found in messages
+    assert messages.count("which no workflow defines") == 1
 
 
 def _write_file(fact_dir: Path, text: str, name: str | None = None) -> None:

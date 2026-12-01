@@ -10,7 +10,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the workflows import, which derives each one's stage manifest;
 - every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
   stages such as `classify`) and every repository file a `Script` names in its command exists;
-- the step declarations are valid, and `workflows.default` in `.fact/project.yaml` names a workflow that exists;
+- the step declarations are valid, and `workflows.default` (and `workflows.plan`, when set) in `.fact/project.yaml`
+  names a workflow that exists;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and

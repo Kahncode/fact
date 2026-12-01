@@ -17,6 +17,8 @@ from typing import Any, ClassVar
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import APPLY_PROPOSAL
+    from fact.core.enums import OutputKind
     from fact.core.experiments import RunExperiments
     from fact.core.gates import (
         ANSWER_GATE,
@@ -30,12 +32,13 @@ with workflow.unsafe.imports_passed_through():
         SessionAction,
         WorkflowStatus,
     )
-    from fact.core.types import PRRef, RunInput, RunResult
+    from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal
+    from fact.core.types import TASKS_KEY, PRRef, RunInput, RunOutput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
     from fact.sdk.review import Review
-    from fact.sdk.run import Run
+    from fact.sdk.run import SETUP_STAGE, Run
     from fact.sdk.stages import ManifestStage, Stage, as_data, declarations, derive_manifest
 
 __all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "Stage", "define", "failure_context"]
@@ -47,12 +50,17 @@ class FactWorkflow:
     stage_manifest: ClassVar[tuple[ManifestStage, ...]] = ()
     sandbox: ClassVar[str | None] = None  # `.fact/sandboxes/<name>/` of the home repository; None: the pool's default
     sandbox_args: ClassVar[tuple[str, ...]] = ()  # extra `docker run` arguments, after the pool's `run_args`
+    # a light workspace (planning, onboarding): the repositories checked out, no `setup` run, nothing of them executed
+    light_workspace: ClassVar[bool] = False
+    # a planning run: checkpoints land on the default branch, only under the planning paths (`fact.sdk.checkpoints`)
+    planning: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""
         super().__init_subclass__(**kwargs)
+        workspace = tuple(s for s in WORKSPACE_STAGES if not (cls.light_workspace and s.id == SETUP_STAGE))
         cls.stage_manifest = derive_manifest(
-            declarations(cls), runner=RUNNER_STAGES, workspace=WORKSPACE_STAGES, asking=ASKING_STAGES
+            declarations(cls), runner=RUNNER_STAGES, workspace=workspace, asking=ASKING_STAGES
         )
 
     @cached_property
@@ -82,6 +90,25 @@ class FactWorkflow:
     def prs(self) -> list[PRRef]:
         """The change set's PRs, at the head SHA last pushed (read-only: the run holds them)."""
         return list(self.fact_run.prs)
+
+    async def apply_proposal(self, proposal: Proposal) -> ApplyResult:
+        """
+        Write a planning proposal through the project's task source (the `apply_proposal` control activity).
+
+        A planning workflow's Apply: `await self.plan(apply=self.apply_proposal)`. The tasks it creates are marked
+        with this run, so applying again updates them instead of creating them twice. What every Apply wrote so far is
+        the run's `tasks` output, so a run that applied ends `succeeded`, not `nothing_to_do`.
+        """
+        run = self.fact_run
+        spec = ApplyProposalInput(run_id=run.input.run_id, project=run.input.project, proposal=proposal)
+        result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
+        earlier = run.outputs.get(TASKS_KEY)
+        data = earlier.data if earlier is not None else {"created": {}, "edited": []}
+        created = {**data["created"], **result.created}
+        edited = sorted({*data["edited"], *result.edited})
+        output = RunOutput(kind=OutputKind.TASKS, key=TASKS_KEY, data={"created": created, "edited": edited})
+        await run.lifecycle.record_output(output)
+        return result
 
     async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:
         """Open a gate at `stage` and wait for a person's answer (`fact.sdk.human`)."""
