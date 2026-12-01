@@ -25,7 +25,7 @@ def workflow_file_problems(fact_dir: Path, workflows: Sequence[type[FactWorkflow
         try:
             config = load_config_file(path, WorkflowConfig)
         except ConfigError as exc:
-            problems.append(Problem(where, str(exc)))
+            problems.append(Problem(where, str(exc), exc.line))
             continue
         name = path.stem
         cls = by_name.get(name)

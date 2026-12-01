@@ -14,7 +14,6 @@ importing more of fact than `fact.sdk`, a prompt or script it names missing, an 
 `.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`.
 """
 
-import contextlib
 import importlib
 import importlib.abc
 import importlib.machinery
@@ -32,26 +31,20 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.factory_project import is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
-from fact.core.pins import PROJECTS_SUBDIR, TRASH_PREFIX
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
-    PROJECT_FILE,
-    SANDBOX_NAME,
-    ConfigError,
     ProjectConfig,
     for_project,
-    incompatible,
-    load_project_config,
-    project_pool,
 )
-from fact.core.sandboxes import SANDBOXES_SUBDIR
+from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
 from fact.worker.git_push import run_git
+from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError, git_error
 from fact.worker.runners.workspace_files import make_writable_and_retry
-from fact.worker.sandboxes import SandboxError, build_sandboxes
+from fact.worker.version_checks import check_range, pool_of, project_config_of, sandbox_images, sandbox_names
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
 log = get_logger(__name__)
@@ -64,24 +57,6 @@ _TREE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")  # SHA-1, or SHA-256 in a r
 SANDBOX_PASSTHROUGH = ("fact", "pydantic", "pydantic_core", "rich")
 
 RemoteUrl = Callable[[str], str]  # `owner/repo` to its clone URL
-
-
-class WorkflowLoadError(Exception):
-    """A project's workflows could not be checked out or imported; the message names the project or file."""
-
-    def __init__(self, message: str, *, home_sha: str | None = None, sandbox: str | None = None) -> None:
-        super().__init__(message)
-        self.home_sha = home_sha  # the version refused, once known
-        self.sandbox = sandbox  # the sandbox whose folder or build failed, if that is why
-
-
-class IncompatibleProjectError(WorkflowLoadError):
-    """
-    The version does not work with this fact version: it fails `fact.sdk.check`.
-
-    Its `fact` range excludes this version, a workflow does not import, or what it imports or declares is invalid.
-    The worker records it as refused incompatible, so the API holds its tasks and refuses its runs (409).
-    """
 
 
 @dataclass(frozen=True)
@@ -116,8 +91,7 @@ def sandbox_runner() -> SandboxedWorkflowRunner:
 async def _git(args: list[str], cwd: Path) -> str:
     code, lines = await run_git(args, cwd)
     if code != 0:
-        msg = f"git {' '.join(args)} failed ({code}) in {cwd}: {' '.join(lines)}"
-        raise WorkflowLoadError(msg)
+        raise git_error(args, cwd, code, lines)
     return "\n".join(lines).strip()
 
 
@@ -142,8 +116,8 @@ async def default_branch_sha(url: str, cwd: Path) -> str:
         sha, _, ref = line.partition("\t")
         if ref.strip() == "HEAD" and _SHA.match(sha):
             return sha
-    msg = f"{url} has no default branch (empty repository?)"
-    raise WorkflowLoadError(msg)
+    msg = f"{url} has no default branch (empty repository?): push a default branch with its {FACT_DIR}/ folder"
+    raise WorkflowLoadError(msg, refusal_class=RefusalClass.PROJECT)
 
 
 async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) -> Path:
@@ -170,46 +144,6 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
             raise
         shutil.rmtree(partial, onexc=make_writable_and_retry)
     return path
-
-
-def pinned_projects(pinned_dir: Path) -> set[str]:
-    """Return each project with a folder under `pinned_dir/projects/`, pinned or being removed."""
-    folder = pinned_dir / PROJECTS_SUBDIR
-    if not folder.is_dir():
-        return set()
-    return {p.name for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".")}
-
-
-def remove_project_pins(pinned_dir: Path, project: str) -> None:
-    """
-    Delete `pinned_dir/projects/<project>/`: each checkout renamed `.trash-<name>.<pid>` first, then the folder.
-
-    The rename keeps a checkout deleted half way from being taken for a pin; another process removing the same
-    folder (the control worker and a runner share `pinned_dir` in dev) is not an error. Raise `OSError` when a
-    checkout cannot be renamed or deleted (a file still held on Windows): the caller tries again later.
-    """
-    folder = pinned_dir / PROJECTS_SUBDIR / project
-    if not folder.is_dir():
-        return
-    for child in sorted(folder.iterdir()):
-        trash = child
-        if not child.name.startswith(TRASH_PREFIX):
-            trash = child.with_name(f"{TRASH_PREFIX}{child.name}.{os.getpid()}")
-            try:
-                child.rename(trash)
-            except FileNotFoundError:
-                continue  # another process took it
-        if trash.is_dir() and not trash.is_symlink():
-            shutil.rmtree(trash, onexc=_writable_unless_gone)
-        else:
-            trash.unlink(missing_ok=True)
-    with contextlib.suppress(FileNotFoundError):
-        folder.rmdir()
-
-
-def _writable_unless_gone(func: Callable[[str], object], path: str, exc: BaseException) -> None:
-    if not isinstance(exc, FileNotFoundError):
-        make_writable_and_retry(func, path, exc)
 
 
 class _WorkflowFinder(importlib.abc.MetaPathFinder):
@@ -249,7 +183,9 @@ def _import(name: str, file: Path) -> ModuleType:
         sys.modules.pop(name, None)
         del _FINDER.files[name]
         msg = f"{file}: {type(exc).__name__}: {exc}"
-        raise IncompatibleProjectError(msg) from exc  # "the workflows import" is part of the check
+        fact_dir = next((p for p in file.parents if p.name == FACT_DIR), file.parent)
+        problem = check.import_problem(fact_dir, file, exc)  # "the workflows import" is part of the check
+        raise IncompatibleProjectError(msg, file=problem.where, line=problem.line) from exc
 
 
 def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWorkflow], ...]:
@@ -264,7 +200,9 @@ def _refuse(project: str, problems: list[check.Problem]) -> None:
     """Refuse the version when `fact.sdk.check` found problems, naming each one."""
     if problems:
         msg = f"project {project}: {FACT_DIR}/ fails fact.sdk.check: " + "; ".join(str(p) for p in problems)
-        raise IncompatibleProjectError(msg)
+        first = next((p for p in problems if p.line is not None), problems[0])  # where to look first
+        file = first.where if first.where.startswith(f"{FACT_DIR}/") else None  # a file, not a workflow's name
+        raise IncompatibleProjectError(msg, file=file, line=first.line if file else None)
 
 
 def checked_workflows(
@@ -336,18 +274,22 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images.
     """
     sha, config_version, factory = shas
-    config = project_config_of(checkout, factory=is_factory(project))
-    if config is not None:
-        config = for_project(project, config, settings or get_settings())
-        if reason := incompatible(config):
-            raise IncompatibleProjectError(reason)
-    pool = _pool(config, settings or get_settings())
-    default_sandbox = config.default_sandbox if config is not None else None
-    workflows = checked_workflows(project, checkout, sha, config)
-    images: Mapping[str, str] = {}
-    if pool.kind == "docker":
-        names = _sandbox_names(project, checkout, default_sandbox, workflows)
-        images = await _sandbox_images(project, checkout, names) if build_sandboxes else {}
+    config: ProjectConfig | None = None
+    try:
+        config = project_config_of(checkout, factory=is_factory(project))
+        if config is not None:
+            config = for_project(project, config, settings or get_settings())
+        check_range(config)
+        pool = pool_of(config, settings or get_settings())
+        default_sandbox = config.default_sandbox if config is not None else None
+        workflows = checked_workflows(project, checkout, sha, config)
+        images: Mapping[str, str] = {}
+        if pool.kind == "docker":
+            names = sandbox_names(project, checkout, default_sandbox, workflows)
+            images = await sandbox_images(project, checkout, names) if build_sandboxes else {}
+    except WorkflowLoadError as exc:
+        exc.pool = exc.pool or (config.runner_pool if config is not None else DEFAULT_POOL)
+        raise
     names = [cls.__name__ for cls in workflows]
     log.info(
         "project_workflows_loaded",
@@ -363,30 +305,6 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     )
 
 
-def _pool(config: ProjectConfig | None, settings: Settings) -> RunnerPoolSettings:
-    """Return the factory pool the config names (`local` without a config); refuse a pool the settings lack."""
-    if config is None:
-        return settings.pool(DEFAULT_POOL) or RunnerPoolSettings(name=DEFAULT_POOL)
-    try:
-        return project_pool(config, settings)
-    except ConfigError as exc:
-        raise IncompatibleProjectError(str(exc)) from exc
-
-
-def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig | None:
-    """
-    Return the checkout's `.fact/project.yaml`; None for a home without one (the default `local` pool, no range).
-
-    `factory`: it is the factory project's, loaded from the pin (`factory_loader`), so read by its relaxed schema.
-    """
-    if not (checkout / FACT_DIR / PROJECT_FILE).is_file():
-        return None
-    try:
-        return load_project_config(checkout, factory=factory)
-    except ConfigError as exc:
-        raise WorkflowLoadError(str(exc)) from exc
-
-
 async def config_tree(url: str, checkout: Path, sha: str) -> str:
     """
     Return the `.fact/` tree hash at `sha`, fetched into an existing clone of the home: no checkout, nothing imported.
@@ -399,36 +317,10 @@ async def config_tree(url: str, checkout: Path, sha: str) -> str:
 
 async def config_version_of(checkout: Path, sha: str) -> str:
     """Return the git tree hash of `.fact/` at `sha`: the same for every commit that leaves `.fact/` as it is."""
-    tree = await _git(["rev-parse", "--verify", f"{sha}:{FACT_DIR}"], checkout)
-    if not _TREE.match(tree):
-        msg = f"{checkout}: no {FACT_DIR}/ folder at {sha}"
-        raise WorkflowLoadError(msg)
-    return tree
-
-
-def _sandbox_names(
-    project: str, checkout: Path, default_sandbox: str | None, workflows: tuple[type[FactWorkflow], ...]
-) -> set[str]:
-    """Return every sandbox the workflows name (or the project's default for those naming none), each folder there."""
-    names: set[str] = set()
-    for cls in workflows:
-        name = cls.sandbox or default_sandbox
-        if name is None:
-            msg = f"project {project}: workflow {cls.__name__} names no sandbox and the project has no default_sandbox"
-            raise WorkflowLoadError(msg)
-        if not re.match(SANDBOX_NAME, name):
-            msg = f"project {project}: workflow {cls.__name__} names an invalid sandbox {name!r}"
-            raise WorkflowLoadError(msg)
-        if not (checkout / SANDBOXES_SUBDIR / name).is_dir():
-            msg = f"project {project}: sandbox {name!r} has no folder {SANDBOXES_SUBDIR.as_posix()}/{name}/"
-            raise WorkflowLoadError(msg, sandbox=name)
-        names.add(name)
-    return names
-
-
-async def _sandbox_images(project: str, checkout: Path, names: set[str]) -> Mapping[str, str]:
-    """Build (or find) each named sandbox's image and return its tag; refuse the version if one fails."""
-    try:
-        return await build_sandboxes(project, checkout, names)
-    except SandboxError as exc:
-        raise WorkflowLoadError(str(exc), sandbox=exc.sandbox) from exc
+    code, lines = await run_git(["rev-parse", "--verify", "--quiet", f"{sha}:{FACT_DIR}"], checkout)
+    tree = lines[0].strip() if code == 0 and lines else ""
+    if _TREE.match(tree):
+        return tree
+    await _git(["rev-parse", "--verify", f"{sha}^{{commit}}"], checkout)  # a commit it lacks is git's to say
+    msg = f"{checkout}: no {FACT_DIR}/ folder at {sha}: add one to the home's default branch (`fact.sdk.check`)"
+    raise IncompatibleProjectError(msg)

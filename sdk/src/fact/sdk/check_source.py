@@ -6,6 +6,7 @@ and never calls `execute_activity`: steps run activities, workflows never do.
 """
 
 import ast
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,10 +20,11 @@ FORBIDDEN_CALLS = frozenset({"execute_activity", "start_activity", "execute_loca
 
 @dataclass(frozen=True)
 class Problem:
-    """One thing wrong, in `where` (a file relative to the project root, or a workflow)."""
+    """One thing wrong, in `where` (a file relative to the project root, or a workflow), at `line` when known."""
 
     where: str
     message: str
+    line: int | None = None  # 1-based, best effort: a syntax error, an import error's frame, a YAML or field error
 
     def __str__(self) -> str:
         """Render it as `where: message`."""
@@ -76,24 +78,62 @@ def source_problems(source: str, where: str) -> list[Problem]:
     try:
         tree = ast.parse(source, filename=where)
     except SyntaxError as exc:
-        return [Problem(where, f"does not parse: {exc.msg} (line {exc.lineno})")]
+        return [Problem(where, f"does not parse: {exc.msg} (line {exc.lineno})", exc.lineno)]
     problems: list[Problem] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import | ast.ImportFrom):
             problems += [
-                Problem(where, f"line {node.lineno}: imports {m}; a workflow imports only {ALLOWED_MODULE} of fact")
+                Problem(
+                    where,
+                    f"line {node.lineno}: imports {m}; a workflow imports only {ALLOWED_MODULE} of fact",
+                    node.lineno,
+                )
                 for m in _imported(node)
                 if _forbidden(m)
             ]
             problems += [
-                Problem(where, f"line {node.lineno}: imports {name} from {ALLOWED_MODULE}, which does not export it")
+                Problem(
+                    where,
+                    f"line {node.lineno}: imports {name} from {ALLOWED_MODULE}, which does not export it",
+                    node.lineno,
+                )
                 for name in _not_public(node)
             ]
         elif isinstance(node, ast.Call) and (name := _called(node)) in FORBIDDEN_CALLS:
             problems.append(
-                Problem(where, f"line {node.lineno}: calls {name}; steps run activities, workflows never do")
+                Problem(
+                    where, f"line {node.lineno}: calls {name}; steps run activities, workflows never do", node.lineno
+                )
             )
     return problems
+
+
+def import_problem(fact_dir: Path, path: Path, exc: BaseException) -> Problem:
+    """
+    Return the problem of a workflow file that does not import, at the line that raised it when known.
+
+    A syntax error names its own file and line; any other error its traceback's last frame inside `.fact/` (in a
+    helper module the workflow imports, that file is the problem's `where`).
+    """
+    where, message = where_in(fact_dir, path), f"does not import: {type(exc).__name__}: {exc}"
+    if isinstance(exc, SyntaxError) and exc.filename and exc.lineno:
+        return _at(fact_dir, path, Path(exc.filename), exc.lineno, message)
+    frames = [f for f in traceback.extract_tb(exc.__traceback__) if _inside(fact_dir, Path(f.filename))]
+    if frames and frames[-1].lineno:
+        return _at(fact_dir, path, Path(frames[-1].filename), frames[-1].lineno, message)
+    return Problem(where, message)
+
+
+def _inside(fact_dir: Path, file: Path) -> bool:
+    return file.resolve().is_relative_to(fact_dir.resolve())
+
+
+def _at(fact_dir: Path, path: Path, file: Path, line: int, message: str) -> Problem:
+    if not _inside(fact_dir, file):
+        return Problem(where_in(fact_dir, path), message)
+    if file.resolve() == path.resolve():
+        return Problem(where_in(fact_dir, path), message, line)
+    return Problem(where_in(fact_dir, file.resolve()), f"{message} (importing {where_in(fact_dir, path)})", line)
 
 
 def static_problems(fact_dir: Path) -> list[Problem]:

@@ -27,6 +27,7 @@ class PoolSlots(BaseModel):
     pool: str = Field(min_length=1, max_length=200)
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces of the pool the runner holds at most
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now: 0 while its account is paused
+    hold: str | None = Field(default=None, max_length=2000)  # why it takes none besides its usage (Docker down)
 
 
 def _aware(at: datetime) -> datetime:
@@ -45,6 +46,7 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         free=max(row.free - row.taken, 0),
         last_seen=_aware(row.last_seen),
         paused_until=paused,
+        hold=row.hold,
     )
 
 
@@ -82,8 +84,8 @@ async def record(
             row = RunnerHeartbeat(pool=slots.pool, machine_id=machine_id)
             session.add(row)
             rows.append(row)
-        row.slots, row.free, row.taken = slots.slots, min(slots.free, slots.slots), 0
-        row.paused_until, row.last_seen = paused_until, now
+        row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
+        row.paused_until, row.last_seen, row.hold = paused_until, now, slots.hold
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
 

@@ -135,7 +135,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
-    assert f"this is fact {VERSION}" in preview["tasks"][0]["detail"]
+    assert f"this factory runs fact {VERSION}" in preview["tasks"][0]["detail"]
     refused = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#4"})
     assert refused.status_code == status.HTTP_409_CONFLICT
     assert "declares fact '~0.0'" in refused.json()["detail"]

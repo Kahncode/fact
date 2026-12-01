@@ -24,7 +24,7 @@ def schedule_problems(fact_dir: Path, workflows: Sequence[type[FactWorkflow]] | 
         try:
             config = load_config_file(path, ScheduleConfig)
         except ConfigError as exc:
-            problems.append(Problem(where, str(exc)))
+            problems.append(Problem(where, str(exc), exc.line))
             continue
         if names is not None and config.workflow not in names:
             problems.append(Problem(where, f"workflow: names workflow {config.workflow!r}, which no workflow defines"))
