@@ -14,6 +14,7 @@ from fact.core.enums import StepOutcome
 from fact.core.project_config import load_project_config
 from fact.core.settings import Settings
 from fact.core.types import Route, RouteOverride, StageSettings, StepResult, Task, Usage, WorkspaceHandle
+from fact.core.version import VERSION
 from fact.sdk.sessions import interrupted_session
 from fact.worker.activities import agent as agent_module
 from fact.worker.activities.agent import AgentActivities, AgentStepInput
@@ -354,6 +355,31 @@ async def test_home_repo_selects_the_prompt_source(env: Env) -> None:
     harness = FakeHarness()
     await env.run(harness, home_repo="acme/other")
     assert harness.requests[0].prompt == "from other"
+
+
+async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(
+    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = tmp_path / "factory"
+    (factory / ".fact" / "prompts").mkdir(parents=True)
+    (factory / ".fact" / "prompts" / "repair.md").write_text("Repair $context against\n$sdk_api", encoding="utf-8")
+    (factory / ".fact" / "prompts" / "repair.schema.json").write_text(
+        json.dumps({"properties": {"notes": {"type": "string"}}}), encoding="utf-8"
+    )
+    monkeypatch.setattr(agent_module, "FACTORY_HOME", factory)
+    harness = FakeHarness()
+
+    await env.run(harness, prompt_name="repair", factory_prompts=True, allowed_tools=["Read", "Bash(git:*)"])
+
+    [request] = harness.requests
+    assert request.prompt.startswith("Repair ctx here against\n{")
+    assert f'"version": "{VERSION}"' in request.prompt  # the SDK API snapshot
+    assert request.output_schema is not None
+    assert "notes" in request.output_schema["properties"]
+    assert request.allowed_tools == ["Read", "Bash(git:*)"]
+    inputs = (await env.step())["inputs"]
+    assert inputs["template"] == "factory/.fact/prompts/repair.md"
+    assert inputs["context"]["sdk_api"].startswith("(fact's SDK API snapshot")  # the row keeps a note, not the text
 
 
 async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:

@@ -45,6 +45,13 @@ BYPASS = "bypassPermissions"  # permission checks off: only where the container 
 # the mode when the step sets none: checks on (a classifier decides) on this machine, off in a container
 LOCAL_PERMISSION_MODE = "auto"
 CONTAINER_PERMISSION_MODE = BYPASS
+# a step that lists its tools: they are all it has (`--tools`), and anything its allow rules do not cover is denied
+RESTRICTED_PERMISSION_MODE = "dontAsk"
+
+
+def available_tools(allowed: Iterable[str]) -> list[str]:
+    """Return the tools the allow rules name, each once, in order: `Bash(git:*)` makes `Bash` available."""
+    return list(dict.fromkeys(rule.split("(", 1)[0].strip() for rule in allowed))
 
 
 class _Collector:
@@ -201,7 +208,14 @@ class ClaudeCodeHarness:
             raise HarnessError(msg) from exc
 
     def permission_mode(self, request: HarnessRequest) -> str:
-        """Return the step's mode, else the pool's; `HarnessError` for `bypassPermissions` outside a container."""
+        """
+        Return the step's mode, else the pool's; `HarnessError` for `bypassPermissions` outside a container.
+
+        A request listing its `allowed_tools` always runs `dontAsk`: any other mode would let a tool its rules do not
+        allow (a general shell, where only `Bash(git:*)` is listed) run anyway.
+        """
+        if request.allowed_tools:
+            return RESTRICTED_PERMISSION_MODE
         default = CONTAINER_PERMISSION_MODE if self._in_container else LOCAL_PERMISSION_MODE
         mode = request.permission_mode or default
         if mode == BYPASS and not self._in_container:
@@ -222,6 +236,8 @@ class ClaudeCodeHarness:
             argv += ["--max-turns", str(request.max_turns)]
         if request.resume_session_id:
             argv += ["--resume", request.resume_session_id]
+        if request.allowed_tools:  # only these tools exist; their rules (`Bash(git:*)`) say what each may do
+            argv += ["--tools", *available_tools(request.allowed_tools)]
         argv += ["--disallowedTools", *DISALLOWED_TOOLS]  # takes several values: another flag follows
         if request.allowed_tools:
             argv += ["--allowedTools", *request.allowed_tools]  # last: the flag takes several values

@@ -12,7 +12,8 @@ settings and prompts (`template/`, beside this module), each file only where the
 resumes from the branch an earlier run pushed, whose `project.yaml` holds the earlier choices), so a `.fact/` a
 person wrote keeps every file of its own; one with workflows of its own gets no stock workflow or prompt. It commits what it wrote and returns the files and the diff of `.fact/`
 against the default branch, which the `review` gate shows; no diff means the default branch's `.fact/` is the whole
-config already.
+config already. With `diff_only` in its input it writes nothing and returns that diff alone: the `onboard` workflow
+asks for it again once its agents changed the branch.
 """
 
 import json
@@ -120,6 +121,8 @@ def on_default_branch(clone: Path, default_branch: str) -> bool:
 
 def scaffold(clone: Path, spec: ScaffoldInput) -> ScaffoldResult:
     """Write the missing template files in `clone`, commit them, and return them with the `.fact/` diff."""
+    if spec.diff_only:  # the agents wrote since: nothing to add, only the diff `review` shows
+        return ScaffoldResult(diff=cut_text(fact_diff(clone, spec.default_branch), DIFF_MAX_BYTES))
     rewrite = frozenset() if on_default_branch(clone, spec.default_branch) else frozenset({PROJECT_FILE})
     written = write_missing(clone, wanted(clone, template_files(spec)), rewrite)
     if written:

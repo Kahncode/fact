@@ -7,8 +7,12 @@ from string import Template
 from typing import Any
 
 from fact.core.types import Task
+from fact.sdk.api_snapshot import dump, live_snapshot
 
 PROMPTS_DIR = ".fact/prompts"
+# `$sdk_api`: fact's SDK API snapshot (`sdk/api-snapshot.json`, every public `fact.sdk` name with its signature and
+# the `project.yaml` and schedule schemas), filled only in a prompt that names it, such as the factory's `.fact/` repair
+SDK_API = "sdk_api"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
@@ -79,6 +83,11 @@ def variables(task: Task, context: str, workspace: str, stage_id: str = "", hand
         "stage_id": stage_id,
         "handoff": handoff,
     }
+
+
+def sdk_api_text() -> str:
+    """Return the SDK API snapshot of the fact version this worker runs, as `sdk/api-snapshot.json` holds it."""
+    return dump(live_snapshot())
 
 
 def render(template: str, values: dict[str, str]) -> str:
