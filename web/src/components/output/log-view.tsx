@@ -6,7 +6,7 @@ import { VirtualList } from "@/components/output/virtual-list";
 import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
 import { useOutputStream } from "@/lib/output-stream";
 
-// A step attempt's log (docs/spec/11-ui-and-notifications.md, Step output): ANSI colours, line numbers, search,
+// A step attempt's log (docs/spec/11-ui-and-notifications.md, Step output): ANSI colors, line numbers, search,
 // follow while the step runs, download. It reads the output stream from the start and keeps up as lines arrive.
 
 const LINE_PX = 20;

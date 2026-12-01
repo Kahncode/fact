@@ -1,4 +1,4 @@
-// The page widths (`@/components/page`), both centred: `wide` (1280 px, room for two panes) and `narrow`.
+// The page widths (`@/components/page`), both centered: `wide` (1280 px, room for two panes) and `narrow`.
 
 export type PageWidth = "wide" | "narrow";
 

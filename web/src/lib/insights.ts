@@ -49,7 +49,7 @@ export function rangeStart(range: Range, now: Date): Date {
   return start;
 }
 
-/** One stacked bucket of a per-day chart: a count field of its days, named and coloured (`--chart-*`). */
+/** One stacked bucket of a per-day chart: a count field of its days, named and colored (`--chart-*`). */
 export interface Bucket<K extends string> {
   key: K;
   label: string;
@@ -60,7 +60,7 @@ export interface Bucket<K extends string> {
 /** A per-day chart's day: its UTC date and a count per bucket. */
 export type Day<K extends string> = { day: string } & Record<K, number>;
 
-/** How runs ended, bottom of the stack first; each colour is at its own lightness. */
+/** How runs ended, bottom of the stack first; each color is at its own lightness. */
 export const BUCKETS = [
   {
     key: "merged_by_fact",
@@ -78,7 +78,7 @@ export const BUCKETS = [
   { key: "failed", label: "Failed", fill: "fill-chart-failed", swatch: "bg-chart-failed" },
 ] as const satisfies readonly Bucket<keyof Omit<DayRuns, "day">>[];
 
-/** Merged PRs by whether a person acted on their run first, in the colours of the runs' merged buckets. */
+/** Merged PRs by whether a person acted on their run first, in the colors of the runs' merged buckets. */
 export const MERGE_BUCKETS = [
   {
     key: "no_person",

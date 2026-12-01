@@ -62,7 +62,7 @@ export const Icons = {
   cost: Coins,
   time: Timer,
   gate: MessageSquareWarning, // needs you: a message asking for action; the inbox (and header) holds them
-  pr: GitPullRequestArrow, // every PR, whatever its state: the state is its colour
+  pr: GitPullRequestArrow, // every PR, whatever its state: the state is its color
   agent: BotMessageSquare,
   script: Terminal,
   checks: ShieldCheck,

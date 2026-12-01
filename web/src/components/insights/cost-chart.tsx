@@ -82,7 +82,7 @@ function UnknownRings({ days, at }: CostPlotProps) {
   );
 }
 
-/** The hovered day's crosshair and points; at rest, the last day's average, labelled. */
+/** The hovered day's crosshair and points; at rest, the last day's average, labeled. */
 function Cursor({ days, hovered, at, y }: CostPlotProps) {
   const marked = hovered ?? days.length - 1;
   const point = days[marked];
@@ -156,14 +156,14 @@ function figures(days: readonly DayCost[], total: number, unknown: number): Figu
 
 function legend(unknown: number): LegendEntry[] {
   return [
-    { label: "Daily cost", mark: "area", colour: "bg-sage" },
-    { label: "7-day average", mark: "line", colour: "border-sage-ink" },
+    { label: "Daily cost", mark: "area", color: "bg-sage" },
+    { label: "7-day average", mark: "line", color: "border-sage-ink" },
     ...(unknown > 0
       ? [
           {
             label: "Steps reported no cost",
             mark: "ring" as const,
-            colour: "border-status-waiting",
+            color: "border-status-waiting",
           },
         ]
       : []),

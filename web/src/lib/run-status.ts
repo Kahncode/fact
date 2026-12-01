@@ -1,6 +1,6 @@
 import type { Schemas } from "@/api/client";
 
-// How runs and steps read and which colour they take (the status tokens of `src/styles/index.css`).
+// How runs and steps read and which color they take (the status tokens of `src/styles/index.css`).
 
 export const OUTCOME_LABELS: Record<string, string> = {
   succeeded: "Succeeded",

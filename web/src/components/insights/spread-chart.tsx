@@ -15,8 +15,8 @@ import type { VersionLine } from "@/lib/workflow-versions";
 
 // A time per day (docs/spec/11-ui-and-notifications.md, Workflow dashboard): the daily median as the line to read, over
 // a soft band where half of the day's runs fall (25th to 75th percentile); a day without a run leaves a gap (a lone day
-// is a dot over a short band). A dashed line labelled `v<n>` marks the day each version first ran, a click on it picks
-// that version. With a version picked, its days keep full colour and are marked under the axis, the others fade.
+// is a dot over a short band). A dashed line labeled `v<n>` marks the day each version first ran, a click on it picks
+// that version. With a version picked, its days keep full color and are marked under the axis, the others fade.
 
 type Spread = Schemas["Spread"];
 
@@ -118,7 +118,7 @@ function Marks(props: Scaled) {
   ));
 }
 
-/** The marks, faded outside the highlighted days and drawn again in full colour clipped to them. */
+/** The marks, faded outside the highlighted days and drawn again in full color clipped to them. */
 function Highlighted({ highlight, ...props }: Scaled & { highlight: (day: string) => boolean }) {
   const clip = useId();
   const shown = props.days.flatMap((day, index) => (highlight(day.day) ? [index] : []));
@@ -174,8 +174,8 @@ function Cursor({ days, hovered, at, y }: Scaled) {
 }
 
 const LEGEND: LegendEntry[] = [
-  { label: "Median", mark: "line", colour: "border-sage-ink" },
-  { label: "Half of the runs (25th to 75th percentile)", mark: "area", colour: "bg-sage" },
+  { label: "Median", mark: "line", color: "border-sage-ink" },
+  { label: "Half of the runs (25th to 75th percentile)", mark: "area", color: "bg-sage" },
 ];
 
 function Tip({ day }: { day: SpreadDay }) {
@@ -211,7 +211,7 @@ export function SpreadChart({
   days: readonly SpreadDay[];
   versions: readonly VersionLine[];
   picked: number | undefined;
-  /** The picked version's days; every day is in full colour without one. */
+  /** The picked version's days; every day is in full color without one. */
   highlight: ((day: string) => boolean) | undefined;
   onPickVersion: ((version: number) => void) | undefined;
   controls?: ReactNode;

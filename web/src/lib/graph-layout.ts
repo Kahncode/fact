@@ -40,7 +40,7 @@ interface Wrap {
   step: number; // a layer's width plus the gap
 }
 
-/** Dagre's layout of the forward edges: node centres, each edge's points, the layers' extent. */
+/** Dagre's layout of the forward edges: node centers, each edge's points, the layers' extent. */
 function layered(graph: Graph, size: Size) {
   const dagre = new Dagre({ multigraph: false });
   dagre.setGraph({ rankdir: "LR", ranksep: RANK_GAP, nodesep: NODE_GAP, marginx: 0, marginy: 0 });
@@ -51,13 +51,13 @@ function layered(graph: Graph, size: Size) {
     if (!edge.back) dagre.setEdge(edge.source, edge.target, { weight: edge.loop ? 1 : 2 });
   }
   layout(dagre);
-  const centres = new Map(
+  const centers = new Map(
     graph.nodes.map((node) => [node.stage, dagre.node(node.stage) as Point] as const),
   );
   const points = (edge: GraphEdge) =>
     (dagre.edge(edge.source, edge.target) as { points?: Point[] } | undefined)?.points ?? [];
   const label = dagre.graph() as { height?: number };
-  return { centres, points, height: label.height ?? size.height };
+  return { centers, points, height: label.height ?? size.height };
 }
 
 /** How many layers a row holds: what fits `available`, fewer to near the canvas's proportions, rows evened out. */
@@ -180,17 +180,17 @@ function edgePaths(
 
 /** Lay the graph out with nodes of `size`, wrapped to fit `available` pixels across (one row when unknown). */
 export function layoutGraph(graph: Graph, size: Size, available?: number): Placed {
-  const { centres, points, height } = layered(graph, size);
+  const { centers, points, height } = layered(graph, size);
   const step = size.width + RANK_GAP;
-  const left = Math.min(...[...centres.values()].map((centre) => centre.x)) - size.width / 2;
-  const layerOf = (centre: Point) => Math.round((centre.x - size.width / 2 - left) / step);
-  const layers = Math.max(...[...centres.values()].map(layerOf)) + 1;
+  const left = Math.min(...[...centers.values()].map((center) => center.x)) - size.width / 2;
+  const layerOf = (center: Point) => Math.round((center.x - size.width / 2 - left) / step);
+  const layers = Math.max(...[...centers.values()].map(layerOf)) + 1;
   const pitch = height + ROW_GAP;
   const wrap = { columns: columnsFor(layers, step, pitch, available), pitch, step };
   const placed = new Map<string, { position: Point; layer: number }>();
-  for (const [stage, centre] of centres) {
-    const layer = layerOf(centre);
-    const corner = { x: centre.x - size.width / 2 - left, y: centre.y - size.height / 2 };
+  for (const [stage, center] of centers) {
+    const layer = layerOf(center);
+    const corner = { x: center.x - size.width / 2 - left, y: center.y - size.height / 2 };
     placed.set(stage, { position: wrapPoint(corner, layer, wrap), layer });
   }
   const at = (stage: string) => placed.get(stage) ?? { position: { x: 0, y: 0 }, layer: 0 };

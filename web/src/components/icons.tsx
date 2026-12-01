@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 // The icon vocabulary's components (`@/lib/icons`): a concept's icon, and the GitHub mark Lucide does not draw.
 
-/** A concept's icon at the default size (16px), muted ink, hidden from assistive technology unless labelled. */
+/** A concept's icon at the default size (16px), muted ink, hidden from assistive technology unless labeled. */
 export function Icon({ name, className, ...props }: { name: IconName } & LucideProps) {
   const Glyph = Icons[name];
   return (

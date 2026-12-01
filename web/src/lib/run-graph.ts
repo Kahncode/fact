@@ -22,7 +22,7 @@ export const NODE_STATUS_LABELS: Record<NodeStatus, string> = {
   waiting: "Waiting on you",
 };
 
-/** Each status's node style; the dot uses the status colour, the border tells running and waiting apart at a glance. */
+/** Each status's node style; the dot uses the status color, the border tells running and waiting apart at a glance. */
 export const NODE_STYLES: Record<NodeStatus, string> = {
   not_started: "border-dashed border-status-queued",
   running: "border-status-running",
@@ -65,7 +65,7 @@ export interface GraphEdge {
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  /** The stage the view centres on and follows; undefined without a node. */
+  /** The stage the view centers on and follows; undefined without a node. */
   cursor: string | undefined;
 }
 
