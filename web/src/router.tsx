@@ -20,7 +20,7 @@ import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { LOGIN_PATH, signedIn } from "@/lib/session";
 
-// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/runs`, `/projects`,
+// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/projects`,
 // `/new/project`, and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees no page but `/login` (outside the app shell): any other goes there, and back to the page it
@@ -36,7 +36,7 @@ const rootRoute = createRootRoute({
   component: AppShell,
   notFoundComponent: () => (
     <Page title="Not found" width="narrow">
-      <Empty title="There is no page here" />
+      <Empty title="There is no page here" sketch="signpost" />
     </Page>
   ),
 });
@@ -68,22 +68,6 @@ const newProjectRoute = createRoute({
         onRegistered={(project) =>
           navigate({ to: "/projects/$project/onboarding", params: { project } })
         }
-      />
-    );
-  },
-});
-
-// Runs across projects; a project's Runs tab is the same page scoped to it.
-const runsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/runs",
-  validateSearch: parseRunsSearch,
-  component: function AllRuns() {
-    const navigate = runsRoute.useNavigate();
-    return (
-      <RunsPage
-        search={runsRoute.useSearch()}
-        onSearchChange={(search) => void navigate({ search })}
       />
     );
   },
@@ -262,7 +246,6 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   projectsRoute,
   newProjectRoute,
-  runsRoute,
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

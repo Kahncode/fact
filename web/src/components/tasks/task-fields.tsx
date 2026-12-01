@@ -1,7 +1,9 @@
+import { Select } from "@/components/ui/select";
 import type { Schemas } from "@/api/client";
 import { useSetTaskLabels, type LabelsChange } from "@/api/task-label-queries";
 import { None, Section } from "@/components/tasks/sidebar-section";
 import { Priority } from "@/components/tasks/task-bits";
+import { Tag } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 
 type Detail = Schemas["TaskDetail"];
@@ -20,7 +22,7 @@ function canEdit(task: Detail): boolean {
   return task.key.startsWith("gh:") && task.state !== "closed";
 }
 
-/** A field's value as a pill that opens its choices (a native select: keyboard and screen readers come with it). */
+/** A field's value as the UI's one dropdown (`Select`), filling the sidebar's column. */
 function Choice<T extends string>({
   name,
   value,
@@ -38,7 +40,7 @@ function Choice<T extends string>({
   urgent?: boolean;
 }) {
   return (
-    <select
+    <Select
       aria-label={name}
       value={value}
       disabled={disabled}
@@ -46,17 +48,15 @@ function Choice<T extends string>({
         const picked = options.find((option) => option === event.target.value);
         if (picked) onChange(picked);
       }}
-      className={cn(
-        "field-sizing-content h-6 cursor-pointer rounded-full border bg-card pr-1 pl-2.5 font-mono text-xs hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default",
-        urgent && "border-status-failed/40 font-semibold text-status-failed",
-      )}
+      danger={urgent}
+      className="w-full"
     >
       {options.map((option) => (
         <option key={option} value={option}>
           {option}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -110,8 +110,8 @@ function Labels({ labels }: { labels: readonly string[] }) {
   return (
     <ul aria-label="Labels" className="flex flex-wrap gap-1">
       {labels.map((label) => (
-        <li key={label} className="rounded-full border bg-card px-2 py-0.5 font-mono text-xs">
-          {label}
+        <li key={label}>
+          <Tag>{label}</Tag>
         </li>
       ))}
     </ul>
@@ -137,7 +137,7 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
         />
       </Section>
       <Section term="Priority">
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex flex-col gap-1">
           <Choice
             name="Priority"
             value={task.priority}

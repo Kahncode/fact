@@ -5,22 +5,14 @@ import type { Task } from "@/api/task-queries";
 import { RelativeTime } from "@/components/relative-time";
 import { TaskLink } from "@/components/links";
 import { StatusBadge } from "@/components/runs/run-bits";
-import { STATE_LABELS } from "@/lib/tasks-search";
+import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
 import { cn } from "@/lib/utils";
+import { Tag } from "@/components/ui/chip";
 import { Tooltip } from "@/components/ui/tooltip";
 
 // Pieces the Tasks page and a task's page share: the state badge, a run of the task, the priority.
 
 type TaskState = Schemas["TaskState"];
-
-const STATE_TONES: Record<TaskState, string> = {
-  ready: "bg-status-passed",
-  running: "bg-status-running",
-  blocked: "bg-status-queued",
-  planned: "bg-status-queued",
-  needs_human: "bg-status-waiting",
-  closed: "bg-status-queued",
-};
 
 export function TaskStateBadge({ state }: { state: TaskState }) {
   return (
@@ -94,11 +86,8 @@ export function OtherLabels({ labels }: { labels: readonly string[] }) {
   return (
     <ul aria-label="Labels" className="flex flex-wrap gap-1">
       {shown.map((label) => (
-        <li
-          key={label}
-          className="rounded-full border px-2 text-xs leading-5 text-muted-foreground"
-        >
-          {label}
+        <li key={label}>
+          <Tag muted>{label}</Tag>
         </li>
       ))}
     </ul>

@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
 
-// Hand-drawn touches (docs/spec/11-ui-and-notifications.md, Look and feel): the circled active tab, the inbox badge,
-// the empty states. Pencil-like strokes that do not close cleanly; never used on data or the workflow graph.
+// Hand-drawn touches (docs/spec/11-ui-and-notifications.md, Look and feel): the circled active tab, the inbox badge
+// (the empty states' sketches are in `sketches.tsx`). Pencil-like strokes that do not close cleanly; never used on data
+// or the workflow graph.
 
 /**
  * Loose pencil loops, each two passes as a hand circles a word: a full loop that overshoots its start, then a shorter
@@ -79,27 +80,6 @@ export function HandBlob({ className }: { className?: string }) {
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
-    </svg>
-  );
-}
-
-/** The empty states' sketch: an open tray with a scribble above it. */
-export function HandEmptyTray({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 120 70"
-      className={cn("h-16 w-28 text-ink-muted", className)}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 40 L 30 41 C 34 50, 40 53, 60 52 C 80 52, 86 49, 90 40 L 109 39" />
-      <path d="M11 41 C 10 52, 11 60, 13 64 C 45 66, 80 66, 108 63 C 110 56, 110 47, 109 38" />
-      <path d="M12 40 L 28 15 C 50 13, 72 14, 92 14 L 108 39" />
-      <path d="M46 6 C 52 2, 56 9, 61 5 C 66 1, 70 8, 75 4" className="text-sage" />
     </svg>
   );
 }

@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type Schemas } from "@/api/client";
 import { refusal, useRefetchTasks, type TaskDetail } from "@/api/task-queries";
 
-// Editing fact's labels on a task from its page (`PATCH .../tasks/{key}/labels`): ready, priority, type, complexity.
+// Editing fact's labels on a task from its page (`PATCH .../tasks/{key}/labels`): ready, priority, type, complexity;
+// and syncing a task from its tracker now (`POST .../tasks/{key}/sync`).
 
 export type LabelsChange = Schemas["TaskLabelsIn"];
 
@@ -62,4 +63,27 @@ export function useSetTaskLabels(project: string, key: string) {
     },
     onSettled: refetch,
   });
+}
+
+/**
+ * Sync an issue from GitHub now (`POST .../tasks/{key}/sync`), from the search box (which opens the task's page at
+ * once): the task lists, the page and the search read again once the mirror has it.
+ */
+export function useSyncTask() {
+  const client = useQueryClient();
+  const refetch = useRefetchTasks();
+  const sync = useMutation({
+    mutationFn: async ({ project, key }: { project: string; key: string }) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/tasks/{key}/sync",
+        { params: { path: { project, key } } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: () => Promise.all([refetch(), client.invalidateQueries({ queryKey: ["search"] })]),
+  });
+  return (project: string, key: string) => {
+    sync.mutate({ project, key });
+  };
 }
