@@ -1,6 +1,6 @@
 # Module 60 — Narrative / Story
 
-> Status: done (session 1, 1 Dec 2026). Participant: Samuel.
+> Status: done (session 1, 1 Dec 2026). Participant: the founder.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ### Q1. The day it started: where, what had happened, the first thing built
 
-> "I started building it last Tuesday, and that was after a lot of research, and I decided that I would build my own. And after talking to Olivier as well to see what kind of modern workflows are in the real sort of business world, what they use."
+> "I started building it last Tuesday, and that was after a lot of research, and I decided that I would build my own. And after talking to [a startup founder] as well to see what kind of modern workflows are in the real sort of business world, what they use."
 
 > "after being myself burnt and not understanding how I am going to be able to take or achieve the projects that I want to achieve. There's so many different things that I want to do, and I want to make it manageable for myself."
 
@@ -20,7 +20,7 @@
 
 > "It is so hard because when this thing is basically using time, right? So if it's not running at night, then you're losing time. So you want to fix it, you want to get the last changes in, you want to plan enough backlogs so it has tasks to chew through."
 
-> "I've been all night going to sleep super late because it's so creative. I'm in the flow, I'm enjoying this process very much, but I find myself doing so many sessions at the same time to try and keep it running, fix the bugs that I see, improve the UI, plan more backlog, and it just never ends, right? And so at some point I have to pull back a bit from it, but that is the story of Fact so far."
+> "I've been [working late] because it's so creative. I'm in the flow, I'm enjoying this process very much, but I find myself doing so many sessions at the same time to try and keep it running, fix the bugs that I see, improve the UI, plan more backlog, and it just never ends, right? And so at some point I have to pull back a bit from it, but that is the story of Fact so far."
 
 Timeline (interview date 1 Dec 2026, a Tuesday): started Tue 24 Nov 2026; running its own tasks in a sandbox after about a day; the dynamic upgrade system rebuilt at least three times; UI from Sat 28 Nov; now UI and cloud. One week old.
 

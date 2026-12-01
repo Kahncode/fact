@@ -1,6 +1,6 @@
 # Module 40 — Personality & Archetype
 
-> Status: done (session 1, 1 Dec 2026). Participant: Samuel.
+> Status: done (session 1, 1 Dec 2026). Participant: the founder.
 
 ---
 
@@ -8,9 +8,9 @@
 
 ### "If the brand were a person, how would they walk into a room?"
 
-> "if fact were a person, they would be dressed very casual, maybe hipster. They would maybe be a game developer like me, rather than someone who has worked in business or B2B SaaS or, you know, Silicon Valley shit."
+> "if fact were a person, they would be dressed very casual, maybe hipster. They would maybe be a game developer like me, rather than someone who has worked in business or B2B SaaS or, you know, Silicon Valley [...]."
 
-> "We're European and we don't give a shit, and we're proud of who we are, and we have nothing to prove. And we're chill, and we're direct, and we're not trying to sell. We're not hustlers. We're not trying to show the latest KPI that we have achieved."
+> "We're European and we don't [care], and we're proud of who we are, and we have nothing to prove. And we're chill, and we're direct, and we're not trying to sell. We're not hustlers. We're not trying to show the latest KPI that we have achieved."
 
 > "We're just good architects and good engineers, and we know our skill and we know our trade. And we're proud of that trade, and we want to pioneer the next frontier of that."
 
@@ -22,7 +22,7 @@
 
 > "boasting our fact that we are building ourselves, that's really great. Boasting that we are open source, boasting that we are burning through an insane amount of tokens, boasting that our only limiter is our credit card at this stage."
 
-> "I would never say like 3 times faster delivery. What the fuck? But I would say, hey, thanks to our experiments feature, we have optimized our costs and our throughput from this to that."
+> "I would never say like 3 times faster delivery. [...] But I would say, hey, thanks to our experiments feature, we have optimized our costs and our throughput from this to that."
 
 ### Archetype instinct (which of the 12 resonates immediately, and why?)
 
@@ -42,19 +42,19 @@
 
 ### Q4b. (founder's caveat on 37signals)
 
-> "DHH is quite a controversial person. Not that I care about being a little bit controversial, but I don't know if I want to be fully associated to it. I have my own little positioning and opinions, right?"
+> "[Its founder] is quite a controversial person. Not that I care about being a little bit controversial, but I don't know if I want to be fully associated to it. I have my own little positioning and opinions, right?"
 
-> "for a tech brand, I don't mind being in the spotlight, but I think my other project, it was harder for me. Like I have a dating app and it felt really out of place to be the face of the dating app."
+> "for a tech brand, I don't mind being in the spotlight, but [on another, consumer project] it was harder for me. [...] it felt really out of place to be the face of [it]."
 
 > "I do like that they are opinionated. I am opinionated and I don't want to shy away from my opinions to make people buy my product or like me."
 
-### Q5. What should Olivier feel when he closes the tab?
+### Q5. What should the startup founder feel when he closes the tab?
 
 > "He should feel excited about the features to come. He should feel like this is expensive. He should feel that this is not draining him and that he's being in the flow and in creative mode and thinking about how to make his app better and making architectural decisions about his app and seeing them being done really fast. And so that feedback loop should be very, very satisfying for him."
 
 (Transcription note: "expensive" is probably "expansive"; to confirm.)
 
-### Q6. What should Olivier never feel?
+### Q6. What should the startup founder never feel?
 
 > "He should never feel burnt. He should never feel that it is producing slop. He should never feel that he's not in control and that he doesn't have visibility. He should never feel that it's asking too much of his human input and that he can't keep up and that he's the bottleneck."
 
@@ -74,11 +74,11 @@
 
 ### One brand or public figure whose personality register the brand aspires to
 
-- **37signals**: the copy closest to what he wants; anti-hustle, "joy of missing out" (Q4). Take the opinionated copy, not the association with DHH's controversies (Q4b).
+- **37signals**: the copy closest to what he wants; anti-hustle, "joy of missing out" (Q4). Take the opinionated copy, not the association with its founder's controversies (Q4b).
 - **Railway**: casual, design-led (Q4).
 - **Teenage Engineering**: polished, very designed, not techy (Q4).
 - **Supabase**: the open source ecosystem and model, hosted beside it; possibly fundraising one day (Q4).
-- Founder note for module 70: "I actually hate promoting myself", not on social media (Q4); fine in the spotlight for a tech brand, unlike his dating app (Q4b).
+- Founder note for module 70: "I actually hate promoting myself", not on social media (Q4); fine in the spotlight for a tech brand, unlike a previous consumer project (Q4b).
 - Opinions are not softened to sell: "I don't want to shy away from my opinions to make people buy my product or like me" (Q4b).
 
 ### How should the brand make clients feel? (not think — feel)
@@ -94,7 +94,7 @@
 
 - **Creator (primary):** proud of the trade, builds useful things, architecture over syntax, the factory that builds itself.
 - **Explorer (secondary):** the frontier, only where it is useful (Q3).
-- **Outlaw (shadow, an edge, not the core):** provocative, anti-corporate, "we don't give a shit", "fork it", candid about risk. Kept in check by the calm: it never shouts.
+- **Outlaw (shadow, an edge, not the core):** provocative, anti-corporate, "we don't care", "fork it", candid about risk. Kept in check by the calm: it never shouts.
 - **Sage (method):** experiments, measurement, science; boasts are lab results.
 
 The signature tension: a frontier product in a calm, crafted, coffee-shop skin. Cocky about the work, relaxed about everything else.
@@ -103,7 +103,7 @@ The signature tension: a frontier product in a calm, crafted, coffee-shop skin. 
 
 | Dimension | Score | Why |
 | --- | --- | --- |
-| Sincerity | 5 | No bullshit, candid about risk, stated margins |
+| Sincerity | 5 | No nonsense, candid about risk, stated margins |
 | Excitement | 4 | Provocative, frontier, jokes; not hype |
 | Competence | 5 | Architects and engineers who know their trade |
 | Sophistication | 3 | Polished and designed (Teenage Engineering), never luxury or corporate |
@@ -129,6 +129,6 @@ The signature tension: a frontier product in a calm, crafted, coffee-shop skin. 
 ### Open questions / tensions with Module 50 Voice
 
 - Cocky and provocative vs calm and cozy: which surfaces get which (landing vs app).
-- Swearing: the founder swears freely in conversation ("what the fuck", "don't give a shit"); is any of it on the landing page?
+- Swearing: the founder swears freely in conversation; is any of it on the landing page?
 - "Developers will die": public line or private conviction.
-- Opinions never softened (Q4b), but not DHH-style controversy.
+- Opinions never softened (Q4b), but not personality-driven controversy.

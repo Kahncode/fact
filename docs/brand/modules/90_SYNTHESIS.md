@@ -1,6 +1,6 @@
 # Module 90 — Master Brandbook (Synthesis)
 
-> Status: draft for review (session 1, 1 Dec 2026). Participant: Samuel. Built from modules 10 to 70 and `docs/brand/research/competitors-2026-12.md`. The voice rules a writer or agent applies are in `docs/brand/voice.md`; this file is the why behind them.
+> Status: draft for review (session 1, 1 Dec 2026). Participant: the founder. Built from modules 10 to 70 and `docs/brand/research/competitors-2026-12.md`. The voice rules a writer or agent applies are in `docs/brand/voice.md`; this file is the why behind them.
 
 ---
 
@@ -48,7 +48,7 @@ fact sits between Lovable (no engineering, results without control) and Warp or 
 
 ### 3. Audience (from Module 30)
 
-> **Ideal Client Profile (one-paragraph portrait):** Olivier runs a startup. He is already deep in Claude Code, orchestrating with skills and skill swarms, and is resizing his team around tokens instead of headcount (20 developers to 6). He is not in pain; he is ambitious. He sees another frontier and wants to know whether it is within reach. One screenshot of fact was enough for him to ask for a call.
+> **Ideal Client Profile (one-paragraph portrait):** A startup founder (a persona drawn from a real prospect). He is already deep in Claude Code, orchestrating with skills and skill swarms, and is resizing his team around tokens instead of headcount. He is not in pain; he is ambitious. He sees another frontier and wants to know whether it is within reach. One screenshot of fact was enough for him to ask for a call.
 >
 > **Niche the brand is building toward:** engineers who would rather architect than babysit: technical founders, developer shops and agencies, senior engineers running several projects alone.
 >
@@ -80,7 +80,7 @@ Objections to answer (not yet validated with prospects): Is it secure? Can I cus
 > - _Brand as person (personality):_ a European engineer in a patterned shirt with nothing to prove: chill, direct, proud of the trade, cocky about the work, honest about the risk.
 > - _Brand as symbol:_ the hand-drawn mark; the public instance building itself.
 >
-> **Brand associations:** builds itself; for humans; calm; no bullshit; open source.
+> **Brand associations:** builds itself; for humans; calm; no nonsense; open source.
 >
 > **Brand equity signals:** what users would miss: "its no bullshit approach and cozy interface that makes it relaxing and reliable and enjoyable again to be a builder and an architect."
 
@@ -110,7 +110,7 @@ The reader is the hero (burnt to flow, developer to architect); fact is the guid
 
 ### 7. Founder / organisation brand boundary (from Module 70)
 
-> **What the founder brand owns:** Samuel Kahn / Kahncode (kahncode.com): a serious engineer, architect and entrepreneur across many projects (18 years of games, an exited startup, fact, what comes next), never defined by one. Any agency brands built on fact.
+> **What the founder brand owns:** the founder's own brand, Kahncode (kahncode.com): a serious engineer, architect and entrepreneur across many projects (18 years of games, an exited startup, fact, what comes next), never defined by one. Any agency brands built on fact.
 >
 > **What the organisation brand owns:** fact and sofact.dev: the product, the public instance, the landing page, the docs and the blog, all in "we". The founder's only trace on sofact.dev is a footnote, "Built by Kahncode", linking to kahncode.com.
 
@@ -133,7 +133,7 @@ The reader is the hero (burnt to flow, developer to architect); fact is the guid
 
 ### 9. Open questions deferred to next session
 
-- Validate the objections with real prospects (Olivier's call).
+- Validate the objections with real prospects (the startup founder's call).
 - Visual identity (logo, palette, type) is described here only in words; a design pass could document it.
 
 ### 10. Practical next steps

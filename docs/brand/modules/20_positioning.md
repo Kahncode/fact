@@ -1,6 +1,6 @@
 # Module 20 — Positioning
 
-> Status: done (session 1, 1 Dec 2026). Participant: Samuel.
+> Status: done (session 1, 1 Dec 2026). Participant: the founder.
 
 ---
 

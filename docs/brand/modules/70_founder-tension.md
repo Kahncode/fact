@@ -1,6 +1,6 @@
 # Module 70 — Founder Brands vs Studio Brand
 
-> Status: done (session 1, 1 Dec 2026). Participant: Samuel.
+> Status: done (session 1, 1 Dec 2026). Participant: the founder.
 
 ---
 
@@ -10,17 +10,17 @@
 
 > "this can be extremely beneficial for me and also show me as more than a game developer, which is my background." (module 10, Q3)
 
-> "I'm not a developer, I'm an architect. I'm a software engineer. I'm a INSA de Toulouse diplôme d'ingénieur engineer." (module 10, Q7)
+> "I'm not a developer, I'm an architect. I'm a software engineer." (module 10, Q7)
 
 > "I actually hate promoting myself." Not on social media. (module 40, Q4)
 
-> "for a tech brand, I don't mind being in the spotlight, but I think my other project, it was harder for me. Like I have a dating app and it felt really out of place to be the face of the dating app." (module 40, Q4b)
+> "for a tech brand, I don't mind being in the spotlight, but [on another, consumer project] it was harder for me. [...] it felt really out of place to be the face of [it]." (module 40, Q4b)
 
 > "We is me for now, and maybe one day a team of maintainers." (module 50, Q2)
 
 > "the agency might be another brand, and you might run like 10 virtual agencies branded differently for different slices of the market" (module 30, Q3)
 
-### Q1. In three years, what should people think when they hear "Samuel Kahn"? Is fact how they come to think it?
+### Q1. In three years, what should people think when they hear the founder's name? Is fact how they come to think it?
 
 > "I don't want to be defined by any one of the projects that I've done, and I will certainly probably do more things in a year. In fact, will enable me to do more things."
 
@@ -36,13 +36,13 @@
 
 (Transcription note: "cancode.com" is kahncode.com; "built by Code" is probably "Built by Kahncode".)
 
-### Q3. The blog: fact's "we" or signed by Samuel?
+### Q3. The blog: fact's "we" or signed by the founder?
 
 > "We (the authors and maintainers, even if just me)"
 
 ### Is the founder personally known in the market? How?
 
-- Games, 18 years; a startup he exited; a dating app (Q1, module 40).
+- A long career in games; a startup he exited; other projects (Q1, module 40).
 
 ### What does the founder want for their personal brand in 3–5 years?
 
@@ -58,7 +58,7 @@ Institutional by choice, from day one. fact is a product brand that speaks for i
 
 ### What the founder brand should own (and keeps owning)
 
-- Samuel Kahn / Kahncode (kahncode.com): a serious engineer, architect and entrepreneur across many projects (18 years of games, an exited startup, fact, what comes next). Not defined by any one of them.
+- The founder's own brand, Kahncode (kahncode.com): a serious engineer, architect and entrepreneur across many projects (18 years of games, an exited startup, fact, what comes next). Not defined by any one of them.
 - The agency brands built on fact (module 30), if they happen.
 
 ### What the organisation brand needs to own (independently of the founder)

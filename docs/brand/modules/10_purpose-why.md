@@ -1,6 +1,6 @@
 # Module 10 — Purpose / Why
 
-> Status: done (session 1, 1 Dec 2026). Participant: Samuel.
+> Status: done (session 1, 1 Dec 2026). Participant: the founder.
 
 ---
 
@@ -20,7 +20,7 @@
 
 > "the goal is to be open source, and we're very proud of that. We're going to be developing in public. You're going to be able to see the fact working on itself publicly."
 
-> "It is also an experiment to be at the frontier and do crazy things that might blow up my machine, my bank account, and ultimately unravel my entire life."
+> "It is also an experiment to be at the frontier and do crazy things that might blow up my machine [...]."
 
 > "There probably are serious security concerns, among other things, but we're welcoming everyone, and we think that doing it open source will encourage people to find and report vulnerabilities rather than exploit them. And ultimately, this benefits everybody doing software factories."
 
@@ -91,11 +91,11 @@ Interviewer notes: resolves the contradiction (calm is how fact behaves, not a p
 
 > "I think maybe the belief is deeper. The belief is that architecture was undervalued before and that it should have been a really important thing before. That's how we prevent accumulating technical debt. Today, a good architect with a factory can actually do much better than a team of people that didn't have a good architect and just a bunch of developers."
 
-> "I'm not a developer, I'm an architect. I'm a software engineer. I'm a INSA de Toulouse diplôme d'ingénieur engineer. And I'm not a developer. And so, yes, developers will die because developers do not bring anything to the table anymore. But a great architect needs to be able to focus on architecture."
+> "I'm not a developer, I'm an architect. I'm a software engineer. [...] And I'm not a developer. And so, yes, developers will die because developers do not bring anything to the table anymore. But a great architect needs to be able to focus on architecture."
 
 > "the architect doesn't need a factory. The architect needs to elevate themselves above language and syntax concerns and focus purely on architecture. And I want to give them the best tool to do that."
 
-> "recapturing the joy of building is also important. It's very important. Many people are leaving the industry right now, so me included. I think this is probably my last stand. And if in a few years the job isn't what I want it to be, then yeah, I might look for something else."
+> "recapturing the joy of building is also important. It's very important. [...]"
 
 > "The landing page will regenerate itself, for example, on a weekly basis or whenever there is a major release to showcase new features. And so, yep, we sort of go for the full nihilistic, abandon yourself fully to the AI type of thing, because that's what moving on to spec-driven development and this kind of factory really means. You need to let go and accept that the agents will do some work and it won't be perfect work. And your goal is to put the guardrails in place so it doesn't spill out of the frame that you want it to be in. But you can no longer be a minute craftsman, which I also was. I was a great architect and a minute craftsman."
 
@@ -133,7 +133,6 @@ Interviewer notes: resolves the contradiction (calm is how fact behaves, not a p
 - "A good architect with a factory can do much better than a team of developers without one."
 - "I'm not a developer, I'm an architect."
 - "You need to let go … put the guardrails in place so it doesn't spill out of the frame."
-- "Probably my last stand."
 - "Keep calm and steer your agents." (placeholder spirit, not final)
 - "No bullshit approach and cozy interface … relaxing and reliable and enjoyable again."
 
@@ -156,10 +155,10 @@ Interviewer notes: resolves the contradiction (calm is how fact behaves, not a p
 
 ### Open questions / threads to pursue in later modules
 
-- Who exactly is "you": solo senior engineers and CTOs like Samuel, or any developer? (module 30)
+- Who exactly is "you": solo senior engineers and CTOs like the founder, or any developer? (module 30)
 - What the alternative to fact is in the reader's head: skills-only setups, Warp, internal factories (module 20).
 - "Provocative, direct, a little bit cocky" against "cozy, relaxing, reliable": both hold; map them to surfaces (modules 40 and 50).
-- Samuel as "more than a game developer": the founder brand vs fact (module 70).
+- The founder as "more than a game developer": the founder brand vs fact (module 70).
 
 ### How does this Why constrain or enable positioning? (bridge to Module 20)
 

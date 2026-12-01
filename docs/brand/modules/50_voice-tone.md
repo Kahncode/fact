@@ -34,7 +34,7 @@ Pronoun system (Q2):
 | Word | Who | Where |
 | --- | --- | --- |
 | fact | the product, in the third person; never "I" | everywhere |
-| we | the maintainers: Samuel today, maybe a team one day | landing page, docs, blog; never in the app's status text |
+| we | the maintainers: the founder today, maybe a team one day | landing page, docs, blog; never in the app's status text |
 | you | the reader, one person | everywhere; the app addresses you directly ("Needs you") |
 | humans | the role next to the agents, counted in the stats and named in the thesis | metrics ("PRs that needed a human"), landing copy |
 
@@ -64,7 +64,7 @@ Decided (Q5): say it (option 1). Interviewer's framing to keep it fair: aim at t
 
 > "we write actually American English. However, we definitely do not use the American dates system or metrics because that is just [...]. We are European. But I think international English tends to be American, and I probably write more American English myself than British English."
 
-(Raw note: one word redacted, an ableist slur, kept out of a public repository.)
+(Raw note: one word removed.)
 
 Decided (Q6): American spelling (color, labeled, canceled, behavior); European dates and units (1 Dec 2026, metric). Supersedes the "British spelling" observed in the repo's UI copy.
 
