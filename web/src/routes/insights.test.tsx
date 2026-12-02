@@ -74,9 +74,9 @@ const PROJECT: Schemas["ProjectInsights"] = {
   project: "acme",
   runs: 7,
   days: [
-    { day: "2026-11-27", merged_by_fact: 2, merged_after_review: 0, failed: 1, other: 0 },
-    { day: "2026-11-28", merged_by_fact: 0, merged_after_review: 1, failed: 2, other: 0 },
-    { day: "2026-11-29", merged_by_fact: 0, merged_after_review: 0, failed: 0, other: 1 },
+    { day: "2026-11-27", auto_merged: 2, human_review: 0, failed: 1, other: 0 },
+    { day: "2026-11-28", auto_merged: 0, human_review: 1, failed: 2, other: 0 },
+    { day: "2026-11-29", auto_merged: 0, human_review: 0, failed: 0, other: 1 },
   ],
   merged_days: [
     { day: "2026-11-27", no_person: 2, needed_person: 0 },
@@ -141,7 +141,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   expect(tile("Total cost").getByText("2 steps reported no cost")).toBeInTheDocument();
   expect(tile("Average cost per task").getByText("$4.13")).toBeInTheDocument();
   expect(tile("Needed a human").getByText("50%")).toBeInTheDocument();
-  expect(tile("Merged by fact").getByText("67%")).toBeInTheDocument();
+  expect(tile("Auto merged").getByText("67%")).toBeInTheDocument();
 
   const merges = screen.getByRole("list", { name: "PRs merged per day legend" });
   expect(
@@ -157,7 +157,7 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
     within(legend)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Merged by fact2", "Merged after human review1", "Other1", "Failed3"]);
+  ).toEqual(["Auto merged2", "Human review1", "Other1", "Failed3"]);
   expect(screen.getByRole("img", { name: "Runs per day: 7 runs over 3 days" })).toBeInTheDocument();
   // an unknown cost is never 0: the total says so, and the legend names the rings marking those days
   const cost = within(screen.getByLabelText("Cost per day figures"));

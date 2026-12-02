@@ -32,7 +32,7 @@ const WEEK: Schemas["Insights"] = {
   from: "2026-11-23T00:00:00Z",
   to: "2026-11-29T12:00:00Z",
   runs: 7,
-  days: [{ day: "2026-11-29", merged_by_fact: 1, merged_after_review: 0, failed: 1, other: 0 }],
+  days: [{ day: "2026-11-29", auto_merged: 1, human_review: 0, failed: 1, other: 0 }],
   merged_days: [{ day: "2026-11-29", no_person: 1, needed_person: 0 }],
   cost_days: [],
   action_days: [],

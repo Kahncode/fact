@@ -486,6 +486,11 @@
       "DayRuns": {
         "description": "The runs created on one UTC day, by how they ended.",
         "properties": {
+          "auto_merged": {
+            "default": 0,
+            "title": "Auto Merged",
+            "type": "integer"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -496,14 +501,9 @@
             "title": "Failed",
             "type": "integer"
           },
-          "merged_after_review": {
+          "human_review": {
             "default": 0,
-            "title": "Merged After Review",
-            "type": "integer"
-          },
-          "merged_by_fact": {
-            "default": 0,
-            "title": "Merged By Fact",
+            "title": "Human Review",
             "type": "integer"
           },
           "other": {

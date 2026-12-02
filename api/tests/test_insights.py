@@ -51,7 +51,7 @@ async def seeded(app: FastAPI) -> None:
     """
     Six runs in the window and one before it.
 
-    r1 merged by fact (implement retried) with two PRs on day 1, r2 merged after review on day 3, touched, r3 failed at checks after a touch, r4 stopped
+    r1 auto merged (implement retried) with two PRs on day 1, r2 merged after review on day 3, touched, r3 failed at checks after a touch, r4 stopped
     (`plan` workflow), r5 still running with a finished agent step that reported no cost, r6 (`plan` workflow)
     succeeded after a question answered on the task, with no touch.
     """
@@ -130,7 +130,7 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    days = [(d["day"], d["merged_by_fact"], d["merged_after_review"], d["failed"], d["other"]) for d in body["days"]]
+    days = [(d["day"], d["auto_merged"], d["human_review"], d["failed"], d["other"]) for d in body["days"]]
     assert days == [("2026-01-01", 1, 1, 0, 0), ("2026-01-02", 0, 0, 1, 1), ("2026-01-03", 0, 0, 0, 2)]
     assert (body["from"], body["runs"], body["tasks_done"], body["cost_unknown_steps"]) == (
         "2026-01-01T00:00:00Z",
@@ -165,8 +165,8 @@ async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client:
     counts = {
         "day's failed": (body["days"][1]["failed"], {"bucket": "failed", **day2}),
         "day's other": (body["days"][1]["other"], {"bucket": "other", **day2}),
-        "auto merged": (sum(d["merged_by_fact"] for d in body["days"]), {"bucket": "auto_merged"}),
-        "human review": (sum(d["merged_after_review"] for d in body["days"]), {"bucket": "human_review"}),
+        "auto merged": (sum(d["auto_merged"] for d in body["days"]), {"bucket": "auto_merged"}),
+        "human review": (sum(d["human_review"] for d in body["days"]), {"bucket": "human_review"}),
         "needed a person": (round(body["needed_person_share"] * finished), {"needed_person": True}),
         "failed at checks": (stages["checks"]["failed_runs"], {"failed_stage": "checks"}),
         "implement once": (implement["once"], {"stage": "implement", "attempts": 1}),
