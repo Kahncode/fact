@@ -68,6 +68,8 @@ async def test_its_runs_clone_the_subject_and_share_a_branch_and_the_handoff_not
         row = await store.find(session, KEY)
         assert row is not None
         assert (row.body, row.subject, row.state) == (BODY, "widget", "open")
+        row.labels = ["type:chore", "fact:needs-review"]  # set on its row, as the worker's label writes do
+        await session.commit()
     fake = FailingClient()
     app.state.temporal = Connection(fake)  # type: ignore[arg-type]
 
@@ -78,6 +80,7 @@ async def test_its_runs_clone_the_subject_and_share_a_branch_and_the_handoff_not
     assert (spec.project, spec.subject, spec.home_repo) == (PROJECT, "widget", "acme/widget")
     assert [(r.full_name, r.branch) for r in spec.repos] == [("acme/widget", BRANCH)]
     assert spec.task.acceptance_criteria == ["its config is merged"]
+    assert spec.task.labels == ["type:chore", "fact:needs-review"]
 
     await finish(client, first.json()["run_id"], "stopped")
     app.state.artifacts.put_bytes(handoff_key(first.json()["run_id"]), b"## Handoff\n")
@@ -86,6 +89,7 @@ async def test_its_runs_clone_the_subject_and_share_a_branch_and_the_handoff_not
     assert second.status_code == HTTPStatus.CREATED, second.text
     assert [r.branch for r in fake.inputs[1].repos] == [BRANCH]
     assert fake.inputs[1].handoff_ref == handoff_key(first.json()["run_id"])
+    assert fake.inputs[1].task.labels == ["type:chore", "fact:needs-review"]  # a resumed run reads them again
 
 
 @pytest.mark.usefixtures("created")

@@ -10,6 +10,10 @@ $task_body
 
 $acceptance_criteria
 
+## Labels
+
+$task_labels
+
 ## Context
 
 $context
@@ -19,7 +23,7 @@ $handoff
 ## How to work
 
 1. Read `WORKSPACE.md`, then the instructions of each repository you touch (`AGENTS.md` or `CLAUDE.md`).
-2. Work out what the task asks for. Its title, body and acceptance criteria tell you; a label, when you see one, is only a hint and may be wrong.
+2. Work out what the task asks for. Its title, body and acceptance criteria tell you. Its labels are only a hint the person chose (`type:bug` suggests a bug fix, `complexity:complex` a larger change) and may be wrong: where the task text says otherwise, the text wins.
    - **Build or change something** (a feature, a chore, a refactor): implement it so every acceptance criterion holds.
    - **Fix a bug:** reproduce it first, with a test that fails for the right reason, then find why it happens before you change anything. Fix it where it originates, even when that is broader than the symptom, as long as it fits this session. A guard, a special case, a retry or a swallowed error placed where the bug shows rather than where it comes from is a workaround, and a workaround is never shipped quietly: when the fix at the cause is a large refactor, stop and answer `blocked` with a `question` that lays out the options (the workaround now, the full fix in this run, or splitting the work), what each costs and the one you recommend.
 3. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.

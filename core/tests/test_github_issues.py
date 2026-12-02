@@ -66,6 +66,7 @@ async def test_get_reads_an_issue() -> None:
     # blocked-by links first, then `Depends on` lines, without repeats
     assert task.depends_on == ["gh:acme/app#5", "gh:acme/lib#4", "gh:acme/app#3", "gh:acme/app#2"]
     assert task.priority == "high"
+    assert task.labels == ["fact:ready", "type:bug", "complexity:trivial", "priority:high"]
     assert branch_name(task.key) == "fact/gh-12"
     auth = {r.headers["Authorization"] for r in github.requests}
     assert auth == {"Bearer tok-acme/app"}

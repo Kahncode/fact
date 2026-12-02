@@ -73,6 +73,7 @@ class Task(_Model):
     type: TaskType = "feature"
     complexity: Complexity = "standard"
     priority: Priority = "medium"
+    labels: list[str] = Field(default_factory=list)  # every label the task carries, `fact:*` ones too, in their order
     depends_on: list[str] = Field(default_factory=list)
     needs_human: bool = False  # an issue carrying `fact:needs-human`: held until a person releases it
 

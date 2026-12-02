@@ -7,7 +7,14 @@ from fact.core.settings import REPO_ROOT
 from fact.core.types import Task
 from fact.worker.prompts import PromptError, output_schema, render, render_prompt
 
-TASK = Task(key="gh:acme/widget#1", id="T-1", title="Add a thing", body="Body text", acceptance_criteria=["one", "two"])
+TASK = Task(
+    key="gh:acme/widget#1",
+    id="T-1",
+    title="Add a thing",
+    body="Body text",
+    acceptance_criteria=["one", "two"],
+    labels=["type:bug", "fact:ready"],
+)
 
 
 def _write(root: Path, name: str, text: str) -> None:
@@ -17,9 +24,13 @@ def _write(root: Path, name: str, text: str) -> None:
 
 
 def test_all_placeholders(tmp_path: Path) -> None:
-    _write(tmp_path, "p", "$task_id|$task_title|$task_body|$acceptance_criteria|$context|$workspace|$stage_id|$$5")
+    _write(
+        tmp_path,
+        "p",
+        "$task_id|$task_title|$task_body|$acceptance_criteria|$task_labels|$context|$workspace|$stage_id|$$5",
+    )
     text = render_prompt(tmp_path, "p", TASK, "ctx", "/ws", "implement")
-    assert text == "T-1|Add a thing|Body text|- one\n- two|ctx|/ws|implement|$5"
+    assert text == "T-1|Add a thing|Body text|- one\n- two|- type:bug\n- fact:ready|ctx|/ws|implement|$5"
 
 
 def test_unreadable_prompt(tmp_path: Path) -> None:
@@ -32,6 +43,12 @@ def test_no_criteria(tmp_path: Path) -> None:
     _write(tmp_path, "p", "$acceptance_criteria")
     task = TASK.model_copy(update={"acceptance_criteria": []})
     assert render_prompt(tmp_path, "p", task, "", "/ws") == "(none listed)"
+
+
+def test_no_labels(tmp_path: Path) -> None:
+    _write(tmp_path, "p", "$task_labels")
+    task = TASK.model_copy(update={"labels": []})
+    assert render_prompt(tmp_path, "p", task, "", "/ws") == "(none)"
 
 
 def test_values_are_not_rendered_again() -> None:

@@ -207,6 +207,7 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
             type=task_type(labels),
             complexity=complexity(labels),
             priority=priority(labels),
+            labels=labels,
             depends_on=[d for d in unique_keys(deps) if d.lower() != own.lower()],
             needs_human=NEEDS_HUMAN.lower() in (n.lower() for n in labels),
         )
