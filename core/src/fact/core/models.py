@@ -2,8 +2,8 @@
 ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
 
 Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
-and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes and pool tokens are in
-`fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats in
+and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
+`fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats in
 `fact.core.runner_models`, the usage reads in `fact.core.usage_models`, the factory versions the API ran in
 `fact.core.version_models`.
 
@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base

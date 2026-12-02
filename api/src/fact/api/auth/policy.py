@@ -83,7 +83,8 @@ def _require(kind: Kind, viewer: Viewer) -> None:
 def viewer_of(caller: Caller | None) -> Viewer:
     if caller is None:
         return ANONYMOUS
-    return Viewer(Principal(caller.auth_class.value), pool=caller.pool)
+    user_id = caller.identity.user_id if caller.identity is not None else None
+    return Viewer(Principal(caller.auth_class.value), pool=caller.pool, user_id=user_id)
 
 
 async def resolve_viewer(request: Request, *, webhook: bool = False) -> Viewer:

@@ -2,8 +2,8 @@
 The browser's session cookie: signed, so it holds across API restarts with nothing stored.
 
 Its value is `<expiry>.<nonce>.<identity>.<signature>`, the HMAC-SHA256 of `<expiry>.<nonce>.<identity>` under a key
-derived from the provider's secret (locally `fact dev`'s token). `<identity>` is who signed in with Supabase (name,
-email, avatar, provider; each field capped, so the cookie stays small) as base64url JSON, empty for a local sign-in. It is httpOnly, `SameSite=Strict`, and `Secure` unless the API is
+derived from the provider's secret (locally `fact dev`'s token). `<identity>` is who signed in: their `users` id and,
+with Supabase, their name, email, avatar and provider (each field capped, so the cookie stays small), as base64url JSON. It is httpOnly, `SameSite=Strict`, and `Secure` unless the API is
 reached on localhost. A write it authenticates must come with the API's own `Origin`.
 """
 
@@ -29,8 +29,9 @@ FIELD_MAX = 300  # characters of each identity field kept in the cookie
 
 @dataclass(frozen=True)
 class Identity:
-    """Who a session cookie belongs to, as the sign-in provider named them; all None for a local sign-in."""
+    """Who a session cookie belongs to: their `users` id, and how the sign-in provider named them (None locally)."""
 
+    user_id: int | None = None
     name: str | None = None
     email: str | None = None
     avatar_url: str | None = None
@@ -66,7 +67,11 @@ class Identity:
             return cls()
         if not isinstance(fields, dict):
             return cls()
-        return cls(**{key: _text(fields.get(key)) for key in ("name", "email", "avatar_url", "provider")})
+        user_id = fields.get("user_id")
+        return cls(
+            user_id=user_id if isinstance(user_id, int) and not isinstance(user_id, bool) else None,
+            **{key: _text(fields.get(key)) for key in ("name", "email", "avatar_url", "provider")},
+        )
 
 
 def _text(value: object) -> str | None:

@@ -2,7 +2,9 @@
 The UI's session, hosted or local (`docs/spec/19-cloud.md`, Auth).
 
 - `POST /api/v1/auth/session`: the Supabase Auth access token, as the Bearer token, is verified once against the
-  project's JWKS (issuer, audience, expiry) and exchanged for the session cookie (`fact.api.auth.session`)
+  project's JWKS (issuer, audience, expiry) and exchanged for the session cookie (`fact.api.auth.session`), once the
+  account's `users` row is made and its roles are read from GitHub (`fact.api.project_access.sign_in`); an account
+  with no role on any project and no factory admin flag gets 403 and no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token); the UI sends a 401 to its login page
 - `POST /api/v1/auth/logout` (`user`): clear the session cookie
@@ -11,6 +13,7 @@ The JWT is that first route's credential: without one, or with one that is not v
 issuer or audience, or no Supabase set up), it answers 401 like any route without valid credentials.
 """
 
+from dataclasses import replace
 from http import HTTPStatus
 
 from fact.api.auth import USER, AuthClass, Requires
@@ -18,11 +21,13 @@ from fact.api.auth.authenticator import BEARER
 from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
 from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
-from fastapi import APIRouter, Depends, Request, Response
+from fact.api.project_access.sign_in import admit
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/v1/auth")
 NOT_SET_UP = "Supabase sign-in is not set up on this factory"
+NO_ACCESS = "this account has no role on any project: a GitHub permission on a project's home gives one"
 
 
 class SessionOut(BaseModel):
@@ -52,11 +57,17 @@ class SupabaseJwt(Requires):
         except InvalidJwtError:
             raise unauthorized(INVALID) from None
         request.state.identity = Identity.from_claims(claims)
+        request.state.claims = claims
 
 
 @router.post("/session", status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(SupabaseJwt())])
 async def create_session(request: Request, response: Response) -> None:
-    set_cookie(response, request, request.app.state.auth.sessions.issue(request.state.identity))
+    state = request.app.state
+    user = await admit(state.settings, state.sessions, request.state.claims)
+    if user is None:
+        raise HTTPException(HTTPStatus.FORBIDDEN, NO_ACCESS)
+    identity = replace(request.state.identity, user_id=user.id)
+    set_cookie(response, request, state.auth.sessions.issue(identity))
 
 
 @router.get("/session", dependencies=[USER])

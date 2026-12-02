@@ -4,7 +4,9 @@ One sync pass: the schedules, the changes and relations phases, the actions, the
 Each project's `.fact/schedules/` is read whole (`fact.api.sync.schedules`), and Temporal's
 Schedules are brought in step with the rows it leaves (`fact.api.schedule_firing`), given a Temporal connection.
 
-The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The pass
+The pull requests phase reads the open change sets of finished runs again (`fact.api.sync.pull_requests`). The access
+phase reads again from GitHub every `project_access` row older than `access.ttl`, the oldest first, within the time
+box (`fact.api.project_access`), so a lost collaborator or team delivery is corrected. The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
 adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), prunes the
@@ -29,6 +31,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.planning_expiry import expire_planning_runs
+from fact.api.project_access import Refreshed, refresh_pairs, stale_pairs
 from fact.api.projects import registry
 from fact.api.schedule_firing import ScheduleSync, sync_schedules
 from fact.api.scheduler import start_all
@@ -69,6 +72,7 @@ class SyncReport:
     reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     expired: list[str] = field(default_factory=list)  # workflow ids of planning runs stopped as no one talks to them
+    access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
 
 
 async def _changes(ctx: SyncContext, report: SyncReport) -> None:
@@ -129,6 +133,8 @@ async def sync_pass(
         if app is not None:  # None: the GitHub App is not configured, issues are not read
             ctx = SyncContext(session, app, synced, Budgets(settings.task_sync.rate_floor), deadline)
             await _github(ctx, report, max_age)
+            report.access = await _access(session, app, settings, deadline)
+            report.finished &= report.access.finished
         await refresh(session)
         await session.commit()
         await _sweep(session, report)
@@ -138,6 +144,12 @@ async def sync_pass(
             expire_after = settings.interactive.expire_after
             report.expired = await expire_planning_runs(session, temporal, expire_after, datetime.now(UTC))
     return report
+
+
+async def _access(session: AsyncSession, app: GitHubApp, settings: Settings, deadline: Deadline) -> Refreshed:
+    """Read again the access rows older than `access.ttl`, the oldest first, until the time box."""
+    pairs = await stale_pairs(session, settings.access.ttl, datetime.now(UTC))
+    return await refresh_pairs(session, app, pairs, lambda: datetime.now(UTC), deadline.passed)
 
 
 async def _sweep(session: AsyncSession, report: SyncReport) -> None:

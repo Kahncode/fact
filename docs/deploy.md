@@ -220,7 +220,14 @@ In the App's settings (**Settings > Developer settings > GitHub Apps > the App >
 3. **Permissions & events > Account permissions**: **Email addresses** read-only. Supabase's GitHub sign-in reads the
    account's email address through the App, and without it every GitHub sign-in fails. Changing a permission asks each
    installation to accept it again (the App's **Install App** page).
-4. Check the App is installed on every repository the projects use.
+4. **Permissions & events > Organization permissions**: **Members** read-only, then subscribe to the **Member**,
+   **Membership**, **Team** and **Team add** events (GitHub offers them only with that permission). They tell fact a
+   collaborator or a team changed on a repository, and fact reads that person's role again at once
+   (`fact.api.project_access`; a removal deletes the role before anything else). A person's role itself is read from
+   their permission on the project's home (`GET /repos/{owner}/{repo}/collaborators/{username}/permission`), which
+   needs only **Repository permissions > Metadata** read-only, which every App has. On a repository owned by a
+   personal account there are no teams, and the Member event is sent all the same.
+5. Check the App is installed on every repository the projects use.
 
 Hosted, the deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`, Webhooks); GitHub
 stays the state, and the task sync and the runs' polls stay as slow fallbacks. `github_webhooks` is on in
@@ -230,6 +237,15 @@ Deliveries** redelivers one with the same delivery id. A delivery the API never 
 (GitHub or Temporal was down: the API forgets its id, `webhook_failed` in its log), is handled again; one already handled
 does nothing. The task sync prunes the delivery ids older than 30 days. **Recent Deliveries** shows the ping answered
 `202` once the `api` service is up.
+
+**Check the access permissions:** on the App's **Permissions & events** page, **Members** reads `Read-only` under
+Organization permissions and Member, Membership, Team and Team add are ticked; each installation (**Install App**, the
+gear) shows no pending permission request. Then add yourself as a collaborator to a test repository (or change your
+role) and **Recent Deliveries** lists a `member` delivery answered `202`; the `api` log shows `webhook_access` with your
+user in `resolved`. A missing permission shows instead as `access_permission_missing` (an `error` with what to grant)
+in the `api` or `sync` log: the person's role stays unresolved, never granted, so they get no new access, and a
+`member` or `admin` role not read again within `access.max_age` (6 h) stops counting. The task sync reads again every
+role older than `access.ttl` (15 min), so a lost delivery is corrected at its next pass.
 
 ## 6. Service variables
 
@@ -345,10 +361,17 @@ run" comment) lead nowhere; follow a run on its page in the UI instead.
 ## 8. Accounts and signing in
 
 1. Supabase, **Authentication > Users > Add user > Send invitation** (or **Create new user** with **Auto Confirm
-   User**): enter the person's email address. In M5 every account is an admin.
-2. Open `https://app.sofact.dev/login` and sign in with an email link to that address, or with GitHub if the GitHub
-   account's email is the same. Signed out, every page sends you there.
-3. To remove someone, delete the user there. A session cookie the API already set stays valid until it expires (30
+   User**): enter the person's email address.
+2. A factory admin (who may sign in without GitHub and reaches every project): set the flag in the user's
+   `app_metadata`, which only the dashboard can write, never the person: **SQL Editor**,
+   `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"factory_admin": true}' where email = '<email>';`.
+   It counts from their next sign-in. Anyone else needs a GitHub role on a project's home: `write` or `maintain` makes
+   them a `member`, `admin` an `admin`, and `read` a `viewer` when the home is private.
+3. Open `https://app.sofact.dev/login` and sign in with GitHub (the GitHub account's email must be the account's), or
+   a factory admin with an email link. At sign-in fact reads the person's role on every project from GitHub; an
+   account with no role on any project and no admin flag is refused (403) and gets no session. Signed out, every page
+   sends you there.
+4. To remove someone, delete the user there. A session cookie the API already set stays valid until it expires (30
    days), or until `FACT_SESSION_SECRET` is rotated, which signs everyone out.
 
 ## 9. The first project

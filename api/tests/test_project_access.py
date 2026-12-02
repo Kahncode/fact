@@ -1,0 +1,199 @@
+"""
+Project access read from GitHub (`16-decisions.md`, Access comes from GitHub, one way).
+
+Read at sign-in, by webhooks and by the task sync, stored in `project_access`; no role anywhere gets no session.
+
+A production API with the test Supabase project (`supabase_env`) and a fake GitHub (`access_github`) where `ada` has a
+role on `acme/app`, the home of project `app`.
+"""
+
+import json
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from typing import Any
+
+import pytest
+from access_github import AccessGitHub
+from fact.api.auth.webhook import signature
+from fact.api.project_access import effective_role
+from fact.api.sync.budget import Deadline
+from fact.api.sync.run import sync_pass
+from fact.core.access_models import ProjectAccess, User
+from fact.core.enums import AccessRole
+from fact.core.github import app as github_app
+from fact.core.models import Project
+from fact.core.settings import Settings
+from fastapi import FastAPI
+from httpx import AsyncClient
+from mirror_github import FakeApp
+from sqlalchemy import select, update
+from supabase_env import hosted_api, prod, token
+
+HOME = "acme/app"
+WEBHOOK_SECRET = "access-webhook-secret"  # noqa: S105  # pragma: allowlist secret
+ADA = {
+    "sub": "ada-supabase-id",
+    "app_metadata": {"provider": "github", "providers": ["github"]},
+    "user_metadata": {"user_name": "ada", "provider_id": "101"},
+}
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> AccessGitHub:
+    fake = AccessGitHub(private={HOME: True}, roles={(HOME, "ada"): "write"})
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: FakeApp(fake))
+    return fake
+
+
+@pytest.fixture
+async def hosted(
+    settings: Settings, github: AccessGitHub  # noqa: ARG001 - serves the GitHub App before the API starts
+) -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
+    hosted = prod(settings, github_webhooks=True, github_webhook_secret=WEBHOOK_SECRET)
+    async with hosted_api(hosted) as (app, client):
+        async with app.state.sessions() as session:
+            session.add(Project(name="app", home_repo=HOME))
+            await session.commit()
+        yield app, client
+
+
+async def _sign_in(client: AsyncClient, claims: dict[str, Any] = ADA) -> Any:  # noqa: ANN401
+    return await client.post("/api/v1/auth/session", headers={"Authorization": f"Bearer {token(**claims)}"})
+
+
+async def _roles(app: FastAPI) -> dict[str, str]:
+    """Ada's stored role on each project."""
+    async with app.state.sessions() as session:
+        query = (
+            select(Project.name, ProjectAccess.role)
+            .join(ProjectAccess, ProjectAccess.project_id == Project.id)
+            .join(User, User.id == ProjectAccess.user_id)
+            .where(User.github_login == "ada")
+        )
+        return dict((await session.execute(query)).all())  # type: ignore[arg-type]
+
+
+async def _deliver(client: AsyncClient, event: str, delivery: str, payload: dict[str, Any]) -> None:
+    body = json.dumps(payload).encode()
+    headers = {
+        "X-GitHub-Event": event,
+        "X-GitHub-Delivery": delivery,
+        "X-Hub-Signature-256": signature(WEBHOOK_SECRET, body),
+        "Content-Type": "application/json",
+    }
+    assert (
+        await client.post("/api/v1/github/webhook", content=body, headers=headers)
+    ).status_code == HTTPStatus.ACCEPTED
+
+
+@pytest.mark.parametrize(
+    ("role", "private", "expected"),
+    [
+        ("admin", True, "admin"),
+        ("maintain", True, "member"),
+        ("write", True, "member"),
+        ("read", True, "viewer"),
+        ("read", False, None),  # everyone reads a public home: public access is the project's visibility
+    ],
+)
+async def test_sign_in_stores_the_role_from_the_permission_on_the_home(
+    hosted: tuple[FastAPI, AsyncClient],
+    github: AccessGitHub,
+    role: str,
+    private: bool,  # noqa: FBT001
+    expected: str | None,
+) -> None:
+    app, client = hosted
+    github.private[HOME], github.roles[HOME, "ada"] = private, role
+    response = await _sign_in(client)
+    assert await _roles(app) == ({"app": expected} if expected else {})
+    if expected:
+        assert response.status_code == HTTPStatus.NO_CONTENT
+        assert "set-cookie" in response.headers
+    else:  # no role anywhere and no admin flag: no session
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        assert "set-cookie" not in response.headers
+
+
+async def test_a_factory_admin_without_a_github_identity_gets_a_cookie_without_github_read(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    _, client = hosted
+    admin = {
+        "sub": "admin-id",
+        "email": "admin@example.com",
+        "app_metadata": {"provider": "email", "factory_admin": True},
+    }
+    response = await _sign_in(client, admin)
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert "set-cookie" in response.headers
+    assert github.requests == []
+
+
+async def test_a_missing_permission_leaves_the_role_unresolved_never_granted(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    app, client = hosted
+    github.roles[HOME, "ada"], github.refuse = "admin", True
+    response = await _sign_in(client)
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert await _roles(app) == {}
+
+
+async def test_a_collaborator_removal_deletes_the_row_at_once_and_an_addition_reads_it_again(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    app, client = hosted
+    await _sign_in(client)
+    member = {"member": {"id": 101, "login": "ada"}, "repository": {"full_name": HOME}}
+    del github.roles[HOME, "ada"]
+    github.down = True  # the row goes with GitHub unreachable too: a removal never waits on it
+    await _deliver(client, "member", "d-1", {"action": "removed", **member})
+    assert await _roles(app) == {}
+    github.down, github.roles[HOME, "ada"] = False, "admin"
+    await _deliver(client, "member", "d-2", {"action": "added", **member})
+    assert await _roles(app) == {"app": "admin"}
+
+
+async def test_a_lost_removal_is_corrected_by_the_sync_once_the_row_is_past_the_ttl(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    app, client = hosted
+    await _sign_in(client)
+    del github.roles[HOME, "ada"]  # no delivery came
+    state = app.state
+    reads = github.permission_reads()
+    await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    assert (await _roles(app), github.permission_reads()) == ({"app": "member"}, reads)  # fresh: not read
+    past_ttl = datetime.now(UTC) - state.settings.access.ttl - timedelta(minutes=1)
+    async with state.sessions() as session:
+        await session.execute(update(ProjectAccess).values(checked_at=past_ttl))
+        await session.commit()
+    await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    assert await _roles(app) == {}
+
+
+async def test_an_access_check_never_calls_github(hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub) -> None:
+    _, client = hosted
+    await _sign_in(client)
+    github.down, seen = True, len(github.requests)
+    assert (await client.get("/api/v1/projects/app/insights")).status_code == HTTPStatus.OK
+    assert len(github.requests) == seen
+
+
+@pytest.mark.parametrize(
+    ("role", "age", "expected"),
+    [
+        (AccessRole.MEMBER, timedelta(hours=6), AccessRole.MEMBER),
+        (AccessRole.MEMBER, timedelta(hours=6, seconds=1), None),  # fail closed: past `access.max_age`
+        (AccessRole.ADMIN, timedelta(days=1), None),
+        (AccessRole.VIEWER, timedelta(days=30), AccessRole.VIEWER),  # a viewer keeps its last known role
+    ],
+)
+def test_a_member_or_admin_row_past_its_max_age_stops_counting(
+    role: AccessRole, age: timedelta, expected: AccessRole | None
+) -> None:
+    row = ProjectAccess(user_id=1, project_id=1, role=role, checked_at=NOW - age)
+    assert effective_role(row, NOW) == expected
