@@ -142,7 +142,7 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 
 ### Insights, phase 2
 
-- **Charts follow what a run produced, not PR merges.** Not every workflow makes a change set (`report` does not). The run-end bars (`merged_by_fact`, `merged_after_review`), `merged_days` and the autonomy shares (`auto_merged_share`, `needed_person_share`) are built on merged change sets and mislead for such a workflow; build them from the run's outputs (`RunOutput`: change set, tasks, nothing) and show a chart only where a workflow's outputs make it meaningful (`api/insight_schemas.py`). First item of the phase
+- **Charts follow what a run produced, not PR merges.** Not every workflow makes a change set (`report` does not). The run-end bars (`auto_merged`, `human_review`), `merged_days` and the autonomy shares (`auto_merged_share`, `needed_person_share`) are built on merged change sets and mislead for such a workflow; build them from the run's outputs (`RunOutput`: change set, tasks, nothing) and show a chart only where a workflow's outputs make it meaningful (`api/insight_schemas.py`). First item of the phase
 - **Headline cost per PR:** a global figure, the median, split by size. Today only `cost_per_task_usd` exists (total cost over tasks done, not tied to PRs)
 - **Cost per stage over time:** a per-day cost series beside the run-time one (`StageDay` has run time only; the project has a per-day cost series, a stage does not)
 - Autonomy: share of merged PRs with no human code push; ratio avg, p50, p90
