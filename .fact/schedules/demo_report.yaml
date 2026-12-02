@@ -1,9 +1,9 @@
-# Demo of a scheduled task that reports findings instead of changing code: run by `plan`, so it ends in a planning
-# session where a person reads the findings and Apply creates the issues. Started by hand with Run now (the cron is
+# Demo of a scheduled task that reports findings instead of changing code: run by `report`, which files them as
+# `fact:planned` issues and ends; a person triages those. Started by hand with Run now (the cron is
 # once a year). Delete this file with `demo_toggle` once tried.
 title: Demo report
 cron: "0 0 1 1 *"
-workflow: plan
+workflow: report
 prompt: demo_report
 type: chore
 priority: low

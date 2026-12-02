@@ -1,0 +1,70 @@
+"""fact's `report` workflow (`.fact/workflows/report.py`): one read-only agent step, its proposal applied at once."""
+
+import importlib
+
+from fact.core.activity_contract import AGENT_STEP, APPLY_PROPOSAL, CHECKPOINT, PREPARE_WORKSPACE, AgentStepInput
+from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.proposal import ApplyProposalInput, ApplyResult
+from fact.core.types import RunResult, StepResult
+from standard_env import WORKFLOW_QUEUE, load_standard
+from standard_harness import FakeActivities, workers
+from standard_inputs import run_input
+from temporal_env import time_skipping_env
+from temporalio import activity
+
+load_standard()  # puts `.fact/workflows/` on the path, so the sandbox can import `report` again
+Report = importlib.import_module("report").Report
+
+FOUND = {"create": [{"ref": "dead", "title": "chore(sdk): drop the unused types module", "ready": True}], "edit": []}
+CLEAN = {"create": [], "edit": []}
+
+
+class Reporter:
+    """The fake harness's answer and the task source's Apply."""
+
+    def __init__(self, answer: dict[str, object]) -> None:
+        self.answer = answer
+        self.steps: list[AgentStepInput] = []
+        self.applied: list[ApplyProposalInput] = []
+
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        self.steps.append(spec)
+        outputs = {"status": "done", "summary": "the report", **self.answer}
+        return StepResult(outcome=StepOutcome.PASSED, summary="the report", outputs=outputs)
+
+    @activity.defn(name=APPLY_PROPOSAL)
+    async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
+        self.applied.append(spec)
+        return ApplyResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create, 9)})
+
+
+async def _run(reporter: Reporter, run_id: str) -> tuple[RunResult, FakeActivities]:
+    fakes = FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Report, real=[reporter.agent_step, reporter.apply_proposal]):
+        result = await env.client.execute_workflow(
+            Report.run, run_input(), id=run_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+    return result, fakes
+
+
+async def test_report_files_its_findings_planned_never_ready() -> None:
+    reporter = Reporter(FOUND)
+    result, fakes = await _run(reporter, "run-report-found")
+
+    assert result.outcome == RunOutcome.SUCCEEDED  # the Apply's tasks are its output
+    assert [o.data["created"] for o in result.outputs] == [{"dead": "gh:acme/widget#9"}]
+    [applied] = reporter.applied
+    assert [t.ready for t in applied.proposal.create] == [False]  # a finding never starts by itself
+    assert [s.prompt_name for s in reporter.steps] == ["report"]
+    assert len(fakes.of(PREPARE_WORKSPACE)) == 1
+    assert not fakes.of(CHECKPOINT)  # it only reads
+
+
+async def test_a_report_with_no_finding_still_succeeds() -> None:
+    reporter = Reporter(CLEAN)
+    result, _ = await _run(reporter, "run-report-clean")
+
+    assert result.outcome == RunOutcome.SUCCEEDED  # not `nothing_to_do`: that would hold the scheduled task
+    assert [t for a in reporter.applied for t in a.proposal.create] == []
