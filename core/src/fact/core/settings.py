@@ -146,6 +146,9 @@ class SupabaseSettings(_Section):
 
     url: str | None = None  # the project URL, `https://<ref>.supabase.co`: its JWKS and the JWTs' issuer derive from it
     audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
+    # The project's publishable (or legacy `anon`) key, public: sent as `apikey` when the session exchange reads the
+    # account's GitHub identity from `<url>/auth/v1/user` (Supabase's gateway refuses a call without it)
+    api_key: str | None = None
 
 
 class S3Settings(_Section):

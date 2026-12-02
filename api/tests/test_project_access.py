@@ -3,8 +3,8 @@ Project access read from GitHub (`16-decisions.md`, Access comes from GitHub, on
 
 Read at sign-in, by webhooks and by the task sync, stored in `project_access`; no role anywhere gets no session.
 
-A production API with the test Supabase project (`supabase_env`) and a fake GitHub (`access_github`) where `ada` has a
-role on `acme/app`, the home of project `app`.
+A production API with the test Supabase project (`supabase_env`), where `ada` signed in with GitHub, and a fake GitHub
+(`access_github`) where `ada` has a role on `acme/app`, the home of project `app`.
 """
 
 import json
@@ -28,14 +28,17 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp
 from sqlalchemy import select, update
-from supabase_env import hosted_api, prod, token
+from supabase_env import github_account, hosted_api, prod, token
 
 HOME = "acme/app"
 WEBHOOK_SECRET = "access-webhook-secret"  # noqa: S105  # pragma: allowlist secret
-ADA = {
-    "sub": "ada-supabase-id",
-    "app_metadata": {"provider": "github", "providers": ["github"]},
-    "user_metadata": {"user_name": "ada", "provider_id": "101"},
+ADA = {"sub": "ada-supabase-id", "app_metadata": {"provider": "github", "providers": ["github"]}}
+MALLORY = {"sub": "mallory-supabase-id", "app_metadata": {"provider": "github", "providers": ["github"]}}
+BOB = {"sub": "bob-supabase-id", "app_metadata": {"provider": "github"}}
+ACCOUNTS = {
+    ADA["sub"]: github_account(101, "ada"),
+    MALLORY["sub"]: github_account(202, "mallory"),
+    BOB["sub"]: github_account(303, "bob"),
 }
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 
@@ -52,7 +55,7 @@ async def hosted(
     settings: Settings, github: AccessGitHub  # noqa: ARG001 - serves the GitHub App before the API starts
 ) -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
     hosted = prod(settings, github_webhooks=True, github_webhook_secret=WEBHOOK_SECRET)
-    async with hosted_api(hosted) as (app, client):
+    async with hosted_api(hosted, accounts=ACCOUNTS) as (app, client):
         async with app.state.sessions() as session:
             session.add(Project(name="app", home_repo=HOME))
             await session.commit()
@@ -132,6 +135,23 @@ async def test_a_factory_admin_without_a_github_identity_gets_a_cookie_without_g
     assert github.requests == []
 
 
+async def test_the_github_login_comes_from_the_supabase_identity_never_from_user_metadata(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    app, client = hosted
+    github.roles[HOME, "ada"] = "admin"
+    # the person writes `user_metadata` (`supabase.auth.updateUser({data})`): naming ada there gains nothing
+    spoofed = {**MALLORY, "user_metadata": {"user_name": "ada", "provider_id": "101"}}
+    response = await _sign_in(client, spoofed)
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert "set-cookie" not in response.headers
+    assert await _roles(app) == {}
+    async with app.state.sessions() as session:
+        mallory = await session.scalar(select(User).where(User.supabase_id == MALLORY["sub"]))
+    assert mallory is not None
+    assert (mallory.github_id, mallory.github_login) == (202, "mallory")
+
+
 async def test_a_missing_permission_leaves_the_role_unresolved_never_granted(
     hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
 ) -> None:
@@ -173,6 +193,33 @@ async def test_a_lost_removal_is_corrected_by_the_sync_once_the_row_is_past_the_
         await session.commit()
     await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
     assert await _roles(app) == {}
+
+
+async def _age_rows(app: FastAPI) -> None:
+    past_ttl = datetime.now(UTC) - app.state.settings.access.ttl - timedelta(minutes=1)
+    async with app.state.sessions() as session:
+        await session.execute(update(ProjectAccess).values(checked_at=past_ttl))
+        await session.commit()
+
+
+async def test_the_sync_reads_a_home_once_per_pass_and_stops_at_the_rate_floor(
+    hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub
+) -> None:
+    app, client = hosted
+    github.roles[HOME, "bob"] = "admin"
+    await _sign_in(client)
+    await _sign_in(client, BOB)
+    state = app.state
+    await _age_rows(app)
+    homes, reads = github.home_reads(), github.permission_reads()
+    report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    assert report.access is not None
+    assert (len(report.access.resolved), github.home_reads() - homes, github.permission_reads() - reads) == (2, 1, 2)
+    await _age_rows(app)
+    github.rate_remaining, reads = 0, github.permission_reads()  # under `task_sync.rate_floor` once GitHub says so
+    report = await sync_pass(state.settings, state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
+    assert report.access is not None
+    assert (github.permission_reads() - reads, len(report.access.rate_floor), report.finished) == (1, 1, False)
 
 
 async def test_an_access_check_never_calls_github(hosted: tuple[FastAPI, AsyncClient], github: AccessGitHub) -> None:

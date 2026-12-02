@@ -6,8 +6,11 @@ which needs only the App's Metadata read): `admin` is `admin`, `write` (which `m
 (which `triage` reads as) is `viewer` only when the home is private, as everyone reads a public one. Other
 repositories of the project are ignored. A person without a GitHub login, or one GitHub does not know, has no role.
 A call that fails raises `AccessUnresolvedError`: the caller then leaves the rows as they are, never granting more.
+`homes` keeps each home's `private` flag across the calls of one refresh, so a home is read once per refresh, and
+`hook` sees each answer (the sync records its rate budget).
 """
 
+from collections.abc import Awaitable, Callable
 from urllib.parse import quote
 
 import httpx
@@ -25,6 +28,9 @@ MISSING_PERMISSION = (
 )
 
 
+ResponseHook = Callable[[httpx.Response], Awaitable[None]]
+
+
 class AccessUnresolvedError(Exception):
     """GitHub could not be read: the person's role on the project is unknown, and their rows stay as they were."""
 
@@ -40,15 +46,27 @@ def role_for(permission: str | None, role_name: str | None, *, private: bool) ->
     return None
 
 
-async def resolve(app: GitHubApp, user: User, project: Project) -> AccessRole | None:
+async def resolve(
+    app: GitHubApp,
+    user: User,
+    project: Project,
+    homes: dict[str, bool] | None = None,
+    hook: ResponseHook | None = None,
+) -> AccessRole | None:
     """Return `user`'s role on `project` from GitHub; raise `AccessUnresolvedError` when GitHub cannot be read."""
     if not user.github_login:
         return None
     owner, repo = split_full_name(project.home_repo)
+    homes = {} if homes is None else homes
+    home = project.home_repo.lower()
     try:
         token = await app.installation_token(project.home_repo)
         async with app.api_client(token.token) as client:
-            private = bool((await client.get(f"/repos/{owner}/{repo}")).json().get("private"))
+            if hook is not None:
+                client.event_hooks["response"].insert(0, hook)  # before the hook raising on errors
+            if home not in homes:
+                homes[home] = bool((await client.get(f"/repos/{owner}/{repo}")).json().get("private"))
+            private = homes[home]
             try:
                 path = f"/repos/{owner}/{repo}/collaborators/{quote(user.github_login, safe='')}/permission"
                 body = (await client.get(path)).json()

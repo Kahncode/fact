@@ -87,7 +87,10 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
    It is `FACT_DATABASE_URL` (fact switches the driver to asyncpg itself). Use the session pooler, never the direct
    connection: Railway has no outbound IPv6, and the direct connection is IPv6 only. The transaction pooler (port
    6543) breaks the scheduler's advisory locks.
-3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `VITE_SUPABASE_PUBLISHABLE_KEY` and
+   `FACT_SUPABASE__API_KEY`. The API sends it when it reads a signing-in account's GitHub identity from Supabase Auth
+   (`/auth/v1/user`, the account's `identities`, which the person cannot write): without it Supabase refuses that read,
+   so a GitHub account gets no role (and no session unless it is a factory admin).
 
 ### Artifacts: Supabase Storage
 
@@ -275,6 +278,7 @@ Railway (`TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA`): the README says how to
 | `PORT` | `8000`, in the file: the port Railway runs the `/health` healthcheck on. Railway picks one itself unless it is set, and the API binds a fixed 8000 (`fact.production.yaml`), so without it the first deploy's healthcheck fails |
 | `FACT_DATABASE_URL` | the Supabase session pooler URI (step 2) |
 | `FACT_SUPABASE__URL` | `https://<ref>.supabase.co`; the JWKS URL and the issuer derive from it |
+| `FACT_SUPABASE__API_KEY` | the publishable key (step 2, the same as `VITE_SUPABASE_PUBLISHABLE_KEY`): reading a signing-in account's GitHub identity needs it |
 | `FACT_SESSION_SECRET` | the session secret (step 1); the API refuses to start with `FACT_SUPABASE__URL` but without it |
 | `FACT_SERVICE_TOKEN` | the service token (step 1) |
 | `FACT_GITHUB_APP_ID` | the App ID |

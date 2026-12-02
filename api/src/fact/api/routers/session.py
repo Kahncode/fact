@@ -3,8 +3,9 @@ The UI's session, hosted or local (`docs/spec/19-cloud.md`, Auth).
 
 - `POST /api/v1/auth/session`: the Supabase Auth access token, as the Bearer token, is verified once against the
   project's JWKS (issuer, audience, expiry) and exchanged for the session cookie (`fact.api.auth.session`), once the
-  account's `users` row is made and its roles are read from GitHub (`fact.api.project_access.sign_in`); an account
-  with no role on any project and no factory admin flag gets 403 and no cookie
+  account's `users` row is made (its GitHub identity read from Supabase Auth) and its roles are read from GitHub
+  (`fact.api.project_access.sign_in`); an account with no role on any project and no factory admin flag gets 403 and
+  no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token); the UI sends a 401 to its login page
 - `POST /api/v1/auth/logout` (`user`): clear the session cookie
@@ -21,7 +22,7 @@ from fact.api.auth.authenticator import BEARER
 from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
 from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
-from fact.api.project_access.sign_in import admit
+from fact.api.project_access.sign_in import admit, read_identity
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
@@ -58,12 +59,15 @@ class SupabaseJwt(Requires):
             raise unauthorized(INVALID) from None
         request.state.identity = Identity.from_claims(claims)
         request.state.claims = claims
+        request.state.token = token
 
 
 @router.post("/session", status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(SupabaseJwt())])
 async def create_session(request: Request, response: Response) -> None:
     state = request.app.state
-    user = await admit(state.settings, state.sessions, request.state.claims)
+    claims = request.state.claims
+    identity = await read_identity(state.auth.supabase, request.state.token, claims)
+    user = await admit(state.settings, state.sessions, claims, identity)
     if user is None:
         raise HTTPException(HTTPStatus.FORBIDDEN, NO_ACCESS)
     identity = replace(request.state.identity, user_id=user.id)

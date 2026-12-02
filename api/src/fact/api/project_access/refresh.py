@@ -4,13 +4,17 @@ Reading roles from GitHub into `project_access`: at sign-in, for a webhook's peo
 GitHub is called only from here, never from a request's access check. Each pair is read with no write pending and its
 answer committed at once, so no GitHub call waits with the database's write lock held. A pair GitHub could not be read
 for keeps its row as it was (`AccessUnresolvedError`), so a `member` or `admin` row ages out (`rows.effective_role`).
+Each home's visibility is read once per refresh. Given the sync's `budgets`, a pair whose home's installation is under
+the rate floor is left for a later pass (its row as it was), so the access phase never drains the budget the issue sync
+shares.
 """
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Protocol
 
-from fact.api.project_access.github import AccessUnresolvedError, resolve
+from fact.api.project_access.github import AccessUnresolvedError, ResponseHook, resolve
 from fact.api.project_access.rows import aware, record
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import ProjectStatus
@@ -26,7 +30,24 @@ class Refreshed:
 
     resolved: list[tuple[int, str]] = field(default_factory=list)
     unresolved: list[tuple[int, str]] = field(default_factory=list)
-    finished: bool = True  # False: the time box cut it
+    finished: bool = True  # False: the time box cut it, or a home's rate budget was under the floor
+    rate_floor: list[tuple[int, str]] = field(default_factory=list)  # pairs left as their home's budget was low
+
+
+class RateBudgets(Protocol):
+    """The sync's rate budgets (`fact.api.sync.budget.Budgets`)."""
+
+    def low(self, repo: str, resource: str) -> bool: ...
+
+    def hook(self, repo: str) -> ResponseHook: ...
+
+
+@dataclass(frozen=True)
+class Limits:
+    """A refresh's limits in the sync: its time box (`passed`) and the installations' rate budgets."""
+
+    passed: Callable[[], bool] = lambda: False
+    budgets: RateBudgets | None = None
 
 
 async def accessible_projects(session: AsyncSession) -> list[Project]:
@@ -40,18 +61,23 @@ async def refresh_pairs(
     app: GitHubApp,
     pairs: Iterable[tuple[User, Project]],
     now: Callable[[], datetime],
-    passed: Callable[[], bool] = lambda: False,
+    limits: Limits = Limits(),
 ) -> Refreshed:
-    """Read each user's role on each project from GitHub and store it, until `passed`; commits each answer."""
-    done = Refreshed()
+    """Read each user's role on each project from GitHub and store it, within `limits`; commits each answer."""
+    done, homes, budgets = Refreshed(), {}, limits.budgets
     for user, project in list(pairs):
-        if passed():
+        if limits.passed():
             done.finished = False
             break
         user_id, project_id, name = user.id, project.id, project.name
+        if budgets is not None and budgets.low(project.home_repo, "core"):
+            done.rate_floor.append((user_id, name))
+            done.finished = False
+            continue
         await session.commit()  # no transaction open while GitHub answers
+        hook = budgets.hook(project.home_repo) if budgets is not None else None
         try:
-            role = await resolve(app, user, project)
+            role = await resolve(app, user, project, homes, hook)
         except AccessUnresolvedError:
             done.unresolved.append((user_id, name))
             continue

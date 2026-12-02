@@ -43,13 +43,29 @@ def prod(settings: Settings, **update: object) -> Settings:
     return Settings.model_validate({**settings.model_dump(exclude_unset=True), **update})
 
 
+def github_account(github_id: int, login: str) -> dict[str, Any]:
+    """Return a Supabase account (`/auth/v1/user`) whose GitHub identity is `login`, as Supabase stores it."""
+    data = {"sub": str(github_id), "provider_id": str(github_id), "user_name": login}
+    identity = {"id": "identity-uuid", "provider": "github", "provider_id": str(github_id), "identity_data": data}
+    return {"identities": [identity]}
+
+
 @asynccontextmanager
 async def hosted_api(
-    settings: Settings, fetched: list[str] | None = None
+    settings: Settings, fetched: list[str] | None = None, accounts: dict[str, dict[str, Any]] | None = None
 ) -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
-    """Run a production API whose verifier reads the test JWKS (recording each URL in `fetched`); yield it and a client."""
+    """
+    Run a production API with the test Supabase project; yield it and a client.
+
+    Its verifier reads the test JWKS (recording each fetch in `fetched`) and serves `/auth/v1/user` from `accounts`, by
+    the Bearer token's `sub` (an account with no identities when it is not there).
+    """
 
     def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/auth/v1/user":
+            bearer = request.headers["authorization"].removeprefix("Bearer ")
+            sub = jwt.decode(bearer, options={"verify_signature": False})["sub"]
+            return httpx.Response(HTTPStatus.OK, json=(accounts or {}).get(sub, {"identities": []}))
         if fetched is not None:
             fetched.append(str(request.url))
         return httpx.Response(HTTPStatus.OK, json=jwks())

@@ -8,6 +8,7 @@ makes the `users` rows at sign-in. Access checks read the rows only, never GitHu
 
 from fact.api.project_access.github import AccessUnresolvedError, resolve, role_for
 from fact.api.project_access.refresh import (
+    Limits,
     Refreshed,
     accessible_projects,
     due_projects,
@@ -15,10 +16,11 @@ from fact.api.project_access.refresh import (
     stale_pairs,
 )
 from fact.api.project_access.rows import effective_role, record
-from fact.api.project_access.users import github_identity, has_role, local_user, signed_in_user
+from fact.api.project_access.users import github_identity, has_role, local_user, signed_in_user, uses_github
 
 __all__ = [
     "AccessUnresolvedError",
+    "Limits",
     "Refreshed",
     "accessible_projects",
     "due_projects",
@@ -32,4 +34,5 @@ __all__ = [
     "role_for",
     "signed_in_user",
     "stale_pairs",
+    "uses_github",
 ]

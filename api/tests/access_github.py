@@ -4,9 +4,11 @@ A fake GitHub for project access: each repository's visibility and each person's
 `roles` holds GitHub's role names (`admin`, `maintain`, `write`, `triage`, `read`) and is served as GitHub's permission
 endpoint answers: `permission` the base role (`maintain` reads as `write`, `triage` as `read`) and `role_name` the role.
 A person with no role reads `read` on a public repository and `none` on a private one. `refuse` answers 403 on the
-permission read, as when the App lacks it; `down` fails every call. Everything else is the mirror tests' fake.
+permission read, as when the App lacks it; `down` fails every call; `rate_remaining` is the core budget its access
+answers say is left, until an hour from now. Everything else is the mirror tests' fake.
 """
 
+import time
 from dataclasses import dataclass, field
 
 import httpx
@@ -21,6 +23,7 @@ class AccessGitHub(MirrorGitHub):
     roles: dict[tuple[str, str], str] = field(default_factory=dict)  # (repository, login) -> GitHub role
     refuse: bool = False
     down: bool = False
+    rate_remaining: int | None = None
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         parts = request.url.path.strip("/").split("/")
@@ -33,6 +36,9 @@ class AccessGitHub(MirrorGitHub):
             response = self._permission(repo, parts[4])
         else:
             return super().handle(request)
+        if self.rate_remaining is not None:
+            reset = str(int(time.time()) + 3600)
+            response.headers.update({"X-RateLimit-Remaining": str(self.rate_remaining), "X-RateLimit-Reset": reset})
         self.requests.append((request.method, request.url.path, response.status_code))
         return response
 
@@ -44,6 +50,10 @@ class AccessGitHub(MirrorGitHub):
             permission = "none" if self.private.get(repo, False) else "read"
             return httpx.Response(200, json={"permission": permission, "role_name": permission, "user": None})
         return httpx.Response(200, json={"permission": BASE[role], "role_name": role, "user": {"login": login}})
+
+    def home_reads(self) -> int:
+        """How many repository reads (its visibility) were made so far."""
+        return sum(1 for _, path, _ in self.requests if path.count("/") == len(["", "repos", "owner", "name"]) - 1)
 
     def permission_reads(self) -> int:
         """How many permission reads were made so far."""
