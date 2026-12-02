@@ -1,0 +1,9 @@
+# A report of what can be removed (dead code, routes nothing calls, unused tables and columns, stale hacks and
+# workarounds), run by `plan` like `security_report`: findings in a planning session, Apply files the issues. Changes no
+# code. The cron is once a year while it is tried by hand with Run now; set the real one after the first run.
+title: Architecture report, deletions
+cron: "0 0 1 1 *"
+workflow: plan
+prompt: architecture_deletions_report
+type: chore
+priority: low
