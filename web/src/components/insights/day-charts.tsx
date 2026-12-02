@@ -181,8 +181,8 @@ const MERGES: Chart<(typeof MERGE_BUCKETS)[number]["key"]> = {
   id: "prs-merged-per-day",
   unit: "PRs",
   buckets: MERGE_BUCKETS,
-  // whether a person acted on the run: the finished runs that needed one, or no one
-  filter: (bucket, day) => ({ day, needed_person: bucket === "needed_person" }),
+  // the runs whose change set merged that day (or in the window), after a person acted or with no one acting
+  filter: (bucket, day) => ({ day, merged: bucket === "needed_person" ? "person" : "no_person" }),
 };
 
 /**
@@ -203,7 +203,13 @@ export function DayCharts({
 }) {
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
-      <DayChart chart={MERGES} days={merged} highlight={highlight} scope={scope} />
+      {/* PRs merged per day counts every version's merges: its links name none */}
+      <DayChart
+        chart={MERGES}
+        days={merged}
+        highlight={highlight}
+        scope={scope && { ...scope, version: undefined }}
+      />
       <DayChart chart={RUNS} days={days} highlight={highlight} scope={scope} />
     </div>
   );

@@ -2607,6 +2607,12 @@ export interface components {
          * @enum {string}
          */
         Merge: "auto_merged" | "human_review";
+        /**
+         * MergedBy
+         * @description Whether a person acted on a run before its change set merged, as PRs merged per day splits it.
+         * @enum {string}
+         */
+        MergedBy: "person" | "no_person";
         /** MessageIn */
         MessageIn: {
             /** Text */
@@ -6163,6 +6169,9 @@ export interface operations {
                 needed_person?: boolean | null;
                 merge?: components["schemas"]["Merge"] | null;
                 bucket?: components["schemas"]["Bucket"] | null;
+                merged_since?: string | null;
+                merged_until?: string | null;
+                merged_by?: components["schemas"]["MergedBy"] | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 limit?: number;
                 offset?: number;
@@ -6961,6 +6970,9 @@ export interface operations {
                 needed_person?: boolean | null;
                 merge?: components["schemas"]["Merge"] | null;
                 bucket?: components["schemas"]["Bucket"] | null;
+                merged_since?: string | null;
+                merged_until?: string | null;
+                merged_by?: components["schemas"]["MergedBy"] | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 project?: string | null;
                 limit?: number;

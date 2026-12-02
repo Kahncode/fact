@@ -16,6 +16,7 @@ export type DrillFilter = Pick<
   | "needed_person"
   | "merge"
   | "bucket"
+  | "merged"
   | "sort"
 >;
 

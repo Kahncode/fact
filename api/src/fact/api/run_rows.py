@@ -6,7 +6,8 @@ slowest first; a page is `limit` runs after `offset`, and `count_rows` counts ev
 its task's title (from the task mirror), the stage it is at while active, and its change set's PRs, each with the
 change set's state and the classification label classify put on it.
 
-The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`) are the
+The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`, and
+`merged_since`, `merged_until` and `merged_by` for the PRs merged per day) are the
 expressions Insights counts with (`fact.api.run_predicates`); a version is a workflow version as Insights numbers it
 (`fact.api.insight_versions`).
 """
@@ -21,11 +22,14 @@ from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_predicates import (
     Bucket,
     Merge,
+    MergedBy,
     attempts_between,
     classification,
     failed_at,
     in_bucket,
     merged_as,
+    merged_between,
+    merged_by,
     needed_no_person,
     needed_person,
 )
@@ -72,6 +76,9 @@ class ProjectRunFilter(BaseModel):
     needed_person: bool | None = None  # finished runs a person had to act on (false: finished runs none did)
     merge: Merge | None = None  # the change set's classification
     bucket: Bucket | None = None  # how the run ended, as Insights' runs per day stacks it
+    merged_since: datetime | None = None  # a change set of the run merged at or after
+    merged_until: datetime | None = None  # a change set of the run merged before
+    merged_by: MergedBy | None = None  # a merged run a person acted on before the merge, or no one
     sort: RunSort | None = None  # the order; newest (active first) without
 
     @model_validator(mode="after")
@@ -139,6 +146,11 @@ def _insights_filters(scope: RunFilter) -> list[ColumnElement[bool]]:
         found.append(merged_as(scope.merge))
     if scope.bucket is not None:
         found.append(in_bucket(scope.bucket))
+    if any(value is not None for value in (scope.merged_since, scope.merged_until, scope.merged_by)):
+        since, until = (_utc(m) if m is not None else None for m in (scope.merged_since, scope.merged_until))
+        found.append(merged_between(since, until))
+    if scope.merged_by is not None:
+        found.append(merged_by(scope.merged_by))
     return found
 
 

@@ -1451,6 +1451,15 @@
         "title": "Merge",
         "type": "string"
       },
+      "MergedBy": {
+        "description": "Whether a person acted on a run before its change set merged, as PRs merged per day splits it.",
+        "enum": [
+          "person",
+          "no_person"
+        ],
+        "title": "MergedBy",
+        "type": "string"
+      },
       "MessageIn": {
         "properties": {
           "text": {
@@ -10243,6 +10252,56 @@
           },
           {
             "in": "query",
+            "name": "merged_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MergedBy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged By"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -11857,6 +11916,56 @@
                 }
               ],
               "title": "Bucket"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MergedBy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged By"
             }
           },
           {

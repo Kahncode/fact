@@ -6,7 +6,8 @@ import { RANGE_LABELS, RANGES, rangeStart, type Range } from "@/lib/insights";
 // `?status=running&outcome=failed&started_by=person&workflow=["standard"]&from=2026-11-01&to=2026-11-30&page=2`.
 // Insights links add what it counted (Insights navigation, drill-down and numbers): its range or a UTC day, the
 // workflow version, a stage reached and the attempts there, the failed stage, needed a person, the merge
-// classification, the bucket and the sort: `?workflow=standard&stage=checks&failed_stage=checks&range=30d`.
+// classification, the bucket and the sort: `?workflow=standard&stage=checks&failed_stage=checks&range=30d`. PRs
+// merged per day links with `merged` (whether a person acted first), and then its range or day is the merge's.
 
 export const RUN_STATUSES = ["queued", "running", "waiting", "finished"] as const;
 export const RUN_OUTCOMES = [
@@ -31,6 +32,10 @@ export const RUN_MERGES = [
   "auto_merged",
   "human_review",
 ] as const satisfies readonly Schemas["Merge"][];
+export const RUN_MERGED_BY = [
+  "person",
+  "no_person",
+] as const satisfies readonly Schemas["MergedBy"][];
 export const RUN_SORTS = ["cost", "duration"] as const satisfies readonly Schemas["RunSort"][];
 
 export const PAGE_SIZE = 50;
@@ -63,6 +68,8 @@ export interface RunsSearch {
   needed_person?: boolean | undefined;
   merge?: (typeof RUN_MERGES)[number] | undefined;
   bucket?: (typeof RUN_BUCKETS)[number] | undefined;
+  /** Merged after a person acted, or with no one acting; `range` and `day` then count the merge's day. */
+  merged?: (typeof RUN_MERGED_BY)[number] | undefined;
   /** The largest first; absent: in progress first, then the newest. */
   sort?: (typeof RUN_SORTS)[number] | undefined;
 }
@@ -80,6 +87,7 @@ export const INSIGHTS_KEYS = [
   "needed_person",
   "merge",
   "bucket",
+  "merged",
   "sort",
 ] as const satisfies readonly (keyof RunsSearch)[];
 
@@ -155,6 +163,7 @@ export function parseRunsSearch(search: Record<string, unknown>): RunsSearch {
     needed_person: flag(search.needed_person),
     merge: oneOf(RUN_MERGES, search.merge),
     bucket: oneOf(RUN_BUCKETS, search.bucket),
+    merged: oneOf(RUN_MERGED_BY, search.merged),
     sort: oneOf(RUN_SORTS, search.sort),
   };
   // Only the filters set, so the URL carries no empty keys.
@@ -183,7 +192,8 @@ function earlier(a: string | null | undefined, b: string): string {
 /**
  * The `GET /api/v1/projects/{project}/runs` query for a page: one row more than the page shows, which says whether
  * another follows. `from` and `to` are whole local days on the run's creation time; `range` and `day` are UTC days,
- * as Insights counts them (`range` from its first day to now). Every date filter narrows the others.
+ * as Insights counts them (`range` from its first day to now), on the merge's time with `merged`. Every date filter
+ * narrows the others.
  */
 export function runsQuery(search: RunsSearch, now: Date = new Date()): RunsQuery {
   const query: RunsQuery = {
@@ -197,12 +207,17 @@ export function runsQuery(search: RunsSearch, now: Date = new Date()): RunsQuery
   if (search.workflow?.length) query.workflow_type = search.workflow;
   if (search.from) query.since = new Date(localMidnight(search.from, 0)).toISOString();
   if (search.to) query.until = new Date(localMidnight(search.to, 1)).toISOString();
-  if (search.range) query.since = later(query.since, rangeStart(search.range, now).toISOString());
+  // Insights' range and day: on the run's creation, or with `merged` on its change set's merge.
+  const [since, until] = search.merged
+    ? (["merged_since", "merged_until"] as const)
+    : (["since", "until"] as const);
+  if (search.merged) query.merged_by = search.merged;
+  if (search.range) query[since] = later(query[since], rangeStart(search.range, now).toISOString());
   if (search.day) {
     const start = new Date(`${search.day}T00:00:00Z`);
-    query.since = later(query.since, start.toISOString());
+    query[since] = later(query[since], start.toISOString());
     start.setUTCDate(start.getUTCDate() + 1);
-    query.until = earlier(query.until, start.toISOString());
+    query[until] = earlier(query[until], start.toISOString());
   }
   if (search.version !== undefined) query.version = search.version;
   if (search.stage !== undefined) query.stage = search.stage;
@@ -234,6 +249,7 @@ const LABELS: Record<ChipKey, string> = {
   needed_person: "Needed a person",
   merge: "Merge",
   bucket: "Outcome",
+  merged: "Merged",
   sort: "Sorted by",
 };
 
@@ -244,6 +260,8 @@ const OUTCOMES: Record<string, string> = {
   failed: "Failed",
   cost: "Cost",
   duration: "Duration",
+  person: "Human action",
+  no_person: "No human action",
 };
 
 export interface InsightsChip {

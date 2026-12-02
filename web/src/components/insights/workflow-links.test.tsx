@@ -69,15 +69,17 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
     ...SCOPE,
     bucket: "auto_merged",
   });
+  // the merges of every version, as the chart counts them
+  const everyVersion = { path: SCOPE.path, workflow: SCOPE.workflow, range: SCOPE.range };
   const merged = region("PRs merged per day");
   expect(drillOf(merged.getByRole("link", { name: "Nov 27, No human action: 1 PRs" }))).toEqual({
-    ...SCOPE,
+    ...everyVersion,
     day: "2026-11-27",
-    needed_person: false,
+    merged: "no_person",
   });
   expect(drillOf(merged.getByRole("link", { name: /^Human action/ }))).toEqual({
-    ...SCOPE,
-    needed_person: true,
+    ...everyVersion,
+    merged: "person",
   });
   const time = region("How long a run takes");
   expect(drillOf(time.getByRole("link", { name: "Nov 29, slowest runs first" }))).toEqual({

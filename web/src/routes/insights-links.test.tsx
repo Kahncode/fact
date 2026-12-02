@@ -68,11 +68,11 @@ test("a day's segment opens that day's runs of its bucket, a legend entry the wi
   expect(drillOf(merged.getByRole("link", { name: "Nov 28, Human action: 1 PRs" }))).toEqual({
     ...WINDOW,
     day: "2026-11-28",
-    needed_person: true,
+    merged: "person",
   });
   expect(drillOf(merged.getByRole("link", { name: /^No human action/ }))).toEqual({
     ...WINDOW,
-    needed_person: false,
+    merged: "no_person",
   });
   // a day with no run of a bucket has no segment to click
   expect(runs.queryByRole("link", { name: /^Nov 29, Failed/ })).toBeNull();
