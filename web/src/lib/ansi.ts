@@ -15,7 +15,7 @@ export interface AnsiSegment {
   style: AnsiStyle;
 }
 
-// The 16 terminal colors: the design's `--ansi-0` to `--ansi-15` tokens (docs/web/design/tokens.json `color.ansi`),
+// The 16 terminal colors: the design's `--ansi-0` to `--ansi-15` tokens (web/design/tokens.json `color.ansi`),
 // each theme's own pair, so black never vanishes on the dark paper. 0-7 normal, 8-15 bright.
 const PALETTE = Array.from({ length: 16 }, (_, index) => `var(--ansi-${String(index)})`);
 

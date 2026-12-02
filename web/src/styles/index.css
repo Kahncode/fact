@@ -1,6 +1,6 @@
 /*
  * fact's design tokens, light and dark, as CSS variables exposed to Tailwind through @theme. The token block is
- * generated from the design system's docs/web/design/tokens.json by `uv run python scripts/design_system.py` (its
+ * generated from the design system's web/design/tokens.json by `uv run python scripts/design_system.py` (its
  * `--check` fails when it is stale): change a token there, never here. The theme is `data-theme` on <html>, set before
  * first paint by web/index.html's inline script (the saved choice, else the system's), and by the user menu.
  * Palette from the logo (docs/spec/11-ui-and-notifications.md, Look and feel).

@@ -1,18 +1,18 @@
 # Web app design system
 
-The rules for how the web app (`web/`) looks. Read this before you design, plan or change any UI; follow it over what a page happens to do today. See it rendered, light and dark side by side, in `index.html` (open it from the disk).
+The rules for how the web app (`web/`) looks. Read this before you design, plan or change any UI; follow it over what a page happens to do today. See it rendered, light and dark side by side, in `web/design/index.html` (open it from the disk). Its tokens and that page live next to the code that builds from them, as `docs/` is inert.
 
 | File | What it is |
 | --- | --- |
 | `DESIGN.md` | This file: the rules, for agents and people. |
-| `tokens.json` | Every token, light and dark. The source of truth for the design. |
-| `index.html` | The preview: every token and component in both themes, with measured contrast. Self-contained; the token CSS inside is generated. |
-| `scripts/design_system.py` | `uv run python scripts/design_system.py` writes the token block (both themes) from `tokens.json` into `index.html` and into the app's `web/src/styles/index.css`; `--check` fails when either is stale (CI runs it through `scripts/tests/test_design_system.py`). |
+| `web/design/tokens.json` | Every token, light and dark. The source of truth for the design. |
+| `web/design/index.html` | The preview: every token and component in both themes, with measured contrast. Self-contained; the token CSS inside is generated. |
+| `scripts/design_system.py` | `uv run python scripts/design_system.py` writes the token block (both themes) from `tokens.json` into `web/design/index.html` and into the app's `web/src/styles/index.css`; `--check` fails when either is stale (CI runs it through `scripts/tests/test_design_system.py`). |
 | `scripts/site_tokens.py` | `uv run python scripts/site_tokens.py` writes the site's `site/src/styles/tokens.css` from `tokens.json` (light only); `--check` fails when it is stale (CI's `site` job). |
 
 Scope: the web app. The site (`site/`, `docs/spec/20-site.md`) shares these tokens and components and adds its own flair, in `site/DESIGN.md`. The brand (voice, personality, palette origin) is `docs/brand/`; the product's look and feel decision is `docs/spec/11-ui-and-notifications.md` (Look and feel, UI rules). Where this file and the spec disagree on how it looks, change this file or the spec on purpose, not by drift.
 
-**Changing it:** edit `tokens.json` (never the generated block of `index.css`), run `scripts/design_system.py` and `scripts/site_tokens.py`, look at `index.html` in both themes. A new component or variant is added to `index.html` in the same change as the code.
+**Changing it:** edit `tokens.json` (never the generated block of `index.css`), run `scripts/design_system.py` and `scripts/site_tokens.py`, look at `web/design/index.html` in both themes. A new component or variant is added to `web/design/index.html` in the same change as the code.
 
 ## Principles
 

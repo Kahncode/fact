@@ -97,6 +97,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run black --check .
       - run: uv run lint-imports
+      # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
+      - run: uv run python scripts/docs_inert.py
       # fact's own workflows against this checkout's SDK; projects use .github/actions/check (fact `main` via uvx)
       - run: uv run python -m fact.sdk.check .fact
       # the factory project's, which ships here and is loaded from the factory's pin
@@ -163,6 +165,9 @@ jobs:
       - run: pnpm test
       # Fails when api/openapi.json changed without `pnpm gen:api`
       - run: pnpm gen:api:check
+      # Fails when web/design/tokens.json changed without `scripts/design_system.py` (the `check` job skips a change
+      # under web/ alone)
+      - run: uv run python ../scripts/design_system.py --check
       - run: pnpm build
       # The browser download is most of this job's time: cache it per Playwright version (a new one is a new key; a
       # miss is a normal install). The system libraries are installed on every run.
@@ -206,8 +211,9 @@ jobs:
           filters: |
             site:
               - "site/**"
-              - "docs/web/design/tokens.json"
+              - "web/design/tokens.json"
               - "scripts/site_tokens.py"
+              - "scripts/design_system.py"
               - "scripts/site_paper.py"
               - "scripts/site_facts.py"
               - "web/public/brand/logomark.png"

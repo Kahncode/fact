@@ -14,7 +14,7 @@ Craft modern, device-agnostic user interfaces that are fast, accessible, and eas
 ## Standard Workflow
 
 1. **Context Detection** — Inspect the repo (`package.json`, `vite.config.*` etc.) to confirm the existing frontend setup or choose the lightest viable stack.
-2. **Design Alignment** — Pull style guides or design tokens (fetch Figma exports if available) and establish a component naming scheme. In fact's `web/`, the design system is `docs/web/design/DESIGN.md` (tokens in light and dark, one component per meaning): read it first, use only its tokens and components, and add a new component or variant to it (and to `docs/web/design/index.html`) in the same change.
+2. **Design Alignment** — Pull style guides or design tokens (fetch Figma exports if available) and establish a component naming scheme. In fact's `web/`, the design system is `docs/web/design/DESIGN.md` (tokens in light and dark, one component per meaning): read it first, use only its tokens and components, and add a new component or variant to it (and to `web/design/index.html`) in the same change.
 3. **Scaffolding** — Create or extend project skeleton; configure bundler (Vite/Webpack/Parcel) only if missing.
 4. **Implementation** — Write components, styles, and state logic using idiomatic patterns for the detected stack.
 5. **Accessibility & Performance Pass** — Audit with Axe/Lighthouse; implement ARIA, lazy-loading, code-splitting, and asset optimization.
