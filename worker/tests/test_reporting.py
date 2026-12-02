@@ -173,10 +173,10 @@ async def test_unsafe_stage_id_refused_before_disk(client: AsyncClient, run_id: 
 
 
 async def test_a_retried_attempt_replaces_the_live_bytes_an_earlier_try_left(
-    client: AsyncClient, tmp_path: Path
+    client: AsyncClient, run_id: str, tmp_path: Path
 ) -> None:
     """A try killed mid-step left its bytes; the retry's live output starts the artifact over instead of after them."""
-    key = "runs/r/implement/1/transcript.jsonl"
+    key = f"runs/{run_id}/implement/1/transcript.jsonl"
     await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n{"type": "ass')
     local = tmp_path / "transcript.jsonl"
     local.write_bytes(b'{"type": "system", "try": 2}\n')
@@ -184,17 +184,19 @@ async def test_a_retried_attempt_replaces_the_live_bytes_an_earlier_try_left(
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()
 
 
-async def test_live_output_empties_the_artifact_before_the_file_exists(client: AsyncClient, tmp_path: Path) -> None:
+async def test_live_output_empties_the_artifact_before_the_file_exists(
+    client: AsyncClient, run_id: str, tmp_path: Path
+) -> None:
     """A transcript the session has not written yet is sent empty, not failed on, so an earlier try's bytes go."""
-    key = "runs/r/implement/1/transcript.jsonl"
+    key = f"runs/{run_id}/implement/1/transcript.jsonl"
     await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n')
     await LiveOutput(client, f"{BASE}/api/v1", {key: tmp_path / "transcript.jsonl"}, interval=1).flush()
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == b""
 
 
-async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, tmp_path: Path) -> None:
+async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, run_id: str, tmp_path: Path) -> None:
     """Each upload is the whole file, so a file of n bytes waits n / rate seconds before its next one."""
-    key, now = "runs/r/implement/1/output.log", [0.0]
+    key, now = f"runs/{run_id}/implement/1/output.log", [0.0]
     local = tmp_path / "output.log"
     local.write_bytes(b"x" * 100)
     live = LiveOutput(client, f"{BASE}/api/v1", {key: local}, interval=1, rate=10, clock=lambda: now[0])

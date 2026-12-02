@@ -762,6 +762,13 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** `docs/spec/19-cloud.md` (Auth) and `docs/spec/16-decisions.md` (Every route declares a policy, Internal projects): memberships, roles and public projects must change one function, and 404 rather than 403 keeps private names unprobeable. An artifact key with an empty, `.` or `..` segment names no run, because the store would resolve `runs/r-a/../r-b/x` to `r-b` while its prefix reads `r-a`, so the project check would guard the wrong project.
 **Limits:** no route declares a policy yet; a factory admin is any signed-in account (and the service) until roles; a runner and anonymous never pass a project policy; `action` is not read by `can` yet.
 
+### [2026-12-02 09:00] Project-scoped routes declare `project(read|write, resolver)`
+
+**Commit:** a40eaa7 feat(api): project-scoped routes declare a policy
+**What:** #401. Every `user` route that names a project, run, task, gate or artifact key declares `project(read|write, resolver)` beside its class: `read` on a GET, `write` on every other method, with `by_project`, `by_run`, `by_task`, `by_gate` or `by_artifact`. A resource asked through another project's path, an unknown one and a hidden one answer 404 `{"detail": "Not found"}` from the policy, before the handler. `GET /artifacts/{key}` finds its project from the key's `runs/<run>/` prefix, so a download now needs its run's row, and a key outside a run (or with an empty, `.` or `..` segment) answers 404 where it answered 400. `api/tests/test_route_policies.py` enumerates the scoped routes and checks the action and the 404s. `run_slots`, `tasks` (`service`), `run_start` (`POST /runs`), `project_activity` and `session` name no project in their path and are unchanged.
+**Why:** `docs/spec/19-cloud.md` (Auth) and `docs/spec/16-decisions.md` (Every route declares a policy): access to a resource is decided by its own project through one `can`, so memberships, roles and public projects later change one function. The class guard stays on each route because `auth.mount` counts classes and the guard carries the session writes' `Origin` check.
+**Limits:** global, runner, service and webhook routes still have their class only (next issue); `mount` does not yet refuse a route without a policy; no anonymous access; `can` does not read `action` yet, so `read` and `write` decide alike today.
+
 ### [2026-12-02 09:00] tokens.json generates the app's token CSS, both themes
 
 **Commit:** 505f3c8 feat(web): design tokens for both themes and the shared components
