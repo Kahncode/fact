@@ -2,14 +2,14 @@
 A runner pool's live capacity: the free slots its connected runners advertise (`docs/spec/19-cloud.md`).
 
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
-each pool it serves its slots and how many are free, with `paused_until` while its harness account is inside its
-usage reserve (it advertises no free slot then), and `hold` while it holds its slots for another reason (Docker
-unavailable on a `docker` pool). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
+each pool it serves its slots and how many are free, and `hold` while it holds its slots (Docker unavailable on a
+`docker` pool). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
+(`fact.core.pool_pause`). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
 a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
 `capacity_hold` says why a pool takes none.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict
 
@@ -24,10 +24,9 @@ class RunnerSeen(BaseModel):
 
     machine_id: str
     slots: int  # the workspaces of the pool it holds at most
-    free: int  # how many it can take now (0 while paused), less the starts given it since its heartbeat
+    free: int  # how many it can take now, less the starts given it since its heartbeat
     last_seen: datetime
-    paused_until: datetime | None = None  # its harness account is inside its usage reserve until then
-    hold: str | None = None  # why it advertises no free slot besides its usage (Docker unavailable on a docker pool)
+    hold: str | None = None  # why it advertises no free slot (Docker unavailable on a docker pool)
 
 
 def free_slots(runners: list[RunnerSeen]) -> int:
@@ -42,13 +41,6 @@ def capacity_hold(pool: str, runners: list[RunnerSeen], taken: int = 0) -> str:
         return ""
     if free > 0:
         return f"the free slots the runners of pool {pool} advertise ({free}) are taken"
-    paused = [r.paused_until for r in runners if r.paused_until is not None]
-    if len(paused) == len(runners):
-        return f"every runner of pool {pool} is paused for its usage limit until {_utc(min(paused))}"
     if held := [f"runner {r.machine_id}: {r.hold}" for r in runners if r.hold]:
         return f"the runners of pool {pool} have no free slot ({'; '.join(held)})"
     return f"the runners of pool {pool} have no free slot"
-
-
-def _utc(at: datetime) -> str:
-    return f"{at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"

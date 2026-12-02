@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
 # 0.8 too while fact `main`'s check, which runs on this file, is 0.8 (0.9 removed the `files` task source).
-fact: "~0.8 || ~0.9"
+fact: "~0.9 || ~0.10"
 repositories:
   - full_name: Kahncode/fact
     role: factory

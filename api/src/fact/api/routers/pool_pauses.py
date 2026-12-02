@@ -1,0 +1,75 @@
+"""
+A runner pool's pause (`docs/spec/19-cloud.md`, A runner pool can be paused; `fact.api.pool_pauses`).
+
+- `PUT /api/v1/pools/{pool}/pause` (`until`, `reason`; class `pool`): a runner of the pool, with its pool token (the
+  factory's own credential locally), or a person. A runner only moves `until` later: an earlier one leaves the stored
+  pause as it is (`changed` false). Who set it is recorded: `runner <machine id>`, or `person <who>`. While it holds,
+  `start_next` starts no new task in the pool nor in the pools its `blocks` names.
+- `DELETE /api/v1/pools/{pool}/pause` (a person only): clears it, then calls `start_ready` for the pool and the pools
+  it blocks, after the response.
+
+The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
+"""
+
+from datetime import datetime
+from typing import Annotated
+
+from fact.api import pool_pauses
+from fact.api.auth import POOL, USER
+from fact.api.auth.authenticator import MACHINE_HEADER, Caller
+from fact.api.auth.classes import AuthClass
+from fact.api.auth.policy import factory_admin, pool_writer
+from fact.api.deps import get_session
+from fact.api.scheduler import start_ready
+from fact.core.pool_pause import PoolPause, blocked_by
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+class PauseIn(BaseModel):
+    until: datetime  # an offset-less time is UTC
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class PauseSet(BaseModel):
+    pause: PoolPause  # the pool's stored pause after the call
+    changed: bool  # false: a runner's `until` was not later than the stored one, which stays
+
+
+def _defined(request: Request, pool: str) -> None:
+    if request.app.state.settings.pool(pool) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown runner pool: {pool}")
+
+
+def _setter(request: Request) -> tuple[str, bool]:
+    """Return who sets the pause, and whether only later: a runner's (or the factory's own) is; a person's is not."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    if caller is not None and caller.auth_class is AuthClass.USER:
+        who = caller.identity.email or caller.identity.name if caller.identity else None
+        return f"person {who or 'signed in locally'}", False
+    machine = caller.machine_id if caller is not None and caller.machine_id else request.headers.get(MACHINE_HEADER)
+    return f"runner {(machine or 'unnamed').strip()[:200]}", True
+
+
+@router.put("/pools/{pool}/pause", dependencies=[POOL, pool_writer()])
+async def pause_pool(pool: str, body: PauseIn, request: Request, session: Session) -> PauseSet:
+    """Pause the pool until `until`; a runner only moves the end later."""
+    _defined(request, pool)
+    set_by, only_later = _setter(request)
+    pause, changed = await pool_pauses.set_pause(session, pool, body.until, body.reason, set_by, only_later=only_later)
+    return PauseSet(pause=pause, changed=changed)
+
+
+@router.delete("/pools/{pool}/pause", status_code=status.HTTP_204_NO_CONTENT, dependencies=[USER, factory_admin()])
+async def clear_pool_pause(pool: str, request: Request, session: Session, background: BackgroundTasks) -> Response:
+    """Clear the pool's pause, then fill it and the pools it blocks."""
+    _defined(request, pool)
+    if await pool_pauses.clear(session, pool):
+        for name in blocked_by(pool, request.app.state.settings.pools):
+            background.add_task(start_ready, request.app.state, name)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

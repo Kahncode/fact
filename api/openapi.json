@@ -57,75 +57,6 @@
         ],
         "type": "string"
       },
-      "AccountUsage": {
-        "description": "An account's stored windows and its shared read: when it was last read, when it may be read next.",
-        "properties": {
-          "account": {
-            "title": "Account",
-            "type": "string"
-          },
-          "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error"
-          },
-          "next_read_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Read At"
-          },
-          "read_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Read At"
-          },
-          "read_claimed_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Read Claimed Until"
-          },
-          "windows": {
-            "items": {
-              "$ref": "#/components/schemas/WindowOut"
-            },
-            "title": "Windows",
-            "type": "array"
-          }
-        },
-        "required": [
-          "account",
-          "windows"
-        ],
-        "title": "AccountUsage",
-        "type": "object"
-      },
       "ActiveRuns": {
         "properties": {
           "active": {
@@ -239,7 +170,8 @@
           "service",
           "webhook",
           "presigned",
-          "public"
+          "public",
+          "pool"
         ],
         "title": "AuthClass",
         "type": "string"
@@ -1029,6 +961,7 @@
           "failure_cap",
           "cap",
           "runners",
+          "pool_paused",
           "incompatible",
           "factory"
         ],
@@ -1640,6 +1573,16 @@
             "title": "Granted",
             "type": "array"
           },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pool": {
             "title": "Pool",
             "type": "string"
@@ -2183,6 +2126,44 @@
         "title": "OutputOut",
         "type": "object"
       },
+      "PauseIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "reason"
+        ],
+        "title": "PauseIn",
+        "type": "object"
+      },
+      "PauseSet": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "pause": {
+            "$ref": "#/components/schemas/PoolPause"
+          }
+        },
+        "required": [
+          "pause",
+          "changed"
+        ],
+        "title": "PauseSet",
+        "type": "object"
+      },
       "PinOut": {
         "properties": {
           "path": {
@@ -2330,6 +2311,16 @@
             "title": "Max Concurrent Runs",
             "type": "integer"
           },
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pool": {
             "title": "Pool",
             "type": "string"
@@ -2361,6 +2352,42 @@
           "active"
         ],
         "title": "PoolLoad",
+        "type": "object"
+      },
+      "PoolPause": {
+        "description": "A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.",
+        "properties": {
+          "paused_until": {
+            "format": "date-time",
+            "title": "Paused Until",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "title": "Set By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pool",
+          "paused_until",
+          "reason",
+          "set_by",
+          "set_at"
+        ],
+        "title": "PoolPause",
         "type": "object"
       },
       "PoolSlots": {
@@ -3134,98 +3161,6 @@
           "full_name"
         ],
         "title": "ReachableRepository",
-        "type": "object"
-      },
-      "ReadClaim": {
-        "properties": {
-          "granted": {
-            "title": "Granted",
-            "type": "boolean"
-          },
-          "next_read_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Read At"
-          },
-          "read_claimed_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Read Claimed Until"
-          }
-        },
-        "required": [
-          "granted"
-        ],
-        "title": "ReadClaim",
-        "type": "object"
-      },
-      "ReadOutcome": {
-        "description": "How the granted read went: `ok`, or refused (`status` 429 or 403, `retry_after`) or failed (`error`).",
-        "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "result": {
-            "enum": [
-              "ok",
-              "refused",
-              "failed"
-            ],
-            "title": "Result",
-            "type": "string"
-          },
-          "retry_after": {
-            "anyOf": [
-              {
-                "maximum": 86400.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Retry After"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          }
-        },
-        "required": [
-          "result"
-        ],
-        "title": "ReadOutcome",
         "type": "object"
       },
       "ReadyTask": {
@@ -4826,18 +4761,6 @@
             "title": "Machine Id",
             "type": "string"
           },
-          "paused_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paused Until"
-          },
           "pools": {
             "items": {
               "$ref": "#/components/schemas/PoolSlots"
@@ -4888,6 +4811,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "runners": {
             "items": {
@@ -5032,18 +4965,6 @@
           "machine_id": {
             "title": "Machine Id",
             "type": "string"
-          },
-          "paused_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paused Until"
           },
           "slots": {
             "title": "Slots",
@@ -7430,33 +7351,6 @@
         "title": "UpgradeRunsOut",
         "type": "object"
       },
-      "UsageReport": {
-        "properties": {
-          "read": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadOutcome"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "windows": {
-            "items": {
-              "$ref": "#/components/schemas/WindowIn"
-            },
-            "maxItems": 20,
-            "title": "Windows",
-            "type": "array"
-          }
-        },
-        "required": [
-          "windows"
-        ],
-        "title": "UsageReport",
-        "type": "object"
-      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -7710,78 +7604,6 @@
           "duplicate"
         ],
         "title": "WebhookAck",
-        "type": "object"
-      },
-      "WindowIn": {
-        "properties": {
-          "name": {
-            "maxLength": 50,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "rejected": {
-            "default": false,
-            "title": "Rejected",
-            "type": "boolean"
-          },
-          "resets_at": {
-            "format": "date-time",
-            "title": "Resets At",
-            "type": "string"
-          },
-          "utilization": {
-            "minimum": 0.0,
-            "title": "Utilization",
-            "type": "number"
-          }
-        },
-        "required": [
-          "name",
-          "utilization",
-          "resets_at"
-        ],
-        "title": "WindowIn",
-        "type": "object"
-      },
-      "WindowOut": {
-        "properties": {
-          "account": {
-            "title": "Account",
-            "type": "string"
-          },
-          "rejected": {
-            "default": false,
-            "title": "Rejected",
-            "type": "boolean"
-          },
-          "resets_at": {
-            "format": "date-time",
-            "title": "Resets At",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          },
-          "utilization": {
-            "title": "Utilization",
-            "type": "number"
-          },
-          "window": {
-            "title": "Window",
-            "type": "string"
-          }
-        },
-        "required": [
-          "account",
-          "window",
-          "utilization",
-          "resets_at",
-          "updated_at"
-        ],
-        "title": "WindowOut",
         "type": "object"
       },
       "WorkerProcessOut": {
@@ -8918,6 +8740,87 @@
           }
         },
         "summary": "List Pools"
+      }
+    },
+    "/api/v1/pools/{pool}/pause": {
+      "delete": {
+        "description": "Clear the pool's pause, then fill it and the pools it blocks.",
+        "operationId": "clear_pool_pause_api_v1_pools__pool__pause_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Pool Pause"
+      },
+      "put": {
+        "description": "Pause the pool until `until`; a runner only moves the end later.",
+        "operationId": "pause_pool_api_v1_pools__pool__pause_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pool",
+            "required": true,
+            "schema": {
+              "title": "Pool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Pool"
       }
     },
     "/api/v1/pools/{pool}/tokens": {
@@ -10730,88 +10633,6 @@
         "summary": "Temporal Token"
       }
     },
-    "/api/v1/runner/usage/{account}": {
-      "get": {
-        "description": "Return the account's stored windows, which every runner of it decides its pause from, and its read's state.",
-        "operationId": "account_usage_api_v1_runner_usage__account__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "account",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9_-]{1,50}$",
-              "title": "Account",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountUsage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Account Usage"
-      }
-    },
-    "/api/v1/runner/usage/{account}/claim": {
-      "post": {
-        "description": "Grant the account's usage read to this caller: one per interval for the factory, none before `next_read_at`.",
-        "operationId": "claim_read_api_v1_runner_usage__account__claim_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "account",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9_-]{1,50}$",
-              "title": "Account",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadClaim"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Claim Read"
-      }
-    },
     "/api/v1/runs": {
       "get": {
         "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.",
@@ -12560,84 +12381,6 @@
           }
         },
         "summary": "Record Restart"
-      }
-    },
-    "/api/v1/usage": {
-      "get": {
-        "description": "Every account's windows, by account and window name.",
-        "operationId": "list_usage_api_v1_usage_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/WindowOut"
-                  },
-                  "title": "Response List Usage Api V1 Usage Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Usage"
-      }
-    },
-    "/api/v1/usage/{account}": {
-      "put": {
-        "description": "Record the windows a runner saw for `account`, and its read's outcome; windows not mentioned stay.",
-        "operationId": "report_usage_api_v1_usage__account__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "account",
-            "required": true,
-            "schema": {
-              "pattern": "^[a-z0-9_-]{1,50}$",
-              "title": "Account",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UsageReport"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/WindowOut"
-                  },
-                  "title": "Response Report Usage Api V1 Usage  Account  Put",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Report Usage"
       }
     },
     "/api/v1/version": {

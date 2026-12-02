@@ -131,6 +131,25 @@ async def test_no_route_answers_without_a_valid_credential_of_its_class(app: Fas
     assert answered == []
 
 
+async def test_a_pools_pause_takes_a_runner_of_that_pool_or_a_person_and_only_a_person_clears_it(
+    app: FastAPI, anonymous: AsyncClient
+) -> None:
+    body = {"until": (datetime.now(UTC) + timedelta(hours=1)).isoformat(), "reason": "five_hour 91%"}
+    runner, cookie = _credentials(app, "runner"), _credentials(app, "cookie")  # the runner's token is of pool local
+    async with app.state.sessions() as session:
+        other = (await pool_tokens.create(session, "docker", "tests")).token
+    other_pool = {"Authorization": f"Bearer {other}", "X-Fact-Machine-Id": "machine-2"}
+
+    assert (await anonymous.put("/api/v1/pools/local/pause", json=body)).status_code == HTTPStatus.UNAUTHORIZED
+    put = await anonymous.put("/api/v1/pools/local/pause", json=body, headers=other_pool)
+    assert put.status_code == HTTPStatus.FORBIDDEN
+    assert (await anonymous.put("/api/v1/pools/local/pause", json=body, headers=runner)).status_code == HTTPStatus.OK
+    assert (await anonymous.put("/api/v1/pools/local/pause", json=body, headers=cookie)).status_code == HTTPStatus.OK
+    assert (await anonymous.delete("/api/v1/pools/local/pause", headers=runner)).status_code == HTTPStatus.FORBIDDEN
+    cleared = await anonymous.delete("/api/v1/pools/local/pause", headers=cookie)
+    assert cleared.status_code == HTTPStatus.NO_CONTENT
+
+
 async def test_a_cookie_write_from_another_origin_is_refused(app: FastAPI, anonymous: AsyncClient) -> None:
     cookie = {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}"}
     assert (await anonymous.get("/api/v1/projects", headers=cookie)).status_code == HTTPStatus.OK

@@ -280,16 +280,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
     ],
-    ("/api/v1/usage/{account}", "PUT"): [
-        "test_usage.test_report_then_list",
-        "test_usage.test_newer_report_wins_and_unmentioned_windows_stay",
-    ],
-    ("/api/v1/usage", "GET"): ["test_usage.test_report_then_list"],
-    ("/api/v1/runner/usage/{account}", "GET"): ["test_usage.test_a_refused_read_backs_off_doubling_up_to_an_hour"],
-    ("/api/v1/runner/usage/{account}/claim", "POST"): [
-        "test_usage.test_one_caller_of_many_racing_wins_the_accounts_read",
-        "test_usage.test_a_refused_read_backs_off_doubling_up_to_an_hour",
-    ],
     ("/api/v1/runner/heartbeat", "PUT"): [
         "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
         "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",
@@ -325,7 +315,17 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_temporal_tokens.test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies",
         "test_temporal_tokens.test_without_a_key_no_jwt_is_issued",
     ],
-    ("/api/v1/pools", "GET"): ["test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored"],
+    ("/api/v1/pools", "GET"): [
+        "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
+        "test_pool_pauses.test_a_pool_a_paused_pools_blocks_name_is_held_and_the_preview_and_pools_say_who_and_until",
+    ],
+    ("/api/v1/pools/{pool}/pause", "PUT"): [
+        "test_pool_pauses.test_a_runner_of_the_pool_pauses_it_and_only_ever_moves_the_end_later",
+        "test_pool_pauses.test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear",
+    ],
+    ("/api/v1/pools/{pool}/pause", "DELETE"): [
+        "test_pool_pauses.test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear",
+    ],
     ("/api/v1/pools/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
     ],

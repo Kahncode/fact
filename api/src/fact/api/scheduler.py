@@ -12,19 +12,21 @@ A pool is a runner pool of the factory settings (`Settings.pools`), shared by ev
    before new work, even while the scheduler is off (it keeps its workspace through its wait, so its runner slot);
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
-4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue), or when
-   no candidate is ready (`fact.api.candidates`: the project with the fewest active runs in the pool first, then each
-   project's own order);
-5. starts nothing while the pool's connected runners advertise no free slot (`fact.api.capacity`: none connected,
-   every one paused on its harness account's usage reserve, or every free slot taken since their last heartbeat);
-6. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
+4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue);
+5. starts nothing while the pool is paused, by its own pause or that of a pool whose `blocks` names it
+   (`fact.api.pool_pauses`): the hold `pool_paused`, with who set it and until when, before any candidate is read;
+6. starts nothing while the pool's connected runners advertise no free slot (`fact.api.capacity`: none connected, or
+   every free slot taken since their last heartbeat), or when no candidate is ready (`fact.api.candidates`: the
+   project with the fewest active runs in the pool first, then each project's own order);
+7. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which refuses (409) one closed, held or taken since: it goes on with the next. A start takes
    one of the free slots a runner advertised (`capacity.take`) until that runner's next heartbeat.
 
 It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
 (`run_ended`, which first holds an issue that reached the failure cap), a hydrate that changed a task, a runner whose
-heartbeat brought its pool's capacity back (`PUT /runner/heartbeat`), the end of each task sync pass (`start_all`),
+heartbeat brought its pool's capacity back (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
+/pools/{pool}/pause`), the end of each task sync pass (`start_all`, which also catches a pause that ended),
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per pool). A caller
 that knows a project calls `start_project_pool`, which fills the pool that project names.
 
@@ -35,7 +37,7 @@ connected runners; it never calls GitHub.
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity
+from fact.api import capacity, pool_pauses
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
@@ -53,6 +55,7 @@ from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
 from fact.core.scheduler import (
+    Hold,
     PlannedRequest,
     PlannedTask,
     PoolLoad,
@@ -66,6 +69,7 @@ from fact.core.tasks import is_issue
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 log = get_logger(__name__)
@@ -88,7 +92,8 @@ class NextStart(BaseModel):
     started: list[RunStarted] = Field(default_factory=list)
     granted: list[str] = Field(default_factory=list)  # the run given a slot it asked for, before any new task
     skipped: list[Skipped] = Field(default_factory=list)
-    reason: str = ""  # why nothing (more) started: off, busy, cap, no runner capacity, nothing ready
+    reason: str = ""  # why nothing (more) started: off, busy, cap, the pool paused, no runner capacity, nothing ready
+    hold: Hold | None = None  # `pool_paused` when the pool's pause held it (`reason` says who set it, until when)
 
 
 class SchedulerPreview(BaseModel):
@@ -140,9 +145,8 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
     if reason := await _no_new_task(state, on, ignore_switch=ignore_switch):
         return NextStart(pool=pool.name, skipped=skipped, reason=reason)
     async with state.sessions() as session:
-        runners = (await capacity.connected(session, datetime.now(UTC))).get(pool.name, [])
-        if hold := capacity_hold(pool.name, runners):
-            return NextStart(pool=pool.name, skipped=skipped, reason=hold)
+        if held_by := await _pool_held(settings, session, pool.name):
+            return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:
         return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
@@ -151,6 +155,17 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         async with state.sessions() as session:
             await capacity.take(session, pool.name, datetime.now(UTC))
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
+
+
+async def _pool_held(settings: Settings, session: AsyncSession, pool: str) -> tuple[str, Hold | None] | None:
+    """Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity."""
+    pause = (await pool_pauses.effective_pauses(settings, session)).get(pool)
+    if pause is not None:
+        return pause.detail(pool), Hold.POOL_PAUSED
+    runners = (await capacity.connected(session, datetime.now(UTC))).get(pool, [])
+    if hold := capacity_hold(pool, runners):
+        return hold, None
+    return None
 
 
 async def _no_new_task(state: State, on: list[Member], *, ignore_switch: bool) -> str:

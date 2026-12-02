@@ -1,14 +1,13 @@
 """
 `PUT /api/v1/runner/heartbeat` (`runner`): a runner advertises its live capacity, every `HEARTBEAT_S`.
 
-The body names its machine and, for each pool it serves, its slots and how many are free, with `paused_until` while
-its harness account is inside its usage reserve (it then advertises no free slot). The API keeps it
+The body names its machine and, for each pool it serves, its slots and how many are free: slots only, as usage pauses
+a pool apart (`PUT /pools/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. A pool
 token reaches only its own pool and names its machine in `X-Fact-Machine-Id`, which must be the body's.
 """
 
-from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated
 
@@ -32,7 +31,6 @@ MAX_POOLS = 50
 class RunnerHeartbeatIn(BaseModel):
     machine_id: str = Field(min_length=1, max_length=200)
     pools: list[capacity.PoolSlots] = Field(max_length=MAX_POOLS)
-    paused_until: datetime | None = None  # its harness account is inside its usage reserve until then
 
 
 class RunnerHeartbeatOut(BaseModel):
@@ -55,7 +53,7 @@ async def runner_heartbeat(
 ) -> RunnerHeartbeatOut:
     """Record the runner's free slots on each pool it serves; fill each pool whose capacity came back."""
     _check_caller(request, body)
-    woke = await capacity.record(session, body.machine_id, body.pools, body.paused_until, utcnow())
+    woke = await capacity.record(session, body.machine_id, body.pools, utcnow())
     for pool in woke:
         background.add_task(start_ready, request.app.state, pool)
     return RunnerHeartbeatOut(woke=woke)

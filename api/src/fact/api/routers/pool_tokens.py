@@ -2,8 +2,8 @@
 The runner pools and their pool tokens, for the factory's Settings page (`user` routes).
 
 - `GET /api/v1/pools`: each pool of the factory settings with its tokens not revoked (and any other pool that still
-  has some, `kind` null), never a token itself, and its connected runners (`fact.api.capacity`) with why they take no
-  new run, if they do not (`hold`).
+  has some, `kind` null), never a token itself, its connected runners (`fact.api.capacity`) with why they take no
+  new run, if they do not (`hold`), and the pause that holds it now, with who set it and until when (`pause`).
 - `POST /api/v1/pools/{pool}/tokens`: create one (201); the response is the only time the token is shown.
 - `DELETE /api/v1/pools/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
@@ -16,8 +16,10 @@ from fact.api.auth import pool_tokens as tokens
 from fact.api.auth.policy import factory_admin
 from fact.api.capacity import connected
 from fact.api.deps import get_session
+from fact.api.pool_pauses import effective_pauses
 from fact.core.auth_models import PoolToken
 from fact.core.capacity import RunnerSeen, capacity_hold
+from fact.core.pool_pause import PoolPause
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +42,8 @@ class RunnerPoolOut(BaseModel):
     kind: str | None  # null: a pool the factory settings no longer define, which still has tokens
     tokens: list[PoolTokenOut]
     runners: list[RunnerSeen] = Field(default_factory=list)  # connected: seen within the last two minutes
-    hold: str = ""  # why its runners take no new run: none connected, every one paused, none free
+    hold: str = ""  # why its runners take no new run: none connected, none free
+    pause: PoolPause | None = None  # its own pause or a blocking pool's, while it holds (`fact.core.pool_pause`)
 
 
 class PoolTokenCreate(BaseModel):
@@ -74,6 +77,7 @@ async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
     for row in rows:
         kinds.setdefault(row.pool, None)
     runners = await connected(session, datetime.now(UTC))
+    pauses = await effective_pauses(request.app.state.settings, session)
     return [
         RunnerPoolOut(
             name=name,
@@ -81,6 +85,7 @@ async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
             tokens=[_out(r) for r in rows if r.pool == name],
             runners=runners.get(name, []),
             hold=capacity_hold(name, runners.get(name, [])),
+            pause=pauses.get(name),
         )
         for name, kind in kinds.items()
     ]

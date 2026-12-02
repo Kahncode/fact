@@ -7,9 +7,9 @@ joins its build id: for each, every workspace activity on its machine's queue `r
 `prepare_workspace` on the pool's `runner-<pool>` (`version_workers.py`). A run's later workspace activities name the
 machine's queue in their handle, so they stick to the machine that prepared its workspace until teardown. It holds at
 most `--slots` workspaces of a pool at once (default: the pool's `max_concurrent_runs`), polls the pool's queue only
-while one is free, and frees it at teardown (`slots.py`). It advertises its free slots to the API every 30 s, none
-while its harness account is inside its usage reserve, read from the windows the factory stores for the account, whose
-endpoint it reads only when the API grants it the account's read and no newer generation runs (`capacity.py`). Like
+while one is free, and frees it at teardown (`slots.py`). It advertises its free slots to the API every 30 s
+(`capacity.py`); while it is the newest generation's runner it watches its Claude account's usage and, once a window
+reaches its reserve, pauses every pool it serves until the window's reset (`usage_watch.py`). Like
 the control worker it loads each project's new `.fact/` versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
 it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
 its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Docker it stays up: it holds its `docker`
@@ -48,7 +48,7 @@ from fact.worker.run_github import api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
-from fact.worker.usage_account import Account, claude_login
+from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
 from temporalio.client import Client
 
@@ -67,9 +67,9 @@ class RunnerOptions:
     machine_id: str | None = None  # None: this host's name
 
 
-def _paused(paused: Callable[[], bool], holds: dict[str, str], pool: str) -> Callable[[], bool]:
-    """Whether the pool's slots take no new run: the account inside its reserve, or the pool held."""
-    return lambda: paused() or pool in holds
+def _held(holds: dict[str, str], pool: str) -> Callable[[], bool]:
+    """Whether the pool's slots take no new run: the pool held (Docker unavailable)."""
+    return lambda: pool in holds
 
 
 def machine(settings: Settings, client: Client | None, options: RunnerOptions, generation: str | None) -> Machine:
@@ -126,11 +126,20 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         machine_ = machine(settings, client, options, generation)
         run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
         local = LocalRunner(settings, github=run_github)
-        account = Account(settings.claude, claude_login(settings))
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool
         for pool, slots in machine_.slots.items():
-            slots.paused = _paused(account.pauser(), holds, pool)  # it polls for no new run meanwhile
-        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, account, holds=holds)
+            slots.on_hold = _held(holds, pool)  # it polls for no new run meanwhile
+        # until the runner knows its generation it reads and writes nothing; then only as the newest one
+        watch = UsageWatch(
+            http,
+            settings.api_url,
+            machine_.id,
+            list(machine_.slots),
+            settings.claude,
+            newest=lambda: False,
+            enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
+        )
+        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, watch, holds=holds)
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
@@ -140,7 +149,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
-        account.may_claim = lambda: still_newest(settings, served)  # a draining generation reads what others stored
+        watch.newest = lambda: still_newest(settings, served)  # a draining generation neither reads nor writes
         workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)
         ops = version_ops(workers, served, await factory_sha(), registry, before_round=watch.check)
         versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))

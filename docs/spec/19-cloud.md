@@ -122,6 +122,7 @@ The deployment is on the public internet and runs code on your machine, so every
 | `runner` | A runner worker | Pool token: only runner routes, only its own pool's runs. A GitHub runners job has no runner token: it exchanges its GitHub OIDC token for credentials limited to the one run it was dispatched for (`09-runners-and-harnesses.md`) |
 | `service` | Internal callers (the control worker, other factory services) | Service token |
 | `webhook` | GitHub | The App's webhook HMAC signature |
+| `pool` | A runner of the path's pool, or a person: only a pool's pause (`PUT /api/v1/pools/{pool}/pause`) | Its pool token (another pool's is refused), or the person's credential |
 | `presigned` | A runner, on the local artifact store only | The URL's own expiry and HMAC signature, valid for one method and key; issued by `POST /artifact-urls` (a `runner` route) in place of Supabase Storage's presigned URLs |
 | `public` | Anyone | `/health`, `GET /api/v1/version` and the Temporal JWKS (`GET /api/v1/temporal/jwks`, which Temporal reads) only (read-only, no side effects) |
 

@@ -13,7 +13,6 @@ from fact.core.claude_usage import LIMIT_FALLBACK, ClaudeUsage
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.factory_project import factory_root
 from fact.core.types import Route, StepResult, WorkspaceHandle
-from fact.core.usage_reserve import CLAUDE_ACCOUNT
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
 from fact.worker.harnesses.claude_code_usage import StreamUsage
 from fact.worker.heartbeats import report
@@ -229,10 +228,8 @@ class AgentActivities:
             step.log(line)
         if result.usage_windows.windows:
             step.log(f"usage windows: {result.usage_windows.summary()}")
-        if self._on_usage is not None:  # the runner's account: read again, reported, its slots advertised
+        if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve
             await self._on_usage(result.usage_windows)
-        elif result.usage_windows.windows:
-            await self._reporter.report_usage(CLAUDE_ACCOUNT, result.usage_windows)
         self._finish(step, result, progress.session_id)
 
     @staticmethod

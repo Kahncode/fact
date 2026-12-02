@@ -16,13 +16,18 @@ api:
 # ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
   max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; Run now resets
-# A runner takes no new run while its Claude account's usage window is inside its reserve (the share left to you):
-# it advertises no free slot until the window resets. With ANTHROPIC_API_KEY set for the runner (API billing) it
-# reads no windows.
+# Once a window of its Claude account reaches 1 - reserve (the share left to you: the five-hour window at 90%, the
+# weekly ones at 95%), the newest worker generation's runner pauses every pool it serves until that window resets
+# (plus 90 s): the scheduler starts no new task there, runs going on finish. It learns the windows from its agent
+# steps' streams (`usage_source: stream`) or, with `usage_source: login`, also from the usage endpoint read with this
+# machine's own Claude Code login (at most every 5 minutes; the CLAUDE_CODE_OAUTH_TOKEN the agents use cannot read it,
+# so set `login` only when that login is the same account). With ANTHROPIC_API_KEY set for the runner (API billing) it
+# reads nothing.
 claude:
   reserve:
     five_hour: 0.10
     weekly: 0.05 # seven_day, seven_day_opus and seven_day_sonnet
+  usage_source: stream # stream | login
 # The task sync job (`python -m fact.api.sync`) keeps the task mirror current; `fact dev` starts it every
 # dev_interval_seconds with a time box of dev_max_seconds. An installation with fewer than rate_floor requests left is
 # skipped until its reset; a mirrored task's relations are re-read once older than relations_max_age_seconds.
@@ -38,6 +43,8 @@ interactive:
 # Runner pools: where runs execute, and how many runs of the projects naming the pool (`runner_pool: <name>` in
 # .fact/project.yaml) go at once (queued, running or waiting for CI or review): the only concurrency cap, shared by
 # those projects. A pool's runners poll the queue `runner-<name>`. A project naming no pool runs on `local`.
+# `blocks: [<pool>, ...]` names the pools this one makes unavailable while it is paused: pools whose runners use the
+# same Claude subscription (a cloud pool on your own subscription, for a local one); neither itself nor an unknown pool.
 pools:
   - name: local # on this machine, in a plain clone
     kind: local

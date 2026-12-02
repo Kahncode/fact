@@ -7,20 +7,22 @@ check, teardown) with their step reports. Project `fact` names pool `docker`, th
 """
 
 import subprocess
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import jwt
 from change_set_github import private_key
 from fact.api.auth import pool_tokens
 from fact.api.temporal_jwt import TemporalJwtSigner
+from fact.core.claude_usage import ClaudeUsage, UsageWindow
+from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_auth import MACHINE_HEADER, runner_headers
-from fact.core.runner_models import RunnerHeartbeat
+from fact.core.runner_models import PoolPause, RunnerHeartbeat
 from fact.core.settings import ClaudeSettings, Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
-from fact.worker.capacity import Account, Advertiser
+from fact.worker.capacity import Advertiser
 from fact.worker.keep_awake import api_active_runs
 from fact.worker.registry import ApiRegistry
 from fact.worker.reporting import StepReporter
@@ -28,6 +30,7 @@ from fact.worker.run_github import api_github
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
 from fact.worker.temporal_jwt import TemporalJwts
+from fact.worker.usage_watch import UsageWatch
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
@@ -37,6 +40,9 @@ from temporalio.testing import ActivityEnvironment
 API = "http://test"
 MACHINE = "pc"
 REPO = "acme/widget"
+FULL = ClaudeUsage(
+    windows=(UsageWindow(name="five_hour", utilization=0.95, resets_at=datetime.now(UTC) + timedelta(hours=1)),)
+)
 
 
 def _git(*args: str, cwd: Path) -> None:
@@ -80,10 +86,15 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
         slots = Slots("docker", 1, tmp_path / "slots.json")
-        await Advertiser(http, API, MACHINE, {"docker": slots}, Account(ClaudeSettings(), None)).beat()
+        pools = [*app.state.settings.pools, RunnerPoolSettings(name="docker", kind="docker")]
+        app.state.settings = app.state.settings.model_copy(update={"pools": pools})  # the pool it pauses is defined
+        watch = UsageWatch(http, API, MACHINE, ["docker"], ClaudeSettings())
+        await Advertiser(http, API, MACHINE, {"docker": slots}, watch).after_step(FULL)  # pauses its pool, then beats
         async with app.state.sessions() as session:
             (beat,) = await session.scalars(select(RunnerHeartbeat))
+            (pause,) = await session.scalars(select(PoolPause))
         assert (beat.pool, beat.machine_id, beat.free) == ("docker", MACHINE, 1)
+        assert (pause.pool, pause.set_by) == ("docker", f"runner {MACHINE}")
 
         remote = _remote(tmp_path)
         local = LocalRunner(runner, remote_url=lambda _name: remote.as_uri())

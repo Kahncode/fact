@@ -135,16 +135,10 @@ class Closed:
     result: RunResult | None = None
 
 
-async def connect_runner(  # noqa: PLR0913 - what a heartbeat says
-    state: State,
-    pool: str = "local",
-    free: int = 10,
-    *,
-    machine: str = "m1",
-    paused_until: datetime | None = None,
-    seen: datetime | None = None,
+async def connect_runner(
+    state: State, pool: str = "local", free: int = 10, *, machine: str = "m1", seen: datetime | None = None
 ) -> list[str]:
     """Record a runner's heartbeat on `pool` with `free` slots free; return the pools whose capacity came back."""
     slots = [capacity.PoolSlots(pool=pool, slots=max(free, 1), free=free)]
     async with state.sessions() as session:
-        return await capacity.record(session, machine, slots, paused_until, seen or utcnow())
+        return await capacity.record(session, machine, slots, seen or utcnow())

@@ -32,14 +32,15 @@ def _task(task_id: str, priority: str = "medium", effective: str = "medium") -> 
     }
 
 
+PAUSED = "pool docker is paused until 2026-11-26 18:01 UTC by runner desk: five_hour 91% (reserve 10%) resets 2026-11-26 18:00 UTC"
 REQUEST = {"run_id": "r1", "project": "fact", "task_key": "gh:Kahncode/fact#7", "asked_at": "2026-11-26T17:00:00Z"}
 PREVIEW = {
     "requests": [{"request": REQUEST, "hold": None, "detail": ""}],
     "tasks": [
         {
             "task": _task("12", "low", "high"),
-            "hold": "runners",
-            "detail": "every runner of pool docker is paused for its usage limit until 2026-11-26 18:01 UTC",
+            "hold": "pool_paused",
+            "detail": PAUSED,
         },
         {
             "task": _task("13"),
@@ -62,10 +63,16 @@ PREVIEW = {
                     "slots": 2,
                     "free": 0,
                     "last_seen": "2026-11-26T17:30:00Z",
-                    "paused_until": "2026-11-26T18:01:30Z",
                 }
             ],
-            "hold": "every runner of pool docker is paused for its usage limit until 2026-11-26 18:01 UTC",
+            "hold": "",
+            "pause": {
+                "pool": "docker",
+                "paused_until": "2026-11-26T18:01:30Z",
+                "reason": "five_hour 91% (reserve 10%) resets 2026-11-26 18:00 UTC",
+                "set_by": "runner desk",
+                "set_at": "2026-11-26T17:20:00Z",
+            },
         },
         {
             "pool": "local",
@@ -125,8 +132,10 @@ def test_status_previews_what_start_next_would_do(settings: Settings, monkeypatc
     assert result.exit_code == 0, result.output
     out = result.output
     pool_line = next(line for line in out.splitlines() if line.startswith("Pool:"))
-    runner_line = next(line for line in out.splitlines() if "runner desk" in line)
-    assert all(shown in runner_line for shown in ("0 of 2 slots free", "17:30", "paused until 2026-11-26 18:01 UTC"))
+    runner_line = next(line for line in out.splitlines() if line.strip().startswith("runner desk"))
+    assert all(shown in runner_line for shown in ("0 of 2 slots free", "17:30"))
+    pause_line = next(line for line in out.splitlines() if "paused until" in line)
+    assert all(shown in pause_line for shown in ("2026-11-26 18:01 UTC", "runner desk", "five_hour 91%"))
     assert "no new run: no runner of pool local is connected" in out  # why a pool with none takes nothing
     assert all(shown in pool_line for shown in ("docker", "2 slots held of max 3", "4 active", "fact, other"))
     assert out.index("gh:Kahncode/fact#7") < out.index("gh:Kahncode/fact#12")  # a run asking for a slot goes first
