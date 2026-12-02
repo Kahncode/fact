@@ -82,3 +82,14 @@ export function formatDuration(totalSeconds: number): string {
   }
   return `${String(secs)}s`;
 }
+
+/** Wall time of every run of the task, ticking while one is open: the one figure the task page's header and sidebar share. */
+export function taskRunSeconds(
+  runs: readonly { started_at: string | null; ended_at?: string | null }[],
+  now: Date,
+): number {
+  return runs.reduce(
+    (sum, run) => sum + (elapsedSeconds(run.started_at, run.ended_at, now) ?? 0),
+    0,
+  );
+}

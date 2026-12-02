@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { followRowLink } from "@/components/data-table";
+import { followRowLink, openRowLinkInNewTab } from "@/components/data-table";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
 
@@ -43,6 +43,7 @@ export function HomeRow({
   return (
     <li
       onClick={followRowLink}
+      onAuxClick={openRowLinkInNewTab}
       className="grid cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-2 px-3 py-1.5 text-sm hover:bg-paper-sunken/50"
     >
       <span className="text-center">{marker}</span>

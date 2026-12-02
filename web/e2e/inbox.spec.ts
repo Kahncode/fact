@@ -11,7 +11,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
   const pane = page.getByRole("complementary", { name: "Inbox item" });
   await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("needs_human");
-  await pane.getByLabel("Reply").fill("plan looks right");
+  await pane.getByLabel("Your answer").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
 
   // the pane, always beside the list, opens the next item once the answer's refetches settle, which outlasts `expect`'s

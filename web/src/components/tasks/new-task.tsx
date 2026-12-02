@@ -4,19 +4,51 @@ import { useState } from "react";
 import { useNewTask } from "@/api/planning-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { useReadOnly } from "@/lib/access";
 import { FieldHelp } from "@/components/ui/input";
 import { Popover } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { usePageActions } from "@/lib/page-actions";
+import { useShortcuts } from "@/lib/shortcuts";
 
-// New task, the header's main action in a project (docs/spec/11-ui-and-notifications.md, New task): the person's first
+// New task, the Tasks tab's main action (docs/spec/11-ui-and-notifications.md, New task): the person's first
 // message creates a draft (`fact:<project>/draft-<n>`) and starts its planning run, then its planning view opens. It
-// starts work, so the command box never offers it. Its form opens in a `Popover`.
+// starts work only once the form is sent, so the command box may offer it ("New task", on the Tasks tab) and `c` opens
+// it there. Its form opens in a `Popover`.
 
 export function NewTask({ project }: { project: string }) {
   const navigate = useNavigate();
   const create = useNewTask(project);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const readOnly = useReadOnly();
+  // the command box's "New task": the same open the button does, never for a read-only viewer
+  usePageActions(
+    readOnly
+      ? []
+      : [
+          {
+            id: "tasks:new-task",
+            label: "New task",
+            run: () => {
+              setOpen(true);
+            },
+          },
+        ],
+  );
+  useShortcuts(
+    "Tasks",
+    [
+      {
+        keys: ["c"],
+        label: "New task",
+        run: () => {
+          setOpen(true);
+        },
+      },
+    ],
+    !readOnly,
+  );
   const close = () => {
     setOpen(false);
     create.reset();
@@ -30,7 +62,6 @@ export function NewTask({ project }: { project: string }) {
       trigger={
         <Button
           writes
-          size="sm"
           aria-expanded={open}
           onClick={() => {
             if (open) close();
@@ -38,7 +69,7 @@ export function NewTask({ project }: { project: string }) {
           }}
         >
           <Icon name="add" />
-          <span className="hidden sm:inline">New task</span>
+          New task
         </Button>
       }
     >

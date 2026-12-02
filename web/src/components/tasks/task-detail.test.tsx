@@ -100,7 +100,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
   const card = await screen.findByRole("region", { name: "Needs you" });
   expect(card).toHaveTextContent("Ship the plan?");
   expect(card).not.toHaveTextContent("inbox");
-  fireEvent.change(within(card).getByLabelText("Reply"), { target: { value: "go" } });
+  fireEvent.change(within(card).getByLabelText("Your answer"), { target: { value: "go" } });
   fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
   await waitFor(() => {
     expect(answered).toEqual({ gate: "needs_human-1", decision: "approve", note: "go" });
@@ -135,10 +135,14 @@ test("the sidebar adds up every run of the task, its unknown costs counted apart
     cost_usd: "2.5",
     cost_unknown_steps: 2,
   };
-  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "closed", totals }} />);
+  // the header's wall time, which the sidebar shares: 3m 05s from start to end
+  const runs = [
+    { started_at: "2026-05-01T10:00:00Z", ended_at: "2026-05-01T10:03:05Z" },
+  ] as unknown as Schemas["TaskDetail"]["runs"];
+  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "closed", totals, runs }} />);
 
   expect(await screen.findByLabelText("Run totals")).toHaveTextContent(
-    "Runs3Machine time3m 05sCost$2.50 +2 unknown",
+    "Runs3Run time3m 05sCost$2.50 +2 unknown",
   );
 });
 
@@ -240,9 +244,11 @@ test("a public view shows the task's actions and fields, each off with why", asy
   );
   renderWithRouter(asReader(<TaskDetail project="acme" task={planned} />));
 
-  for (const name of ["Run now", "Plan", "Mark ready"]) {
+  for (const name of ["Plan", "Mark ready"]) {
     await expectReadOnly(await screen.findByRole("button", { name }));
   }
+  // a planned task cannot run: Plan is its call to action
+  expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
   await expectReadOnly(screen.getByRole("switch", { name: "Ready" }));
   for (const name of ["Priority", "Type", "Complexity"]) {
     await expectReadOnly(screen.getByRole("combobox", { name }));

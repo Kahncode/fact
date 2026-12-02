@@ -104,7 +104,8 @@ test("signed out, a public project's page shows read only: the banner, no Inbox,
   ]);
   expect(screen.queryByRole("button", { expanded: false, name: /^demo/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /^Notifications/ })).not.toBeInTheDocument();
-  await expectReadOnly(screen.getByRole("button", { name: "New task" }));
+  await router.navigate({ to: "/projects/$project/tasks", params: { project: "demo" } });
+  await expectReadOnly(await screen.findByRole("button", { name: "New task" }));
 });
 
 test("signed out, a public project's Settings opens its Home", async () => {
@@ -123,7 +124,7 @@ async function tabsShown(expected: string[]) {
 
 test("a signed-in viewer reads: the viewer's banner, no Inbox or Settings, every call to action off", async () => {
   serve("viewer");
-  renderAt("/projects/demo/runs");
+  renderAt("/projects/demo/tasks");
 
   const banner = await screen.findByText("Read only.");
   expect(banner.closest("[role=status]")).toHaveTextContent(
@@ -133,7 +134,7 @@ test("a signed-in viewer reads: the viewer's banner, no Inbox or Settings, every
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
   await tabsShown(["Home", "Tasks", "Runs", "Insights"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
-  await expectReadOnly(screen.getByRole("button", { name: "New task" }), VIEWER_HINT);
+  await expectReadOnly(await screen.findByRole("button", { name: "New task" }), VIEWER_HINT);
 });
 
 test.each(["inbox", "settings"])(
@@ -147,10 +148,10 @@ test.each(["inbox", "settings"])(
 
 test("a member acts: the Inbox, no Settings, New task on, no banner", async () => {
   serve("member");
-  const router = renderAt("/projects/demo/runs");
+  const router = renderAt("/projects/demo/tasks");
 
   await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
-  expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "New task" })).toBeEnabled();
   expect(screen.queryByText("Read only.")).not.toBeInTheDocument();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
 
@@ -164,7 +165,6 @@ test("an admin has every tab, the switcher, and Settings with its Danger zone", 
 
   await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights", "Settings"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
   expect(await screen.findByText("Danger zone")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Pause project" })).toBeEnabled();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();

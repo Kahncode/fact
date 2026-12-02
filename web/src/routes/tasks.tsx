@@ -18,7 +18,9 @@ import { FinishedView } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
 import { ScheduledTasks } from "@/components/tasks/tasks-scheduled";
+import { NewTask } from "@/components/tasks/new-task";
 import { Segmented } from "@/components/ui/segmented";
+import { FACTORY_PROJECT } from "@/lib/factory";
 import type { TasksSearch } from "@/lib/tasks-search";
 
 const VIEWS = [
@@ -61,7 +63,16 @@ export function TasksPage({
   const rows = useRef<HTMLDivElement>(null);
   useRowKeys("Tasks", rows);
   return (
-    <Page title="Tasks" actions={<OpenInTracker project={project} />}>
+    <Page
+      title="Tasks"
+      actions={
+        <div className="flex flex-wrap gap-2">
+          {/* the factory project plans nothing */}
+          {project !== FACTORY_PROJECT && <NewTask project={project} />}
+          <OpenInTracker project={project} />
+        </div>
+      }
+    >
       <div ref={rows} className="flex flex-col gap-6">
         <Segmented
           label="View"

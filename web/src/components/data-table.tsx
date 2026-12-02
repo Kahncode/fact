@@ -24,6 +24,16 @@ const INTERACTIVE = "a, button, input, select, textarea, label, summary, [role=b
 /** A click on the row, outside its own links and buttons, follows the row's link (a list's rows use it too). */
 // eslint-disable-next-line react-refresh/only-export-components -- a helper the list rows share with the table
 export function followRowLink(event: MouseEvent<HTMLElement>) {
+  followLink(event, event.ctrlKey);
+}
+
+/** A middle click on the row opens its link in a new tab, as a Ctrl-click does. */
+// eslint-disable-next-line react-refresh/only-export-components -- a helper the list rows share with the table
+export function openRowLinkInNewTab(event: MouseEvent<HTMLElement>) {
+  if (event.button === 1) followLink(event, true);
+}
+
+function followLink(event: MouseEvent<HTMLElement>, ctrlKey: boolean) {
   const target = event.target as HTMLElement;
   if (event.defaultPrevented || target.closest(INTERACTIVE)) return;
   if (window.getSelection()?.toString()) return; // the person is selecting text
@@ -32,7 +42,7 @@ export function followRowLink(event: MouseEvent<HTMLElement>) {
     new window.MouseEvent("click", {
       bubbles: true,
       cancelable: true,
-      ctrlKey: event.ctrlKey,
+      ctrlKey,
       metaKey: event.metaKey,
       shiftKey: event.shiftKey,
       altKey: event.altKey,
@@ -121,6 +131,7 @@ function Row<T>({
     <tr
       {...data}
       onClick={linked ? followRowLink : onClick}
+      onAuxClick={linked ? openRowLinkInNewTab : undefined}
       className={cn(
         "border-t align-top transition-colors hover:bg-paper-sunken/50",
         linked && ["cursor-pointer", FOCUSED_ROW],

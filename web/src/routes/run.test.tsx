@@ -375,5 +375,5 @@ test("a public view shows the run's actions and its gate's answer, each off with
   for (const name of ["Add instruction", "Stop", "Approve", "Reject"]) {
     await expectReadOnly(await screen.findByRole("button", { name }));
   }
-  await expectReadOnly(screen.getByLabelText("Reply"));
+  await expectReadOnly(screen.getByLabelText("Your answer"));
 });

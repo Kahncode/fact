@@ -20,7 +20,7 @@ test("the configure gate is answered in the onboarding view, and the run moves o
 
   const card = page.getByRole("region", { name: "Needs you" });
   await expect(card).toContainText("Configure widgets");
-  await card.getByLabel("Reply").fill("one repository, GitHub issues");
+  await card.getByLabel("Your answer").fill("one repository, GitHub issues");
   await card.getByRole("button", { name: /Approve/ }).click();
 
   await expect(stages.getByRole("listitem", { name: /^Configure: Done/ })).toBeVisible();

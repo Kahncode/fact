@@ -13,7 +13,7 @@ import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
-import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
+import { formatDuration, formatUsd, taskRunSeconds } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
 import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
 import { useNow } from "@/lib/use-now";
@@ -32,12 +32,7 @@ type Detail = Schemas["TaskDetail"];
 function Totals({ task, now }: { task: Detail; now: Date }) {
   const totals = task.totals;
   if (!totals?.runs) return null;
-  // Wall time of every run, ticking while one is open, as each run's own header counts it (the stored machine time
-  // only moves when a step ends, and leaves out waits, so beside a run's it would read lower and jump).
-  const seconds = task.runs.reduce(
-    (sum, run) => sum + (elapsedSeconds(run.started_at, run.ended_at, now) ?? 0),
-    0,
-  );
+  const seconds = taskRunSeconds(task.runs, now);
   return (
     <>
       <Figure label="Run time" icon="time">

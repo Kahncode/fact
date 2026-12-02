@@ -43,7 +43,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
           <LinkifiedText text={question} />
         </p>
       )}
-      <Field label="Reply">
+      <Field label="Your answer">
         <Writes className="flex w-full flex-col">
           {(readOnly) => (
             <Textarea
@@ -53,7 +53,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
                 onNote(event.target.value);
               }}
               rows={3}
-              placeholder="For the run, such as why you reject"
+              placeholder="Answer, or why you reject"
             />
           )}
         </Writes>
