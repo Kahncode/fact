@@ -142,19 +142,20 @@ def _content(snapshot: dict[str, Json]) -> dict[str, Json]:
     return {k: v for k, v in snapshot.items() if k != VERSION_KEY}
 
 
-def _extended(published: Json, live: Json) -> Json:
+def _extended(published: Json, live: Json, *, members: bool = False) -> Json:
     """
     Return `published` with each signature `live` only extends replaced by the live one, which then counts as added.
 
-    `added` collects nothing here: the replaced signature compares equal, and `refusal` still needs the version moved
-    for it, as the snapshots differ.
+    A signature is a function's `signature`, or a class member (`members`: `def (...)`, `async def (...)`). `added`
+    collects nothing here: the replaced signature compares equal, and `refusal` still needs the version moved for it,
+    as the snapshots differ.
     """
     if isinstance(published, dict) and isinstance(live, dict):
         return {
             key: (
                 live[key]
-                if key == "signature" and _only_adds_keywords(value, live.get(key))
-                else _extended(value, live.get(key))
+                if (key == "signature" or members) and _only_adds_keywords(value, live.get(key))
+                else _extended(value, live.get(key), members=key == "members")
             )
             for key, value in published.items()
         }
@@ -163,7 +164,11 @@ def _extended(published: Json, live: Json) -> Json:
 
 def _only_adds_keywords(old: Json, new: Json) -> bool:
     """Whether signature `new` is `old` with keyword-only parameters, each with a default, added at its end."""
-    if not isinstance(old, str) or not isinstance(new, str) or old == new:
+    if not isinstance(old, str) or not isinstance(new, str) or old == new or "(" not in old or "(" not in new:
+        return False
+    old_prefix, old = old[: old.index("(")], old[old.index("(") :]  # a method's `async def ` stays as it was
+    new_prefix, new = new[: new.index("(")], new[new.index("(") :]
+    if old_prefix != new_prefix:
         return False
     old_params, old_ret = _split_signature(old)
     new_params, new_ret = _split_signature(new)

@@ -6,17 +6,45 @@ through the project's task source (`fact.core.tasks.proposals.apply`: parents fi
 statuses, then the edits; labels fact does not define are dropped and logged), then asks the API to hydrate every
 task it wrote, so the mirror has them when it returns.
 It is idempotent, so Temporal retries it freely: a task an earlier attempt created is found by its marker.
+
+With `notify` (a run nobody watches, `report`), it then sends one `task_filed` notification per task created
+(`POST /api/v1/notifications`, best effort: a failure logs), about that task, keyed `<run id>:task_filed:<task key>`, so
+a retried Apply, which finds its tasks again, sends no second one. An edit sends none.
 """
 
-from fact.core.activity_contract import APPLY_PROPOSAL, ApplyProposalInput, ApplyResult
+from urllib.parse import quote
+
+import httpx
+from fact.core.activity_contract import APPLY_PROPOSAL, ApplyProposalInput, ApplyResult, NotifyInput
+from fact.core.enums import NotificationType
 from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
+from fact.core.proposal import ProposedTask
+from fact.core.settings import get_settings
 from fact.core.tasks.proposals import TaskWriter, apply
-from fact.worker.activities.task_status import TaskStatusActivities, permanent
+from fact.worker.activities.task_status import API_PREFIX, TaskStatusActivities, permanent
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
+
+BODY_LINES = 3  # a `task_filed`'s body: the first lines of the task's own
+TEXT_MAX_CHARS = 300  # `NotifyInput`'s title and key limit
+
+
+def filed_notification(spec: ApplyProposalInput, task: ProposedTask, key: str) -> NotifyInput:
+    """Return the `task_filed` notification of the task `key` the Apply created from `task`."""
+    lines = [line.strip() for line in task.body.splitlines()]
+    lead = [line for line in lines if line and not line.startswith("#")][:BODY_LINES]
+    return NotifyInput(
+        run_id=spec.run_id,
+        notification_type=NotificationType.TASK_FILED,
+        title=task.title[:TEXT_MAX_CHARS],
+        body="\n".join(lead),
+        link=f"/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}",
+        dedupe_key=f"{spec.run_id}:task_filed:{key}"[:TEXT_MAX_CHARS],
+        task_key=key,
+    )
 
 
 class ApplyProposalActivities(TaskStatusActivities):
@@ -49,4 +77,26 @@ class ApplyProposalActivities(TaskStatusActivities):
             if result.dropped_labels:
                 log.warning("proposal_labels_dropped", dropped_labels=result.dropped_labels)
             log.info("proposal_applied", created=len(result.created), edited=len(result.edited))
+            if spec.notify:
+                by_ref = {task.ref: task for task in spec.proposal.create}
+                for ref, key in result.created.items():
+                    await self._notify_filed(filed_notification(spec, by_ref[ref], key))
             return result
+
+    async def _notify_filed(self, notification: NotifyInput) -> None:
+        """Send the `task_filed`; best effort, as `notify` is: the tasks are written whatever happens to it."""
+        if self._http is None:
+            return
+        url = f"{(self._settings or get_settings()).api_url.rstrip('/')}{API_PREFIX}/notifications"
+        try:
+            response = await self._http.post(url, json=notification.model_dump(mode="json"))
+        except httpx.HTTPError as exc:
+            log.warning("task_filed_notify_failed", dedupe_key=notification.dedupe_key, error=str(exc))
+            return
+        if response.is_error:
+            log.warning(
+                "task_filed_notify_failed",
+                dedupe_key=notification.dedupe_key,
+                status=response.status_code,
+                error=response.text[:300],
+            )

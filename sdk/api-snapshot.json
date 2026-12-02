@@ -952,7 +952,7 @@
       "entry_type": "class",
       "members": {
         "answer_gate": "def (self, answer: GateAnswer) -> None",
-        "apply_proposal": "async def (self, proposal: Proposal) -> ApplyResult",
+        "apply_proposal": "async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult",
         "experiments": "property -> RunExperiments",
         "fact_run": "attribute: cached_property",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",

@@ -173,4 +173,5 @@ class AgentSteps(Component):
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
         self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
         self.run.stops.note_agent_step(stage_id, spec.attempt, result)
+        self.run.last_step = result
         return result

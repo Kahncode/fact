@@ -93,6 +93,7 @@ async def test_it_files_the_ideas_and_lists_what_it_did_not_create_or_label(
     step = await _step(client, run_id)
     assert step["outcome"] == "passed"
     assert step["outputs"]["created"] == result.created
+    assert step["outputs"]["tasks"] == {"created": list(result.created.values()), "edited": []}  # the step panel's list
     assert step["outputs"]["not_created"] == ["Sixth"]
     assert "Sixth" in step["outputs"]["warning"] == result.warning
     assert "complexity:small" in result.warning

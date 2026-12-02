@@ -101,7 +101,7 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
         "dropped_labels": {"gh:acme/widget#9": ["type:security"]},
     }
     [applied] = planner.applied
-    assert (applied.run_id, applied.project) == ("run-1", "acme")
+    assert (applied.run_id, applied.project, applied.notify) == ("run-1", "acme", False)  # the person just applied
     assert [t.ref for t in applied.proposal.create] == ["api"]
     said = [m.body for m in planner.messages if m.author_type == AuthorType.FACT]
     assert any("gh:acme/widget#9" in body for body in said)

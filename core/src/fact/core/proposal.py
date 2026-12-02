@@ -124,13 +124,19 @@ def _check_reference(name: str, refs: list[str]) -> None:
 
 
 class ApplyProposalInput(BaseModel):
-    """Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates."""
+    """
+    Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
+
+    `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
+    sends none.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     run_id: str
     project: str  # the project whose `.fact/project.yaml` names the task source
     proposal: Proposal
+    notify: bool = False
 
 
 class ApplyResult(BaseModel):

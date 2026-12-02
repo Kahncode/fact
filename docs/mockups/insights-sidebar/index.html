@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Insights with a left sidebar: mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:wght@600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* tokens copied from web/src/styles/index.css (the design system's generated block) */
+:root,[data-theme="light"]{color-scheme:light;--paper:#f0ece1;--paper-raised:#f8f6ef;--paper-sunken:#e6e1d3;--sage:#5a7560;--sage-ink:#4f6553;--sage-soft:#dfe7dc;--ink:#2f2e2b;--ink-muted:#66625b;--line:#d5cebf;--status-queued:oklch(0.8 0.02 85);--status-waiting:oklch(0.72 0.14 70);--status-passed:oklch(0.5 0.08 150);--status-failed:oklch(0.42 0.14 28);--chart-auto:oklch(0.56 0.12 150);--chart-human:oklch(0.74 0.13 120);--chart-other:oklch(0.65 0.11 240);--chart-failed:oklch(0.46 0.16 28);--chart-opened:oklch(0.647 0.119 57);--graph-dot:#c8bea9;--graph-untaken:#a49d8e;--shadow-sm:0 1px 2px rgb(47 46 43/.08);--shadow-popover:0 8px 24px rgb(47 46 43/.12);--primary-foreground:var(--paper-raised)}
+[data-theme="dark"]{color-scheme:dark;--paper:#1d1c19;--paper-raised:#272622;--paper-sunken:#161512;--sage:#86a28b;--sage-ink:#a9c5ae;--sage-soft:#2b372e;--ink:#ece7da;--ink-muted:#a49e91;--line:#3c3a34;--status-queued:oklch(0.5 0.02 85);--status-waiting:oklch(0.86 0.14 80);--status-passed:oklch(0.72 0.11 150);--status-failed:oklch(0.68 0.15 28);--chart-auto:oklch(0.68 0.12 150);--chart-human:oklch(0.82 0.13 120);--chart-other:oklch(0.72 0.1 240);--chart-failed:oklch(0.64 0.16 28);--chart-opened:oklch(0.76 0.12 57);--graph-dot:#3a382f;--graph-untaken:#6e695d;--shadow-sm:0 1px 2px rgb(0 0 0/.4);--shadow-popover:0 8px 24px rgb(0 0 0/.5);--primary-foreground:var(--paper)}
+:root{--font-heading:"Fraunces",Georgia,serif;--font-sans:"DM Sans",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;--r:6px;--rm:4px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/20px var(--font-sans)}
+h1,h2,h3{font-family:var(--font-heading);font-weight:600;margin:0}
+h1{font-size:30px;line-height:36px}h2{font-size:18px;line-height:28px}h3{font-size:16px;line-height:24px}
+.mono{font-family:var(--font-mono)}.muted{color:var(--ink-muted)}.small{font-size:12px;line-height:16px}
+.label{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
+a,.link{color:var(--sage-ink);cursor:pointer;text-decoration:none}a:hover,.link:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* mockup controls (not part of the design) */
+.ctl{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:8px 24px;background:var(--paper-sunken);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:2px;gap:2px}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:var(--rm);height:28px}
+.seg button[aria-pressed=true]{background:var(--paper-raised);box-shadow:var(--shadow-sm);font-weight:500}
+.ctl .note{margin-left:auto;max-width:520px}
+
+/* app shell */
+.hdr{display:flex;align-items:center;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line)}
+.logo{font-family:var(--font-heading);font-weight:600;font-size:20px}
+.proj{padding:4px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-raised)}
+.tabs{display:flex;gap:4px;padding:4px 24px 0}
+.tabs a{position:relative;padding:6px 12px;color:var(--ink-muted);border-radius:var(--r)}
+.tabs a.on{color:var(--ink);font-weight:500}
+.tabs a.on svg{position:absolute;left:-4px;top:-3px;width:calc(100% + 8px);height:calc(100% + 6px);color:var(--sage);fill:none;stroke:currentColor;stroke-width:1.6}
+.tabs .gap{margin-left:auto}
+.page{max-width:1280px;margin:0 auto;padding:24px}
+.row{display:flex;gap:24px}
+.col{display:flex;flex-direction:column;gap:24px;min-width:0}
+.card{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:12px 16px}
+
+/* the new sidebar */
+.side{width:208px;flex:none;position:sticky;top:56px;align-self:flex-start}
+.side .grp{padding:12px 8px 4px}
+.side a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r);color:var(--ink-muted);height:32px}
+.side a:hover{background:var(--paper-sunken);color:var(--ink);text-decoration:none}
+.side a[aria-current=page]{background:var(--sage-soft);color:var(--ink);font-weight:500}
+.side a.sub{margin-left:12px;padding-left:12px;border-left:1px solid var(--line);border-radius:0 var(--r) var(--r) 0}
+.side .count{margin-left:auto;font-family:var(--font-mono);font-weight:700;font-size:12px}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* before: chip toolbar */
+.toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-raised)}
+.chip[aria-pressed=true]{background:var(--sage-soft);border-color:var(--sage-ink)}
+
+/* tiles, charts */
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.tile{padding:12px;display:flex;flex-direction:column;gap:2px}
+.tile.drill{cursor:pointer}.tile.drill:hover{border-color:var(--sage-ink)}
+.tile .v{font:700 24px/32px var(--font-mono)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}
+.legend button{border:0;background:none;display:inline-flex;align-items:center;gap:6px;padding:2px 4px;border-radius:var(--rm)}
+.legend button:hover{background:var(--paper-sunken)}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+svg.chart{width:100%;height:auto;display:block}
+.seg-r{cursor:pointer}.seg-r:hover{opacity:.8}
+.axis{fill:var(--ink-muted);font:10px var(--font-mono)}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--ink-muted);padding:8px 12px;border-bottom:1px solid var(--line)}
+td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.panel th,.panel td{padding:8px}.panel td:first-child,.panel td.small,.panel td.n{white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.go{cursor:pointer}tr.go:hover{background:var(--paper-sunken)}
+td.n,th.n{text-align:right;font-family:var(--font-mono)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.tag{font:12px var(--font-mono);padding:0 6px;border:1px solid var(--line);border-radius:var(--rm)}
+.x{border:0;background:none;color:var(--ink-muted);padding:0 2px}
+
+/* workflow dashboard */
+.graph{padding:24px;background-image:radial-gradient(var(--graph-dot) 1px,transparent 1px);background-size:16px 16px;display:flex;align-items:center;gap:0;overflow:auto}
+.node{background:var(--paper-raised);border:2px solid var(--status-passed);border-radius:var(--r);padding:8px 12px;min-width:112px;box-shadow:var(--shadow-sm);cursor:pointer}
+.node.sel{outline:3px solid color-mix(in oklab,var(--sage) 50%,transparent)}
+.node b{font-weight:500}
+.edge{width:24px;border-top:2px solid var(--sage-ink)}
+.panel{width:384px;flex:none;padding:16px;display:flex;flex-direction:column;gap:24px}
+.panel section{display:flex;flex-direction:column;gap:8px}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pairs .v{font:700 18px/28px var(--font-mono)}
+dotted{border-bottom:1px dotted var(--ink-muted)}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cnt{font:700 14px var(--font-mono);margin-left:6px}
+.bar{display:grid;grid-template-columns:7rem 1fr 3rem;gap:8px;align-items:center;padding:2px 4px;border-radius:var(--rm);cursor:pointer}
+.bar:hover{background:var(--paper-sunken)}
+.bar .trk{height:10px;background:var(--paper-sunken);border-radius:2px}
+.bar .fill{display:block;height:100%;border-radius:2px;background:var(--sage)}
+.callout{border:1px solid color-mix(in oklab,var(--status-waiting) 45%,transparent);background:color-mix(in oklab,var(--status-waiting) 14%,var(--paper-raised));border-radius:var(--r);padding:8px 12px}
+.diff{outline:2px dashed var(--status-waiting);outline-offset:4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:var(--r);box-shadow:var(--shadow-popover);font:12px var(--font-mono);z-index:70;max-width:90vw}
+.tt{position:fixed;z-index:65;pointer-events:none;background:var(--paper-raised);border:1px solid var(--line);box-shadow:var(--shadow-popover);border-radius:var(--r);padding:6px 8px;font-size:12px;line-height:16px;max-width:288px}
+@media (max-width:1100px){.side{display:none}.tiles{grid-template-columns:repeat(3,1fr)}.sidebar-fallback{display:flex!important}}
+.sidebar-fallback{display:none}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <div class="seg" id="screens" role="group" aria-label="Screen"></div>
+  <div class="seg" id="ba" role="group" aria-label="Before or after"></div>
+  <div class="seg" id="theme" role="group" aria-label="Theme"></div>
+  <div class="small muted note" id="note"></div>
+</div>
+<div id="app"></div>
+<div class="toast" id="toast" hidden></div>
+<div class="tt" id="tt" hidden></div>
+
+<script>
+// ---- helpers -----------------------------------------------------------------------------------------------------
+const $ = (s) => document.querySelector(s);
+const exact = new Intl.NumberFormat('en-US');
+/** 1,234 -> 1.2K; under 1,000 exact; at most one decimal, no trailing .0 */
+function compact(n) {
+  const a = Math.abs(n);
+  for (const [v, s] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
+    if (a >= v) return (Math.round(n / v * 10) / 10).toString().replace(/\.0$/, '') + s;
+  }
+  return String(n);
+}
+const usd = (n) => '$' + (n >= 1000 ? compact(n) : n.toFixed(2));
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const days = Array.from({ length: 30 }, (_, i) => {
+  const d = new Date(Date.UTC(2026, 10, 3 + i));
+  const a = 18 + Math.round(rnd() * 26), h = 6 + Math.round(rnd() * 12), o = 2 + Math.round(rnd() * 7), f = Math.round(rnd() * 6);
+  return { label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), iso: d.toISOString().slice(0, 10), auto: a, human: h, other: o, failed: f, cost: 25 + rnd() * 60 };
+});
+const BUCKETS = [
+  { key: 'auto', after: 'Auto merged', before: 'Merged by fact', color: 'var(--chart-auto)' },
+  { key: 'human', after: 'Human review', before: 'Merged after human review', color: 'var(--chart-human)' },
+  { key: 'other', after: 'Other', before: 'Other', color: 'var(--chart-other)' },
+  { key: 'failed', after: 'Failed', before: 'Failed', color: 'var(--chart-failed)' },
+];
+const total = (k) => days.reduce((s, d) => s + d[k], 0);
+const WORKFLOWS = ['standard', 'plan', 'hotfix'];
+const RUNS = [['standard-1288', 'Fix flaky timeout in runner heartbeat', 'Today 09:14', '14m 02s', 3.12, 1], ['standard-1281', 'Add pool pause banner to Home', 'Today 02:40', '9m 31s', 1.87, 0], ['standard-1273', 'Rename notification columns', 'Yesterday 21:05', '38m 10s', 6.4, 1], ['standard-1262', 'Webhook retry backoff', 'Dec 1 14:22', '22m 45s', 2.09, 0], ['standard-1255', 'Workspace cleanup on stop', 'Nov 30 08:51', '31m 18s', 4.66, 1], ['standard-1249', 'Cache repo fetch per runner', 'Nov 29 17:30', '17m 40s', 3.3, 1], ['standard-1241', 'Fix tooltip focus ring', 'Nov 29 11:02', '6m 12s', 0.94, 0], ['standard-1236', 'Hold task on parent not ready', 'Nov 28 19:48', '41m 55s', 5.11, 1]];
+const COLS = { status: ['Status', ''], task: ['Task', ''], workflow: ['Workflow', ''], started: ['Started', ''], duration: ['Duration', 'n'], cost: ['Cost', 'n'], prs: ['PRs', ''] };
+/** The Runs page's table (web/src/components/runs/run-columns.tsx): Status, Task, Workflow, Started, Duration, Cost, PRs. */
+function runTable(rows, cols) {
+  const cell = {
+    status: () => '<td><span class="dot" style="background:var(--status-failed)"></span>Failed</td>',
+    task: (r) => `<td>${r[1]}<div class="small mono muted">${r[0]}</div></td>`,
+    workflow: () => '<td>standard</td>',
+    started: (r) => `<td class="small muted">${r[2]}</td>`,
+    duration: (r) => `<td class="n">${r[3]}</td>`,
+    cost: (r) => `<td class="n">${usd(r[4])}</td>`,
+    prs: (r) => `<td>${r[5] ? '<span class="mono" style="color:var(--status-failed)">#' + (500 + parseInt(r[0].slice(-3))) + '</span>' : '<span class="muted">—</span>'}</td>`,
+  };
+  return `<table><thead><tr>${cols.map((c) => `<th class="${COLS[c][1]}">${COLS[c][0]}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="go" data-drill="run:${r[0]}">${cols.map((c) => cell[c](r)).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+
+// ---- state -------------------------------------------------------------------------------------------------------
+const S = { screen: 'overview', after: true, theme: 'light', workflow: 'standard', chips: [] };
+const SCREENS = [['overview', 'Overview'], ['workflow', 'Workflow dashboard'], ['runs', 'Runs (drill-down result)']];
+const NOTES = {
+  overview: 'Before: a chip row picks the dashboard. After: a left sidebar (Overview, Workflows with a sub-item per workflow). Numbers shorten with K, M, B; hover for the exact value. Click any bar or legend entry.',
+  workflow: 'The "Failed runs" tile is gone: a Failed runs section sits at the bottom of the panel (the standard run table, newest 5) with a link to all of them. Attempts buckets are links to Runs. Numbers are compact. Click a node, a bucket, a row.',
+  runs: 'Where a drill-down lands: the standard Runs table filtered through URL params, with a removable "From Insights" chip row. The total here equals the count you clicked.',
+};
+
+// ---- pieces ------------------------------------------------------------------------------------------------------
+const I = {
+  insights: '<svg class="ic" viewBox="0 0 16 16"><path d="M2 13V3M2 13h12M5 10V8M8 10V5M11 10V7"/></svg>',
+  flow: '<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2" width="4" height="3.5" rx="1"/><rect x="10.5" y="10.5" width="4" height="3.5" rx="1"/><path d="M3.5 5.5v3h9v2"/></svg>',
+  chev: '<svg class="ic" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>',
+  out: '<svg class="ic" viewBox="0 0 16 16" style="width:12px;height:12px"><path d="M6 3h7v7M13 3L4 12"/></svg>',
+  inbox: '<svg class="ic" viewBox="0 0 16 16"><path d="M2 9l2-6h8l2 6v4H2zM2 9h4l1 2h2l1-2h4"/></svg>',
+};
+const num = (n, cls = '') => `<span class="mono ${cls}" title="${exact.format(n)}">${S.after ? compact(n) : exact.format(n)}</span>`;
+const money = (n) => `<span title="$${n.toFixed(2)}">${S.after ? usd(n) : '$' + exact.format(+n.toFixed(2))}</span>`;
+
+function header(active) {
+  const tabs = ['Home', 'Inbox', 'Tasks', 'Runs', 'Insights'];
+  const loop = '<svg viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M6 15C6 6 30 3 52 3s44 4 44 12-24 12-46 12S6 24 8 12"/></svg>';
+  return `<div class="hdr"><span class="logo">fact</span><span class="proj">fact</span><span class="muted small">Search or run a command…</span></div>
+  <nav class="tabs" aria-label="Project">${tabs.map((t) => `<a class="${t === active ? 'on' : ''}">${t}${t === active ? loop : ''}</a>`).join('')}<a class="gap">Settings</a></nav>`;
+}
+
+function sidebar() {
+  const cur = (c) => (c ? ' aria-current="page"' : '');
+  return `<nav class="side" aria-label="Insights" data-approved="layout">
+    <a data-act="ov"${cur(S.screen === 'overview')}>${I.insights} Overview</a>
+    <div class="grp label" style="display:flex;align-items:center;gap:4px">${I.chev} Workflows</div>
+    ${WORKFLOWS.map((w) => `<a class="sub" data-act="wf:${w}"${cur(S.screen === 'workflow' && S.workflow === w)}>${I.flow} ${w}</a>`).join('')}
+  </nav>`;
+}
+
+function chipToolbar() {
+  const wf = (w, on) => `<button class="chip" aria-pressed="${on}" data-act="${w ? 'wf:' + w : 'ov'}">${w ? I.flow + ' Workflow ▸ ' + w : I.insights + ' Project overview'}</button>`;
+  return `<div class="toolbar"><div class="chips">${wf(null, S.screen === 'overview')}${WORKFLOWS.map((w) => wf(w, S.screen === 'workflow' && S.workflow === w)).join('')}</div>${range()}</div>`;
+}
+const range = () => `<div class="seg"><button aria-pressed="false">7 days</button><button aria-pressed="true">30 days</button><button aria-pressed="false">90 days</button></div>`;
+
+function tile(label, value, note, drill) {
+  return `<div class="card tile ${S.after && drill ? 'drill' : ''}" ${S.after && drill ? `data-drill="${drill}" title="Opens the runs behind this number"` : ''}><span class="label">${label}</span><span class="v">${value}</span><span class="small muted">${note || '&nbsp;'}</span></div>`;
+}
+function tiles() {
+  const A = S.after;
+  return `<div class="tiles">
+    ${tile('Runs', num(1284), '', 'range=30d')}
+    ${tile('Tasks done', num(412), '')}
+    ${tile('Total cost', money(1204.5), '3 steps reported no cost')}
+    ${tile('Average cost per task', money(2.92), '')}
+    ${tile('Needed a human', '18%', 'of finished runs', 'needed_person=true')}
+    ${tile(A ? 'Auto merged' : 'Merged by fact', '71%', 'of merged PRs', 'merge=auto')}
+  </div>`;
+}
+
+function runsChart() {
+  const W = 800, H = 170, bw = W / days.length, max = Math.max(...days.map((d) => d.auto + d.human + d.other + d.failed));
+  let rects = '';
+  days.forEach((d, i) => {
+    let y = H - 16;
+    BUCKETS.forEach((b) => {
+      const h = (d[b.key] / max) * (H - 24);
+      y -= h;
+      const drill = `day=${d.iso}&bucket=${b.key}`;
+      rects += `<rect class="seg-r" x="${i * bw + 2}" y="${y}" width="${bw - 4}" height="${h}" fill="${b.color}" data-drill="${drill}" data-tip="<b>${d.label}</b><br>${S.after ? b.after : b.before} ${d[b.key]}${S.after ? '<br><span class=muted>Click: open these runs</span>' : ''}"/>`;
+    });
+    if (i % 5 === 0) rects += `<text class="axis" x="${i * bw}" y="${H - 3}">${d.label}</text>`;
+  });
+  const legend = BUCKETS.map((b) => `<button ${S.after ? `data-drill="bucket=${b.key}"` : ''} ${S.after ? 'title="Open these runs"' : ''}><span class="sw" style="background:${b.color}"></span>${S.after ? b.after : b.before} <b class="mono">${num(total(b.key))}</b></button>`).join('');
+  return `<section class="card pad"><div class="hd"><h2>Runs per day</h2><span class="small muted">UTC days</span></div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Runs per day">${rects}</svg><div class="legend">${legend}</div></section>`;
+}
+function costChart() {
+  const W = 800, H = 120, bw = W / days.length, max = Math.max(...days.map((d) => d.cost));
+  const rects = days.map((d, i) => { const h = (d.cost / max) * (H - 20); return `<rect class="seg-r" x="${i * bw + 2}" y="${H - 14 - h}" width="${bw - 4}" height="${h}" fill="var(--chart-opened)" data-drill="day=${d.iso}&sort=cost" data-tip="<b>${d.label}</b><br>${usd(d.cost)}${S.after ? '<br><span class=muted>Click: most expensive runs first</span>' : ''}"/>`; }).join('');
+  return `<section class="card pad"><div class="hd"><h2>Cost per day</h2><span class="small muted">Total ${money(1204.5)}</span></div><svg class="chart" viewBox="0 0 ${W} ${H}">${rects}</svg></section>`;
+}
+function tokens() {
+  const rows = [['claude · opus-5-5', 412000000, 3120000000, 61000000, 18200000], ['claude · sonnet-5-5', 96400000, 880000000, 21700000, 5100000]];
+  return `<section class="card"><div class="pad hd"><h2>Tokens per harness and model</h2></div><table><thead><tr><th>Model</th><th class="n">Uncached input</th><th class="n">Cache read</th><th class="n">Cache write</th><th class="n">Output</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r[0]}</td>${r.slice(1).map((v) => `<td class="n">${num(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
+}
+
+// ---- screens -----------------------------------------------------------------------------------------------------
+function overview() {
+  const body = `<div class="col" style="flex:1">${S.after ? `<div class="row" style="justify-content:space-between;align-items:center"><h1>Insights</h1>${range()}</div>` : `<h1>Insights</h1>${chipToolbar()}`}${tiles()}${runsChart()}${costChart()}${tokens()}</div>`;
+  return header('Insights') + `<div class="page"><div class="row">${S.after ? sidebar() : ''}${body}</div></div>`;
+}
+
+function stagePanel() {
+  const A = S.after;
+  const link = (params, inner, extra = '') => `<span class="link ${extra}" data-drill="${params}">${inner}</span>`;
+  const attempts = [['Once', 1002, 'attempts=1'], ['Twice', 61, 'min_attempts=2&max_attempts=2'], ['Three times', 18, 'attempts=3'], ['Four or more', 21, 'min_attempts=4']];
+  const mx = 1002;
+  const failedSection = A ? `<section aria-label="Failed runs" data-approved="layout"><div class="hd"><h3>Failed runs <span class="cnt">${num(23)}</span></h3>${link('stage=checks&failed_stage=checks', `View all ${num(23)} in Runs ${I.out}`)}</div>
+    <div class="card" style="overflow:hidden">${runTable(RUNS.slice(0, 5), ['status', 'task', 'started', 'cost'])}</div>
+    <div class="small muted">The Runs page's table, without its Workflow, Duration and PRs columns: the panel is narrow, and every row is a run of this workflow.</div></section>` : '';
+  return `<aside class="card panel" aria-label="Stage checks" data-approved="layout">
+    <div class="hd"><div><h2>Checks</h2><div class="small muted">Reached by ${num(1102)} runs</div></div><button class="x" aria-label="Close">✕</button></div>
+    <section><h3>Time per run, day by day</h3>
+      <svg class="chart" viewBox="0 0 340 90"><path d="M0 55 L40 50 L80 58 L120 40 L160 48 L200 35 L240 44 L280 38 L340 42 L340 70 L280 66 L240 72 L200 64 L160 70 L120 66 L80 76 L40 72 L0 74Z" fill="var(--sage)" opacity=".25"/><path d="M0 64 L40 61 L80 67 L120 53 L160 59 L200 49 L240 58 L280 52 L340 56" fill="none" stroke="var(--sage-ink)" stroke-width="2"/><line x1="200" y1="0" x2="200" y2="90" stroke="var(--graph-untaken)" stroke-dasharray="3 3"/><text class="axis" x="204" y="10">v7</text></svg></section>
+    <section><h3>Runs by attempts${A ? ' <span class="small muted" style="font-family:var(--font-sans);font-weight:400">· click a row to open its runs</span>' : ''}</h3>
+      ${attempts.map(([l, n, p]) => `<div class="bar" ${A ? `data-drill="stage=checks&${p}"` : ''} ${A ? 'title="Open these runs"' : ''} style="${A ? '' : 'cursor:default'}"><span class="muted">${l}</span><span class="trk"><span class="fill" style="width:${(n / mx) * 100}%;opacity:${0.35 + attempts.findIndex((x) => x[0] === l) * 0.22}"></span></span><span class="mono" style="text-align:right;font-weight:700" title="${n}">${n}</span></div>`).join('')}
+      <div class="small muted">${A ? link('stage=checks&min_attempts=2', `${num(100)} runs ran it more than once ${I.out}`) : `${num(100)} runs ran it more than once`}</div></section>
+    <section><h3>Totals</h3><div class="pairs">
+      <div><div class="label">Cost</div><div class="v mono" style="font:700 18px/28px var(--font-mono)">${money(412.8)}</div></div>
+      <div><div class="label">Machine time</div><div style="font:700 18px/28px var(--font-mono)">41h 12m</div></div>
+      <div><div class="label">Attempts</div><div style="font:700 18px/28px var(--font-mono)">${num(1620)} <span class="small muted" style="font-weight:400">(${num(518)} repeats)</span></div></div>
+      ${A ? '' : `<div class="diff"><div class="label">Failed runs</div><div style="font:700 18px/28px var(--font-mono)">23</div></div>`}
+    </div></section>
+    <section><h3>Tokens</h3><div class="pairs">
+      ${[['Uncached input', 12400000], ['Cache read', 2100000000], ['Cache write', 88300000], ['Output', 4700000]].map(([l, v]) => `<div><div class="label" style="border-bottom:1px dotted var(--ink-muted);display:inline-block">${l}</div><div style="font:700 18px/28px var(--font-mono)">${num(v)}</div></div>`).join('')}
+    </div></section>
+    ${failedSection}
+  </aside>`;
+}
+function workflow() {
+  const nodes = [['prepare', '4s', '1.0'], ['implement', '11m 40s', '1.1'], ['checks', '3m 05s', '1.5'], ['review', '2m 10s', '1.0'], ['ship', '6m 30s', '1.2']];
+  const graph = `<div class="card graph" style="min-height:200px">${nodes.map(([n, t, a], i) => `${i ? '<span class="edge"></span>' : ''}<div class="node ${n === 'checks' ? 'sel' : ''}"><b>${n}</b><div class="small muted">${t} per run</div><div class="small muted">${a} attempts per run</div></div>`).join('')}</div>`;
+  const versions = `<div class="chips"><button class="chip" aria-pressed="false">All versions</button><button class="chip" aria-pressed="true">v7 <span class="mono">412</span></button><button class="chip" aria-pressed="false">v6 <span class="mono">690</span></button></div>`;
+  const wfTitle = S.after ? `<div class="row" style="justify-content:space-between;align-items:center"><div><h1>Insights</h1><div class="muted">Workflow <b class="mono">${S.workflow}</b></div></div>${range()}</div>` : `<h1>Insights</h1>${chipToolbar()}`;
+  const body = `<div class="col" style="flex:1">${wfTitle}${tiles()}${versions}<div class="row" style="align-items:flex-start"><div class="col" style="flex:1">${graph}${runsChart()}</div>${stagePanel()}</div></div>`;
+  return header('Insights') + `<div class="page" style="max-width:1440px"><div class="row">${S.after ? sidebar() : ''}${body}</div></div>`;
+}
+
+function runs() {
+  const labelOf = { day: 'Day', bucket: 'Outcome', stage: 'Stage', failed_stage: 'Failed at stage', min_attempts: 'Attempts at least', attempts: 'Attempts', needed_person: 'Needed a person', merge: 'Merge', sort: 'Sorted by', range: 'Range' };
+  const chips = S.chips.length ? S.chips : [['workflow', 'standard'], ['version', 'v7'], ['range', '30d'], ['stage', 'checks'], ['failed_stage', 'checks']];
+  return header('Runs') + `<div class="page"><div class="col"><div class="hd"><h1>Runs</h1></div>
+    <div class="callout" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="label" style="color:var(--ink)">From Insights</span>${chips.map(([k, v]) => `<span class="chip" style="height:28px">${labelOf[k] || (k[0].toUpperCase() + k.slice(1))} <b class="mono">${v}</b> <button class="x" aria-label="Remove">✕</button></span>`).join('')}<span class="link" style="margin-left:auto">Clear filters</span></div>
+    <div class="muted">Showing 1–8 of <b class="mono">23</b> runs <span class="small">· the same 23 as in the stage panel</span></div>
+    <div class="card" style="overflow:hidden">${runTable(RUNS, ['status', 'task', 'workflow', 'started', 'duration', 'cost', 'prs'])}</div>
+    <div class="row small muted" style="justify-content:space-between"><span>Page 1 of 3 (the API pages on the server: 8 per page here, 25 in the app)</span><span class="seg"><button aria-pressed="false">Previous</button><button aria-pressed="true">1</button><button aria-pressed="false">Next</button></span></div>
+  </div></div>`;
+}
+
+// ---- render / events ---------------------------------------------------------------------------------------------
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  $('#screens').innerHTML = SCREENS.map(([k, l]) => `<button aria-pressed="${S.screen === k}" data-screen="${k}">${l}</button>`).join('');
+  const baNeeded = S.screen === 'overview' || S.screen === 'workflow';
+  $('#ba').style.display = baNeeded ? '' : 'none';
+  $('#ba').innerHTML = `<button aria-pressed="${!S.after}" data-ba="before">Before</button><button aria-pressed="${S.after}" data-ba="after">After</button>`;
+  $('#theme').innerHTML = ['light', 'dark'].map((t) => `<button aria-pressed="${S.theme === t}" data-theme-set="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+  $('#note').textContent = NOTES[S.screen];
+  $('#app').innerHTML = { overview, workflow, runs }[S.screen]();
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2600); }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-screen],[data-ba],[data-theme-set],[data-act],[data-drill]');
+  if (!t) return;
+  if (t.dataset.screen) S.screen = t.dataset.screen;
+  else if (t.dataset.ba) S.after = t.dataset.ba === 'after';
+  else if (t.dataset.themeSet) S.theme = t.dataset.themeSet;
+  else if (t.dataset.act) {
+    if (t.dataset.act === 'ov') S.screen = 'overview';
+    else { S.screen = 'workflow'; S.workflow = t.dataset.act.slice(3); }
+  } else if (t.dataset.drill) {
+    const d = t.dataset.drill;
+    if (d.startsWith('run:')) { toast('Opens the run page: /projects/fact/runs/' + d.slice(4)); return; }
+    const wf = S.screen === 'workflow' ? S.workflow : null;
+    S.chips = [...(wf ? [['workflow', wf]] : []), ...d.split('&').map((p) => p.split('=')), ['range', '30d']];
+    toast('/projects/fact/runs?' + [...(wf ? ['workflow=' + wf] : []), d, 'range=30d'].join('&'));
+    S.screen = 'runs';
+  }
+  render();
+});
+const tt = $('#tt');
+document.addEventListener('mousemove', (e) => {
+  const t = e.target.closest('[data-tip]');
+  if (!t) { tt.hidden = true; return; }
+  tt.innerHTML = t.dataset.tip; tt.hidden = false;
+  tt.style.left = Math.min(e.clientX + 12, innerWidth - 300) + 'px'; tt.style.top = e.clientY + 12 + 'px';
+});
+render();
+</script>
+</body>
+</html>

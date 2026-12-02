@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Inbox with a left sidebar: mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:wght@600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* tokens copied from web/src/styles/index.css (the design system's generated block) */
+:root,[data-theme="light"]{color-scheme:light;--paper:#f0ece1;--paper-raised:#f8f6ef;--paper-sunken:#e6e1d3;--sage:#5a7560;--sage-ink:#4f6553;--sage-soft:#dfe7dc;--ink:#2f2e2b;--ink-muted:#66625b;--line:#d5cebf;--status-queued:oklch(0.8 0.02 85);--status-waiting:oklch(0.72 0.14 70);--status-passed:oklch(0.5 0.08 150);--status-failed:oklch(0.42 0.14 28);--chart-auto:oklch(0.56 0.12 150);--chart-human:oklch(0.74 0.13 120);--chart-other:oklch(0.65 0.11 240);--chart-failed:oklch(0.46 0.16 28);--chart-opened:oklch(0.647 0.119 57);--graph-dot:#c8bea9;--graph-untaken:#a49d8e;--shadow-sm:0 1px 2px rgb(47 46 43/.08);--shadow-popover:0 8px 24px rgb(47 46 43/.12);--primary-foreground:var(--paper-raised)}
+[data-theme="dark"]{color-scheme:dark;--paper:#1d1c19;--paper-raised:#272622;--paper-sunken:#161512;--sage:#86a28b;--sage-ink:#a9c5ae;--sage-soft:#2b372e;--ink:#ece7da;--ink-muted:#a49e91;--line:#3c3a34;--status-queued:oklch(0.5 0.02 85);--status-waiting:oklch(0.86 0.14 80);--status-passed:oklch(0.72 0.11 150);--status-failed:oklch(0.68 0.15 28);--chart-auto:oklch(0.68 0.12 150);--chart-human:oklch(0.82 0.13 120);--chart-other:oklch(0.72 0.1 240);--chart-failed:oklch(0.64 0.16 28);--chart-opened:oklch(0.76 0.12 57);--graph-dot:#3a382f;--graph-untaken:#6e695d;--shadow-sm:0 1px 2px rgb(0 0 0/.4);--shadow-popover:0 8px 24px rgb(0 0 0/.5);--primary-foreground:var(--paper)}
+:root{--font-heading:"Fraunces",Georgia,serif;--font-sans:"DM Sans",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;--r:6px;--rm:4px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/20px var(--font-sans)}
+h1,h2,h3{font-family:var(--font-heading);font-weight:600;margin:0}
+h1{font-size:30px;line-height:36px}h2{font-size:18px;line-height:28px}h3{font-size:16px;line-height:24px}
+.mono{font-family:var(--font-mono)}.muted{color:var(--ink-muted)}.small{font-size:12px;line-height:16px}
+.label{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
+a,.link{color:var(--sage-ink);cursor:pointer;text-decoration:none}a:hover,.link:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* mockup controls (not part of the design) */
+.ctl{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:8px 24px;background:var(--paper-sunken);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:2px;gap:2px}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:var(--rm);height:28px}
+.seg button[aria-pressed=true]{background:var(--paper-raised);box-shadow:var(--shadow-sm);font-weight:500}
+.ctl .note{margin-left:auto;max-width:560px}
+/* shell */
+.hdr{display:flex;align-items:center;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line)}
+.logo{font-family:var(--font-heading);font-weight:600;font-size:20px}
+.proj{padding:4px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-raised)}
+.tabs{display:flex;gap:4px;padding:4px 24px 0}
+.tabs a{position:relative;padding:6px 12px;color:var(--ink-muted);border-radius:var(--r);display:flex;gap:6px;align-items:center}
+.tabs a.on{color:var(--ink);font-weight:500}
+.tabs a.on svg.loop{position:absolute;left:-4px;top:-3px;width:calc(100% + 8px);height:calc(100% + 6px);color:var(--sage);fill:none;stroke:currentColor;stroke-width:1.6}
+.tabs .gap{margin-left:auto}
+.badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:12px 10px 13px 9px;background:var(--badge);font:700 12px var(--font-mono)}
+:root{--badge:var(--status-waiting)}[data-theme=dark]{--badge:color-mix(in oklab,var(--status-waiting) 38%,var(--paper))}
+.page{max-width:1280px;margin:0 auto;padding:24px}
+.card{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r)}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* layout */
+.grid-before{display:grid;grid-template-columns:clamp(256px,34%,416px) minmax(0,1fr);gap:24px;align-items:start}
+.grid-after{display:grid;grid-template-columns:208px clamp(256px,30%,380px) minmax(0,1fr);gap:24px;align-items:start}
+/* sidebar (the same component as Insights') */
+.side{position:sticky;top:56px}
+.side .grp{padding:12px 8px 4px}.side .grp:first-child{padding-top:0}
+.side a,.side label.item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r);color:var(--ink-muted);height:32px;cursor:pointer}
+.side a:hover,.side label.item:hover{background:var(--paper-sunken);color:var(--ink)}
+.side a[aria-current=true]{background:var(--sage-soft);color:var(--ink);font-weight:500}
+.side .count{margin-left:auto;font:700 12px var(--font-mono)}
+.sw-box{margin-left:auto;width:28px;height:16px;border-radius:var(--rm);border:1px solid var(--line);background:var(--paper-sunken);position:relative}
+.sw-box i{position:absolute;top:1px;left:1px;width:12px;height:12px;border-radius:3px;background:var(--ink-muted)}
+.sw-box.on{background:var(--sage);border-color:var(--sage)}.sw-box.on i{left:13px;background:var(--primary-foreground)}
+.sw-box.sm{margin:0}
+/* before controls */
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-raised)}
+.chip[aria-pressed=true]{background:var(--sage-soft);border-color:var(--sage-ink)}
+.chip .mono{font-weight:700;font-size:12px}
+.sel{height:32px;border:0;background:none;padding:0 4px;color:var(--ink)}
+/* list */
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.row{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:var(--r);cursor:pointer}
+.row:hover{background:color-mix(in oklab,var(--paper-sunken) 60%,transparent)}
+.row[aria-current=true]{background:var(--sage-soft)}
+.row.done{opacity:.6}
+.nti{width:24px;height:24px;border-radius:var(--r);display:grid;place-items:center;flex:none}
+.nti .ic{width:14px;height:14px}
+.t-q{background:color-mix(in oklab,var(--status-waiting) 18%,var(--paper-raised));color:var(--status-waiting)}
+.t-r{background:color-mix(in oklab,var(--sage) 18%,var(--paper-raised));color:var(--sage-ink)}
+.t-f{background:color-mix(in oklab,var(--status-failed) 14%,var(--paper-raised));color:var(--status-failed)}
+.t-h{background:var(--paper-sunken);color:var(--ink-muted)}
+.row .ttl{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ttl.unread{font-weight:600}
+.row .ask{font-size:12px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;font-size:12px;color:var(--ink-muted);white-space:nowrap}
+.row .meta .p{font-family:var(--font-mono)}.row .meta .p.high{color:var(--status-failed);font-weight:600}
+/* pane */
+.pane{padding:12px 16px;display:flex;flex-direction:column;gap:24px;min-height:520px}
+.needs{border:1px solid color-mix(in oklab,var(--status-waiting) 45%,transparent);background:color-mix(in oklab,var(--status-waiting) 12%,var(--paper-raised));border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-sunken);color:var(--ink);font:inherit;padding:8px 12px;resize:vertical}
+.btn{height:36px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--paper-raised);display:inline-flex;align-items:center;gap:8px}
+.btn.primary{background:var(--sage);border-color:var(--sage);color:var(--primary-foreground)}
+.kbd{font:12px var(--font-mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--rm);padding:0 4px;background:var(--paper-raised);color:var(--ink)}
+.btn.primary .kbd{background:transparent;color:inherit;border-color:color-mix(in oklab,var(--primary-foreground) 50%,transparent)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px}.kv dd{margin:0;text-align:right;font-family:var(--font-mono)}.kv dt{color:var(--ink-muted)}
+.tag{font:12px var(--font-mono);padding:0 6px;border:1px solid var(--line);border-radius:var(--rm)}
+.diff{outline:2px dashed var(--status-waiting);outline-offset:4px}
+.empty{padding:16px 12px;color:var(--ink-muted)}
+.link{color:var(--sage-ink);cursor:pointer}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <div class="seg" id="ba" role="group" aria-label="Before or after"></div>
+  <div class="seg" id="theme" role="group" aria-label="Theme"></div>
+  <div class="small muted note" id="note"></div>
+</div>
+<div id="app"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const S = { after: true, theme: 'light', filter: 'all', resolved: false, sort: 'priority', open: 1 };
+const ICON = {
+  q: '<svg class="ic" viewBox="0 0 16 16"><path d="M6 6a2 2 0 114 0c0 1.5-2 1.5-2 3M8 12v.5"/></svg>',
+  r: '<svg class="ic" viewBox="0 0 16 16"><circle cx="5" cy="4" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="11" cy="8" r="1.6"/><path d="M5 5.6v4.8M6.6 8H9.4"/></svg>',
+  f: '<svg class="ic" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13zM8 6.5v3.5M8 12v.3"/></svg>',
+  h: '<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg>',
+  inbox: '<svg class="ic" viewBox="0 0 16 16"><path d="M2 9l2-6h8l2 6v4H2zM2 9h4l1 2h2l1-2h4"/></svg>',
+};
+const TYPES = { q: ['Question', 't-q', 'Questions'], r: ['Review', 't-r', 'Reviews'], f: ['Run failed', 't-f', 'Failures'], h: ['Held', 't-h', 'Held'] };
+// id, type, title, what it needs, priority, age, unread, resolved
+const ITEMS = [
+  [1, 'q', 'Add pool pause banner to Home', 'Approve or answer: which copy for the banner?', 'high', '4m', true, false],
+  [2, 'r', 'Rename notification columns', 'Review the PR: classified for human review', 'high', '22m', true, false],
+  [3, 'f', 'Fix flaky timeout in runner heartbeat', 'Failed at checks, attempt 3: retried automatically', 'medium', '1h', true, false],
+  [4, 'q', 'Which retry limit for webhooks?', 'Answer: 3 or 5 retries?', 'medium', '2h', false, false],
+  [5, 'h', 'Workspace cleanup on stop', 'Held after 3 failed runs: Run now to restart', 'low', '5h', false, false],
+  [6, 'r', 'Cache repo fetch per runner', 'Review the PR: classified for human review', 'low', '1d', false, false],
+  [7, 'r', 'Fix tooltip focus ring', 'Merged by fact: review after the merge', 'low', '2d', false, true],
+];
+const RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
+function visible() {
+  let rows = ITEMS.filter((i) => (S.resolved || !i[7]) && (S.filter === 'all' || i[1] === S.filter));
+  const open = rows.filter((i) => !i[7]), done = rows.filter((i) => i[7]);
+  if (S.sort === 'priority') open.sort((a, b) => RANK[a[4]] - RANK[b[4]] || a[0] - b[0]);
+  return [...open, ...done];
+}
+const count = (t) => ITEMS.filter((i) => !i[7] && (t === 'all' || i[1] === t)).length;
+const FILTERS = [['all', 'All', 'inbox'], ['q', 'Questions', 'q'], ['r', 'Reviews', 'r'], ['f', 'Failures', 'f'], ['h', 'Held', 'h']];
+
+function header() {
+  const loop = '<svg class="loop" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M6 15C6 6 30 3 52 3s44 4 44 12-24 12-46 12S6 24 8 12"/></svg>';
+  return `<div class="hdr"><span class="logo">fact</span><span class="proj">fact</span><span class="muted small">Search or run a command…</span></div>
+  <nav class="tabs"><a>Home</a><a class="on">Inbox <span class="badge">${count('all')}</span>${loop}</a><a>Tasks</a><a>Runs</a><a>Insights</a><a class="gap">Settings</a></nav>`;
+}
+function row(i) {
+  const [id, t, title, ask, p, age, unread, done] = i;
+  return `<li><button class="row ${done ? 'done' : ''}" ${S.open === id ? 'aria-current="true"' : ''} data-open="${id}"><span class="nti ${TYPES[t][1]}" title="${TYPES[t][0]}">${ICON[t]}</span><span style="min-width:0;flex:1;display:flex;flex-direction:column"><span class="ttl ${unread ? 'unread' : ''}">${title}</span><span class="ask"><b>${TYPES[t][0]}</b> · ${ask}</span></span><span class="meta"><span class="p ${p === 'high' ? 'high' : ''}">${p}</span><span>${age}</span></span></button></li>`;
+}
+function list() {
+  const rows = visible();
+  return `<section aria-label="Inbox items"><ul class="list">${rows.map(row).join('') || ''}</ul>${rows.length ? '' : `<div class="empty">No ${(TYPES[S.filter] || ['', '', 'items'])[2].toLowerCase()}. <span class="link" data-filter="all">Clear filters</span></div>`}</section>`;
+}
+function beforeControls() {
+  return `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"><div class="chips" role="group">${FILTERS.map(([k, l, ic]) => `<button class="chip" aria-pressed="${S.filter === k}" title="${l} ${count(k)}" data-filter="${k}">${k === 'all' ? 'All' : ICON[ic]} <span class="mono">${count(k)}</span></button>`).join('')}</div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="small muted" style="display:flex;gap:8px;align-items:center;cursor:pointer" data-resolved><span class="sw-box sm ${S.resolved ? 'on' : ''}"><i></i></span>Resolved</span><select class="sel" data-sort><option value="priority" ${S.sort === 'priority' ? 'selected' : ''}>Priority</option><option value="newest" ${S.sort === 'newest' ? 'selected' : ''}>Newest</option></select></div></div>`;
+}
+function sidebar() {
+  return `<nav class="side" aria-label="Inbox">
+    <div class="grp label">Show</div>
+    ${FILTERS.map(([k, l, ic]) => `<a ${S.filter === k ? 'aria-current="true"' : ''} data-filter="${k}">${ICON[ic]} ${l}<span class="count">${count(k)}</span></a>`).join('')}
+    <div class="grp label">Sort by</div>
+    <a ${S.sort === 'priority' ? 'aria-current="true"' : ''} data-sortset="priority">Priority</a>
+    <a ${S.sort === 'newest' ? 'aria-current="true"' : ''} data-sortset="newest">Newest</a>
+    <div class="grp label">Include</div>
+    <label class="item" data-resolved>Resolved<span class="sw-box ${S.resolved ? 'on' : ''}"><i></i></span></label>
+  </nav>`;
+}
+function pane() {
+  const i = ITEMS.find((x) => x[0] === S.open) || visible()[0];
+  if (!i) return '<div class="card pane"></div>';
+  const [id, t, title, ask, p, age, , done] = i;
+  const asks = !done && (t === 'q' || t === 'r' || t === 'h');
+  return `<aside class="card pane" aria-label="Inbox item">
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <p class="small muted" style="display:flex;gap:8px;align-items:center;margin:0"><span style="display:inline-flex;gap:6px;align-items:center;color:var(--ink);font-weight:500"><span class="nti ${TYPES[t][1]}">${ICON[t]}</span>${TYPES[t][0]}</span><span>· implement</span><span>· attempt 1</span><span>· ${age} ago</span></p>
+      <h2 style="max-width:72ch">${title}</h2>
+      ${asks ? `<div class="needs"><b>${t === 'q' ? 'The agent is asking' : t === 'r' ? 'Needs your review' : 'Held'}</b><div>${ask}</div>${t === 'q' ? '<textarea placeholder="Answer, or reject with a note…"></textarea><div style="display:flex;gap:8px"><button class="btn primary">Approve <span class="kbd">⌘↵</span></button><button class="btn">Reject <span class="kbd">⇧⌘↵</span></button></div>' : ''}</div>` : `<a class="link">Open the run</a>`}
+    </section>
+    <section style="display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:24px">
+      <div style="display:flex;flex-direction:column;gap:8px"><h3>Description</h3><p class="muted" style="margin:0;max-width:72ch">The task's text, as the tracker has it, then its runs newest first. This is the opened item's context, unchanged from today.</p><h3>Runs</h3><div class="small muted">standard-1281 · Failed at checks · $1.87</div></div>
+      <dl class="kv small"><dt>State</dt><dd>Open</dd><dt>Priority</dt><dd>${p}</dd><dt>Runs</dt><dd>3</dd><dt>Cost</dt><dd>$7.40</dd></dl>
+    </section>
+  </aside>`;
+}
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  $('#ba').innerHTML = `<button aria-pressed="${!S.after}" data-ba="before">Before</button><button aria-pressed="${S.after}" data-ba="after">After</button>`;
+  $('#theme').innerHTML = ['light', 'dark'].map((t) => `<button aria-pressed="${S.theme === t}" data-theme-set="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+  $('#note').textContent = S.after ? 'After: the filters, the Resolved switch and the sort move into the shared left sidebar (the one Insights gets). The list column has only the list. Click filters, sorts and rows: they work.' : 'Before (today): icon chips with counts, the Resolved switch and the sort sit above the list.';
+  $('#app').innerHTML = header() + `<div class="page">${S.after
+    ? `<div class="grid-after">${sidebar()}<div>${list()}</div>${pane()}</div>`
+    : `<div class="grid-before"><div>${beforeControls()}${list()}</div>${pane()}</div>`}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-ba],[data-theme-set],[data-filter],[data-sortset],[data-resolved],[data-open]');
+  if (!t) return;
+  if (t.dataset.ba) S.after = t.dataset.ba === 'after';
+  else if (t.dataset.themeSet) S.theme = t.dataset.themeSet;
+  else if (t.dataset.filter) S.filter = t.dataset.filter;
+  else if (t.dataset.sortset) S.sort = t.dataset.sortset;
+  else if ('resolved' in t.dataset) S.resolved = !S.resolved;
+  else if (t.dataset.open) S.open = +t.dataset.open;
+  render();
+});
+document.addEventListener('change', (e) => { if (e.target.matches('[data-sort]')) { S.sort = e.target.value; render(); } });
+render();
+</script>
+</body>
+</html>
