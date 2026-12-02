@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test } from "vitest";
 
@@ -158,7 +158,7 @@ function Home() {
   return <UserHome search={search} onSearch={setSearch} />;
 }
 
-test("the user home: project cards lead to their project, those needing you first; chips filter the inbox", async () => {
+test("the user home: project cards lead to their project, those needing you first; the inbox has no project switcher", async () => {
   const { inbox } = seed();
 
   renderWithRouter(<Home />);
@@ -177,10 +177,10 @@ test("the user home: project cards lead to their project, those needing you firs
     "/projects",
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: /^shop/ }));
-  await screen.findByRole("button", { name: /^shop/, pressed: true });
-  expect(inbox.at(0)).toBeNull();
-  expect(inbox.at(-1)).toBe("shop");
+  expect(screen.queryByRole("group", { name: "Project" })).not.toBeInTheDocument();
+  // every project's inbox, each row naming its project
+  await screen.findByRole("region", { name: "Inbox items" });
+  expect(new Set(inbox)).toEqual(new Set([null]));
 });
 
 test("a project's Queue: what runs and what it does, what is up next in order, and what is held", async () => {

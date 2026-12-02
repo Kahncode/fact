@@ -300,3 +300,23 @@ test("a list cut at one page says how many it leaves out", async () => {
 
   expect(await screen.findByText("Showing the newest 1 of 120.")).toBeInTheDocument();
 });
+
+test("an empty inbox shows only its sketch: no filters, no list, no pane", async () => {
+  serve([]);
+  renderWithRouter(<OpenInbox />);
+
+  expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Notification type" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Inbox items" })).not.toBeInTheDocument();
+});
+
+test("a project running nothing is a row that opens its queue, and goes once a run is going", async () => {
+  serve([]);
+  server.use(http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])));
+  server.use(http.get("/api/v1/runs", ({ response }) => response(200).json([])));
+  renderWithRouter(<OpenInbox />);
+
+  const link = await screen.findByRole("link", { name: /Nothing is running/ });
+  expect(link).toHaveAttribute("href", "/projects/demo/tasks");
+  expect(screen.queryByText("Nothing in your inbox")).not.toBeInTheDocument();
+});
