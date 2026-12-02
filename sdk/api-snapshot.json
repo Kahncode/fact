@@ -905,6 +905,19 @@
       },
       "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True) -> None"
     },
+    "SetupChecklist": {
+      "kind": "class",
+      "members": {
+        "asks": "attribute: bool",
+        "entries": "def (self) -> list[ManifestStage]",
+        "id": "property -> str",
+        "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_runner": "attribute: bool",
+        "needs_workspace": "attribute: bool",
+        "run_on": "async def (self, run: Run, home: Home, choices: OnboardingChoices) -> RepositorySetupResult"
+      },
+      "signature": "(label: str = 'Repository setup') -> None"
+    },
     "Stage": {
       "kind": "class",
       "members": {
@@ -1076,5 +1089,5 @@
       "passed": 0
     }
   },
-  "version": "0.10.1"
+  "version": "0.10.2"
 }

@@ -16,6 +16,9 @@ Both are control activities on the run's subject, the project being onboarded, a
 
 - `Detect` (`detect_home`) reads GitHub and the project registry and returns the home's `HomeState`; it never runs
   anything of the repository. Its step passes, or ends `needs_human` with the reason when the state ends the run.
+- `SetupChecklist` (`repository_setup`) reads the repository setup checklist of the home and the repositories chosen
+  for it (`docs/spec/12-integrations.md`, Repository setup) and records it on its step for the onboarding view. It is
+  advice only: its step always passes, and a failed activity is logged and the run goes on.
 - `Activate` (`activate_project`) asks the API to make the project `active` with the repositories its merged
   `.fact/project.yaml` names, closes the onboarding task as completed, and records the run's `project` output.
 
@@ -25,9 +28,10 @@ Both are control activities on the run's subject, the project being onboarded, a
 from typing import TYPE_CHECKING
 
 from temporalio import workflow
+from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import ACTIVATE_PROJECT, DETECT_HOME, SEED_HOME
+    from fact.core.activity_contract import ACTIVATE_PROJECT, DETECT_HOME, REPOSITORY_SETUP, SEED_HOME
     from fact.core.enums import OutputKind, StepKind, StepOutcome
     from fact.core.onboarding import (
         Activated,
@@ -35,6 +39,9 @@ with workflow.unsafe.imports_passed_through():
         DetectHomeInput,
         Home,
         HomeState,
+        OnboardingChoices,
+        RepositorySetupInput,
+        RepositorySetupResult,
         SeedHomeInput,
     )
     from fact.core.types import RepoCheckout, RunOutput
@@ -78,6 +85,31 @@ class Detect(Step):
         )
         found = await run.activity(DETECT_HOME, spec, Home)
         run.human.note_outcome(self.id, attempt, StepOutcome.NEEDS_HUMAN if found.ends else StepOutcome.PASSED)
+        return found
+
+
+class SetupChecklist(Step):
+    """Read each repository's setup checklist (`RepositorySetupResult`): advice for a person, never a reason to stop."""
+
+    def __init__(self, label: str = "Repository setup") -> None:
+        super().__init__(label, StepKind.GITHUB)
+
+    async def run_on(self, run: Run, home: Home, choices: OnboardingChoices) -> RepositorySetupResult:
+        attempt = run.next_attempt(self.id)
+        spec = RepositorySetupInput(
+            run_id=run.input.run_id,
+            stage_id=self.id,
+            attempt=attempt,
+            home=home.home,
+            repositories=[r.full_name for r in choices.repositories],
+            task_repository=choices.task_source,
+        )
+        try:
+            found = await run.activity(REPOSITORY_SETUP, spec, RepositorySetupResult)
+        except ActivityError as exc:  # the checklist is advice: without it the run goes on
+            workflow.logger.warning("repository setup checklist not read: %s", exc)
+            return RepositorySetupResult()
+        run.human.note_outcome(self.id, attempt, StepOutcome.PASSED)
         return found
 
 

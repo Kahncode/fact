@@ -196,3 +196,18 @@ export const versionQuery = queryOptions({
   },
   refetchInterval: 60_000,
 });
+
+export function repositorySetupQuery(name: string) {
+  return queryOptions({
+    queryKey: ["projects", name, "repository-setup"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/repository-setup", {
+        params: { path: { project: name } },
+      });
+      if (error) {
+        throw new Error(`could not read the repository setup of ${name}`, { cause: error });
+      }
+      return data;
+    },
+  });
+}

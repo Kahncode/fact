@@ -110,3 +110,50 @@ test("Abandon offers to close the onboarding PR, then leaves the view", async ()
   });
   expect(asked).toHaveBeenCalledWith({ close_pr: true });
 });
+
+test("the setup stage's checklist shows as advice once recorded, and the run went on past it", async () => {
+  const checks = [
+    {
+      id: "merge",
+      title: "Merge method and auto-merge",
+      status: "advice",
+      message: "Turn on Allow auto-merge",
+      link: "https://github.com/example/widgets/settings",
+    },
+  ];
+  const run = runDetail({
+    ...ENDED,
+    manifest: [
+      { id: "setup", label: "Repository setup", kind: "github" },
+      { id: "review", label: "Review .fact/", kind: "gate" },
+    ],
+    steps: [
+      step({
+        id: "s1",
+        stage_id: "setup",
+        kind: "github",
+        outputs: { repositories: [{ full_name: "example/widgets", home: true, checks }] },
+      }),
+      step({ id: "s2", stage_id: "review", kind: "gate", outcome: "stopped" }),
+    ],
+  });
+  server.use(
+    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
+      response(200).json({
+        project: "widgets",
+        status: "onboarding",
+        task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
+        run,
+      }),
+    ),
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(run)),
+  );
+  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+
+  const advice = await screen.findByRole("region", { name: "Repository setup" });
+  expect(advice).toHaveTextContent("Advice only");
+  expect(screen.getByRole("listitem", { name: "Merge method and auto-merge" })).toHaveTextContent(
+    "Turn on Allow auto-merge",
+  );
+  expect(screen.getByRole("listitem", { name: /^Review \.fact\/: Current/ })).toBeInTheDocument();
+});

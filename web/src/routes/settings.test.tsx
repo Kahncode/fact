@@ -138,6 +138,9 @@ function serve(state: State) {
       return response(200).json(current());
     }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
+    http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
+      response(200).json({ repositories: [] }),
+    ),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
     ),

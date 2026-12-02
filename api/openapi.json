@@ -3146,6 +3146,20 @@
         "title": "ProjectOut",
         "type": "object"
       },
+      "ProjectRepositorySetup": {
+        "properties": {
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositorySetup"
+            },
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "title": "ProjectRepositorySetup",
+        "type": "object"
+      },
       "ProjectVersionOut": {
         "properties": {
           "home_sha": {
@@ -3688,6 +3702,37 @@
           "merge_order"
         ],
         "title": "RepositoryOut",
+        "type": "object"
+      },
+      "RepositorySetup": {
+        "description": "One repository's checklist: every check, in `CHECKS` order.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SetupCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "home": {
+            "default": false,
+            "title": "Home",
+            "type": "boolean"
+          },
+          "task_repository": {
+            "default": false,
+            "title": "Task Repository",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "RepositorySetup",
         "type": "object"
       },
       "ResolvedFilter": {
@@ -5508,6 +5553,58 @@
         ],
         "title": "SessionStatus",
         "type": "object"
+      },
+      "SetupCheck": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/SetupCheckId"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SetupStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "message",
+          "link"
+        ],
+        "title": "SetupCheck",
+        "type": "object"
+      },
+      "SetupCheckId": {
+        "enum": [
+          "access",
+          "merge",
+          "delete_branch",
+          "labels",
+          "fact_check",
+          "branch_rules"
+        ],
+        "title": "SetupCheckId",
+        "type": "string"
+      },
+      "SetupStatus": {
+        "enum": [
+          "passed",
+          "advice",
+          "unknown"
+        ],
+        "title": "SetupStatus",
+        "type": "string"
       },
       "SignInCodeOut": {
         "properties": {
@@ -9598,6 +9695,46 @@
           }
         },
         "summary": "Pause Project"
+      }
+    },
+    "/api/v1/projects/{project}/repository-setup": {
+      "get": {
+        "description": "Each repository's setup checklist, advice only; reads GitHub, writes nothing.",
+        "operationId": "get_repository_setup_api_v1_projects__project__repository_setup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRepositorySetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repository Setup"
       }
     },
     "/api/v1/projects/{project}/resume": {

@@ -352,6 +352,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .fx-section-h h4 { font-size: 18px; line-height: 28px; } .fx-section-h h4 b { font: 700 16px var(--font-mono); }
 .fx-link-mono { font: 14px var(--font-mono); color: var(--sage-ink); text-decoration: none; } .fx-link-mono:hover { text-decoration: underline; }
+.fx-setup { list-style: none; margin: 0; padding: 0; } .fx-setup li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); } .fx-setup li:first-child { border-top: 0; padding-top: 0; } .fx-setup li:last-child { padding-bottom: 0; } .fx-setup .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; } .fx-setup .msg { font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-setup a { font-size: 14px; color: var(--sage-ink); text-decoration: none; } .fx-setup a:hover { text-decoration: underline; }
 .fx-ext { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius); color: var(--ink-muted); } .fx-ext:hover { background: var(--accent); color: var(--ink); }
 .fx-ext .fx-icon { width: 14px; height: 14px; }
 .fx-pr { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 14px; } .fx-pr span { font-family: var(--font-mono); }
@@ -418,7 +419,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
   <h1>fact web app · design system</h1>
   <nav aria-label="Sections">
     <a href="#principles">Principles</a><a href="#color">Colour</a><a href="#type">Type</a><a href="#shape">Shape &amp; space</a><a href="#layout">Layout</a>
-    <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
+    <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#setup-checklist">Setup checklist</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
     <a href="#surfaces">Surfaces</a><a href="#tips">Tooltips</a><a href="#feedback">Feedback</a><a href="#refs">Links</a><a href="#patterns">Patterns</a><a href="#run">Run graph</a><a href="#charts">Charts</a><a href="#pages">Page mockup</a>
   </nav>
   <div class="view" role="group" aria-label="Themes shown">
@@ -538,6 +539,20 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="row"><span class="cap">Dot alone (a list row, with its tooltip):</span><i class="fx-dot s10 running"></i><i class="fx-dot s10 passed"></i><i class="fx-dot s10 failed"></i></div>
       <div class="dont-row"><span class="x">Never</span><span class="pill-bad"><i class="fx-dot queued" style="width:8px;height:8px"></i>Queued</span><span class="pill-bad">priority:high</span><span class="cap">a rounded pill: generic, and not ours</span></div>
     </div>
+  </div></div>
+</section>
+
+<section id="setup-checklist">
+  <header>
+    <h2>Setup checklist</h2>
+    <p><code>SetupChecklist</code> (<code>repository-setup/setup-checklist</code>): one repository's setup checks, advice only, in a card. A row per check: its status as a small chip (<b>Passed</b> <code>passed</code>, <b>Advice</b> <code>waiting</code>, <b>Unknown</b> <code>queued</code>; never failed), its title, its message and the GitHub page to change it on. The one action a row may carry is fact's own: <b>Sync labels</b> (secondary, small, <code>writes</code>) on the labels row. Used in Settings, one section per repository, and in the onboarding view.</p>
+  </header>
+  <div class="pair"><div class="specimen">
+    <div class="fx-surface"><ul class="fx-setup">
+      <li><span class="fx-chip sm"><i class="fx-dot passed"></i>Passed</span><div class="body"><b style="font-size:14px">GitHub App access</b><span class="msg">The GitHub App reaches acme/app with contents, pull_requests, issues write.</span><a href="#setup-checklist">Open on GitHub ↗</a></div></li>
+      <li><span class="fx-chip sm"><i class="fx-dot waiting"></i>Advice</span><div class="body"><b style="font-size:14px">fact's labels</b><span class="msg">Of fact's 18 labels, 3 missing (fact:idea, fact:auto-merge, fact:needs-review): Sync labels fixes it.</span><a href="#setup-checklist">Open on GitHub ↗</a></div><button class="fx-btn secondary sm">Sync labels</button></li>
+      <li><span class="fx-chip sm"><i class="fx-dot queued"></i>Unknown</span><div class="body"><b style="font-size:14px">Default branch rules</b><span class="msg">main has branch protection, whose required reviews the App cannot read: check fact[bot] may merge.</span><a href="#setup-checklist">Open on GitHub ↗</a></div></li>
+    </ul></div>
   </div></div>
 </section>
 

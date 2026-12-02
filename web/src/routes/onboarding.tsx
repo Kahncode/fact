@@ -7,12 +7,14 @@ import { runQuery } from "@/api/run-queries";
 import { Icon } from "@/components/icons";
 import { CurrentStage } from "@/components/onboarding/current-stage";
 import { OnboardingActions } from "@/components/onboarding/onboarding-actions";
+import { SetupAdvice } from "@/components/onboarding/setup-advice";
 import { OnboardingStages } from "@/components/onboarding/stages";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
 import { FACTORY_PROJECT } from "@/lib/factory";
 import { formatUsd } from "@/lib/format";
 import { wizardStages } from "@/lib/onboarding";
+import { setupOfOutputs } from "@/lib/repository-setup";
 import { runState } from "@/lib/run-status";
 
 // `/projects/<project>/onboarding` (docs/spec/11-ui-and-notifications.md, Projects and New project): the onboarding
@@ -68,13 +70,17 @@ function Facts({ run }: { run: Run }) {
 
 function Wizard({ run }: { run: Run }) {
   const stages = wizardStages(run);
+  const current = stages.find((stage) => stage.place === "current");
+  // the `setup` stage's checklist, shown as advice under whichever stage is current once it is recorded
+  const setup = setupOfOutputs(stages.find((stage) => stage.stage === "setup")?.step?.outputs);
   return (
     <div className="flex flex-col gap-6 md:flex-row">
       <div className="md:w-60 md:shrink-0">
         <OnboardingStages stages={stages} />
       </div>
-      <div className="min-w-0 flex-1">
-        <CurrentStage run={run} stage={stages.find((stage) => stage.place === "current")} />
+      <div className="flex min-w-0 flex-1 flex-col gap-6">
+        <CurrentStage run={run} stage={current} />
+        {setup && current?.stage !== "setup" && <SetupAdvice repositories={setup} />}
       </div>
     </div>
   );

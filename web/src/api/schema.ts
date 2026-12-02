@@ -561,6 +561,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/repository-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Repository Setup
+         * @description Each repository's setup checklist, advice only; reads GitHub, writes nothing.
+         */
+        get: operations["get_repository_setup_api_v1_projects__project__repository_setup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/resume": {
         parameters: {
             query?: never;
@@ -3168,6 +3188,14 @@ export interface components {
              */
             visibility: "private" | "public";
         };
+        /** ProjectRepositorySetup */
+        ProjectRepositorySetup: {
+            /**
+             * Repositories
+             * @default []
+             */
+            repositories: components["schemas"]["RepositorySetup"][];
+        };
         /** ProjectVersionOut */
         ProjectVersionOut: {
             /** Home Sha */
@@ -3342,6 +3370,26 @@ export interface components {
             merge_order: number;
             /** Role */
             role: string | null;
+        };
+        /**
+         * RepositorySetup
+         * @description One repository's checklist: every check, in `CHECKS` order.
+         */
+        RepositorySetup: {
+            /** Checks */
+            checks?: components["schemas"]["SetupCheck"][];
+            /** Full Name */
+            full_name: string;
+            /**
+             * Home
+             * @default false
+             */
+            home: boolean;
+            /**
+             * Task Repository
+             * @default false
+             */
+            task_repository: boolean;
         };
         /**
          * ResolvedFilter
@@ -3938,6 +3986,27 @@ export interface components {
              */
             turns: number;
         };
+        /** SetupCheck */
+        SetupCheck: {
+            id: components["schemas"]["SetupCheckId"];
+            /** Link */
+            link: string;
+            /** Message */
+            message: string;
+            status: components["schemas"]["SetupStatus"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * SetupCheckId
+         * @enum {string}
+         */
+        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules";
+        /**
+         * SetupStatus
+         * @enum {string}
+         */
+        SetupStatus: "passed" | "advice" | "unknown";
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -5883,6 +5952,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_repository_setup_api_v1_projects__project__repository_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRepositorySetup"];
                 };
             };
             /** @description Validation Error */
