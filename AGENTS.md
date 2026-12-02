@@ -41,7 +41,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (docs_inert.py, openapi_snapshot.py, route_policies_snapshot.py, sdk_snapshot.py, design_system.py, site_tokens.py and site_paper.py, railway_config.py, and CI's deploy_changes.py and railway_deploy.py, seeded_api.py and its seeded_live.py, seeded_history.py, seeded_onboarding.py, seeded_planning.py and seeded_roles.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts, temporal_jwt_check.py, the deploy scripts, docs_inert.py and the site's scripts and copy rules (site_tokens.py, site_paper.py, test_site_copy.py)
+├── scripts/               development scripts (check.py, the Checks step's lint and test chosen from the diff; docs_inert.py, openapi_snapshot.py, route_policies_snapshot.py, sdk_snapshot.py, design_system.py, site_tokens.py and site_paper.py, railway_config.py, and CI's deploy_changes.py and railway_deploy.py, seeded_api.py and its seeded_live.py, seeded_history.py, seeded_onboarding.py, seeded_planning.py and seeded_roles.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts, temporal_jwt_check.py, the deploy scripts, docs_inert.py, check.py's plan and the site's scripts and copy rules (site_tokens.py, site_paper.py, test_site_copy.py)
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm; web/design/ the design tokens (tokens.json) and their rendered page (index.html)
 ├── site/                  the public website sofact.dev (docs/spec/20-site.md): Astro (static), Tailwind; pnpm; site/README.md, site/DESIGN.md
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)
@@ -85,6 +85,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Install                 | `uv sync`                                       |
 | Run all tests (in parallel: `-n auto`, at most 4 workers, from `addopts`; `-n0` runs in-process, for a debugger, `-s` or one test) | `uv run pytest` |
 | Run one package's tests | `uv run pytest core/tests`                      |
+| Run only the checks a change needs (`.fact/repo.yaml`'s `lint` and `test`, the Checks step): from the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, as CI's `paths` job filters: only docs runs nothing; Python paths run ruff, black, `lint-imports`, `docs_inert.py` (and `fact.sdk.check` on `.fact` and `factory/.fact` for `.fact/`, `factory/.fact/` or `sdk/`); a package runs its tests and its dependents' (`core`: all five, `sdk`: `worker` too), a changed test file itself, `scripts/` its tests, anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) the full suite; `web/`, `web/design/` and `api/openapi.json` run `pnpm lint`, `typecheck` and `test` in `web/`. Each command prints as `$ ...`; a failure does not stop the others | `uv run python scripts/check.py` (`lint`, `test`; `--paths <path> ...`) |
 | Run a single test       | `uv run pytest path/to/test_file.py::test_name` |
 | Run the core and API database tests on Postgres (each test gets a fresh database; CI's `postgres` job) | `FACT_TEST_DATABASE_URL=postgresql://<server>/postgres uv run pytest core/tests api/tests` |
 | Run the API             | `uv run python -m fact.api`                     |
@@ -283,6 +284,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 - No file over 300 lines; split if larger.
 - No function over 50 lines; extract helpers.
 - `ruff`, `black`, `lint-imports` and `pytest` must pass before committing.
+- **CI runs the full suite, and is the only place that does.** Locally, the Checks step runs `scripts/check.py`, which runs only what the change touches; an agent session runs the tests relevant to its own change, chosen itself, never the whole `uv run pytest`.
 
 ### 3. Git workflow
 
@@ -305,10 +307,10 @@ Before you commit:
 uv run ruff check . --fix
 uv run black .
 uv run lint-imports
-uv run pytest
+uv run pytest <the tests of what you changed>
 ```
 
-All four must pass. Then update the context: this file, `docs/spec/` and the package READMEs, wherever your change made them wrong.
+All four must pass (the full suite is CI's). Then update the context: this file, `docs/spec/` and the package READMEs, wherever your change made them wrong.
 
 ### ALWAYS DO
 
