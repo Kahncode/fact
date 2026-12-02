@@ -185,7 +185,9 @@ for (const theme of THEMES) {
     const panel = page.getByRole("complementary", { name: "Step follow_ups" });
     const created = panel.getByRole("group", { name: "Created" });
     await expect(created.getByRole("link", { name: "Pick a form library" })).toBeVisible();
-    await expect(created.getByRole("link", { name: "gh:example/demo#42" })).toBeVisible();
+    await expect(
+      created.getByRole("link", { name: "gh:example/demo#42", exact: true }),
+    ).toBeVisible();
     await test.info().attach(`step-tasks-${theme}.png`, {
       body: await page.screenshot(),
       contentType: "image/png",
