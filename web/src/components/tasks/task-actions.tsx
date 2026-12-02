@@ -92,7 +92,7 @@ function GoingRun({
       ) : (
         <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
           <Icon name="runs" />
-          Go to the run
+          Open the run
         </Link>
       )}
     </Button>

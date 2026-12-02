@@ -59,12 +59,10 @@ export function inFlight(runs: readonly Run[], items: readonly Notification[]): 
   return found;
 }
 
-/** The tasks running in `project` or, without it, in every project but those waiting on you, and the runs' query. */
+/** The tasks running in `project` or in every project, but those waiting on you (Needs you lists them), and the runs' query. */
 export function useRunning(project: string | undefined) {
   const runs = useQuery(activeRunsQuery(project));
   const open = useOpenNotifications(project);
-  const rows = inFlight(runs.data ?? [], open.data ?? []).filter(
-    (entry) => project !== undefined || !entry.needsYou,
-  );
+  const rows = inFlight(runs.data ?? [], open.data ?? []).filter((entry) => !entry.needsYou);
   return { runs, rows };
 }
