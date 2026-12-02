@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sofact.dev/facts.schema.json",
+  "title": "The site's figures",
+  "description": "Written by scripts/site_facts.py, never by hand. A figure that could not be read is absent, never 0; the page shows only the figures present.",
+  "type": "object",
+  "required": ["fact_version", "as_of"],
+  "additionalProperties": false,
+  "properties": {
+    "fact_version": {
+      "description": "The version in the root pyproject.toml.",
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+"
+    },
+    "as_of": {
+      "description": "The day the figures were read.",
+      "type": "string",
+      "format": "date"
+    },
+    "first_commit": {
+      "description": "The date of the repository's first commit on main.",
+      "type": "string",
+      "format": "date"
+    },
+    "days_since_first_commit": {
+      "description": "Days from first_commit to as_of.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "commits_on_main": {
+      "description": "The commits on main.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "merged_pull_requests_by_fact": {
+      "description": "Merged pull requests opened by fact's GitHub App (GitHub's API; only with a token).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "cost_per_pr_usd": {
+      "description": "Reserved: the public instance's cost per merged PR, once it exists.",
+      "type": "number",
+      "minimum": 0
+    },
+    "token_spend_usd": {
+      "description": "Reserved: the public instance's spend on tokens, once it exists.",
+      "type": "number",
+      "minimum": 0
+    },
+    "tokens": {
+      "description": "Reserved: the public instance's tokens, once it exists.",
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

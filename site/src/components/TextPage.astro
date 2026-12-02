@@ -1,0 +1,25 @@
+---
+// A page of running text on the paper (the privacy page, the signup's answers): a link back to the landing page, the
+// title, and the copy in the slot.
+import Base from "../layouts/Base.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  back: string;
+}
+
+const { title, description, back } = Astro.props;
+---
+
+<Base title={`${title} · fact`} description={description}>
+  <main class="wrap py-14 min-[901px]:py-20">
+    <a href="/" class="text-sm text-ink-muted hover:text-ink">
+      {back}
+    </a>
+    <h1 class="mt-8 mb-6 text-[clamp(32px,4vw,48px)]">{title}</h1>
+    <div class="text-copy">
+      <slot />
+    </div>
+  </main>
+</Base>
