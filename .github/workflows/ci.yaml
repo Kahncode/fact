@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    # Planning pushes spec changes straight to main; docs-only pushes need no checks. PRs always run CI.
-    paths-ignore: ["docs/**", "*.md", "tasks/README.md", "tasks/backlog.md"]
+    # Planning pushes spec changes straight to main; a push of only docs needs no checks. (A pull request never filters
+    # here, as a required check that never starts blocks its merge: the `paths` job below does it.)
+    paths-ignore: ["docs/**", "AGENTS.md", "CLAUDE.md", "**/README*.md"]
   pull_request:
   workflow_dispatch:
 
@@ -15,7 +16,68 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  paths:
+    # What a PR touches, so each job below runs only for what it checks. A push to `main` and a run by hand always run
+    # every job: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs:
+    # inert files for agents) runs none, and `ci-ok` passes at once.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # the PR's changed files
+    outputs:
+      python: ${{ github.event_name != 'pull_request' || steps.filter.outputs.python == 'true' }}
+      web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
+      temporal: ${{ github.event_name != 'pull_request' || steps.touched.outputs.temporal == 'true' }}
+      images: ${{ github.event_name != 'pull_request' || steps.filter.outputs.images == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+      # `every` is the step's whole quantifier, so the filters that list what they want and the ones that exclude what
+      # they do not are two steps. Here a file matches only when every pattern does: everything but the negations.
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          predicate-quantifier: every
+          filters: |
+            python:
+              - "**"
+              - "!docs/**"
+              - "!AGENTS.md"
+              - "!CLAUDE.md"
+              - "!**/README*.md"
+              - "!web/**"
+              - "!site/**"
+            images:
+              - "**"
+              - "!docs/**"
+              - "!AGENTS.md"
+              - "!CLAUDE.md"
+              - "!**/README*.md"
+              - "!site/**"
+      - id: touched
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            web:
+              - "web/**"
+              - "api/**"
+              - "core/**"
+              - "sdk/**"
+              - "worker/**"
+              - "scripts/**"
+              - "pyproject.toml"
+              - "uv.lock"
+              - ".github/workflows/ci.yaml"
+            temporal:
+                - "docker/temporal.Dockerfile"
+                - "deploy/temporal/**"
+                - ".github/workflows/ci.yaml"
+
   check:
+    needs: paths
+    if: needs.paths.outputs.python == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +107,8 @@ jobs:
         timeout-minutes: 20
 
   postgres:
+    needs: paths
+    if: needs.paths.outputs.python == 'true'
     # The core and API database tests again, on Postgres (the hosted factory DB, docs/spec/19-cloud.md); `check` runs
     # them on SQLite. FACT_TEST_DATABASE_URL gives each test a fresh database of its own (conftest.py).
     runs-on: ubuntu-latest
@@ -71,6 +135,8 @@ jobs:
         timeout-minutes: 15
 
   web:
+    needs: paths
+    if: needs.paths.outputs.web == 'true'
     # The UI's checks: lint, types, unit tests, the generated API types against api/openapi.json, the build, and
     # the Playwright scenarios against a seeded API (scripts/seeded_api.py, hence uv).
     runs-on: ubuntu-latest
@@ -98,7 +164,19 @@ jobs:
       # Fails when api/openapi.json changed without `pnpm gen:api`
       - run: pnpm gen:api:check
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      # The browser download is most of this job's time: cache it per Playwright version (a new one is a new key; a
+      # miss is a normal install). The system libraries are installed on every run.
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version)" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
       - run: pnpm e2e
         timeout-minutes: 10
       - uses: actions/upload-artifact@v7
@@ -167,7 +245,10 @@ jobs:
       - run: pnpm build
 
   images:
-    # The Railway images (docs/deploy.md) build, and the api image migrates and serves /health and the UI on SQLite
+    # The Railway images (docs/deploy.md) build, and the api image migrates and serves /health and the UI on SQLite.
+    # Layers come from GitHub's build cache, so a rebuild costs only what changed.
+    needs: paths
+    if: needs.paths.outputs.images == 'true'
     runs-on: ubuntu-latest
     steps:
       # without LFS, as Railway checks out: the api image's `lfs` stage fetches the UI's brand images itself, and the
@@ -176,12 +257,53 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
-      - run: docker build --file docker/api.Dockerfile --build-arg FACT_FACTORY_SHA=${{ github.sha }} --tag fact-api:ci .
-      - run: docker build --file docker/control-worker.Dockerfile --tag fact-control-worker:ci .
-      # the Temporal server with fact's authorizer; its build runs the authorizer's Go tests
-      - run: docker build --file docker/temporal.Dockerfile --tag fact-temporal:ci .
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/api.Dockerfile
+          build-args: FACT_FACTORY_SHA=${{ github.sha }}
+          tags: fact-api:ci
+          load: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/control-worker.Dockerfile
+          tags: fact-control-worker:ci
+          cache-from: type=gha,scope=control-worker
+          cache-to: type=gha,scope=control-worker,mode=max
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
+
+  temporal-image:
+    # The Temporal server with fact's authorizer; its build runs the authorizer's Go tests (5 minutes uncached, and
+    # nothing else changes it): a PR builds it only when its inputs changed.
+    needs: paths
+    if: needs.paths.outputs.temporal == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/temporal.Dockerfile
+          tags: fact-temporal:ci
+          cache-from: type=gha,scope=temporal
+          cache-to: type=gha,scope=temporal,mode=max
+
+  ci-ok:
+    # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
+    # skipped by `paths`. A required job that is skipped never reports, so none of them can be required itself.
+    if: always()
+    needs: [paths, check, postgres, web, site, images, temporal-image]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "every job passed or was skipped"
 
   # Deploying to Railway (docs/deploy.md §4, docs/spec/19-cloud.md, Upgrades): until 1.0 a version bump of `main` is a
   # deploy. Railway deploys nothing by itself (no service has a branch trigger), so these jobs are the only way one
@@ -208,7 +330,7 @@ jobs:
     # Applies .railway/ with `api` and `sync` at the pushed commit, which Railway builds and deploys (migrations first,
     # `api`'s preDeploy), and waits until the API runs it; `.railway/` changes in the same push apply with it, once.
     # The control worker is not redeployed: it follows the API's version (M5.4).
-    needs: [changes, check, postgres, web, images]
+    needs: [changes, check, postgres, web, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest
     environment: production  # holds the RAILWAY_TOKEN secret
@@ -249,7 +371,7 @@ jobs:
   railway-apply:
     # A `.railway/` change without a version bump: apply the plan pinned on its merged PR (.github/workflows/
     # railway-plan.yaml) as reviewed. A push that never went through a PR has no plan, and fails here by design.
-    needs: [changes, check, postgres, web, images]
+    needs: [changes, check, postgres, web, images, temporal-image]
     if: needs.changes.outputs.railway == 'true' && needs.changes.outputs.version != 'true'
     runs-on: ubuntu-latest
     environment: production  # holds the RAILWAY_TOKEN secret

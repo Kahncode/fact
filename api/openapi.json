@@ -804,6 +804,36 @@
         "title": "GitHubIdentityOut",
         "type": "object"
       },
+      "GitHubJobCredentials": {
+        "description": "What a GitHub runners job runs its run with; never logged, never in a Temporal payload.",
+        "properties": {
+          "harness": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Harness",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/IssuedToken"
+          },
+          "temporal": {
+            "$ref": "#/components/schemas/IssuedToken"
+          }
+        },
+        "required": [
+          "run_id",
+          "temporal",
+          "harness",
+          "session"
+        ],
+        "title": "GitHubJobCredentials",
+        "type": "object"
+      },
       "GitHubTokenIn": {
         "properties": {
           "access": {
@@ -1147,6 +1177,25 @@
           "text"
         ],
         "title": "InstructionIn",
+        "type": "object"
+      },
+      "IssuedToken": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "IssuedToken",
         "type": "object"
       },
       "LabelAction": {
@@ -10942,6 +10991,25 @@
           }
         },
         "summary": "Github Identity"
+      }
+    },
+    "/api/v1/runner/github-job/credentials": {
+      "post": {
+        "description": "Exchange the job's OIDC token for its run's credentials.",
+        "operationId": "github_job_credentials_api_v1_runner_github_job_credentials_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubJobCredentials"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Github Job Credentials"
       }
     },
     "/api/v1/runner/heartbeat": {

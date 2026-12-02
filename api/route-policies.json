@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/api/v1/artifact-urls",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -336,6 +336,12 @@
     "policy": "runner"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runner/github-job/credentials",
+    "class": "runner",
+    "policy": "github_job"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runner/heartbeat",
     "class": "runner",
@@ -363,7 +369,7 @@
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-token",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "POST",

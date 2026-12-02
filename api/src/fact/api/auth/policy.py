@@ -6,8 +6,8 @@ A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `
 `listed()` (a list across projects, which the route narrows to what `listed` lets through: projects, search,
 notifications, Home's aggregates), `home_admin()` (registering a project: the route checks the person's `admin` on
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
-`pool_writer()` (a runner of the path's `{pool}`, or a factory admin: a pool's pause) or
-`project(read|write|admin, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from the
+`pool_writer()` (a runner of the path's `{pool}`, or a factory admin: a pool's pause), `github_job()` (a GitHub runners
+job's OIDC token alone: the exchange for its run's credentials) or `project(read|write|admin, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
 when the viewer may not read it, as for a project that does not exist, and 403 when they read it but their role does not
@@ -17,6 +17,9 @@ An anonymous visitor (no credential) passes only `project(read, resolver, anonym
 project's pages make, and `stream()` for one public project's topic (`16-decisions.md`, Public projects); on every
 other route it is 401. Every response about a public project is marked `no_store` on the request's state, which
 `fact.api.middleware.NoStoreMiddleware` turns into `Cache-Control: no-store`, so making it private takes effect at once.
+
+A credential limited to one run (a run token, `Caller.run_id`) passes only `runner(run=True)`, the routes that check
+the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()`; both get 403 elsewhere.
 
 `mount` refuses a router with a route that declares no policy, or two, as it refuses one with no class, and a `read`
 policy on a method other than GET or HEAD.
@@ -28,6 +31,7 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin, is_public
+from fact.api.auth.authenticator import Caller
 from fact.api.auth.guard import (
     INVALID,
     READ_METHODS,
@@ -58,6 +62,7 @@ class Kind(StrEnum):
     HOME_ADMIN = "home_admin"
     FACTORY_ADMIN = "factory_admin"
     POOL_WRITER = "pool_writer"
+    GITHUB_JOB = "github_job"
     PROJECT = "project"
 
 
@@ -90,9 +95,12 @@ class Policy:
     action: Action | None = None  # a project policy's
     resolver: Resolver | None = None  # a project policy's
     anonymous: bool = False  # a project read an anonymous visitor may make, on a public project
+    run: bool = False  # a runner route that checks the run itself, so a run token passes it
 
     def __str__(self) -> str:
         """Write the policy as the route snapshot does: `runner`, `project(read, by_run(run_id), anonymous)`."""
+        if self.kind is Kind.RUNNER and self.run:
+            return "runner(run)"
         if self.kind is not Kind.PROJECT:
             return str(self.kind)
         suffix = ", anonymous" if self.anonymous else ""
@@ -104,6 +112,7 @@ class Policy:
         return self.kind is Kind.STREAM or (self.kind is Kind.PROJECT and self.anonymous)
 
     async def __call__(self, request: Request) -> Viewer:
+        self._limited(getattr(request.state, "caller", None))
         if self.kind is Kind.PRESIGNED:  # the URL's signature is the credential: it names no one
             if not presigned_url(request):
                 raise unauthorized(INVALID)
@@ -122,10 +131,22 @@ class Policy:
             await self._stream_project(request, viewer)
         elif self.kind is Kind.POOL_WRITER:
             _pool_writer(viewer, str(request.path_params.get("pool", "")))
-        elif self.kind not in {Kind.PUBLIC, Kind.PRESIGNED}:
+        elif self.kind not in {Kind.PUBLIC, Kind.PRESIGNED, Kind.GITHUB_JOB}:
             _require(self.kind, viewer)
         request.state.viewer = viewer
         return viewer
+
+    def _limited(self, caller: Caller | None) -> None:
+        """Refuse (403) a credential limited to one run, or a job's OIDC token, outside the routes it is for."""
+        job = caller is not None and caller.github_job is not None
+        if self.kind is Kind.GITHUB_JOB and not job:
+            raise HTTPException(
+                HTTPStatus.FORBIDDEN, "only a GitHub runners job's OIDC token exchanges for credentials"
+            )
+        if job and self.kind is not Kind.GITHUB_JOB:
+            raise HTTPException(HTTPStatus.FORBIDDEN, "a GitHub OIDC token only exchanges for its run's credentials")
+        if caller is not None and caller.run_id is not None and not (self.kind is Kind.RUNNER and self.run):
+            raise HTTPException(HTTPStatus.FORBIDDEN, "a run token reaches only its run's push tokens and artifacts")
 
     async def _project(self, request: Request, viewer: Viewer) -> None:
         if self.resolver is None or self.action is None:
@@ -191,8 +212,14 @@ def presigned() -> DependsParam:
     return Depends(Policy(Kind.PRESIGNED))
 
 
-def runner() -> DependsParam:
-    return Depends(Policy(Kind.RUNNER))
+def runner(*, run: bool = False) -> DependsParam:
+    """Declare a runner route; `run=True`: it checks the run itself, so a run token of that run passes it too."""
+    return Depends(Policy(Kind.RUNNER, run=run))
+
+
+def github_job() -> DependsParam:
+    """Declare the exchange of a GitHub runners job's OIDC token for its run's credentials: that token alone."""
+    return Depends(Policy(Kind.GITHUB_JOB))
 
 
 def service() -> DependsParam:

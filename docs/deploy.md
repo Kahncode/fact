@@ -296,6 +296,7 @@ Railway (`TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA`): the README says how to
 | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` (a build argument: the UI is built with it) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated`; add it to the file first |
+| `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 
 The image has no `.git`, so it records the commit it is built from as `FACT_FACTORY_SHA` from the build argument

@@ -308,6 +308,11 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_github.test_refused_for_another_pools_run_an_ended_run_and_another_repository",
         "test_runner_github.test_without_the_app_the_api_says_so",
     ],
+    ("/api/v1/runner/github-job/credentials", "POST"): [
+        "test_github_jobs.test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run_alone",
+        "test_github_jobs.test_a_token_of_another_job_is_refused",
+        "test_github_jobs.test_the_job_of_an_ended_run_is_refused",
+    ],
     ("/api/v1/runner/github-identity", "GET"): [
         "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
     ],

@@ -35,6 +35,7 @@ class Rule(StrEnum):
     POOL_RUNNER = "pool_runner"  # a runner of the run's pool, or the factory: "only its own pool's runs"
     POOL_WRITER = "pool_writer"  # a runner of the path's pool, or a factory admin or the factory: a pool's pause
     SERVICE = "service"  # the factory only
+    GITHUB_JOB = "github_job"  # a GitHub runners job's OIDC token only: none sent, a credential of any other refused
     SIGNED_IN = "signed_in"  # a person or the factory: their own session
     LISTED = "listed"  # a person or the factory: a list the route narrows to the caller's own projects
     HOME_ADMIN = "home_admin"  # a person or the factory: registering, whose GitHub check is the route's
@@ -59,6 +60,7 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.POOL_RUNNER: {**_RUNNERS, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.POOL_WRITER: {**_RUNNERS, Who.FACTORY_ADMIN: PASS, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.SERVICE: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
+    Rule.GITHUB_JOB: dict.fromkeys(Who, FORBIDDEN),
     Rule.SIGNED_IN: _SIGNED_IN,
     Rule.LISTED: _SIGNED_IN,
     Rule.HOME_ADMIN: _SIGNED_IN,
@@ -150,6 +152,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/projects/{project}/workflows/{workflow_type}/insights"): Rule.ANON_READ,
     ("POST", "/api/v1/run-records"): Rule.SERVICE,
     ("GET", "/api/v1/runner/active-runs"): Rule.RUNNER,
+    ("POST", "/api/v1/runner/github-job/credentials"): Rule.GITHUB_JOB,
     ("GET", "/api/v1/runner/github-identity"): Rule.RUNNER,
     ("PUT", "/api/v1/runner/heartbeat"): Rule.RUNNER,
     ("POST", "/api/v1/runner/notifications"): Rule.RUNNER,
