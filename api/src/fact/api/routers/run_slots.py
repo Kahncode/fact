@@ -11,6 +11,7 @@ activity's retry changes nothing more.
 from typing import Annotated
 
 from fact.api.auth import SERVICE
+from fact.api.auth.policy import service
 from fact.api.deps import get_session
 from fact.api.run_totals import lock_run
 from fact.api.scheduler import start_project_pool
@@ -37,7 +38,7 @@ class RunSlot(BaseModel):
     wants_slot: bool  # it asks for one: `start_next` grants it with the `slot_granted` signal
 
 
-@router.post("/runs/{run_id}/slot", dependencies=[SERVICE])
+@router.post("/runs/{run_id}/slot", dependencies=[SERVICE, service()])
 async def change_slot(
     run_id: str, body: SlotChange, request: Request, session: Session, background: BackgroundTasks
 ) -> RunSlot:

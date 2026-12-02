@@ -16,7 +16,7 @@ held and why (`held`: paused), for the Home banners.
 from typing import Annotated
 
 from fact.api.auth import USER
-from fact.api.auth.policy import project
+from fact.api.auth.policy import factory_admin, project
 from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import section_lines
 from fact.api.deps import get_session
@@ -69,7 +69,7 @@ async def find_project(session: AsyncSession, name: str) -> Project:
     return project
 
 
-@router.get("/projects")
+@router.get("/projects", dependencies=[factory_admin()])
 async def list_projects(session: Session) -> list[ProjectOut]:
     return [await project_out(session, p) for p in await session.scalars(select(Project).order_by(Project.name))]
 

@@ -14,8 +14,9 @@ issuer or audience, or no Supabase set up), it answers 401 like any route withou
 from http import HTTPStatus
 
 from fact.api.auth import USER, AuthClass, Requires
-from fact.api.auth.authenticator import BEARER
+from fact.api.auth.authenticator import BEARER, Caller
 from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
+from fact.api.auth.policy import signed_in
 from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
 from fastapi import APIRouter, Depends, Request, Response
@@ -52,14 +53,15 @@ class SupabaseJwt(Requires):
         except InvalidJwtError:
             raise unauthorized(INVALID) from None
         request.state.identity = Identity.from_claims(claims)
+        request.state.caller = Caller(AuthClass.USER, identity=request.state.identity)  # who `signed_in()` sees
 
 
-@router.post("/session", status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(SupabaseJwt())])
+@router.post("/session", status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(SupabaseJwt()), signed_in()])
 async def create_session(request: Request, response: Response) -> None:
     set_cookie(response, request, request.app.state.auth.sessions.issue(request.state.identity))
 
 
-@router.get("/session", dependencies=[USER])
+@router.get("/session", dependencies=[USER, signed_in()])
 async def read_session(request: Request) -> SessionOut:
     caller = request.state.caller
     identity = caller.identity or Identity()
@@ -72,6 +74,6 @@ async def read_session(request: Request) -> SessionOut:
     )
 
 
-@router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER])
+@router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER, signed_in()])
 async def logout(request: Request, response: Response) -> None:
     clear_cookie(response, request)

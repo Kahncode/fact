@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.authenticator import Caller
-from fact.api.auth.policy import project
+from fact.api.auth.policy import project, service
 from fact.api.auth.resolvers import by_run
 from fact.api.deps import get_session
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
@@ -142,7 +142,7 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
     return live.session
 
 
-@router.put("/runs/{run_id}/messages/{key}", dependencies=[SERVICE])
+@router.put("/runs/{run_id}/messages/{key}", dependencies=[SERVICE, service()])
 async def record_message(run_id: str, key: Key, body: RecordedMessageIn, session: Session) -> MessageOut:
     """Add a message to the run's task's conversation, once per key: recording it again returns the first."""
     run = await session.get(Run, run_id)

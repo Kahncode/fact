@@ -2,7 +2,8 @@
 
 from fact.api.auth.authenticator import Authenticator, authenticator, url_signer
 from fact.api.auth.classes import AuthClass
-from fact.api.auth.guard import PRESIGNED, PUBLIC, RUNNER, SERVICE, USER, WEBHOOK, Requires, UnclassedRouteError, mount
+from fact.api.auth.guard import PRESIGNED, PUBLIC, RUNNER, SERVICE, USER, WEBHOOK, Requires, UnclassedRouteError
+from fact.api.auth.policy import mount
 
 __all__ = [
     "PRESIGNED",

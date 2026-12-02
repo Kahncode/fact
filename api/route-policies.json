@@ -1,0 +1,620 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/artifact-urls",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifacts/{key:path}",
+    "class": "user",
+    "policy": "project(read, by_artifact(key))"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/artifacts/{key:path}",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/artifacts/{key:path}",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/artifacts/{key:path}",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/local/codes",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/logout",
+    "class": "user",
+    "policy": "signed_in"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/session",
+    "class": "user",
+    "policy": "signed_in"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/session",
+    "class": "user",
+    "policy": "signed_in"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/github/repositories",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/github/webhook",
+    "class": "webhook",
+    "policy": "webhook"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/insights",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/notifications/{notification_id}",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/{notification_id}/read",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/{notification_id}/resolve",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/notifications/{notification_id}/unresolve",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/pools",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/pools/{pool}/tokens",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/pools/{pool}/tokens/{token_id}",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/presigned/{key:path}",
+    "class": "presigned",
+    "policy": "presigned"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/presigned/{key:path}",
+    "class": "presigned",
+    "policy": "presigned"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/project-activity",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/projects/{project}",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/abandon",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/activate",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/drafts",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/github/check",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/insights",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/labels/sync",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/onboarding",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/pause",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/resume",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/tasks",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}",
+    "class": "user",
+    "policy": "project(read, by_task(key))"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/labels",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/plan",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/ready",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/release",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/sync",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/tracker",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project}/visibility",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/workflows",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/run-records",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/active-runs",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/github-identity",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runner/heartbeat",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/notifications",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/notifications/resolve",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/projects",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/runs/{run_id}/github-token",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/temporal-token",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/usage/{account}",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/usage/{account}/claim",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}",
+    "class": "user",
+    "policy": "project(read, by_run(run_id))"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/runs/{run_id}",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/conversation",
+    "class": "user",
+    "policy": "project(read, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/gates/{gate_id}",
+    "class": "user",
+    "policy": "project(write, by_gate(gate_id, run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/instructions",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/messages/{key}",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/outputs",
+    "class": "user",
+    "policy": "project(read, by_run(run_id))"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/session",
+    "class": "user",
+    "policy": "project(read, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/apply",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/finish",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/messages",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/session/output",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/slot",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/status",
+    "class": "user",
+    "policy": "project(read, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/steps",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/stop",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/scheduler",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/scheduler/active",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/scheduler/off",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/scheduler/on",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/scheduler/preview",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/scheduler/run-next",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/search",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/steps/{step_id}",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/steps/{step_id}/output/{name}/stream",
+    "class": "user",
+    "policy": "project(read, by_step(step_id))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/stream",
+    "class": "user",
+    "policy": "signed_in"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/stream/events",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/{key:path}/close",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/{key:path}/fire",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/{key:path}/hydrate",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/tasks/{key:path}/labels",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/temporal/jwks",
+    "class": "public",
+    "policy": "public"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/upgrade/runs",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/upgrade/runs/{run_id}/restart",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/upgrade/runs/{run_id}/restart",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/usage",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/usage/{account}",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/version",
+    "class": "public",
+    "policy": "public"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/versions",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "GET",
+    "path": "/auth/local",
+    "class": "user",
+    "policy": "signed_in"
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "class": "public",
+    "policy": "public"
+  }
+]

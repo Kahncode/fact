@@ -15,6 +15,7 @@ from typing import Annotated
 from fact.api import capacity
 from fact.api.auth import RUNNER
 from fact.api.auth.authenticator import Caller
+from fact.api.auth.policy import runner
 from fact.api.deps import get_session
 from fact.api.scheduler import start_ready
 from fact.core.models import utcnow
@@ -48,7 +49,7 @@ def _check_caller(request: Request, body: RunnerHeartbeatIn) -> None:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {caller.pool} cannot advertise {', '.join(others)}")
 
 
-@router.put("/runner/heartbeat", dependencies=[RUNNER])
+@router.put("/runner/heartbeat", dependencies=[RUNNER, runner()])
 async def runner_heartbeat(
     body: RunnerHeartbeatIn, request: Request, session: Session, background: BackgroundTasks
 ) -> RunnerHeartbeatOut:

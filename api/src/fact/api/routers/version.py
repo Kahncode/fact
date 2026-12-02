@@ -3,12 +3,13 @@
 from typing import Annotated
 
 from fact.api.auth import PUBLIC
+from fact.api.auth.policy import public
 from fact.api.deps import get_session
 from fact.api.factory_versions import VersionOut, version
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[PUBLIC])
+router = APIRouter(prefix="/api/v1", dependencies=[PUBLIC, public()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
