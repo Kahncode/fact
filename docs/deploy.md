@@ -220,7 +220,7 @@ In the App's settings (**Settings > Developer settings > GitHub Apps > the App >
 
 1. **Callback URL**: `https://<ref>.supabase.co/auth/v1/callback` (only when the App is Supabase's GitHub provider,
    step 2). Leave **Request user authorization (OAuth) during installation** off.
-2. **Webhook**: active, **Webhook URL** `https://app.sofact.dev/api/v1/github/webhook`, **Secret** the webhook secret
+2. **Webhook**: active, **Webhook URL** `https://api.sofact.dev/api/v1/github/webhook`, **Secret** the webhook secret
    (step 1). Keep the events of `docs/spec/12-integrations.md` (GitHub App) subscribed.
 3. **Permissions & events > Account permissions**: **Email addresses** read-only. Supabase's GitHub sign-in reads the
    account's email address through the App, and without it every GitHub sign-in fails. Changing a permission asks each
@@ -353,9 +353,12 @@ A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly pa
 Add the `TXT` records Railway asks for to verify each custom domain, `app` and `api` alike. Set **SSL/TLS > Overview**
 to **Full (strict)**: Railway serves its own certificates.
 
-Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the GitHub App's webhook, the runners
-(`FACT_API__URL`) and CI (`scripts/railway_config.py`'s `VERSION_URL`) move to `api.sofact.dev` once it is live, each
-in its own issue. Until they do, they still call `app.sofact.dev`, which keeps answering them.
+Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the GitHub App's webhook (step 5) and the
+runners (`FACT_API__URL`, step 12) use `api.sofact.dev`. CI (`scripts/railway_config.py`'s `VERSION_URL`) moves to it
+in its own issue. `app.sofact.dev` keeps answering every client, so a runner still set to it, or a webhook not yet
+moved, keeps working: move each one by setting the new address and restarting it (for the webhook, redeliver a recent
+delivery from the App's **Advanced** tab and check it answers 2xx; for a runner, check its heartbeat in the UI's runner
+list). The secret and the pool tokens stay.
 
 Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both
 answer `403` (error 1010) to clients that are not browsers, and every client of the API but the UI is one: the PC's
@@ -441,7 +444,7 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
 
    | Variable | Value |
    | --- | --- |
-   | `FACT_API__URL` | `https://app.sofact.dev` |
+   | `FACT_API__URL` | `https://api.sofact.dev` |
    | `FACT_TEMPORAL__ADDRESS` | `temporal.sofact.dev:<the TCP proxy's port>` |
    | `FACT_TEMPORAL__TLS` | `true` |
    | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
@@ -458,7 +461,7 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
    and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
 4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
-   token as options instead of in `.env`: `--api https://app.sofact.dev --token <pool token>`; in VS Code, open the
+   token as options instead of in `.env`: `--api https://api.sofact.dev --token <pool token>`; in VS Code, open the
    clone and run the launch configuration `fact runner (cloud)`, which runs it for the `docker` pool). It prints the API and
    the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
    pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<pool>`. Once its token is
