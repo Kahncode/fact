@@ -68,3 +68,9 @@ async def test_a_report_with_no_finding_still_succeeds() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED  # not `nothing_to_do`: that would hold the scheduled task
     assert [t for a in reporter.applied for t in a.proposal.create] == []
+
+
+def test_a_report_never_waits_for_a_person() -> None:
+    stages = [stage["id"] for stage in Report.manifest()]
+
+    assert stages == ["prepare", "checkpoint", "report"]  # no `needs_human` gate, no `answer` session

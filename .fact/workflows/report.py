@@ -6,7 +6,9 @@ there is no interactive session. One read-only `Agent` step answers a `Proposal`
 the edits to existing ones), which the run applies at once through the task source as `fact:planned` tasks (the
 scheduler never starts those; a person promotes the ones worth doing, or presses Plan on one). The step's `summary`
 is the report itself, shown on the run page. A run with no finding applies an empty proposal, so it ends `succeeded`
-and does not hold its scheduled task; the proposal's `ready` flag is ignored (`ready` tasks would start at once).
+and does not hold its scheduled task; the proposal's `ready` flag is ignored (`ready` tasks would start at once). The step
+cannot ask a person (`ask=False`: no `needs_human` gate, no `answer` session in the manifest): an agent that is blocked
+ends the run `needs_human`, which holds the scheduled task and notifies.
 """
 
 from fact.sdk import Agent, Proposal, Workflow, workflow
@@ -16,7 +18,7 @@ from fact.sdk import Agent, Proposal, Workflow, workflow
 class Report(Workflow):
     light_workspace = True  # the agent reads, searches and runs git: no setup, nothing of the repositories executed
 
-    report = Agent("Report", answer=Proposal, pr_text=False, writes=False)  # reads only: no checkpoint
+    report = Agent("Report", answer=Proposal, pr_text=False, writes=False, ask=False)  # reads only; nobody to ask
 
     async def steps(self) -> None:
         proposal = (await self.report()).answer or Proposal()
