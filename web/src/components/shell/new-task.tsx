@@ -29,6 +29,7 @@ export function NewTask({ project }: { project: string }) {
       className="w-[min(28rem,90vw)] p-3"
       trigger={
         <Button
+          writes
           size="sm"
           aria-expanded={open}
           onClick={() => {

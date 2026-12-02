@@ -102,6 +102,7 @@ export function ProposalTasks({
             Your edits reach the planner with your next message.
           </p>
           <Button
+            writes
             disabled={!editable || !session.can_apply || edit.isPending}
             pending={apply.isPending || session?.state === "applying"}
             onClick={() => {

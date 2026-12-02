@@ -34,7 +34,7 @@ export function HeldCard({
         reason="Do what the task says, then choose Done."
         error={release.error?.message}
       >
-        <Button size="sm" pending={release.isPending} onClick={onRelease}>
+        <Button writes size="sm" pending={release.isPending} onClick={onRelease}>
           <Icon name="passed" />
           Done
         </Button>
@@ -55,6 +55,7 @@ export function HeldCard({
         </Button>
       )}
       <Button
+        writes
         size="sm"
         variant={showRun ? "secondary" : "default"}
         pending={release.isPending}

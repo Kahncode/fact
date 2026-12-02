@@ -41,11 +41,11 @@ export function useRunActions(run: Run): { buttons: ReactNode; panel: ReactNode 
   );
   const buttons = active && (
     <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={addInstruction}>
+      <Button writes variant="secondary" onClick={addInstruction}>
         <Icon name="instruct" />
         Add instruction
       </Button>
-      <Button variant="destructive" onClick={stop}>
+      <Button writes variant="destructive" onClick={stop}>
         <Icon name="stop" />
         Stop
       </Button>

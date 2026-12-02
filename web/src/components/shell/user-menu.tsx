@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { Menu, MenuGroupTitle, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import type { IconName } from "@/lib/icons";
-import { signOut } from "@/lib/session";
+import { LOGIN_PATH, signOut } from "@/lib/session";
 import { openShortcutsHelp } from "@/lib/shortcuts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -25,13 +25,33 @@ interface MenuEntry {
   onSelect: () => void;
 }
 
-const GROUPS: MenuEntry[][] = [
-  [{ label: "Keyboard shortcuts", icon: "shortcuts", kbd: "?", onSelect: openShortcutsHelp }],
-  [{ label: "Sign out", icon: "signOut", onSelect: () => void signOut() }],
+const SHORTCUTS: MenuEntry[] = [
+  { label: "Keyboard shortcuts", icon: "shortcuts", kbd: "?", onSelect: openShortcutsHelp },
 ];
 
+/** The menu's groups: Sign out, or for a visitor not signed in (a public project's page), Sign in, back here. */
+function groups(signedOut: boolean): MenuEntry[][] {
+  const session: MenuEntry = signedOut
+    ? {
+        label: "Sign in",
+        icon: "user",
+        onSelect: () => {
+          const back = `${window.location.pathname}${window.location.search}`;
+          window.location.assign(
+            `${LOGIN_PATH}?${new URLSearchParams({ redirect: back }).toString()}`,
+          );
+        },
+      }
+    : { label: "Sign out", icon: "signOut", onSelect: () => void signOut() };
+  return [SHORTCUTS, [session]];
+}
+
 /** Who the session is, as the menu names them: a local `fact dev` session has no account. */
-function describe(session: Session | undefined): { name: string; detail: string; local: boolean } {
+function describe(
+  session: Session | undefined,
+  signedOut = false,
+): { name: string; detail: string; local: boolean } {
+  if (signedOut) return { name: "Not signed in", detail: "Public view, read only", local: true };
   const name = session?.name ?? session?.email;
   if (!name) return { name: "Local session", detail: "fact dev on this machine", local: true };
   if (session?.provider === "github")
@@ -108,11 +128,12 @@ function ThemeChoices() {
 /** The avatar button at the header's top right and the menu it opens. */
 export function UserMenu() {
   const [open, setOpen] = useState(false);
-  const { data: session } = useQuery(sessionQuery);
+  // a visitor of a public project is not signed in: the API refuses the session (401), so there is no retry
+  const { data: session, isError: signedOut } = useQuery({ ...sessionQuery, retry: false });
   const close = useCallback(() => {
     setOpen(false);
   }, []);
-  const who = describe(session);
+  const who = describe(session, signedOut);
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open) menu.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
@@ -153,7 +174,7 @@ export function UserMenu() {
           </div>
           <MenuSeparator />
           <ThemeChoices />
-          {GROUPS.map((group) => (
+          {groups(signedOut).map((group) => (
             <div key={group[0]?.label} role="group" className="flex flex-col gap-0.5">
               <MenuSeparator />
               {group.map((entry) => (

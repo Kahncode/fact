@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { useSetTaskLabels, type LabelsChange } from "@/api/task-label-queries";
+import { Writes } from "@/components/read-only";
 import { None, Section } from "@/components/tasks/sidebar-section";
 import { Priority } from "@/components/tasks/task-bits";
 import { Tag } from "@/components/ui/chip";
@@ -40,23 +41,27 @@ function Choice<T extends string>({
   urgent?: boolean;
 }) {
   return (
-    <Select
-      aria-label={name}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => {
-        const picked = options.find((option) => option === event.target.value);
-        if (picked) onChange(picked);
-      }}
-      danger={urgent}
-      className="w-full"
-    >
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {option}
-        </option>
-      ))}
-    </Select>
+    <Writes className="flex w-full">
+      {(readOnly) => (
+        <Select
+          aria-label={name}
+          value={value}
+          disabled={disabled || readOnly}
+          onChange={(event) => {
+            const picked = options.find((option) => option === event.target.value);
+            if (picked) onChange(picked);
+          }}
+          danger={urgent}
+          className="w-full"
+        >
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Writes>
   );
 }
 
@@ -70,22 +75,26 @@ function ReadySwitch({
   disabled: boolean;
 }) {
   return (
-    <Switch
-      checked={ready}
-      aria-label="Ready"
-      disabled={disabled}
-      onChange={() => {
-        onChange(!ready);
-      }}
-      className="w-full gap-2"
-    >
-      <span>
-        {ready ? "Ready" : "Planned"}
-        <span className="text-xs text-muted-foreground">
-          {ready ? " · the scheduler may start it" : " · not approved yet"}
-        </span>
-      </span>
-    </Switch>
+    <Writes className="flex w-full">
+      {(readOnly) => (
+        <Switch
+          checked={ready}
+          aria-label="Ready"
+          disabled={disabled || readOnly}
+          onChange={() => {
+            onChange(!ready);
+          }}
+          className="w-full gap-2"
+        >
+          <span>
+            {ready ? "Ready" : "Planned"}
+            <span className="text-xs text-muted-foreground">
+              {ready ? " · the scheduler may start it" : " · not approved yet"}
+            </span>
+          </span>
+        </Switch>
+      )}
+    </Writes>
   );
 }
 

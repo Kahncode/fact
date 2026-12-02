@@ -5,9 +5,11 @@ import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { RelativeTime } from "@/components/relative-time";
+import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useReadOnly } from "@/lib/access";
 import { landings, type Landing } from "@/lib/landings";
 import { questionIds } from "@/lib/proposal";
 import { Surface } from "@/components/ui/surface";
@@ -81,15 +83,17 @@ function Choices({
   onTakeAll: () => void;
   sending: boolean;
 }) {
+  const readOnly = useReadOnly(); // its buttons say so in their own tooltip
   return (
     <li aria-label="Answer the questions" role="group" className="flex flex-wrap gap-2">
-      <Button size="sm" pending={sending} onClick={onTakeAll}>
+      <Button writes size="sm" pending={sending} onClick={onTakeAll}>
         <Icon name="approve" />
         Take every recommendation
       </Button>
       {ids.map((id) => (
-        <Tooltip key={id} content={`Take the recommended answer to ${id}`}>
+        <Tooltip key={id} content={readOnly ? undefined : `Take the recommended answer to ${id}`}>
           <Button
+            writes
             size="sm"
             variant="secondary"
             onClick={() => {
@@ -185,25 +189,36 @@ export function Conversation({
           send();
         }}
       >
-        <Textarea
-          ref={composerRef}
-          aria-label="Message"
-          rows={3}
-          value={draft}
-          placeholder={waiting ? "Answer, or ask for changes" : "The planner is busy…"}
-          onChange={(event) => {
-            onDraftChange(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-              event.preventDefault();
-              if (waiting) send();
-            }
-          }}
-        />
+        <Writes className="flex w-full flex-col">
+          {(readOnly) => (
+            <Textarea
+              ref={composerRef}
+              aria-label="Message"
+              rows={3}
+              value={draft}
+              disabled={readOnly}
+              placeholder={waiting ? "Answer, or ask for changes" : "The planner is busy…"}
+              onChange={(event) => {
+                onDraftChange(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  if (waiting) send();
+                }
+              }}
+            />
+          )}
+        </Writes>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">Ctrl+Enter sends</span>
-          <Button type="submit" size="sm" disabled={!waiting || !draft.trim()} pending={sending}>
+          <Button
+            writes
+            type="submit"
+            size="sm"
+            disabled={!waiting || !draft.trim()}
+            pending={sending}
+          >
             <Icon name="instruct" />
             Send
           </Button>

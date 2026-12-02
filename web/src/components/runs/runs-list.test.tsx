@@ -48,7 +48,7 @@ function LiveHarness() {
 test("a filter goes into the search and the query, back on the first page", async () => {
   const queries: URLSearchParams[] = [];
   server.use(
-    http.get("/api/v1/runs", ({ request, response }) => {
+    http.get("/api/v1/projects/{project}/runs", ({ request, response }) => {
       const query = new URL(request.url).searchParams;
       queries.push(query);
       const failed = query.get("outcome") === "failed";
@@ -71,18 +71,14 @@ test("a filter goes into the search and the query, back on the first page", asyn
   expect(await screen.findByText("task:failed")).toBeInTheDocument();
   expect(screen.getByTestId("search")).toHaveTextContent('{"outcome":"failed"}');
   const last = queries.at(-1);
-  expect([last?.get("project"), last?.get("outcome"), last?.get("offset")]).toEqual([
-    "demo",
-    "failed",
-    "0",
-  ]);
+  expect([last?.get("outcome"), last?.get("offset")]).toEqual(["failed", "0"]);
   expect(screen.queryByText("task:running")).not.toBeInTheDocument();
 });
 
 test("checking several workflows asks for all of them in one query", async () => {
   const asked: string[][] = [];
   server.use(
-    http.get("/api/v1/runs", ({ request, response }) => {
+    http.get("/api/v1/projects/{project}/runs", ({ request, response }) => {
       const types = new URL(request.url).searchParams.getAll("workflow_type");
       asked.push(types);
       const rows =
@@ -114,7 +110,7 @@ test("a run change on the stream refreshes its row", async () => {
   let send: () => void = () => undefined;
   const connected = new Promise<void>((resolve) => {
     server.use(
-      http.get("/api/v1/runs", ({ response }) =>
+      http.get("/api/v1/projects/{project}/runs", ({ response }) =>
         response(200).json([
           runRow(
             finished
@@ -167,7 +163,7 @@ test("a run change on the stream refreshes its row", async () => {
 
 test("`j` and `k` move the focused row and Enter opens its run", async () => {
   server.use(
-    http.get("/api/v1/runs", ({ response }) =>
+    http.get("/api/v1/projects/{project}/runs", ({ response }) =>
       response(200).json([runRow({ id: "a" }), runRow({ id: "b" })]),
     ),
   );

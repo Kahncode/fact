@@ -61,6 +61,7 @@ export function PlanHeader({
         <div className="flex flex-wrap gap-2">
           {going ? (
             <Button
+              writes
               variant="secondary"
               disabled={session?.state !== "waiting"}
               pending={finish.isPending}
@@ -73,6 +74,7 @@ export function PlanHeader({
             </Button>
           ) : (
             <Button
+              writes
               pending={plan.isPending}
               onClick={() => {
                 plan.mutate(task.key, { onSuccess: onStarted });
