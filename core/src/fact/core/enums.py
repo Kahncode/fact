@@ -69,6 +69,12 @@ class RunTrigger(StrEnum):
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
 
 
+class AuditVia(StrEnum):
+    """How a person reached what they acted on, when not by a role on its project (`audit_log.via`)."""
+
+    FACTORY_ADMIN = "factory_admin"  # a factory admin, on a project they have no role on
+
+
 class StartedBy(StrEnum):
     """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
 

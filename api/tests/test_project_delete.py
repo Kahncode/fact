@@ -7,11 +7,13 @@ from http import HTTPStatus
 import pytest
 from fact.api.events import Topic
 from fact.api.project_delete import delete_schedules
+from fact.core.access_models import User
 from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import (
+    AuditEntry,
     MirroredTask,
     Notification,
     Project,
@@ -35,12 +37,13 @@ async def _delete(client: AsyncClient, project: str, name: str | None = None) ->
 
 
 async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISHED) -> str:
-    """Give `project` a run with a step, an output, a message, two notifications, a mirrored task and its task cursor."""
+    """Give `project` a run with a step, an output, a message, two notifications, a mirrored task, its cursor, an audit row."""
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
         key = f"gh:acme/{project}#1"
         run = Run(workflow_id=f"wf-{project}", project_id=project_id, task_key=key, workflow_type="std", status=status)
-        session.add(run)
+        user = User(supabase_id=f"u-{project}", created_at=datetime.now(UTC))
+        session.add_all([run, user])
         await session.flush()
         session.add_all(
             [
@@ -61,6 +64,7 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
                 Notification(project_id=project_id, kind="task_held", title="t", dedupe_key=f"{project}:held"),
                 MirroredTask(key=key, project=project, repo=f"acme/{project}", labels=["fact:ready"]),
                 TaskCursor(repo=f"acme/{project}", budgets={}),
+                AuditEntry(actor=user.id, project_id=project_id, action="run.stop", subject=run.id),
             ]
         )
         await session.commit()
@@ -85,6 +89,7 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "notifications": select(func.count()).where(Notification.project_id == project_id),
             "tasks": select(func.count()).where(MirroredTask.project == project),
             "cursors": select(func.count()).where(TaskCursor.repo == f"acme/{project}"),
+            "audit": select(func.count()).where(AuditEntry.project_id == project_id),
         }
         return {name: int(await session.scalar(query) or 0) for name, query in queries.items()}
 

@@ -6,7 +6,7 @@ A run waiting on the usage limit at the upgrade is stopped by it (`API_COMPAT` m
 Needs you list. Data only, additive: an older generation still running never reads one.
 
 Revision ID: b7d9f1a3c5e8
-Revises: a6c8e0f2b4d7
+Revises: c7e9a1b3d5f8
 Create Date: 2026-12-02 09:00:00.000000
 """
 
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b7d9f1a3c5e8"  # pragma: allowlist secret
-down_revision: str | None = "a6c8e0f2b4d7"  # pragma: allowlist secret
+down_revision: str | None = "c7e9a1b3d5f8"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

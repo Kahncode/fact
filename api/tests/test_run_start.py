@@ -1,25 +1,29 @@
 """`POST /api/v1/runs`: task read from origin, dependency refusal, workflow id numbering, and a real start."""
 
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
+from fact.api.auth.session import COOKIE, Identity
 from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id, workflow_type
 from fact.api.task_ref import TaskCheck
+from fact.core.access_models import User
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import handoff_key
 from fact.core.enums import StartedBy
 from fact.core.experiments import dump
-from fact.core.models import Run
+from fact.core.models import AuditEntry, Run
 from fact.core.project_config import ProjectConfig
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fact.core.types import RunInput, StageSettings, Task, TaskType
 from fact.core.workflow_config import Serves, WorkflowConfig
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from run_start_env import Connection, FailingClient, finish, start, write_config
+from sqlalchemy import select
 from task_repo import PROJECT
 from temporalio import workflow
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -135,6 +139,27 @@ async def test_start_refused_by_temporal_keeps_the_number(app: FastAPI, client: 
     assert [(r["workflow_id"], r["status"], r["outcome"]) for r in runs] == [
         ("run-gh-acme-app-6-1", "finished", "failed")
     ]
+
+
+async def test_a_person_s_start_records_them_and_the_service_s_does_not(app: FastAPI, client: AsyncClient) -> None:
+    app.state.temporal = Connection(FailingClient())  # type: ignore[arg-type]
+    async with app.state.sessions() as session, session.begin():
+        ada = User(supabase_id="ada", factory_admin=True, created_at=datetime.now(UTC))
+        session.add(ada)
+    cookie = app.state.auth.sessions.issue(Identity(user_id=ada.id))
+    headers = {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as person:
+        mine = await start(person, task_key="gh:acme/app#6")
+    service = await start(client, task_key="gh:acme/app#7", override_deps=True)
+
+    assert (mine.status_code, service.status_code) == (HTTPStatus.CREATED, HTTPStatus.CREATED), service.text
+    async with app.state.sessions() as session:
+        runs = await session.execute(select(Run.id, Run.started_by_user).order_by(Run.task_key))
+        assert [tuple(r) for r in runs] == [(mine.json()["run_id"], ada.id), (service.json()["run_id"], None)]
+        entries = await session.scalars(select(AuditEntry))
+        assert [(e.actor, e.via, e.action, e.subject) for e in entries] == [
+            (ada.id, "factory_admin", "run.start", mine.json()["run_id"])
+        ]
 
 
 async def test_id_taken_in_temporal_moves_to_the_next(app: FastAPI, client: AsyncClient) -> None:

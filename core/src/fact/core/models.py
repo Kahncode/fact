@@ -1,7 +1,7 @@
 """
 ORM models: runs and their records, notifications, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, notifications, the scheduler switch, the pool locks,
+Projects, repositories, runs, run outputs, steps, notifications, the audit log, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
 `fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in
 `fact.core.webhook_models`, the runners' heartbeats and the pools' pauses in `fact.core.runner_models`, the factory
@@ -155,6 +155,8 @@ class Run(Base):
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
     # `person` or `scheduler` (`StartedBy`): only a person's run notifies `run_finished`
     started_by: Mapped[str] = mapped_column(String(20), default=StartedBy.PERSON, server_default=StartedBy.PERSON.value)
+    # the person who started it (`users.id`), when one did: Run now, Plan, New task, a new project's onboarding
+    started_by_user: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     worker_version: Mapped[str | None] = mapped_column(String(64))  # the build id: `<factory SHA[:12]>+<config>`
     home_sha: Mapped[str | None] = mapped_column(String(64))
     fact_version: Mapped[str | None] = mapped_column(String(32))  # `fact.core.version.VERSION` of its worker
@@ -332,6 +334,27 @@ class Notification(Base):
     resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
     refusal: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # a refused version's `fact.core.refusals.Refusal`
+
+
+class AuditEntry(Base):
+    """
+    One action a person took, appended by `fact.api.audit.record` and never updated: the audit log.
+
+    `actor` is the person's `users.id`, never anonymized; `via` is `factory_admin` when a factory admin acted on a
+    project they have no role on. `project_id` is the project acted on (None for a factory-wide action, and for a
+    project's own deletion, whose name is in `subject`); a project's rows go with it (`fact.api.project_delete`).
+    """
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+    actor: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    via: Mapped[str | None] = mapped_column(String(20))  # `factory_admin` (`fact.core.enums.AuditVia`)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
+    action: Mapped[str] = mapped_column(String(50))  # `run.stop`, `gate.answer`, ... (`fact.api.audit`)
+    subject: Mapped[str] = mapped_column(String(300))  # what it was done to: a run id, a task key, a project name
+    detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
 
 
 class SchedulerSwitch(Base):

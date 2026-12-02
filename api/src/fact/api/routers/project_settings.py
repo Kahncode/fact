@@ -20,6 +20,7 @@ from datetime import datetime
 from typing import Annotated
 
 import httpx
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
@@ -188,6 +189,7 @@ async def set_project_visibility(
             )
             raise HTTPException(status.HTTP_409_CONFLICT, detail)
     row.visibility = body.visibility
+    await audit.record(session, request, "project.visibility", project, project=row, detail={"to": body.visibility})
     await session.commit()
     return await project_out(session, row, request.state.viewer)
 
@@ -243,4 +245,6 @@ async def sync_project_labels(project: str, request: Request, session: Session) 
     except (GitHubError, httpx.HTTPError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"cannot sync the labels of {repo}: {exc}") from exc
     labels = [LabelOut(name=c.name, action=c.action) for c in changes]
+    await audit.record(session, request, "project.labels_sync", repo, project=row)
+    await session.commit()
     return LabelSync(repo=repo, labels=labels, changed=sum(c.action is not LabelAction.UNCHANGED for c in changes))
