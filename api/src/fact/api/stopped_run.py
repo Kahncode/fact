@@ -8,7 +8,6 @@ workflow closed in Temporal without recording its end (`fact.api.sync.closed_run
 from datetime import datetime
 
 from fact.api.drafts import draft_run_ended
-from fact.api.failure_cap import held_key
 from fact.api.notification_resolve import run_changed
 from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
@@ -17,14 +16,12 @@ from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
 from fact.core.activity_contract import ReportStatusInput
-from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus
-from fact.core.holds import HELD_ENDS, held_text, held_title
+from fact.core.enums import RunOutcome, RunStatus
 from fact.core.logging import get_logger
-from fact.core.models import Notification, Project, Run
+from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -32,9 +29,9 @@ log = get_logger(__name__)
 FORCED = "forced"
 
 
-async def record_stopped(settings: Settings, session: AsyncSession, run: Run, ended_at: datetime) -> None:
+async def record_stopped(session: AsyncSession, run: Run, ended_at: datetime) -> None:
     """
-    Record the run `stopped` at `ended_at`, give its slot back and add its `task_held`, then commit.
+    Record the run `stopped` at `ended_at` and give its slot back, then commit. It sends no `task_held`: a person ended it.
 
     As `PATCH /runs/{id}` does for a finished run, the steps left `running` end `failed_error`: no worker will.
     """
@@ -46,29 +43,7 @@ async def record_stopped(settings: Settings, session: AsyncSession, run: Run, en
     await close_running_steps(session, run)
     await run_changed(session, run, was)
     await draft_run_ended(session, run, was)
-    await _notify_held(session, run, temporal_link(settings, run.workflow_id))
     await session.commit()
-
-
-async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
-    """Add the one `task_held` notification a stopped run's `report_end` sends, unless the workflow already did."""
-    reason = HELD_ENDS["stopped"]
-    key = held_key(run.id)
-    if await session.scalar(select(Notification.id).where(Notification.dedupe_key == key)) is not None:
-        return
-    session.add(
-        Notification(
-            run_id=run.id,
-            project_id=run.project_id,
-            task_key=run.task_key,
-            notification_type=NotificationType.TASK_HELD,
-            severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
-            title=held_title(run.task_key, reason)[:300],
-            body=held_text(run.task_key, reason),
-            link=link,
-            dedupe_key=key,
-        )
-    )
 
 
 async def hold_stopped(settings: Settings, session: AsyncSession, run: Run, note: str) -> str:

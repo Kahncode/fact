@@ -12,7 +12,7 @@ import pytest
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start, sync_pass
-from fact.core.enums import ChangeSetState, NotificationType, RunOutcome, RunStatus
+from fact.core.enums import ChangeSetState, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import PRRef, RunResult, change_set_output
@@ -99,7 +99,7 @@ async def test_a_run_whose_workflow_was_terminated_is_recorded_as_a_forced_stop(
         notification_types = (
             await session.scalars(select(Notification.notification_type).where(Notification.run_id == run_id))
         ).all()
-    assert list(notification_types) == [NotificationType.TASK_HELD]
+    assert list(notification_types) == []  # a person ended it: the hold sends no `task_held`
     assert report.reconciled == [FIRST]
 
 

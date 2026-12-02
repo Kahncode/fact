@@ -148,6 +148,21 @@ test("Stop asks for a reason and sends it", async () => {
   expect(posts).toEqual([{ path: "stop", body: { reason: "newer workflow", force: false } }]);
 });
 
+test("Terminate at once needs no reason: the field goes and an empty reason is sent", async () => {
+  const posts = serve();
+  renderWithRouter(<Harness />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  const form = screen.getByRole("form", { name: "Stop run" });
+  fireEvent.change(within(form).getByRole("textbox"), { target: { value: "typed first" } });
+  fireEvent.click(within(form).getByRole("checkbox"));
+  expect(within(form).queryByRole("textbox")).not.toBeInTheDocument();
+  fireEvent.click(within(form).getByRole("button", { name: "Stop run" }));
+
+  expect(await screen.findByText(/Stopped at once/)).toBeInTheDocument();
+  expect(posts).toEqual([{ path: "stop", body: { reason: "", force: true } }]);
+});
+
 test("an added instruction shows queued until a step takes it", async () => {
   const posts = serve();
   renderWithRouter(<Harness />);

@@ -85,7 +85,7 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
     steps = {s["id"]: s for s in (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]}
     assert (steps[step_id]["status"], steps[step_id]["outcome"]) == ("finished", "failed_error")
     inbox = (await client.get("/api/v1/notifications")).json()["items"]
-    assert [n["dedupe_key"] for n in inbox] == [f"{run_id}:held"]  # a stopped run's failure no longer applies: resolved
+    assert inbox == []  # a stopped run's failure no longer applies, and the stop sends no `task_held`
     assert github.labels(12) >= {"fact:needs-human", "fact:ready"}
     assert ("POST", "/repos/acme/app/issues/12/comments") in github.writes
 

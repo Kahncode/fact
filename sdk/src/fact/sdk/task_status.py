@@ -5,7 +5,8 @@ Each event goes through the `report_status` control activity, which applies it a
 (labels, comments, PR links, closing the issue). Reporting is best effort: a tracker outage must not fail a run.
 
 `TaskStatusSteps` uses the run's `input`, `workspace`, `raise_if_stopped`, `human.notify` and `activity`. A run end that
-holds the task (`fact.core.holds.HELD_ENDS`; which end is which: `fact.sdk.lifecycle`) also sends a `task_held` notification, once per run (`<run id>:held`).
+holds the task (`fact.core.holds.HELD_ENDS`; which end is which: `fact.sdk.lifecycle`) also sends a `task_held`
+notification, once per run (`<run id>:held`), except a stopped run: a person ended it and knows, so it only holds.
 """
 
 from collections.abc import Sequence
@@ -43,7 +44,8 @@ class TaskStatusSteps(Component):
     async def report_end(self, event: TaskEvent, detail: str) -> None:
         """Report the run's end; one that holds the task also sends one `task_held` notification (best effort)."""
         await self.report(event, detail=detail)
-        if (reason := HELD_ENDS.get(event)) is not None:
+        # a stop is a person's own doing: it holds the task, but sends nothing
+        if event != "stopped" and (reason := HELD_ENDS.get(event)) is not None:
             key = self.run.input.task.key
             await self.run.human.notify(
                 NotificationType.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held"
