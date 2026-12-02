@@ -3,11 +3,13 @@ import { useState } from "react";
 import type { Schemas } from "@/api/client";
 import { SpreadChart } from "@/components/insights/spread-chart";
 import { Segmented } from "@/components/ui/segmented";
+import type { DrillScope } from "@/lib/drill";
 import type { VersionLine } from "@/lib/workflow-versions";
 
 // How long a run takes (docs/spec/11-ui-and-notifications.md, Workflow dashboard): one chart, three views of it
 // (never two y-axes): Total time (start to end, every wait included), Machine time (while its steps run) and Waiting
-// for you (while a question, gate or review waits on a person), each day the runs that ended that day.
+// for you (while a question, gate or review waits on a person), each day the runs that ended that day. A day's column
+// opens that day's runs, the slowest first, and the Median legend entry the window's.
 
 type TimeDay = Schemas["TimeDay"];
 
@@ -25,12 +27,15 @@ export function RunTimeChart({
   picked,
   highlight,
   onPickVersion,
+  scope,
 }: {
   days: readonly TimeDay[];
   versions: readonly VersionLine[];
   picked: number | undefined;
   highlight: ((day: string) => boolean) | undefined;
   onPickVersion: (version: number) => void;
+  /** The workflow, version and range its links carry. */
+  scope: DrillScope;
 }) {
   const [view, setView] = useState<View>("total");
   const field = (VIEWS.find((candidate) => candidate.id === view) ?? VIEWS[0]).field;
@@ -43,6 +48,10 @@ export function RunTimeChart({
       picked={picked}
       highlight={highlight}
       onPickVersion={onPickVersion}
+      drill={{
+        to: (day) => ({ ...scope, filter: { day, sort: "duration" } }),
+        hint: "slowest runs first",
+      }}
       controls={
         <Segmented
           label="Run time"

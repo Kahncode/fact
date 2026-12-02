@@ -2,23 +2,8 @@ import { screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { DrillLink } from "@/components/insights/drill-link";
-import { parseRunsSearch } from "@/lib/runs-search";
+import { drillOf as searchOf } from "@/test/drill";
 import { renderWithRouter } from "@/test/render";
-
-/** The link's search as the Runs page reads it back. */
-function searchOf(link: HTMLElement): Record<string, unknown> {
-  const url = new URL(link.getAttribute("href") ?? "", "http://localhost");
-  const raw = Object.fromEntries(
-    [...url.searchParams].map(([key, value]) => {
-      try {
-        return [key, JSON.parse(value) as unknown];
-      } catch {
-        return [key, value];
-      }
-    }),
-  );
-  return { path: url.pathname, ...parseRunsSearch(raw) };
-}
 
 test("a count links to its project's runs, filtered by its workflow, version, range and filter", async () => {
   renderWithRouter(

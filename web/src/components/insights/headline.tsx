@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { CompactNumber } from "@/components/compact-number";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
+import type { DrillScope } from "@/lib/drill";
 import { formatDuration } from "@/lib/format";
 import { formatDecimal, formatShare } from "@/lib/insights";
 import { formatChange, type ChangeFormat } from "@/lib/workflow-versions";
@@ -92,15 +93,20 @@ function note(figure: Figure, headline: Headline, against: string) {
 export function HeadlineNumbers({
   headline,
   against,
+  scope,
 }: {
   headline: Headline;
   /** What the changes compare with: "vs previous 30 days", "vs v1". */
   against: string;
+  /** The workflow, version and range the Runs tile links to. */
+  scope: DrillScope;
 }) {
   const tiles: Tile[] = FIGURES.map((figure) => ({
     label: figure.label,
     value: figure.value(headline),
     note: note(figure, headline, against),
+    // only Runs counts runs; the other figures are shares, medians and averages of them
+    ...(figure.label === "Runs" && { drill: scope }),
   }));
   return <StatTiles tiles={tiles} />;
 }
