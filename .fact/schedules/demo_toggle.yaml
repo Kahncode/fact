@@ -1,9 +1,0 @@
-# Demo of a scheduled task that changes code (docs/spec/12-integrations.md, Scheduled tasks): run by `standard`, started
-# by hand with Run now (the cron is once a year). Each run flips `.fact/demo/toggle.md`, so two runs show a change
-# and its undo going through implement, checks, CI and the merge. Delete this file with `demo_report` once tried.
-title: Demo toggle
-cron: "0 0 1 1 *"
-workflow: standard
-prompt: demo_toggle
-type: chore
-priority: low
