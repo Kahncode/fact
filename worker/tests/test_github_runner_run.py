@@ -1,5 +1,6 @@
 """A `Standard` run on a `github` pool: its job is dispatched once before its workspace, and cancelled at its end."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -32,11 +33,18 @@ QUEUE = github_runner_queue("run-1")
 
 @dataclass
 class GitHubPool(FakeActivities):
-    """The control zone's dispatch and cancel of the run's job."""
+    """The control zone's dispatch and cancel of the run's job; `in_flight` holds the dispatch until it is cancelled."""
+
+    in_flight: asyncio.Event | None = None
 
     @activity.defn(name=DISPATCH_GITHUB_RUNNER)
     async def dispatch_github_runner(self, spec: DispatchGitHubRunnerInput) -> int:
         self._call(DISPATCH_GITHUB_RUNNER, spec)
+        if self.in_flight is not None:
+            self.in_flight.set()
+            while True:  # until the stop cancels it, at a heartbeat
+                activity.heartbeat()
+                await asyncio.sleep(0.05)
         return ACTIONS_RUN
 
     @activity.defn(name=CANCEL_GITHUB_RUNNER)
@@ -80,7 +88,9 @@ async def test_the_runs_job_is_dispatched_once_before_its_workspace_and_cancelle
     assert names.index(DISPATCH_GITHUB_RUNNER) < names.index(PREPARE_WORKSPACE)
     assert {q for n, q in fakes.queues if n == PREPARE_WORKSPACE} == {QUEUE}
     assert fakes.of(CANCEL_GITHUB_RUNNER) == [
-        CancelGitHubRunnerInput(run_id="run-1", repository=REPO, actions_run_id=ACTIONS_RUN)
+        CancelGitHubRunnerInput(
+            run_id="run-1", repository=REPO, actions_run_id=ACTIONS_RUN, workflow="fact-runner.yaml"
+        )
     ]
     assert names.index(RECORD_RUN_FINISHED) < names.index(CANCEL_GITHUB_RUNNER)
     assert TEARDOWN_WORKSPACE not in names[names.index(RECORD_RUN_FINISHED) :]  # the job's VM goes with it
@@ -98,3 +108,15 @@ async def test_a_stopped_run_cancels_its_job() -> None:
     assert len(fakes.of(DISPATCH_GITHUB_RUNNER)) == 1
     (cancel,) = fakes.of(CANCEL_GITHUB_RUNNER)
     assert cancel.actions_run_id == ACTIONS_RUN
+
+
+async def test_a_run_stopped_while_dispatching_still_cancels_the_job_the_dispatch_may_have_created() -> None:
+    fakes = GitHubPool(in_flight=asyncio.Event())
+    async with _started(fakes, "run-github-stop-dispatching") as handle:
+        await asyncio.wait_for(fakes.in_flight.wait(), 10)
+        await handle.cancel(reason="restart")
+        result: RunResult = await handle.result()
+
+    assert result.outcome == RunOutcome.STOPPED
+    (cancel,) = fakes.of(CANCEL_GITHUB_RUNNER)
+    assert (cancel.actions_run_id, cancel.workflow) == (None, "fact-runner.yaml")  # looked up by its name

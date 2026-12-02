@@ -9,7 +9,8 @@ import pytest
 from change_set_github import private_key
 from fact.core.activity_contract import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.github import GitHubApp
-from fact.worker.activities.github_runner import GitHubRunnerActivities
+from fact.worker.activities.github_runner import DISPATCHED, GitHubRunnerActivities
+from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
 HOME = "acme/widget"
@@ -72,12 +73,10 @@ def api() -> FakeApi:
     return FakeApi()
 
 
-def _activities(github: FakeGitHub, api: FakeApi) -> GitHubRunnerActivities:
+def _activities(github: FakeGitHub, api: FakeApi, window: timedelta = timedelta(seconds=5)) -> GitHubRunnerActivities:
     app = GitHubApp(1, private_key(), api_url="https://gh.test", transport=httpx.MockTransport(github.handle))
     http = httpx.AsyncClient(transport=httpx.MockTransport(api.handle))
-    return GitHubRunnerActivities(
-        app, "http://api", http, HOME_SHA, _factory, interval=timedelta(0), window=timedelta(seconds=5)
-    )
+    return GitHubRunnerActivities(app, "http://api", http, HOME_SHA, _factory, interval=timedelta(0), window=window)
 
 
 async def test_the_job_is_dispatched_once_with_three_public_inputs_and_recorded(api: FakeApi) -> None:
@@ -105,6 +104,29 @@ async def test_a_retried_dispatch_finds_the_job_an_earlier_attempt_dispatched(ap
     assert [body for _, body in api.recorded] == [{"repository": HOME, "actions_run_id": FIRST_RUN}] * 2
 
 
+@pytest.mark.parametrize("listed", [True, False])
+async def test_a_dispatch_not_yet_listed_is_never_dispatched_again_on_retry(api: FakeApi, *, listed: bool) -> None:
+    github = FakeGitHub(lag=2 if listed else 10)  # no window: attempt 1 looks before and after it dispatches
+    activities = _activities(github, api, window=timedelta(0))
+    first = ActivityEnvironment()
+    beats: list[tuple] = []
+    first.on_heartbeat = lambda *details: beats.append(details)
+    with pytest.raises(ApplicationError) as failed:
+        await first.run(activities.dispatch_github_runner, SPEC)
+    assert not failed.value.non_retryable
+    retry = ActivityEnvironment()
+    retry.info = dataclasses.replace(retry.info, attempt=2, heartbeat_details=list(beats[-1]))
+
+    if listed:
+        assert await retry.run(activities.dispatch_github_runner, SPEC) == FIRST_RUN
+    else:
+        with pytest.raises(ApplicationError, match="run-name") as gave_up:
+            await retry.run(activities.dispatch_github_runner, SPEC)
+        assert gave_up.value.non_retryable
+    assert len(github.dispatches) == 1
+    assert DISPATCHED in beats[-1]
+
+
 @pytest.mark.parametrize("completed", [False, True])
 async def test_the_job_is_cancelled_unless_it_already_completed(api: FakeApi, *, completed: bool) -> None:
     github = FakeGitHub()
@@ -112,5 +134,16 @@ async def test_the_job_is_cancelled_unless_it_already_completed(api: FakeApi, *,
     spec = CancelGitHubRunnerInput(run_id=RUN, repository=HOME, actions_run_id=FIRST_RUN)
 
     await ActivityEnvironment().run(_activities(github, api).cancel_github_runner, spec)
+
+    assert github.cancelled == [str(FIRST_RUN)]
+
+
+async def test_a_job_whose_dispatch_was_cut_short_is_found_by_its_name_and_cancelled(api: FakeApi) -> None:
+    github = FakeGitHub()
+    activities = _activities(github, api)
+    await ActivityEnvironment().run(activities.dispatch_github_runner, SPEC)
+    spec = CancelGitHubRunnerInput(run_id=RUN, repository=HOME, actions_run_id=None, workflow="fact-runner.yaml")
+
+    await ActivityEnvironment().run(activities.cancel_github_runner, spec)
 
     assert github.cancelled == [str(FIRST_RUN)]

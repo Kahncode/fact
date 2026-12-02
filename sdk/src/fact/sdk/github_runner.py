@@ -5,7 +5,7 @@ On a `github` pool (`RunInput.runner_workflow` set) the run has no pool of runne
 dispatches the project's runner workflow (`dispatch`, the `dispatch_github_runner` control activity, which records the
 Actions run for the job's OIDC exchange), and every workspace activity goes to the run's own queue
 (`runner-github-<run_id>`, `queue`), which only that job polls. At the run's end, stopped included, the Actions run
-is cancelled (`cancel`, best effort): the job's VM goes with it, so the run tears nothing down there.
+is cancelled (`cancel`, best effort; stopped while the dispatch was in flight, it is looked up by its name): the job's VM goes with it, so the run tears nothing down there.
 
 `GitHubRunnerSteps` uses the run's `input` and `activity`.
 """
@@ -33,6 +33,7 @@ class GitHubRunnerSteps(Component):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self.actions_run_id: int | None = None  # the run's job, once dispatched, until cancelled
+        self.dispatching = False  # a dispatch was started and has not recorded its Actions run
 
     @property
     def enabled(self) -> bool:
@@ -62,15 +63,25 @@ class GitHubRunnerSteps(Component):
         spec = DispatchGitHubRunnerInput(
             run_id=self.run.input.run_id, repository=repository, ref=ref, workflow=self.run.input.runner_workflow or ""
         )
+        self.dispatching = True
         self.actions_run_id = await self.run.activity(DISPATCH_GITHUB_RUNNER, spec, int)
+        self.dispatching = False
 
     async def cancel(self) -> None:
-        """Cancel the run's job, if it has one; best effort, as an Actions run ends by itself within GitHub's limit."""
-        if self.actions_run_id is None:
+        """
+        Cancel the run's job, if it has one; best effort, as an Actions run ends by itself within GitHub's limit.
+
+        A dispatch cut short (the run stopped while it was in flight) may still have created the job: the cancel then
+        looks it up by its name.
+        """
+        if self.actions_run_id is None and not self.dispatching:
             return
         repository, _ = self._home()
         spec = CancelGitHubRunnerInput(
-            run_id=self.run.input.run_id, repository=repository, actions_run_id=self.actions_run_id
+            run_id=self.run.input.run_id,
+            repository=repository,
+            actions_run_id=self.actions_run_id,
+            workflow=self.run.input.runner_workflow or "",
         )
         try:
             await self.run.activity(CANCEL_GITHUB_RUNNER, spec, type(None))
@@ -78,3 +89,4 @@ class GitHubRunnerSteps(Component):
             workflow.logger.warning("cancelling the job of run %s failed: %s", spec.run_id, exc.cause or exc)
             return
         self.actions_run_id = None
+        self.dispatching = False

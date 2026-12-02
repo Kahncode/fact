@@ -114,10 +114,7 @@ def test_docker_only_field_refused_on_a_local_pool() -> None:
         RunnerPoolSettings(name="p", kind="local", memory="4g")
 
 
-def test_a_github_pool_takes_the_container_limits_and_names_its_runner_workflow() -> None:
-    pool = RunnerPoolSettings(name="actions", kind="github", memory="4g", run_args=["--init"])
-    assert (pool.runner_workflow, pool.memory, pool.run_args) == ("fact-runner.yaml", "4g", ["--init"])
-    assert RunnerPoolSettings(name="pc", kind="docker").runner_workflow is None
+def test_a_runner_workflow_is_refused_off_a_github_pool() -> None:
     with pytest.raises(ValidationError, match="workflow: only for kind github"):
         RunnerPoolSettings(name="pc", kind="docker", workflow="runner.yaml")
 

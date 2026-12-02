@@ -21,10 +21,16 @@ class DispatchGitHubRunnerInput(BaseModel):
 
 
 class CancelGitHubRunnerInput(BaseModel):
-    """Cancel Actions run `actions_run_id` of `repository`, run `run_id`'s job, unless it already completed."""
+    """
+    Cancel Actions run `actions_run_id` of `repository`, run `run_id`'s job, unless it already completed.
+
+    `actions_run_id` is None when the run was stopped while its dispatch was in flight: the run's Actions run of
+    `workflow` is then looked up by its name, as the dispatch may have created it.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     run_id: str
     repository: str
-    actions_run_id: int
+    actions_run_id: int | None
+    workflow: str = ""
