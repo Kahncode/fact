@@ -19,6 +19,7 @@ starts and the runners' project list read, give the active projects only; `regis
 
 from pathlib import Path
 
+from fact.core.db import byte_order
 from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT, check_chosen_name, factory_ref, is_factory
 from fact.core.logging import get_logger
@@ -41,7 +42,7 @@ def is_onboarding(project: Project) -> bool:
 
 async def registered(session: AsyncSession, *, onboarding: bool = False) -> list[ProjectRef]:
     """Every active project, by name; with `onboarding`, the onboarding ones too."""
-    query = select(Project).order_by(Project.name)
+    query = select(Project).order_by(byte_order(Project.name))
     if not onboarding:
         query = query.where(Project.status == ProjectStatus.ACTIVE)
     return [ref_of(p) for p in await session.scalars(query)]

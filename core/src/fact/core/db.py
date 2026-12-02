@@ -9,10 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from fact.core.settings import Settings
-from sqlalchemy import URL, MetaData, event
+from sqlalchemy import URL, MetaData, String, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy.sql.compiler import SQLCompiler
+from sqlalchemy.sql.functions import FunctionElement
 
 # Explicit constraint names keep migrations predictable on both databases.
 NAMING_CONVENTION = {
@@ -28,6 +31,28 @@ POSTGRES_DRIVER = "postgresql+asyncpg"
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+class byte_order(FunctionElement[str]):  # noqa: N801 (a SQL expression, named as SQLAlchemy names its own)
+    """
+    A text column to order by its bytes, the same on both databases: names starting with `_` (the system's) first.
+
+    SQLite compares text by its bytes already; Postgres orders by the database's collation, which in a locale such
+    as `en_US.UTF-8` skips punctuation, so `_factory` would sort as `factory`. `COLLATE "C"` orders by bytes there.
+    """
+
+    type = String()
+    inherit_cache = True
+
+
+@compiles(byte_order)
+def _byte_order(element: byte_order, compiler: SQLCompiler, **kw: Any) -> str:  # noqa: ANN401
+    return compiler.process(element.clauses, **kw)
+
+
+@compiles(byte_order, "postgresql")
+def _byte_order_postgres(element: byte_order, compiler: SQLCompiler, **kw: Any) -> str:  # noqa: ANN401
+    return f'{compiler.process(element.clauses, **kw)} COLLATE "C"'
 
 
 def database_url(settings: Settings) -> URL:

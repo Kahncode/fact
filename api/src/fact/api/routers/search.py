@@ -26,6 +26,7 @@ from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
 from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
+from fact.core.db import byte_order
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.tasks import is_issue
@@ -101,7 +102,7 @@ def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
 
 
 async def _projects(session: AsyncSession, text: str, limit: int) -> list[SearchProject]:
-    query = select(Project.name).where(_has(Project.name, text)).order_by(Project.name).limit(limit)
+    query = select(Project.name).where(_has(Project.name, text)).order_by(byte_order(Project.name)).limit(limit)
     return [SearchProject(name=name) for name in (await session.scalars(query)).all()]
 
 
