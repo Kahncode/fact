@@ -85,6 +85,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Install                 | `uv sync`                                       |
 | Run all tests (in parallel: `-n auto`, at most 4 workers, from `addopts`; `-n0` runs in-process, for a debugger, `-s` or one test) | `uv run pytest` |
 | Run one package's tests | `uv run pytest core/tests`                      |
+| Run only the checks a change needs (`.fact/repo.yaml`'s `lint` and `test`, the Checks step): from the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, as CI's `paths` job filters: only docs runs nothing; Python paths run ruff, black, `lint-imports`, `docs_inert.py` (and `fact.sdk.check` on `.fact` and `factory/.fact` for `.fact/`, `factory/.fact/` or `sdk/`); a package runs its tests and its dependents' (`core`: all five, `sdk`: `worker` too), a changed test file itself, `scripts/` its tests, anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) the full suite; `web/`, `web/design/` and `api/openapi.json` run `pnpm lint`, `typecheck` and `test` in `web/`. Each command prints as `$ ...`; a failure does not stop the others | `uv run python scripts/check.py` (`lint`, `test`; `--paths <path> ...`) |
 | Run a single test       | `uv run pytest path/to/test_file.py::test_name` |
 | Run the core and API database tests on Postgres (each test gets a fresh database; CI's `postgres` job) | `FACT_TEST_DATABASE_URL=postgresql://<server>/postgres uv run pytest core/tests api/tests` |
 | Run the API             | `uv run python -m fact.api`                     |
@@ -283,6 +284,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 - No file over 300 lines; split if larger.
 - No function over 50 lines; extract helpers.
 - `ruff`, `black`, `lint-imports` and `pytest` must pass before committing.
+- **CI runs the full suite, and is the only place that does.** Locally, the Checks step runs `scripts/check.py`, which runs only what the change touches; an agent session runs the tests relevant to its own change, chosen itself, never the whole `uv run pytest`.
 
 ### 3. Git workflow
 
@@ -305,10 +307,10 @@ Before you commit:
 uv run ruff check . --fix
 uv run black .
 uv run lint-imports
-uv run pytest
+uv run pytest <the tests of what you changed>
 ```
 
-All four must pass. Then update the context: this file, `docs/spec/` and the package READMEs, wherever your change made them wrong.
+All four must pass (the full suite is CI's). Then update the context: this file, `docs/spec/` and the package READMEs, wherever your change made them wrong.
 
 ### ALWAYS DO
 
