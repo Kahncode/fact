@@ -1,0 +1,4 @@
+# Implementation decisions are one file each
+
+**What:** New implementation decisions go in `docs/decisions/<yyyy-mm>/<dd>-<hhmm>-<slug>.md`, one file per decision (`docs/decisions/README.md`). `docs/decisions.md`, `docs/decisions-2.md` and `docs/decisions-3.md` are history and stay unchanged.
+**Why:** every task appended an entry at the end of `docs/decisions-3.md`, so parallel runs conflicted on it: it was in 85 of the 106 base-merge conflicts of the runs since 30 Nov, each resolved by an agent session followed by a rerun of the checks and of CI. A file per decision cannot conflict. Rejected: git's `merge=union` driver, which keeps both sides' lines but loses the blank line between two entries and keeps both versions of a line two tasks edited, with nothing to notice it; a log kept in one file and appended by a later step, which adds machinery to avoid a problem a folder avoids. Months are folders so a listing stays short.

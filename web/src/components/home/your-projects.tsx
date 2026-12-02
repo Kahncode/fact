@@ -1,13 +1,11 @@
 import { Link } from "@tanstack/react-router";
 
 import { ProjectCard } from "@/components/projects/project-summary";
-import { useProjectSummaries, type ProjectSummary } from "@/components/projects/summary";
+import { useProjectSummaries } from "@/components/projects/summary";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
-import { Segmented } from "@/components/ui/segmented";
 
-// The user home's Your projects and its inbox's project chips (docs/spec/11-ui-and-notifications.md, Home). A card
-// goes to its project; a chip filters the inbox below and goes nowhere, so the two never share a control.
+// The user home's Your projects (docs/spec/11-ui-and-notifications.md, Home): each card goes to its project.
 
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {
   const { projects } = summaries;
@@ -41,39 +39,5 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
         </div>
       )}
     </Section>
-  );
-}
-
-const ALL = "";
-
-/** The inbox's project filter: All, then each project with how many of its tasks need you. */
-export function ProjectChips({
-  summaries,
-  value,
-  onChange,
-}: {
-  summaries: readonly ProjectSummary[];
-  value: string | undefined;
-  onChange: (project: string | undefined) => void;
-}) {
-  if (summaries.length < 2) return null;
-  const total = summaries.reduce((sum, summary) => sum + summary.needsYou, 0);
-  const segments = [
-    { id: ALL, label: "All", count: total },
-    ...summaries.map(({ project, needsYou }) => ({
-      id: project.name,
-      label: project.name,
-      count: needsYou,
-    })),
-  ];
-  return (
-    <Segmented
-      label="Project"
-      segments={segments}
-      value={value ?? ALL}
-      onChange={(id) => {
-        onChange(id === ALL ? undefined : id);
-      }}
-    />
   );
 }

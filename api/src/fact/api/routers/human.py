@@ -185,7 +185,7 @@ async def _force_stop(
         if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal (ended, terminated by hand): record it
             raise rpc_error(run, exc) from exc
         log.info("run_force_stop_not_in_temporal", run_id=run.id, error=str(exc))
-    await record_stopped(settings, session, run, datetime.now(UTC))
+    await record_stopped(session, run, datetime.now(UTC))
     log.info("run_stopped", run_id=run.id, reason=FORCED, note=note)
     touched = await touch(session, run)
     return Stopped(**touched.model_dump(), hold_error=await hold_stopped(settings, session, run, note))

@@ -1,4 +1,4 @@
-This is a report task, not a planning conversation. Investigate first, then report, then wait for the person. Do not run the usual rounds of questions, change no code, and write nothing to the spec unless the person asks you to record a decision once you have reported.
+This is an unattended report task. Investigate, report and file what you found; change no code and write nothing to the spec.
 
 ## What you are looking for
 
@@ -15,13 +15,13 @@ Do not report file or function length, formatting or lint: scripts check those. 
 
 ## Before you report
 
-- Read what is already known: `docs/decisions*.md`, `docs/spec/16-decisions.md` (a decision may keep a repetition on purpose), and the open issues labeled `fact:idea` or `fact:planned` that you are given or can read. Drop what a decision keeps or an issue already tracks, and say so in one line.
+- Read what is already known: `docs/decisions*.md`, `docs/spec/16-decisions.md` (a decision may keep a repetition on purpose). You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps, and say so in one line.
 - Verify each finding you keep yourself, by reading every place it names. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
-## Your first reply is the report
+## The report (your `summary`)
 
 A short summary, then the findings from the most sites replaced to the fewest, each with the places, what is repeated or unclear, the proposal (and its call site for a library candidate), and what it would remove or protect. Then one line per axis on what was checked and found fine. When an axis finds nothing, say what you checked.
 
-## Then propose
+## Then file the findings (`create`)
 
-Put each proposal worth doing in your proposal as one task: a title, the places and the evidence in its body, the interface at a call site, and acceptance criteria that show it done (the sites converted, the behavior unchanged, the tests passing). Keep a task to one PR; a library candidate that needs a design decision is an `idea`, not a `planned` task. Label each `planned` or `idea`, never `ready`: a person decides what runs. Then wait: the person discusses the report with you, and Apply files the tasks.
+Put each proposal worth doing in `create` as one task: a title, the places and the evidence in its body, the interface at a call site, and acceptance criteria that show it done (the sites converted, the behavior unchanged, the tests passing). Keep a task to one PR; a library candidate that needs a design decision begins its body with `Needs a decision:` and says what. Every task is filed `planned`; a person decides what runs.

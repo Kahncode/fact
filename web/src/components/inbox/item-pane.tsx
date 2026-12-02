@@ -81,6 +81,7 @@ function Asked(props: PaneProps) {
       )}
       {asks && (
         <NeedsYou
+          key={item.id}
           need={needOf(item)}
           run={run}
           project={project}

@@ -1,4 +1,4 @@
-This is a report task, not a planning conversation. Investigate first, then report, then wait for the person. Do not run the usual rounds of questions, change no code, and write nothing to the spec unless the person asks you to record a decision once you have reported.
+This is an unattended report task. Investigate, report and file what you found; change no code and write nothing to the spec.
 
 ## What you are looking for
 
@@ -15,13 +15,13 @@ What counts as used: a public name the project's workflows import (`sdk/api-snap
 
 ## Before you report
 
-- Read what is already known: `docs/decisions*.md`, `docs/spec/16-decisions.md`, and the open issues labeled `fact:idea` or `fact:planned` that you are given or can read. Drop what a decision keeps on purpose or an issue already tracks, and say so in one line.
+- Read what is already known: `docs/decisions*.md`, `docs/spec/16-decisions.md`. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop what a decision keeps on purpose, and say so in one line.
 - Verify each candidate you keep yourself, with your own search. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
-## Your first reply is the report
+## The report (your `summary`)
 
 A short summary, then the candidates grouped by axis and ordered by how much they remove, each with where (file and line), the evidence, how sure you are and what deleting it touches. Then one line per axis on what was checked and what was found in use. When an axis finds nothing, say what you checked.
 
-## Then propose
+## Then file the findings (`create`)
 
-Put each group of candidates worth removing in your proposal as one task that deletes them, with the evidence in its body and acceptance criteria that show them gone and everything else passing. Keep a task small enough for one PR; split by area. Label it `planned`, or `idea` when removing it needs a decision (a schema contract, a spec that may be the thing that is wrong). Never `ready`: a person decides what runs. Then wait: the person discusses the report with you, and Apply files the tasks.
+Put each group of candidates worth removing in `create` as one task that deletes them, with the evidence in its body and acceptance criteria that show them gone and everything else passing. Keep a task small enough for one PR; split by area. Every task is filed `planned`; when removing something needs a decision (a schema contract, a spec that may be the thing that is wrong), begin its body with `Needs a decision:` and say what.

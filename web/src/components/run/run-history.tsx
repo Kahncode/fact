@@ -5,32 +5,38 @@ import { artifactTextQuery, taskRunsQuery } from "@/api/run-queries";
 import { LinkifiedText } from "@/components/linkified-text";
 import { ErrorState } from "@/components/states";
 import { TaskRuns } from "@/components/tasks/task-runs";
+import { CopyBox } from "@/components/ui/copy-button";
 import { Section } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { apiDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
 // What came before and after: the handoff note a stopped run left for the next run of its task, and the task's
 // runs before this one.
 
-/** The note, as plain text: it is agent-written, so it is never rendered as markup. */
-export function HandoffNote({ noteRef }: { noteRef: string }) {
+/** The note's text with its copy button, full width, as plain text: it is never rendered as markup. */
+export function HandoffNoteText({ noteRef }: { noteRef: string }) {
   const note = useQuery(artifactTextQuery(noteRef));
+  if (note.isError) {
+    return (
+      <ErrorState message="Could not load the handoff note." onRetry={() => void note.refetch()} />
+    );
+  }
+  if (note.data === undefined) return null;
+  return (
+    <CopyBox text={note.data} label="Copy the handoff note" scroll="max-h-96" className={CARD}>
+      <pre className="w-full reading p-3 text-sm wrap-anywhere whitespace-pre-wrap">
+        <LinkifiedText text={note.data} />
+      </pre>
+    </CopyBox>
+  );
+}
+
+export function HandoffNote({ noteRef }: { noteRef: string }) {
   return (
     <Section id="handoff-note" title="Handoff note">
-      {note.isError && (
-        <ErrorState
-          message="Could not load the handoff note."
-          onRetry={() => void note.refetch()}
-        />
-      )}
-      {note.data !== undefined && (
-        <pre className={cn(CARD, "max-h-96 reading overflow-auto p-3 text-sm whitespace-pre-wrap")}>
-          <LinkifiedText text={note.data} />
-        </pre>
-      )}
+      <HandoffNoteText noteRef={noteRef} />
     </Section>
   );
 }

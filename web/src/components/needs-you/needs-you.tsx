@@ -161,6 +161,7 @@ function NeedCard(props: NeedsYouProps) {
         runId={need.run_id}
         reason={heldReason(need.title)}
         showRun={need.run_id !== here}
+        handoffRef={need.run_id === here ? undefined : run?.handoff_ref}
       />
     ) : null;
   }

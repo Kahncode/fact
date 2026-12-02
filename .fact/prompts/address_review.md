@@ -16,9 +16,9 @@ $acceptance_criteria
 
 ## How to work
 
-1. Read each unmet criterion and finding above and check it against the code. Fix every unmet criterion and every `high` or `medium` finding; fix `low` ones when it is quick and clearly right.
-2. If a finding is wrong, leave the code as it is and say why in your summary.
-3. Write, update or delete tests with the fixes by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`), then run each repository's own lint and tests and fix what fails.
+1. Read each unmet criterion and finding above and check it against the code. The reviewer reports only what it checked and was sure of, so take each one as real until the code shows otherwise. Fix every unmet criterion and every `high` or `medium` finding; fix `low` ones when it is quick and clearly right.
+2. If a finding is wrong, leave the code as it is and say why in your summary. The reviewer did not run the suite: to check a finding that claims something fails, reproduce it with one targeted command.
+3. Write, update or delete tests with the fixes by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`), then run each repository's lint and only the tests relevant to what you changed, and fix what fails. Never run the whole suite: fact runs the checks again once you finish.
 4. Commit the fixes locally on the branch you are on, with a clear message such as `fix(worker): address review`; the scope names the area of the code it touches, never the task id.
 
 ## Rules
@@ -27,6 +27,8 @@ $acceptance_criteria
 - The branch may already hold an earlier run's unfinished, possibly broken commits (fact pushes the branch after each step that writes, and a restarted task resumes from it): build on them, never rewrite them.
 - Never rewrite existing commits: add new ones.
 - Fix only what the review raised.
+- A check that fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
+- Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
 
 ## Final answer
 

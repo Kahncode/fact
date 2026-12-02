@@ -287,7 +287,7 @@ Implemented choices are in effect now; the rest are specified in `docs/spec/13-s
 | Python 3.15, uv workspace | One lockfile; namespace packages `fact.*`; hatchling builds each package | In use |
 | pydantic-settings + `fact.yaml` | Layered config with `FACT_*` overrides; frozen settings avoid mutation after load | In use |
 | structlog | One `run_id` on every line, including third-party stdlib logs | In use |
-| ruff (`select = ALL`), black (120), pre-commit | Enforced style; CI runs ruff, black, `lint-imports`, `scripts/docs_inert.py` and pytest on Linux and Windows | In use |
+| ruff (`select = ALL`), black (120), pre-commit | Enforced style; CI runs ruff, black, `lint-imports`, `scripts/docs_inert.py` and the full pytest suite on Linux and Windows, and is the only place the full suite runs; a run's Checks step (`.fact/repo.yaml`) runs `scripts/check.py`, only what the diff needs | In use |
 | import-linter | Package boundaries as `[tool.importlinter]` contracts in `pyproject.toml` (layers, clients never import `fact.sdk`); `python -m fact.sdk.check .fact` checks `.fact/workflows/` (CI runs it, and on `factory/.fact`, which may hold no workflow file) | In use |
 | pytest, pytest-asyncio (auto) | Per-package `tests/` | In use |
 | Temporal | Durable workflows; deterministic workflow code, side effects only in activities; project workflows only (the scheduler, `start_next`, runs in the API) | In use (dev server via `fact dev`; worker on `control` and `runner-<pool>` queues and per-project `wf-<project>` queues with Worker Deployment Versioning, pinned) |
@@ -330,4 +330,5 @@ No `docs/<subsystem>.md` deep-dive files exist yet. Design documentation lives i
 | Decisions and open questions (design) | `docs/spec/16-decisions.md` |
 | Implementation decisions log, open items | `docs/decisions.md` |
 | Implementation decisions log, continued (from M2-07) | `docs/decisions-2.md` |
-| Implementation decisions log, continued (from #137) | `docs/decisions-3.md` |
+| Implementation decisions log, continued (from #137), read-only | `docs/decisions-3.md` |
+| Implementation decisions, one file each (from 2 Dec 2026) | `docs/decisions/` |

@@ -1,0 +1,232 @@
+"""
+Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks step of a run.
+
+    uv run python scripts/check.py [lint|test] [--paths PATH ...]
+
+No mode runs both. The changed paths are the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked
+files (`--paths` gives them instead); `plan` maps them to commands the way CI's `paths` job does, so a change that is
+only docs runs nothing and a change to one package runs its tests and its dependents'. CI runs the full suite on every
+PR (`.github/workflows/ci.yaml`); this is the quick local pass before it, never a replacement.
+
+Each command is printed as `$ ...` before it runs, as the setup step logs its commands (`scripts/setup.py`). A failure
+does not stop the others, so one run shows every failure; the exit code is 1 when any failed.
+"""
+
+import argparse
+import shlex
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
+MODES = ("lint", "test")
+
+# A change to a package runs its tests and those of the packages that import it ([tool.importlinter]).
+PACKAGES = ("core", "api", "worker", "sdk", "cli")
+DEPENDENTS = {"core": ("api", "worker", "sdk", "cli"), "sdk": ("worker",)}
+DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
+# The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
+WEB = ("web/", "web/design/", "api/openapi.json")
+NOT_PYTHON = ("web/", "site/")
+FACT_DIRS = (".fact/", "factory/.fact/", "sdk/")
+# Stands for a change git could not tell: one path of each sort that runs every check.
+EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml")
+
+
+@dataclass(frozen=True)
+class Command:
+    argv: tuple[str, ...]
+    cwd: str = "."  # relative to the repository root, POSIX
+
+    def __str__(self) -> str:
+        """Show the command as the log does: `$ (in web/) pnpm lint`."""
+        where = "" if self.cwd == "." else f"(in {self.cwd}/) "
+        return f"$ {where}{shlex.join(self.argv)}"
+
+
+def uv(*argv: str) -> Command:
+    return Command(("uv", "run", *argv))
+
+
+def pnpm(script: str) -> Command:
+    # in web/ itself: corepack picks pnpm's version from the nearest package.json (scripts/setup.py says why)
+    return Command(("pnpm", script), "web")
+
+
+def is_docs(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return path.startswith("docs/") or path in DOC_FILES or (name.startswith("README") and name.endswith(".md"))
+
+
+def is_web(path: str) -> bool:
+    return path.startswith(WEB[0]) or path == WEB[2]
+
+
+def is_python(path: str) -> bool:
+    return not is_docs(path) and not path.startswith(NOT_PYTHON)
+
+
+def _test_targets(paths: list[str], exists: Callable[[str], bool]) -> list[str] | None:
+    """Return the pytest arguments the paths need: test folders and files, `None` for the whole suite, `[]` for none."""
+    folders: set[str] = set()
+    files: list[str] = []
+    for path in paths:
+        top, _, rest = path.partition("/")
+        if is_docs(path):
+            continue
+        if top in PACKAGES and rest:
+            if rest.startswith("tests/") and PurePosixPath(path).name.startswith("test_"):
+                if exists(path):
+                    files.append(path)
+                continue
+            folders.update(f"{package}/tests" for package in (top, *DEPENDENTS.get(top, ())))
+        elif top == "scripts" and rest:
+            if rest.startswith("tests/") and PurePosixPath(path).name.startswith("test_"):
+                if exists(path):
+                    files.append(path)
+                continue
+            folders.add("scripts/tests")
+        elif is_python(path):
+            return None  # pyproject.toml, uv.lock, conftest.py, .fact/, .github/...: anything may depend on it
+    ordered = [f"{package}/tests" for package in (*PACKAGES, "scripts") if f"{package}/tests" in folders]
+    return ordered + [file for file in dict.fromkeys(files) if file.split("/", 1)[0] + "/tests" not in folders]
+
+
+def lint_commands(paths: list[str]) -> list[Command]:
+    commands: list[Command] = []
+    if any(is_python(path) for path in paths):
+        commands += [
+            uv("ruff", "check", "."),
+            uv("black", "--check", "."),
+            uv("lint-imports"),
+            uv("python", "scripts/docs_inert.py"),
+        ]
+        if any(path.startswith(FACT_DIRS) for path in paths):
+            commands += [
+                uv("python", "-m", "fact.sdk.check", ".fact"),
+                uv("python", "-m", "fact.sdk.check", "factory/.fact"),
+            ]
+    if any(is_web(path) for path in paths):
+        commands += [pnpm("lint"), pnpm("typecheck")]
+    return commands
+
+
+def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:
+    commands: list[Command] = []
+    targets = _test_targets(paths, exists)
+    if targets is None:
+        commands.append(uv("pytest"))
+    elif targets:
+        commands.append(uv("pytest", *targets))
+    if any(is_web(path) for path in paths):
+        commands.append(pnpm("test"))
+    return commands
+
+
+def plan(
+    paths: Iterable[str], modes: Iterable[str] = MODES, exists: Callable[[str], bool] = lambda _: True
+) -> list[Command]:
+    """
+    Return the commands a change to `paths` (repository-relative, POSIX) needs, in order; it runs nothing.
+
+    `exists` tells whether a path is still there: a deleted test file is not run.
+    """
+    changed = sorted({path.replace("\\", "/") for path in paths})
+    commands: list[Command] = []
+    for mode in modes:
+        commands += lint_commands(changed) if mode == "lint" else test_commands(changed, exists)
+    return commands
+
+
+def why_nothing(paths: list[str]) -> str:
+    if not paths:
+        return "nothing changed"
+    if all(is_docs(path) for path in paths):
+        return "the change is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs)"
+    return "no check covers the changed paths (site/ is checked in CI)"
+
+
+def git(*argv: str) -> str | None:
+    program = shutil.which("git")
+    if program is None:
+        return None
+    done = subprocess.run(  # noqa: S603
+        [program, "-c", "core.quotepath=off", *argv], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    return done.stdout if done.returncode == 0 else None
+
+
+def default_branch() -> str | None:
+    """`origin`'s default branch, from `origin/HEAD`, else `main` or `master` when `origin` has it."""
+    head = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if head:
+        return head.strip().removeprefix("origin/")
+    for name in ("main", "master"):
+        if git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{name}") is not None:
+            return name
+    return None
+
+
+def changed_paths() -> list[str] | None:
+    """Return the branch's changes against `origin/<default branch>` and the uncommitted ones; `None` when unknown."""
+    branch = default_branch()
+    if branch is None:
+        return None
+    outputs = [
+        git("diff", "--name-only", "--no-renames", "-z", f"origin/{branch}...HEAD"),
+        git("diff", "--name-only", "--no-renames", "-z", "HEAD"),
+        git("ls-files", "--others", "--exclude-standard", "-z"),
+    ]
+    if any(output is None for output in outputs):
+        return None
+    return sorted({path for output in outputs if output for path in output.split("\0") if path})
+
+
+def run(command: Command) -> int:
+    print(command, flush=True)
+    program = shutil.which(command.argv[0])
+    if program is None:
+        print(f"error: {command.argv[0]} is not on PATH", file=sys.stderr)
+        return 127
+    cwd = ROOT / command.cwd
+    return subprocess.run([program, *command.argv[1:]], cwd=cwd, check=False).returncode  # noqa: S603
+
+
+def run_all(commands: list[Command], runner: Callable[[Command], int] = run) -> int:
+    """Run every command, a failure included; 1 when any failed."""
+    failed = []
+    for command in commands:
+        code = runner(command)
+        if code != 0:
+            print(f"command exited with {code}", file=sys.stderr, flush=True)
+            failed.append(command)
+    if failed:
+        print(f"{len(failed)} of {len(commands)} checks failed:", file=sys.stderr)
+        for command in failed:
+            print(f"  {command}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run the lint and test checks a change needs.")
+    parser.add_argument("mode", nargs="?", choices=MODES, help="lint or test; both when left out")
+    parser.add_argument("--paths", nargs="*", help="the changed paths, instead of reading them from git")
+    args = parser.parse_args(argv)
+    modes = [args.mode] if args.mode else list(MODES)
+    paths = args.paths if args.paths is not None else changed_paths()
+    if paths is None:
+        print("could not read the change from git (no origin default branch?): running every check", flush=True)
+        commands = plan(EVERYTHING, modes)
+    else:
+        commands = plan(paths, modes, exists=lambda path: (ROOT / path).is_file())
+        if not commands:
+            print(f"no {' or '.join(modes)} check to run: {why_nothing(paths)}", flush=True)
+    return run_all(commands)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

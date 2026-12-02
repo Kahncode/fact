@@ -19,9 +19,23 @@ $handoff
 ## How to work
 
 1. Read `WORKSPACE.md`, then the instructions of each repository you touch (`AGENTS.md` or `CLAUDE.md`).
-2. Implement the task so every acceptance criterion holds. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.
-3. Run each repository's own lint and tests and fix what fails.
-4. Commit your work locally in each repository you changed, on the branch you are on, with a clear message: a conventional commit subject such as `feat(worker): <what changed>` and a short body saying why. The scope is the area of the code the change touches (a package, module or component), using the scopes the repository's `git log` already uses; leave it out when the change spans several areas. Never use the task or issue id as the scope: the PR links the issue. Examples: `feat(worker): ...`, `fix(sdk): ...`, `docs(spec): ...`.
+2. Work out what the task asks for. Its title, body and acceptance criteria tell you; a label, when you see one, is only a hint and may be wrong.
+   - **Build or change something** (a feature, a chore, a refactor): implement it so every acceptance criterion holds.
+   - **Fix a bug:** reproduce it first, with a test that fails for the right reason, then find why it happens before you change anything. Fix it where it originates, even when that is broader than the symptom, as long as it fits this session. A guard, a special case, a retry or a swallowed error placed where the bug shows rather than where it comes from is a workaround, and a workaround is never shipped quietly: when the fix at the cause is a large refactor, stop and answer `blocked` with a `question` that lays out the options (the workaround now, the full fix in this run, or splitting the work), what each costs and the one you recommend.
+3. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.
+4. Check your work as below, and fix what fails.
+5. Commit your work locally in each repository you changed, on the branch you are on, with a clear message: a conventional commit subject such as `feat(worker): <what changed>` and a short body saying why. The scope is the area of the code the change touches (a package, module or component), using the scopes the repository's `git log` already uses; leave it out when the change spans several areas. Never use the task or issue id as the scope: the PR links the issue. Examples: `feat(worker): ...`, `fix(sdk): ...`, `docs(spec): ...`.
+
+## Checking your work
+
+- Run each repository's lint and format checks: they take seconds, and a failure costs a whole round later.
+- Run only the tests relevant to what you changed: the tests of the code you touched and of what directly depends on it, a single file or test while you iterate. Never run the whole suite: it takes minutes, and fact runs the full checks itself once you finish and sends you any failure to fix.
+- If a check fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
+- Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
+
+## Deciding and asking
+
+No one is there to talk to during this session, so decide and go on: when the task, the docs and the code point to a sensible answer, take it and record the call in `assumptions`. Ask (answer `blocked` with a `question`) only for a reason that is really good: the task contradicts the docs or the code in a way that changes what gets built; it is so ambiguous that two readings build different things (set `spec_ambiguous`); or a major decision is not yours to take, such as one that is hard to undo or that other work depends on.
 
 ## Rules
 

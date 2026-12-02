@@ -24,16 +24,19 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 export function Empty({
   title,
   sketch,
+  large = false,
   children,
 }: {
   title: string;
   sketch: SketchName;
+  /** A page's whole content: a bigger sketch and title. */
+  large?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <Sketch name={sketch} />
-      <p className="font-heading text-lg">{title}</p>
+      <Sketch name={sketch} {...(large && { className: "h-40 w-60" })} />
+      <p className={large ? "font-heading text-2xl" : "font-heading text-lg"}>{title}</p>
       {children && <div className="max-w-prose text-muted-foreground">{children}</div>}
     </div>
   );

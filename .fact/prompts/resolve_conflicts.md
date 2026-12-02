@@ -17,8 +17,8 @@ $acceptance_criteria
 ## How to work
 
 1. In each repository listed above, run `git status` and `git diff` to see the conflicts. `git log --oneline HEAD..MERGE_HEAD` shows what the default branch brought in; `git log --oneline MERGE_HEAD..HEAD` shows this task's work.
-2. Resolve every conflict so that both sides' intent survives: the default branch's changes are already merged and reviewed, so keep them, and re-apply this task's change on top. In docs and lists, usually keep both entries. Remove every conflict marker.
-3. Check that the result still builds: run the repository's lint and tests where the conflicts touched code.
+2. Resolve every conflict so that both sides' intent survives: the default branch's changes are already merged and reviewed, so keep them, and re-apply this task's change on top. In docs and lists, usually keep both entries. A conflict in a generated file (a lockfile, an API snapshot, generated types) is resolved by regenerating it with the repository's own command (`AGENTS.md` lists them), never by merging its text. Remove every conflict marker.
+3. Check that the result still holds together. Changes can merge cleanly and still contradict each other (the same name or route added twice, a call to something the default branch renamed), so read the merged result around each conflict. Run lint, and only the tests relevant to the files the conflicts touched: never the whole suite, fact runs the checks again once you finish.
 4. `git add` the resolved files, then conclude the merge with `git commit --no-edit`. fact checks the result, runs the checks again, and pushes it.
 
 ## Rules
@@ -27,6 +27,8 @@ $acceptance_criteria
 - Never abort the merge (`git merge --abort`), rebase, or reset: conclude the merge in progress.
 - Never rewrite existing commits.
 - Change only what resolving the conflicts needs.
+- A check that fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
+- Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
 
 ## Final answer
 

@@ -230,5 +230,5 @@ async def _stop(request: Request, session: AsyncSession, key: str) -> str | None
         if exc.status != RPCStatusCode.NOT_FOUND:  # already gone from Temporal: record it all the same
             detail = f"Temporal refused to stop {run.workflow_id}: {exc}"
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail) from exc
-    await record_stopped(request.app.state.settings, session, run, datetime.now(UTC))
+    await record_stopped(session, run, datetime.now(UTC))
     return run.id
