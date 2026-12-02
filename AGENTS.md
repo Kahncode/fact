@@ -40,7 +40,7 @@ fact/
 ├── sdk/                   fact.sdk: step library and workflow base class that project workflows import
 ├── cli/                   fact.cli: the `fact` Typer command (`dev`, `use`, `runner`, `control`, `shutdown`, `cleanup`, `reset`, `versions`, `scheduler`)
 │   (each package: src/fact/<name>/ and tests/)
-├── scripts/               development scripts (openapi_snapshot.py, route_policies_snapshot.py, sdk_snapshot.py, design_system.py, site_tokens.py and site_paper.py, railway_config.py, and CI's deploy_changes.py and railway_deploy.py, seeded_api.py and its seeded_live.py, seeded_history.py, seeded_onboarding.py and seeded_planning.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts, temporal_jwt_check.py and the deploy scripts
+├── scripts/               development scripts (openapi_snapshot.py, route_policies_snapshot.py, sdk_snapshot.py, design_system.py, site_tokens.py and site_paper.py, railway_config.py, and CI's deploy_changes.py and railway_deploy.py, seeded_api.py and its seeded_live.py, seeded_history.py, seeded_onboarding.py and seeded_planning.py, temporal_jwt_check.py); scripts/tests/ tests the .claude/hooks scripts, temporal_jwt_check.py, the deploy scripts and the site's scripts and copy rules (site_tokens.py, site_paper.py, test_site_copy.py)
 ├── web/                   React UI (from M4): Vite, TypeScript, TanStack Router and Query, Tailwind CSS, shadcn/ui; pnpm
 ├── site/                  the public website sofact.dev (docs/spec/20-site.md): Astro (static), Tailwind; pnpm; site/README.md, site/DESIGN.md
 ├── .fact/                 fact's own project config, workflows, prompts and scheduled tasks (schedules/)

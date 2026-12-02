@@ -17,6 +17,8 @@ The look of `sofact.dev` (`docs/spec/20-site.md`, Look). It is the web app's des
 | `NeedsYouCard`        | The app's Needs-you callout (Callout `attention`): chip, count, title, the machine detail in mono, Retry and Stop as a picture of the buttons.                                                                                                                      |
 | `DayTimeline`         | A day as a chart: hour ticks, fact's runs as `chart-merged-by-fact` bars, your lane with a `status-waiting` mark per question. Sample data, labelled so.                                                                                                            |
 | `SubscribeForm`       | The app's field recipe (`field` fill, 36 px) and a secondary button; posts to `/api/subscribe`, plain or with `fetch`, and says sending, the confirmation or the error under the field.                                                                             |
+| `Header`, `Footer`    | The hero's top navigation (`header.md`, the last item a `sm` secondary button) and the page's foot: the licence, the links that are set in `links.yaml`, and "Built by Kahncode", the founder's only trace on the site (`footer.md`).                               |
+| `WorkflowCode`        | A workflow's Python in a code card, mono 13 px: decorators and keywords in bold `sage-ink`, strings in `ansi-3`. A small highlighter of its own, so the page loads no syntax library.                                                                               |
 
 ## The page
 
