@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { detailOf } from "@/lib/api-errors";
+import { suggestedName } from "@/lib/factory";
 
 // New project (docs/spec/11-ui-and-notifications.md, Projects and New project): pick a repository the GitHub App
 // reaches and name the project; creating it starts its onboarding run (docs/spec/12-integrations.md).
@@ -21,7 +22,7 @@ function Create({
   onRegistered: (name: string) => void | Promise<void>;
 }) {
   const client = useQueryClient();
-  const [name, setName] = useState(home.split("/")[1] ?? "");
+  const [name, setName] = useState(suggestedName(home));
   const create = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.POST("/api/v1/projects", {

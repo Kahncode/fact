@@ -10,7 +10,7 @@ token, which `--token-file` copies out for the Playwright scenarios to sign in w
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
 with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
-run in `factory` waiting at `configure` (`seeded_onboarding`), after a history of finished runs over two
+run in `_factory` waiting at `configure` (`seeded_onboarding`), after a history of finished runs over two
 workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,

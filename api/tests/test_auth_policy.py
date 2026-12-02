@@ -9,6 +9,7 @@ from fact.api.auth.access import Action, Principal, Viewer, can
 from fact.api.auth.policy import Kind, Policy, factory_admin, project, public, route_policies, runner, service, webhook
 from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run, by_task
 from fact.api.auth.session import COOKIE
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.settings import Settings
@@ -32,7 +33,7 @@ from httpx import ASGITransport, AsyncClient
 def test_can(principal: Principal, action: Action, *, normal: bool, internal: bool) -> None:
     viewer = Viewer(principal, pool="local" if principal is Principal.RUNNER else None)
     assert can(viewer, Project(name="acme", internal=False), action) is normal
-    assert can(viewer, Project(name="factory", internal=True), action) is internal
+    assert can(viewer, Project(name=FACTORY_PROJECT, internal=True), action) is internal
 
 
 def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal() -> None:
@@ -41,7 +42,7 @@ def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal()
     assert can(anonymous, public, Action.READ)
     assert not can(anonymous, public, Action.WRITE)
     assert not can(anonymous, Project(name="acme", internal=False, visibility="private"), Action.READ)
-    assert not can(anonymous, Project(name="factory", internal=True, visibility="public"), Action.READ)
+    assert not can(anonymous, Project(name="_factory", internal=True, visibility="public"), Action.READ)
 
 
 def test_a_route_s_policy_is_read_from_its_dependant() -> None:

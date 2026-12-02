@@ -10,7 +10,7 @@ import pytest
 from fact.api.app import create_app
 from fact.api.projects import sync_projects
 from fact.core.enums import RunStatus
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.factory_project import FACTORY_PROJECT, SYSTEM_NAME_RULE
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
@@ -103,7 +103,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
         "max_concurrent_runs": 2,
         "active": 0,
         "slots": 0,
-        "projects": [PROJECT, FACTORY_PROJECT],  # the factory project's pool: `factory.runner_pool`, local here
+        "projects": [FACTORY_PROJECT, PROJECT],  # the factory project's pool: `factory.runner_pool`, local here
         "runners": [],
         "hold": "no runner of pool local is connected",
         "pause": None,
@@ -140,11 +140,12 @@ async def test_creating_a_project_whose_home_the_app_cannot_reach_registers_noth
 
 
 @pytest.mark.usefixtures("github")
-async def test_the_factory_project_name_is_refused(client: AsyncClient) -> None:
-    answer = await client.post("/api/v1/projects", json={"name": FACTORY_PROJECT, "home": HOME})
+@pytest.mark.parametrize("name", [FACTORY_PROJECT, "_tools"])
+async def test_a_name_starting_with_an_underscore_is_refused(client: AsyncClient, name: str) -> None:
+    answer = await client.post("/api/v1/projects", json={"name": name, "home": HOME})
 
-    assert answer.status_code == HTTPStatus.CONFLICT
-    assert "reserved" in answer.json()["detail"]
+    assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert SYSTEM_NAME_RULE in answer.text
 
 
 @pytest.mark.usefixtures("github")
@@ -161,6 +162,7 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, checkout: Path
 ) -> None:
     listed = f"projects:\n  - name: {PROJECT}\n    home: {HOME}\n    path: {checkout.as_posix()}\n"
+    listed += f"  - name: _{PROJECT}\n    home: {HOME}\n"  # a system name: skipped
     settings = _settings(tmp_path, monkeypatch, listed)
     for _ in range(2):  # two starts on one database
         app = create_app(settings)
@@ -176,7 +178,7 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
             (PROJECT, HOME, checkout.as_posix(), False),
             (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix(), True),  # the API's own, internal
         ]
-        assert names == [PROJECT, FACTORY_PROJECT]
+        assert names == [FACTORY_PROJECT, PROJECT]  # by name: `_` sorts first
         assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
     reset_settings()
 

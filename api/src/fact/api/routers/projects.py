@@ -27,6 +27,7 @@ from fact.api.project_home import HomeError, project_settings_text
 from fact.api.projects import is_onboarding, ref_of
 from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
+from fact.core.db import byte_order
 from fact.core.models import Project, Repository
 from fact.core.settings import project_path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -74,7 +75,7 @@ async def find_project(session: AsyncSession, name: str) -> Project:
 
 @router.get("/projects", dependencies=[factory_admin()])
 async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
-    projects = await session.scalars(select(Project).order_by(Project.name))
+    projects = await session.scalars(select(Project).order_by(byte_order(Project.name)))
     return [await project_out(session, p, request.state.viewer) for p in projects]
 
 

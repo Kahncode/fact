@@ -10,6 +10,7 @@ from fact.api.project_delete import delete_schedules
 from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunStatus
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import (
     MirroredTask,
     Notification,
@@ -118,13 +119,13 @@ async def test_a_delete_removes_the_projects_rows_and_files_and_no_others(
 async def test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_an_open_run_and_factory(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    await _seed(app, GONE, RunStatus.WAITING)  # the API's start registered `factory`
+    await _seed(app, GONE, RunStatus.WAITING)  # the API's start registered `_factory`
 
     assert (await _delete(client, GONE, "remot")).status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert (await _delete(client, "nope")).status_code == HTTPStatus.NOT_FOUND
     assert (await client.get(f"/api/v1/projects/{GONE}")).json()["open_runs"] == 1
     assert (await _delete(client, GONE)).status_code == HTTPStatus.CONFLICT
-    assert (await _delete(client, "factory")).status_code == HTTPStatus.CONFLICT
+    assert (await _delete(client, FACTORY_PROJECT)).status_code == HTTPStatus.CONFLICT
     assert (await _counts(app, GONE))["runs"] == 1
 
 

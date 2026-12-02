@@ -19,6 +19,7 @@ from fact.core.activity_contract import (
     ScriptStepInput,
 )
 from fact.core.enums import OutputKind, RunOutcome, StepOutcome
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
 from fact.core.onboarding import (
     Activated,
@@ -50,8 +51,10 @@ CHOICES = {"task_source": "acme/widget", "runner_pool": "docker", "model": "opus
 
 
 def _input() -> RunInput:
-    task = Task(key="fact:factory/onboard-widget", id="onboard-widget", title="Onboard widget", type="onboard")
-    return run_input().model_copy(update={"project": "factory", "subject": "widget", "task": task, "home_repo": REPO})
+    task = Task(key="fact:_factory/onboard-widget", id="onboard-widget", title="Onboard widget", type="onboard")
+    return run_input().model_copy(
+        update={"project": FACTORY_PROJECT, "subject": "widget", "task": task, "home_repo": REPO}
+    )
 
 
 @dataclass
@@ -173,7 +176,7 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert fakes.of(PREPARE_WORKSPACE)[0].shallow
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
     [activated] = onboarding.of(ACTIVATE_PROJECT)
-    assert (activated.project, activated.task_key) == ("widget", "fact:factory/onboard-widget")
+    assert (activated.project, activated.task_key) == ("widget", "fact:_factory/onboard-widget")
     assert {o.kind for o in result.outputs} == {OutputKind.CHANGE_SET, OutputKind.PROJECT}
 
 

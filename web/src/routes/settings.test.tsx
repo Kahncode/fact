@@ -284,8 +284,8 @@ test("the header edits the project file on GitHub; each pencil shows its section
 });
 
 test("the factory project's settings are read-only: no edit action and no danger zone", async () => {
-  serve({ name: "factory", paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="factory" onDeleted={NO_DELETE} />);
+  serve({ name: "_factory", paused: false, calls: [] });
+  renderWithQuery(<SettingsPage project="_factory" onDeleted={NO_DELETE} />);
 
   expect(await screen.findByLabelText("Default model")).toHaveTextContent("sonnet");
   expect(screen.queryByRole("link", { name: /on GitHub/ })).not.toBeInTheDocument();
