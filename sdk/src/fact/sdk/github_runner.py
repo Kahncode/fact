@@ -12,7 +12,8 @@ records in the workspace handle it prepares (`WorkspaceHandle.job_started_at`). 
 (the pool's, 30 minutes by default) before that limit the run starts no new step (`check_deadline`), and a workspace
 activity still running at the limit is cancelled (`within_limit`): either way the run ends `needs_human`, its branch
 keeping what its checkpoints pushed, as when a runner machine disappears, until workspace recovery exists. Past the
-limit no workspace activity is scheduled at all, a checkpoint included: nothing polls the run's queue any more.
+limit no workspace activity is scheduled at all, a checkpoint included: nothing polls the run's queue any more; a
+checkpoint still running at the limit is cancelled too, and counts as not pushed.
 
 `GitHubRunnerSteps` uses the run's `input` and `activity`.
 """

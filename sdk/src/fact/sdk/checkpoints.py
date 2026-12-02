@@ -5,7 +5,9 @@ A run's commits live on the remote task branch, never only in its workspace, so 
 loses none of them (`docs/spec/06-workflow-authoring.md`, Checkpoints). `Agent` and `Script` steps declared `writes`
 (the default) call `checkpoint` at their end, whatever their outcome, the `checkpoint` activity pushing each
 repository whose branch has commits the run has not pushed. It runs shielded from the run's cancellation: a stop
-during the step pushes its commits before the handoff note and the teardown.
+during the step pushes its commits before the handoff note and the teardown. On a `github` pool it is bound by the
+job's time limit like any workspace activity (`GitHubRunnerSteps.within_limit`): one still running at the limit is
+cancelled and counts as not pushed.
 
 A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the foreign-head guard accepts it) and
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
@@ -19,8 +21,8 @@ its commits land on each repository's default branch, only under the project's p
 push (`refused`); a rebase conflict pushes nothing and is left in the clone (`conflict`). Both stay on the component
 until the next checkpoint, for the step's next turn to be told; neither ends the run.
 
-`CheckpointSteps` uses the run's `input`, `handle`, `checked_out`, `pushed_heads`, `pushed`, `attempts`,
-`claim_attempt` and `human.note_outcome`.
+`CheckpointSteps` uses the run's `input`, `handle`, `github_runner`, `checked_out`, `pushed_heads`, `pushed`,
+`attempts`, `claim_attempt` and `human.note_outcome`.
 """
 
 import asyncio
@@ -33,7 +35,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.sdk.activities import call_activity
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import needs_human
+    from fact.sdk.outcomes import RunEnded, needs_human
 
 CHECKPOINT_STAGE = "checkpoint"
 
@@ -81,11 +83,17 @@ class CheckpointSteps(Component):
             planning=self.planning,
             planning_paths=list(run.input.planning_paths) if self.planning else [],
         )
-        try:  # not `run.activity`: a stopped run checkpoints too
-            result = await call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
+        # Not `run.activity`, as a stopped run checkpoints too; still bound by a GitHub runner job's limit.
+        call = call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
+        try:
+            result = await run.github_runner.within_limit(CHECKPOINT, call)
         except ActivityError as exc:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)  # its step, if it got one, recorded the error
             workflow.logger.warning("checkpoint failed for run %s; the run goes on: %s", spec.run_id, exc.cause or exc)
+            return False
+        except RunEnded:  # cancelled at the job's limit: not pushed, and the run's next step ends it
+            run.claim_attempt(CHECKPOINT_STAGE, attempt)
+            workflow.logger.warning("checkpoint of run %s cancelled at its GitHub runner job's limit", spec.run_id)
             return False
         self.dirty = list(result.dirty)
         self.refused, self.conflict = result.refused, result.conflict
