@@ -7,7 +7,8 @@ M5 runs fact's control plane in the cloud while runners stay wherever the comput
 ```mermaid
 flowchart LR
     subgraph CF["Cloudflare (sofact.dev DNS)"]
-        APP["app.sofact.dev"]
+        APP["app.sofact.dev (browsers)"]
+        APIH["api.sofact.dev (webhook, runners, CI)"]
         TA["temporal-admin.sofact.dev (Cloudflare Access)"]
     end
     subgraph RW["Railway project, production"]
@@ -26,6 +27,7 @@ flowchart LR
     PC["Runner worker on your PC"]
     GH["GitHub"]
     APP --> API
+    APIH --> API
     TA --> TUI --> T
     API --> DB
     SY --> DB
@@ -45,7 +47,7 @@ flowchart LR
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| `api` | Railway service, `app.sofact.dev` (proxied by Cloudflare) | FastAPI serving the built UI; `start_next` and the GitHub webhook endpoint; migrations as its pre-deploy command. Several replicas are safe: `start_next` holds a per-pool Postgres advisory lock |
+| `api` | Railway service, `app.sofact.dev` for browsers and `api.sofact.dev` for the webhook, runners and CI (both CNAMEs to the service's Railway domain, proxied by Cloudflare) | FastAPI serving the built UI; `start_next` and the GitHub webhook endpoint; migrations as its pre-deploy command. Several replicas are safe: `start_next` holds a per-pool Postgres advisory lock |
 | `sync` | Railway cron service, private, every hour | The task sync job (`python -m fact.api.sync`, same image as `api`), stops after 55 minutes so runs never overlap (`12-integrations.md`) |
 | `control-worker` | Railway service, private | Workflow code and control activities only (below); stateless, scaled by replicas. Clones the projects' home repositories it loads workflows from into its ephemeral disk at start |
 | `temporal` | Railway service, `temporal.sofact.dev` (DNS-only to Railway's TCP proxy: Cloudflare's proxy does not pass raw TCP) | Self-hosted Temporal server, public frontend over TLS with Temporal's JWT claim mapper and fact's authorizer (below), an internal frontend for the private network; one namespace in M5 |

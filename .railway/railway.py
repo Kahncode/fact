@@ -89,7 +89,8 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         healthcheck="/health",
         healthcheckTimeout=120,
         deploy={"restartPolicyType": "ON_FAILURE", "restartPolicyMaxRetries": 10},
-        domains=[{"domain": "app.sofact.dev", "port": 8000}],
+        # `app.` for browsers, `api.` for the webhook, runners and CI (`docs/deploy.md` §7): the same service on both
+        domains=[{"domain": "app.sofact.dev", "port": 8000}, {"domain": "api.sofact.dev", "port": 8000}],
         volumeMounts={"/data": data},
         env={
             # The healthcheck's port: Railway picks one itself unless it is set, and the API binds 8000
