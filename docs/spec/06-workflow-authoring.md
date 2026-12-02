@@ -33,7 +33,7 @@ The framework (`fact.sdk` and the worker) runs every workflow the same way. The 
 
 | Framework | Project |
 | --- | --- |
-| The run lifecycle (lifecycle steps): recording the run's start and end, task reporting, stop and handoff, workspace teardown, the cost comment, run-end notifications | The graph: which steps run, their order, branches, loops and the conditions between them |
+| The run lifecycle (lifecycle steps): recording the run's start and end, task reporting, stop and handoff, workspace teardown, the cost comment, run-end notifications, filing the follow-ups agents left (`08-planning.md`, Follow-ups) | The graph: which steps run, their order, branches, loops and the conditions between them |
 | Activity mechanics: queues and routing, timeouts, heartbeats, retries, cancellation | Prompts, check commands, the schemas of agent answers |
 | Step records: stage ids, attempt numbers, logs and transcripts in the artifact store, tokens, cost, wall and wait time | Fix and retry counts, `max_duration` per step |
 | Payload size limits and trimming text | Where gates go and what they ask |
