@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { PlanPage } from "@/routes/plan";
 import { runDetail, step } from "@/test/fixtures";
+import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -293,4 +294,25 @@ test("while the planner thinks, the proposal cannot change", async () => {
   expect(within(parent).getByRole("button", { name: "Ready" })).toBeDisabled();
   expect(screen.getByRole("button", { name: /Create 2/ })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+});
+
+test("a public view shows the planning's actions, each off with why", async () => {
+  serve();
+  renderWithRouter(asReader(<PlanPage project="acme" taskKey={KEY} />));
+
+  await screen.findByText(/Archived items too/);
+  const route = card("feat(api): the CSV route");
+  fireEvent.click(within(route).getByRole("button", { name: "Details" }));
+  for (const button of [
+    screen.getByRole("button", { name: "Finish" }),
+    screen.getByRole("button", { name: /Create 2/ }),
+    screen.getByRole("button", { name: "Take every recommendation" }),
+    screen.getByRole("button", { name: "Send" }),
+    within(route).getByRole("button", { name: "Edit" }),
+    within(route).getByRole("button", { name: "Remove" }),
+    within(route).getByRole("button", { name: "Ready" }),
+  ]) {
+    await expectReadOnly(button);
+  }
+  await expectReadOnly(screen.getByRole("textbox", { name: "Message" }));
 });

@@ -1,7 +1,8 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
-The one project, `demo`, is paused and has a local home whose `.fact/` holds its settings and one workflow file.
+The one project, `demo`, is paused and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
+local home whose `.fact/` holds its settings and one workflow file.
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765 --token-file <path>` (`web/playwright.config.ts` starts it). The data
@@ -182,7 +183,7 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
 
 async def seed(settings: Settings) -> None:
     """
-    Create the sample runs and their notifications, then pause the project, through the API in process.
+    Create the sample runs and their notifications, then pause the project and make it public, through the API in process.
 
     The database outlives this app.
     """
@@ -205,6 +206,7 @@ async def seed(settings: Settings) -> None:
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await seed_onboarding(client, app.state.sessions)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
+        await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
 
 
 class _SeededHandle:

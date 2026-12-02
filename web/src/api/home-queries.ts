@@ -8,14 +8,20 @@ import { api } from "@/api/client";
 
 const ACTIVE_LIMIT = 20;
 
-/** The runs in progress (queued, running or waiting), of one project or every one; the API lists them first. */
+/**
+ * The runs in progress (queued, running or waiting), of one project (its own list, public with it) or every one; the
+ * API lists them first.
+ */
 export function activeRunsQuery(project: string | undefined) {
   return queryOptions({
     queryKey: ["runs", "active", project ?? null],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs", {
-        params: { query: { limit: ACTIVE_LIMIT, ...(project && { project }) } },
-      });
+      const query = { limit: ACTIVE_LIMIT };
+      const { data, error } = project
+        ? await api.GET("/api/v1/projects/{project}/runs", {
+            params: { path: { project }, query },
+          })
+        : await api.GET("/api/v1/runs", { params: { query } });
       if (error) {
         throw new Error("could not load the runs", { cause: error });
       }

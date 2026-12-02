@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { runDetail } from "@/test/fixtures";
+import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -224,4 +225,26 @@ test("an open issue's fields are edited from its sidebar; the labels they show a
   fireEvent.click(ready);
 
   await expect.poll(() => sent).toEqual([{ priority: "high" }, { ready: true }]);
+});
+
+test("a public view shows the task's actions and fields, each off with why", async () => {
+  const planned: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "planned",
+    labels: [],
+    blocked_by: [],
+    task_hold: null,
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(asReader(<TaskDetail project="acme" task={planned} />));
+
+  for (const name of ["Run now", "Plan", "Mark ready"]) {
+    await expectReadOnly(await screen.findByRole("button", { name }));
+  }
+  await expectReadOnly(screen.getByRole("switch", { name: "Ready" }));
+  for (const name of ["Priority", "Type", "Complexity"]) {
+    await expectReadOnly(screen.getByRole("combobox", { name }));
+  }
 });

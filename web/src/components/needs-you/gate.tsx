@@ -4,6 +4,7 @@ import { useAnswerGate } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { LinkifiedText } from "@/components/linkified-text";
+import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { Field } from "@/components/ui/input";
@@ -43,20 +44,26 @@ export function GateCard({ question, controls }: { question: string; controls: G
         </p>
       )}
       <Field label="Reply">
-        <Textarea
-          value={note}
-          onChange={(event) => {
-            onNote(event.target.value);
-          }}
-          rows={3}
-          placeholder="For the run, such as why you reject"
-        />
+        <Writes className="flex w-full flex-col">
+          {(readOnly) => (
+            <Textarea
+              value={note}
+              disabled={readOnly}
+              onChange={(event) => {
+                onNote(event.target.value);
+              }}
+              rows={3}
+              placeholder="For the run, such as why you reject"
+            />
+          )}
+        </Writes>
       </Field>
     </form>
   );
   return (
     <NeedsYouCard reason="The agent has a question." body={body} error={error}>
       <Button
+        writes
         type="submit"
         form={form}
         size="sm"
@@ -67,6 +74,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
         Approve {shortcuts && <Kbd>a</Kbd>}
       </Button>
       <Button
+        writes
         type="button"
         size="sm"
         variant="secondary"

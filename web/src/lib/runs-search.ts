@@ -83,18 +83,19 @@ function localMidnight(value: string, addDays: number): number {
   return new Date(year ?? NaN, (month ?? NaN) - 1, (date ?? NaN) + addDays).getTime();
 }
 
-type RunsQuery = NonNullable<paths["/api/v1/runs"]["get"]["parameters"]["query"]>;
+type RunsQuery = NonNullable<
+  paths["/api/v1/projects/{project}/runs"]["get"]["parameters"]["query"]
+>;
 
 /**
- * The `GET /api/v1/runs` query for a page: one row more than the page shows, which says whether another follows
- * (the API returns no total). `from` and `to` are whole local days on the run's creation time.
+ * The `GET /api/v1/projects/{project}/runs` query for a page: one row more than the page shows, which says whether
+ * another follows (the API returns no total). `from` and `to` are whole local days on the run's creation time.
  */
-export function runsQuery(search: RunsSearch, project: string | undefined): RunsQuery {
+export function runsQuery(search: RunsSearch): RunsQuery {
   const query: RunsQuery = {
     limit: PAGE_SIZE + 1,
     offset: ((search.page ?? 1) - 1) * PAGE_SIZE,
   };
-  if (project) query.project = project;
   if (search.status) query.status = search.status;
   if (search.outcome) query.outcome = search.outcome;
   if (search.started_by) query.started_by = search.started_by;

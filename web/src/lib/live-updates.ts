@@ -114,7 +114,10 @@ export function pageTopics(params: {
   project?: string | undefined;
   runId?: string | undefined;
   onboarding?: boolean;
+  /** A public view (`@/lib/access`): its project's topic alone, the only one an anonymous stream may name. */
+  readOnly?: boolean;
 }): string[] {
+  if (params.readOnly && params.project) return [`project:${params.project}`];
   if (params.runId) {
     return [`run:${params.runId}`, "notifications"];
   }
@@ -124,10 +127,10 @@ export function pageTopics(params: {
 }
 
 /** Follows the topics of the page the router shows, reconnecting when they change. */
-export function usePageLiveUpdates() {
+export function usePageLiveUpdates(readOnly = false) {
   const { project, runId } = useParams({ strict: false });
   const { pathname } = useLocation();
-  useLiveUpdates(pageTopics({ project, runId, onboarding: isOnboardingPath(pathname) }));
+  useLiveUpdates(pageTopics({ project, runId, onboarding: isOnboardingPath(pathname), readOnly }));
 }
 
 function streamUrl(topics: readonly string[]): URL {

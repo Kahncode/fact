@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -45,15 +46,19 @@ export function ReadyToggle({
   onChange: (ready: boolean) => void;
 }) {
   return (
-    <Segmented
-      label="Planned or ready"
-      segments={READY_SEGMENTS}
-      value={ready ? "ready" : "planned"}
-      disabled={disabled}
-      onChange={(value) => {
-        if ((value === "ready") !== ready) onChange(value === "ready");
-      }}
-    />
+    <Writes>
+      {(readOnly) => (
+        <Segmented
+          label="Planned or ready"
+          segments={READY_SEGMENTS}
+          value={ready ? "ready" : "planned"}
+          disabled={disabled || readOnly}
+          onChange={(value) => {
+            if ((value === "ready") !== ready) onChange(value === "ready");
+          }}
+        />
+      )}
+    </Writes>
   );
 }
 
@@ -80,15 +85,21 @@ export function CardActions({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="secondary" disabled={disabled || editDisabled} onClick={onEdit}>
+      <Button
+        writes
+        size="sm"
+        variant="secondary"
+        disabled={disabled || editDisabled}
+        onClick={onEdit}
+      >
         <Icon name="edit" />
         Edit
       </Button>
-      <Button size="sm" variant="secondary" onClick={onAsk}>
+      <Button writes size="sm" variant="secondary" onClick={onAsk}>
         <Icon name="ai" />
         Ask the planner about this
       </Button>
-      <Button size="sm" variant="secondary" disabled={disabled} onClick={onRemove}>
+      <Button writes size="sm" variant="secondary" disabled={disabled} onClick={onRemove}>
         <Icon name="delete" />
         Remove
       </Button>

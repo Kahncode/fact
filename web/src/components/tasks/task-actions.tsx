@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
+import { useReadOnly } from "@/lib/access";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -17,15 +18,18 @@ type RunNow = ReturnType<typeof useRunNow>;
 /** The Run now button, off with why in its tooltip while the task cannot start. */
 export function RunNowButton({ runNow }: { runNow: RunNow }) {
   const { hint, start } = runNow;
+  const button = (
+    <Button writes disabled={hint !== undefined} pending={start.isPending} onClick={runNow.runNow}>
+      <Icon name="start" />
+      Run now
+    </Button>
+  );
+  // a public view's button says so itself; else why it cannot start, if it cannot
+  if (useReadOnly()) return button;
   return (
     <Tooltip content={hint}>
       {/* a disabled button takes no pointer events: its focusable wrapper opens the tooltip */}
-      <TooltipTarget>
-        <Button disabled={hint !== undefined} pending={start.isPending} onClick={runNow.runNow}>
-          <Icon name="start" />
-          Run now
-        </Button>
-      </TooltipTarget>
+      <TooltipTarget>{button}</TooltipTarget>
     </Tooltip>
   );
 }
@@ -47,6 +51,7 @@ function PlanButton({ project, task }: { project: string; task: TaskDetail }) {
   return (
     <>
       <Button
+        writes
         variant="secondary"
         pending={plan.isPending}
         onClick={() => {
@@ -116,7 +121,7 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
         )}
         {!going && task.state !== "closed" && <PlanButton project={project} task={task} />}
         {canMarkReady(task) && (
-          <Button variant="secondary" pending={ready.isPending} onClick={markReady}>
+          <Button writes variant="secondary" pending={ready.isPending} onClick={markReady}>
             <Icon name="ready" />
             Mark ready
           </Button>
