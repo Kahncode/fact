@@ -112,7 +112,7 @@ async def _reconcile(state: State, client: Client, run_id: str) -> _Ended | None
             )
         elif status in ENDED_BADLY:
             note = f"workflow {status.name.lower()} in Temporal"
-            await record_stopped(state.settings, session, run, _closed_at(described))
+            await record_stopped(session, run, _closed_at(described))
             hold_error = await hold_stopped(state.settings, session, run, note)
             log.info(
                 "run_reconciled",

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { HandoffNoteText } from "@/components/run/run-history";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
@@ -15,6 +16,7 @@ export function HeldCard({
   runId,
   reason,
   showRun = true,
+  handoffRef,
 }: {
   project: string;
   taskKey: string;
@@ -23,6 +25,8 @@ export function HeldCard({
   reason: string | undefined;
   /** Open the last run, unless this is its page. */
   showRun?: boolean;
+  /** The note its run's stop left for the next run, shown on the card. */
+  handoffRef?: string | null | undefined;
 }) {
   const release = useReleaseTask(project);
   const onRelease = () => {
@@ -44,6 +48,7 @@ export function HeldCard({
   return (
     <NeedsYouCard
       reason={`${sentence(reason ?? "its last run ended and the task is held")}.`}
+      body={handoffRef ? <HandoffNoteText noteRef={handoffRef} /> : undefined}
       error={release.error?.message}
     >
       {showRun && (

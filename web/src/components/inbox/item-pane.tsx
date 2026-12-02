@@ -136,8 +136,8 @@ export function ItemPane(props: PaneProps) {
     >
       <TaskTextScopeContext value={scopeOf(project, taskKey)}>
         <div className="flex min-w-0 flex-col gap-6 overflow-y-auto px-4 py-3 wrap-anywhere">
-          <Asked {...props} />
-          {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
+          <Asked key={item.id} {...props} />
+          {project && taskKey && <TaskContext key={item.id} project={project} taskKey={taskKey} />}
         </div>
       </TaskTextScopeContext>
     </aside>

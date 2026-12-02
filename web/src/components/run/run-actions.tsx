@@ -29,6 +29,7 @@ function ActionForm({
   submitLabel,
   submitIcon,
   destructive = false,
+  noText = false,
   pending,
   error,
   onSubmit,
@@ -40,6 +41,8 @@ function ActionForm({
   submitLabel: string;
   submitIcon: IconName;
   destructive?: boolean;
+  /** The action needs no text: no field, and the text sent is empty. */
+  noText?: boolean;
   pending: boolean;
   error: Error | null;
   onSubmit: (text: string) => void;
@@ -53,18 +56,20 @@ function ActionForm({
   };
   return (
     <form aria-label={name} onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
-      <label className="flex flex-col gap-1 text-sm">
-        {prompt}
-        <Textarea
-          required
-          autoFocus
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-          rows={3}
-        />
-      </label>
+      {!noText && (
+        <label className="flex flex-col gap-1 text-sm">
+          {prompt}
+          <Textarea
+            required
+            autoFocus
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+            }}
+            rows={3}
+          />
+        </label>
+      )}
       {children}
       {error && (
         <p role="alert" className="text-sm text-status-failed">
@@ -76,7 +81,7 @@ function ActionForm({
           type="submit"
           variant={destructive ? "destructive" : "default"}
           size="sm"
-          disabled={!text.trim()}
+          disabled={!noText && !text.trim()}
           pending={pending}
         >
           <Icon name={submitIcon} />
@@ -102,7 +107,7 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
   const [force, setForce] = useState(false);
   const submit = (reason: string) => {
     stop.mutate(
-      { reason, force },
+      { reason: force ? "" : reason, force },
       {
         onSuccess: () => {
           onDone(force ? TERMINATED : STOPPING);
@@ -114,6 +119,7 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
     <ActionForm
       name="Stop run"
       prompt="Why stop it? The next run of the task gets this in its handoff note."
+      noText={force}
       submitLabel="Stop run"
       submitIcon="stop"
       destructive

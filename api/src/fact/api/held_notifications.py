@@ -6,14 +6,14 @@ also carry the label without fact holding it: the planner creates issues with it
 sync holds one it cannot read the parent or dependency of. Such a task gets one run-less `task_held` (its
 `task_key` set, `run_id` None) when the mirror first sees it held (`fact.api.mirror.store.upsert`), and the task sync's
 sweep (`notify_held_tasks`) adds it for any held row still without one. A task with an unresolved `task_held` (its
-own or one of its runs'), or with a run in progress (whose end sends its own), gets none. The usual release rules
+own or one of its runs'), or with a run in progress (whose end sends its own), or whose latest run a person stopped, gets none. The usual release rules
 resolve it: the label removed or the issue closed (`notification_resolve.task_released`), or a later run
 (`notification_resolve.run_created`).
 """
 
 from datetime import datetime
 
-from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunStatus
+from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Notification, Project, Run
 from sqlalchemy import func, or_, select
@@ -43,7 +43,11 @@ async def _covered(session: AsyncSession, task_key: str) -> bool:
     if await session.scalar(open_hold.limit(1)) is not None:
         return True
     in_progress = select(Run.id).where(func.lower(Run.task_key) == task_key.lower(), Run.status != RunStatus.FINISHED)
-    return await session.scalar(in_progress.limit(1)) is not None
+    if await session.scalar(in_progress.limit(1)) is not None:
+        return True
+    # a person stopped its latest run: they know, so the hold sends nothing (a stopped run sends no `task_held`)
+    latest = select(Run.outcome).where(func.lower(Run.task_key) == task_key.lower()).order_by(Run.created_at.desc())
+    return await session.scalar(latest.limit(1)) == RunOutcome.STOPPED
 
 
 async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime) -> bool:

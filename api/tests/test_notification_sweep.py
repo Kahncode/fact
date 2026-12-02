@@ -105,13 +105,19 @@ async def test_the_sweep_resolves_a_prs_ready_a_finished_review_wait_answered(
 
 
 async def test_every_held_task_without_one_gets_its_task_held(client: AsyncClient, app: FastAPI) -> None:
-    planned, held_by_fact, running = "gh:o/r#5", "gh:o/r#6", "gh:o/r#7"
+    planned, held_by_fact, running, stopped = "gh:o/r#5", "gh:o/r#6", "gh:o/r#7", "gh:o/r#8"
     await _notify(client, await _run(client, held_by_fact, outcome="needs_human"), "task_held")
     await _run(client, running, outcome=None)
+    await _run(client, stopped, outcome="stopped")  # a person stopped it: held, and no notification
     async with app.state.sessions() as session:
         needs = "fact:needs-human"
         session.add_all(
-            [_task(planned, "open", needs), _task(held_by_fact, "open", needs), _task(running, "open", needs)]
+            [
+                _task(planned, "open", needs),
+                _task(held_by_fact, "open", needs),
+                _task(running, "open", needs),
+                _task(stopped, "open", needs),
+            ]
         )
         await session.commit()
 
