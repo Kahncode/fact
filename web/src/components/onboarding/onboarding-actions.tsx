@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CARD } from "@/components/ui/surface";
 import { FACTORY_PROJECT } from "@/lib/factory";
+import { useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
 // The onboarding view's actions (docs/spec/12-integrations.md, Onboarding a project, Recovery): Stop while the run
@@ -82,6 +83,8 @@ export function OnboardingActions({
   onAbandoned: () => void;
 }) {
   const [open, setOpen] = useState<"stop" | "abandon" | null>(null);
+  // abandoning deletes the project: an admin action (`@/lib/access`)
+  const { admin } = useAllowed();
   const [notice, setNotice] = useState<string>();
   const restart = useStartRun(FACTORY_PROJECT);
   const going = run !== undefined && run.status !== "finished";
@@ -114,16 +117,18 @@ export function OnboardingActions({
               <Icon name="runs" />
               Restart
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setOpen("abandon");
-              }}
-            >
-              <Icon name="delete" />
-              Abandon
-            </Button>
+            {admin && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setOpen("abandon");
+                }}
+              >
+                <Icon name="delete" />
+                Abandon
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -136,7 +141,7 @@ export function OnboardingActions({
           }}
         />
       )}
-      {open === "abandon" && (
+      {open === "abandon" && admin && (
         <AbandonForm
           project={project}
           hasPr={(run?.prs ?? []).some((pr) => pr.state !== "merged" && pr.state !== "closed")}

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { STORAGE_STATE, TOKEN_FILE } from "./e2e/auth";
+import { ROLES_FILE, STORAGE_STATE, TOKEN_FILE } from "./e2e/auth";
 
 // End-to-end scenarios run the UI against a real API on a temporary database seeded with sample runs
 // (`scripts/seeded_api.py`); the Vite dev server proxies `/api` and `/auth` to it. The `sign-in` project signs in through
@@ -44,7 +44,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `uv run python ../scripts/seeded_api.py --port ${String(apiPort)} --token-file ${TOKEN_FILE}`,
+      command: `uv run python ../scripts/seeded_api.py --port ${String(apiPort)} --token-file ${TOKEN_FILE} --roles-file ${ROLES_FILE}`,
       url: `${apiUrl}/health`,
       reuseExistingServer,
       // SIGTERM lets uvicorn stop, so the script removes its temporary database (the default is SIGKILL).

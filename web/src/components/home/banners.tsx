@@ -1,15 +1,15 @@
 import { Link, useLocation } from "@tanstack/react-router";
 
 import { Callout } from "@/components/ui/callout";
-import { useReadOnly } from "@/lib/access";
+import { useAllowed } from "@/lib/access";
 import { LOGIN_PATH } from "@/lib/session";
 
 // The banners at the top of every page of a project (docs/spec/11-ui-and-notifications.md, Home and Public view): a
-// paused project's, and a public project's seen read only.
+// paused project's, and a project seen read only: by an anonymous visitor of a public project, or by a signed-in viewer.
 
-/** The top of every page of a paused project; Resume is in Settings, which a `read` viewer has not. */
+/** The top of every page of a paused project; Resume is in Settings, which only an admin has. */
 export function PausedBanner({ project }: { project: string }) {
-  const readOnly = useReadOnly();
+  const { admin } = useAllowed();
   return (
     <Callout
       banner
@@ -18,7 +18,7 @@ export function PausedBanner({ project }: { project: string }) {
       role="status"
       className="sm:px-6"
       actions={
-        !readOnly && (
+        admin && (
           <Link
             to="/projects/$project/settings"
             params={{ project }}
@@ -35,7 +35,7 @@ export function PausedBanner({ project }: { project: string }) {
   );
 }
 
-/** The top of every page of a public project its viewer only reads: Sign in comes back to this page. */
+/** The top of every page of a public project an anonymous visitor reads: Sign in comes back to this page. */
 export function PublicViewBanner() {
   const { href } = useLocation();
   return (
@@ -52,6 +52,16 @@ export function PublicViewBanner() {
       }
     >
       <span className="font-semibold">Public view, read only.</span> Sign in to interact.
+    </Callout>
+  );
+}
+
+/** The top of every page of a project a signed-in person only reads: their access comes from GitHub, so no sign-in. */
+export function ViewerBanner() {
+  return (
+    <Callout banner tone="neutral" icon="user" role="status" className="sm:px-6">
+      <span className="font-semibold">Read only.</span> You can view this project. Your access comes
+      from GitHub: write access to its repository lets you act here.
     </Callout>
   );
 }

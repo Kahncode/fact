@@ -3,6 +3,8 @@ Run the API on a temporary database seeded with sample runs, for the web UI's Pl
 
 The one project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
 local home whose `.fact/` holds its settings and one workflow file. The local sign-in's user is its `admin`, so it is listed.
+The private project `vault` has a viewer, a member and an admin, whose session cookies `--roles-file` writes out
+(`seeded_roles.py`, `web/e2e/roles.spec.ts`).
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765 --token-file <path>` (`web/playwright.config.ts` starts it). The data
@@ -34,6 +36,7 @@ from typing import Any
 import httpx
 import seeded_github
 import seeded_planning
+import seeded_roles
 import uvicorn
 from fact.api import organizations
 from fact.api.app import create_app
@@ -189,9 +192,11 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
     await _open_gate(client, runs["seed-running"])
 
 
-async def seed(settings: Settings) -> None:
+async def seed(settings: Settings) -> dict[str, str]:
     """
     Create the sample runs and their notifications, then pause the project and make it public, through the API in process.
+
+    Return the session cookies of the private project's people, by role (`seeded_roles`).
 
     The database outlives this app.
     """
@@ -217,6 +222,7 @@ async def seed(settings: Settings) -> None:
         await _move_to_default(app.state.sessions)
         await _grant_local_user(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
+        return await seeded_roles.seed_roles(app)
 
 
 async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:
@@ -360,6 +366,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--token-file", type=Path, help="write the local provider's token here, to sign in with")
+    parser.add_argument("--roles-file", type=Path, help="write the session cookies of `vault`'s viewer, member, admin")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, _exit_on_sigterm)
     with tempfile.TemporaryDirectory(prefix="fact-seeded-api-", ignore_cleanup_errors=True) as tmp:
@@ -371,7 +378,9 @@ def main() -> None:
             args.token_file.parent.mkdir(parents=True, exist_ok=True)
             args.token_file.write_text(token, encoding="utf-8")
         seeded_github.install(PROJECT_YAML)
-        asyncio.run(seed(settings))
+        cookies = asyncio.run(seed(settings))
+        if args.roles_file is not None:
+            seeded_roles.write_roles(args.roles_file, cookies)
         # The server answers /health only once seeding is done, which is what Playwright waits for.
         uvicorn.run(serving_app(settings), host="127.0.0.1", port=args.port, log_config=None, access_log=False)
 

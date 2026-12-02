@@ -10,7 +10,7 @@ import { InsightTiles } from "@/components/insights/project-insights";
 import { DayCharts } from "@/components/insights/day-charts";
 import { TrendCharts } from "@/components/insights/trend-charts";
 import { ErrorState, Loading } from "@/components/states";
-import { useReadOnly } from "@/lib/access";
+import { useAllowed } from "@/lib/access";
 
 // A project's home (docs/spec/11-ui-and-notifications.md, Home) is about that project: its Inbox beside its Queue
 // (running, next up, held), its week (with cost and human actions per day), then Finished. Each list shows its first few
@@ -57,14 +57,14 @@ function ProjectWeek({ project }: { project: string }) {
 
 /**
  * A project's home. Its paused banner tops every page of the project (`ProjectLayout`), so it is not repeated here. A
- * public view has no Inbox (`@/lib/access`): its Queue takes the row.
+ * viewer who decides nothing has no Inbox (`@/lib/access`): its Queue takes the row.
  */
 export function ProjectHomeView({ project }: { project: string }) {
-  const readOnly = useReadOnly();
+  const { inbox } = useAllowed();
   return (
     <div className="grid gap-6 xl:grid-cols-2">
-      {!readOnly && <NeedsYou project={project} />}
-      <div className={readOnly ? "min-w-0 xl:col-span-2" : "contents"}>
+      {inbox && <NeedsYou project={project} />}
+      <div className={inbox ? "contents" : "min-w-0 xl:col-span-2"}>
         <Queue project={project} />
       </div>
       <ProjectWeek project={project} />

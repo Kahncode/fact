@@ -2,42 +2,41 @@ import { Link } from "@tanstack/react-router";
 
 import { HandCircle } from "@/components/hand-drawn";
 import { Icon } from "@/components/icons";
-import { useReadOnly } from "@/lib/access";
+import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
-/** The tabs; `public` the ones a viewer who only reads the project has (its Inbox and Settings are not public). */
+/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): the Inbox, Settings. */
 const TABS: readonly {
   label: string;
   to: string;
   exact: boolean;
   icon: IconName;
-  public: boolean;
+  needs?: keyof Pick<Allowed, "inbox" | "admin">;
 }[] = [
-  { label: "Home", to: "/projects/$project", exact: true, icon: "home", public: true },
-  { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox", public: false },
-  { label: "Tasks", to: "/projects/$project/tasks", exact: false, icon: "tasks", public: true },
-  { label: "Runs", to: "/projects/$project/runs", exact: false, icon: "runs", public: true },
+  { label: "Home", to: "/projects/$project", exact: true, icon: "home" },
+  { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox", needs: "inbox" },
+  { label: "Tasks", to: "/projects/$project/tasks", exact: false, icon: "tasks" },
+  { label: "Runs", to: "/projects/$project/runs", exact: false, icon: "runs" },
   {
     label: "Insights",
     to: "/projects/$project/insights",
     exact: false,
     icon: "insights",
-    public: true,
   },
   {
     label: "Settings",
     to: "/projects/$project/settings",
     exact: false,
     icon: "settings",
-    public: false,
+    needs: "admin",
   },
 ];
 
 /** A project's tabs, like a GitHub repository's; Settings sits apart on the right. The active one is circled. */
 export function ProjectTabs({ project }: { project: string }) {
-  const readOnly = useReadOnly();
-  const tabs = readOnly ? TABS.filter((tab) => tab.public) : TABS;
+  const allowed = useAllowed();
+  const tabs = TABS.filter((tab) => tab.needs === undefined || allowed[tab.needs]);
   return (
     // The padding leaves room for the active tab's loop (it overhangs the link by 6 px, plus its stroke), which would
     // otherwise overflow this scroll container and show scrollbars; the negative margins keep the tabs where they were.

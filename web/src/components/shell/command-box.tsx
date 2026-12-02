@@ -9,7 +9,7 @@ import { Kbd } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { MENU_ROW } from "@/components/ui/menu";
 import { POPOVER_SURFACE } from "@/components/ui/surface";
-import { useReadOnly } from "@/lib/access";
+import { allowed as allowedBy, useAllowed } from "@/lib/access";
 import { commandItems, type Command, type CommandItem } from "@/lib/commands";
 import { usePageActionList } from "@/lib/page-actions";
 import { useRecent } from "@/lib/recent";
@@ -81,10 +81,13 @@ function useSync() {
 /** What the box lists for `text`: the search's results for that text alone, the recent items, the page's actions. */
 function useItems(text: string, open: boolean) {
   const { project } = useParams({ strict: false });
-  // a public view: the search across projects and the project list are not public, and nothing is offered that acts
-  const readOnly = useReadOnly();
+  // signed out, the search across projects and the project list are not public; nothing is offered the viewer may not do
+  const allowed = useAllowed();
   const settled = useSettled(text);
-  const found = useQuery({ ...searchQuery(settled), enabled: settled.trim() !== "" && !readOnly });
+  const found = useQuery({
+    ...searchQuery(settled),
+    enabled: settled.trim() !== "" && allowed.signedIn,
+  });
   // Only the results for the text as it is now: Enter must never choose from an earlier text's results.
   const current = settled === text && text.trim() !== "";
   const recent = useRecent();
@@ -92,18 +95,23 @@ function useItems(text: string, open: boolean) {
   // Outside a project, every project's pages are listed once there is text; a key names its project by repository.
   const projects = useQuery({
     ...projectsQuery,
-    enabled: open && text.trim() !== "" && !readOnly,
+    enabled: open && text.trim() !== "" && allowed.signedIn,
   });
   const sync = useSync();
   const items = commandItems(text, {
     project,
-    projects: project ? [] : (projects.data ?? []).map((known) => known.name),
+    projects: project
+      ? []
+      : (projects.data ?? []).map((known) => ({
+          name: known.name,
+          allowed: allowedBy({ access: known.access, signedIn: true }),
+        })),
     recent,
     actions,
     found: current ? found.data : undefined,
     projectOfRepo: (repo) => projectOfRepo(projects.data ?? [], repo),
     sync,
-    readOnly,
+    allowed,
   });
   return { items, settled, found };
 }
