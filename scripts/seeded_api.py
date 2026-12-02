@@ -178,6 +178,17 @@ async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 
+# a task a run nobody watched filed (`task_filed`): the fake GitHub's planned issue, which no scenario triages
+FILED_TASK = f"gh:example/{PROJECT}#3"
+FILED = {
+    "notification_type": "task_filed",
+    "title": "Pick a form library",
+    "body": "Compare two.",
+    "task_key": FILED_TASK,
+    "link": f"/projects/{PROJECT}/tasks/gh%3Aexample%2F{PROJECT}%233",
+}
+
+
 async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -> None:
     failed = {"notification_type": "run_failed", "title": "task:seed-failed failed", "body": "Checks failed."}
     await _notify(client, runs["seed-failed"], "run_failed", failed)
@@ -190,6 +201,7 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
     body = f"{PR_URL}\n\nWhy a review:\n- touches the API"
     ready = {"notification_type": "prs_ready", "title": "task:seed-passed: 1 PR ready for review", "body": body}
     await _notify(client, runs["seed-passed"], "prs_ready", ready)
+    await _notify(client, runs["seed-failed-again"], f"task_filed:{FILED_TASK}", FILED)
     await _open_gate(client, runs["seed-running"])
 
 

@@ -1,0 +1,55 @@
+"""
+When a `task_filed` leaves the inbox: once its task no longer waits for triage (`docs/spec/11-ui-and-notifications.md`).
+
+A run nobody watches (`report`) files a task `fact:planned` and tells a person (`task_filed`, about the new task's
+key). It asks for triage, Plan or Mark ready, so it resolves once the task is triaged, whoever did it:
+
+- the task's mirror row turns `fact:ready` or `fact:running`, or closed (`task_triaged`, from `fact.api.mirror.store`);
+- a run of the task is created, Plan's included (`fact.api.notification_resolve.run_created`);
+- the task sync's sweep finds either from state alone (`resolve_triaged`, `fact.api.notification_sweep`).
+"""
+
+from fact.api.notification_resolve import resolve
+from fact.core.enums import NotificationType
+from fact.core.models import MirroredTask, Notification, Run
+from fact.core.tasks.events import RUNNING
+from fact.core.tasks.github_fields import READY_LABEL
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+TRIAGED_LABELS = frozenset({READY_LABEL, RUNNING})
+
+
+def is_triaged(row: MirroredTask) -> bool:
+    """Whether the task no longer waits for triage: closed, or `fact:ready` or running."""
+    if row.state is None:  # never read
+        return False
+    return row.state != "open" or any(label.lower() in TRIAGED_LABELS for label in row.labels or [])
+
+
+async def task_triaged(session: AsyncSession, task_key: str) -> int:
+    """Resolve the `task_filed` about the task: it was triaged."""
+    return await resolve(
+        session,
+        Notification.notification_type == NotificationType.TASK_FILED,
+        func.lower(Notification.task_key) == task_key.lower(),
+    )
+
+
+async def resolve_triaged(session: AsyncSession) -> int:
+    """Resolve each `task_filed` whose task has a run, or whose mirror row says it was triaged; return how many."""
+    query = select(Notification.id, Notification.task_key).where(
+        Notification.notification_type == NotificationType.TASK_FILED,
+        Notification.resolved_at.is_(None),
+        Notification.task_key.is_not(None),
+    )
+    filed = [(id_, key.lower()) for id_, key in (await session.execute(query)).all()]
+    if not filed:
+        return 0
+    keys = {key for _, key in filed}
+    rows = await session.scalars(select(MirroredTask).where(func.lower(MirroredTask.key).in_(keys)))
+    triaged = {row.key.lower() for row in rows if is_triaged(row)}
+    ran = await session.scalars(select(func.lower(Run.task_key)).where(func.lower(Run.task_key).in_(keys)))
+    triaged.update(ran)
+    stale = [id_ for id_, key in filed if key in triaged]
+    return await resolve(session, Notification.id.in_(stale)) if stale else 0

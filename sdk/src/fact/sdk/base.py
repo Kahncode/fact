@@ -94,7 +94,7 @@ class FactWorkflow:
         """The change set's PRs, at the head SHA last pushed (read-only: the run holds them)."""
         return list(self.fact_run.prs)
 
-    async def apply_proposal(self, proposal: Proposal) -> ApplyResult:
+    async def apply_proposal(self, proposal: Proposal, *, notify: bool = False) -> ApplyResult:
         """
         Write a planning proposal through the project's task source (the `apply_proposal` control activity).
 
@@ -102,9 +102,12 @@ class FactWorkflow:
         with this run, so applying again updates them instead of creating them twice. What every Apply wrote so far is
         the run's `tasks` output, so a run that applied ends `succeeded`, not `nothing_to_do`; what this one wrote is
         also the `tasks` output of the step that proposed it (the run's last agent step), listed in its side panel.
+
+        `notify` tells a person of each task created (a `task_filed` notification, with Plan and Mark ready): for a
+        run nobody watches, such as `report`. A person's Apply leaves it off: they just pressed it.
         """
         run = self.fact_run
-        spec = ApplyProposalInput(run_id=run.input.run_id, project=run.input.project, proposal=proposal)
+        spec = ApplyProposalInput(run_id=run.input.run_id, project=run.input.project, proposal=proposal, notify=notify)
         result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
         await run.lifecycle.record_tasks(result.created, result.edited)
         await run.lifecycle.record_step_tasks(list(result.created.values()), result.edited)
