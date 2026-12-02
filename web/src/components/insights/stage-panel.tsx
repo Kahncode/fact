@@ -14,7 +14,7 @@ import type { VersionLine } from "@/lib/workflow-versions";
 
 // A workflow stage's panel (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stage panel), opened in the
 // split view as the run page's step panel: the stage's time per run day by day (median and band, with the version
-// lines), its runs by attempts, its totals and its four token kinds.
+// lines), its runs by attempts, its totals and its four sorts of token.
 
 type StageInsight = Schemas["StageInsight"];
 

@@ -21,7 +21,7 @@ function agentsById(root: Agent): Map<string, Agent> {
   const found = new Map<string, Agent>();
   const walk = (agent: Agent) => {
     found.set(agent.id, agent);
-    for (const item of agent.items) if (item.kind === "subagent") walk(item.agent);
+    for (const item of agent.items) if (item.itemType === "subagent") walk(item.agent);
   };
   walk(root);
   return found;
@@ -51,7 +51,7 @@ function Pane({
   const row = (index: number) => {
     const item = items[index];
     if (!item) return returned ? <ReturnedCard call={returned} /> : null;
-    switch (item.kind) {
+    switch (item.itemType) {
       case "text":
         return <TextRow role={item.role} text={item.text} />;
       case "work":

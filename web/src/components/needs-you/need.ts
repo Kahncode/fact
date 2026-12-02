@@ -13,8 +13,8 @@ export type Need = Schemas["TaskNeeds"] & {
   dedupe_key?: string;
 };
 
-/** The kind of the need a Needs you card is about, for its icon (`NeedsYou` provides it). */
-export const NeedKind = createContext<string | undefined>(undefined);
+/** The notification type of the need a Needs you card is about, for its icon (`NeedsYou` provides it). */
+export const NeedNotificationType = createContext<string | undefined>(undefined);
 
 /** An inbox item as a need. */
 export function needOf(item: Notification): Need {

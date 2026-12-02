@@ -14,10 +14,10 @@ import { supabase } from "@/lib/supabase";
 // Locally there is no Supabase: the one-time link `fact dev` prints signs in.
 
 type Status =
-  | { kind: "idle" }
-  | { kind: "working" }
-  | { kind: "sent"; email: string }
-  | { kind: "error"; message: string };
+  | { loginPhase: "idle" }
+  | { loginPhase: "working" }
+  | { loginPhase: "sent"; email: string }
+  | { loginPhase: "error"; message: string };
 
 const REFUSED = "This account cannot sign in to this factory.";
 
@@ -26,25 +26,25 @@ const NO_ACCOUNT = new Set(["user_not_found", "otp_disabled", "signup_disabled"]
 
 /** Back from Supabase (or already signed in), go on to `target`; otherwise stay on the form. */
 function useSignInOnArrival(target: string, onSignedIn: (to: string) => void) {
-  const [status, setStatus] = useState<Status>({ kind: "working" });
+  const [status, setStatus] = useState<Status>({ loginPhase: "working" });
   useEffect(() => {
     let canceled = false;
     async function arrive(): Promise<Status> {
       if (await signedIn()) {
         onSignedIn(target);
-        return { kind: "working" };
+        return { loginPhase: "working" };
       }
       const session = supabase ? (await supabase.auth.getSession()).data.session : null;
       if (!session) {
         const error = returnedError(window.location);
-        return error ? { kind: "error", message: error } : { kind: "idle" };
+        return error ? { loginPhase: "error", message: error } : { loginPhase: "idle" };
       }
       if (await startSession(session.access_token)) {
         onSignedIn(target);
-        return { kind: "working" };
+        return { loginPhase: "working" };
       }
       await supabase?.auth.signOut();
-      return { kind: "error", message: REFUSED };
+      return { loginPhase: "error", message: REFUSED };
     }
     void arrive().then((next) => {
       if (!canceled) {
@@ -82,7 +82,7 @@ export function LoginPage({
           <code className="font-mono">fact dev</code> for a new one.
         </p>
       )}
-      {status.kind === "error" && (
+      {status.loginPhase === "error" && (
         <Callout tone="error" role="alert">
           {status.message}
         </Callout>
@@ -104,35 +104,35 @@ function SupabaseSignIn({
   }
   const auth = supabase.auth;
   const back = window.location.href; // Supabase comes back here, keeping `?redirect=`
-  const working = status.kind === "working";
+  const working = status.loginPhase === "working";
 
   async function withGitHub() {
-    setStatus({ kind: "working" });
+    setStatus({ loginPhase: "working" });
     const { error } = await auth.signInWithOAuth({
       provider: "github",
       options: { redirectTo: back },
     });
     if (error) {
-      setStatus({ kind: "error", message: error.message });
+      setStatus({ loginPhase: "error", message: error.message });
     }
   }
 
   async function withEmail(event: SubmitEvent) {
     event.preventDefault();
-    setStatus({ kind: "working" });
+    setStatus({ loginPhase: "working" });
     const { error } = await auth.signInWithOtp({
       email,
       options: { shouldCreateUser: false, emailRedirectTo: back },
     });
     if (!error) {
-      setStatus({ kind: "sent", email });
+      setStatus({ loginPhase: "sent", email });
     } else {
       const refused = error.code !== undefined && NO_ACCOUNT.has(error.code);
-      setStatus({ kind: "error", message: refused ? REFUSED : error.message });
+      setStatus({ loginPhase: "error", message: refused ? REFUSED : error.message });
     }
   }
 
-  if (status.kind === "sent") {
+  if (status.loginPhase === "sent") {
     return <p>We sent a sign-in link to {status.email}. Open it in this browser.</p>;
   }
   return (

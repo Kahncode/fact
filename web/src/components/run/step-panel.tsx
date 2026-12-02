@@ -54,7 +54,7 @@ function Status({ step, now }: { step: Step; now: Date }) {
           {stepState(step)}
         </span>
       </Row>
-      <Row term="Kind">{step.executor}</Row>
+      <Row term="Executor">{step.executor}</Row>
       {step.harness && (
         <Row term="Harness and model">{`${step.harness} · ${step.model ?? "default"}`}</Row>
       )}

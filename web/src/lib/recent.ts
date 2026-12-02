@@ -4,8 +4,14 @@ import { useEffect, useSyncExternalStore } from "react";
 // search-and-command box lists before any text (docs/spec/11-ui-and-notifications.md, Keyboard and search).
 
 export type Recent =
-  | { kind: "task"; project: string; key: string; title: string }
-  | { kind: "run"; project: string; id: string; taskKey: string; taskTitle?: string | undefined };
+  | { itemType: "task"; project: string; key: string; title: string }
+  | {
+      itemType: "run";
+      project: string;
+      id: string;
+      taskKey: string;
+      taskTitle?: string | undefined;
+    };
 
 const STORAGE_KEY = "fact:recent";
 /** How many are kept. */
@@ -14,16 +20,18 @@ export const RECENT_MAX = 8;
 const listeners = new Set<() => void>();
 
 function same(a: Recent, b: Recent): boolean {
-  if (a.kind === "task" && b.kind === "task") return a.key.toLowerCase() === b.key.toLowerCase();
-  return a.kind === "run" && b.kind === "run" && a.id === b.id;
+  if (a.itemType === "task" && b.itemType === "task")
+    return a.key.toLowerCase() === b.key.toLowerCase();
+  return a.itemType === "run" && b.itemType === "run" && a.id === b.id;
 }
 
 function isRecent(value: unknown): value is Recent {
   if (typeof value !== "object" || value === null) return false;
   const item = value as Record<string, unknown>;
   if (typeof item.project !== "string") return false;
-  if (item.kind === "task") return typeof item.key === "string" && typeof item.title === "string";
-  return item.kind === "run" && typeof item.id === "string" && typeof item.taskKey === "string";
+  if (item.itemType === "task")
+    return typeof item.key === "string" && typeof item.title === "string";
+  return item.itemType === "run" && typeof item.id === "string" && typeof item.taskKey === "string";
 }
 
 function read(): string {

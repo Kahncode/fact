@@ -10,15 +10,15 @@ import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { HeldCard } from "@/components/needs-you/held";
-import { NeedKind, questionOf, type Need } from "@/components/needs-you/need";
+import { NeedNotificationType, questionOf, type Need } from "@/components/needs-you/need";
 import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
 import { heldReason } from "@/lib/holds";
 
 // The Needs you card (docs/spec/11-ui-and-notifications.md, Needs you card): what a task or run needs from a person and
-// the actions that do it, one per kind, the same in the inbox, on the task's page, on the run's page and in the step's
-// panel. Nothing here dismisses anything: the need ends by itself once its action is done.
+// the actions that do it, one per notification type, the same in the inbox, on the task's page, on the run's page and
+// in the step's panel. Nothing here dismisses anything: the need ends by itself once its action is done.
 
 type RunDetail = Schemas["RunDetail"];
 
@@ -130,9 +130,9 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
 
 export function NeedsYou(props: NeedsYouProps) {
   return (
-    <NeedKind.Provider value={props.need.notification_type}>
+    <NeedNotificationType.Provider value={props.need.notification_type}>
       <NeedCard {...props} />
-    </NeedKind.Provider>
+    </NeedNotificationType.Provider>
   );
 }
 

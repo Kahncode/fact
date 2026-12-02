@@ -12,7 +12,7 @@ export type Place = "done" | "current" | "to_come";
 export interface WizardStage {
   stage: string;
   label: string;
-  kind: string;
+  executor: string;
   status: NodeStatus;
   place: Place;
   /** Its latest attempt, if it ran. */

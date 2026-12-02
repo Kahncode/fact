@@ -43,7 +43,7 @@ export function syncItem(query: string, context: CommandContext): CommandItem[] 
       detail: target.key,
       project: target.project,
       command: {
-        kind: "do",
+        commandType: "do",
         run: () => {
           sync(target.project, target.key);
         },

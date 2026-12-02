@@ -56,7 +56,7 @@ function Detail({
   own: string;
   index: TaskIndex | undefined;
 }) {
-  switch (detail.kind) {
+  switch (detail.lineType) {
     case "text":
       return <span>{detail.text}</span>;
     case "pr":
@@ -67,7 +67,7 @@ function Detail({
     case "keys":
       return (
         <span className="flex flex-wrap items-center gap-x-2">
-          {detail.kind === "after" && "after"}
+          {detail.lineType === "after" && "after"}
           {detail.keys.map((key) => (
             <WaitedOn key={key} project={project} taskKey={key} own={own} index={index} />
           ))}

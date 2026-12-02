@@ -4,9 +4,9 @@ import type { Agent, ToolCall } from "@/lib/transcript";
 // The one line a folded work row shows ("Worked 7s · ran 2 commands · read 3 files") and the short label of each
 // tool call and subagent, from the call's tool and input.
 
-type Kind = readonly [singular: string, plural: string, verb: string];
+type ToolLabel = readonly [singular: string, plural: string, verb: string];
 
-const KINDS: Record<string, Kind> = {
+const TOOL_LABELS: Record<string, ToolLabel> = {
   Bash: ["command", "commands", "ran"],
   BashOutput: ["command output", "command outputs", "read"],
   Read: ["file", "files", "read"],
@@ -20,9 +20,9 @@ const KINDS: Record<string, Kind> = {
   WebSearch: ["web search", "web searches", "ran"],
   TodoWrite: ["plan update", "plan updates", "made"],
 };
-const OTHER: Kind = ["other tool", "other tools", "used"];
+const OTHER: ToolLabel = ["other tool", "other tools", "used"];
 
-function plural(count: number, [singular, many, verb]: Kind): string {
+function plural(count: number, [singular, many, verb]: ToolLabel): string {
   return `${verb} ${String(count)} ${count === 1 ? singular : many}`;
 }
 
@@ -35,12 +35,12 @@ export function workSeconds(calls: readonly ToolCall[]): number | undefined {
 }
 
 export function workSummary(calls: readonly ToolCall[]): string {
-  const counts = new Map<Kind, number>();
+  const counts = new Map<ToolLabel, number>();
   for (const call of calls) {
-    const kind = KINDS[call.name] ?? OTHER;
-    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    const label = TOOL_LABELS[call.name] ?? OTHER;
+    counts.set(label, (counts.get(label) ?? 0) + 1);
   }
-  const parts = [...counts].map(([kind, count]) => plural(count, kind));
+  const parts = [...counts].map(([label, count]) => plural(count, label));
   const pending = calls.some((call) => !call.result);
   const seconds = workSeconds(calls);
   const head = pending

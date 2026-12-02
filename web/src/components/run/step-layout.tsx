@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 // the whole window, the page on the left (centered in its room, as wide as it is without the panel at most) and the
 // step's panel on the right, sliding open and closed, as tall as the window below the header
 // and resizable with its drag handle (480 px to 75% of the window, about half by default, remembered in this
-// browser per kind of panel: the run page's step panel, Insights' stage panel); below 1280 px the panel is a sheet
+// browser per sort of panel: the run page's step panel, Insights' stage panel); below 1280 px the panel is a sheet
 // over the page from the right.
 
 export const SPLIT_PX = 1280;
@@ -25,12 +25,12 @@ const STEP_PX = 32; // an arrow key on the handle
 const WIDTH_KEY = "fact:step-panel-width";
 
 /** Which panel the layout holds: its name for the drag handle and where its width is remembered. */
-export interface PanelKind {
+export interface PanelType {
   name: string; // "step panel"
   storageKey: string;
 }
 
-const STEP_PANEL: PanelKind = { name: "step panel", storageKey: WIDTH_KEY };
+const STEP_PANEL: PanelType = { name: "step panel", storageKey: WIDTH_KEY };
 const CLOSE_MS = 220; // the closing animation (`--animate-panel-close`)
 
 function stored(key: string): number | undefined {
@@ -127,15 +127,15 @@ function Split({
   main,
   panel,
   closing,
-  kind,
+  panelType,
 }: {
   main: ReactNode;
   panel: ReactNode;
   closing: boolean;
-  kind: PanelKind;
+  panelType: PanelType;
 }) {
   const windowWidth = useWindowWidth();
-  const [wanted, setWanted] = useState(() => stored(kind.storageKey) ?? windowWidth / 2);
+  const [wanted, setWanted] = useState(() => stored(panelType.storageKey) ?? windowWidth / 2);
   const width = clamp(wanted, windowWidth);
   const [ref, offset] = useTopOffset();
   return (
@@ -152,13 +152,13 @@ function Split({
       >
         <div className="flex h-full shrink-0" style={{ width: `${String(width)}px` }}>
           <Handle
-            name={kind.name}
+            name={panelType.name}
             width={width}
             windowWidth={windowWidth}
             onWidth={(next, save) => {
               const bounded = clamp(next, windowWidth);
               setWanted(bounded);
-              if (save) store(kind.storageKey, bounded);
+              if (save) store(panelType.storageKey, bounded);
             }}
           />
           <div className="@container min-w-0 flex-1 border-l bg-card">{panel}</div>
@@ -194,7 +194,7 @@ export function StepLayout({
   panel,
   open,
   className,
-  kind = STEP_PANEL,
+  panelType = STEP_PANEL,
 }: {
   /** The page's content. */
   main: ReactNode;
@@ -205,14 +205,14 @@ export function StepLayout({
   /** The classes of the page's `main`, its width aside. */
   className: string;
   /** The panel's name and where its width is remembered; the run page's step panel by default. */
-  kind?: PanelKind;
+  panelType?: PanelType;
 }) {
   const windowWidth = useWindowWidth();
   const { present, closing } = usePresence(open);
   const page = <main className={cn(className, PAGE_CLASSES.wide)}>{main}</main>;
   if (!present || !panel) return page;
   if (windowWidth >= SPLIT_PX)
-    return <Split main={page} panel={panel} closing={closing} kind={kind} />;
+    return <Split main={page} panel={panel} closing={closing} panelType={panelType} />;
   return (
     <>
       {page}

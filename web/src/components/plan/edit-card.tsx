@@ -21,11 +21,11 @@ function BodyDiff({ before, after }: { before: string; after: string }) {
             // a diff's lines repeat: their place is their identity
             key={index}
             className={cn(
-              line.kind === "added" && "text-status-passed",
-              line.kind === "removed" && "text-status-failed",
+              line.change === "added" && "text-status-passed",
+              line.change === "removed" && "text-status-failed",
             )}
           >
-            {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}
+            {line.change === "added" ? "+ " : line.change === "removed" ? "- " : "  "}
             {line.text}
           </div>
         ))}

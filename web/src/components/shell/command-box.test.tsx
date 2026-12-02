@@ -116,8 +116,8 @@ test("a closed task found is listed after the open one, marked closed", async ()
 });
 
 test("the empty box lists the tasks and runs opened last, newest first", async () => {
-  remember({ kind: "task", project: "acme", key: "gh:acme/app#7", title: "Older task" });
-  remember({ kind: "run", project: "acme", id: "r-42", taskKey: "gh:acme/app#9" });
+  remember({ itemType: "task", project: "acme", key: "gh:acme/app#7", title: "Older task" });
+  remember({ itemType: "run", project: "acme", id: "r-42", taskKey: "gh:acme/app#9" });
   const { router } = renderWithRouter(<CommandBox />);
   const box = await screen.findByRole("combobox", { name: "Search" });
   fireEvent.focus(box);

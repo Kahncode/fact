@@ -121,7 +121,7 @@ export function ProposalTasks({
       )}
       <ul aria-label="Proposed tasks" className="flex flex-col gap-2">
         {proposalRows(proposal).map((row) =>
-          row.kind === "create" ? (
+          row.proposalRowType === "create" ? (
             <CreateCard
               key={row.task.ref}
               project={project}

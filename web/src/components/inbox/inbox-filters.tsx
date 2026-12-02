@@ -1,35 +1,37 @@
 import { Icon } from "@/components/icons";
 import {
-  KIND_FILTERS,
-  KIND_ICONS,
+  NOTIFICATION_TYPE_FILTERS,
+  NOTIFICATION_TYPE_ICONS,
   type InboxSort,
-  type KindFilter,
+  type NotificationTypeFilter,
 } from "@/components/inbox/model";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
-// The inbox's controls (docs/spec/11-ui-and-notifications.md, Inbox): its kind chips (All, then one per kind of what
-// asks you something, each with how many rows it holds), the Resolved switch that adds the resolved items below the
-// open ones, and the sort.
+// The inbox's controls (docs/spec/11-ui-and-notifications.md, Inbox): its notification type chips (All, then one per
+// notification type of what asks you something, each with how many rows it holds), the Resolved switch that adds the
+// resolved items below the open ones, and the sort.
 
-export type KindChoice = KindFilter | "all";
+export type NotificationTypeChoice = NotificationTypeFilter | "all";
 
-/** All, then a chip per kind filter: its icon and its count (its name in its tooltip and accessible name). */
-export function KindChips({
+/**
+ * All, then a chip per notification type filter: its icon and its count (its name in its tooltip and accessible name).
+ */
+export function NotificationTypeChips({
   value,
   counts,
   total,
   onChange,
 }: {
-  value: KindChoice;
-  counts: Record<KindFilter, number | undefined>;
+  value: NotificationTypeChoice;
+  counts: Record<NotificationTypeFilter, number | undefined>;
   total: number | undefined;
-  onChange: (value: KindChoice) => void;
+  onChange: (value: NotificationTypeChoice) => void;
 }) {
   const shown = (count: number | undefined) => (count === undefined ? "–" : String(count));
   return (
-    <div role="group" aria-label="Kind" className="flex flex-wrap items-center gap-1">
+    <div role="group" aria-label="Notification type" className="flex flex-wrap items-center gap-1">
       <FilterChip
         pressed={value === "all"}
         aria-label={`All ${shown(total)}`}
@@ -41,18 +43,18 @@ export function KindChips({
       >
         All
       </FilterChip>
-      {(Object.keys(KIND_FILTERS) as KindFilter[]).map((id) => (
+      {(Object.keys(NOTIFICATION_TYPE_FILTERS) as NotificationTypeFilter[]).map((id) => (
         <FilterChip
           key={id}
           pressed={value === id}
-          aria-label={`${KIND_FILTERS[id].label} ${shown(counts[id])}`}
-          title={`${KIND_FILTERS[id].label} ${shown(counts[id])}`}
+          aria-label={`${NOTIFICATION_TYPE_FILTERS[id].label} ${shown(counts[id])}`}
+          title={`${NOTIFICATION_TYPE_FILTERS[id].label} ${shown(counts[id])}`}
           count={shown(counts[id])}
           onClick={() => {
             onChange(id);
           }}
         >
-          <Icon name={KIND_ICONS[id]?.icon ?? "info"} />
+          <Icon name={NOTIFICATION_TYPE_ICONS[id]?.icon ?? "info"} />
         </FilterChip>
       ))}
     </div>

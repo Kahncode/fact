@@ -46,7 +46,7 @@ export const NODE_DOTS: Record<NodeStatus, Status> = {
 export interface GraphNode {
   stage: string;
   label: string;
-  kind: string;
+  executor: string;
   /** Undefined when drawn without a run. */
   status?: NodeStatus;
   attempts: Step[]; // in attempt order
@@ -74,7 +74,7 @@ export interface Graph {
 interface Row {
   stage: string;
   label: string;
-  kind: string;
+  executor: string;
 }
 
 /** The manifest's stages in order, then any stage a step ran that the manifest does not list, in order of its steps. */
@@ -85,11 +85,15 @@ export function stageRows(
   const rows: Row[] = (manifest ?? []).map((stage) => ({
     stage: stage.id,
     label: stage.label,
-    kind: stage.executor,
+    executor: stage.executor,
   }));
   for (const step of steps) {
     if (!rows.some((row) => row.stage === step.stage_id)) {
-      rows.push({ stage: step.stage_id, label: step.name ?? step.stage_id, kind: step.executor });
+      rows.push({
+        stage: step.stage_id,
+        label: step.name ?? step.stage_id,
+        executor: step.executor,
+      });
     }
   }
   return rows;

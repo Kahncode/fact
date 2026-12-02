@@ -64,9 +64,9 @@ export function relativeTo(path: string, root: string | undefined): string {
 
 function* editCalls(agent: Agent): Generator<ToolCall> {
   for (const item of agent.items) {
-    if (item.kind === "work")
+    if (item.itemType === "work")
       for (const call of item.calls) if (EDIT_TOOLS.has(call.name)) yield call;
-    if (item.kind === "subagent") yield* editCalls(item.agent);
+    if (item.itemType === "subagent") yield* editCalls(item.agent);
   }
 }
 
@@ -105,9 +105,9 @@ export interface CallPlace {
 /** Where a tool call is in the transcript, or undefined. */
 export function findCall(agent: Agent, callId: string, path: string[] = []): CallPlace | undefined {
   for (const [index, item] of agent.items.entries()) {
-    if (item.kind === "work" && item.calls.some((call) => call.id === callId))
+    if (item.itemType === "work" && item.calls.some((call) => call.id === callId))
       return { path, index, key: item.key };
-    if (item.kind === "subagent") {
+    if (item.itemType === "subagent") {
       const found = findCall(item.agent, callId, [...path, item.agent.id]);
       if (found) return found;
     }

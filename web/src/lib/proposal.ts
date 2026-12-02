@@ -59,8 +59,8 @@ export function asApplied(value: unknown): Applied | undefined {
 
 /** One card of the tree: a task to create (with its depth under its parent) or an edit. */
 export type ProposalRow =
-  | { kind: "create"; task: ProposedTask; depth: number }
-  | { kind: "edit"; edit: TaskEdit; depth: number };
+  | { proposalRowType: "create"; task: ProposedTask; depth: number }
+  | { proposalRowType: "edit"; edit: TaskEdit; depth: number };
 
 /** The tasks to create as an indented tree, each under its parent of the proposal, then the edits. */
 export function proposalRows(proposal: Proposal): ProposalRow[] {
@@ -77,12 +77,15 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   const walk = (task: ProposedTask, depth: number) => {
     if (seen.has(task.ref)) return; // a cycle the API would refuse: never loop on it
     seen.add(task.ref);
-    rows.push({ kind: "create", task, depth });
+    rows.push({ proposalRowType: "create", task, depth });
     for (const child of children.get(task.ref) ?? []) walk(child, depth + 1);
   };
   for (const root of roots) walk(root, 0);
   for (const task of proposal.create) walk(task, 0); // what a cycle left out
-  return [...rows, ...proposal.edit.map((edit) => ({ kind: "edit" as const, edit, depth: 0 }))];
+  return [
+    ...rows,
+    ...proposal.edit.map((edit) => ({ proposalRowType: "edit" as const, edit, depth: 0 })),
+  ];
 }
 
 /** What Apply will do: the tasks it creates, and the ones it updates (edits, and tasks an earlier Apply created). */
@@ -150,7 +153,7 @@ export function removeEdit(proposal: Proposal, key: string): Proposal {
 }
 
 export interface DiffLine {
-  kind: "same" | "added" | "removed";
+  change: "same" | "added" | "removed";
   text: string;
 }
 
@@ -172,17 +175,17 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   let j = 0;
   while (i < a.length && j < b.length) {
     if (a[i] === b[j]) {
-      lines.push({ kind: "same", text: a[i] ?? "" });
+      lines.push({ change: "same", text: a[i] ?? "" });
       i++;
       j++;
     } else if (at(i + 1, j) >= at(i, j + 1)) {
-      lines.push({ kind: "removed", text: a[i++] ?? "" });
+      lines.push({ change: "removed", text: a[i++] ?? "" });
     } else {
-      lines.push({ kind: "added", text: b[j++] ?? "" });
+      lines.push({ change: "added", text: b[j++] ?? "" });
     }
   }
-  while (i < a.length) lines.push({ kind: "removed", text: a[i++] ?? "" });
-  while (j < b.length) lines.push({ kind: "added", text: b[j++] ?? "" });
+  while (i < a.length) lines.push({ change: "removed", text: a[i++] ?? "" });
+  while (j < b.length) lines.push({ change: "added", text: b[j++] ?? "" });
   return lines;
 }
 

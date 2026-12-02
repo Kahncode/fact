@@ -8,12 +8,12 @@ import { Select } from "@/components/ui/select";
 import {
   COMPLEXITIES,
   hasFilters,
-  KIND_LABELS,
+  PLANNING_PHASE_LABELS,
   PRIORITIES,
   SORT_LABELS,
   STATE_LABELS,
   TASK_SORTS,
-  TASK_KINDS,
+  PLANNING_PHASES,
   TASK_STATES,
   TASK_TYPES,
   type TasksSearch,
@@ -146,12 +146,12 @@ export function TasksToolbar({
         />
       )}
       <Choice
-        label="Kind"
+        label="Planning phase"
         any="All"
-        value={search.kind}
-        options={TASK_KINDS}
-        names={KIND_LABELS}
-        onChange={set("kind")}
+        value={search.planning_phase}
+        options={PLANNING_PHASES}
+        names={PLANNING_PHASE_LABELS}
+        onChange={set("planning_phase")}
       />
       <Choice label="Label" value={search.label} options={labels} onChange={set("label")} />
       <Choice label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />

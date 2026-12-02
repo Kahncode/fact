@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons";
-import { stepKindIcon } from "@/lib/icons";
+import { stepExecutorIcon } from "@/lib/icons";
 import type { Place, WizardStage } from "@/lib/onboarding";
 import { NODE_DOTS, NODE_STATUS_LABELS } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ export function OnboardingStages({ stages }: { stages: readonly WizardStage[] })
             )}
           >
             <StatusDot status={NODE_DOTS[stage.status]} />
-            <Icon name={stepKindIcon(stage.kind)} />
+            <Icon name={stepExecutorIcon(stage.executor)} />
             <span className="min-w-0 flex-1 truncate">{stage.label}</span>
             {stage.place === "done" && <Icon name="approve" className="text-status-passed" />}
           </li>

@@ -14,13 +14,13 @@ type TaskRun = NonNullable<Task["last_run"]>;
 type PR = Schemas["RunPR"];
 
 export type StatusDetail =
-  | { kind: "text"; text: string }
-  | { kind: "pr"; pr: PR }
-  | { kind: "position"; position: number }
+  | { lineType: "text"; text: string }
+  | { lineType: "pr"; pr: PR }
+  | { lineType: "position"; position: number }
   /** Next up's optimistic place: once these finish. */
-  | { kind: "after"; keys: readonly string[] }
+  | { lineType: "after"; keys: readonly string[] }
   /** The tasks it waits on, each shown with its own status. */
-  | { kind: "keys"; keys: readonly string[] };
+  | { lineType: "keys"; keys: readonly string[] };
 
 export interface TaskStatus {
   label: string;
@@ -41,7 +41,7 @@ const TONES = {
 
 function openPR(run: TaskRun | null | undefined): StatusDetail | undefined {
   const pr = run?.prs?.find((each) => each.state !== "merged" && each.state !== "closed");
-  return pr ? { kind: "pr", pr } : undefined;
+  return pr ? { lineType: "pr", pr } : undefined;
 }
 
 /** Whether the only things the task waits on are its own open sub-issues: a parent being worked, not a blocked task. */
@@ -75,9 +75,9 @@ export function runStatus(run: TaskRun): TaskStatus {
 /** Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. */
 function needsYouDetail(task: Task): StatusDetail {
   const run = task.last_run;
-  if (!run) return { kind: "text", text: "a task for you" };
+  if (!run) return { lineType: "text", text: "a task for you" };
   if (run.outcome === "failed" && task.failed_runs > 1) {
-    return { kind: "text", text: `failed ${String(task.failed_runs)} times in a row` };
+    return { lineType: "text", text: `failed ${String(task.failed_runs)} times in a row` };
   }
   const prClosed = run.prs?.some((pr) => pr.state === "closed");
   const ended: Record<string, string> = {
@@ -87,7 +87,7 @@ function needsYouDetail(task: Task): StatusDetail {
     nothing_to_do: "nothing to do",
     succeeded: prClosed ? "PR closed" : "PR not merged",
   };
-  return { kind: "text", text: ended[run.outcome ?? ""] ?? "run ended" };
+  return { lineType: "text", text: ended[run.outcome ?? ""] ?? "run ended" };
 }
 
 /** What holds a task held, in a few words. */
@@ -100,19 +100,19 @@ function heldStatus(task: Task): TaskStatus {
       return {
         label: "Needs you",
         tone: TONES.waiting,
-        detail: { kind: "text", text: `failed ${String(task.failed_runs)} times in a row` },
+        detail: { lineType: "text", text: `failed ${String(task.failed_runs)} times in a row` },
       };
     case "dependency": {
       const keys = task.waiting_on?.length ? task.waiting_on : task.blocked_by;
       if (isParentAtWork(task, keys)) {
         const text = plural(task.sub_issues.length, "open sub-issue");
-        return { label: "Parent", ...waiting, detail: { kind: "text", text } };
+        return { label: "Parent", ...waiting, detail: { lineType: "text", text } };
       }
-      return { label: "Waiting on", ...waiting, detail: { kind: "keys", keys } };
+      return { label: "Waiting on", ...waiting, detail: { lineType: "keys", keys } };
     }
     case "parent": {
       const keys = task.gated_by ? [task.gated_by] : task.blocked_by.slice(0, 1);
-      return { label: "Waiting on parent", ...waiting, detail: { kind: "keys", keys } };
+      return { label: "Waiting on parent", ...waiting, detail: { lineType: "keys", keys } };
     }
     case "paused":
       return { label: "Paused", ...waiting };
@@ -129,21 +129,21 @@ function heldStatus(task: Task): TaskStatus {
   }
   if (task.sub_issues.length > 0) {
     const detail = {
-      kind: "text" as const,
+      lineType: "text" as const,
       text: plural(task.sub_issues.length, "open sub-issue"),
     };
     return { label: "Parent", ...waiting, detail };
   }
   const outcome = task.last_run?.outcome;
   const label = outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "Ended";
-  return { label, ...waiting, detail: { kind: "text", text: "not started yet" } };
+  return { label, ...waiting, detail: { lineType: "text", text: "not started yet" } };
 }
 
 function closedStatus(task: Task): TaskStatus {
   const merged = task.last_run?.prs?.find((pr) => pr.state === "merged");
   const done = task.close_reason === "completed" || (!task.close_reason && merged);
   if (!done) return { label: "Closed", tone: TONES.queued };
-  return { label: "Done", tone: TONES.passed, detail: merged && { kind: "pr", pr: merged } };
+  return { label: "Done", tone: TONES.passed, detail: merged && { lineType: "pr", pr: merged } };
 }
 
 /**
@@ -154,10 +154,11 @@ export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
   const run = task.last_run;
   if (run && run.status !== "finished") return runStatus(run);
   if (task.queue === "running") return { label: "Starting", tone: TONES.queued };
-  if (after) return { label: "Ready", tone: TONES.passed, detail: { kind: "after", keys: after } };
+  if (after)
+    return { label: "Ready", tone: TONES.passed, detail: { lineType: "after", keys: after } };
   if (task.queue === "next") {
     const detail = task.position
-      ? { kind: "position" as const, position: task.position }
+      ? { lineType: "position" as const, position: task.position }
       : undefined;
     return { label: "Ready", tone: TONES.passed, detail };
   }

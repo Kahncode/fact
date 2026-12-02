@@ -22,7 +22,7 @@ export function CurrentStage({ run, stage }: { run: Run; stage: WizardStage | un
     );
   }
   const { step } = stage;
-  const gate = stage.kind === "gate" && step?.status === "waiting" && run.needs;
+  const gate = stage.executor === "gate" && step?.status === "waiting" && run.needs;
   return (
     <section aria-label="Current stage" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3">

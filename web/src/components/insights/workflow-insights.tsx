@@ -10,7 +10,7 @@ import { TokensSection } from "@/components/insights/tokens";
 import { VersionBar } from "@/components/insights/version-bar";
 import { VersionsTable } from "@/components/insights/versions";
 import { RunGraph, type StageLink } from "@/components/run/run-graph";
-import { StepLayout, type PanelKind } from "@/components/run/step-layout";
+import { StepLayout, type PanelType } from "@/components/run/step-layout";
 import { Heading } from "@/components/ui/heading";
 import { RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
 import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
@@ -25,7 +25,7 @@ type StageInsight = Schemas["StageInsight"];
 // its close button or Escape closes it. Picking a version (the bar, a chart's version line, a Versions row) filters the
 // numbers, the graph, the table and the panel to it, while the charts keep the whole window with its days highlighted.
 
-const STAGE_PANEL: PanelKind = { name: "stage panel", storageKey: "fact:stage-panel-width" };
+const STAGE_PANEL: PanelType = { name: "stage panel", storageKey: "fact:stage-panel-width" };
 const FIELDS = "input, textarea, select, [contenteditable=true]";
 
 /** The version's manifest, else the stages its runs ran, in the API's order. */
@@ -130,7 +130,7 @@ export function WorkflowInsightsView({
   return (
     <StepLayout
       className="flex flex-col gap-6 py-6 sm:py-8"
-      kind={STAGE_PANEL}
+      panelType={STAGE_PANEL}
       open={open}
       main={
         <>

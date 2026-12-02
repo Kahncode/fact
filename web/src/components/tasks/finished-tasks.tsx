@@ -89,16 +89,16 @@ export function FinishedTable({ rows, across }: { rows: readonly Finished[]; acr
 }
 
 function filtersOf(search: TasksSearch): FinishedFilters {
-  const { text, type, complexity, priority, kind } = search;
+  const { text, type, complexity, priority, planning_phase: phase } = search;
   // Ideas are a label to the API; a label picked as well wins
-  const label = search.label ?? (kind === "ideas" ? IDEA_LABEL : undefined);
+  const label = search.label ?? (phase === "idea" ? IDEA_LABEL : undefined);
   const filters = {
     text,
     label,
     type,
     complexity,
     priority,
-    draft: kind === "drafts" || undefined,
+    draft: phase === "draft" || undefined,
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
 }
