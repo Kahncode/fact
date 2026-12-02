@@ -19,6 +19,7 @@ function project(
     repositories: [],
     status,
     paused,
+    visibility: "private",
     open_runs: 0,
   };
 }

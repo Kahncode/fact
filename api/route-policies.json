@@ -270,6 +270,12 @@
     "policy": "project(read, by_project(project))"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project}/visibility",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/workflows",
     "class": "user",

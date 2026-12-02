@@ -22,6 +22,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
     repositories: [],
     status: "active",
     paused: false,
+    visibility: "private",
     open_runs: 0,
   };
 }

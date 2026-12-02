@@ -32,6 +32,7 @@ function project(paused: boolean, openRuns = 0, name = "acme"): Schemas["Project
       { full_name: "acme/home", role: "backend", default_branch: "trunk", merge_order: 0 },
     ],
     paused,
+    visibility: "private",
     open_runs: openRuns,
     held: [],
     settings: SETTINGS,
