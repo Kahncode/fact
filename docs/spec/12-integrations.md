@@ -76,6 +76,8 @@ A scheduled task (`05-domain-model.md`) is an internal task: declared in the pro
 
 Linear has native priority (Urgent, High, Medium, Low, or No priority, which counts as medium) and fact reads that instead of a label. GitHub's native Priority issue field and native issue types (both org-oriented; `Kahncode/fact` is a personal repository) are not read for now; mapping them (Priority field values one to one, Bug→`bug`, Feature→`feature`, Task→`chore`) is a later option, listed in `16-decisions.md`.
 
+When fact writes a planning proposal or a run's follow-ups (Apply), the labels a task may get are fact's, not the agent's (`fact.core.tasks.proposals`): a `type:*` and a `complexity:*` from this table (their values are `WORK_TYPES`, `EPIC_TYPE` and `COMPLEXITIES` in `fact.core.types`), and any label outside the `fact:*`, `type:*`, `complexity:*` and `priority:*` namespaces. Anything else (`type:security`, `complexity:small`, a `fact:*` or `priority:*` label the proposal's fields decide) is dropped, never created on the repository, and named (an edit's `remove_labels` likewise never removes a `fact:*` or `priority:*` label): in the Apply's result (`dropped_labels`), its log, in the planning conversation, or as the `follow_ups` step's warning.
+
 **Sync labels** on a project's Settings tab (`POST /api/v1/projects/{project}/labels/sync`) creates these labels on its task repository (and fixes color, description and case of existing ones; it never deletes labels).
 
 Removing `fact:ready` from an issue with a run in progress does not stop the run; stopping it in the UI does.

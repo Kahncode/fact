@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from fact.core.proposal import ApplyResult
 from pydantic import BaseModel
 
 REPLY_PROPERTY = {
@@ -30,3 +31,8 @@ def applied_text(result: object) -> str:
     if isinstance(result, BaseModel):
         return result.model_dump_json(indent=2)
     return str(result)
+
+
+def applied_problem(result: object) -> str | None:
+    """Say what an Apply did not write, for the conversation: a proposal's dropped labels; None when nothing."""
+    return result.dropped_text() if isinstance(result, ApplyResult) else None

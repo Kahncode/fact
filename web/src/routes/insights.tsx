@@ -6,10 +6,9 @@ import { ProjectInsightsView } from "@/components/insights/project-insights";
 import { RangeSwitch } from "@/components/insights/range-switch";
 import { WorkflowInsightsView } from "@/components/insights/workflow-insights";
 import type { ReactNode } from "react";
-import { Icon } from "@/components/icons";
-import { Page } from "@/components/page";
+import { Page, PageTitle } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
-import { FilterChip } from "@/components/ui/filter-chip";
+import { SideNav } from "@/components/ui/side-nav";
 import {
   DEFAULT_RANGE,
   RANGE_LABELS,
@@ -18,57 +17,49 @@ import {
   type Range,
 } from "@/lib/insights";
 import { useNow } from "@/lib/use-now";
-import { Heading } from "@/components/ui/heading";
 
-// A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights): a dashboard
-// picker, the project overview or one workflow's dashboard (`?workflow=<type>`, and `?version=<n>` for one of its
-// versions), over a time range (`?range=7d|30d|90d`, 30 days by default), in one row above the charts.
+// A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights; Insights
+// navigation: Left sidebar): the dashboard picked in the left sidebar, the project overview or one workflow's dashboard
+// (`?workflow=<type>`, and `?version=<n>` for one of its versions), over a time range (`?range=7d|30d|90d`, 30 days
+// by default) switched at the top right of the content.
 
-/** The dashboard picker: the project overview, or one workflow's dashboard (a workflow's per-stage numbers). */
-function Dashboards({
-  project,
-  search,
-  onSearchChange,
-}: {
-  project: string;
-  search: InsightsSearch;
-  onSearchChange: (search: InsightsSearch) => void;
-}) {
+const INSIGHTS = "/projects/$project/insights";
+
+/** The sidebar: the project overview, then one item per workflow (a workflow's per-stage numbers). */
+function Dashboards({ project, search }: { project: string; search: InsightsSearch }) {
   const workflows = useQuery(projectWorkflowsQuery(project));
   const names = (workflows.data?.workflows ?? []).map((workflow) => workflow.name);
+  // a workflow named in the URL keeps its item while the list loads, and once it is no longer defined
   if (search.workflow && !names.includes(search.workflow)) names.push(search.workflow);
-  const choices: { label: string; workflow: string | undefined }[] = [
-    { label: "Project overview", workflow: undefined },
-    ...names.map((name) => ({ label: name, workflow: name })),
-  ];
   return (
-    <div role="group" aria-label="Dashboard" className="flex flex-wrap gap-1">
-      {choices.map((choice) => {
-        const active = choice.workflow === search.workflow;
-        return (
-          <FilterChip
-            key={choice.label}
-            pressed={active}
-            aria-label={choice.workflow ? `Workflow ${choice.workflow}` : choice.label}
-            onClick={() => {
-              onSearchChange({ ...search, workflow: choice.workflow, version: undefined });
-            }}
-          >
-            {choice.workflow ? (
-              <>
-                <Icon name="workflow" />
-                Workflow <span aria-hidden="true">▸</span> {choice.label}
-              </>
-            ) : (
-              <>
-                <Icon name="insights" />
-                {choice.label}
-              </>
-            )}
-          </FilterChip>
-        );
-      })}
-    </div>
+    <SideNav
+      label="Insights"
+      groups={[
+        {
+          items: [
+            {
+              label: "Overview",
+              icon: "insights",
+              current: search.workflow === undefined,
+              link: { to: INSIGHTS, params: { project }, search: { range: search.range } },
+            },
+          ],
+        },
+        {
+          title: "Workflows",
+          items: names.map((name) => ({
+            label: name,
+            icon: "workflow",
+            current: name === search.workflow,
+            link: {
+              to: INSIGHTS,
+              params: { project },
+              search: { range: search.range, workflow: name },
+            },
+          })),
+        },
+      ]}
+    />
   );
 }
 
@@ -107,22 +98,29 @@ function WorkflowBody({
   workflow,
   range,
   version,
-  header,
+  sidebar,
+  ranges,
   onVersion,
 }: {
   project: string;
   workflow: string;
   range: Range;
   version: number | undefined;
-  header: ReactNode;
+  sidebar: ReactNode;
+  /** The range switch, at the title's right. */
+  ranges: ReactNode;
   onVersion: (version: number | undefined) => void;
 }) {
   const now = useNow(60_000); // the graph draws no running step: no need to tick every second
   const insights = useQuery(workflowInsightsQuery(project, workflow, range, version));
+  const subtitle = (
+    <>
+      Workflow <span className="font-mono font-bold">{workflow}</span>
+    </>
+  );
   if (insights.isPending || insights.isError) {
     return (
-      <Page title="Insights">
-        {header}
+      <Page title="Insights" subtitle={subtitle} actions={ranges} sidebar={sidebar}>
         {insights.isPending ? (
           <Loading label="Loading the insights…" />
         ) : (
@@ -139,12 +137,8 @@ function WorkflowBody({
       insights={insights.data}
       now={now}
       range={range}
-      header={
-        <>
-          <Heading level="page">Insights</Heading>
-          {header}
-        </>
-      }
+      sidebar={sidebar}
+      header={<PageTitle title="Insights" subtitle={subtitle} actions={ranges} />}
       pick={{
         version,
         onVersion: (picked, scroll) => {
@@ -166,12 +160,8 @@ export function InsightsPage({
   onSearchChange: (search: InsightsSearch) => void;
 }) {
   const range = search.range ?? DEFAULT_RANGE;
-  const toolbar = (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-      <Dashboards project={project} search={search} onSearchChange={onSearchChange} />
-      <Ranges search={search} onSearchChange={onSearchChange} />
-    </div>
-  );
+  const sidebar = <Dashboards project={project} search={search} />;
+  const ranges = <Ranges search={search} onSearchChange={onSearchChange} />;
   if (search.workflow) {
     // a workflow's dashboard opens a stage in the split view, so it lays the page out itself
     return (
@@ -180,7 +170,8 @@ export function InsightsPage({
         workflow={search.workflow}
         range={range}
         version={search.version}
-        header={toolbar}
+        sidebar={sidebar}
+        ranges={ranges}
         onVersion={(version) => {
           onSearchChange({ ...search, version });
         }}
@@ -188,8 +179,7 @@ export function InsightsPage({
     );
   }
   return (
-    <Page title="Insights">
-      {toolbar}
+    <Page title="Insights" actions={ranges} sidebar={sidebar}>
       <ProjectBody project={project} range={range} />
     </Page>
   );

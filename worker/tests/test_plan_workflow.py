@@ -55,7 +55,7 @@ class Planner:
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         self.applied.append(spec)
-        return ApplyResult(created={"api": "gh:acme/widget#9"})
+        return ApplyResult(created={"api": "gh:acme/widget#9"}, dropped_labels={"gh:acme/widget#9": ["type:security"]})
 
 
 async def _waiting(handle: WorkflowHandle, turns: int) -> WorkflowStatus:
@@ -95,11 +95,17 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
     assert REFUSED in planner.turns[1].context  # the agent hears its checkpoint pushed nothing
     assert planner.turns[1].context.endswith("1.1 yes")
     assert after_apply.session is not None
-    assert after_apply.session.applied == {"created": {"api": "gh:acme/widget#9"}, "edited": []}
+    assert after_apply.session.applied == {
+        "created": {"api": "gh:acme/widget#9"},
+        "edited": [],
+        "dropped_labels": {"gh:acme/widget#9": ["type:security"]},
+    }
     [applied] = planner.applied
     assert (applied.run_id, applied.project, applied.notify) == ("run-1", "acme", False)  # the person just applied
     assert [t.ref for t in applied.proposal.create] == ["api"]
-    assert any("gh:acme/widget#9" in m.body for m in planner.messages if m.author_type == AuthorType.FACT)
+    said = [m.body for m in planner.messages if m.author_type == AuthorType.FACT]
+    assert any("gh:acme/widget#9" in body for body in said)
+    assert any(body.startswith("Labels not written") and "type:security" in body for body in said)  # said apart
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not [s for s in fakes.of(SHELL_STEP) if s.check == "setup"]  # light: no setup
     assert [c.planning for c in fakes.of(CHECKPOINT)] == [True, True]  # one per turn, to the default branch

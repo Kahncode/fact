@@ -42,6 +42,7 @@ async def test_a_parent_with_three_sub_issues_and_a_dependency() -> None:
     assert tracker.labels(n["Epic"]) == {"type:epic", "fact:planned"}
     assert tracker.labels(n["Model"]) == {"fact:ready", "priority:high"}
     assert tracker.labels(n["UI"]) == {"type:feature", "fact:ready"}  # never a label only the factory sets
+    assert result.dropped_labels == {_key(2): ["fact:needs-human"]}
     assert tracker.parents == {n["Model"]: n["Epic"], n["API"]: n["Epic"], n["UI"]: n["Epic"]}
     assert tracker.blockers == {n["API"]: [n["Model"]]}
     assert {title: tracker.status(i) for title, i in n.items()} == {
@@ -155,6 +156,44 @@ async def test_an_idea_gets_fact_idea_alone_and_no_status_and_a_retry_creates_it
     assert tracker.status(n["Idea"]) is None
     assert tracker.labels(n["Planned"]) == {"fact:planned"}
     assert tracker.status(n["Planned"]) == "Backlog"
+
+
+async def test_only_the_labels_fact_defines_are_written_and_the_others_are_named() -> None:
+    tracker = FakeTracker()
+    old = tracker.add("Old", ("fact:planned", "type:secutiry"))
+    labels = ["type:security", "complexity:small", "type:bug", "Complexity:Standard", "area:ui", "fact:custom"]
+    edit = TaskEdit(
+        key=_key(old), add_labels=["type:refactor", "type:chore", "area:api"], remove_labels=["type:secutiry"]
+    )
+    proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=labels)], edit=[edit])
+
+    result = await apply(source(tracker), proposal, RUN)
+    again = await apply(source(tracker), proposal, RUN)  # another Apply finds the task and drops the same labels
+
+    new = _by_title(tracker)["T"]
+    assert tracker.labels(new) == {"type:bug", "Complexity:Standard", "area:ui", "fact:planned"}
+    assert tracker.labels(old) == {"fact:planned", "type:chore", "area:api"}  # an invalid label can be removed
+    assert result.dropped_labels == {
+        _key(new): ["type:security", "complexity:small", "fact:custom"],
+        _key(old): ["type:refactor"],
+    }
+    assert again == result
+    assert "type:security" in (result.dropped_text() or "")
+
+
+async def test_no_fact_label_is_written_by_name_and_each_is_named() -> None:
+    tracker = FakeTracker()
+    old = tracker.add("Old", ("fact:ready", "fact:running", "fact:foo", "type:bug"))
+    own = ["fact:running", "fact:ready", "fact:foo"]
+    edit = TaskEdit(key=_key(old), add_labels=own, remove_labels=[*own, "type:bug"])
+    proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=own)], edit=[edit])
+
+    result = await apply(source(tracker), proposal, RUN)
+
+    new = _by_title(tracker)["T"]
+    assert tracker.labels(new) == {"fact:planned"}  # its `ready` field decides, not its labels
+    assert tracker.labels(old) == {"fact:ready", "fact:running", "fact:foo"}  # none removed, the type is
+    assert result.dropped_labels == {_key(new): own, _key(old): own}  # each named once
 
 
 def test_a_task_cannot_be_both_ready_and_an_idea() -> None:

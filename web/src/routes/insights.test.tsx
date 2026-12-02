@@ -1,9 +1,10 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
-import { renderWithQuery } from "@/test/render";
+import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // The project overview's seeded numbers; the test checks the page shows them as the API gave them (a workflow's
@@ -132,7 +133,7 @@ function tile(name: string) {
 
 test("the project overview shows the seeded totals, PRs merged, runs, cost and human actions per day", async () => {
   serve();
-  renderWithQuery(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
+  renderWithRouter(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
 
   expect(await screen.findByRole("group", { name: "Runs" })).toHaveTextContent("7");
   expect(tile("Tasks done").getByText("3")).toBeInTheDocument();
@@ -200,10 +201,10 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   ]);
 });
 
-test("choosing a range or a dashboard changes the search", async () => {
+test("the range switch changes the search", async () => {
   serve();
   const changes: unknown[] = [];
-  renderWithQuery(
+  renderWithRouter(
     <InsightsPage
       project="acme"
       search={{}}
@@ -212,13 +213,37 @@ test("choosing a range or a dashboard changes the search", async () => {
       }}
     />,
   );
-  await screen.findByRole("group", { name: "Runs" });
+  fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
 
-  fireEvent.click(screen.getByRole("button", { name: "7 days" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Workflow standard" }));
+  expect(changes).toEqual([{ range: "7d" }]);
+});
 
-  expect(changes).toEqual([
-    { range: "7d", workflow: undefined },
-    { range: undefined, workflow: "standard", version: undefined },
-  ]);
+test("the sidebar picks the dashboard: a workflow sets ?workflow=, Overview clears it and the version", async () => {
+  serve();
+  server.use(
+    http.get(
+      "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
+      () => new HttpResponse(null, { status: 404 }),
+    ),
+  );
+  renderWithRouter(
+    <InsightsPage
+      project="acme"
+      search={{ range: "7d", workflow: "retired", version: 2 }}
+      onSearchChange={() => undefined}
+    />,
+  );
+  const nav = within(await screen.findByRole("navigation", { name: "Insights" }));
+  const workflows = within(nav.getByRole("group", { name: "Workflows" }));
+  // a workflow named in the URL but no longer defined keeps its item, current while a version is picked
+  expect(await workflows.findByRole("link", { name: "standard" })).toHaveAttribute(
+    "href",
+    "/projects/acme/insights?range=7d&workflow=standard",
+  );
+  expect(workflows.getByRole("link", { name: "retired" })).toHaveAttribute("aria-current", "page");
+  expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute(
+    "href",
+    "/projects/acme/insights?range=7d",
+  );
+  expect(nav.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
 });

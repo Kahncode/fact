@@ -25,7 +25,9 @@ task_source:
 workflows:
   default: standard
 """
-IDEAS = Proposal(create=[ProposedTask(ref="follow-up-1", title="Refactor it", idea=True)])
+IDEAS = Proposal(
+    create=[ProposedTask(ref="follow-up-1", title="Refactor it", idea=True, labels=["type:chore", "complexity:small"])]
+)
 
 
 class FakeWriter:
@@ -78,7 +80,7 @@ async def _step(client: httpx.AsyncClient, run_id: str) -> dict:
     return step
 
 
-async def test_it_files_the_ideas_and_lists_what_it_did_not_create(
+async def test_it_files_the_ideas_and_lists_what_it_did_not_create_or_label(
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = FakeWriter()
@@ -87,13 +89,14 @@ async def test_it_files_the_ideas_and_lists_what_it_did_not_create(
     result = await _activities(tmp_path, client).file_follow_ups(_spec(run_id, not_created=["Sixth"]))
 
     assert result.created == {"follow-up-1": "gh:acme/widget#11"}
-    assert writer.created == [["fact:idea"]]
+    assert writer.created == [["type:chore", "fact:idea"]]  # `complexity:small` is not fact's
     step = await _step(client, run_id)
     assert step["outcome"] == "passed"
     assert step["outputs"]["created"] == result.created
     assert step["outputs"]["tasks"] == {"created": list(result.created.values()), "edited": []}  # the step panel's list
     assert step["outputs"]["not_created"] == ["Sixth"]
     assert "Sixth" in step["outputs"]["warning"] == result.warning
+    assert "complexity:small" in result.warning
 
 
 async def test_a_failure_to_create_is_a_warning_on_a_passed_step(

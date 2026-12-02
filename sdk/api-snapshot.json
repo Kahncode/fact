@@ -430,6 +430,7 @@
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
         "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
+        "dropped_text": "def (self) -> str | None",
         "from_orm": "classmethod (obj: Any) -> Self",
         "json": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, encoder: Callable[[Any], Any] | None = PydanticUndefined, models_as_dict: bool = PydanticUndefined, **dumps_kwargs: Any) -> str",
         "model_computed_fields": "attribute: deprecated_instance_property",
@@ -456,7 +457,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>) -> None"
+      "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>) -> None"
     },
     "ChangeSet": {
       "entry_type": "class",
@@ -1089,5 +1090,5 @@
       "passed": 0
     }
   },
-  "version": "0.11.2"
+  "version": "0.11.3"
 }
