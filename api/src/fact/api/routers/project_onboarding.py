@@ -117,7 +117,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     try:
-        project = await register(session, body.name, body.home, branch)
+        project = await register(session, request.app.state.settings, body.name, body.home, branch)
         await session.commit()
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc

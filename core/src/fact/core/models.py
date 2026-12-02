@@ -47,7 +47,7 @@ from sqlalchemy import (
     false,
 )
 from sqlalchemy.engine import Dialect
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 USD = Numeric(12, 6)
 
@@ -86,6 +86,19 @@ def _ts(*, nullable: bool = True, default_now: bool = False) -> Mapped[Any]:
     return mapped_column(UTCDateTime(), nullable=nullable, default=utcnow if default_now else None)
 
 
+class Organization(Base):
+    """
+    The owner of projects: `_factory` (the factory's own) or `default` (every other), rows the API ensures at start.
+
+    No UI or API of its own yet (`docs/spec/16-decisions.md`, Organizations are rows, not a UI).
+    """
+
+    __tablename__ = "organizations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+
+
 class Project(Base):
     """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
 
@@ -101,8 +114,14 @@ class Project(Base):
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # `onboarding` (`fact.core.enums.ProjectStatus`): nothing of it is loaded or scheduled until it is activated
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
-    # the factory's own (`_factory`, set by the API at every start): only a factory admin reaches it (`fact.api.auth.access`)
+    # unused since `organization_id` replaced it (a project of the `_factory` organization is internal); dropped later
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # its owner (`fact.api.organizations`, set at registration and at every API start for a project without one); a
+    # project of `_factory` is internal: only a factory admin reaches it (`fact.api.auth.access`)
+    organization_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organizations.id", name="fk_projects_organization_id_organizations")
+    )
+    organization: Mapped[Organization | None] = relationship(lazy="selectin")
     # `private` or `public` (`fact.core.enums.ProjectVisibility`): set through `PUT /projects/{project}/visibility`
     visibility: Mapped[str] = mapped_column(
         String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
