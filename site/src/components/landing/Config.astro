@@ -31,7 +31,7 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
         <Content />
       </div>
     </div>
-    <div class="relative grid gap-[34px]">
+    <div class="relative grid gap-[34px] [&>*]:min-w-0">
       <NoteCard tilt={1} tapes={["left:40px;top:-12px;transform:rotate(-3deg)"]} id="code-card">
         <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5 font-mono text-xs text-ink-muted">
           <span>{data.code_path}</span>
@@ -39,7 +39,7 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
         </div>
         <WorkflowCode code={data.code} />
       </NoteCard>
-      <RunGraph nodes={workflow} nodeWidth="104px" label={data.code_path} class="p-3.5" />
+      <RunGraph nodes={workflow} nodeWidth="116px" label={data.code_path} class="p-3.5" />
       <HandNote tilt={3} place="right:-4px;top:-34px">
         {data.note}
       </HandNote>

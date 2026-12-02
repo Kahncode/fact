@@ -63,6 +63,7 @@ export function drawScrollLine(reduced: boolean) {
   if (!path) return;
   const length = path.getTotalLength();
   path.style.strokeDasharray = String(length);
+  path.style.strokeDashoffset = "0";
   if (reduced) return;
 
   // the path's height at evenly spaced lengths, to find how much of it lies above a given point of the page

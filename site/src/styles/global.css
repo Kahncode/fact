@@ -109,6 +109,10 @@
   grid-template-columns: 1fr;
   gap: 40px;
   align-items: center;
+  /* a column never grows past its share for a wide child (a code card scrolls inside instead) */
+  & > * {
+    min-width: 0;
+  }
   @media (min-width: 901px) {
     grid-template-columns: 1fr 1.15fr;
     gap: 72px;

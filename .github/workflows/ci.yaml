@@ -130,9 +130,11 @@ jobs:
               - "site/**"
               - "docs/web/design/tokens.json"
               - "scripts/site_tokens.py"
+              - "scripts/site_paper.py"
+              - "web/public/brand/logomark.png"
 
   site:
-    # The site's checks: lint, types, its token CSS against tokens.json, the build. Deploying to Cloudflare Pages is
+    # The site's checks: lint, types, its token CSS against tokens.json, the build (which runs scripts/site_paper.py). Deploying to Cloudflare Pages is
     # Pages' own, once a person connects the project.
     needs: site-changes
     if: needs.site-changes.outputs.site == 'true'
@@ -143,7 +145,10 @@ jobs:
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
     steps:
+      # with LFS: the build turns the logomark (web/public/brand/logomark.png) into the site's (scripts/site_paper.py)
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"

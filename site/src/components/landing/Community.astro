@@ -40,14 +40,14 @@ const { discord, list } = data;
       <Illustration {...data.illustration} width={220} height={150} />
     </div>
     <div class="grid gap-4">
-      <div class="rounded-md border bg-card px-5 py-4 shadow-popover">
+      <div class="rounded-md border bg-card px-5 py-4 text-sm shadow-popover">
         <h3 class="text-lg leading-7">{discord.title}</h3>
         <p class="mt-0.5 mb-3 text-ink/90">{discord.body}</p>
         <Button href={resolve(discord.cta.link, all)} variant="primary">
           {discord.cta.label}
         </Button>
       </div>
-      <div class="rounded-md border bg-card px-5 py-4 shadow-popover">
+      <div class="rounded-md border bg-card px-5 py-4 text-sm shadow-popover">
         <h3 class="text-lg leading-7">{list.title}</h3>
         <p class="mt-0.5 mb-1 text-ink/90">{list.body}</p>
         <SubscribeForm {...list} privacyHref={resolve("privacy", all) ?? "/privacy"} />

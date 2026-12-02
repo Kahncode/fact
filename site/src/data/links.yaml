@@ -6,7 +6,8 @@ see_it: https://github.com/Kahncode/fact
 discord: ""
 docs: /docs/
 privacy: /privacy
-kahncode: https://kahncode.com
+# the footer's credit line
+credit: https://kahncode.com
 # For the privacy page (the signup task): who controls the list, and how to reach them.
 controller_name: ""
 privacy_contact: ""

@@ -8,6 +8,7 @@ import type { Options } from "roughjs/bin/core";
 
 const NS = "http://www.w3.org/2000/svg";
 const DRAWN = "pencil-drawn";
+const STACKED = 900;
 
 interface Box {
   x: number;
@@ -90,6 +91,8 @@ function annotate(section: HTMLElement, reduced: boolean) {
     const loop = { ...base, fill: "none", stroke: token("--sage"), strokeWidth: 2.6 };
     add(pen.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w + 48, r.h + 16, loop), 0.2);
   }
+  // the arrows join things side by side; stacked in one column (below 900 px) they would cross the cards
+  if (innerWidth <= STACKED) return;
   section.querySelectorAll<HTMLElement>("[data-pencil-arrow]").forEach((source, i) => {
     const target = document.getElementById(source.dataset.pencilArrow ?? "");
     const from = boxIn(source, bounds);

@@ -1,25 +1,43 @@
 # Site design
 
-The look of `sofact.dev` (`docs/spec/20-site.md`, Look). It is the web app's design system (`docs/web/design/DESIGN.md`) plus the site-only flair below: read that file first.
+The look of `sofact.dev` (`docs/spec/20-site.md`, Look). It is the web app's design system (`docs/web/design/DESIGN.md`) plus the site-only flair below: read that file first. The landing page is built; this file and the components in `src/components/` are its reference.
 
 ## Shared with the app
 
-- **Tokens:** `src/styles/tokens.css`, generated from `docs/web/design/tokens.json` by `scripts/site_tokens.py` (never edited by hand; CI's `--check` fails when it is stale). Light only. Tailwind names them as the app does: `bg-card`, `text-ink-muted`, `border-border`, `bg-paper-raised`, `text-sage-ink`, `bg-status-failed`.
-- **Fonts:** Fraunces (`font-heading`), DM Sans (`font-sans`) and JetBrains Mono (`font-mono`) as in the app, plus Caveat (`font-hand`), the site's handwriting. All self-hosted from `@fontsource-variable`; the site requests nothing from another origin.
-- **Components from the app, as they are:** the run graph's nodes and edges, status chips and dots, the Needs-you callout, buttons, key-value and log rows. No hand-drawn touch on data, tables, charts or the graph.
+- **Tokens:** `src/styles/tokens.css`, generated from `docs/web/design/tokens.json` by `scripts/site_tokens.py` (never edited by hand; CI's `--check` fails when it is stale). Light only. Tailwind names them as the app does: `bg-card`, `text-ink-muted`, `border-border`, `bg-paper-raised`, `text-sage-ink`, `bg-status-failed`, `shadow-popover`.
+- **Fonts:** Fraunces with its optical-size axis (`font-heading`), DM Sans (`font-sans`) and JetBrains Mono (`font-mono`) as in the app, plus Caveat (`font-hand`), the site's handwriting. All self-hosted from `@fontsource-variable`; the site requests nothing from another origin.
+- **Components from the app, as they are:** the run graph's nodes and edges, status chips and dots, the Needs-you callout, buttons. No hand-drawn touch on data, tables, charts or the graph.
+
+| Component             | Rule                                                                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`              | The app's four levels (`primary`, `secondary`, `tertiary`, `destructive`), square 6 px corners, a fill or a border always. `lg` (40 px) is the page's big action, `sm` (32 px) the header's. With no `href` (a link not set yet in `links.yaml`) it shows disabled. |
+| `Chip`                | A status chip (dot and word, `status`), a PR state chip (`pr`), or with `tag` a mono tag. Square, bordered, on `card`.                                                                                                                                              |
+| `StatusDot`           | The app's five statuses, sizes 8, 10, 12, `pulse` for running. Never the only carrier of a status.                                                                                                                                                                  |
+| `RunGraph`, `RunNode` | The app's node and edge rules: a node's 2 px border is its status, dashed when not started; an edge into a reached node is solid `graph-taken`, else dashed `graph-untaken`; the dotted raised-paper canvas. The pencil never draws on it.                          |
+| `NeedsYouCard`        | The app's Needs-you callout (Callout `attention`): chip, count, title, the machine detail in mono, Retry and Stop as a picture of the buttons.                                                                                                                      |
+| `DayTimeline`         | A day as a chart: hour ticks, fact's runs as `chart-merged-by-fact` bars, your lane with a `status-waiting` mark per question. Sample data, labelled so.                                                                                                            |
+| `SubscribeForm`       | The app's field recipe (`field` fill, 36 px) and a secondary button; posts to `/api/subscribe`, plain or with `fetch`, and says sending, the confirmation or the error under the field.                                                                             |
 
 ## The page
 
-- **Paper:** the page is `paper` with a fractal-noise grain over it (`body`, `src/styles/global.css`).
+- **Paper:** the page is `paper` with a fractal-noise grain over it (`body`, `src/styles/global.css`); body text 17 / 1.6.
+- **Section** (`Section`): the page's width (`wrap`, 1160 px, 28 px gutters), 112 px of padding (72 below 900 px), the dot grid behind. `alt` is the sunken paper with torn edges. Sections alternate plain and sunken.
 - **Dot grid:** `dot-grid`, an absolute layer of faint graph dots fading towards the edges, inside a `relative` section.
-- **Reduced motion:** under `prefers-reduced-motion` nothing animates; strokes show finished, the cursor trail and the wall of runs stay still.
+- **Split** (`split`, `split-rev`): copy and picture side by side (1 : 1.15), copy right with `split-rev`; one column below 900 px.
+- **Section heading** (`SectionHeading`): the mono uppercase eyebrow in `sage-ink`, the title in Fraunces at 32-48 px (36-64 px `display`), words to circle named by the copy.
+- **Copy apart from layout:** every word comes from `src/content/landing/`, every link from `src/data/links.yaml`, every figure from `src/data/facts.json`, every number of a sample widget from `src/samples/landing.yaml`. A component types none.
+- **Reduced motion:** under `prefers-reduced-motion` nothing animates; strokes show finished, the cursor trail is off and the wall of runs stands still.
+- **Below 900 px** the hero's right side (the wall, the card, the note) is hidden and the hero stacks; splits go to one column; the pencil draws no arrows.
 
 ## Site-only flair
 
-One rule each, filled in by the task that builds it.
-
-- **Tape:** _to be built._
-- **Hand note:** _to be built._
-- **Torn section edge:** _to be built._
-- **Illustration:** _to be built._
-- **Cursor trail:** _to be built._
+- **Tape** (`Tape`): an 84 × 24 px strip of `--tape` (translucent yellow-beige) with `shadow-sm`, rotated a few degrees, over a card's top edge.
+- **Note card** (`NoteCard`): a UI re-render taped to the page: the app's surface with `shadow-popover`, rotated ±1-2°, one or two tapes. `tone="attention"` is the Needs-you fill.
+- **Hand note** (`HandNote`): a margin note in Caveat bold, 24-25 px, `sage-ink`, rotated −4° to 3°, placed absolutely beside what it talks about, never over it. Lowercase, like a note.
+- **Torn section edge** (`torn`): a 14 px wavy strip of the page's paper over the top and the bottom of a sunken section.
+- **Illustration** (`Illustration`): a generated pencil image in a section's background, never the hero and never the subject, shown with `mix-blend-mode: multiply` after `scripts/site_paper.py` made its cream background white. A person commits `src/assets/illustrations/<name>.png`; the build writes `<name>.webp`. Until then the slot is a dashed box naming the picture. It always has its alt text.
+- **Logomark:** the app's `web/public/brand/logomark.png`, through `site_paper.py` and multiply, so no square shows on the paper.
+- **Wall of runs** (`RunWall`): three columns of mono run lines (✓ in ANSI green, ✗ in ANSI red) at 62% opacity, scrolling up at different speeds behind the hero's card, faded at top and bottom. Built at build time from the seeded sample list.
+- **The pencil** (`Pencil`, `src/scripts/pencil.ts`): rough.js strokes at roughness 2 and bowing 0.8, masked with a graphite grain filter: a loop in `sage` around the words a heading names (`data-pencil="circle"`) and arrows in `sage-ink` from an element to the one it points at (`data-pencil-arrow="<id>"`). Beside or around text, never on data, a table, a chart or the run graph. Each stroke draws itself (stroke-dashoffset) when a fifth of its section is in view, and all are redrawn when the window is resized. Without JavaScript none is drawn and the page is complete.
+- **Scroll line** (`src/scripts/scroll-line.ts`): one faint graphite line down the left margin from under the hero to the last section, lengthening as the page scrolls; left out where the margin is narrower than 72 px.
+- **Cursor trail** (`src/scripts/trail.ts`): a faint graphite line behind a mouse pointer on a fixed canvas, each point gone after 650 ms. Off on touch devices and under reduced motion.

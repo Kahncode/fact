@@ -6,5 +6,5 @@ links:
   - { label: Discord, link: discord }
   - { label: Docs, link: docs }
   - { label: Privacy, link: privacy }
-credit_link: kahncode
+credit_link: credit
 ---
