@@ -48,6 +48,7 @@ class FakeGitHub:
     page_size: int = 100  # of `/installation/repositories`
     more_installations: list[int] = field(default_factory=list)  # listed besides INSTALLATION_ID, with no repository
     suspended: set[int] = field(default_factory=set)  # installations whose tokens are refused
+    public: set[str] = field(default_factory=set)  # installed repositories that are public; the others are private
 
     @property
     def transport(self) -> httpx.MockTransport:
@@ -81,7 +82,13 @@ class FakeGitHub:
         return httpx.Response(201, json={"token": token, "expires_at": expires})
 
     def _listing(self, request: httpx.Request) -> httpx.Response:
-        """Answer the listing of the App's installations, and of its one installation's repositories by page."""
+        """Answer the listings of the App's installations and of its one installation's repositories, and a repository."""
+        repo = request.url.path.removeprefix("/repos/").lower()
+        if request.url.path.startswith("/repos/") and repo.count("/") == 1:
+            visibility = "public" if repo in self.public else "private"
+            return httpx.Response(
+                200, json={"full_name": repo, "private": repo not in self.public, "visibility": visibility}
+            )
         if request.url.path == "/app/installations":
             listed = [INSTALLATION_ID, *self.more_installations]
             return httpx.Response(200, json=[{"id": i, "account": {"login": "Kahncode"}} for i in listed])
@@ -219,6 +226,15 @@ async def test_reachable_repositories_fail_when_every_installation_fails(gh: Git
 
     with pytest.raises(GitHubError, match="suspended"):
         await gh.reachable_repositories()
+
+
+async def test_is_public_reads_the_repository_now(gh: GitHubApp, fake: FakeGitHub) -> None:
+    private = await gh.is_public("Kahncode/fact")
+    fake.public.add("kahncode/fact")
+    public = await gh.is_public("Kahncode/fact")
+
+    assert (private, public) == (False, True)
+    assert fake.paths().count("GET /repos/Kahncode/fact") == len([private, public])  # read each time
 
 
 async def test_bot_identity(gh: GitHubApp, fake: FakeGitHub) -> None:

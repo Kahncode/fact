@@ -31,6 +31,13 @@ class AccessSource(StrEnum):
     GITHUB = "github"
 
 
+class ProjectVisibility(StrEnum):
+    """Who reads a project (`16-decisions.md`, Public projects): set by an admin, never in `.fact/project.yaml`."""
+
+    PRIVATE = "private"  # only those `can` lets in
+    PUBLIC = "public"  # anyone, signed in or not, read only; made so only while every repository was public on GitHub
+
+
 class RunOutcome(StrEnum):
     """How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`)."""
 

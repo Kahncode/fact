@@ -19,7 +19,15 @@ from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
-from fact.core.enums import NotificationSeverity, ProjectStatus, RunStatus, RunTrigger, StartedBy, StepStatus
+from fact.core.enums import (
+    NotificationSeverity,
+    ProjectStatus,
+    ProjectVisibility,
+    RunStatus,
+    RunTrigger,
+    StartedBy,
+    StepStatus,
+)
 from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.usage_models import UsageAccount  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
@@ -95,6 +103,10 @@ class Project(Base):
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
     # the factory's own (`factory`, set by the API at every start): only a factory admin reaches it (`fact.api.auth.access`)
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # `private` or `public` (`fact.core.enums.ProjectVisibility`): set through `PUT /projects/{project}/visibility`
+    visibility: Mapped[str] = mapped_column(
+        String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
+    )
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 

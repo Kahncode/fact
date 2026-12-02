@@ -3,9 +3,9 @@ project access: `users` (each person who signed in) and `project_access` (their 
 
 Additive: two new tables.
 
-Revision ID: c2e4f6a8b0d3
-Revises: b1d3e5f7a9c2
-Create Date: 2026-12-02 04:00:00.000000
+Revision ID: d3f5a7b9c1e5
+Revises: c2e4f6a8b0d3
+Create Date: 2026-12-02 05:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "c2e4f6a8b0d3"  # pragma: allowlist secret
-down_revision: str | None = "b1d3e5f7a9c2"  # pragma: allowlist secret
+revision: str = "d3f5a7b9c1e5"  # pragma: allowlist secret
+down_revision: str | None = "c2e4f6a8b0d3"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
