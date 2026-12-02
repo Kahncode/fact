@@ -35,6 +35,15 @@ def test_can(principal: Principal, action: Action, *, normal: bool, internal: bo
     assert can(viewer, Project(name="factory", internal=True), action) is internal
 
 
+def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal() -> None:
+    anonymous = Viewer(Principal.ANONYMOUS)
+    public = Project(name="acme", internal=False, visibility="public")
+    assert can(anonymous, public, Action.READ)
+    assert not can(anonymous, public, Action.WRITE)
+    assert not can(anonymous, Project(name="acme", internal=False, visibility="private"), Action.READ)
+    assert not can(anonymous, Project(name="factory", internal=True, visibility="public"), Action.READ)
+
+
 def test_a_route_s_policy_is_read_from_its_dependant() -> None:
     router = APIRouter()
     declared = {
@@ -143,7 +152,7 @@ def _headers(app: FastAPI, settings: Settings, principal: str) -> dict[str, str]
         ("user", HTTPStatus.OK, HTTPStatus.OK),
         ("service", HTTPStatus.OK, HTTPStatus.OK),
         ("runner", HTTPStatus.NOT_FOUND, HTTPStatus.NOT_FOUND),
-        ("anonymous", HTTPStatus.NOT_FOUND, HTTPStatus.NOT_FOUND),
+        ("anonymous", HTTPStatus.UNAUTHORIZED, HTTPStatus.UNAUTHORIZED),  # a read not marked for anonymous visitors
     ],
 )
 async def test_a_project_policy_answers_404_to_whoever_may_not(

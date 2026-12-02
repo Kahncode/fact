@@ -72,7 +72,7 @@ function Log({ step }: { step: Step }) {
   return (
     <LogView
       key={step.id}
-      stepId={step.id}
+      step={step}
       live={step.status !== "finished"}
       download={downloadUrl(step.log_ref ?? artifactKey(step, "output.log"))}
     />
@@ -85,7 +85,7 @@ function shownTabs(flags: [Tab, unknown][]): Tab[] {
 }
 
 function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
-  const output = useOutputStream(step.id, "transcript", parseMessage);
+  const output = useOutputStream(step, "transcript", parseMessage);
   const root = useMemo(
     () => buildTranscript(output.items, output.count),
     [output.items, output.count],

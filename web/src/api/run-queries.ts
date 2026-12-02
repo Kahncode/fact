@@ -7,6 +7,35 @@ import { api } from "@/api/client";
 
 const LIVE_STATUS_MS = 10_000; // queued instructions leave once a session takes them, which sends no hint
 
+/** A step's output files: its log, and an agent step's transcript. */
+export type OutputName = "log" | "transcript";
+
+/** A step attempt, as its output is read: the run, the stage and the attempt. */
+export interface StepAttempt {
+  run_id: string;
+  stage_id: string;
+  attempt: number;
+}
+
+/**
+ * The one path the UI reads a step attempt's log or transcript through, signed in or not: an output stream from byte
+ * `offset` (`@/lib/output-stream`). A visitor of a public project who is not signed in gets every line scrubbed.
+ */
+export function stepOutputUrl(step: StepAttempt, name: OutputName, offset: number): string {
+  const path = [
+    "/api/v1/runs",
+    encodeURIComponent(step.run_id),
+    "stages",
+    encodeURIComponent(step.stage_id),
+    "attempts",
+    String(step.attempt),
+    "output",
+    name,
+    "stream",
+  ].join("/");
+  return `${path}?offset=${String(offset)}`;
+}
+
 export function runQuery(runId: string) {
   return queryOptions({
     queryKey: ["runs", "detail", runId],

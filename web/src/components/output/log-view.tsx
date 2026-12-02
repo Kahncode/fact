@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { VirtualList } from "@/components/output/virtual-list";
 import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
-import { useOutputStream } from "@/lib/output-stream";
+import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
 
 // A step attempt's log (docs/spec/11-ui-and-notifications.md, Step output): ANSI colors, line numbers, search,
 // follow while the step runs, download. It reads the output stream from the start and keeps up as lines arrive.
@@ -114,15 +114,15 @@ function SearchBox({
 }
 
 export function LogView({
-  stepId,
+  step,
   live,
   download,
 }: {
-  stepId: string;
+  step: StepAttempt;
   live: boolean;
   download: string;
 }) {
-  const output = useOutputStream(stepId, "log", asLine);
+  const output = useOutputStream(step, "log", asLine);
   const [follow, setFollow] = useState(live); // a finished log opens at its start
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(0);

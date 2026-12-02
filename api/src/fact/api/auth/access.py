@@ -3,13 +3,15 @@ Who may do what to a project: the one decision every project policy asks (`docs/
 
 `can(viewer, project, action)` is the only place access is decided; routes and policies ask it and never check again.
 Today a signed-in account and the factory's own service credential may read and write any project but an internal
-one, which only a factory admin reaches (any signed-in account until roles, and the factory itself). A runner and an
-anonymous visitor never pass a project policy yet. Memberships, roles and public projects change this module only.
+one, which only a factory admin reaches (any signed-in account until roles, and the factory itself). An anonymous
+visitor may read a public project that is not internal, and nothing else (`16-decisions.md`, Public projects); a
+runner never passes a project policy. Memberships and roles change this module only.
 """
 
 from dataclasses import dataclass
 from enum import StrEnum
 
+from fact.core.enums import ProjectVisibility
 from fact.core.models import Project
 
 
@@ -43,8 +45,20 @@ def is_factory_admin(viewer: Viewer) -> bool:
     return viewer.principal in {Principal.USER, Principal.SERVICE}
 
 
-def can(viewer: Viewer, project: Project, action: Action) -> bool:  # noqa: ARG001 - roles will read the action
+def is_public(project: Project) -> bool:
+    """Whether anyone may read the project: public, and never the factory's own."""
+    return project.visibility == ProjectVisibility.PUBLIC and not project.internal
+
+
+def can(viewer: Viewer, project: Project, action: Action) -> bool:
     """Whether `viewer` may `action` `project`."""
     if project.internal:
         return is_factory_admin(viewer)
+    if viewer.principal is Principal.ANONYMOUS:
+        return action is Action.READ and is_public(project)
     return viewer.principal in {Principal.USER, Principal.SERVICE}
+
+
+def access_of(viewer: Viewer, project: Project) -> Action:
+    """Return what `viewer` may do to a project it reads: `write`, else `read` (the UI shows it, never infers it)."""
+    return Action.WRITE if can(viewer, project, Action.WRITE) else Action.READ

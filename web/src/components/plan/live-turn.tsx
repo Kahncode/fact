@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
-import { useOutputStream } from "@/lib/output-stream";
+import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
 import { buildTranscript, parseMessage, type Item } from "@/lib/transcript";
 
 // The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as what it says and
@@ -13,8 +13,8 @@ type Run = Schemas["RunDetail"];
 
 const SHOWN = 4; // the last few things it did
 
-function Streamed({ stepId }: { stepId: string }) {
-  const output = useOutputStream(stepId, "transcript", parseMessage);
+function Streamed({ step }: { step: StepAttempt }) {
+  const output = useOutputStream(step, "transcript", parseMessage);
   const agent = useMemo(() => buildTranscript(output.items, output.count), [output]);
   const items: Item[] = agent.items.slice(-SHOWN);
   return (
@@ -43,7 +43,7 @@ export function LiveTurn({ run, stageId }: { run: Run; stageId: string }) {
         <Icon name="agent" />
         Thinking…
       </span>
-      {step && <Streamed stepId={step.id} />}
+      {step && <Streamed step={step} />}
     </li>
   );
 }

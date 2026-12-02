@@ -21,6 +21,7 @@ from typing import Annotated
 
 import httpx
 from fact.api.auth import USER
+from fact.api.auth.access import Principal
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.deps import get_session
@@ -181,7 +182,7 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
     return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
 
 
-@router.get("/projects/{project}/tasks", dependencies=[project("read", by_project())])
+@router.get("/projects/{project}/tasks", dependencies=[project("read", by_project(), anonymous=True)])
 async def list_tasks(
     project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
 ) -> list[TaskOut]:
@@ -245,7 +246,7 @@ async def _mirrored(session: AsyncSession, project: str, key: str) -> MirroredTa
     return row
 
 
-@router.get("/projects/{project}/tasks/{key:path}", dependencies=[project("read", by_task())])
+@router.get("/projects/{project}/tasks/{key:path}", dependencies=[project("read", by_task(), anonymous=True)])
 async def get_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskDetail:
@@ -255,17 +256,21 @@ async def get_task(
     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
-    source, an issue hydrated before the answer.
+    source, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never
+    hydrates one.
     """
     _check_key(key)
     state = request.app.state
     row = await _mirrored(session, project, key)
+    anonymous = request.state.viewer.principal is Principal.ANONYMOUS
+    if row is None and anonymous and not is_internal(key):  # no tracker read on an anonymous visitor's behalf
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown task: {key}")
     if row is not None:
         task_key, body = row.key, row.body or ""
         criteria = acceptance_criteria(body)
         queue = await project_queue(state, session, project, await _running(session, project), _ALL_STATES)
         out = TaskOut.mirrored(next(v for v in queue if v.key.lower() == task_key.lower()))
-        if is_issue(task_key) and _stale(row):
+        if is_issue(task_key) and _stale(row) and not anonymous:
             background.add_task(_hydrate_later, state, task_key)
     else:
         view = await _view(request, session, project, key)

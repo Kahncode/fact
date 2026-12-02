@@ -45,7 +45,7 @@ async def get_insights(session: Session, start: From = None, end: To = None) -> 
     return await insights(session, None, _window(start, end))
 
 
-@router.get("/projects/{project}/insights", dependencies=[project("read", by_project())])
+@router.get("/projects/{project}/insights", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project_insights(project: str, session: Session, start: From = None, end: To = None) -> ProjectInsights:
     """
     Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.
@@ -56,7 +56,10 @@ async def get_project_insights(project: str, session: Session, start: From = Non
     return await project_insights(session, project, await _project_id(session, project), window)
 
 
-@router.get("/projects/{project}/workflows/{workflow_type}/insights", dependencies=[project("read", by_project())])
+@router.get(
+    "/projects/{project}/workflows/{workflow_type}/insights",
+    dependencies=[project("read", by_project(), anonymous=True)],
+)
 async def get_workflow_insights(  # noqa: PLR0913, PLR0917 - path, window and version
     project: str, workflow_type: str, session: Session, start: From = None, end: To = None, version: Version = None
 ) -> WorkflowInsights:

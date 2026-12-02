@@ -1,10 +1,11 @@
-"""Request-id and request-log middleware, and the JSON exception handler."""
+"""Request-id, request-log and no-store middleware, and the JSON exception handler."""
 
 import asyncio
 import re
 import time
 import uuid
 
+from fact.api.auth.policy import NO_STORE
 from fact.api.body_capture import BodyCapture, mask_headers, mask_query
 from fact.core.logging import get_logger
 from fact.core.settings import AppEnv
@@ -22,7 +23,9 @@ _UNLOGGED_PATHS = frozenset({"/health"})
 # The runner's and the artifacts' byte paths (transcript and output uploads, presigned reads and writes, step output
 # streams): thousands of requests a day whose bodies are bytes, so their line has no headers or bodies, at debug level.
 _QUIET_PREFIXES = ("/api/v1/presigned/", "/api/v1/artifacts/", "/api/v1/artifact-urls", "/api/v1/runner/")
-_QUIET_PATH = re.compile(r"/api/v1/steps/[^/]+/output/[^/]+/stream")
+_QUIET_PATH = re.compile(
+    r"/api/v1/steps/[^/]+/output/[^/]+/stream|/api/v1/runs/[^/]+/stages/[^/]+/attempts/[^/]+/output/[^/]+/stream"
+)
 
 
 def is_quiet(path: str) -> bool:
@@ -151,3 +154,28 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         content=content,
         headers={REQUEST_ID_HEADER: request_id} if request_id else None,
     )
+
+
+class NoStoreMiddleware:
+    """
+    Pure ASGI middleware: `Cache-Control: no-store` on every response about a public project (`19-cloud.md`, Auth).
+
+    A project policy marks the request (`fact.api.auth.policy.NO_STORE` on its state) once it resolved a public
+    project, so no browser or proxy keeps a copy that would outlive the project being made private again.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        state = scope.setdefault("state", {})
+
+        async def send_no_store(message: Message) -> None:
+            if message["type"] == "http.response.start" and state.get(NO_STORE):
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_no_store)

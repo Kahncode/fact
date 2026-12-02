@@ -177,7 +177,7 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -207,7 +207,7 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/insights",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -235,15 +235,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/runs",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/tasks",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/tasks/{key:path}",
     "class": "user",
-    "policy": "project(read, by_task(key))"
+    "policy": "project(read, by_task(key), anonymous)"
   },
   {
     "method": "PATCH",
@@ -291,13 +297,13 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/workflows",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -369,7 +375,7 @@
     "method": "GET",
     "path": "/api/v1/runs/{run_id}",
     "class": "user",
-    "policy": "project(read, by_run(run_id))"
+    "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
     "method": "PATCH",
@@ -381,7 +387,7 @@
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/conversation",
     "class": "user",
-    "policy": "project(read, by_run(run_id))"
+    "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
     "method": "POST",
@@ -405,7 +411,7 @@
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/outputs",
     "class": "user",
-    "policy": "project(read, by_run(run_id))"
+    "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
     "method": "PUT",
@@ -451,9 +457,15 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/runs/{run_id}/status",
     "class": "user",
-    "policy": "project(read, by_run(run_id))"
+    "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
     "method": "POST",
@@ -525,7 +537,7 @@
     "method": "GET",
     "path": "/api/v1/stream",
     "class": "user",
-    "policy": "signed_in"
+    "policy": "stream"
   },
   {
     "method": "POST",
