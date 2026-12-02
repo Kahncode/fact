@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sse_stream import open_stream
 
 ANONYMOUS_READS = {Rule.OPEN, Rule.ANON_READ, Rule.STREAM}
-# Found by this walk, not fixed here as it is no one-line policy change: an anonymous read of a public project names
+# Found by this walk, not fixed here as it is no one-line policy change (#456): an anonymous read of a public project names
 # every project of its pool, private and internal ones too (`pool.projects`). Left out of the walk, pinned below.
 POOL_MEMBERS = ("GET", "/api/v1/projects/{project}")
 
@@ -74,7 +74,7 @@ def _without_pool_members(method: str, path: str, body: str) -> str:
     return json.dumps(found)
 
 
-@pytest.mark.xfail(strict=True, reason="a public project's page names its pool's hidden projects (POOL_MEMBERS)")
+@pytest.mark.xfail(strict=True, reason="#456: a public project's page names its pool's hidden projects")
 async def test_a_public_projects_pool_names_no_hidden_project(seeded: Seeded) -> None:
     reply = await send(seeded, Who.ANONYMOUS, "GET", f"/api/v1/projects/{PUBLIC}")
     assert HIDDEN not in json.dumps(json.loads(reply.body)["pool"])
@@ -111,15 +111,21 @@ async def test_no_get_changes_a_row(seeded: Seeded) -> None:
     before = await _rows(seeded)
     for method, path in [route for route in app_routes(seeded.app) if route[0] == "GET"]:
         for project in projects_of(method, path):
-            for who in [Who.ANONYMOUS, Who.USER, Who.SERVICE]:
+            for who in [Who.ANONYMOUS, Who.USER, Who.RUNNER, Who.SERVICE]:
                 await request(seeded, who, method, path, project)
     assert await _rows(seeded) == before
+
+
+# What a read may move: a pool token's use is recorded on every authenticated runner call (`pool_of`).
+TOUCHED = {("pool_tokens", "last_used_at")}
 
 
 async def _rows(seeded: Seeded) -> dict[str, list[tuple[Any, ...]]]:
     """Every row of every table, in a stable order: what a read must leave as it found it."""
     async with seeded.app.state.sessions() as session:
-        return {
-            table.name: sorted([tuple(row) for row in (await session.execute(select(table))).all()], key=repr)
-            for table in Base.metadata.sorted_tables
-        }
+        found = {}
+        for table in Base.metadata.sorted_tables:
+            columns = [column for column in table.columns if (table.name, column.name) not in TOUCHED]
+            rows = (await session.execute(select(*columns))).all()
+            found[table.name] = sorted([tuple(row) for row in rows], key=repr)
+        return found
