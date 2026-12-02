@@ -17,6 +17,7 @@ from fact.api.auth import USER, UnclassedRouteError, mount
 from fact.api.auth.policy import project, route_policies
 from fact.api.auth.resolvers import by_project
 from fact.api.events import ChangeEvent, ChangeType
+from fact.api.routers.stream import MAX_HELD_LINE
 from fact.core.artifacts import step_key
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.gates import WorkflowStatus
@@ -194,6 +195,30 @@ async def test_a_scrubbed_read_resumes_at_a_line_boundary(seeded: FastAPI) -> No
     async with open_stream(seeded, path, {}) as stream:
         first = json.loads((await stream.next()).data)
     assert first["offset"] == LOG.rindex("\n") + 1  # whole lines only: the tail waits for its newline or the end
+
+
+async def test_a_scrubbed_read_from_inside_a_secret_starts_at_its_line(seeded: FastAPI) -> None:
+    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
+    line = LOG.index("export")
+    for start in [LOG.index(SECRET) + 1, LOG.rindex(SECRET) + 1]:
+        text = await _output(seeded, f"{path}?offset={start}", {})
+        assert SECRET[1:] not in text, start
+        assert LOG[LOG.rfind("\n", 0, start) + 1 :].replace(SECRET, MARKER) == text
+    text = await _output(seeded, path, {"Last-Event-ID": str(line + 3)})
+    assert text == LOG[line:].replace(SECRET, MARKER)
+
+
+async def test_an_overlong_line_is_cut_at_whitespace_and_a_read_inside_it_starts_there(seeded: FastAPI) -> None:
+    filler = "é" * (MAX_HELD_LINE // 2)  # two bytes each: a whole held line without a space
+    stored = f"x{filler} {SECRET} {filler}é"  # the second filler at an odd byte: a 64 KiB read ends inside an `é`
+    key = step_key("r-pub", "implement", 1, "output.log")
+    seeded.state.artifacts.put_bytes(key, stored.encode())
+    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
+    text = await _output(seeded, path, {})
+    assert text == stored.replace(SECRET, MARKER)  # the secret whole, no character split into U+FFFD
+    start = len(f"x{filler} ".encode()) + 1
+    text = await _output(seeded, f"{path}?offset={start}", {})
+    assert text == f"{MARKER} {filler}é"  # from the whitespace before the secret, within the held window
 
 
 async def test_artifacts_stay_signed_in(anonymous: AsyncClient) -> None:

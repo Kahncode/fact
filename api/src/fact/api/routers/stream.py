@@ -220,6 +220,24 @@ def _stream_output(
     return EventSourceResponse(reader.events(start), ping=PING_SECONDS)
 
 
+_SPACES = (b" ", b"\t", b"\r", b"\n")
+
+
+def _last_space(data: bytes) -> int:
+    return max(data.rfind(space) for space in _SPACES)
+
+
+def _overlong_cut(held: bytes) -> int:
+    """Where to cut an overlong line: after its last whitespace, else at its end, never inside a UTF-8 character."""
+    if (space := _last_space(held)) >= 0:
+        return space + 1
+    lead = len(held) - 1
+    while lead > 0 and held[lead] & 0xC0 == 0x80:  # noqa: PLR2004 - continuation bytes are 10xxxxxx
+        lead -= 1
+    width = 1 if held[lead] < 0xC0 else 2 if held[lead] < 0xE0 else 3 if held[lead] < 0xF0 else 4  # noqa: PLR2004
+    return lead if lead > 0 and lead + width > len(held) else len(held)
+
+
 class _OutputReader:
     """Follows one output file: sends what it holds past an offset, waits for appends, ends with the step."""
 
@@ -236,7 +254,8 @@ class _OutputReader:
         self.scrubber, self.pending = scrubber, b""
 
     async def events(self, start: int) -> AsyncIterator[ServerSentEvent]:
-        self.position = start
+        # scrubbed, the first line is read whole: started inside a token, the scrubber would not know its shape
+        self.position = start if self.scrubber is None else await asyncio.to_thread(self._line_start, start)
         with self.broker.watch(self.key, self.step_id) as woken:
             while True:
                 woken.clear()  # before looking, so a change while we look wakes the next wait
@@ -263,12 +282,37 @@ class _OutputReader:
             self.position += len(data)
             if self.scrubber is not None:
                 self.pending += data
-                # up to the last newline (never inside a UTF-8 character), or a whole overlong line
-                cut = len(self.pending) if len(self.pending) > MAX_HELD_LINE else self.pending.rfind(b"\n") + 1
+                # up to the last newline (never inside a UTF-8 character), or an overlong line at its last space
+                cut = self.pending.rfind(b"\n") + 1
+                if not cut and len(self.pending) > MAX_HELD_LINE:
+                    cut = _overlong_cut(self.pending)
                 if cut:
                     yield self._scrubbed(cut)
             elif text := self.decoder.decode(data):
                 yield self._output(text)
+
+    def _line_start(self, start: int) -> int:
+        """
+        Where a scrubbed read from `start` begins: the start of its line, so no token is read from its middle.
+
+        That is the byte after the last newline before `start`; in an overlong line, which the stream cuts at
+        whitespace, the byte after the last whitespace within `MAX_HELD_LINE` before `start` when there is one.
+        Past the file's end it is `start` (an emptied file, which the reader resets).
+        """
+        if start > self.store.size(self.key):
+            return start
+        end, space = start, None
+        while end > 0:
+            begin = max(0, end - CHUNK)
+            data = self.store.read(self.key, begin, end - begin)
+            if (newline := data.rfind(b"\n")) >= 0:
+                return begin + newline + 1
+            if space is None and (found := _last_space(data)) >= 0 and start - (begin + found) <= MAX_HELD_LINE:
+                space = begin + found + 1
+            if space is not None and start - begin >= MAX_HELD_LINE:
+                return space
+            end = begin
+        return 0
 
     def _output(self, text: str) -> ServerSentEvent:
         held, _ = self.decoder.getstate()
