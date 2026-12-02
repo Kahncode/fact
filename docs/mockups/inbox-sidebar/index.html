@@ -148,7 +148,7 @@ function beforeControls() {
   <div style="display:flex;justify-content:space-between;align-items:center"><span class="small muted" style="display:flex;gap:8px;align-items:center;cursor:pointer" data-resolved><span class="sw-box sm ${S.resolved ? 'on' : ''}"><i></i></span>Resolved</span><select class="sel" data-sort><option value="priority" ${S.sort === 'priority' ? 'selected' : ''}>Priority</option><option value="newest" ${S.sort === 'newest' ? 'selected' : ''}>Newest</option></select></div></div>`;
 }
 function sidebar() {
-  return `<nav class="side" aria-label="Inbox">
+  return `<nav class="side" aria-label="Inbox" data-approved="layout">
     <div class="grp label">Show</div>
     ${FILTERS.map(([k, l, ic]) => `<a ${S.filter === k ? 'aria-current="true"' : ''} data-filter="${k}">${ICON[ic]} ${l}<span class="count">${count(k)}</span></a>`).join('')}
     <div class="grp label">Sort by</div>
