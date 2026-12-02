@@ -231,6 +231,18 @@ class GitHubApp:
         )
         return token
 
+    async def is_public(self, full_name: str) -> bool:
+        """
+        Read now whether `owner/repo` is public on GitHub, through an installation token for it; nothing is cached.
+
+        `GitHubError` (or an `httpx.HTTPError`) when the App cannot read it.
+        """
+        owner, repo = split_full_name(full_name)
+        token = await self.installation_token(full_name)
+        async with self.api_client(token.token) as client:
+            body = (await client.get(f"/repos/{owner}/{repo}")).json()
+        return body.get("private") is False and body.get("visibility", "public") == "public"
+
     async def _shared_installation(self, full_names: Sequence[str]) -> Installation:
         installations = [await self.installation(name) for name in full_names]
         if any(i.id != installations[0].id for i in installations):

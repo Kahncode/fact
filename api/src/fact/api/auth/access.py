@@ -28,10 +28,11 @@ class Action(StrEnum):
 
 @dataclass(frozen=True)
 class Viewer:
-    """Who a request is, as access sees it: a pool token's runner carries its pool."""
+    """Who a request is, as access sees it: a person carries their `users` id, a pool token's runner its pool."""
 
     principal: Principal
     pool: str | None = None
+    user_id: int | None = None  # a signed-in person's (`fact.core.access_models.User`)
 
 
 ANONYMOUS = Viewer(Principal.ANONYMOUS)

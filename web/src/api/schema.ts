@@ -793,6 +793,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Project Visibility
+         * @description Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private.
+         */
+        put: operations["set_project_visibility_api_v1_projects__project__visibility_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/workflows": {
         parameters: {
             query?: never;
@@ -2877,6 +2897,12 @@ export interface components {
             status: "onboarding" | "active";
             /** Task Key */
             task_key: string;
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "private" | "public";
         };
         /** ProjectDeletion */
         ProjectDeletion: {
@@ -2927,6 +2953,12 @@ export interface components {
              * @enum {string}
              */
             status: "onboarding" | "active";
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "private" | "public";
         };
         /** ProjectInsights */
         ProjectInsights: {
@@ -3009,6 +3041,12 @@ export interface components {
              * @enum {string}
              */
             status: "onboarding" | "active";
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "private" | "public";
         };
         /** ProjectVersionOut */
         ProjectVersionOut: {
@@ -3022,6 +3060,12 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /**
+         * ProjectVisibility
+         * @description Who reads a project (`16-decisions.md`, Public projects): set by an admin, never in `.fact/project.yaml`.
+         * @enum {string}
+         */
+        ProjectVisibility: "private" | "public";
         /** ProjectWorkflows */
         ProjectWorkflows: {
             /** Error */
@@ -4508,6 +4552,10 @@ export interface components {
             temporal_error?: string | null;
             /** Unused Pins */
             unused_pins: components["schemas"]["PinOut"][];
+        };
+        /** VisibilityChange */
+        VisibilityChange: {
+            visibility: components["schemas"]["ProjectVisibility"];
         };
         /** WebhookAck */
         WebhookAck: {
@@ -6083,6 +6131,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackerLinks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_project_visibility_api_v1_projects__project__visibility_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */

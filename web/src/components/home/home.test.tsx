@@ -20,6 +20,7 @@ function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] 
     status: "active",
     repositories: [],
     paused: false,
+    visibility: "private",
     open_runs: 0,
     ...fields,
   };

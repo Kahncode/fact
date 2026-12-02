@@ -38,6 +38,8 @@ class ProjectOut(BaseModel):
     # `onboarding` (a name and a home: the worker loads none of it, the scheduler and the task sync skip it) or `active`
     status: Literal["onboarding", "active"] = "active"
     paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
+    # `public`: anyone reads it, read only (`PUT /projects/{project}/visibility`); `private` by default
+    visibility: Literal["private", "public"] = "private"
     held: list[RunsHeld] = Field(
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit

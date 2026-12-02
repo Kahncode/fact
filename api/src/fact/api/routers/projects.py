@@ -56,6 +56,7 @@ async def project_out(session: AsyncSession, project: Project) -> ProjectOut:
         repositories=[RepositoryOut.model_validate(r) for r in repos],
         status=project.status,
         paused=project.paused,
+        visibility=project.visibility,
         held=_held(project),
         open_runs=await open_runs(session, project.id),
     )

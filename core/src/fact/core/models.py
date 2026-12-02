@@ -2,9 +2,10 @@
 ORM models: runs and their records, notifications, the scheduler switch and the task mirror.
 
 Projects, repositories, runs, run outputs, steps, notifications, the scheduler switch, the pool locks,
-and the task mirror (tasks and task cursors, `fact.api.mirror`); the sign-in codes and pool tokens are in
-`fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats and the
-pools' pauses in `fact.core.runner_models`, the factory versions the API ran in
+and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
+`fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in
+`fact.core.webhook_models`, the runners' heartbeats and the pools' pauses in `fact.core.runner_models`, the factory
+versions the API ran in
 `fact.core.version_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
@@ -15,10 +16,19 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
-from fact.core.enums import NotificationSeverity, ProjectStatus, RunStatus, RunTrigger, StartedBy, StepStatus
+from fact.core.enums import (
+    NotificationSeverity,
+    ProjectStatus,
+    ProjectVisibility,
+    RunStatus,
+    RunTrigger,
+    StartedBy,
+    StepStatus,
+)
 from fact.core.runner_models import PoolPause, RunnerHeartbeat  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
@@ -93,6 +103,10 @@ class Project(Base):
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
     # the factory's own (`factory`, set by the API at every start): only a factory admin reaches it (`fact.api.auth.access`)
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # `private` or `public` (`fact.core.enums.ProjectVisibility`): set through `PUT /projects/{project}/visibility`
+    visibility: Mapped[str] = mapped_column(
+        String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
+    )
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 

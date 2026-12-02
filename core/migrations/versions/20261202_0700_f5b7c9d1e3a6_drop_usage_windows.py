@@ -4,9 +4,9 @@ drop usage windows: the factory stores no usage; a runner pauses its pools inste
 Breaking by the rules: it drops `usage_windows`, `usage_accounts` and `runner_heartbeats.paused_until`, which an older
 generation's runner writes through routes and a heartbeat field this version no longer has (`API_COMPAT` moves too).
 
-Revision ID: d3f5a7b9c1e4
-Revises: c2e4f6a8b0d3
-Create Date: 2026-12-02 05:00:00.000000
+Revision ID: f5b7c9d1e3a6
+Revises: e4a6b8c0d2f5
+Create Date: 2026-12-02 07:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "d3f5a7b9c1e4"  # pragma: allowlist secret
-down_revision: str | None = "c2e4f6a8b0d3"  # pragma: allowlist secret
+revision: str = "f5b7c9d1e3a6"  # pragma: allowlist secret
+down_revision: str | None = "e4a6b8c0d2f5"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True
