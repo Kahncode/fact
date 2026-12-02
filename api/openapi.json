@@ -3668,6 +3668,39 @@
         "title": "RefusalClass",
         "type": "string"
       },
+      "RefusalResolve": {
+        "description": "The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`).",
+        "properties": {
+          "dedupe_key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dedupe Key"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "pattern": "^[^:]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          }
+        },
+        "title": "RefusalResolve",
+        "type": "object"
+      },
       "RefusalWorker": {
         "enum": [
           "control",
@@ -8965,86 +8998,6 @@
         "summary": "Mark Read"
       }
     },
-    "/api/v1/notifications/{notification_id}/resolve": {
-      "post": {
-        "description": "Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.",
-        "operationId": "resolve_api_v1_notifications__notification_id__resolve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "notification_id",
-            "required": true,
-            "schema": {
-              "title": "Notification Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resolve"
-      }
-    },
-    "/api/v1/notifications/{notification_id}/unresolve": {
-      "post": {
-        "description": "Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.",
-        "operationId": "unresolve_api_v1_notifications__notification_id__unresolve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "notification_id",
-            "required": true,
-            "schema": {
-              "title": "Notification Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Unresolve"
-      }
-    },
     "/api/v1/pools": {
       "get": {
         "operationId": "list_pools_api_v1_pools_get",
@@ -11018,6 +10971,38 @@
           }
         },
         "summary": "Get Workflow Insights"
+      }
+    },
+    "/api/v1/refusals/resolve": {
+      "post": {
+        "description": "Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.\n\nOnly `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other\nkey is 400, and a notification of another kind under such a key stays as it is.",
+        "operationId": "resolve_refusals_api_v1_refusals_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefusalResolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Refusals"
       }
     },
     "/api/v1/run-records": {

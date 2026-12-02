@@ -238,46 +238,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/{notification_id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve
-         * @description Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.
-         */
-        post: operations["resolve_api_v1_notifications__notification_id__resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/{notification_id}/unresolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unresolve
-         * @description Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.
-         */
-        post: operations["unresolve_api_v1_notifications__notification_id__unresolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/pools": {
         parameters: {
             query?: never;
@@ -909,6 +869,29 @@ export interface paths {
         get: operations["get_workflow_insights_api_v1_projects__project__workflows__workflow_type__insights_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/refusals/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Refusals
+         * @description Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
+         *
+         *     Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
+         *     key is 400, and a notification of another kind under such a key stays as it is.
+         */
+        post: operations["resolve_refusals_api_v1_refusals_resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3413,6 +3396,16 @@ export interface components {
          */
         RefusalClass: "project" | "access" | "factory" | "machine";
         /**
+         * RefusalResolve
+         * @description The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`).
+         */
+        RefusalResolve: {
+            /** Dedupe Key */
+            dedupe_key?: string | null;
+            /** Project */
+            project?: string | null;
+        };
+        /**
          * RefusalWorker
          * @enum {string}
          */
@@ -5430,68 +5423,6 @@ export interface operations {
             };
         };
     };
-    resolve_api_v1_notifications__notification_id__resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                notification_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unresolve_api_v1_notifications__notification_id__unresolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                notification_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_pools_api_v1_pools_get: {
         parameters: {
             query?: never;
@@ -6610,6 +6541,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkflowInsights"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_refusals_api_v1_refusals_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefusalResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

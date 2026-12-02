@@ -296,8 +296,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
     ],
-    ("/api/v1/notifications/{notification_id}/resolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
-    ("/api/v1/notifications/{notification_id}/unresolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
+    ("/api/v1/refusals/resolve", "POST"): [
+        "test_refusal_notifications.test_the_control_worker_resolves_a_projects_refusals_and_only_refusals",
+        "test_refusal_notifications.test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox",
+    ],
     ("/api/v1/notifications/{notification_id}/read", "POST"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
