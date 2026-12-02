@@ -3,8 +3,11 @@
 import sys
 import threading
 import time
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
+FACT_LOG_NAME = "fact-dev.log"  # in `<data_dir>/run/`: what `fact dev` itself said, kept after its terminal is gone
 POLL_S = 0.2
 PUMP_JOIN_S = 2.0
 
@@ -15,6 +18,23 @@ def emit(name: str, width: int, line: str) -> None:
     with _print_lock:
         sys.stdout.write(f"{name:<{width}} | {line.rstrip()}\n")
         sys.stdout.flush()
+
+
+def fact_logger(name: str, width: int, path: Path) -> Callable[[str], None]:
+    """Return `fact dev`'s own log: each line to the console, and with its UTC time appended to `path` (best effort)."""
+
+    def log(line: str) -> None:
+        emit(name, width, line)
+        stamp = datetime.now(UTC).isoformat(timespec="seconds")
+        with _print_lock:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("a", encoding="utf-8", newline="\n") as out:
+                    out.write(f"{stamp} {line.rstrip()}\n")
+            except OSError:
+                pass  # a log that cannot be written must never stop the supervisor
+
+    return log
 
 
 class LogTail(threading.Thread):

@@ -20,15 +20,25 @@ authorization to merge; nothing else is (the built-in `/ship` and `/steward` nev
 
 ## 2. Check locally
 
-Run only what the change touches (`git status`, `git diff --stat`), all must pass before committing:
+Be optimistic and cheap: run only what the change touches, and CI runs the rest (`check`, `postgres`, `web`), so
+nothing is paid for twice. **Never run the full suite** (`uv run pytest` with no path, or every package's tests).
+Look at `git status` and `git diff --stat`, then all of this must pass before committing:
 
-- Python (`*.py`, `pyproject.toml`, `uv.lock`, `.fact/`): `uv run ruff check . --fix`, `uv run black .`,
-  `uv run lint-imports`, `uv run pytest` (or the touched packages' tests when the change is narrow, then let CI run
-  the rest).
+- Python (`*.py`, `pyproject.toml`, `uv.lock`, `.fact/`): `uv run ruff check . --fix`, `uv run black .` and
+  `uv run lint-imports` (all quick), then `uv run pytest` on **only the test files relevant to the change**, named
+  one by one: the tests of each module you changed or added (`worker/src/fact/worker/reporting.py` ->
+  `worker/tests/test_reporting.py`), the tests you wrote or edited, and the ones that exercise the behaviour you
+  changed (grep `worker/tests` etc. for the function or module name). Pass the files in one `uv run pytest <file>
+  <file> ...` call, or a single test as `file::test_name`. A package's whole `tests/` folder only when the change is
+  in its shared plumbing and no narrower selection is honest.
 - `api/` routes or models: `uv run python scripts/openapi_snapshot.py`, then `pnpm gen:api` in `web/`.
 - `fact.sdk` or the `.fact/project.yaml` schema: `uv run python scripts/sdk_snapshot.py` (the version must move).
-- `web/`: in `web/`, `pnpm lint`, `pnpm typecheck`, `pnpm test`. Run `pnpm e2e` only when the user asks or the
-  change is in `web/e2e/`; otherwise CI's `web` job runs it.
+- `web/`: in `web/`, `pnpm lint` and `pnpm typecheck` (quick), then `pnpm test <file> <file> ...` on only the
+  component and test files you changed or that cover what you changed (`pnpm test src/routes/run.test.tsx`), never
+  the whole `pnpm test`. Run `pnpm e2e` only when the user asks or the change is in `web/e2e/`; otherwise CI's `web`
+  job runs it.
+
+General rule: test what you changed, individually; CI runs everything else.
 
 Fix failures in the code, never by loosening a rule. A failure that is not ours (already red on `main`) is reported,
 not fixed silently.

@@ -446,7 +446,12 @@ async def test_cancel_keeps_the_transcript(env: Env) -> None:
     with pytest.raises(asyncio.CancelledError):
         await task
     step = await env.step()
-    assert step["outcome"] == "failed_error"
+    assert step["outcome"] == "stopped"  # `cancel()` is a person's Stop: not a failure
+    log_text = (env.tmp_path / "logs" / env.handle.run_id / "implement" / "1" / "output.log").read_text("utf-8")
+    assert "step stopped: the run was stopped" in log_text
+    assert "cancel_requested=True" in log_text  # every detail Temporal gave is in the log
+    assert "exception: CancelledError" in log_text
+    assert "activity:" in log_text
     assert step["transcript_ref"] == f"runs/{env.handle.run_id}/implement/1/transcript.jsonl"
     # the tokens the messages reported are kept; the cost was never reported, so it is NULL, not 0
     assert (step["tokens_in"], step["tokens_out"]) == (STREAMED.tokens_in, STREAMED.tokens_out)

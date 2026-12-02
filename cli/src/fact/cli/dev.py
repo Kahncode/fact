@@ -18,7 +18,7 @@ from typing import Annotated
 import typer
 from fact.cli import drainage
 from fact.cli.breaking import BreakingUpgrade
-from fact.cli.console import emit
+from fact.cli.console import FACT_LOG_NAME, fact_logger
 from fact.cli.dev_commands import (
     TEMPORAL_UI_PORT,
     api_command,
@@ -144,8 +144,7 @@ def _supervise(  # noqa: PLR0913
     typer.echo(f"{built}Temporal UI: http://localhost:{TEMPORAL_UI_PORT}  API: {settings.api_url}")
     width = len("fact")
 
-    def log(line: str) -> None:
-        emit("fact", width, line)
+    log = fact_logger("fact", width, run_dir(settings).path / FACT_LOG_NAME)
 
     retention = NamespaceRetention(settings, temporal_endpoint(settings), log)
     sync = task_sync(settings, checkout, log)
