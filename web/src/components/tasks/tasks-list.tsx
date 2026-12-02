@@ -196,12 +196,20 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
   );
   const index = useMemo(() => indexTasks(tasks), [tasks]);
   const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
-  const [running, next, notReady] = [of("running"), of("next"), of("not_ready")];
+  const [open, next, notReady] = [of("running"), of("next"), of("not_ready")];
+  // a run waiting at a gate asks something of a person: it is not running
+  const asking = open.filter((task) => task.last_run?.waiting_for === "gate");
+  const running = open.filter((task) => task.last_run?.waiting_for !== "gate");
   // a task that joins the queue shows there, not again among the held
   const held = of("held").filter((task) => !joined.has(task.key.toLowerCase()));
   return (
     <>
       <IncompatibleBanner tasks={tasks} />
+      {asking.length > 0 && (
+        <Group title="Needs you" icon="gate" count={asking.length}>
+          <Table label="Needs you" project={project} tasks={asking} index={index} />
+        </Group>
+      )}
       {running.length > 0 && (
         <Group title="Running" icon="runs" count={running.length}>
           <Table label="Running" project={project} tasks={running} index={index} />
