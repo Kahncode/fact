@@ -90,7 +90,7 @@ Its planning writes (`GitHubIssueCreates`, a mixin in `github_creates.py`, M6) i
 - `GitHubApp.api_client(token)` returns a `github_client` on the App's API URL (and its test transport); the worker's `open_change_set` uses it.
 - `sync_labels(client, owner/repo)` (`labels.py`) creates every label in `FACT_LABELS` (`fact:*`, `type:*`, `complexity:*`) on a repository and fixes color, description and case of existing ones (names match case-insensitively). It never deletes a label and returns one `LabelChange` (`created`, `updated`, `unchanged`) per label. `split_full_name(owner/repo)` validates and splits a repository name.
 
-Tokens never appear in logs or `repr()`; minting logs `github installation token minted` with the repository, installation id and expiry. Check a setup with **Check GitHub access** on a project's Settings tab; create fact's labels on its task repository with **Sync labels** there (`fact.api.routers.project_settings`).
+Tokens never appear in logs or `repr()`; minting logs `github installation token minted` with the repository, installation id and expiry. A project's Settings tab shows each repository's **Repository setup** checklist (`fact.core.repository_setup`: each check a function from what `fact.core.github.setup_reads` read with the App's existing permissions to `passed`, `advice` or `unknown`, with its message and GitHub link; advice only, nothing written), with **Sync labels** on the task repository's labels row (`fact.api.routers.project_settings`). `InstallationToken.permissions` holds what the installation granted the token.
 
 ## Artifacts
 

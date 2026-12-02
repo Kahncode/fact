@@ -8,6 +8,9 @@ The control activities of the factory's `onboard` workflow (`docs/spec/12-integr
 - `activate_project`: `POST /api/v1/projects/{project}/activate`, then close the onboarding task as completed
   (`POST /api/v1/tasks/{key}/close`), reported as the `activate` step. A home whose `.fact/project.yaml` the API
   cannot read or load (422) fails the step for good; both calls are idempotent, so a retry is harmless.
+- `repository_setup`: the setup checklist of the home and the repositories chosen for it
+  (`fact.core.repository_setup`), reported as the `setup` step with the checklist in its outputs; it reads GitHub and
+  always passes, as the checklist is advice only.
 
 They hold the control worker's GitHub App; nothing of the repository runs here.
 """
@@ -16,11 +19,21 @@ import base64
 from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import ACTIVATE_PROJECT, DETECT_HOME, SEED_HOME
+from fact.core.activity_contract import ACTIVATE_PROJECT, DETECT_HOME, REPOSITORY_SETUP, SEED_HOME
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.github import GitHubApp, GitHubError, split_full_name
+from fact.core.github.setup_reads import repository_setup
 from fact.core.logging import bind_run, get_logger
-from fact.core.onboarding import Activated, ActivateProjectInput, DetectHomeInput, Home, SeedHomeInput
+from fact.core.onboarding import (
+    Activated,
+    ActivateProjectInput,
+    DetectHomeInput,
+    Home,
+    RepositorySetupInput,
+    RepositorySetupResult,
+    SeedHomeInput,
+)
+from fact.core.repository_setup import RepositorySetup, SetupStatus
 from fact.worker.activities.task_status import permanent
 from fact.worker.home_detect import Registered, read_home
 from fact.worker.reporting import StepReporter
@@ -105,3 +118,39 @@ class OnboardingActivities:
                 step.finish(StepOutcome.PASSED, f"{spec.project} is {status}")
             log.info("project_activated", project=spec.project, status=status)
             return Activated(project=spec.project, status=status)
+
+    @activity.defn(name=REPOSITORY_SETUP)
+    async def repository_setup(self, spec: RepositorySetupInput) -> RepositorySetupResult:
+        with bind_run(spec.run_id):
+            names = list(dict.fromkeys([spec.home, *spec.repositories]))
+            inputs = {"repositories": names, "task_repository": spec.task_repository}
+            reporting = self._reporter.step(spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, inputs=inputs)
+            async with reporting as step:
+                app = self._github or "this worker has no GitHub App"
+                setups = await repository_setup(
+                    app, names, home=spec.home, task_repository=spec.task_repository, policy=spec.policy
+                )
+                for line in _advice_lines(setups):
+                    step.log(line)
+                outputs = {"repositories": [s.model_dump(mode="json") for s in setups]}
+                step.finish(StepOutcome.PASSED, _summary(setups), outputs=outputs)
+            return RepositorySetupResult(repositories=setups)
+
+
+def _advice_lines(setups: list[RepositorySetup]) -> list[str]:
+    return [
+        f"{s.full_name}: {c.title}: {c.status}: {c.message} ({c.link})"
+        for s in setups
+        for c in s.checks
+        if c.status is not SetupStatus.PASSED
+    ]
+
+
+def _summary(setups: list[RepositorySetup]) -> str:
+    """Say how many checks have advice or could not be read; the checklist never stops the run."""
+    checks = [c for s in setups for c in s.checks]
+    advice = sum(c.status is SetupStatus.ADVICE for c in checks)
+    unknown = sum(c.status is SetupStatus.UNKNOWN for c in checks)
+    if not advice and not unknown:
+        return f"Every setup check passed on {len(setups)} repositories."
+    return f"Repository setup: {advice} to look at, {unknown} the App could not read (advice only)."

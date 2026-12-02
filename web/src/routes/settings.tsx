@@ -4,13 +4,13 @@ import { projectQuery, projectWorkflowsQuery } from "@/api/queries";
 import { Page } from "@/components/page";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { PROJECT_FILE, SettingsActions } from "@/components/settings/edit-on-github";
-import { CheckAccess, SyncLabels } from "@/components/settings/project-actions";
 import {
   ExperimentsSection,
   GeneralSection,
   RepositoriesSection,
   RunnerPoolSection,
 } from "@/components/settings/project-section";
+import { RepositorySetupSections } from "@/components/settings/repository-setup";
 import { WorkflowsSection } from "@/components/settings/workflows-section";
 import { ErrorState, LiveQuery } from "@/components/states";
 import { isFactory } from "@/lib/factory";
@@ -18,12 +18,12 @@ import { isFactory } from "@/lib/factory";
 /**
  * A project's Settings tab (docs/spec/11-ui-and-notifications.md, Project settings): its config is code in its
  * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub (AI edit comes with the planner);
- * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Workflows,
- * Runner pool, Experiments (when there are some), and last the Danger zone (pause and resume, delete); once deleted,
- * `onDeleted` leaves the project's pages.
+ * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Repository
+ * setup (one per repository, advice only), Workflows, Runner pool, Experiments (when there are some), and last the
+ * Danger zone (pause and resume, delete); once deleted, `onDeleted` leaves the project's pages.
  *
  * The factory project's config ships with fact (`factory/.fact/`), so its tab only shows it: no edit action, no
- * GitHub checks and no Danger zone.
+ * repository setup and no Danger zone.
  */
 export function SettingsPage({
   project,
@@ -63,14 +63,9 @@ export function SettingsPage({
                 its runner pool is the factory setting <code>factory.runner_pool</code>.
               </p>
             )}
-            <GeneralSection
-              project={loaded}
-              controls={!factory && <SyncLabels project={project} />}
-            />
-            <RepositoriesSection
-              project={loaded}
-              controls={!factory && <CheckAccess project={project} />}
-            />
+            <GeneralSection project={loaded} />
+            <RepositoriesSection project={loaded} />
+            {!factory && <RepositorySetupSections project={project} />}
             <WorkflowsSection project={loaded} />
             <RunnerPoolSection project={loaded} />
             <ExperimentsSection project={loaded} />

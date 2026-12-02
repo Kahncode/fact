@@ -44,6 +44,8 @@ class InstallationToken:
     token: str = field(repr=False)
     expires_at: datetime
     installation: Installation
+    # what the installation granted the token, such as `{"contents": "write"}`, as GitHub answered the mint
+    permissions: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
 @dataclass(frozen=True)
@@ -220,7 +222,8 @@ class GitHubApp:
                 body["permissions"] = perms
             async with self.api_client(self.app_jwt()) as client:
                 answer = (await client.post(f"/app/installations/{installation.id}/access_tokens", json=body)).json()
-            token = InstallationToken(answer["token"], _parse_time(answer["expires_at"]), installation)
+            granted = dict(answer.get("permissions") or {})
+            token = InstallationToken(answer["token"], _parse_time(answer["expires_at"]), installation, granted)
             self._tokens[key] = token
         log.info(
             "github installation token minted",

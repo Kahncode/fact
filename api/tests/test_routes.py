@@ -76,6 +76,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_settings.test_labels_are_synced_on_the_task_repository",
         "test_project_settings.test_a_project_without_a_task_source_has_no_labels_to_sync",
     ],
+    ("/api/v1/projects/{project}/repository-setup", "GET"): [
+        "test_repository_setup.test_every_repository_gets_every_check_and_github_is_only_read",
+        "test_repository_setup.test_without_the_app_every_check_it_reads_is_unknown_and_the_answer_is_200",
+    ],
     ("/api/v1/projects/{project}/visibility", "PUT"): [
         "test_project_settings.test_a_project_is_public_only_while_every_repository_is",
         "test_project_settings.test_making_a_project_private_always_succeeds",
