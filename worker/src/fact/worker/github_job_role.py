@@ -113,13 +113,15 @@ def _job_settings(settings: Settings, credentials: JobCredentials) -> Settings:
     return settings.model_copy(update={"claude_code_oauth_token": SecretStr(token)}) if token else settings
 
 
-async def _serve(settings: Settings, credentials: JobCredentials, options: GitHubJobOptions, jwts: JobJwts) -> str:
-    headers = {"Authorization": f"Bearer {credentials.session}"}
-    async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
-        base = settings.api_url.rstrip("/") + API_PREFIX
-        job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
-        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): job_log}, LOG_INTERVAL_S)
-        stack.push_async_callback(live.flush)  # the last lines, once the workers stopped
+async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
+    settings: Settings,
+    credentials: JobCredentials,
+    options: GitHubJobOptions,
+    jwts: JobJwts,
+    http: httpx.AsyncClient,
+    live: LiveOutput,
+) -> str:
+    async with AsyncExitStack() as stack:
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(live.run()))
         project = await load_version(settings, credentials, options)
         client = await connect(settings, api_key=credentials.temporal.token)
@@ -130,6 +132,37 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 
 
+async def _serve(settings: Settings, credentials: JobCredentials, options: GitHubJobOptions, jwts: JobJwts) -> int:
+    """Serve the run; log how the job ended, then upload the job's log a last time so the store has the end."""
+    headers = {"Authorization": f"Bearer {credentials.session}"}
+    async with api_http(settings, HTTP_TIMEOUT_S, headers) as http:
+        base = settings.api_url.rstrip("/") + API_PREFIX
+        job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
+        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): job_log}, LOG_INTERVAL_S)
+        code, reason = 1, "cancelled"
+        try:
+            code, reason = 0, await _serve_run(settings, credentials, options, jwts, http, live)
+        except Exception as exc:  # noqa: BLE001 - whatever stops the job is logged to its log, never to the public one
+            code, reason = 1, _failed(options.run_id, exc)
+        finally:
+            _ended(options.run_id, code, reason)
+            await live.flush()
+        return code
+
+
+def _failed(run_id: str, exc: Exception) -> str:
+    """Log why the job failed to the job's log (with its traceback when unexpected); return the end's reason."""
+    if isinstance(exc, (JobError, JobRefusedError, WorkflowLoadError, httpx.HTTPError)):
+        log.error("github_job_failed", run_id=run_id, error=str(exc) or type(exc).__name__)
+    else:
+        log.error("github_job_failed", run_id=run_id, error=type(exc).__name__, exc_info=exc)
+    return "failed"
+
+
+def _ended(run_id: str, code: int, reason: str) -> None:
+    log.info("github_job_ended", run_id=run_id, reason=reason, exit_code=code)
+
+
 def _own(credentials: JobCredentials, run_id: str) -> JobCredentials:
     """Return the credentials when they are the run's; the job serves no other run."""
     if credentials.run_id != run_id:
@@ -138,15 +171,15 @@ def _own(credentials: JobCredentials, run_id: str) -> JobCredentials:
     return credentials
 
 
-async def _run(settings: Settings, options: GitHubJobOptions) -> tuple[int, str]:
+async def _run(settings: Settings, options: GitHubJobOptions) -> int:
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_S) as plain:
         jwts = JobJwts(plain, settings.api_url, settings.github_runners.audience, dict(os.environ))
         try:
             credentials = _own(await jwts.exchange(), options.run_id)
-            return 0, await _serve(_job_settings(settings, credentials), credentials, options, jwts)
-        except (JobError, JobRefusedError, WorkflowLoadError, httpx.HTTPError) as exc:
-            log.error("github_job_failed", run_id=options.run_id, error=str(exc) or type(exc).__name__)  # noqa: TRY400
-            return 1, "failed"
+        except Exception as exc:  # noqa: BLE001 - logged to the job's log, never to the public one
+            _ended(options.run_id, 1, _failed(options.run_id, exc))
+            return 1
+        return await _serve(_job_settings(settings, credentials), credentials, options, jwts)
 
 
 async def run_github_job(options: GitHubJobOptions, settings: Settings | None = None) -> int:
@@ -155,9 +188,8 @@ async def run_github_job(options: GitHubJobOptions, settings: Settings | None = 
     job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
     with job_output(job_log, settings.env):
         log.info("github_job_started", run_id=options.run_id)
-        code, reason = 1, "cancelled"
         try:
-            code, reason = await _run(settings, options)
-        finally:
-            log.info("github_job_ended", run_id=options.run_id, reason=reason, exit_code=code)
-    return code
+            return await _run(settings, options)
+        except Exception as exc:  # noqa: BLE001 - a traceback on the real stderr would be public
+            _ended(options.run_id, 1, _failed(options.run_id, exc))
+            return 1
