@@ -1,7 +1,7 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
-The one project, `demo`, is paused and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
+The one project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
 local home whose `.fact/` holds its settings and one workflow file.
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
@@ -35,15 +35,20 @@ import httpx
 import seeded_github
 import seeded_planning
 import uvicorn
+from fact.api import organizations
 from fact.api.app import create_app
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
 from fact.core.local_auth import auth_headers, ensure_local_token
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
 from seeded_history import seed_history
 from seeded_live import seed_live
 from seeded_onboarding import move_on, record_start, seed_onboarding
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 PROJECT = "demo"
 GATE_ID = "needs_human-1"
@@ -204,9 +209,26 @@ async def seed(settings: Settings) -> None:
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
-        await seed_onboarding(client, app.state.sessions)
+        await seed_onboarding(client, app.state.sessions, app.state.settings)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
+        await _move_to_default(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
+
+
+async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """
+    Move `demo` to organization `default`, as a project registered outside a dev environment is.
+
+    The seeded API runs as `fact dev`, where every project is `_factory`'s, internal and never public; the public view's
+    scenarios need a project of `default`. No organization API exists, so it is set in the database.
+    """
+    async with sessions() as session:
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+        if project is None:
+            msg = f"project {PROJECT} is not registered"
+            raise RuntimeError(msg)
+        project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        await session.commit()
 
 
 class _SeededHandle:

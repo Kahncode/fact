@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 from fact.api.onboarding import open_task, register
 from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.settings import Settings
 from fact.core.types import RunInput
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -47,17 +48,19 @@ def _ok(response: httpx.Response) -> Any:  # noqa: ANN401
     return response.json()
 
 
-async def _register(sessions: async_sessionmaker[AsyncSession]) -> str:
+async def _register(sessions: async_sessionmaker[AsyncSession], settings: Settings) -> str:
     """Register the project `onboarding` and open its task, as `POST /api/v1/projects` does; the task's key."""
     async with sessions() as session:
-        await register(session, PROJECT, HOME, "main")
+        await register(session, settings, PROJECT, HOME, "main")
         await session.commit()
         return (await open_task(session, PROJECT, HOME)).key
 
 
-async def seed_onboarding(client: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession]) -> None:
+async def seed_onboarding(
+    client: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession], settings: Settings
+) -> None:
     """Create `widgets` onboarding, its run past `detect` and waiting at `configure`, and the gate's inbox item."""
-    key = await _register(sessions)
+    key = await _register(sessions, settings)
     body = {"project": FACTORY_PROJECT, "task_key": key, **RUN}
     run = _ok(await client.post("/api/v1/run-records", json=body))
     started = datetime.now(UTC) - timedelta(minutes=2)

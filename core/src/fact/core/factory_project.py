@@ -17,6 +17,9 @@ from fact.core.settings import REPO_ROOT, ProjectRef, Settings
 
 SYSTEM_PREFIX = "_"  # what starts the name of each of the system's own entities, and no name a person chooses
 FACTORY_PROJECT = f"{SYSTEM_PREFIX}factory"
+# the organizations (`fact.core.models.Organization`): the factory's own projects, internal, and every other project
+FACTORY_ORGANIZATION = f"{SYSTEM_PREFIX}factory"
+DEFAULT_ORGANIZATION = "default"
 FACTORY_DIR = "factory"  # the factory project's home inside the factory repository: it holds `.fact/`
 # a project's name: it names a Temporal queue (`wf-<name>`), a folder and a task key; a leading `_` is the system's
 PROJECT_NAME = r"^[A-Za-z0-9_][A-Za-z0-9._-]*$"
