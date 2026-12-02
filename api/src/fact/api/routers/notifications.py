@@ -9,6 +9,9 @@ The inbox is one list filtered by scope (project, resolved, kind, severity, unre
 every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
 notification once what it asked for no longer applies (`fact.api.notification_resolve`), and a person can resolve it,
 or undo that, by hand.
+
+A person sees only the notifications of their own projects (`listed`), and a factory admin those about no project too
+(the factory's problems); one outside that is not found. The service sees every one.
 """
 
 from datetime import datetime
@@ -17,7 +20,8 @@ from typing import Annotated, Any
 
 from fact.api import audit
 from fact.api.auth import SERVICE, USER
-from fact.api.auth.policy import factory_admin, service
+from fact.api.auth.access import Viewer, listed_ids, lists_unaddressed
+from fact.api.auth.policy import listed, service
 from fact.api.deps import get_session
 from fact.api.notification_resolve import notification_created, read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
@@ -25,7 +29,7 @@ from fact.core.models import Notification, Project, Run, utcnow
 from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -172,7 +176,18 @@ class NotificationList(BaseModel):
 Filter = Annotated[NotificationFilter, Query()]
 
 
-def _filtered(query: Select[Any], scope: NotificationFilter) -> Select[Any]:
+def _visible(viewer: Viewer) -> ColumnElement[bool] | None:
+    """Return what the viewer may see of the notifications (`listed`), None for every one (the service)."""
+    ids = listed_ids(viewer)
+    if ids is None:
+        return None
+    unaddressed = Notification.project_id.is_(None) if lists_unaddressed(viewer) else false()
+    return or_(Notification.project_id.in_(ids), unaddressed)
+
+
+def _filtered(query: Select[Any], scope: NotificationFilter, viewer: Viewer) -> Select[Any]:
+    if (visible := _visible(viewer)) is not None:
+        query = query.where(visible)
     if scope.project is not None:
         project_ids = select(Project.id).where(Project.name == scope.project)
         query = query.where(Notification.project_id.in_(project_ids))
@@ -189,8 +204,9 @@ def _filtered(query: Select[Any], scope: NotificationFilter) -> Select[Any]:
     return query
 
 
-@router.get("/notifications", dependencies=[USER, factory_admin()])
+@router.get("/notifications", dependencies=[USER, listed()])
 async def list_notifications(
+    request: Request,
     session: Session,
     scope: Filter,
     *,
@@ -204,31 +220,36 @@ async def list_notifications(
     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
     (the badge).
     """
-    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope)) or 0
+    viewer = request.state.viewer
+    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope, viewer)) or 0
     if limit == 0:
         return NotificationList(items=[], count=count)
     order = (Notification.created_at.desc(), Notification.id.desc())
-    query = _filtered(select(Notification), scope).order_by(*order).offset(offset).limit(limit)
+    query = _filtered(select(Notification), scope, viewer).order_by(*order).offset(offset).limit(limit)
     return NotificationList(items=await _out(session, *(await session.scalars(query)).all()), count=count)
 
 
-async def _notification_or_404(session: AsyncSession, notification_id: int) -> Notification:
-    notification = await session.get(Notification, notification_id)
+async def _notification_or_404(session: AsyncSession, notification_id: int, request: Request) -> Notification:
+    """Return the notification, 404 when it is unknown or not the viewer's to see (`_visible`)."""
+    query = select(Notification).where(Notification.id == notification_id)
+    if (visible := _visible(request.state.viewer)) is not None:
+        query = query.where(visible)
+    notification = await session.scalar(query)
     if notification is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown notification: {notification_id}")
     return notification
 
 
-@router.get("/notifications/{notification_id}", dependencies=[USER, factory_admin()])
-async def get_notification(notification_id: int, session: Session) -> NotificationOut:
+@router.get("/notifications/{notification_id}", dependencies=[USER, listed()])
+async def get_notification(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
-    return (await _out(session, await _notification_or_404(session, notification_id)))[0]
+    return (await _out(session, await _notification_or_404(session, notification_id, request)))[0]
 
 
-@router.post("/notifications/{notification_id}/read", dependencies=[USER, factory_admin()])
-async def mark_read(notification_id: int, session: Session) -> NotificationOut:
+@router.post("/notifications/{notification_id}/read", dependencies=[USER, listed()])
+async def mark_read(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it."""
-    notification = await _notification_or_404(session, notification_id)
+    notification = await _notification_or_404(session, notification_id, request)
     if notification.read_at is None:
         notification.read_at = utcnow()
         if read_resolves(notification) and notification.resolved_at is None:
@@ -237,10 +258,10 @@ async def mark_read(notification_id: int, session: Session) -> NotificationOut:
     return (await _out(session, notification))[0]
 
 
-@router.post("/notifications/{notification_id}/resolve", dependencies=[USER, factory_admin()])
+@router.post("/notifications/{notification_id}/resolve", dependencies=[USER, listed()])
 async def resolve(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """Resolve a notification by hand, out of the inbox; resolving it again keeps the first time."""
-    notification = await _notification_or_404(session, notification_id)
+    notification = await _notification_or_404(session, notification_id, request)
     if notification.resolved_at is None:
         notification.resolved_at = utcnow()
         project = await session.get(Project, notification.project_id) if notification.project_id else None
@@ -249,10 +270,10 @@ async def resolve(notification_id: int, request: Request, session: Session) -> N
     return (await _out(session, notification))[0]
 
 
-@router.post("/notifications/{notification_id}/unresolve", dependencies=[USER, factory_admin()])
+@router.post("/notifications/{notification_id}/unresolve", dependencies=[USER, listed()])
 async def unresolve(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again."""
-    notification = await _notification_or_404(session, notification_id)
+    notification = await _notification_or_404(session, notification_id, request)
     if notification.resolved_at is not None:
         notification.resolved_at = None
         project = await session.get(Project, notification.project_id) if notification.project_id else None

@@ -30,8 +30,17 @@ class Who(StrEnum):
     WEBHOOK = "webhook"  # GitHub: a delivery signed with the App's webhook secret
     RUNNER_OTHER = "runner_other"  # a runner with a token of another pool than the projects' and the path's
     RUNNER = "runner"  # a runner of the projects' pool
-    USER = "user"  # a person signed in: the session cookie, writes from the API's own origin
+    # people signed in (the session cookie, writes from the API's own origin), each with their role on all three
+    # projects (`route_matrix_seed.PEOPLE`; none counts on the internal one)
+    USER = "user"  # no role anywhere, not a factory admin
+    VIEWER = "viewer"
+    MEMBER = "member"
+    ADMIN = "admin"
+    FACTORY_ADMIN = "factory_admin"  # the factory admin flag, no role
     SERVICE = "service"  # the factory itself
+
+
+PEOPLE = frozenset({Who.USER, Who.VIEWER, Who.MEMBER, Who.ADMIN, Who.FACTORY_ADMIN})
 
 
 class Outcome(StrEnum):
@@ -70,8 +79,8 @@ def headers_of(seeded: Seeded, who: Who, body: bytes) -> dict[str, str]:
     if who in {Who.RUNNER, Who.RUNNER_OTHER}:
         token = seeded.tokens[POOL if who is Who.RUNNER else OTHER_POOL]
         return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "matrix"}
-    if who is Who.USER:
-        return {"Cookie": f"{COOKIE}={seeded.app.state.auth.sessions.issue()}", "Origin": f"http://{HOST}"}
+    if who in PEOPLE:
+        return {"Cookie": f"{COOKIE}={seeded.cookies[who]}", "Origin": f"http://{HOST}"}
     if who is Who.SERVICE:
         return auth_headers(seeded.app.state.settings)
     return {}

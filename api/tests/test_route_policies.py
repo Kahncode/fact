@@ -56,8 +56,9 @@ def test_each_user_route_naming_a_project_resource_reads_on_a_get_and_writes_oth
     assert routes, "no project-scoped route found"
     for route in routes:
         policies = [p for p in route_policies(route.dependant) if p.kind is Kind.PROJECT]
-        expected = Action.READ if route.method == "GET" else Action.WRITE
-        assert [p.action for p in policies] == [expected], f"{route.method} {route.path}"
+        expected = {Action.READ} if route.method == "GET" else {Action.WRITE, Action.ADMIN}
+        assert len(policies) == 1, f"{route.method} {route.path}"
+        assert policies[0].action in expected, f"{route.method} {route.path}"
 
 
 def _mismatched(route: Route) -> str:

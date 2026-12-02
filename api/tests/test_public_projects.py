@@ -223,9 +223,9 @@ async def test_project_outputs_carry_the_viewer_s_access(anonymous: AsyncClient,
     read = await anonymous.get("/api/v1/projects/pub")
     assert read.json()["access"] == "read"
     signed_in = await client.get("/api/v1/projects/pub")
-    assert (signed_in.json()["access"], signed_in.headers["cache-control"]) == ("write", "no-store")
+    assert (signed_in.json()["access"], signed_in.headers["cache-control"]) == ("admin", "no-store")  # the factory
     private = await client.get("/api/v1/projects/priv")
-    assert private.json()["access"] == "write"
+    assert private.json()["access"] == "admin"
     assert "cache-control" not in private.headers
 
 

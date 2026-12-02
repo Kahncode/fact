@@ -17,13 +17,12 @@ import asyncio
 import weakref
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from enum import StrEnum
 from typing import Any, Protocol, Self
 
 import httpx
+from fact.api.event_topics import EVERYTHING, ChangeEvent, ChangeType, Scope, Subscription, Topic
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Project, Run, Step
-from pydantic import BaseModel
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
@@ -31,87 +30,7 @@ log = get_logger(__name__)
 
 FORWARD_PATH = "/api/v1/stream/events"
 FORWARD_TIMEOUT_S = 5.0
-QUEUE_MAX = 1000  # a subscriber this far behind is dropped; its client reconnects and refetches
 PENDING = "fact.events.pending"  # `Session.info` key: (type, id) -> (project id, run id), published at commit
-HOME = "home"
-NOTIFICATIONS = "notifications"
-
-
-class ChangeType(StrEnum):
-    RUN = "run"
-    STEP = "step"
-    NOTIFICATION = "notification"
-    PROJECT = "project"
-
-
-class ChangeEvent(BaseModel):
-    """
-    Something changed: refetch it. `project` is the project's name, None for a notification about none.
-
-    `run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.
-    """
-
-    type: ChangeType
-    id: str
-    project: str | None
-    run: str | None = None
-
-
-class Topic(BaseModel, frozen=True):
-    """
-    What a `/stream` client subscribes to: `project:<name>`, `run:<id>`, `home` or `notifications` (`parse`).
-
-    - `project:<name>`: every hint of that project (its runs, their steps, its notifications, the project itself).
-    - `run:<id>`: that run and its steps (its notifications come with `notifications`).
-    - `home`: the cross-project rows Home, the Runs and Projects pages and the global inbox show: every hint (a run
-      row shows its current stage and cost, which its steps change).
-    - `notifications`: every notification hint and nothing else, for the shell's badge and desktop notifications on
-      any page (organizations will scope it, M5.2).
-    """
-
-    kind: str
-    value: str = ""
-
-    @classmethod
-    def parse(cls, text: str) -> Self | None:
-        """Return the topic `text` names, or None for an unknown one."""
-        if text in {HOME, NOTIFICATIONS}:
-            return cls(kind=text)
-        kind, sep, value = text.partition(":")
-        if sep and value and kind in {"project", "run"}:
-            return cls(kind=kind, value=value)
-        return None
-
-    def matches(self, change: ChangeEvent) -> bool:
-        match self.kind:
-            case "project":
-                return change.project == self.value
-            case "run":
-                return change.type in {ChangeType.RUN, ChangeType.STEP} and change.run == self.value
-            case "notifications":
-                return change.type == ChangeType.NOTIFICATION
-            case _:
-                return True
-
-
-class Subscription:
-    """One `/stream` client's topics and queue; None in the queue means it fell behind and should end."""
-
-    def __init__(self, topics: Iterable[Topic]) -> None:
-        self.topics = frozenset(topics)
-        self.queue: asyncio.Queue[ChangeEvent | None] = asyncio.Queue(QUEUE_MAX + 1)
-
-    def wants(self, change: ChangeEvent) -> bool:
-        return any(topic.matches(change) for topic in self.topics)
-
-    def put(self, item: ChangeEvent) -> None:
-        if self.queue.qsize() >= QUEUE_MAX:
-            log.warning("stream_subscriber_dropped", queued=self.queue.qsize())
-            while not self.queue.empty():
-                self.queue.get_nowait()
-            self.queue.put_nowait(None)
-            return
-        self.queue.put_nowait(item)
 
 
 class Broker:
@@ -122,8 +41,8 @@ class Broker:
         self._subscriptions: weakref.WeakSet[Subscription] = weakref.WeakSet()
         self._watches: dict[str, set[asyncio.Event]] = {}
 
-    def subscribe(self, topics: Iterable[Topic]) -> Subscription:
-        subscription = Subscription(topics)
+    def subscribe(self, topics: Iterable[Topic], scope: Scope = EVERYTHING) -> Subscription:
+        subscription = Subscription(topics, scope)
         self._subscriptions.add(subscription)
         return subscription
 

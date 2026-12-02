@@ -1,7 +1,8 @@
 """
 The route matrix: every route allows exactly what its policy says to every kind of caller (`19-cloud.md`, Auth).
 
-Each route of `route_matrix_oracle.TABLE` is sent by every principal about a public, a private and an internal
+Each route of `route_matrix_oracle.TABLE` is sent by every principal (people of each role and a factory admin
+among them) about a public, a private and an internal
 project and must answer what the table says; a route with no row, or a row with no route, fails, and so does a route
 made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves the whole matrix:
 an allowed write is sent `{}` and refused (422) when it takes a body, and none that passes removes what a later
@@ -76,6 +77,6 @@ async def test_a_read_marked_anonymous_against_its_row_fails_the_matrix(seeded: 
 async def test_access_letting_anyone_in_fails_the_matrix(seeded: Seeded, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(policy_module, "can", lambda *_args: True)
     loose = await mismatches(seeded, "GET", "/api/v1/runs/{run_id}")
-    assert {(cell.who, cell.project) for cell in loose} == {
-        (who, name) for who in ANYONE for name in [PRIVATE, INTERNAL]
-    }
+    hidden = {(who, name) for who in [*ANYONE, Who.USER] for name in [PRIVATE, INTERNAL]}
+    no_role_counts = {(who, INTERNAL) for who in [Who.VIEWER, Who.MEMBER, Who.ADMIN]}
+    assert {(cell.who, cell.project) for cell in loose} == hidden | no_role_counts

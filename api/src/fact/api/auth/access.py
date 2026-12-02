@@ -1,20 +1,38 @@
 """
-Who may do what to a project: the one decision every project policy asks (`docs/spec/19-cloud.md`, Auth).
+Who may do what to a project, and which projects a person's pages list (`docs/spec/19-cloud.md`, Auth).
 
 `can(viewer, project, action)` is the only place access is decided; routes and policies ask it and never check again.
-Today a signed-in account and the factory's own service credential may read and write any project but an internal
-one (of the `_factory` organization, `fact.api.organizations`), which only a factory admin reaches (any signed-in
-account until roles, and the factory itself). An anonymous visitor may read a public project that is not internal, and
-nothing else (`16-decisions.md`, Public projects); a
-runner never passes a project policy. Memberships and roles change this module only.
+`listed(viewer, project)` is what Home, the Inbox, notifications, search and the stream list (`16-decisions.md`,
+Factory admins reach everything, listed nowhere). Both read the viewer's roles, loaded from the access table
+(`project_access`, only the rows that count now: `fact.api.project_access.rows.effective_role`) when its policy
+resolved it (`load_access`), never GitHub.
+
+- A factory admin (a person with the `factory_admin` flag) and the factory's own service credential pass `can` on
+  every project, internal ones (of the `_factory` organization) included.
+- A person needs `viewer` to read, `member` to write and `admin` for an admin action; their read of a public project
+  is never less than an anonymous visitor's.
+- An anonymous visitor reads a public project that is not internal, and nothing else (`16-decisions.md`, Public
+  projects); a runner and a webhook never pass a project policy.
+- `listed` is a person's own projects (any role), a factory admin's too: a project that passes `can` but is not listed
+  still opens by link. A factory admin also lists the internal projects, the factory's own, on which no one has a role
+  (`_factory`; in a dev environment every project, `fact.api.organizations`). The service lists every project: it is
+  the factory, not a person.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from types import MappingProxyType
 
 from fact.api.organizations import is_internal
-from fact.core.enums import ProjectVisibility
-from fact.core.models import Project
+from fact.api.project_access.rows import effective_role
+from fact.core.access_models import ProjectAccess, User
+from fact.core.enums import AccessRole, ProjectVisibility
+from fact.core.factory_project import FACTORY_ORGANIZATION
+from fact.core.models import Organization, Project
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class Principal(StrEnum):
@@ -28,23 +46,39 @@ class Principal(StrEnum):
 class Action(StrEnum):
     READ = "read"
     WRITE = "write"
+    ADMIN = "admin"
+
+
+# The least role each action needs.
+NEEDS: dict[Action, AccessRole] = {Action.READ: AccessRole.VIEWER, Action.WRITE: AccessRole.MEMBER}
+NEEDS[Action.ADMIN] = AccessRole.ADMIN
+RANK: dict[AccessRole, int] = {AccessRole.VIEWER: 0, AccessRole.MEMBER: 1, AccessRole.ADMIN: 2}
+NO_ROLES: Mapping[int, AccessRole] = MappingProxyType({})
 
 
 @dataclass(frozen=True)
 class Viewer:
-    """Who a request is, as access sees it: a person carries their `users` id, a pool token's runner its pool."""
+    """
+    Who a request is, as access sees it: a person carries their `users` id, flag and roles, a runner its pool.
+
+    `roles` maps a project id to the person's role on it, only the rows that count now and never an internal project;
+    `internal` holds the internal projects' ids for a factory admin, who lists them.
+    """
 
     principal: Principal
     pool: str | None = None
     user_id: int | None = None  # a signed-in person's (`fact.core.access_models.User`)
+    factory_admin: bool = False  # a person's `users.factory_admin`
+    roles: Mapping[int, AccessRole] = field(default=NO_ROLES, hash=False, compare=False)
+    internal: frozenset[int] = field(default=frozenset(), hash=False, compare=False)
 
 
 ANONYMOUS = Viewer(Principal.ANONYMOUS)
 
 
 def is_factory_admin(viewer: Viewer) -> bool:
-    """Whether the viewer operates the factory: any signed-in account until roles, and the factory's own service."""
-    return viewer.principal in {Principal.USER, Principal.SERVICE}
+    """Whether the viewer operates the factory: a person with the factory admin flag, or the factory's own service."""
+    return viewer.principal is Principal.SERVICE or (viewer.principal is Principal.USER and viewer.factory_admin)
 
 
 def is_public(project: Project) -> bool:
@@ -52,15 +86,75 @@ def is_public(project: Project) -> bool:
     return project.visibility == ProjectVisibility.PUBLIC and not is_internal(project)
 
 
+def role_of(viewer: Viewer, project: Project) -> AccessRole | None:
+    """Return the person's role on the project, None for no role (or no person)."""
+    if viewer.principal is not Principal.USER or is_internal(project):
+        return None
+    return viewer.roles.get(project.id)
+
+
 def can(viewer: Viewer, project: Project, action: Action) -> bool:
     """Whether `viewer` may `action` `project`."""
-    if is_internal(project):
-        return is_factory_admin(viewer)
-    if viewer.principal is Principal.ANONYMOUS:
+    if is_factory_admin(viewer):
+        return True
+    role = role_of(viewer, project)
+    if role is not None and RANK[role] >= RANK[NEEDS[action]]:
+        return True
+    if viewer.principal in {Principal.USER, Principal.ANONYMOUS}:
         return action is Action.READ and is_public(project)
-    return viewer.principal in {Principal.USER, Principal.SERVICE}
+    return False
 
 
 def access_of(viewer: Viewer, project: Project) -> Action:
-    """Return what `viewer` may do to a project it reads: `write`, else `read` (the UI shows it, never infers it)."""
-    return Action.WRITE if can(viewer, project, Action.WRITE) else Action.READ
+    """Return the most `viewer` may do to a project it reads: `admin`, `write` or `read` (the UI never infers it)."""
+    for action in (Action.ADMIN, Action.WRITE):
+        if can(viewer, project, action):
+            return action
+    return Action.READ
+
+
+def listed(viewer: Viewer, project: Project) -> bool:
+    """Whether the viewer's pages list the project: a person's own (any role), a factory admin's too; all for the service."""
+    if viewer.principal is Principal.SERVICE:
+        return True
+    return role_of(viewer, project) is not None or (is_factory_admin(viewer) and is_internal(project))
+
+
+def listed_ids(viewer: Viewer) -> frozenset[int] | None:
+    """Return the ids of the projects `listed` lets through, None for every one (the service): a query's filter."""
+    if viewer.principal is Principal.SERVICE:
+        return None
+    return frozenset(viewer.roles) | viewer.internal if viewer.principal is Principal.USER else frozenset()
+
+
+def lists_unaddressed(viewer: Viewer) -> bool:
+    """Whether the viewer's lists show what is about no project (a factory problem): a factory admin's do."""
+    return is_factory_admin(viewer)
+
+
+async def load_access(session: AsyncSession, viewer: Viewer, max_age: timedelta) -> Viewer:
+    """Return the person `viewer` with their factory admin flag and the roles that count now; any other as it is."""
+    if viewer.principal is not Principal.USER or viewer.user_id is None:
+        return viewer
+    admin = bool(await session.scalar(select(User.factory_admin).where(User.id == viewer.user_id)))
+    internal = Project.organization.has(Organization.name == FACTORY_ORGANIZATION)
+    query = (
+        select(ProjectAccess)
+        .join(Project, Project.id == ProjectAccess.project_id)
+        .where(ProjectAccess.user_id == viewer.user_id, ~internal)
+    )
+    now = datetime.now(UTC)
+    owned = list(await session.scalars(select(Project.id).where(internal))) if admin else []
+    roles = {
+        row.project_id: role
+        for row in await session.scalars(query)
+        if (role := effective_role(row, now, max_age)) is not None
+    }
+    return Viewer(
+        viewer.principal,
+        pool=viewer.pool,
+        user_id=viewer.user_id,
+        factory_admin=admin,
+        roles=MappingProxyType(roles),
+        internal=frozenset(owned),
+    )

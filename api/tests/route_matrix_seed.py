@@ -1,7 +1,9 @@
 """
 The route matrix's world: three projects, and a value for every path parameter (`19-cloud.md`, Auth, Tests).
 
-A public, a private and an internal project, each with a run, a step, a task, a gate and an artifact (its step's log).
+A public, a private and an internal project, each with a run, a step, a task, a gate and an artifact (its step's log),
+and the people who call them (`PEOPLE`): one with no role, a `viewer`, a `member` and an `admin` of all three (a role
+on the internal project never counts) and a factory admin with no role, each with their session cookie.
 
 Every hidden name holds `hush`, so a body that mentions one is easy to find (`test_route_leaks`). The internal project
 is public on paper: being the factory's own wins. All three name pool `local` in their `.fact/project.yaml`, so the
@@ -19,6 +21,8 @@ from urllib.parse import quote
 from fact.api import organizations
 from fact.api.app import create_app
 from fact.api.auth import pool_tokens
+from fact.api.auth.session import Identity
+from fact.core.access_models import ProjectAccess, User
 from fact.core.artifacts import step_key
 from fact.core.enums import StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
@@ -38,6 +42,14 @@ POOL, OTHER_POOL = "local", "docker"
 GATE = "needs_human-1"
 WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105  # pragma: allowlist secret
 PARAM = re.compile(r"{([^}]+)}")
+# name -> (role on each of the three projects, factory admin)
+PEOPLE: dict[str, tuple[str | None, bool]] = {
+    "user": (None, False),
+    "viewer": ("viewer", False),
+    "member": ("member", False),
+    "admin": ("admin", False),
+    "factory_admin": (None, True),
+}
 PROJECT_YAML = """name: {name}
 fact: ">=0.0.0"
 repositories:
@@ -64,6 +76,7 @@ class Seeded:
     owned: dict[str, dict[str, str]] = field(default_factory=dict)
     shared: dict[str, str] = field(default_factory=dict)
     tokens: dict[str, str] = field(default_factory=dict)  # pool -> a pool token of it
+    cookies: dict[str, str] = field(default_factory=dict)  # a person's name (`PEOPLE`) -> their session cookie
 
     def value(self, kind: str, project: str) -> str:
         if kind in self.owned[project]:
@@ -161,6 +174,7 @@ async def seeded_app(settings: Settings, homes: Path) -> AsyncIterator[Seeded]:
             seeded.owned[name] = await _seed_project(app, name, visibility, internal=internal, home=homes / name)
             app.state.artifacts.put_bytes(seeded.owned[name]["artifact_key"], f"{name} log line\n".encode())
         await _seed_shared(seeded, now)
+        await _seed_people(seeded, now)
         yield seeded
 
 
@@ -228,3 +242,16 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "attempt": "1",
         "name": "log",
     }
+
+
+async def _seed_people(seeded: Seeded, now: datetime) -> None:
+    """Add each of `PEOPLE` with their role on every project, and keep their session cookie."""
+    async with seeded.app.state.sessions() as session, session.begin():
+        project_ids = list(await session.scalars(select(Project.id).where(Project.name.in_(PROJECTS))))
+        for name, (role, admin) in PEOPLE.items():
+            user = User(supabase_id=f"matrix-{name}", factory_admin=admin, created_at=now)
+            session.add(user)
+            await session.flush()
+            for project_id in project_ids if role else []:
+                session.add(ProjectAccess(user_id=user.id, project_id=project_id, role=role, checked_at=now))
+            seeded.cookies[name] = seeded.app.state.auth.sessions.issue(Identity(user_id=user.id))

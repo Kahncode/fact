@@ -28,6 +28,7 @@ from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import AppEnv, Settings
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
+from people import admin_cookie, cookie_headers
 from pydantic import SecretStr
 
 PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
@@ -150,7 +151,8 @@ async def test_a_pools_pause_takes_a_runner_of_that_pool_or_a_person_and_only_a_
     app: FastAPI, anonymous: AsyncClient
 ) -> None:
     body = {"until": (datetime.now(UTC) + timedelta(hours=1)).isoformat(), "reason": "five_hour 91%"}
-    runner, cookie = _credentials(app, "runner"), _credentials(app, "cookie")  # the runner's token is of pool local
+    runner = _credentials(app, "runner")  # the runner's token is of pool local
+    cookie = cookie_headers(await admin_cookie(app), "http://localhost")  # a person: a factory admin
     async with app.state.sessions() as session:
         other = (await pool_tokens.create(session, "docker", "tests")).token
     other_pool = {"Authorization": f"Bearer {other}", "X-Fact-Machine-Id": "machine-2"}
@@ -166,7 +168,7 @@ async def test_a_pools_pause_takes_a_runner_of_that_pool_or_a_person_and_only_a_
 
 
 async def test_a_cookie_write_from_another_origin_is_refused(app: FastAPI, anonymous: AsyncClient) -> None:
-    cookie = {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}"}
+    cookie = cookie_headers(await admin_cookie(app))
     assert (await anonymous.get("/api/v1/projects", headers=cookie)).status_code == HTTPStatus.OK
     pause = "/api/v1/projects/fact/pause"
     foreign = await anonymous.post(pause, headers={**cookie, "Origin": "https://evil.example"})

@@ -3,7 +3,8 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
 
 - `GET /stream?topic=...`: change hints, `{type, id, project, run}` for each run, step, notification or project a
   write changed (`fact.api.events`), only those of the topics the client names (`events.Topic`: `project:<name>`,
-  `run:<id>`, `home`, `notifications`), never every project's (`docs/spec/19-cloud.md`, Auth). Clients refetch what
+  `run:<id>`, `home`, `notifications`), never every project's, and a person's only of their own projects
+  (`fact.api.stream_access`, `docs/spec/19-cloud.md`, Auth). Clients refetch what
   they show; there are no event ids or replay, so a client that reconnects refetches everything.
   An anonymous visitor follows one public project (`project:<name>`, the `stream()` policy checks it), receives only
   its hints, and the stream ends at its next hint once the project is no longer public; at most
@@ -30,6 +31,7 @@ from fact.api.auth.access import Action, Principal, Viewer, can
 from fact.api.auth.policy import project, service, stream
 from fact.api.auth.resolvers import by_run, by_step
 from fact.api.events import Broker, ChangeEvent, Topic
+from fact.api.stream_access import AnonymousSlot, scope_of
 from fact.core.artifacts import ArtifactStore, LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
 from fact.core.models import Project, Step
@@ -91,12 +93,14 @@ async def change_stream(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown topic: {', '.join(unknown)}")
     viewer: Viewer = request.state.viewer
     anonymous = viewer.principal is Principal.ANONYMOUS
-    held = _AnonymousSlot(request) if anonymous else None  # 429 past the cap
+    sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
+    async with sessions() as session:
+        scope = await scope_of(session, viewer, [t for t in topics if t is not None])  # a person's: `listed`
+    held = AnonymousSlot(request) if anonymous else None  # 429 past the cap
     broker: Broker = request.app.state.broker
     # Subscribed before the response starts, so no write after it is missed.
-    subscription = broker.subscribe(t for t in topics if t is not None)
+    subscription = broker.subscribe((t for t in topics if t is not None), scope)
     followed: Project | None = request.state.project if anonymous else None
-    sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
 
     async def events() -> AsyncIterator[ServerSentEvent]:
         try:
@@ -111,27 +115,6 @@ async def change_stream(
 
     background = BackgroundTask(held.release) if held is not None else None
     return EventSourceResponse(events(), ping=PING_SECONDS, background=background)
-
-
-class _AnonymousSlot:
-    """
-    One anonymous `/stream` connection counted against `api.anonymous_stream_limit` until it is released, once.
-
-    The count is a plain integer on the app's state (every request runs on the API's one event loop): a restart loses
-    it with the connections it counted, so its loss changes nothing but the cap.
-    """
-
-    def __init__(self, request: Request) -> None:
-        self.state = request.app.state
-        if self.state.anonymous_streams >= self.state.settings.api.anonymous_stream_limit:
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many anonymous streams: try again later")
-        self.state.anonymous_streams += 1
-        self.held = True
-
-    def release(self) -> None:
-        if self.held:
-            self.held = False
-            self.state.anonymous_streams -= 1
 
 
 async def _still_readable(sessions: async_sessionmaker[AsyncSession], viewer: Viewer, project_id: int) -> bool:

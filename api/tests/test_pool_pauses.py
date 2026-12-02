@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 from fact.api.auth import pool_tokens
-from fact.api.auth.session import COOKIE
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
@@ -22,6 +21,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from mirror_github import FakeApp
+from people import admin_cookie, cookie_headers
 from scheduler_env import FakeTemporal, connect_runner, write_config
 
 POOL = "local"
@@ -57,8 +57,8 @@ async def _runner(app: FastAPI, pool: str = POOL, machine: str = "pc-1") -> dict
 
 @pytest.fixture
 async def person(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    """Call as a person signed in to the UI: the session cookie, from the API's own origin."""
-    headers = {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}", "Origin": "http://test"}
+    """Call as a factory admin signed in to the UI: the session cookie, from the API's own origin."""
+    headers = cookie_headers(await admin_cookie(app), "http://test")
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as c:
         yield c

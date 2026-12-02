@@ -6,10 +6,11 @@ from http import HTTPStatus
 import pytest
 from fact.api import organizations
 from fact.api.auth import pool_tokens
-from fact.api.auth.access import Action, Principal, Viewer, can
+from fact.api.auth.access import Action, Principal, Viewer, access_of, can, listed
 from fact.api.auth.policy import Kind, Policy, factory_admin, project, public, route_policies, runner, service, webhook
 from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run, by_task
 from fact.api.auth.session import COOKIE
+from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
 from fact.core.models import MirroredTask, Organization, Project, Run
@@ -26,7 +27,7 @@ FACTORY, DEFAULT = Organization(name=FACTORY_ORGANIZATION), Organization(name=DE
 @pytest.mark.parametrize(
     ("principal", "normal", "internal"),
     [
-        (Principal.USER, True, True),  # a factory admin until roles
+        (Principal.USER, False, False),  # a person with no role, not a factory admin
         (Principal.SERVICE, True, True),  # the factory itself
         (Principal.RUNNER, False, False),
         (Principal.WEBHOOK, False, False),
@@ -37,6 +38,39 @@ def test_can(principal: Principal, action: Action, *, normal: bool, internal: bo
     viewer = Viewer(principal, pool="local" if principal is Principal.RUNNER else None)
     assert can(viewer, Project(name="acme", organization=DEFAULT), action) is normal
     assert can(viewer, Project(name=FACTORY_PROJECT, organization=FACTORY), action) is internal
+
+
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [
+        (None, set()),
+        (AccessRole.VIEWER, {Action.READ}),
+        (AccessRole.MEMBER, {Action.READ, Action.WRITE}),
+        (AccessRole.ADMIN, set(Action)),
+    ],
+)
+def test_a_person_s_role_decides_what_they_may_do(role: AccessRole | None, allowed: set[Action]) -> None:
+    project = Project(id=7, name="acme", organization=DEFAULT, visibility="private")
+    viewer = Viewer(Principal.USER, user_id=1, roles={7: role} if role else {})
+    assert {action for action in Action if can(viewer, project, action)} == allowed
+    assert listed(viewer, project) is (role is not None)
+    assert access_of(viewer, project) is (max(allowed, key=list(Action).index) if allowed else Action.READ)
+
+
+def test_a_factory_admin_reaches_every_project_and_lists_their_own_and_the_factory_s() -> None:
+    admin = Viewer(Principal.USER, user_id=1, factory_admin=True, roles={7: AccessRole.VIEWER})
+    mine, other = Project(id=7, name="acme", organization=DEFAULT), Project(id=8, name="b", organization=DEFAULT)
+    internal = Project(id=9, name=FACTORY_PROJECT, organization=FACTORY)
+    assert all(can(admin, p, action) for p in (mine, other, internal) for action in Action)
+    assert [listed(admin, p) for p in (mine, other, internal)] == [True, False, True]  # the factory's own
+
+
+def test_a_person_reads_a_public_project_as_an_anonymous_visitor_does() -> None:
+    public = Project(id=7, name="acme", organization=DEFAULT, visibility="public")
+    stranger = Viewer(Principal.USER, user_id=1)
+    assert can(stranger, public, Action.READ)
+    assert not can(stranger, public, Action.WRITE)
+    assert not listed(stranger, public)
 
 
 def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal() -> None:
@@ -154,7 +188,7 @@ def _headers(app: FastAPI, settings: Settings, principal: str) -> dict[str, str]
 @pytest.mark.parametrize(
     ("principal", "normal", "internal"),
     [
-        ("user", HTTPStatus.OK, HTTPStatus.OK),
+        ("user", HTTPStatus.NOT_FOUND, HTTPStatus.NOT_FOUND),  # a person with no role on either
         ("service", HTTPStatus.OK, HTTPStatus.OK),
         ("runner", HTTPStatus.NOT_FOUND, HTTPStatus.NOT_FOUND),
         ("anonymous", HTTPStatus.UNAUTHORIZED, HTTPStatus.UNAUTHORIZED),  # a read not marked for anonymous visitors
@@ -183,7 +217,7 @@ async def test_a_credential_that_is_not_valid_is_never_anonymous(probe: AsyncCli
         (service(), "anonymous", HTTPStatus.UNAUTHORIZED),
         (runner(), "runner", HTTPStatus.OK),
         (runner(), "user", HTTPStatus.FORBIDDEN),
-        (factory_admin(), "user", HTTPStatus.OK),
+        (factory_admin(), "user", HTTPStatus.FORBIDDEN),  # a person without the factory admin flag
         (factory_admin(), "runner", HTTPStatus.FORBIDDEN),
         (webhook(), "service", HTTPStatus.UNAUTHORIZED),  # a delivery's signature, never a token
         (public(), "anonymous", HTTPStatus.OK),

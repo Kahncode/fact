@@ -117,7 +117,7 @@ export interface paths {
         };
         /**
          * Reachable Repositories
-         * @description Every repository the GitHub App can reach, to pick a new project's home from.
+         * @description List the repositories the GitHub App can reach and the person admins, to pick a new project's home from.
          */
         get: operations["reachable_repositories_api_v1_github_repositories_get"];
         put?: never;
@@ -1063,6 +1063,7 @@ export interface paths {
          *
          *     Filters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`
          *     (created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.
+         *     Only the runs of the viewer's own projects (`listed`).
          */
         get: operations["list_runs_api_v1_runs_get"];
         put?: never;
@@ -2917,7 +2918,7 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            access: "read" | "write";
+            access: "read" | "write" | "admin";
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -2974,7 +2975,7 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            access: "read" | "write";
+            access: "read" | "write" | "admin";
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -3079,7 +3080,7 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            access: "read" | "write";
+            access: "read" | "write" | "admin";
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */

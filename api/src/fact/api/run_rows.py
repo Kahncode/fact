@@ -6,7 +6,7 @@ its task's title (from the task mirror), the stage it is at while active, and it
 change set's state and the classification label classify put on it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -75,8 +75,13 @@ def filtered(query: Select[Any], scope: RunFilter) -> Select[Any]:
 ORDER = (case((Run.status == RunStatus.FINISHED, 1), else_=0), Run.created_at.desc(), Run.id)
 
 
-async def list_rows(session: AsyncSession, scope: RunFilter, limit: int, offset: int) -> list[RunRow]:
+async def list_rows(
+    session: AsyncSession, scope: RunFilter, limit: int, offset: int, project_ids: Collection[int] | None = None
+) -> list[RunRow]:
+    """Return a page of the runs `scope` matches, of the projects `project_ids` only (None: every project)."""
     query = filtered(select(Run, MirroredTask.title), scope).outerjoin(MirroredTask, MirroredTask.id == Run.task_id)
+    if project_ids is not None:
+        query = query.where(Run.project_id.in_(project_ids))
     found = (await session.execute(query.order_by(*ORDER).offset(offset).limit(limit))).all()
     runs = [run for run, _ in found]
     outputs = await outputs_by_run(session, [r.id for r in runs])
