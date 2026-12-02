@@ -34,6 +34,10 @@ test("a viewer reads vault: the viewer's banner, no Inbox or Settings, New task 
   await page.goto("/projects/vault/tasks");
   const newTask = page.getByRole("button", { name: "New task" });
   await expect(newTask).toBeDisabled();
+  // the header and the list settle first: a link or the list arriving after the hover moves the button from under the
+  // pointer, and the tooltip never opens
+  await expect(page.getByRole("link", { name: "Open in task tracker" })).toBeVisible();
+  await expect(page.getByText("No open tasks")).toBeVisible();
   await newTask.locator("..").hover();
   await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT);
 
