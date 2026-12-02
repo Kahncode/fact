@@ -5,6 +5,9 @@ The UI signs in with Supabase and sends its access token once, to `POST /api/v1/
 cookie every later call uses (`fact.api.routers.session`). The key set is fetched from
 `<url>/auth/v1/.well-known/jwks.json` and kept in this process (losing it only costs a fetch); a token signed with a
 key it does not hold fetches it again, at most once per `REFRESH_INTERVAL`, so a rotated key is picked up.
+
+`account` reads the token's account from `<url>/auth/v1/user` with that token: its `identities` are the providers'
+own data, which the person cannot write, unlike the JWT's `user_metadata` (`supabase.auth.updateUser({data})`).
 """
 
 import time
@@ -27,12 +30,24 @@ class InvalidJwtError(Exception):
     """The token is not a valid Supabase JWT of this project: badly signed, expired, another issuer or audience."""
 
 
+class SupabaseUnavailableError(Exception):
+    """The account could not be read from Supabase Auth: unreachable, refused or an unexpected answer."""
+
+
 class SupabaseVerifier:
-    def __init__(self, url: str, audience: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        url: str,
+        audience: str,
+        transport: httpx.AsyncBaseTransport | None = None,
+        api_key: str | None = None,
+    ) -> None:
         base = url.rstrip("/")
         self.issuer = f"{base}/auth/v1"
         self.jwks_url = f"{self.issuer}/.well-known/jwks.json"
+        self.user_url = f"{self.issuer}/user"
         self.audience = audience
+        self.api_key = api_key
         self._transport = transport  # tests serve a test JWKS
         self._keys: jwt.PyJWKSet | None = None
         self._fetched_at = 0.0
@@ -82,6 +97,25 @@ class SupabaseVerifier:
         except jwt.PyJWTError as exc:
             raise InvalidJwtError from exc
 
+    async def account(self, token: str) -> dict[str, Any]:
+        """Return the account of a verified token as Supabase Auth stores it (`identities` included)."""
+        headers = {"Authorization": f"Bearer {token}"}
+        if self.api_key:
+            headers["apikey"] = self.api_key
+        try:
+            async with httpx.AsyncClient(transport=self._transport, timeout=FETCH_TIMEOUT) as client:
+                response = await client.get(self.user_url, headers=headers)
+                response.raise_for_status()
+            account = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("supabase_account_unavailable", url=self.user_url, error=str(exc))
+            raise SupabaseUnavailableError from exc
+        if not isinstance(account, dict):
+            raise SupabaseUnavailableError
+        return account
+
 
 def supabase_verifier(settings: SupabaseSettings) -> SupabaseVerifier | None:
-    return SupabaseVerifier(settings.url, settings.audience) if settings.url else None
+    if not settings.url:
+        return None
+    return SupabaseVerifier(settings.url, settings.audience, api_key=settings.api_key)

@@ -4,7 +4,7 @@ Deleting a project (`docs/spec/16-decisions.md`, Deleting a project): everything
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs,
 upgrade restarts and conversation messages, its rows in the task mirror (through `fact.api.mirror.store.delete`,
 then `compute.refresh` recomputes what the others wait on), the task cursors of repositories no other project syncs,
-its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
+its people's roles (`project_access`), its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
 
 Once committed, `forget_files` deletes its runs' artifacts and step logs and `delete_schedules` its scheduled tasks'
@@ -21,6 +21,7 @@ from fact.api.mirror import compute, store
 from fact.api.run_counts import ACTIVE
 from fact.api.schedule_firing import wanted_schedules
 from fact.api.temporal import TemporalConnection, connect_temporal
+from fact.core.access_models import ProjectAccess
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.conversation_models import TaskMessage
 from fact.core.factory_project import FACTORY_PROJECT
@@ -81,6 +82,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
+    await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(Repository).where(Repository.project_id == project.id))
     await _bulk(session, delete(Project).where(Project.id == project.id))
     return deleted

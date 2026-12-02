@@ -5,7 +5,8 @@ GitHub's webhook deliveries, once hosted (`19-cloud.md`, Webhooks): they wake th
 duplicate does nothing, and hands it here after the response: `issues` refreshes the task mirror from GitHub for the
 issues an issue event names and fills their projects' pools (`start_next`); `wake` sends a `github_event` signal to the
 open runs waiting on the PR or issue a review, comment or check suite event is about, whose wait then reads GitHub at
-once. A lost delivery only delays: the task sync and the runs' fallback polls read the same state later.
+once; `access` reads again from GitHub the project roles a `member`, `membership`, `team` or `team_add` event names,
+deleting at once the rows a removal names. A lost delivery only delays: the task sync and the runs' fallback polls read the same state later.
 """
 
 from fact.api.webhooks.dispatch import handle

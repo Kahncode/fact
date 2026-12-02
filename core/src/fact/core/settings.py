@@ -88,6 +88,14 @@ class TaskSyncSettings(_Section):
     relations_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the relations phase past this age
 
 
+class AccessSettings(_Section):
+    """People's roles on projects, read from GitHub into `project_access` (`fact.api.project_access`)."""
+
+    ttl: timedelta = Field(default=timedelta(minutes=15), gt=timedelta(0))  # a row older than this is read again
+    # a `member` or `admin` row not refreshed for this long stops counting (fail closed); a `viewer` row keeps counting
+    max_age: timedelta = Field(default=timedelta(hours=6), gt=timedelta(0))
+
+
 class InteractiveSettings(_Section):
     """Interactive sessions, such as a planning run's (`docs/spec/08-planning.md`, The planner)."""
 
@@ -138,6 +146,9 @@ class SupabaseSettings(_Section):
 
     url: str | None = None  # the project URL, `https://<ref>.supabase.co`: its JWKS and the JWTs' issuer derive from it
     audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
+    # The project's publishable (or legacy `anon`) key, public: sent as `apikey` when the session exchange reads the
+    # account's GitHub identity from `<url>/auth/v1/user` (Supabase's gateway refuses a call without it)
+    api_key: str | None = None
 
 
 class S3Settings(_Section):
@@ -273,6 +284,7 @@ class Settings(BaseSettings):
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     task_sync: TaskSyncSettings = Field(default_factory=TaskSyncSettings)
     interactive: InteractiveSettings = Field(default_factory=InteractiveSettings)
+    access: AccessSettings = Field(default_factory=AccessSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
     factory: FactorySettings = Field(default_factory=FactorySettings)
