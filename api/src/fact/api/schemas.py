@@ -40,9 +40,9 @@ class ProjectOut(BaseModel):
     paused: bool = False  # the scheduler starts none of its tasks (Run now still does)
     # `public`: anyone reads it, read only (`PUT /projects/{project}/visibility`); `private` by default
     visibility: Literal["private", "public"] = "private"
-    # what the viewer may do to it (`fact.api.auth.access.can`): `write`, or `read` only (an anonymous visitor of a
-    # public project), so the UI never infers it
-    access: Literal["read", "write"] = "read"
+    # the most the viewer may do to it (`fact.api.auth.access.access_of`, from `can`): `admin` (Settings, visibility,
+    # delete), `write`, or `read` only (a `viewer` role, an anonymous visitor of a public project): the UI never infers it
+    access: Literal["read", "write", "admin"] = "read"
     held: list[RunsHeld] = Field(
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit

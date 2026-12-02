@@ -3,11 +3,15 @@ Policies: what each route allows, declared as a reusable dependency that carries
 
 A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `runner()`, `service()`,
 `signed_in()` (a person's own session), `stream()` (the change stream, whose topics the route scopes),
-`factory_admin()` (the global operator routes), `pool_writer()` (a runner of the path's `{pool}`, or a factory admin:
-a pool's pause) or `project(action, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from the
+`listed()` (a list across projects, which the route narrows to what `listed` lets through: projects, search,
+notifications, Home's aggregates), `home_admin()` (registering a project: the route checks the person's `admin` on
+the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
+`pool_writer()` (a runner of the path's `{pool}`, or a factory admin: a pool's pause) or
+`project(read|write|admin, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
-credential code, and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
-when the viewer may not, as for a project that does not exist. Nothing here decides access to a project but `can`.
+credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
+when the viewer may not read it, as for a project that does not exist, and 403 when they read it but their role does not
+allow the action (a `viewer`'s write, a `member`'s admin action). Nothing here decides access to a project but `can`.
 
 An anonymous visitor (no credential) passes only `project(read, resolver, anonymous=True)`, the reads a public
 project's pages make, and `stream()` for one public project's topic (`16-decisions.md`, Public projects); on every
@@ -24,7 +28,6 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin, is_public
-from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
 from fact.api.auth.guard import (
     INVALID,
     READ_METHODS,
@@ -35,7 +38,7 @@ from fact.api.auth.guard import (
     unauthorized,
 )
 from fact.api.auth.resolvers import Resolver, find_project, not_found
-from fact.api.auth.webhook import signed
+from fact.api.auth.viewer import lenient_viewer, resolve_viewer, with_access
 from fact.core.models import Project
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.dependencies.models import Dependant
@@ -51,6 +54,8 @@ class Kind(StrEnum):
     SERVICE = "service"
     SIGNED_IN = "signed_in"
     STREAM = "stream"
+    LISTED = "listed"
+    HOME_ADMIN = "home_admin"
     FACTORY_ADMIN = "factory_admin"
     POOL_WRITER = "pool_writer"
     PROJECT = "project"
@@ -63,6 +68,8 @@ PASSES: dict[Kind, frozenset[Principal]] = {
     Kind.SERVICE: frozenset({Principal.SERVICE}),
     Kind.SIGNED_IN: frozenset({Principal.USER, Principal.SERVICE}),
     Kind.STREAM: frozenset({Principal.USER, Principal.SERVICE}),
+    Kind.LISTED: frozenset({Principal.USER, Principal.SERVICE}),
+    Kind.HOME_ADMIN: frozenset({Principal.USER, Principal.SERVICE}),
 }
 NO_STORE = "no_store"  # `request.state` flag: the response is about a public project (`NoStoreMiddleware`)
 STREAM_TOPIC = "topic"  # the change stream's query parameter, `project:<name>` for an anonymous visitor
@@ -102,9 +109,10 @@ class Policy:
                 raise unauthorized(INVALID)
             viewer = ANONYMOUS
         elif self.kind is Kind.PUBLIC:
-            viewer = await _lenient_viewer(request)
+            viewer = await lenient_viewer(request)
         else:
             viewer = await resolve_viewer(request, webhook=self.kind is Kind.WEBHOOK)
+        viewer = await with_access(request, viewer)
         anonymous = viewer.principal is Principal.ANONYMOUS
         if anonymous and self.admits_anonymous and request.method not in READ_METHODS:
             raise unauthorized(SIGNED_OUT)  # `mount` refuses such a route; this keeps it so
@@ -128,7 +136,9 @@ class Policy:
         async with request.app.state.sessions() as session:
             found = await self.resolver(request, session)
         if not can(viewer, found, self.action):
-            raise not_found()  # never 403: that would tell a probe the project exists
+            if self.action is not Action.READ and can(viewer, found, Action.READ):  # it sees the project already
+                raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")
+            raise not_found()  # never 403 to one who may not read it: that would tell a probe the project exists
         request.state.project = found
         mark_no_store(request, found)
 
@@ -169,43 +179,6 @@ def _pool_writer(viewer: Viewer, pool: str) -> None:
     raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} of pool {viewer.pool} cannot write pool {pool}")
 
 
-def viewer_of(caller: Caller | None) -> Viewer:
-    if caller is None:
-        return ANONYMOUS
-    user_id = caller.identity.user_id if caller.identity is not None else None
-    return Viewer(Principal(caller.auth_class.value), pool=caller.pool, user_id=user_id)
-
-
-async def resolve_viewer(request: Request, *, webhook: bool = False) -> Viewer:
-    """
-    Return who the request is, from the credential the route guard read, else read here.
-
-    A webhook delivery is its signature (401 without a valid one); a credential that is not valid answers 401 and is
-    never taken as anonymous; no credential is anonymous.
-    """
-    if webhook:
-        if not await signed(request.app.state.settings, request):
-            raise unauthorized(INVALID)
-        return Viewer(Principal.WEBHOOK)
-    caller: Caller | None = getattr(request.state, "caller", None)
-    if caller is not None:
-        return viewer_of(caller)
-    try:
-        return viewer_of(await request.app.state.auth.identify(request))
-    except BadCredentialError:
-        raise unauthorized(INVALID) from None
-    except NoMachineIdError:
-        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
-
-
-async def _lenient_viewer(request: Request) -> Viewer:
-    """Return the viewer of a public route, which answers anyone: a credential that is not valid reads as anonymous."""
-    try:
-        return await resolve_viewer(request)
-    except HTTPException:
-        return ANONYMOUS
-
-
 def public() -> DependsParam:
     return Depends(Policy(Kind.PUBLIC))
 
@@ -235,6 +208,16 @@ def stream() -> DependsParam:
     return Depends(Policy(Kind.STREAM))
 
 
+def listed() -> DependsParam:
+    """Declare a list across projects: a person or the service; the route keeps only what `access.listed` lets through."""
+    return Depends(Policy(Kind.LISTED))
+
+
+def home_admin() -> DependsParam:
+    """Declare registering a project: a person or the service; the route checks `admin` on the home repository."""
+    return Depends(Policy(Kind.HOME_ADMIN))
+
+
 def factory_admin() -> DependsParam:
     return Depends(Policy(Kind.FACTORY_ADMIN))
 
@@ -247,7 +230,7 @@ def project(action: Action | str, resolver: Resolver, *, anonymous: bool = False
     """
     Declare a project policy; `anonymous=True` marks a read of a public project's pages, which anyone may make.
 
-    Only a `read` admits an anonymous visitor: every write is signed in.
+    Only a `read` admits an anonymous visitor: every write and admin action is signed in.
     """
     if anonymous and Action(action) is not Action.READ:
         msg = "only a read admits an anonymous visitor"

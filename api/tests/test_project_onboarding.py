@@ -1,22 +1,28 @@
-"""New project's onboarding: the project `onboarding`, its factory task and run, activating it, abandoning it."""
+"""
+New project's onboarding: the project `onboarding`, its factory task and run, activating it, abandoning it.
+
+Registering needs `admin` on the home, read from GitHub then; a factory admin registers on any and sees every repository.
+"""
 
 from dataclasses import dataclass, field
 from http import HTTPStatus
 
 import httpx
 import pytest
+from fact.api import organizations
 from fact.api.mirror.store import find
 from fact.api.pools import members
 from fact.api.projects import registry
 from fact.core.activity_contract import workflow_queue
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
 from run_start_env import Connection
 from sqlalchemy import select
 from task_repo import PROJECT_YAML
@@ -30,12 +36,28 @@ class _Token:
     token: str
 
 
+@dataclass(frozen=True)
+class _Info:
+    slug: str
+
+
 @dataclass
 class FakeHome:
-    """The App on acme/home, default branch `trunk`: its `.fact/project.yaml` once merged (None before)."""
+    """
+    The App on acme/home, default branch `trunk`: its `.fact/project.yaml` once merged (None before).
+
+    It also reaches acme/other, where it is not installed, and says each login's permission on the home.
+    """
 
     project_yaml: str | None = None
     closed: list[str] = field(default_factory=list)
+    permissions: dict[str, str] = field(default_factory=dict)  # login -> its permission on the home
+
+    async def app_info(self) -> _Info:
+        return _Info("fact")
+
+    async def reachable_repositories(self) -> list[str]:
+        return [HOME, "acme/other"]
 
     async def installation_token(self, full_name: str) -> _Token:
         if full_name != HOME:
@@ -52,6 +74,9 @@ class FakeHome:
             return httpx.Response(200, json={"full_name": HOME, "default_branch": "trunk"})
         if path == f"/repos/{HOME}/contents/.fact/project.yaml" and self.project_yaml is not None:
             return httpx.Response(200, text=self.project_yaml)
+        prefix = f"/repos/{HOME}/collaborators/"
+        if path.startswith(prefix) and (login := path.removeprefix(prefix).split("/")[0]) in self.permissions:
+            return httpx.Response(200, json={"permission": self.permissions[login]})
         if request.method == "PATCH" and path.startswith(f"/repos/{HOME}/pulls/"):
             self.closed.append(path.rsplit("/", 1)[1])
             return httpx.Response(200, json={"state": "closed"})
@@ -207,3 +232,59 @@ async def test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name(
 
     assert again["run_id"] is not None
     assert (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()["task"]["state"] == "open"
+
+
+async def _as(app: FastAPI, cookie: str) -> AsyncClient:
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    return AsyncClient(transport=transport, base_url="http://test", headers=cookie_headers(cookie, "http://test"))
+
+
+@pytest.mark.usefixtures("temporal")
+@pytest.mark.parametrize(
+    ("permission", "status"),
+    [("admin", HTTPStatus.CREATED), ("write", HTTPStatus.FORBIDDEN), (None, HTTPStatus.FORBIDDEN)],
+)
+async def test_registering_needs_admin_on_the_home(
+    app: FastAPI, github: FakeHome, permission: str | None, status: HTTPStatus
+) -> None:
+    if permission is not None:
+        github.permissions["ada"] = permission
+    async with await _as(app, await person(app, "ada", login="ada")) as ada:
+        created = await ada.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+    assert created.status_code == status, created.text
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_the_registrant_reads_lists_and_abandons_their_private_onboarding_project(
+    app: FastAPI, github: FakeHome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(organizations, "new_project_organization", lambda _s, _p: DEFAULT_ORGANIZATION)  # hosted
+    github.permissions["ada"] = "admin"
+    async with await _as(app, await person(app, "ada", login="ada")) as ada:
+        created = await ada.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+        read = await ada.get(f"/api/v1/projects/{NAME}")
+        onboarding = await ada.get(f"/api/v1/projects/{NAME}/onboarding")
+        listed = await ada.get("/api/v1/projects")
+        abandoned = await ada.post(f"/api/v1/projects/{NAME}/abandon", json={})
+    assert created.json()["access"] == "admin"
+    assert read.status_code == HTTPStatus.OK, read.text
+    assert onboarding.status_code == HTTPStatus.OK, onboarding.text
+    assert NAME in [p["name"] for p in listed.json()]
+    assert abandoned.status_code == HTTPStatus.OK, abandoned.text
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_a_factory_admin_registers_on_any_home_and_sees_every_repository(app: FastAPI, github: FakeHome) -> None:
+    async with await _as(app, await person(app, "root", factory_admin=True)) as root:
+        listed = await root.get("/api/v1/github/repositories")
+        created = await root.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+    assert [r["full_name"] for r in listed.json()["repositories"]] == [HOME, "acme/other"]
+    assert created.status_code == HTTPStatus.CREATED, created.text
+    assert github.permissions == {}  # never asked
+
+
+async def test_a_person_sees_only_the_repositories_they_admin(app: FastAPI, github: FakeHome) -> None:
+    github.permissions["ada"] = "admin"
+    async with await _as(app, await person(app, "ada", login="ada")) as ada:
+        listed = await ada.get("/api/v1/github/repositories")
+    assert [r["full_name"] for r in listed.json()["repositories"]] == [HOME]

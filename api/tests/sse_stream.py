@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any
 
-from fact.api.auth.session import COOKIE
+from fact.core.local_auth import auth_headers
 from fastapi import FastAPI
 
 EVENT_TIMEOUT = 5.0
@@ -65,10 +65,11 @@ async def open_stream(app: FastAPI, path: str, headers: dict[str, str] | None = 
     """
     GET `path` from `app` and yield once the response started; disconnects on exit.
 
-    Signed in with the session cookie, as the UI's `EventSource` is, unless `headers` say otherwise.
+    Sent with the factory's own credential, which hears every hint its topics match, unless `headers` say otherwise (a
+    person's cookie hears only their own projects: `test_access_listing`).
     """
     if headers is None:
-        headers = {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}"}
+        headers = auth_headers(app.state.settings)
     stream, started, gone = SseStream(), asyncio.Event(), asyncio.Event()
     target, _, query = path.partition("?")
     scope = {

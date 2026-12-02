@@ -1,7 +1,8 @@
 from typing import Annotated, Any
 
 from fact.api.auth import RUNNER, SERVICE, USER
-from fact.api.auth.policy import factory_admin, project, runner, service
+from fact.api.auth.access import listed_ids
+from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
@@ -124,8 +125,9 @@ async def update_run(
     return RunOut.model_validate(run)
 
 
-@router.get("/runs", dependencies=[USER, factory_admin()])
+@router.get("/runs", dependencies=[USER, listed()])
 async def list_runs(
+    request: Request,
     session: Session,
     scope: Annotated[RunFilter, Query()],
     *,
@@ -137,8 +139,9 @@ async def list_runs(
 
     Filters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`
     (created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.
+    Only the runs of the viewer's own projects (`listed`).
     """
-    return await list_rows(session, scope, limit, offset)
+    return await list_rows(session, scope, limit, offset, listed_ids(request.state.viewer))
 
 
 @router.get("/projects/{project}/runs", dependencies=[USER, project("read", by_project(), anonymous=True)])

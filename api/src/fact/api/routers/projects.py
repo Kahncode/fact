@@ -1,7 +1,8 @@
 """
 The project registry over HTTP: list, read (with the project-wide settings of its `.fact/project.yaml` and the load of its runner pool), delete, pause.
 
-Each project says its `status`: `onboarding` (a name and a home, whose settings are not read) or `active`. Creating
+`GET /projects` lists the viewer's own projects (`listed`: any role, a factory admin's too; every one for the service);
+any other project a viewer may read still opens by link. Each project says its `status`: `onboarding` (a name and a home, whose settings are not read) or `active`. Creating
 one is New project's onboarding (`fact.api.routers.project_onboarding`).
 
 `DELETE /projects/{project}`, the name repeated in the body as a guard, deletes the project and everything fact holds
@@ -17,8 +18,8 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import USER
-from fact.api.auth.access import Viewer, access_of
-from fact.api.auth.policy import factory_admin, project
+from fact.api.auth.access import Viewer, access_of, listed_ids
+from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import section_lines
 from fact.api.deps import get_session
@@ -74,9 +75,12 @@ async def find_project(session: AsyncSession, name: str) -> Project:
     return project
 
 
-@router.get("/projects", dependencies=[factory_admin()])
+@router.get("/projects", dependencies=[listed()])
 async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
-    projects = await session.scalars(select(Project).order_by(byte_order(Project.name)))
+    query = select(Project).order_by(byte_order(Project.name))
+    if (ids := listed_ids(request.state.viewer)) is not None:
+        query = query.where(Project.id.in_(ids))
+    projects = await session.scalars(query)
     return [await project_out(session, p, request.state.viewer) for p in projects]
 
 
@@ -101,7 +105,7 @@ class ProjectDeletion(BaseModel):
 
 
 @router.delete(
-    "/projects/{project}", dependencies=[project("write", by_project())], status_code=status.HTTP_204_NO_CONTENT
+    "/projects/{project}", dependencies=[project("admin", by_project())], status_code=status.HTTP_204_NO_CONTENT
 )
 async def delete_project(
     project: str, body: ProjectDeletion, request: Request, session: Session, background: BackgroundTasks
@@ -127,7 +131,7 @@ async def delete_project(
     background.add_task(delete_schedules, state.temporal, state.sessions, project)
 
 
-@router.post("/projects/{project}/pause", dependencies=[project("write", by_project())])
+@router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])
 async def pause_project(project: str, request: Request, session: Session) -> ProjectOut:
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     row = await find_project(session, project)
@@ -137,7 +141,7 @@ async def pause_project(project: str, request: Request, session: Session) -> Pro
     return await project_out(session, row, request.state.viewer)
 
 
-@router.post("/projects/{project}/resume", dependencies=[project("write", by_project())])
+@router.post("/projects/{project}/resume", dependencies=[project("admin", by_project())])
 async def resume_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Let the scheduler start the project's tasks again, filling its pool's free slots after the response."""
     row = await find_project(session, project)

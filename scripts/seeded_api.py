@@ -2,7 +2,7 @@
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
 The one project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
-local home whose `.fact/` holds its settings and one workflow file.
+local home whose `.fact/` holds its settings and one workflow file. The local sign-in's user is its `admin`, so it is listed.
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765 --token-file <path>` (`web/playwright.config.ts` starts it). The data
@@ -37,6 +37,9 @@ import seeded_planning
 import uvicorn
 from fact.api import organizations
 from fact.api.app import create_app
+from fact.api.project_access.rows import record
+from fact.api.project_access.users import local_user
+from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
 from fact.core.local_auth import auth_headers, ensure_local_token
@@ -212,6 +215,7 @@ async def seed(settings: Settings) -> None:
         await seed_onboarding(client, app.state.sessions, app.state.settings)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
         await _move_to_default(app.state.sessions)
+        await _grant_local_user(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
 
 
@@ -228,6 +232,25 @@ async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:
             msg = f"project {PROJECT} is not registered"
             raise RuntimeError(msg)
         project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        await session.commit()
+
+
+async def _grant_local_user(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """
+    Make the local sign-in's user `admin` of `demo`, as its GitHub role would.
+
+    The local user is a factory admin, which lists only the projects it has a role on and the internal ones
+    (`listed`): without a role, Home, the Inbox, the projects list and search would not show `demo`, now of `default`.
+    """
+    async with sessions() as session:
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+        if project is None:
+            msg = f"project {PROJECT} is not registered"
+            raise RuntimeError(msg)
+        now = datetime.now(UTC)
+        user = await local_user(session, now)
+        await session.flush()
+        await record(session, user.id, project.id, AccessRole.ADMIN, now)
         await session.commit()
 
 

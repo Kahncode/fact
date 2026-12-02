@@ -57,7 +57,7 @@
     "method": "GET",
     "path": "/api/v1/github/repositories",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "home_admin"
   },
   {
     "method": "POST",
@@ -75,7 +75,7 @@
     "method": "GET",
     "path": "/api/v1/notifications",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "POST",
@@ -87,25 +87,25 @@
     "method": "GET",
     "path": "/api/v1/notifications/{notification_id}",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "POST",
     "path": "/api/v1/notifications/{notification_id}/read",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "POST",
     "path": "/api/v1/notifications/{notification_id}/resolve",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "POST",
     "path": "/api/v1/notifications/{notification_id}/unresolve",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "GET",
@@ -153,25 +153,25 @@
     "method": "GET",
     "path": "/api/v1/project-activity",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "home_admin"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/projects/{project}",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -183,7 +183,7 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/abandon",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "POST",
@@ -201,7 +201,7 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -213,7 +213,7 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/labels/sync",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -225,13 +225,13 @@
     "method": "POST",
     "path": "/api/v1/projects/{project}/pause",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/resume",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -291,7 +291,7 @@
     "method": "PUT",
     "path": "/api/v1/projects/{project}/visibility",
     "class": "user",
-    "policy": "project(write, by_project(project))"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -363,7 +363,7 @@
     "method": "GET",
     "path": "/api/v1/runs",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "POST",
@@ -519,7 +519,7 @@
     "method": "GET",
     "path": "/api/v1/search",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "listed"
   },
   {
     "method": "PATCH",

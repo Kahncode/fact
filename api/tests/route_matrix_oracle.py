@@ -4,13 +4,16 @@ What each route allows each caller, written from the policies (`docs/spec/19-clo
 `TABLE` names every route's rule by hand, never read from the app or from `can()`: a route missing here fails the
 matrix, and a route looser than its row fails it too. `expect` says what each rule lets each principal do to each
 kind of project: `pass`, or the refusal it gets (401 without a credential of the route's class, 403 with one of a class
-the route refuses, 404 for a project the caller may not see). Until roles (M8) every signed-in account is a factory
-admin: it reads and writes every project, internal ones included; an anonymous visitor reads a public one only.
+the route refuses or a role too low on a project it sees, 404 for a project the caller may not see). People: a
+`viewer` reads, a `member` writes, an `admin` also does the admin actions, on the public and the private project (no
+role counts on the internal one); a person with no role reads the public project only; a factory admin does anything
+to any project, lists only the internal one (no role elsewhere) and alone passes the operator routes; an anonymous
+visitor reads a public one.
 """
 
 from enum import StrEnum
 
-from route_matrix_client import Outcome, Who
+from route_matrix_client import PEOPLE, Outcome, Who
 
 PASS, UNAUTHORIZED, FORBIDDEN, NOT_FOUND = Outcome.PASS, Outcome.UNAUTHORIZED, Outcome.FORBIDDEN, Outcome.NOT_FOUND
 
@@ -30,18 +33,23 @@ class Rule(StrEnum):
     SIGN_IN = "sign_in"  # a sign-in's own credential only (its one-time code, a Supabase JWT): none sent, all refused
     RUNNER = "runner"  # a runner of any pool, or the factory
     POOL_RUNNER = "pool_runner"  # a runner of the run's pool, or the factory: "only its own pool's runs"
-    POOL_WRITER = "pool_writer"  # a runner of the path's pool, or a person or the factory: a pool's pause
+    POOL_WRITER = "pool_writer"  # a runner of the path's pool, or a factory admin or the factory: a pool's pause
     SERVICE = "service"  # the factory only
     SIGNED_IN = "signed_in"  # a person or the factory: their own session
-    ADMIN = "admin"  # a factory admin: any person until roles, and the factory
-    STREAM = "stream"  # a person or the factory; anonymous on one public project's topic
+    LISTED = "listed"  # a person or the factory: a list the route narrows to the caller's own projects
+    HOME_ADMIN = "home_admin"  # a person or the factory: registering, whose GitHub check is the route's
+    ADMIN = "admin"  # a factory admin, and the factory
+    STREAM = "stream"  # a person or the factory, a person's topic one of theirs or public; anonymous on a public one
     READ = "read"  # a project read, signed in
-    WRITE = "write"  # a project write, signed in
+    WRITE = "write"  # a project write
+    PROJECT_ADMIN = "project_admin"  # a project's admin action
     ANON_READ = "anon_read"  # a project read anyone makes on a public project
 
 
-_SIGNED_IN = {Who.USER: PASS, Who.SERVICE: PASS, Who.RUNNER: FORBIDDEN, Who.RUNNER_OTHER: FORBIDDEN}
-_RUNNERS = {Who.USER: FORBIDDEN, Who.SERVICE: PASS, Who.RUNNER: PASS, Who.RUNNER_OTHER: PASS}
+_PEOPLE = dict.fromkeys(PEOPLE, PASS)
+_SIGNED_IN = {**_PEOPLE, Who.SERVICE: PASS, Who.RUNNER: FORBIDDEN, Who.RUNNER_OTHER: FORBIDDEN}
+_RUNNERS = {**dict.fromkeys(PEOPLE, FORBIDDEN), Who.SERVICE: PASS, Who.RUNNER: PASS, Who.RUNNER_OTHER: PASS}
+_OPERATOR = {**_SIGNED_IN, **dict.fromkeys(PEOPLE, FORBIDDEN), Who.FACTORY_ADMIN: PASS}
 _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.OPEN: dict.fromkeys(Who, PASS),
     Rule.WEBHOOK: {**dict.fromkeys(Who, UNAUTHORIZED), Who.WEBHOOK: PASS},
@@ -49,16 +57,30 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.SIGN_IN: dict.fromkeys(Who, UNAUTHORIZED),
     Rule.RUNNER: _RUNNERS,
     Rule.POOL_RUNNER: {**_RUNNERS, Who.RUNNER_OTHER: FORBIDDEN},
-    Rule.POOL_WRITER: {**_RUNNERS, Who.USER: PASS, Who.RUNNER_OTHER: FORBIDDEN},
+    Rule.POOL_WRITER: {**_RUNNERS, Who.FACTORY_ADMIN: PASS, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.SERVICE: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.SIGNED_IN: _SIGNED_IN,
-    Rule.ADMIN: _SIGNED_IN,
-    Rule.STREAM: _SIGNED_IN,
-    Rule.READ: _SIGNED_IN,
-    Rule.WRITE: _SIGNED_IN,
-    Rule.ANON_READ: _SIGNED_IN,
+    Rule.LISTED: _SIGNED_IN,
+    Rule.HOME_ADMIN: _SIGNED_IN,
+    Rule.ADMIN: _OPERATOR,
 }
 _ANONYMOUS_READS = {Rule.STREAM, Rule.ANON_READ}  # the only rules a request without a credential may pass
+_PROJECT_RULES = {Rule.STREAM, Rule.READ, Rule.ANON_READ, Rule.WRITE, Rule.PROJECT_ADMIN}
+_ROLED = {Who.VIEWER: 1, Who.MEMBER: 2, Who.ADMIN: 3}  # each one's rank, on the public and the private project
+_NEEDS = {Rule.STREAM: 1, Rule.READ: 1, Rule.ANON_READ: 1, Rule.WRITE: 2, Rule.PROJECT_ADMIN: 3}
+
+
+def _project(rule: Rule, who: Who, kind: Kind) -> Outcome:
+    """Return what a person, a runner or the factory gets from a project rule about a project of `kind`."""
+    if who in {Who.RUNNER, Who.RUNNER_OTHER}:
+        return FORBIDDEN  # a pool token is not of a person's class
+    if who in {Who.SERVICE, Who.FACTORY_ADMIN}:
+        return FORBIDDEN if rule is Rule.STREAM and who is Who.FACTORY_ADMIN and kind is Kind.PRIVATE else PASS
+    rank = _ROLED.get(who, 0) if kind is not Kind.INTERNAL else 0
+    if rank == 0 and kind is not Kind.PUBLIC:
+        return NOT_FOUND
+    reads = max(rank, 1)  # a public project reads as a viewer's
+    return PASS if reads >= _NEEDS[rule] else FORBIDDEN
 
 
 def expect(rule: Rule, who: Who, kind: Kind) -> Outcome:
@@ -67,6 +89,8 @@ def expect(rule: Rule, who: Who, kind: Kind) -> Outcome:
         if rule not in _ANONYMOUS_READS:
             return UNAUTHORIZED  # a delivery's signature is no credential outside its route
         return PASS if kind is Kind.PUBLIC else NOT_FOUND
+    if rule in _PROJECT_RULES:
+        return _project(rule, who, kind)
     return _FIXED[rule][who]
 
 
@@ -80,15 +104,15 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/auth/logout"): Rule.SIGNED_IN,
     ("GET", "/api/v1/auth/session"): Rule.SIGNED_IN,
     ("POST", "/api/v1/auth/session"): Rule.SIGN_IN,
-    ("GET", "/api/v1/github/repositories"): Rule.ADMIN,
+    ("GET", "/api/v1/github/repositories"): Rule.HOME_ADMIN,
     ("POST", "/api/v1/github/webhook"): Rule.WEBHOOK,
     ("GET", "/api/v1/insights"): Rule.ADMIN,
-    ("GET", "/api/v1/notifications"): Rule.ADMIN,
+    ("GET", "/api/v1/notifications"): Rule.LISTED,
     ("POST", "/api/v1/notifications"): Rule.SERVICE,
-    ("GET", "/api/v1/notifications/{notification_id}"): Rule.ADMIN,
-    ("POST", "/api/v1/notifications/{notification_id}/read"): Rule.ADMIN,
-    ("POST", "/api/v1/notifications/{notification_id}/resolve"): Rule.ADMIN,
-    ("POST", "/api/v1/notifications/{notification_id}/unresolve"): Rule.ADMIN,
+    ("GET", "/api/v1/notifications/{notification_id}"): Rule.LISTED,
+    ("POST", "/api/v1/notifications/{notification_id}/read"): Rule.LISTED,
+    ("POST", "/api/v1/notifications/{notification_id}/resolve"): Rule.LISTED,
+    ("POST", "/api/v1/notifications/{notification_id}/unresolve"): Rule.LISTED,
     ("GET", "/api/v1/pools"): Rule.ADMIN,
     ("DELETE", "/api/v1/pools/{pool}/pause"): Rule.ADMIN,
     ("PUT", "/api/v1/pools/{pool}/pause"): Rule.POOL_WRITER,
@@ -96,20 +120,20 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("DELETE", "/api/v1/pools/{pool}/tokens/{token_id}"): Rule.ADMIN,
     ("GET", "/api/v1/presigned/{key:path}"): Rule.PRESIGNED,
     ("PUT", "/api/v1/presigned/{key:path}"): Rule.PRESIGNED,
-    ("GET", "/api/v1/project-activity"): Rule.ADMIN,
-    ("GET", "/api/v1/projects"): Rule.ADMIN,
-    ("POST", "/api/v1/projects"): Rule.ADMIN,
-    ("DELETE", "/api/v1/projects/{project}"): Rule.WRITE,
+    ("GET", "/api/v1/project-activity"): Rule.LISTED,
+    ("GET", "/api/v1/projects"): Rule.LISTED,
+    ("POST", "/api/v1/projects"): Rule.HOME_ADMIN,
+    ("DELETE", "/api/v1/projects/{project}"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}"): Rule.ANON_READ,
-    ("POST", "/api/v1/projects/{project}/abandon"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/abandon"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/activate"): Rule.SERVICE,
     ("POST", "/api/v1/projects/{project}/drafts"): Rule.WRITE,
-    ("POST", "/api/v1/projects/{project}/github/check"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/github/check"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/insights"): Rule.ANON_READ,
-    ("POST", "/api/v1/projects/{project}/labels/sync"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/labels/sync"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/onboarding"): Rule.READ,
-    ("POST", "/api/v1/projects/{project}/pause"): Rule.WRITE,
-    ("POST", "/api/v1/projects/{project}/resume"): Rule.WRITE,
+    ("POST", "/api/v1/projects/{project}/pause"): Rule.PROJECT_ADMIN,
+    ("POST", "/api/v1/projects/{project}/resume"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/runs"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/tasks"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/tasks/{key:path}"): Rule.ANON_READ,
@@ -119,7 +143,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/release"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/tasks/{key:path}/sync"): Rule.WRITE,
     ("GET", "/api/v1/projects/{project}/tracker"): Rule.READ,
-    ("PUT", "/api/v1/projects/{project}/visibility"): Rule.WRITE,
+    ("PUT", "/api/v1/projects/{project}/visibility"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/workflows"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/workflows/{workflow_type}/insights"): Rule.ANON_READ,
     ("POST", "/api/v1/run-records"): Rule.SERVICE,
@@ -131,7 +155,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/runner/projects"): Rule.RUNNER,
     ("POST", "/api/v1/runner/runs/{run_id}/github-token"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/runner/temporal-token"): Rule.RUNNER,
-    ("GET", "/api/v1/runs"): Rule.ADMIN,
+    ("GET", "/api/v1/runs"): Rule.LISTED,
     ("POST", "/api/v1/runs"): Rule.ADMIN,
     ("GET", "/api/v1/runs/{run_id}"): Rule.ANON_READ,
     ("PATCH", "/api/v1/runs/{run_id}"): Rule.SERVICE,
@@ -157,7 +181,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/scheduler/on"): Rule.ADMIN,
     ("GET", "/api/v1/scheduler/preview"): Rule.ADMIN,
     ("POST", "/api/v1/scheduler/run-next"): Rule.ADMIN,
-    ("GET", "/api/v1/search"): Rule.ADMIN,
+    ("GET", "/api/v1/search"): Rule.LISTED,
     ("PATCH", "/api/v1/steps/{step_id}"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/steps/{step_id}/output/{name}/stream"): Rule.READ,
     ("GET", "/api/v1/stream"): Rule.STREAM,

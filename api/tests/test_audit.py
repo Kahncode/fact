@@ -12,13 +12,14 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from fact.api import audit
+from fact.api import audit, organizations
 from fact.api.app import create_app
 from fact.api.auth import USER, AuthClass, mount
 from fact.api.auth.guard import route_classes
 from fact.api.auth.policy import signed_in
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import ProjectAccess, User
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.models import AuditEntry, Project
 from fact.core.settings import Settings
 from fastapi import APIRouter, FastAPI
@@ -98,14 +99,20 @@ class _Temporal:
 
 
 async def _person(app: FastAPI, name: str, *, admin: bool, role: bool) -> dict[str, str]:
-    """Add a user (a factory admin or not, with a role on `fact` or none); return the headers of their session."""
+    """
+    Add a user (a factory admin or not, with a role on `fact` or none); return the headers of their session.
+
+    `fact` moves to the `default` organization: in a dev environment every project is internal, where no role counts.
+    """
     async with app.state.sessions() as session, session.begin():
         user = User(supabase_id=name, factory_admin=admin, created_at=NOW)
         session.add(user)
         await session.flush()
+        project = await session.scalar(select(Project).where(Project.name == "fact"))
+        project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
         if role:
-            project_id = await session.scalar(select(Project.id).where(Project.name == "fact"))
-            session.add(ProjectAccess(user_id=user.id, project_id=project_id, role="member", checked_at=NOW))
+            now = datetime.now(UTC)  # a `member` row counts only while fresh (`access.max_age`)
+            session.add(ProjectAccess(user_id=user.id, project_id=project.id, role="member", checked_at=now))
         cookie = app.state.auth.sessions.issue(Identity(user_id=user.id))
     return {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
 

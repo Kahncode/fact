@@ -14,15 +14,17 @@ tracker read, and no transcript, body or comment is searched.
 - Runs by id prefix, or by their task: its key (anywhere in it; a number matches the issue number only) or every word
   in its mirrored title; newest first.
 
-Each match is case-insensitive.
+Each match is case-insensitive, and only the viewer's own projects are searched (`listed`: their projects, the tasks
+and runs of those; every project for the service).
 """
 
 import re
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fact.api.auth import USER
-from fact.api.auth.policy import factory_admin
+from fact.api.auth.access import listed_ids
+from fact.api.auth.policy import listed
 from fact.api.deps import get_session
 from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
@@ -31,12 +33,12 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.tasks import is_issue
 from fact.core.tasks.views import TaskState, open_state
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, case, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[USER, factory_admin()])
+router = APIRouter(prefix="/api/v1", dependencies=[USER, listed()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -101,8 +103,21 @@ def _has_words(column: ColumnElement[str], text: str) -> ColumnElement[bool]:
     return and_(*(_has(column, word) for word in text.split()))
 
 
-async def _projects(session: AsyncSession, text: str, limit: int) -> list[SearchProject]:
+Ids = frozenset[int] | None  # the projects searched: `listed`'s, None for every one
+
+
+def _in(query: Select[Any], column: ColumnElement[Any], ids: Ids, *, by_name: bool = False) -> Select[Any]:
+    """Keep the rows whose project, its id in `column` (its name `by_name`), is one of `ids`."""
+    if ids is None:
+        return query
+    if by_name:
+        return query.where(column.in_(select(Project.name).where(Project.id.in_(ids))))
+    return query.where(column.in_(ids))
+
+
+async def _projects(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[SearchProject]:
     query = select(Project.name).where(_has(Project.name, text)).order_by(byte_order(Project.name)).limit(limit)
+    query = _in(query, Project.id, ids)
     return [SearchProject(name=name) for name in (await session.scalars(query)).all()]
 
 
@@ -139,7 +154,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
     )
 
 
-async def _tasks(session: AsyncSession, text: str, limit: int) -> list[SearchTask]:
+async def _tasks(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[SearchTask]:
     number = _number(text)
     exact = or_(_lower(MirroredTask.key) == text.lower(), _is_number(MirroredTask.key, number))
     rank = case((exact, 0), (_lower(MirroredTask.title).startswith(text.lower(), autoescape=True), 1), else_=2)
@@ -158,7 +173,7 @@ async def _tasks(session: AsyncSession, text: str, limit: int) -> list[SearchTas
         )
         .limit(limit)
     )
-    found = list((await session.scalars(query)).all())
+    found = list((await session.scalars(_in(query, MirroredTask.project, ids, by_name=True))).all())
     active = select(func.lower(Run.task_key)).where(
         Run.status.in_(ACTIVE_STATUSES), func.lower(Run.task_key).in_([t.key.lower() for t in found])
     )
@@ -167,7 +182,7 @@ async def _tasks(session: AsyncSession, text: str, limit: int) -> list[SearchTas
     return [_task_view(t, rows, running) for t in found]
 
 
-async def _runs(session: AsyncSession, text: str, limit: int) -> list[SearchRun]:
+async def _runs(session: AsyncSession, text: str, limit: int, ids: Ids) -> list[SearchRun]:
     number = _number(text)
     by_key = _is_number(Run.task_key, number) if number else _has(Run.task_key, text)
     query = (
@@ -194,12 +209,13 @@ async def _runs(session: AsyncSession, text: str, limit: int) -> list[SearchRun]
             outcome=run.outcome,
             created_at=run.created_at,
         )
-        for run, project, title in (await session.execute(query)).all()
+        for run, project, title in (await session.execute(_in(query, Run.project_id, ids))).all()
     ]
 
 
 @router.get("/search")
 async def search(
+    request: Request,
     session: Session,
     q: Annotated[
         str, Query(max_length=200, description="Case-insensitive: a key, an issue number (`123`, `#123`), title words")
@@ -214,8 +230,9 @@ async def search(
     text = q.strip()
     if not text:
         return SearchResults(projects=[], tasks=[], runs=[])
+    ids = listed_ids(request.state.viewer)
     return SearchResults(
-        projects=await _projects(session, text, limit),
-        tasks=await _tasks(session, text, limit),
-        runs=await _runs(session, text, limit),
+        projects=await _projects(session, text, limit, ids),
+        tasks=await _tasks(session, text, limit, ids),
+        runs=await _runs(session, text, limit, ids),
     )

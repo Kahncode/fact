@@ -1,7 +1,8 @@
 """
 New project's onboarding over HTTP (`docs/spec/12-integrations.md`, Onboarding a project; `fact.api.onboarding`).
 
-`POST /projects` takes a name and a home and, in one request, registers the project `onboarding` (its home read from
+`POST /projects` takes a name and a home and, once the person is `admin` on the home by GitHub (`fact.api.home_admin`;
+a factory admin skips it), in one request registers the project `onboarding` (its home read from
 GitHub for its default branch, nothing of its `.fact/` read), opens the factory project's task
 `fact:_factory/onboard-<name>` and starts it as Run now does (past the pool's cap). A start that fails leaves the
 project and its task: the answer says why (`start_error`), and Restart (Run now on the task) starts it again.
@@ -18,9 +19,10 @@ from typing import Annotated
 
 from fact.api import audit
 from fact.api.auth import SERVICE, USER
-from fact.api.auth.policy import factory_admin, project, service
+from fact.api.auth.policy import home_admin, project, service
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
+from fact.api.home_admin import grant_registrant, require_home_admin
 from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import of_task, resolve
@@ -108,9 +110,11 @@ class Abandoned(BaseModel):
     pr_errors: list[str] = Field(default_factory=list)  # the PRs that could not be closed, and why
 
 
-@router.post("/projects", dependencies=[USER, factory_admin()], status_code=status.HTTP_201_CREATED)
+@router.post("/projects", dependencies=[USER, home_admin()], status_code=status.HTTP_201_CREATED)
 async def create_project(body: ProjectCreate, request: Request, session: Session) -> ProjectCreated:
     """Register the project `onboarding`, open its onboarding task and start it, past the pool's cap."""
+    viewer = request.state.viewer
+    confirmed = await require_home_admin(session, request.app.state.settings, viewer, body.home)
     if await session.scalar(select(Project).where(func.lower(Project.name) == body.name.lower())) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already")
     try:
@@ -119,13 +123,15 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     try:
         project = await register(session, request.app.state.settings, body.name, body.home, branch)
+        if confirmed:  # the registrant's role: no refresh reads an onboarding project
+            viewer = await grant_registrant(session, viewer, project)
         await session.commit()
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
     key = (await open_task(session, body.name, body.home)).key
     await audit.record(session, request, "project.create", body.name, project=project, detail={"home": body.home})
     await session.commit()
-    out = await project_out(session, project, request.state.viewer)
+    out = await project_out(session, project, viewer)
     run_id, error = await _start(request, session, key)
     return ProjectCreated(**out.model_dump(), task_key=key, run_id=run_id, start_error=error)
 
@@ -179,7 +185,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
     return await project_out(session, row, request.state.viewer)
 
 
-@router.post("/projects/{project}/abandon", dependencies=[USER, project("write", by_project())])
+@router.post("/projects/{project}/abandon", dependencies=[USER, project("admin", by_project())])
 async def abandon(
     project: str, body: AbandonIn, request: Request, session: Session, background: BackgroundTasks
 ) -> Abandoned:

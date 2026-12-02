@@ -85,3 +85,24 @@ async def resolve(
         log.warning("access_unresolved", project=project.name, home=project.home_repo, error=str(exc))
         raise AccessUnresolvedError from exc
     return role_for(body.get("permission"), body.get("role_name"), private=private)
+
+
+async def is_repository_admin(app: GitHubApp, login: str, full_name: str) -> bool:
+    """
+    Whether `login` has `admin` on the repository `full_name` now, read from GitHub with the App's token.
+
+    What registering a project checks, before any row exists. Raise `AccessUnresolvedError` when GitHub cannot be read.
+    """
+    owner, repo = split_full_name(full_name)
+    try:
+        token = await app.installation_token(full_name)
+        async with app.api_client(token.token) as client:
+            path = f"/repos/{owner}/{repo}/collaborators/{quote(login, safe='')}/permission"
+            try:
+                body = (await client.get(path)).json()
+            except GitHubNotFoundError:  # no such GitHub user, or not a collaborator GitHub shows
+                return False
+    except (GitHubError, httpx.HTTPError) as exc:
+        log.warning("home_admin_unresolved", home=full_name, error=str(exc))
+        raise AccessUnresolvedError from exc
+    return role_for(body.get("permission"), body.get("role_name"), private=True) is AccessRole.ADMIN

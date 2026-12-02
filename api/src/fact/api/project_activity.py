@@ -15,6 +15,7 @@ What needs you is not here: the UI counts it from the open notifications it alre
 """
 
 from collections import defaultdict
+from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -108,11 +109,16 @@ async def _scheduler(state: State) -> tuple[dict[str, int], dict[str, int]]:
     return running, next_up
 
 
-async def project_activity(state: State, session: AsyncSession, now: datetime) -> list[ProjectActivity]:
-    """Every registered project's activity, by name."""
+async def project_activity(
+    state: State, session: AsyncSession, now: datetime, project_ids: Collection[int] | None = None
+) -> list[ProjectActivity]:
+    """Each project's activity of `project_ids` (None: every registered project), by name."""
     days = window_days(now)
     start = _start(days)
-    projects = (await session.execute(select(Project.id, Project.name).order_by(byte_order(Project.name)))).all()
+    query = select(Project.id, Project.name).order_by(byte_order(Project.name))
+    if project_ids is not None:
+        query = query.where(Project.id.in_(project_ids))
+    projects = (await session.execute(query)).all()
     merged, last, runs = await _merged(session, start), await _last_merged(session), await _runs(session, start)
     running, next_up = await _scheduler(state)
     found = []
