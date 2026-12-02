@@ -23,6 +23,7 @@ VERSION_REFUSED = "version_refused:"  # `version_refused:<project>:...`: a proje
 MACHINE_REFUSED = "machine_refused:"  # `machine_refused:control:<cause>`, `machine_refused:runner:<id>:<cause>`
 FACTORY_REFUSED = "factory_refused:"  # `factory_refused:<cause>:<subject>`
 FACTORY_PROBLEM_PREFIXES = (MACHINE_REFUSED, FACTORY_REFUSED)
+REFUSAL_PREFIXES = (VERSION_REFUSED, *FACTORY_PROBLEM_PREFIXES)
 CONTROL = "control"  # the control worker's name in a refusal: never its host name, which changes with each deploy
 
 

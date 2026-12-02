@@ -7,8 +7,9 @@ returns the notification that already exists, unchanged, with 200 instead of 201
 
 The inbox is one list filtered by scope (project, resolved, kind, severity, unread), paginated, carrying the count of
 every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
-notification once what it asked for no longer applies (`fact.api.notification_resolve`), and a person can resolve it,
-or undo that, by hand.
+notification once what it asked for no longer applies (`fact.api.notification_resolve`), never because someone asked
+it to. The one resolution a caller asks for is the control worker's of a refusal it sent, once what refused it passes:
+`POST /refusals/resolve`, the service's only, for `error` notifications keyed as refusals and nothing else.
 
 A person sees only the notifications of their own projects (`listed`), and a factory admin those about no project too
 (the factory's problems); one outside that is not found. The service sees every one.
@@ -18,17 +19,16 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
-from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.access import Viewer, listed_ids, lists_unaddressed
 from fact.api.auth.policy import listed, service
 from fact.api.deps import get_session
-from fact.api.notification_resolve import notification_created, read_resolves
+from fact.api.notification_resolve import key_prefix, notification_created, read_resolves, resolve
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
 from fact.core.models import Notification, Project, Run, utcnow
-from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
+from fact.core.refusals import REFUSAL_PREFIXES, VERSION_REFUSED, Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import ColumnElement, Select, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -258,25 +258,37 @@ async def mark_read(notification_id: int, request: Request, session: Session) ->
     return (await _out(session, notification))[0]
 
 
-@router.post("/notifications/{notification_id}/resolve", dependencies=[USER, listed()])
-async def resolve(notification_id: int, request: Request, session: Session) -> NotificationOut:
-    """Resolve a notification by hand, out of the inbox; resolving it again keeps the first time."""
-    notification = await _notification_or_404(session, notification_id, request)
-    if notification.resolved_at is None:
-        notification.resolved_at = utcnow()
-        project = await session.get(Project, notification.project_id) if notification.project_id else None
-        await audit.record(session, request, "notification.resolve", str(notification_id), project=project)
-        await session.commit()
-    return (await _out(session, notification))[0]
+class RefusalResolve(BaseModel):
+    """The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`)."""
+
+    dedupe_key: str | None = Field(default=None, min_length=1, max_length=300)
+    project: str | None = Field(default=None, min_length=1, pattern=r"^[^:]+$")
+
+    @model_validator(mode="after")
+    def _one(self) -> RefusalResolve:
+        if (self.dedupe_key is None) == (self.project is None):
+            msg = "give exactly one of dedupe_key and project"
+            raise ValueError(msg)
+        return self
 
 
-@router.post("/notifications/{notification_id}/unresolve", dependencies=[USER, listed()])
-async def unresolve(notification_id: int, request: Request, session: Session) -> NotificationOut:
-    """Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again."""
-    notification = await _notification_or_404(session, notification_id, request)
-    if notification.resolved_at is not None:
-        notification.resolved_at = None
-        project = await session.get(Project, notification.project_id) if notification.project_id else None
-        await audit.record(session, request, "notification.unresolve", str(notification_id), project=project)
-        await session.commit()
-    return (await _out(session, notification))[0]
+@router.post("/refusals/resolve", dependencies=[SERVICE, service()], status_code=status.HTTP_204_NO_CONTENT)
+async def resolve_refusals(body: RefusalResolve, session: Session) -> Response:
+    """
+    Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
+
+    Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
+    key is 400, and a notification of another kind under such a key stays as it is.
+    """
+    if body.project is not None:
+        match = key_prefix(f"{VERSION_REFUSED}{body.project}:")
+    else:
+        key = body.dedupe_key or ""
+        if not key.startswith(REFUSAL_PREFIXES):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, f"only a refusal resolves here: {', '.join(REFUSAL_PREFIXES)}"
+            )
+        match = Notification.dedupe_key == key
+    await resolve(session, Notification.kind == NotificationKind.ERROR, match)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
