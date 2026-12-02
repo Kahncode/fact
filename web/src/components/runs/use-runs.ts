@@ -5,17 +5,23 @@ import { projectWorkflowsQuery } from "@/api/queries";
 import { PAGE_SIZE, runsQuery, type RunsSearch } from "@/lib/runs-search";
 
 /**
- * One page of the Runs page's runs, and whether another follows (the query asks one row more than a page). Through the
- * project's own list, which a public project's visitor may read too.
+ * One page of the Runs page's runs, whether another follows (the query asks one row more than a page) and how many
+ * match over every page (`X-Total-Count`; null without it). Through the project's own list, which a public project's
+ * visitor may read too.
  */
 async function fetchPage(search: RunsSearch, project: string) {
-  const { data, error } = await api.GET("/api/v1/projects/{project}/runs", {
+  const { data, error, response } = await api.GET("/api/v1/projects/{project}/runs", {
     params: { path: { project }, query: runsQuery(search) },
   });
   if (error) {
     throw new Error("could not load the runs", { cause: error });
   }
-  return { rows: data.slice(0, PAGE_SIZE), more: data.length > PAGE_SIZE };
+  const total = response.headers.get("X-Total-Count");
+  return {
+    rows: data.slice(0, PAGE_SIZE),
+    more: data.length > PAGE_SIZE,
+    total: total === null ? null : Number(total),
+  };
 }
 
 /** One page of runs, in progress first; the key starts with `runs`, so the stream's run hints refetch it. */

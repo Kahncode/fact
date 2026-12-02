@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { parseRunsSearch, runsQuery } from "@/lib/runs-search";
+import { insightsChips, parseRunsSearch, runsQuery, withoutChip } from "@/lib/runs-search";
 
 test("a hand-edited URL keeps only valid filters", () => {
   expect(
@@ -22,4 +22,82 @@ test("the days run from local midnight to the end of the last day; a page asks o
     since: new Date(2026, 10, 1).toISOString(),
     until: new Date(2026, 11, 1).toISOString(),
   });
+});
+
+test("an Insights link's filters parse from the URL, as the router hands them over", () => {
+  expect(
+    parseRunsSearch({
+      workflow: "standard",
+      version: 7,
+      range: "30d",
+      day: "2026-11-30",
+      stage: "checks",
+      min_attempts: "2",
+      failed_stage: "checks",
+      needed_person: true,
+      merge: "auto_merged",
+      bucket: "failed",
+      sort: "duration",
+    }),
+  ).toEqual({
+    workflow: ["standard"],
+    version: 7,
+    range: "30d",
+    day: "2026-11-30",
+    stage: "checks",
+    min_attempts: 2,
+    failed_stage: "checks",
+    needed_person: true,
+    merge: "auto_merged",
+    bucket: "failed",
+    sort: "duration",
+  });
+});
+
+test("what means nothing alone is dropped: attempts without a stage, a version without one workflow", () => {
+  expect(
+    parseRunsSearch({
+      attempts: 2,
+      version: 3,
+      workflow: ["plan", "standard"],
+      range: "1y",
+      day: "2026-02-30",
+      needed_person: "maybe",
+      bucket: "merged",
+      sort: "name",
+    }),
+  ).toEqual({ workflow: ["plan", "standard"] });
+});
+
+test("range and day are UTC days and narrow each other; the Insights filters pass through", () => {
+  const now = new Date("2026-12-02T15:00:00Z");
+  expect(
+    runsQuery({ range: "7d", stage: "checks", attempts: 2, needed_person: false }, now),
+  ).toEqual({
+    limit: 51,
+    offset: 0,
+    since: "2026-11-26T00:00:00.000Z",
+    stage: "checks",
+    attempts: 2,
+    needed_person: false,
+  });
+  expect(runsQuery({ range: "30d", day: "2026-11-30", bucket: "other" }, now)).toEqual({
+    limit: 51,
+    offset: 0,
+    since: "2026-11-30T00:00:00.000Z",
+    until: "2026-12-01T00:00:00.000Z",
+    bucket: "other",
+  });
+});
+
+test("removing the stage chip removes the attempts counted there", () => {
+  const search = { workflow: ["standard"], version: 2, stage: "checks", attempts: 2, page: 3 };
+  expect(insightsChips(search).map((chip) => [chip.label, chip.value])).toEqual([
+    ["Workflow", "standard"],
+    ["Version", "v2"],
+    ["Stage", "checks"],
+    ["Attempts", "2"],
+  ]);
+  expect(withoutChip(search, "stage")).toEqual({ workflow: ["standard"], version: 2 });
+  expect(withoutChip(search, "workflow")).toEqual({ stage: "checks", attempts: 2 });
 });
