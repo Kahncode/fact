@@ -155,9 +155,11 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
    would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
    service, a volume, a variable).
 4. **Apply**: `FACT_DEPLOY_SHA=<the commit of main to deploy> uv run --group deploy python scripts/railway_config.py
-   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume and its custom domains
-   `app.sofact.dev` and `api.sofact.dev`, `control-worker` and the `sync` cron, each built from its Dockerfile in the
-   repository, and deploys `api` and `sync` at that commit. No service has a branch trigger, so a push deploys nothing
+   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume, `control-worker` and
+   the `sync` cron, each built from its Dockerfile in the repository, and deploys `api` and `sync` at that commit.
+   Railway does not register a custom domain from its configuration (the plan fails on one it does not know): add
+   `app.sofact.dev` and `api.sofact.dev` (port 8000) on the `api` service's **Settings > Networking** first, then the
+   file's `domains` match them. No service has a branch trigger, so a push deploys nothing
    by itself (Deploys, below). Deploy `temporal` and `control-worker` once from a checkout of `main`: `railway up
    --service temporal`, then `railway up --service control-worker`. Once the API answers, `scripts/railway_config.py`
    reads the commit it runs (`GET /api/v1/version`) whenever `FACT_DEPLOY_SHA` is not set, so a plan or an apply from
