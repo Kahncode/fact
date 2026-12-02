@@ -13,7 +13,7 @@ import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
-import { formatDuration, formatUsd } from "@/lib/format";
+import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
 import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
 import { useNow } from "@/lib/use-now";
@@ -29,12 +29,19 @@ type Detail = Schemas["TaskDetail"];
 // happens in the task tracker.
 
 /** Its runs added up, as the run page's figures: machine time and known cost, once it has a run. */
-function Totals({ totals }: { totals: Detail["totals"] }) {
+function Totals({ task, now }: { task: Detail; now: Date }) {
+  const totals = task.totals;
   if (!totals?.runs) return null;
+  // Wall time of every run, ticking while one is open, as each run's own header counts it (the stored machine time
+  // only moves when a step ends, and leaves out waits, so beside a run's it would read lower and jump).
+  const seconds = task.runs.reduce(
+    (sum, run) => sum + (elapsedSeconds(run.started_at, run.ended_at, now) ?? 0),
+    0,
+  );
   return (
     <>
-      <Figure label="Machine time" icon="time">
-        {formatDuration(totals.machine_seconds)}
+      <Figure label="Run time" icon="time">
+        {formatDuration(seconds)}
       </Figure>
       <Figure label="Total cost" icon="cost">
         {formatUsd(totals.cost_usd)}
@@ -49,7 +56,17 @@ function capitalized(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function Header({ project, task, note }: { project: string; task: Detail; note: ReactNode }) {
+function Header({
+  project,
+  task,
+  note,
+  now,
+}: {
+  project: string;
+  task: Detail;
+  note: ReactNode;
+  now: Date;
+}) {
   return (
     <DetailHeader
       above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
@@ -61,7 +78,7 @@ function Header({ project, task, note }: { project: string; task: Detail; note: 
           <StatusChip status={STATE_TONES[task.state]}>
             {capitalized(STATE_LABELS[task.state])}
           </StatusChip>
-          <Totals totals={task.totals} />
+          <Totals task={task} now={now} />
         </>
       }
     />
@@ -136,7 +153,7 @@ export function TaskDetail({
   const now = useNow();
   return (
     <div className="flex flex-col gap-6">
-      <Header project={project} task={task} note={note} />
+      <Header project={project} task={task} note={note} now={now} />
       {/* The main column, then the sidebar at its right from 1280 px (under it below). */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">

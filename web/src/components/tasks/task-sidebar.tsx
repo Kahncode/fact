@@ -8,7 +8,8 @@ import { TaskStateBadge } from "@/components/tasks/task-bits";
 import { TaskFields } from "@/components/tasks/task-fields";
 import { ScheduleFacts } from "@/components/tasks/task-schedule";
 import { TotalCost } from "@/components/tasks/task-totals";
-import { formatDuration } from "@/lib/format";
+import { elapsedSeconds, formatDuration } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import { HOLD_LABELS, taskHold, taskHoldDetail } from "@/lib/holds";
 import { optimisticQueue } from "@/lib/optimistic-queue";
 import { isInternalKey } from "@/lib/task-key";
@@ -154,8 +155,18 @@ function Relations({
 }
 
 /** Every run of the task added up: how many, their machine time (and human wait), their cost. */
-function Totals({ totals }: { totals: Detail["totals"] }) {
+function Totals({ task }: { task: Detail }) {
+  const now = useNow();
+  const totals = task.totals;
   if (!totals?.runs) return <span className="text-muted-foreground">Never run</span>;
+  // The stored total moves only when a step ends: an open run adds what it has run since (its wall time less the
+  // human wait and the machine time already stored), so the figure ticks while a step runs.
+  const live = task.runs.reduce((sum, run) => {
+    if (run.ended_at) return sum;
+    const wall = elapsedSeconds(run.started_at, null, now) ?? 0;
+    return sum + Math.max(0, wall - run.human_wait_seconds - run.machine_seconds);
+  }, 0);
+  const machine = totals.machine_seconds + live;
   return (
     <KeyValue
       label="Run totals"
@@ -166,7 +177,7 @@ function Totals({ totals }: { totals: Detail["totals"] }) {
           mono: false,
           value: (
             <>
-              <span className="font-mono">{formatDuration(totals.machine_seconds)}</span>
+              <span className="font-mono">{formatDuration(machine)}</span>
               {totals.human_wait_seconds > 0 && (
                 <span className="text-xs text-muted-foreground">
                   {" "}
@@ -199,7 +210,7 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
         </Section>
       )}
       <Section term="All runs">
-        <Totals totals={task.totals} />
+        <Totals task={task} />
       </Section>
       <TaskFields project={project} task={task} />
       {/* an internal task has no tracker, so no parent, sub-issues or dependencies */}

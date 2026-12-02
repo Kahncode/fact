@@ -111,6 +111,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
       <LiveQuery
         query={task}
         source={internal ? "fact" : "the task tracker"}
+        quiet
         loading="Loading the task…"
         failed={`Could not load ${taskKey}.`}
       >

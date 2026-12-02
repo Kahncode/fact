@@ -124,9 +124,12 @@ export function LiveQuery<T>({
   source,
   loading,
   failed,
+  quiet = false,
   children,
 }: {
   query: UseQueryResult<T>;
+  /** Show no "Refreshing" note (it would shift the page's layout as it comes and goes); a failed refresh still shows. */
+  quiet?: boolean;
   /** Where the live read comes from, as the note says it: "the task tracker", "GitHub". */
   source: string;
   loading: string;
@@ -141,6 +144,6 @@ export function LiveQuery<T>({
   const placeholder = query.isPlaceholderData;
   let note: ReactNode = null;
   if (query.isError) note = <RefreshFailed source={source} onRetry={retry} />;
-  else if (placeholder || query.isFetching) note = <Refreshing source={source} />;
+  else if (!quiet && (placeholder || query.isFetching)) note = <Refreshing source={source} />;
   return <>{children(query.data, { placeholder, note })}</>;
 }
