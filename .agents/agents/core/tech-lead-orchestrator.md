@@ -56,7 +56,7 @@ Task 2: [description] → AGENT: @agent-[exact-agent-name]
 Check system context for available agents. Categories include:
 
 - **Orchestrators**: `tech-lead-orchestrator` for planning
-- **Core**: `code-archaeologist`, `code-reviewer`, `performance-optimizer`, `documenter`
+- **Core**: `code-archaeologist`, `performance-optimizer`, `documenter`
 - **Universal**: `api-dev`, `backend-dev`
 - **Python**: `fastapi-dev`, `python-dev`, `security-dev`, `devops-cicd-dev`
 - **Web**: `frontend-dev`, `tailwind-css-dev`, `react-component-dev`, `react-nextjs-dev`
@@ -83,14 +83,12 @@ Task 2: Design data models → AGENT: backend-dev
 Task 3: Implement FastAPI endpoints → AGENT: fastapi-dev
 Task 4: Design React components → AGENT: react-component-dev
 Task 5: Build UI components → AGENT: react-nextjs-dev
-Task 6: Review implementation → AGENT: code-reviewer
 
 ### Execution Order
 
 - **Parallel**: Task 1 starts immediately
 - **Sequential**: Task 1 → Task 2 → Task 3
 - **Parallel**: Tasks 4, 5 after Task 3 (max 2)
-- **Sequential**: Task 6 after all
 
 ### Available Agents for This Project
 
@@ -99,7 +97,6 @@ Task 6: Review implementation → AGENT: code-reviewer
 - fastapi-dev: FastAPI endpoints
 - react-component-dev: React components
 - react-nextjs-dev: Next.js SSR/routing
-- code-reviewer: Quality assurance
 
 ### Instructions to Main Agent
 
