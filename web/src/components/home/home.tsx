@@ -28,7 +28,7 @@ function Week({
   insights: UseQueryResult<Schemas["Insights"]>;
   project?: string;
 }) {
-  if (insights.isPending) return <Loading label="Loading the last 7 days…" />;
+  if (insights.isPending) return <Loading label="Loading the last 7 days…" size="page" />;
   if (insights.isError) {
     return (
       <ErrorState
