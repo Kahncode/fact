@@ -12,6 +12,7 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import factory_admin, service
 from fact.api.deps import get_session
@@ -45,8 +46,10 @@ async def _state(request: Request, session: AsyncSession) -> SchedulerState:
 
 
 @router.post("/scheduler/run-next", dependencies=[USER, factory_admin()])
-async def scheduler_run_next(request: Request) -> list[NextStart]:
+async def scheduler_run_next(request: Request, session: Session) -> list[NextStart]:
     """Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not."""
+    await audit.record(session, request, "scheduler.run_next", "scheduler")
+    await session.commit()
     state = request.app.state
     return [await start_next(state, pool.name, ignore_switch=True) for pool in state.settings.pools]
 
@@ -69,6 +72,7 @@ async def scheduler_state(request: Request, session: Session) -> SchedulerState:
 
 @dev_router.post("/scheduler/on", dependencies=[USER, factory_admin()])
 async def scheduler_on(request: Request, session: Session, background: BackgroundTasks) -> SchedulerState:
+    await audit.record(session, request, "scheduler.on", "scheduler")
     await set_on(session, on=True)
     background.add_task(start_all, request.app.state)
     return await _state(request, session)
@@ -76,5 +80,6 @@ async def scheduler_on(request: Request, session: Session, background: Backgroun
 
 @dev_router.post("/scheduler/off", dependencies=[USER, factory_admin()])
 async def scheduler_off(request: Request, session: Session) -> SchedulerState:
+    await audit.record(session, request, "scheduler.off", "scheduler")
     await set_on(session, on=False)
     return await _state(request, session)

@@ -12,6 +12,7 @@ is removed, a reopened one closed again.
 
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
@@ -26,7 +27,6 @@ from fact.core.tasks import is_draft, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.datastructures import State
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
@@ -48,9 +48,9 @@ async def _known(session: AsyncSession, project: str) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
 
 
-async def _plan(state: State, session: AsyncSession, project: str, key: str) -> RunStarted:
+async def _plan(request: Request, session: AsyncSession, project: str, key: str) -> RunStarted:
     body = RunStart(task_key=key, project=project, override_deps=True)  # planning waits on nothing
-    return await start_task(state, body, session, plan=True)
+    return await start_task(request.app.state, body, session, plan=True, user=request.state.viewer.user_id)
 
 
 @router.post(
@@ -63,12 +63,14 @@ async def new_task(project: str, body: DraftIn, request: Request, session: Sessi
     await _known(session, project)
     key = (await create_draft(session, project, body.message)).key
     try:
-        started = await _plan(request.app.state, session, project, key)
+        started = await _plan(request, session, project, key)
     except Exception:  # a refusal, Temporal down or anything else: the draft got no run, so it goes
         await session.rollback()
         await draft_not_started(session, key)
         raise
     log.info("draft_started", task_key=key, run_id=started.run_id)
+    await audit.record(session, request, "task.new", key, detail={"run_id": started.run_id})
+    await session.commit()
     return DraftStarted(key=key, run=started)
 
 
@@ -94,9 +96,12 @@ async def plan_task(project: str, key: str, request: Request, session: Session) 
         reopen_draft(row)
         await session.commit()
     try:
-        return await _plan(request.app.state, session, project, key)
+        started = await _plan(request, session, project, key)
     except Exception:
         if closed is not None:
             await session.rollback()
             await draft_not_started(session, key, closed)  # closed again as it was
         raise
+    await audit.record(session, request, "task.plan", key, detail={"run_id": started.run_id})
+    await session.commit()
+    return started

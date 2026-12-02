@@ -11,6 +11,7 @@ The runner pools and their pool tokens, for the factory's Settings page (`user` 
 from datetime import UTC, datetime
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth import pool_tokens as tokens
 from fact.api.auth.policy import factory_admin
@@ -95,11 +96,15 @@ async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
 async def create_pool_token(pool: str, body: PoolTokenCreate, request: Request, session: Session) -> PoolTokenCreated:
     _defined(request, pool)
     created = await tokens.create(session, pool, body.name.strip() or body.name)
+    await audit.record(session, request, "pool.token_create", pool, detail={"token_id": created.row.id})
+    await session.commit()
     return PoolTokenCreated(record=_out(created.row), token=created.token)
 
 
 @router.delete("/pools/{pool}/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def revoke_pool_token(pool: str, token_id: int, session: Session) -> Response:
+async def revoke_pool_token(pool: str, token_id: int, request: Request, session: Session) -> Response:
     if not await tokens.revoke(session, pool, token_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Pool {pool} has no token {token_id}")
+    await audit.record(session, request, "pool.token_revoke", pool, detail={"token_id": token_id})
+    await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

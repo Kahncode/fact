@@ -10,6 +10,7 @@ workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, the 
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
+from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import project, service
@@ -97,6 +98,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     action = SessionAction(action=SessionActionKind.SEND, text=body.text, author=author_of(request))
+    await audit.record(session, request, "session.message", run_id, detail={"text": body.text})
     return await _act(request, session, run_id, action)
 
 
@@ -109,21 +111,23 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
     action = SessionAction(action=SessionActionKind.EDIT, output=body.output, author=author_of(request))
+    await audit.record(session, request, "session.edit", run_id)
     return await _act(request, session, run_id, action)
 
 
 @router.post("/runs/{run_id}/session/apply", dependencies=[USER, project("write", by_run())])
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
-    return await _act(
-        request, session, run_id, SessionAction(action=SessionActionKind.APPLY, author=author_of(request))
-    )
+    await audit.record(session, request, "session.apply", run_id)
+    action = SessionAction(action=SessionActionKind.APPLY, author=author_of(request))
+    return await _act(request, session, run_id, action)
 
 
 @router.post("/runs/{run_id}/session/finish", dependencies=[USER, project("write", by_run())])
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionKind.FINISH, author=author_of(request))
+    await audit.record(session, request, "session.finish", run_id)
     return await _act(request, session, run_id, action)
 
 
