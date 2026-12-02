@@ -1,0 +1,9 @@
+# A security report, run by `plan`: an agent explores the code with one subagent per axis and reports findings in a
+# planning session, where the person discusses them and Apply files the issues (`planned` or `idea`, never `ready`).
+# Changes no code. The cron is once a year while it is tried by hand with Run now; set the real one after the first run.
+title: Security report
+cron: "0 0 1 1 *"
+workflow: plan
+prompt: security_report
+type: chore
+priority: low

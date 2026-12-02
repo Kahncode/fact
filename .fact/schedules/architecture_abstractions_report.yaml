@@ -1,0 +1,10 @@
+# A report of what should be factored or made more expressive (repeated patterns, code that hides its intent, helpers or
+# a small library agents would not think to ask for), run by `plan` like `security_report`: findings in a planning
+# session, Apply files the issues. Changes no code. The cron is once a year while it is tried by hand with Run now; set
+# the real one after the first run.
+title: Architecture report, abstractions
+cron: "0 0 1 1 *"
+workflow: plan
+prompt: architecture_abstractions_report
+type: chore
+priority: low
