@@ -21,20 +21,20 @@ log = get_logger(__name__)
 class ApplyProposalActivities(TaskStatusActivities):
     """Shares `report_status`'s way to the project's task source and its write-through hydrate."""
 
-    async def _writer(self, spec: ApplyProposalInput) -> TaskWriter:
-        source = await self._project_source(spec.project)
+    async def _writer(self, project: str) -> TaskWriter:
+        source = await self._project_source(project)
         if source is None:
-            msg = f"project {spec.project} has no task source fact can write"
+            msg = f"project {project} has no task source fact can write"
             raise ApplicationError(msg, non_retryable=True)
         if not isinstance(source, TaskWriter):
-            msg = f"project {spec.project}'s task source cannot create tasks: only GitHub Issues can for now"
+            msg = f"project {project}'s task source cannot create tasks: only GitHub Issues can for now"
             raise ApplicationError(msg, non_retryable=True)
         return source
 
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         with bind_run(spec.run_id):
-            writer = await self._writer(spec)
+            writer = await self._writer(spec.project)
             try:
                 result = await apply(writer, spec.proposal, spec.run_id)
             except GitHubError as exc:

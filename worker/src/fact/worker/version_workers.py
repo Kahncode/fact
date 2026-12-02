@@ -30,6 +30,7 @@ from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
 from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.describe import DescribeActivities
+from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.github_runner import GitHubRunnerActivities
 from fact.worker.activities.handoff import HandoffActivities
@@ -163,6 +164,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         control.record_step_outcome,
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
         ApplyProposalActivities(settings, http, checkouts=checkouts).apply_proposal,
+        FollowUpActivities(reporter, settings, http, checkouts=checkouts).file_follow_ups,
         ClassifyActivities(runner, settings, registry, checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,

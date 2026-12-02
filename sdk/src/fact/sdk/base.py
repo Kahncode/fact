@@ -18,7 +18,6 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import APPLY_PROPOSAL
-    from fact.core.enums import OutputType
     from fact.core.experiments import RunExperiments
     from fact.core.gates import (
         ANSWER_GATE,
@@ -33,7 +32,7 @@ with workflow.unsafe.imports_passed_through():
         WorkflowStatus,
     )
     from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal
-    from fact.core.types import TASKS_KEY, PRRef, RunInput, RunOutput, RunResult
+    from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
     from fact.sdk.library_stages import ASKING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
@@ -106,12 +105,7 @@ class FactWorkflow:
         run = self.fact_run
         spec = ApplyProposalInput(run_id=run.input.run_id, project=run.input.project, proposal=proposal)
         result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
-        earlier = run.outputs.get(TASKS_KEY)
-        data = earlier.data if earlier is not None else {"created": {}, "edited": []}
-        created = {**data["created"], **result.created}
-        edited = sorted({*data["edited"], *result.edited})
-        output = RunOutput(output_type=OutputType.TASKS, key=TASKS_KEY, data={"created": created, "edited": edited})
-        await run.lifecycle.record_output(output)
+        await run.lifecycle.record_tasks(result.created, result.edited)
         return result
 
     async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:
