@@ -55,10 +55,28 @@ const PLANNED = task({
   position: null,
 });
 
+const IDLE_SCHEDULED = task({
+  key: "fact:acme/nightly",
+  id: "nightly",
+  title: "Nightly bump",
+  url: null,
+  labels: [],
+  state: "planned",
+  queue: "not_ready",
+  position: null,
+  schedule: {
+    cron: "0 3 * * *",
+    next_fire: "2030-01-01T03:00:00Z",
+    next_fire_from: "temporal",
+    file: ".fact/schedules/nightly.yaml",
+    file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
+  },
+});
+
 function serve() {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
-      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, HELD, PLANNED]),
+      response(200).json([FIRST, SECOND, BLOCKED, CHAINED, HELD, PLANNED, IDLE_SCHEDULED]),
     ),
   );
 }
@@ -67,7 +85,7 @@ async function row(title: string) {
   return (await screen.findByText(title)).closest("tr") as HTMLElement;
 }
 
-test("the queue lists what starts next in order, then what would join it, then what is held, then what is not ready", async () => {
+test("the queue lists what starts next in order, then what would join it, then what is held, and no table of tasks not marked ready", async () => {
   serve();
   renderWithRouter(<TasksQueue project="acme" />);
 
@@ -79,7 +97,10 @@ test("the queue lists what starts next in order, then what would join it, then w
     expect.stringMatching(/^3gh:acme\/app#5.*Chained task.*Readyafter#4/), // once #4 is done
   ]);
   expect(rows[2]).toHaveAttribute("data-optimistic", "true");
-  expect(screen.getByRole("table", { name: "Planned" })).toBeVisible();
+  // a task not marked ready, and a scheduled one between fires, are for All tasks and Scheduled
+  expect(screen.queryByRole("table", { name: "Planned" })).toBeNull();
+  expect(screen.queryByText("Planned task")).toBeNull();
+  expect(screen.queryByText("Nightly bump")).toBeNull();
 });
 
 test("held tasks share one table, a heading row per hold, each waited-on task a short link with its status", async () => {
@@ -118,5 +139,5 @@ test("a click anywhere in a row opens fact's page of the task, and a row has no 
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 
-  expect(within(await row("Planned task")).queryByRole("button")).toBeNull();
+  expect(within(await row("Held for a person")).queryByRole("button")).toBeNull();
 });

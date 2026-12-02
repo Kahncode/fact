@@ -11,12 +11,12 @@ import { Cron, NextFire, type Schedule } from "@/components/tasks/task-schedule"
 import { apiDate } from "@/lib/format";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
-import { runStatus } from "@/lib/task-status";
 
 // The Tasks tab's Scheduled view (docs/spec/11-ui-and-notifications.md, Tasks; 12-integrations.md, Scheduled tasks):
 // the project's scheduled tasks (`TaskOut.schedule`), soonest fire first, in the table style of the other views:
 // Task, Cron (UTC), Next fire (read from its Temporal Schedule, else computed from the cron), Last run (its outcome,
-// or what it does while it goes, and when) and Hold (what keeps it from running, "None" when nothing does). Schedules
+// and when) and Status (the Tasks page's: what its run does while one goes, Due with its place in the queue, what holds
+// it, Idle between fires). Running tasks come first, then due ones, then the rest by their next fire. Schedules
 // are code: they change through PRs to `.fact/schedules/`, never here.
 
 type Scheduled = Task & { schedule: Schedule };
@@ -37,7 +37,7 @@ function LastRun({ project, task }: { project: string; task: Task }) {
       ? run.outcome
         ? (OUTCOME_LABELS[run.outcome] ?? run.outcome)
         : "Ended"
-      : runStatus(run).label;
+      : "Started"; // what it does meanwhile is the Status column's
   return (
     <span className="flex flex-col gap-0.5 text-sm">
       <Link
@@ -54,9 +54,16 @@ function LastRun({ project, task }: { project: string; task: Task }) {
   );
 }
 
-function Hold({ project, task }: { project: string; task: Task }) {
-  if (task.queue !== "held") return <span className="text-muted-foreground">None</span>;
-  return <TaskStatusCell project={project} task={task} />;
+function Next({ task }: { task: Scheduled }) {
+  if (task.queue === "running") return <span className="text-muted-foreground">Running now</span>;
+  if (task.queue === "next") return <span className="text-muted-foreground">Due now</span>;
+  return <NextFire schedule={task.schedule} />;
+}
+
+/** Running first, then due, then the rest by their next fire. */
+function rank(task: Scheduled): number {
+  if (task.queue === "running") return 0;
+  return task.queue === "next" ? 1 : 2;
 }
 
 function columns(project: string): Column<Scheduled>[] {
@@ -76,7 +83,7 @@ function columns(project: string): Column<Scheduled>[] {
     {
       id: "next",
       header: "Next fire",
-      cell: (task) => <NextFire schedule={task.schedule} />,
+      cell: (task) => <Next task={task} />,
       sort: fireTime,
     },
     {
@@ -86,10 +93,10 @@ function columns(project: string): Column<Scheduled>[] {
       sort: (task) => (task.last_run ? apiDate(task.last_run.created_at).getTime() : null),
     },
     {
-      id: "hold",
-      header: "Hold",
-      cell: (task) => <Hold project={project} task={task} />,
-      sort: (task) => (task.queue === "held" ? 0 : 1),
+      id: "status",
+      header: "Status",
+      cell: (task) => <TaskStatusCell project={project} task={task} />,
+      sort: rank,
     },
   ];
 }
@@ -98,7 +105,7 @@ export function ScheduledTasks({ project }: { project: string }) {
   const tasks = useQuery(tasksQuery(project));
   const scheduled = (tasks.data ?? [])
     .filter(isScheduled)
-    .sort((a, b) => fireTime(a) - fireTime(b));
+    .sort((a, b) => rank(a) - rank(b) || fireTime(a) - fireTime(b));
   return (
     <div className="flex flex-col gap-3">
       {tasks.isPending && <Loading label="Loading the scheduled tasks…" />}

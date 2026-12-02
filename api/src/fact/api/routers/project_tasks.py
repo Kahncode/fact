@@ -42,7 +42,7 @@ from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.task_run_waits import run_waits
-from fact.api.task_schedules import project_schedules
+from fact.api.task_schedules import project_schedules, with_prompt_text
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.github import GitHubError
@@ -296,6 +296,7 @@ async def get_task(
         "schedule": schedules.get(task_key.lower()),
     }
     needs = await task_needs(session, task_key, [r.id for r in found])
+    body = await with_prompt_text(state.settings, session, project, task_key, body)
     return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs)
 
 

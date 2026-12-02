@@ -58,7 +58,7 @@ const WEEKLY = task({
 });
 const ISSUE = task({ title: "An issue" });
 
-test("the Scheduled view, between Queue and All tasks, lists each scheduled task's cron, next fire, last run and hold", async () => {
+test("the Scheduled view, between Queue and All tasks, lists each scheduled task's cron, next fire, last run and status", async () => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json([ISSUE, WEEKLY, NIGHTLY]),
@@ -83,7 +83,7 @@ test("the Scheduled view, between Queue and All tasks, lists each scheduled task
     within(table)
       .getAllByRole("columnheader")
       .map((th) => th.textContent),
-  ).toEqual(["Task", "Cron", "Next fire", "Last run", "Hold"]);
+  ).toEqual(["Task", "Cron", "Next fire", "Last run", "Status"]);
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows.map((row) => row.dataset.task)).toEqual([NIGHTLY.key, WEEKLY.key]); // soonest fire first
 
@@ -91,9 +91,50 @@ test("the Scheduled view, between Queue and All tasks, lists each scheduled task
   expect(nightly).toHaveTextContent("0 3 * * * UTCAt 03:00");
   expect(nightly).toHaveTextContent("in 2 hours");
   expect(within(nightly).getByRole("link", { name: "Succeeded" })).toBeInTheDocument();
-  expect(nightly).toHaveTextContent(/None$/);
+  expect(nightly).toHaveTextContent(/Idle$/);
   expect(weekly).toHaveTextContent("0 6 * * 1 UTCAt 06:00, only on Monday");
   expect(weekly).toHaveTextContent("in 3 days(from the cron)");
   expect(within(weekly).getByRole("link", { name: "Stopped" })).toBeInTheDocument();
   expect(weekly).toHaveTextContent(/Needs yourun stopped$/);
+});
+
+test("a running task comes first, then a due one, each saying so in its status and next fire", async () => {
+  const running = task({
+    ...NIGHTLY,
+    key: "fact:acme/busy",
+    id: "busy",
+    title: "Busy report",
+    queue: "running",
+    last_run: { id: "r3", status: "running", outcome: null, created_at: "2026-11-30T03:00:00Z" },
+  });
+  const due = task({
+    ...NIGHTLY,
+    key: "fact:acme/due",
+    id: "due",
+    title: "Due report",
+    queue: "next",
+    position: 2,
+    last_run: null,
+  });
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
+      response(200).json([WEEKLY, NIGHTLY, due, running]),
+    ),
+  );
+  renderWithRouter(
+    <TasksPage project="acme" search={{ view: "scheduled" }} onSearchChange={() => undefined} />,
+  );
+
+  const table = await screen.findByRole("table", { name: "Scheduled tasks" });
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.dataset.task)).toEqual([
+    running.key,
+    due.key,
+    NIGHTLY.key,
+    WEEKLY.key,
+  ]);
+  expect(rows[0]).toHaveTextContent("Running now");
+  expect(within(table).getByRole("link", { name: "Running" })).toBeInTheDocument();
+  expect(rows[1]).toHaveTextContent("Due now");
+  expect(rows[1]).toHaveTextContent(/Due#2 in queue$/);
 });

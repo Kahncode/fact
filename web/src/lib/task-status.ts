@@ -156,6 +156,12 @@ export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
   if (task.queue === "running") return { label: "Starting", tone: TONES.queued };
   if (after)
     return { label: "Ready", tone: TONES.passed, detail: { lineType: "after", keys: after } };
+  if (task.schedule && task.queue === "next") {
+    const detail = task.position
+      ? { lineType: "position" as const, position: task.position }
+      : undefined;
+    return { label: "Due", tone: TONES.passed, detail };
+  }
   if (task.queue === "next") {
     const detail = task.position
       ? { lineType: "position" as const, position: task.position }
@@ -163,6 +169,8 @@ export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
     return { label: "Ready", tone: TONES.passed, detail };
   }
   if (task.queue === "held") return heldStatus(task);
+  // between fires: a scheduled task is not planned, its schedule makes it due
+  if (task.schedule) return { label: "Idle", tone: TONES.queued };
   if (task.queue === "not_ready" || task.state === "planned") {
     return { label: "Planned", tone: TONES.queued };
   }

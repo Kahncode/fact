@@ -102,7 +102,9 @@ function QueuePlace({
       </>
     );
   }
-  if (task.queue === "not_ready") return <span>Not marked ready</span>;
+  if (task.queue === "not_ready") {
+    return <span>{task.schedule ? "Waiting for its next fire" : "Not marked ready"}</span>;
+  }
   return <span className="text-muted-foreground">Not in fact&apos;s queue</span>;
 }
 
