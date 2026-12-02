@@ -11,7 +11,6 @@
     "backend/backend-dev.md",
     "backend/supabase-dev.md",
     "core/code-archaeologist.md",
-    "core/code-reviewer.md",
     "core/documenter.md",
     "core/performance-optimizer.md",
     "core/tech-lead-orchestrator.md",

@@ -1,8 +1,8 @@
 # Review $task_id: $task_title
 
-You are reviewing a change in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is already committed on the run's branch, and its lint and tests pass. You did not write it: judge it as a reviewer.
+You are reviewing a change in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is already committed on the run's branch. Its lint and tests pass, and fact runs them again after you. You did not write the change: judge it as a reviewer.
 
-**Never change code.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`). The only file you write is `$workspace/review.json`.
+**Never change code.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`).
 
 ## Task
 
@@ -14,20 +14,35 @@ $acceptance_criteria
 
 ## How to work
 
-1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`): their rules are the review checklist.
-2. In each repository, review the run's branch against its default branch, using the `review` skill with:
-   - the diff range `origin/<default branch>...HEAD` (or the default branch's local name if there is no remote);
-   - the acceptance criteria above;
-   - the output path `$workspace/review.json`.
-   Without the skill, follow `.agents/skills/review/SKILL.md` and the `code-reviewer` agent it names by hand.
+1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the documents they point to for the files the change touches (for `web/`, `docs/web/design/DESIGN.md`): their rules are the review checklist.
+2. In each repository, read the run branch's diff against its default branch (`git diff origin/<default branch>...HEAD`, or the default branch's local name if there is no remote), then the code around each change as far as you need to judge it.
 3. Answer every acceptance criterion above, in order, as met or not met, with evidence: a `file:line`, a test that covers it, or a command and its output. A criterion needs a test only when the `testing` skill (without it, `.agents/skills/testing/SKILL.md`) says it earns one; otherwise a `file:line` is enough, and a missing test is no reason to mark it unmet. A criterion you cannot verify from the change or by running read-only commands (such as one checked only after the PR is open) is met when the change does everything it takes on its side; say so in the evidence.
-4. Report only real problems in the change, not style or pre-existing code. The task may predate the repository's latest design docs: judge the design against the docs and the scope against the task, and never flag the docs describing more than is built. Severity: `high` for bugs, security holes or broken rules that must be fixed; `medium` for problems that should be fixed before merge; `low` for suggestions. Judge the change's tests by the `testing` skill, with the severities in the `code-reviewer` agent's Tests section: a test that does not earn its place is `low`.
+4. Look for real problems in what the change adds: wrong results or broken logic, an error path it leaves unhandled, a race, a resource it does not release; a rule of `AGENTS.md` or `CLAUDE.md` it breaks, which you can quote; a security problem where it touches input, authentication, secrets, subprocesses or paths; a contradiction with the repository's design docs; dead code the change leaves behind (a commented-out block, unreachable code); and its tests, judged by the `testing` skill: a test that sleeps, polls or depends on timing or thread scheduling is `medium`, and so is a spec rule, contract, regression or safety invariant the change adds without a test.
+5. Report a problem only when you checked the code and are sure it is real. When you are not sure, leave it out: a false finding costs a whole fix round, and an empty list is a normal, good answer.
+
+## What not to report
+
+- Anything that was there before the change (code outside the diff).
+- Anything lint, the formatter, the type checker or the import checker catches: they pass.
+- Style, naming or structure preferences, and improvements no rule of the repository asks for.
+- A problem that depends on inputs or state you cannot show from the code ("might", "could, if").
+- A design the task chose, anything it puts out of scope, or the docs describing more than is built yet: the task may predate the repository's latest design docs, so judge the design against the docs and the scope against the task.
+
+## Checking a suspicion
+
+Never run the whole test suite or the linters: they already passed. To check a suspicion, read the code, or run one targeted test or command. Finish what you start: a command you ran in the background is killed when you answer, so wait for its result or stop it first.
+
+## Severity
+
+- `high`: a bug, a security hole or a broken rule that must be fixed.
+- `medium`: a real problem that should be fixed before merge.
+- `low`: optional. A test that does not earn its place by the `testing` skill is `low`, naming the rule so it is removed; leave out anything else that is only a suggestion.
 
 ## Final answer
 
 No one can answer questions or approve anything during this session: a tool call that would need approval is refused. Work around a refusal if you can; otherwise stop.
 
-End with the structured answer, matching `$workspace/review.json`:
+End with the structured answer:
 
 - `status`: `done` when the review is complete, whatever it found; `blocked` only when you could not review the change.
 - `summary`: a few lines on what you reviewed and your verdict.

@@ -6,7 +6,7 @@ How the engineering skills consume fact's domain documentation. fact is single-c
 
 - **Glossary**: `docs/spec/05-domain-model.md` (the **Terms** paragraph and the entity table). Label and task-source terms are in `docs/spec/12-integrations.md`.
 - **Design decisions** (the ADR log for design): `docs/spec/16-decisions.md`.
-- **Implementation decisions**: `docs/decisions.md` (full, read-only) continued in `docs/decisions-2.md` (full) and `docs/decisions-3.md`, append-only, one `### [YYYY-MM-DD HH:MM] Title` entry with **What:** and **Why:**.
+- **Implementation decisions**: `docs/decisions/`, one file per decision (`docs/decisions/<yyyy-mm>/<dd>-<hhmm>-<slug>.md`, with **What:** and **Why:**; format in `docs/decisions/README.md`); search it, don't read it all. Earlier ones are in the read-only logs `docs/decisions.md`, `docs/decisions-2.md` and `docs/decisions-3.md`.
 - **Spec index**: `docs/spec/README.md`; read only the sections your work touches.
 - **Web UI design system**: `docs/web/design/DESIGN.md` whenever the work designs, plans or changes anything the web app shows (tokens in both themes, type, spacing, one component per meaning); `web/design/index.html` renders it.
 - **Naming**: `docs/agents/naming.md` before naming anything (no vague classifier word, never a bare `type`; the table lists every rename).
@@ -24,7 +24,7 @@ How the engineering skills consume fact's domain documentation. fact is single-c
 
 **Planning goes straight to `main`, from a worktree of its own.** There is no shared planning worktree and no `planning` branch: planning sessions run at the same time, and a shared worktree has them rebase and commit each other's work. At the start of a session, `git fetch origin` and add a temporary worktree detached at the latest `main` under the checkout's `.claude/worktrees/` (git-ignored, where Claude Code keeps its own worktrees): `git worktree add --detach .claude/worktrees/plan-<topic> origin/main`. Write the session's spec changes there and nowhere else. To publish, commit, `git fetch origin`, `git rebase origin/main` (never merge: these are docs) and `git push origin HEAD:main`; if the push is rejected, fetch, rebase and push again. CI skips docs-only pushes to `main`. Push before creating the tasks that rely on the spec, so no run starts without it. A planning worktree is disposable: once its changes are pushed to `main` (and, when the session creates tasks, once they exist), remove it yourself with `git worktree remove .claude/worktrees/plan-<topic>` without asking the person, and delete its temporary files; never ask for permission to discard it. Only a worktree with commits not on `origin/main` or uncommitted changes is kept, and said so. Never touch another session's worktree.
 
-Implementation decisions are not planning output: `docs/decisions.md`, `docs/decisions-2.md` and `docs/decisions-3.md` record why the code was built the way it was, and only implementers write them. Append to `docs/decisions-3.md` in its existing format (when it reaches 300 lines, start `docs/decisions-4.md`); never edit or reorder past entries. Grilling never writes there.
+Implementation decisions are not planning output: `docs/decisions/` (and the older logs `docs/decisions.md`, `docs/decisions-2.md` and `docs/decisions-3.md`, now read-only) records why the code was built the way it was, and only implementers write it. A new decision is a new file there, in the format of `docs/decisions/README.md`; never edit or delete another decision's file. Grilling never writes there.
 
 ## Use the glossary's vocabulary
 
