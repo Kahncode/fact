@@ -6,6 +6,9 @@ import { RUN_OUTCOMES, RUN_STATUSES, STARTED_BY, type RunsSearch } from "@/lib/r
 
 type Filters = Omit<RunsSearch, "page">;
 
+/** The filters this form sets; the others come from an Insights link (`FromInsights`). */
+const FORM_KEYS = ["status", "outcome", "started_by", "workflow", "from", "to"] as const;
+
 function Choice<T extends string>({
   label,
   value,
@@ -59,7 +62,10 @@ function DayField({
   );
 }
 
-/** The Runs page's filters; each change replaces the filters (the page goes back to the first). */
+/**
+ * The Runs page's filters; each change replaces the filters (the page goes back to the first). Clear filters clears
+ * this form's, keeping what an Insights link set.
+ */
 export function RunsFilters({
   filters,
   workflows,
@@ -75,7 +81,7 @@ export function RunsFilters({
       onChange({ ...filters, [key]: value });
     };
   };
-  const active = Object.values(filters).some((value) => value !== undefined);
+  const active = FORM_KEYS.some((key) => filters[key] !== undefined);
   return (
     <form
       role="search"
@@ -112,7 +118,13 @@ export function RunsFilters({
           variant="link"
           size="sm"
           onClick={() => {
-            onChange({});
+            onChange(
+              Object.fromEntries(
+                Object.entries(filters).filter(
+                  ([key]) => !(FORM_KEYS as readonly string[]).includes(key),
+                ),
+              ),
+            );
           }}
         >
           Clear filters

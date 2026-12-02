@@ -5,7 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 
 import { RunsList } from "@/components/runs/runs-list";
 import { COALESCE_MS, useLiveUpdates } from "@/lib/live-updates";
-import type { RunsSearch } from "@/lib/runs-search";
+import { parseRunsSearch, type RunsSearch } from "@/lib/runs-search";
 import { runRow } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -30,8 +30,8 @@ beforeEach(() => {
 });
 
 // The page as a route shows it: the search (the URL) held by the caller, which the filters replace.
-function Harness() {
-  const [search, setSearch] = useState<RunsSearch>({ page: 2 });
+function Harness({ initial = { page: 2 } }: { initial?: RunsSearch }) {
+  const [search, setSearch] = useState<RunsSearch>(initial);
   return (
     <>
       <output data-testid="search">{JSON.stringify(search)}</output>
@@ -179,4 +179,64 @@ test("`j` and `k` move the focused row and Enter opens its run", async () => {
   fireEvent.keyDown(links[0] ?? document.body, { key: "Enter" });
 
   await expect.poll(() => router.state.location.pathname).toBe("/projects/demo/runs/a");
+});
+
+test("an Insights link's filters show as removable chips above the total, and go into the query", async () => {
+  const queries: URLSearchParams[] = [];
+  server.use(
+    http.get("/api/v1/projects/{project}/runs", ({ request, response }) => {
+      queries.push(new URL(request.url).searchParams);
+      return response(200).json([runRow({ id: "a" }), runRow({ id: "b" })], {
+        headers: { "X-Total-Count": "23" },
+      });
+    }),
+  );
+  // `/projects/demo/runs?workflow=standard&stage=checks&failed_stage=checks&range=30d`
+  const initial = parseRunsSearch({
+    workflow: "standard",
+    stage: "checks",
+    failed_stage: "checks",
+    range: "30d",
+  });
+
+  renderWithRouter(<Harness initial={initial} />);
+
+  const chips = await screen.findByRole("group", { name: "From Insights" });
+  expect(
+    within(chips)
+      .getAllByRole("button")
+      .map((chip) => chip.getAttribute("aria-label")),
+  ).toEqual([
+    "Remove Workflow: standard",
+    "Remove Range: 30 days",
+    "Remove Stage: checks",
+    "Remove Failed at stage: checks",
+  ]);
+  expect(await screen.findByText(/Showing 1–2 of/)).toHaveTextContent("Showing 1–2 of 23 runs");
+  const query = queries[0];
+  expect([query?.get("stage"), query?.get("failed_stage"), query?.get("workflow_type")]).toEqual([
+    "checks",
+    "checks",
+    "standard",
+  ]);
+  expect(query?.get("since")).toMatch(/T00:00:00.000Z$/);
+
+  fireEvent.click(within(chips).getByRole("button", { name: "Remove Stage: checks" }));
+  expect(screen.getByTestId("search")).toHaveTextContent(
+    '{"workflow":["standard"],"range":"30d","failed_stage":"checks"}',
+  );
+
+  const row = chips.closest("[data-tone]");
+  fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByTestId("search")).toHaveTextContent("{}");
+  expect(screen.queryByRole("group", { name: "From Insights" })).not.toBeInTheDocument();
+});
+
+test("without an Insights filter there is no chip row, the workflow alone included", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([runRow({})])),
+  );
+  renderWithRouter(<Harness initial={{ workflow: ["standard"] }} />);
+  await screen.findByRole("table", { name: "Runs" });
+  expect(screen.queryByRole("group", { name: "From Insights" })).not.toBeInTheDocument();
 });

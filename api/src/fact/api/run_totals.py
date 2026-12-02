@@ -57,6 +57,11 @@ def _seconds_between_sqlite(element: _SecondsBetween, compiler: Any, **kw: Any) 
     return f"({whole} + {micros} / 1000000.0)"
 
 
+def seconds_between(start: ColumnElement[Any], end: ColumnElement[Any]) -> ColumnElement[float]:
+    """`end - start` in seconds, NULL if either is."""
+    return _SecondsBetween(start, end)
+
+
 def _total(value: ColumnElement[Any], *where: ColumnElement[bool]) -> Any:  # noqa: ANN401
     """Sum `value` over the run's finished steps (and `where`), 0 when there are none."""
     finished = select(func.coalesce(func.sum(value), 0)).where(

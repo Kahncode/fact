@@ -146,6 +146,44 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
 
 
+async def _runs_total(client: AsyncClient, **params: Any) -> int:  # noqa: ANN401
+    window = {"since": WINDOW["from"], "until": WINDOW["to"]}
+    response = await client.get("/api/v1/projects/fact/runs", params=window | params)
+    assert response.status_code == HTTPStatus.OK, response.text
+    return int(response.headers["X-Total-Count"])
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client: AsyncClient) -> None:
+    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)).json()
+    day2 = {"since": "2026-01-02T00:00:00Z", "until": "2026-01-03T00:00:00Z"}
+    finished = await _runs_total(client, status="finished")
+    stages = {s["stage_id"]: s for s in body["stages"]}
+    implement = stages["implement"]["attempt_runs"]
+    version2 = next(v for v in workflow["versions"] if v["number"] == 2)  # noqa: PLR2004 - the version
+    counts = {
+        "day's failed": (body["days"][1]["failed"], {"bucket": "failed", **day2}),
+        "day's other": (body["days"][1]["other"], {"bucket": "other", **day2}),
+        "auto merged": (sum(d["merged_by_fact"] for d in body["days"]), {"bucket": "auto_merged"}),
+        "human review": (sum(d["merged_after_review"] for d in body["days"]), {"bucket": "human_review"}),
+        "needed a person": (round(body["needed_person_share"] * finished), {"needed_person": True}),
+        "failed at checks": (stages["checks"]["failed_runs"], {"failed_stage": "checks"}),
+        "implement once": (implement["once"], {"stage": "implement", "attempts": 1}),
+        "implement twice": (implement["twice"], {"stage": "implement", "attempts": 2}),
+        "implement more than once": (
+            stages["implement"]["runs"] - implement["once"],
+            {"stage": "implement", "min_attempts": 2},
+        ),
+        "version 2": (version2["runs"], {"workflow_type": "task", "version": 2}),
+    }
+
+    totals = {name: await _runs_total(client, **params) for name, (_, params) in counts.items()}
+
+    assert totals == {name: count for name, (count, _) in counts.items()}
+    assert list(totals.values()) == [1, 1, 1, 1, 4, 1, 3, 1, 1, 1]  # none of them vacuous
+
+
 def _tokens(found: dict[str, Any]) -> tuple[int, ...]:
     return tuple(found["tokens"][k] for k in ("uncached_input", "cache_read", "cache_write", "output"))
 
