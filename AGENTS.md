@@ -125,7 +125,9 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Type-check the web UI (in `web/`) | `pnpm typecheck`                            |
 | Build the web UI into `web/dist/` (in `web/`) | `pnpm build`                      |
 | Regenerate the UI's API types `web/src/api/schema.ts` from `api/openapi.json` (in `web/`; `pnpm gen:api:check` fails in CI until you do) | `pnpm gen:api` |
-| Run, lint, type-check and build the site (in `site/`; see `site/README.md`) | `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm build` |
+| Run, lint, type-check, test (the signup) and build the site (in `site/`; see `site/README.md`) | `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` (`SITE_ENV=production` for the live build) |
+| Run the built site with its signup Functions, no accounts needed (in `site/`; without `RESEND_API_KEY` in `site/.dev.vars` the confirmation link prints and a confirmed address goes to `site/.dev-contacts.json`) | `pnpm preview:functions` |
+| Refresh the site's figures `site/src/data/facts.json` from the repository (the merged PRs by fact only with `GITHUB_TOKEN` or `GH_TOKEN`) | `uv run python scripts/site_facts.py` |
 | Regenerate the site's token CSS `site/src/styles/tokens.css` from `docs/web/design/tokens.json` (`--check` fails in CI's `site` job until you do) | `uv run python scripts/site_tokens.py` |
 | Run the web UI's unit and component tests: Vitest, Testing Library, MSW (in `web/`) | `pnpm test` (`pnpm test:watch`) |
 | Run the web UI's Playwright scenarios against a seeded API (in `web/`; first `pnpm exec playwright install --only-shell chromium`; the `docker` sandbox has it) | `pnpm e2e` |

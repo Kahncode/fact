@@ -13,7 +13,7 @@ Planned 1 Dec 2026 (M9). The public website of fact: the landing page first, lat
 ## Where it lives
 
 - **Hosting**: Cloudflare Pages, static. The `sofact.dev` zone is already Cloudflare's (`docs/deploy.md`). The apex serves the site; `app.sofact.dev` is the app; `api.sofact.dev` is the API on the same Railway service (epic #392). A preview URL comes with every pull request, so a change to the site, a self-updating one included, is reviewed on the page.
-- **Code**: `site/` in this repository, next to `web/`: Astro (static output, Markdown and MDX content collections, islands only where a component moves), Tailwind, pnpm. It is not part of the Python packages or import-linter. CI's `site` job checks and builds it (lint, types, `scripts/site_tokens.py --check`, build) on a change under `site/`, to `docs/web/design/tokens.json` or to `scripts/site_tokens.py`; Cloudflare Pages builds and deploys `main` and each pull request's preview itself, once a person connects the Pages project (`site/wrangler.jsonc`). It holds no server code except Cloudflare Pages Functions for the signup.
+- **Code**: `site/` in this repository, next to `web/`: Astro (static output, Markdown and MDX content collections, islands only where a component moves), Tailwind, pnpm. It is not part of the Python packages or import-linter. CI's `site` job checks and builds it (lint, types, the signup's tests, `scripts/site_tokens.py --check`, build) on a change under `site/`, to `docs/web/design/tokens.json`, to its scripts (`scripts/site_tokens.py`, `site_paper.py`, `site_facts.py`) or to the logomark; Cloudflare Pages builds and deploys `main` and each pull request's preview itself, once a person connects the Pages project (`site/wrangler.jsonc`). It holds no server code except Cloudflare Pages Functions for the signup.
 - **Content apart from layout**: page copy is Markdown or MDX in `site/src/content/`, small facts in `site/src/data/` (YAML or JSON). A rewrite of the copy touches those files only, never components or styles, so its diff is small and a person reviews text.
 - **URLs** are namespaced like the app's: a level holds fixed words or one parameter, never both. `/` the landing page, `/features` (planned), `/docs/...`, `/blog/<slug>`, `/lp/<name>`, `/privacy`; the Functions live under `/api/`.
 
@@ -37,7 +37,7 @@ Sections in order. The copy of each is a first pass (see "Open for the next plan
 | 9 | Come watch. Come talk. | The community and the list. | **Join the Discord**; **Keep me posted** (email) |
 | | Footer | "Built by Kahncode", privacy, links. | |
 
-Honesty rules for the page (`voice.md`): every claim is true today or says what is missing; a number is read from its source at build time, never typed; "software factory" is said once, in the tagline.
+Honesty rules for the page (`voice.md`): every claim is true today or says what is missing; a number is read from its source by a script, never typed (`scripts/site_facts.py` writes `site/src/data/facts.json`; a figure it cannot read is left out, never 0, and the page omits it); "software factory" is said once, in the tagline.
 
 ## Look
 
@@ -61,10 +61,11 @@ Made by hand in the Gemini app (a Google Workspace plan has no API image quota, 
 
 A list of people who want news, not a waitlist and not an account.
 
-- The form posts to a Cloudflare Pages Function (`/api/subscribe`). It checks the address, sends one confirmation email through Resend with a signed link (an HMAC of the address and a time, no database), and `/api/confirm` verifies the link and adds the address as a contact of the Resend audience. Double opt-in, so nobody is added by someone else.
-- Resend holds the data. The free marketing plan covers 1,000 contacts; beyond that the list is exported and moved, nothing else depends on it. Secrets (`RESEND_API_KEY`, the signing secret) are Pages environment variables, never in the repository.
+- The form posts to a Cloudflare Pages Function (`/api/subscribe`). It checks the address, sends one confirmation email through Resend with a signed link (an HMAC of the address and an expiry 48 hours on, no database), and `/api/confirm` verifies the link and adds the address as a contact of the Resend audience; a contact that had unsubscribed is put back. Double opt-in, so nobody is added by someone else.
+- A filled honeypot field is answered as sent and mails nothing. The same address gets one mail an hour: a per-address mark in the Cache API, a brake on repeats, not a guarantee (kept per Cloudflare location, a no-op on `*.pages.dev` previews).
+- Resend holds the data. The free marketing plan covers 1,000 contacts; beyond that the list is exported and moved, nothing else depends on it. Secrets (`SUBSCRIBE_SECRET`, `RESEND_API_KEY`, `RESEND_AUDIENCE_ID`) are Pages environment variables, never in the repository (`site/README.md`).
 - Wording: "Keep me posted" on the button; "Tell me when it opens" for hosted access once sign-ups exist. Never "waitlist".
-- A **privacy page** (`/privacy`) says what is kept (the address and when it was confirmed), by whom (Resend, Cloudflare), for what (news of fact, and access to the hosted service when it opens), for how long, and how to leave (an unsubscribe link in every mail; deletion on request). A person reviews the text before the site goes live.
+- A **privacy page** (`/privacy`) says what is kept (the address and when it was confirmed), by whom (Resend, Cloudflare), for what (news of fact, and access to the hosted service when it opens), for how long, and how to leave (an unsubscribe link in every mail; deletion on request). Who runs the list and how to reach them come from `site/src/data/links.yaml` (`controller_name`, `privacy_contact`); the live build (`SITE_ENV=production`) fails while either is empty. A person reviews the text before the site goes live.
 
 ## Docs (decided, not built)
 
@@ -101,7 +102,7 @@ The final copy, section by section, with the person: grill each section against 
 3. **Spec-driven development**: what "you write the spec, fact breaks it into issues" shows today (the planner and Apply, `08-planning.md`) and what is only planned.
 4. **Every signal becomes work**: which sources to name (Sentry, bug trackers, incident systems, customer feedback) and how to say "not yet" without apology; the self-improvement claim ("checks that the fix held") must match what exists.
 5. **For humans**, **scary** and **what we do about it**: the claims about sandboxes, tracker tokens and checks, each checked against `docs/spec/14-dogfooding-and-safety.md`.
-6. **Numbers**: which figures the proof section shows (days, commits or merged PRs by fact, cost) and where each comes from, with the public instance not yet existing.
+6. **Numbers**: the proof section shows days since the first commit, commits on `main` and merged PRs by fact (`scripts/site_facts.py`); cost and tokens wait for the public instance.
 7. **Feature page**: whether it exists at launch, and what is on it.
 8. **Dark theme** for the site, and the logomark's dark-ground version.
 9. **Landing variants**: whether the first test is planned, and how it is measured.
