@@ -20,7 +20,9 @@ export type StatusDetail =
   /** Next up's optimistic place: once these finish. */
   | { lineType: "after"; keys: readonly string[] }
   /** The tasks it waits on, each shown with its own status. */
-  | { lineType: "keys"; keys: readonly string[] };
+  | { lineType: "keys"; keys: readonly string[] }
+  /** A planned task's contention: the open tasks that wait on it. */
+  | { lineType: "blocks"; keys: readonly string[] };
 
 export interface TaskStatus {
   label: string;
@@ -149,7 +151,11 @@ function closedStatus(task: Task): TaskStatus {
 /**
  * The task's status. `after` places a held task in Next up optimistically, once the tasks it names finish.
  */
-export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
+export function taskStatus(
+  task: Task,
+  after?: readonly string[],
+  blocks: readonly string[] = [],
+): TaskStatus {
   if (task.state === "closed") return closedStatus(task);
   const run = task.last_run;
   if (run && run.status !== "finished") return runStatus(run);
@@ -164,7 +170,8 @@ export function taskStatus(task: Task, after?: readonly string[]): TaskStatus {
   }
   if (task.queue === "held") return heldStatus(task);
   if (task.queue === "not_ready" || task.state === "planned") {
-    return { label: "Planned", tone: TONES.queued };
+    const detail = blocks.length > 0 ? { lineType: "blocks" as const, keys: blocks } : undefined;
+    return { label: "Planned", tone: TONES.queued, detail };
   }
   return { label: "Ready", tone: TONES.passed };
 }
@@ -209,4 +216,12 @@ export function waitKeyLabel(key: string, own: string): string {
   const repo = taskRepo(key);
   if (!repo || repo.toLowerCase() === taskRepo(own)?.toLowerCase()) return shortKey(key);
   return `${repo.split("/").pop() ?? repo}${shortKey(key)}`;
+}
+
+/** The open tasks of the list that wait on `task` through a blocked-by link or a `Depends on` line. */
+export function blockedByTask(task: Task, all: Iterable<Task>): string[] {
+  const own = task.key.toLowerCase();
+  const waits = (other: Task) =>
+    [...other.blocked_by, ...other.depends_on].some((key) => key.toLowerCase() === own);
+  return [...all].filter(waits).map((other) => other.key);
 }

@@ -109,6 +109,15 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
 });
 
+test("a planned task says which tasks wait on it", async () => {
+  serve();
+  renderWithRouter(<TasksQueue project="acme" />);
+
+  const planned = await row("Planned task");
+  expect(planned).toHaveTextContent("Plannedblocks#2");
+  expect(within(planned).getByRole("link", { name: "#2" })).toBeInTheDocument();
+});
+
 test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {
   serve();
   const { router } = renderWithRouter(<TasksQueue project="acme" />);
