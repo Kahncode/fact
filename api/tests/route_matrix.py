@@ -1,0 +1,86 @@
+"""
+The route matrix: every route, sent by every principal about each kind of project, against `route_matrix_oracle`.
+
+A route about a project (a path naming one of its resources, or the stream's topic) is sent once per project; any
+other once. A few routes get the request their handler needs to reach its own pool check (`REQUESTS`); every other
+request is `{}`, which a route that takes a body refuses (422) after auth let it through.
+"""
+
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+
+from fastapi import FastAPI
+from route_matrix_client import Reply, Who, send
+from route_matrix_oracle import TABLE, Kind, expect
+from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, fill, kinds
+
+KIND_OF = {PUBLIC: Kind.PUBLIC, PRIVATE: Kind.PRIVATE, INTERNAL: Kind.INTERNAL}
+OWNED = {"project", "run_id", "step_id", "task_key", "gate_id", "artifact_key"}  # a project's own resources
+STEP = '{"stage_id": "implement", "kind": "agent", "attempt": 2, "queued_at": "2026-01-01T00:00:00Z"}'
+# (method, path) -> (query, body), `{project}` replaced by the project's name
+REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
+    ("GET", "/api/v1/stream"): ("topic=project:{project}", ""),
+    ("HEAD", "/api/v1/artifacts/{key:path}"): ("", ""),
+    ("PUT", "/api/v1/artifacts/{key:path}"): ("", "log"),
+    ("PATCH", "/api/v1/artifacts/{key:path}"): ("offset=0", "log"),
+    ("POST", "/api/v1/runs/{run_id}/steps"): ("", STEP),
+    ("PATCH", "/api/v1/steps/{step_id}"): ("", '{"status": "running"}'),
+    ("POST", "/api/v1/runner/runs/{run_id}/github-token"): ("", '{"access": "read", "repositories": ["o/{project}"]}'),
+}
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One request of the matrix and what it got, where that is not what the table says."""
+
+    method: str
+    path: str
+    project: str
+    who: Who
+    expected: str
+    got: str
+    status: int
+
+
+def app_routes(app: FastAPI) -> list[tuple[str, str]]:
+    """Every (method, path) the app serves; OPTIONS is implicit."""
+    return sorted(
+        {
+            (method, ctx.path)
+            for route in app.routes
+            for ctx in route.effective_route_contexts()
+            for method in ctx.methods or ()
+            if method != "OPTIONS"
+        }
+    )
+
+
+def projects_of(method: str, path: str) -> list[str]:
+    """Return the projects a route is sent about: all three when it names one, else the public one's values."""
+    about_one = bool(set(kinds(path)) & OWNED) or "{project}" in REQUESTS.get((method, path), ("", ""))[0]
+    return list(KIND_OF) if about_one else [PUBLIC]
+
+
+async def request(  # noqa: PLR0913 - a request of the matrix
+    seeded: Seeded, who: Who, method: str, path: str, project: str, *, whole: bool = False
+) -> Reply:
+    """Send one request of the matrix: `path` filled with `project`'s values, its query and body (`REQUESTS`)."""
+    query, body = REQUESTS.get((method, path), ("", "{}"))
+    url = fill(seeded, path, project)
+    if query:
+        url += "?" + query.replace("{project}", project)
+    return await send(seeded, who, method, url, body.replace("{project}", project).encode(), whole=whole)
+
+
+async def mismatches(seeded: Seeded, method: str, path: str) -> list[Cell]:
+    """Send `method path` as every principal about each project; return the cells that differ from the table."""
+    return [cell async for cell in _cells(seeded, method, path) if cell.expected != cell.got]
+
+
+async def _cells(seeded: Seeded, method: str, path: str) -> AsyncIterator[Cell]:
+    rule = TABLE[method, path]
+    for project in projects_of(method, path):
+        for who in Who:  # the refused ones first: an allowed write may change what the next one finds
+            reply = await request(seeded, who, method, path, project)
+            expected = expect(rule, who, KIND_OF[project])
+            yield Cell(method, path, project, who, expected, reply.outcome, reply.status)

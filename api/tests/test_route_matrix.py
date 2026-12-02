@@ -1,0 +1,81 @@
+"""
+The route matrix: every route allows exactly what its policy says to every kind of caller (`19-cloud.md`, Auth).
+
+Each route of `route_matrix_oracle.TABLE` is sent by every principal about a public, a private and an internal
+project and must answer what the table says; a route with no row, or a row with no route, fails, and so does a route
+made looser than its row (a policy changed in place, `can` letting anyone in). One seeded API serves the whole matrix:
+an allowed write is sent `{}` and refused (422) when it takes a body, and none that passes removes what a later
+request is decided on (a project, a run, a pool token in use).
+"""
+
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+from fact.api.app import create_app
+from fact.api.auth import policy as policy_module
+from fact.api.auth.policy import Policy, route_policies
+from fact.core.github import app as github_app
+from fact.core.settings import Settings
+from route_matrix import app_routes, mismatches
+from route_matrix_client import Outcome, Who
+from route_matrix_oracle import TABLE
+from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, UnreachableGitHub, seeded_app
+
+ANYONE = [Who.ANONYMOUS, Who.WEBHOOK]  # no credential: a delivery's signature is none outside its route
+
+
+@pytest.fixture
+async def seeded(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Seeded]:
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: UnreachableGitHub())
+    async with seeded_app(settings, tmp_path / "homes") as found:
+        yield found
+
+
+def test_every_route_has_a_row_and_every_row_a_route(settings: Settings) -> None:
+    served = set(app_routes(create_app(settings)))
+    assert sorted(served - TABLE.keys()) == [], "a route with no row in route_matrix_oracle.TABLE"
+    assert sorted(TABLE.keys() - served) == [], "a row of route_matrix_oracle.TABLE with no route"
+
+
+async def test_every_route_answers_each_caller_as_its_table_row_says(seeded: Seeded) -> None:
+    found = [
+        cell for method, path in sorted(TABLE, key=_reads_first) for cell in await mismatches(seeded, method, path)
+    ]
+    assert found == []
+
+
+def _reads_first(route: tuple[str, str]) -> tuple[bool, str, str]:
+    """Order the reads first and the deletes last, so a read finds the seeded world as it was."""
+    method, path = route
+    return method != "GET", method == "DELETE", path
+
+
+def _policy(seeded: Seeded, method: str, path: str) -> Policy:
+    (found,) = [
+        policy
+        for route in seeded.app.routes
+        for ctx in route.effective_route_contexts()
+        if ctx.path == path and method in (ctx.methods or ())
+        for policy in route_policies(ctx.dependant)
+    ]
+    return found
+
+
+async def test_a_read_marked_anonymous_against_its_row_fails_the_matrix(seeded: Seeded) -> None:
+    method, path = "GET", "/api/v1/projects/{project}/tracker"
+    policy = _policy(seeded, method, path)  # a module-level router's: put back for the next tests
+    object.__setattr__(policy, "anonymous", True)
+    try:
+        loose = await mismatches(seeded, method, path)
+    finally:
+        object.__setattr__(policy, "anonymous", False)
+    assert {(cell.who, cell.project, cell.got) for cell in loose} >= {(Who.ANONYMOUS, PUBLIC, Outcome.PASS)}
+
+
+async def test_access_letting_anyone_in_fails_the_matrix(seeded: Seeded, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(policy_module, "can", lambda *_args: True)
+    loose = await mismatches(seeded, "GET", "/api/v1/runs/{run_id}")
+    assert {(cell.who, cell.project) for cell in loose} == {
+        (who, name) for who in ANYONE for name in [PRIVATE, INTERNAL]
+    }

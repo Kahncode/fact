@@ -1,8 +1,8 @@
 """
 Public projects: an anonymous visitor reads a public project's pages, and nothing else (`19-cloud.md`, Auth).
 
-The marked reads answer a public project, and 404 for a private, internal or unknown one; every other route is 401
-without a credential, and no route but a GET or HEAD may admit one. Logs and transcripts are scrubbed for an anonymous
+The marked reads answer a public project, and 404 for a private, internal or unknown one; no route but a GET or HEAD
+may admit one (every route against every caller: `test_route_matrix`). Logs and transcripts are scrubbed for an anonymous
 reader only; `/stream` follows one public project, ends once it is private, and counts its anonymous connections.
 """
 
@@ -145,17 +145,6 @@ async def test_the_marked_reads_answer_a_public_project_and_not_found_otherwise(
         assert response.headers["cache-control"] == "no-store", path
         for name in NOT_PUBLIC:
             assert (await anonymous.get(_url(path, name))).status_code == HTTPStatus.NOT_FOUND, (path, name)
-
-
-async def test_every_other_route_is_unauthorized_and_only_reads_admit_anonymous(
-    seeded: FastAPI, anonymous: AsyncClient
-) -> None:
-    for method, path, marked in _routes(seeded):
-        assert not marked or method in {"GET", "HEAD"}, path
-        if marked:
-            continue
-        response = await anonymous.request(method, _url(path, "pub"), json={})
-        assert response.status_code == HTTPStatus.UNAUTHORIZED, (method, path, response.status_code)
 
 
 def test_mount_refuses_a_read_policy_on_a_write_method() -> None:
