@@ -139,6 +139,26 @@ def test_only_keyword_parameters_with_defaults_extend_a_signature_compatibly(
     assert (f"needs a {needs} bump" in problems[0]) if needs else problems == []
 
 
+@pytest.mark.parametrize(
+    ("after", "needs"),
+    [
+        ("async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult", None),
+        ("def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult", "minor"),  # no longer awaited
+    ],
+)
+def test_a_methods_keyword_parameters_with_defaults_extend_it_compatibly(
+    published: dict, after: str, needs: str | None
+) -> None:
+    published = copy.deepcopy(published)
+    published["sdk"]["Workflow"]["members"]["apply_proposal"] = "async def (self, proposal: Proposal) -> ApplyResult"
+    live = copy.deepcopy(published) | {"version": "0.1.1"}
+    live["sdk"]["Workflow"]["members"]["apply_proposal"] = after
+
+    problems = refusal(published, live)
+
+    assert (f"needs a {needs} bump" in problems[0]) if needs else problems == []
+
+
 def test_a_compatible_extension_without_moving_the_version_fails(published: dict) -> None:
     published = copy.deepcopy(published)
     published["sdk"]["Agent"]["signature"] = "(label: str) -> None"

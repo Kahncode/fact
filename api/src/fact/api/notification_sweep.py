@@ -7,13 +7,16 @@ The task sync's notification sweep, once per pass: what an event missed, read fr
   run-less); a running run's is left to its end;
 - the `run_failed` of a finished run whose task's mirror row is closed;
 - the `prs_ready` of a run whose change set output is recorded `merged` or `closed`, and one created before a
-  `wait_for_review` step of its run finished: a review answered it (a later round sends its own).
+  `wait_for_review` step of its run finished: a review answered it (a later round sends its own);
+- the `task_filed` of a task whose mirror row is `fact:ready`, running or closed, or that has a run
+  (`fact.api.filed_notifications.resolve_triaged`).
 
 It never touches a `gate_waiting`: its gate step or its run's end resolves it. A task the mirror has no row for is
 left as it is. `notify_held_tasks` (`fact.api.held_notifications`) is its other half:
 the `task_held` of every held task without one.
 """
 
+from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
 from fact.api.notification_resolve import ENDED_CHANGE_SET, resolve
 from fact.core.activity_contract import WAIT_FOR_REVIEW
@@ -39,6 +42,7 @@ async def resolve_stale(session: AsyncSession) -> int:
         session, Notification.notification_type == NotificationType.PRS_READY, Notification.run_id.in_(ended)
     )
     count += await _answered_reviews(session)
+    count += await resolve_triaged(session)
     return count
 
 

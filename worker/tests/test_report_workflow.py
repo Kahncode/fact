@@ -57,6 +57,7 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
     assert [o.data["created"] for o in result.outputs] == [{"dead": "gh:acme/widget#9"}]
     [applied] = reporter.applied
     assert [t.ready for t in applied.proposal.create] == [False]  # a finding never starts by itself
+    assert applied.notify  # nobody watches: each task created is one `task_filed` (`test_apply_proposal.py`)
     assert [s.prompt_name for s in reporter.steps] == ["report"]
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not fakes.of(CHECKPOINT)  # it only reads

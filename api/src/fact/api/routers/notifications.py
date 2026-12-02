@@ -3,7 +3,8 @@ Notifications: what a person should look at, such as a run waiting at a gate.
 
 Creating one is idempotent on `dedupe_key`: a repeat for the same run state (an activity retry, a replayed step)
 returns the notification that already exists, unchanged, with 200 instead of 201. Its severity is its notification type's default
-(`DEFAULT_SEVERITY`) unless the sender gives one; it is addressed to its run's project, else to the `project` named.
+(`DEFAULT_SEVERITY`) unless the sender gives one; it is addressed to its run's project, else to the `project` named, and
+is about its run's task unless the sender names another (`task_key`: the task a `task_filed` says was filed).
 
 The inbox is one list filtered by scope (project, resolved, notification type, severity, unread), paginated, carrying the count of
 every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
@@ -50,6 +51,7 @@ class NotificationCreate(BaseModel):
     link: str | None = None
     dedupe_key: str = Field(min_length=1, max_length=300)
     refusal: Refusal | None = None  # a refused version's: whose problem it is (`fact.core.refusals`)
+    task_key: str | None = None  # the task it is about when not its run's (a task the run filed, `task_filed`)
 
 
 class NotificationOut(BaseModel):
@@ -128,11 +130,11 @@ async def create_notification(body: NotificationCreate, response: Response, sess
         return (await _out(session, await _reopened(session, existing, body)))[0]
     project_id, task_key = await _addressed(session, body)
     notification = Notification(
-        **body.model_dump(exclude={"severity", "project", "refusal"}),
+        **body.model_dump(exclude={"severity", "project", "refusal", "task_key"}),
         refusal=body.refusal.model_dump(mode="json") if body.refusal is not None else None,
         severity=body.severity or DEFAULT_SEVERITY[body.notification_type],
         project_id=project_id,
-        task_key=task_key,
+        task_key=body.task_key or task_key,
     )
     session.add(notification)
     await notification_created(session, notification)

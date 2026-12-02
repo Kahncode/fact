@@ -13,6 +13,7 @@ the issue changed, so the hydrate phase reads it first. Keys are matched case-in
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
+from fact.api.filed_notifications import is_triaged, task_triaged
 from fact.api.held_notifications import is_held, notify_held
 from fact.api.mirror.issue import Issue, Ref
 from fact.api.notification_resolve import task_released
@@ -139,14 +140,17 @@ async def upsert(session: AsyncSession, issue: Issue, project: str | None, now: 
     Write `issue` (full when labeled in a task repository of `project`) and the issues it references.
 
     A task that loses its hold here (`fact:needs-human` removed, or the issue closed) resolves its `task_held`; one
-    that gains it (or is first seen with it) gets one (`notify_held`).
+    that gains it (or is first seen with it) gets one (`notify_held`). One triaged here (`fact:ready` or running, or
+    closed) resolves its `task_filed`.
     """
     row = await find(session, issue.key)
     if row is None:
         row = _new(issue.key)
         session.add(row)
-    was_held = is_held(row)
+    was_held, was_triaged = is_held(row), is_triaged(row)
     _fill(row, issue, project, now)
+    if not was_triaged and is_triaged(row):
+        await task_triaged(session, row.key)
     if was_held and not is_held(row):
         await task_released(session, row.key)
     elif not was_held and is_held(row):

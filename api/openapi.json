@@ -1852,6 +1852,17 @@
               }
             ]
           },
+          "task_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          },
           "title": {
             "maxLength": 300,
             "minLength": 1,
@@ -2032,6 +2043,7 @@
           "run_failed",
           "run_finished",
           "task_held",
+          "task_filed",
           "step_notice",
           "error"
         ],
