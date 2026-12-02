@@ -17,7 +17,8 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
   A reply is text (`reply`) and an optional structured `output`, validated against the step's `output` model; the
   last valid one is the step's current output.
 - **Apply**: the call's `apply` callable runs on the current output; its result joins the conversation, and the agent
-  hears of it with the next message. Apply can be used any number of times.
+  hears of it with the next message. What it did not write (a proposal's labels fact does not define: `ApplyResult`'s
+  `dropped_labels`) is said in a message of its own. Apply can be used any number of times.
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one, so
   Apply writes it; the agent hears of it with the next message, as it heard of its own.
@@ -55,7 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
-    from fact.sdk.interactive_turns import applied_text, turn_schema
+    from fact.sdk.interactive_turns import applied_problem, applied_text, turn_schema
     from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
@@ -264,9 +265,10 @@ class InteractiveSteps(Component):
         if session.apply is None or session.output is None:  # refused by `_refusal`
             return
         session.state = SessionState.APPLYING
+        problem = None
         try:
             result = await session.apply(session.output)
-            text = applied_text(result)
+            text, problem = applied_text(result), applied_problem(result)
             if isinstance(result, BaseModel):
                 session.applied = result.model_dump(mode="json")
         except ActivityError as exc:
@@ -274,6 +276,9 @@ class InteractiveSteps(Component):
             text = f"Apply failed: {exc.cause or exc}"
         session.notes.append(f"## The person applied your output\n\n{text}")
         await self._message(session, AuthorType.FACT, "fact", text)
+        if problem is not None:  # such as labels fact does not define: said as a checkpoint that pushed nothing is
+            session.notes.append(problem)
+            await self._message(session, AuthorType.FACT, "fact", problem)
 
     async def _message(self, session: _Session, author_type: AuthorType, author: str, body: str) -> None:
         self._messages += 1

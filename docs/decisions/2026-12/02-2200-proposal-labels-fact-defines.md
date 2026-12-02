@@ -1,0 +1,7 @@
+# Applying a proposal writes only the labels fact defines, and names the ones it drops
+
+**What:** #531. `fact.core.tasks.proposals.apply` gives a created task (and an edit's `add_labels`) only a `type:*` naming a work type fact defines (`WORK_TYPES`, or `EPIC_TYPE`), a `complexity:*` naming a `Complexity` (`COMPLEXITIES`), and labels outside the `fact:*`, `type:*`, `complexity:*` and `priority:*` namespaces; the sets are defined once in `fact.core.types`. Everything else is dropped and named in `ApplyResult.dropped_labels` (by task key), logged by `apply_proposal` (`proposal_labels_dropped`), said in a message of its own in the planning conversation (so the agent hears it with the next message) and in the `follow_ups` step's warning. An edit's `remove_labels` still removes any label but fact's reserved and `priority:*` ones, so an invented label can be cleaned up. fact 0.11.3: `ApplyResult` gained a field.
+
+**Why:** GitHub creates any label it is given, so a label the agent invents never fails: the first security report created `type:security`, `type:refactor`, `complexity:small` and `complexity:medium`, which put 14 issues outside every workflow's `serves` routing.
+
+**Choices:** labels outside fact's namespaces are not checked against the repository's list (left for later). `fact:*` and `priority:*` labels a proposal carries, already dropped before, are now named too, so nothing is dropped silently. `ProposedTask.labels` keeps its shape: typed `work_type` and `complexity` fields would break the proposal schema.

@@ -8,7 +8,7 @@ import re
 from typing import Any, get_args
 
 from fact.core.tasks.base import GITHUB_PREFIX
-from fact.core.types import PRIORITIES, Complexity, Priority, TaskType
+from fact.core.types import COMPLEXITIES, PRIORITIES, Complexity, Priority, TaskType
 
 READY_LABEL = "fact:ready"
 PLANNED_LABEL = "fact:planned"  # replaced by READY_LABEL when a person marks the task ready
@@ -74,7 +74,7 @@ def task_type(labels: list[str]) -> TaskType:
 
 def complexity(labels: list[str]) -> Complexity:
     value = _label_value(labels, "complexity")
-    return value if value in get_args(Complexity) else "standard"  # type: ignore[return-value]
+    return value if value in COMPLEXITIES else "standard"  # type: ignore[return-value]
 
 
 def priority(labels: list[str]) -> Priority:

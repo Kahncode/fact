@@ -3,7 +3,8 @@
 
 The control worker holds the tracker's write access, the planning agent never does: the activity writes the proposal
 through the project's task source (`fact.core.tasks.proposals.apply`: parents first, sub-issues, blocked-by links,
-statuses, then the edits), then asks the API to hydrate every task it wrote, so the mirror has them when it returns.
+statuses, then the edits; labels fact does not define are dropped and logged), then asks the API to hydrate every
+task it wrote, so the mirror has them when it returns.
 It is idempotent, so Temporal retries it freely: a task an earlier attempt created is found by its marker.
 """
 
@@ -45,5 +46,7 @@ class ApplyProposalActivities(TaskStatusActivities):
                 raise ApplicationError(str(exc), non_retryable=True) from exc
             for key in dict.fromkeys([*result.created.values(), *result.edited]):
                 await self._hydrate(key)
+            if result.dropped_labels:
+                log.warning("proposal_labels_dropped", dropped_labels=result.dropped_labels)
             log.info("proposal_applied", created=len(result.created), edited=len(result.edited))
             return result

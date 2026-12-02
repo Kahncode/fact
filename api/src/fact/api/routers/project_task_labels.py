@@ -24,7 +24,7 @@ from fact.api.routers.project_tasks import (
 from fact.api.task_schemas import TaskOut
 from fact.core.logging import get_logger
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
-from fact.core.types import Complexity, Priority, TaskType
+from fact.core.types import EPIC_TYPE, Complexity, Priority, TaskType
 from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 
@@ -32,7 +32,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
-EPIC_LABEL = "type:epic"
+EPIC_LABEL = f"type:{EPIC_TYPE}"
 
 
 class TaskLabelsIn(BaseModel):
