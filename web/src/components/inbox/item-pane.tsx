@@ -81,6 +81,7 @@ function Asked(props: PaneProps) {
       )}
       {asks && (
         <NeedsYou
+          key={item.id}
           need={needOf(item)}
           run={run}
           project={project}
@@ -136,8 +137,8 @@ export function ItemPane(props: PaneProps) {
     >
       <TaskTextScopeContext value={scopeOf(project, taskKey)}>
         <div className="flex min-w-0 flex-col gap-6 overflow-y-auto px-4 py-3 wrap-anywhere">
-          <Asked key={item.id} {...props} />
-          {project && taskKey && <TaskContext key={item.id} project={project} taskKey={taskKey} />}
+          <Asked {...props} />
+          {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
         </div>
       </TaskTextScopeContext>
     </aside>
