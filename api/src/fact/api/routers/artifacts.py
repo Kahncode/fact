@@ -102,7 +102,7 @@ def file_response(store: ArtifactStore, key: str) -> Response:
     return StreamingResponse(chunks(), media_type=media, headers=headers)
 
 
-@router.post("/artifact-urls", dependencies=[RUNNER, runner()], response_model=ArtifactUrl)
+@router.post("/artifact-urls", dependencies=[RUNNER, runner(run=True)], response_model=ArtifactUrl)
 async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: Store, session: Session) -> ArtifactUrl:
     """
     Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.
