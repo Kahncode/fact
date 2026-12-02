@@ -36,9 +36,30 @@ async def find_many(session: AsyncSession, keys: Iterable[str]) -> dict[str, Mir
 
 
 async def delete(session: AsyncSession, row: MirroredTask) -> None:
-    """Remove the row; runs that referenced it keep their `task_key` and lose their `task_id`."""
-    await session.execute(update(Run).where(Run.task_id == row.id).values(task_id=None))
+    """
+    Remove the row; the database refuses (`IntegrityError`, `runs.task_id` is a foreign key) while a run references it.
+
+    For a row the mirror alone has no use for. Work that was done is kept: nothing sets `runs.task_id` to NULL to get
+    a row out of the way.
+    """
     await session.delete(row)
+
+
+async def remove(session: AsyncSession, row: MirroredTask, reason: str = "deleted") -> bool:
+    """
+    Take a task its source no longer has out of the mirror; return False when a run references it and the row stays.
+
+    A row no run references is deleted. One a run references is history: it stays, closed with `reason` (`deleted`, or
+    `transferred` once the issue moved to another key), its runs still pointing at it.
+    """
+    if await session.scalar(select(Run.id).where(Run.task_id == row.id).limit(1)) is None:
+        await session.delete(row)
+        return True
+    now = datetime.now(UTC)
+    if (row.state, row.close_reason) != ("closed", reason):
+        row.state, row.close_reason, row.closed_at = "closed", reason, now
+    row.synced_at = row.relations_synced_at = now  # read: the hydrate phase asks again only once it is due
+    return False
 
 
 async def link_runs(session: AsyncSession, row: MirroredTask) -> None:

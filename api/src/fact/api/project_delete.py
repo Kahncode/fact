@@ -2,7 +2,7 @@
 Deleting a project (`docs/spec/16-decisions.md`, Deleting a project): everything fact holds of it goes, GitHub stays.
 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs,
-upgrade restarts and conversation messages, its rows in the task mirror (through `fact.api.mirror.store.delete`,
+upgrade restarts and conversation messages, its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `compute.refresh` recomputes what the others wait on), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
@@ -79,10 +79,10 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     about = (Notification.project_id == project.id) | Notification.run_id.in_(runs)
     deleted.notifications = list(await session.scalars(select(Notification.id).where(about)))
     await _bulk(session, delete(Notification).where(about))
-    await _delete_mirror(session, project.name)
     for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
+    await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))
     await _bulk(session, delete(Repository).where(Repository.project_id == project.id))

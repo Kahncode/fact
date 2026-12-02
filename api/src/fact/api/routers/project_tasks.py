@@ -222,7 +222,7 @@ async def _hydrate_later(state: State, key: str) -> None:
     settings = state.settings
     try:
         async with state.sessions() as session:
-            synced = await synced_repos(settings, await registered(session))
+            synced = await synced_repos(session, settings, await registered(session))
             refreshed = await rehydrate(session, github_app.shared_app(settings), synced, key)
     except (GitHubError, httpx.HTTPError, IntegrityError) as exc:
         log.warning("task_view_mirror_failed", task_key=key, error=str(exc))

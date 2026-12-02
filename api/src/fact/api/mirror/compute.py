@@ -16,7 +16,7 @@ references any more.
 from collections.abc import Iterator
 
 from fact.api.mirror.store import delete
-from fact.core.models import MirroredTask
+from fact.core.models import MirroredTask, Run
 from fact.core.tasks import is_draft, is_internal, is_issue
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, unique_keys
 from fact.core.types import PRIORITIES
@@ -132,12 +132,13 @@ async def load(session: AsyncSession) -> Rows:
 
 
 async def refresh(session: AsyncSession) -> Rows:
-    """Recompute every row and drop unreferenced minimal rows; return the rows left."""
+    """Recompute every row and drop unreferenced minimal rows no run references; return the rows left."""
     await session.flush()
     rows = await load(session)
     referenced = _referenced(rows)
+    with_runs = set(await session.scalars(select(Run.task_id).where(Run.task_id.is_not(None)).distinct()))
     for key, row in list(rows.items()):
-        if row.minimal and key not in referenced:
+        if row.minimal and key not in referenced and row.id not in with_runs:
             await delete(session, row)
             del rows[key]
     recompute(rows)

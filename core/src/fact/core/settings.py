@@ -87,7 +87,7 @@ class TaskSyncSettings(_Section):
     dev_interval_seconds: float = Field(default=120.0, gt=0)  # `fact dev` starts a pass this often
     dev_max_seconds: float = Field(default=60.0, gt=0)  # and gives it this time box
     rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
-    relations_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the relations phase past this age
+    hydrate_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the hydrate phase past this age
 
 
 class AccessSettings(_Section):

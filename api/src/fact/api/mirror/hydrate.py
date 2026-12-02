@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.graphql import read_one
 from fact.api.mirror.repos import SyncedRepos
-from fact.api.mirror.store import delete, find, upsert
+from fact.api.mirror.store import find, remove, upsert
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
@@ -26,7 +26,7 @@ async def hydrate(
     """
     Re-read issue `key` (a `gh:` key) and upsert it; return its row, None when it is not in the mirror afterwards.
 
-    The caller commits. A task gone from GitHub is deleted; an issue no full row needs (no `fact:*` label, not in a
+    The caller commits. A task gone from GitHub is removed (`store.remove`: kept, closed, when a run references it); an issue no full row needs (no `fact:*` label, not in a
     task repository, referenced by no task) is not kept.
     """
     repo = parse_key(key).repo
@@ -36,11 +36,11 @@ async def hydrate(
         issue = await read_one(client, key)
     now = now or datetime.now(UTC)
     if issue is None:
-        if (row := await find(session, key)) is not None:
-            await delete(session, row)
-        log.info("task_hydrated_gone", task_key=key)
+        row = await find(session, key)
+        kept = row is not None and not await remove(session, row)  # a task a run references stays, closed
+        log.info("task_hydrated_gone", task_key=key, kept=kept)
         await refresh(session)
-        return None
+        return row if kept else None
     await upsert(session, issue, synced.project_of(issue.repo), now)
     rows = await refresh(session)
     log.info("task_hydrated", task_key=issue.key)

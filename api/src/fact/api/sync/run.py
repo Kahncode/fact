@@ -1,5 +1,5 @@
 """
-One sync pass: the schedules, the changes and relations phases, the actions, the pull requests.
+One sync pass: the schedules, the changes and hydrate phases, the actions, the pull requests.
 
 Each project's `.fact/schedules/` is read whole (`fact.api.sync.schedules`), and Temporal's
 Schedules are brought in step with the rows it leaves (`fact.api.schedule_firing`), given a Temporal connection.
@@ -41,8 +41,8 @@ from fact.api.sync.actions import close_finished_parents, hold_unreadable
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.closed_runs import record_closed_runs
+from fact.api.sync.hydrate import Hydrated, hydrate_due
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
-from fact.api.sync.relations import Relations, read_relations
 from fact.api.sync.schedules import read_schedules_into_mirror
 from fact.api.temporal import TemporalConnection
 from fact.api.webhooks.deliveries import prune_deliveries
@@ -60,7 +60,7 @@ log = get_logger(__name__)
 @dataclass
 class SyncReport:
     changes: list[Changes] = field(default_factory=list)
-    relations: Relations | None = None
+    hydrated: Hydrated | None = None
     closed_parents: list[str] = field(default_factory=list)
     held: list[str] = field(default_factory=list)
     pull_requests: PullRequests | None = None
@@ -96,11 +96,11 @@ async def _github(ctx: SyncContext, report: SyncReport, max_age: timedelta) -> N
     await refresh(ctx.session)
     await ctx.session.commit()
     try:
-        report.relations = await read_relations(ctx, max_age)
-        report.finished &= report.relations.finished
+        report.hydrated = await hydrate_due(ctx, max_age)
+        report.finished &= report.hydrated.finished
     except (GitHubError, httpx.HTTPError) as exc:
         await ctx.session.rollback()
-        log.warning("task_sync_relations_failed", error=str(exc))
+        log.warning("task_sync_hydrate_failed", error=str(exc))
     rows = await refresh(ctx.session)
     await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
@@ -123,9 +123,9 @@ async def sync_pass(
     """
     report = SyncReport()
     refs = await registry(sessions)
-    synced = await synced_repos(settings, refs, app)
-    max_age = timedelta(seconds=settings.task_sync.relations_max_age_seconds)
+    max_age = timedelta(seconds=settings.task_sync.hydrate_max_age_seconds)
     async with sessions() as session:
+        synced = await synced_repos(session, settings, refs, app)
         for ref in refs:
             await read_schedules_into_mirror(session, settings, ref, app)
         await session.commit()

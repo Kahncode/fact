@@ -1,11 +1,18 @@
 """
-The relations phase: re-read the relations, state and existence of mirrored rows, oldest `relations_synced_at` first.
+The hydrate phase: re-read the mirrored rows from GitHub, oldest `relations_synced_at` first, and confirm the missing.
 
 GitHub does not bump `updated_at` when a blocked-by link or a sub-issue is added, so the changes phase cannot see
-them. Each round takes the oldest rows not read within `task_sync.relations_max_age_seconds` (never read first), reads
-each repository's share in one GraphQL query (`nodes`, at most 100), upserts what came back, deletes what GitHub no
-longer has and commits, until no row is due or the time box is up; the next pass goes on from the oldest rows. A
-repository under the rate floor, or one the App cannot reach or read, is left for a later pass.
+them, nor an issue deleted or transferred away. Each round takes the oldest rows not read within
+`task_sync.hydrate_max_age_seconds` (never read first), reads each repository's share in one GraphQL query (`nodes`,
+at most 100), upserts what came back and commits, until no row is due or the time box is up; the next pass goes on
+from the oldest rows. A repository under the rate floor, or one the App cannot reach or read, is left for a later
+pass.
+
+It is `fact.api.mirror.hydrate` over many rows. A row the batch did not return is not removed on that: it is read
+again alone, and only an issue GitHub confirms is gone (or moved to another key) leaves the mirror (`store.remove`: a
+row a run references stays, closed). Read as found, it is upserted; a failed second read leaves the row for a later
+pass. Rows are only ever upserted with the project that syncs
+their repository (`SyncedRepos`, the last known repositories of a project whose config could not be read included).
 """
 
 from collections import defaultdict
@@ -13,8 +20,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from fact.api.mirror.graphql import BATCH, Wanted, read_batch
-from fact.api.mirror.store import delete, upsert
+from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
+from fact.api.mirror.store import remove, upsert
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.github import GitHubError, GitHubNotFoundError
@@ -28,9 +35,9 @@ log = get_logger(__name__)
 
 
 @dataclass
-class Relations:
+class Hydrated:
     read: int = 0
-    deleted: list[str] = field(default_factory=list)
+    gone: list[str] = field(default_factory=list)  # confirmed gone at GitHub, or moved to another key
     finished: bool = True  # False: the time box cut it
     skipped: set[str] = field(default_factory=set)  # repositories left for a later pass
 
@@ -48,22 +55,24 @@ async def _due(session: AsyncSession, cutoff: datetime, skipped: set[str]) -> li
     return list(await session.scalars(query))
 
 
-async def _read_repo(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: Relations) -> None:
+async def _read_repo(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: Hydrated) -> None:
     session = ctx.session
     async with repo_client(ctx.app, repo, ctx.budgets) as client:
         read = await read_batch(client, [Wanted(r.key, r.node_id) for r in rows])
-    now = datetime.now(UTC)
-    for row in rows:
-        issue = read.get(row.key.lower())
-        if issue is None or issue.key.lower() != row.key.lower():  # deleted, or transferred: its key went
-            found.deleted.append(row.key)
-            await delete(session, row)
-        if issue is not None:
-            await upsert(session, issue, ctx.synced.project_of(issue.repo), now)
+        now = datetime.now(UTC)
+        for row in rows:
+            issue = read.get(row.key.lower())
+            if issue is None:  # not returned: ask GitHub for this one alone before it goes
+                issue = await read_one(client, row.key)  # None: GitHub has none; a failed read raises
+            if issue is None or issue.key.lower() != row.key.lower():  # deleted, or transferred: its key went
+                found.gone.append(row.key)
+                await remove(session, row, "deleted" if issue is None else "transferred")
+            if issue is not None:
+                await upsert(session, issue, ctx.synced.project_of(issue.repo), now)
     found.read += len(rows)
 
 
-async def _round(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: Relations) -> bool:
+async def _round(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: Hydrated) -> bool:
     """Read one repository's share of a round and commit; return False when the round must start again."""
     session, budgets = ctx.session, ctx.budgets
     if budgets.low(repo, "graphql"):
@@ -74,7 +83,7 @@ async def _round(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: R
         await _read_repo(ctx, repo, rows, found)
     except IntegrityError as exc:  # hydrate made the same new row meanwhile: take the due rows again
         await session.rollback()
-        log.warning("task_sync_relations_conflict", repo=repo, error=str(exc))
+        log.warning("task_sync_hydrate_conflict", repo=repo, error=str(exc))
         return False
     except GitHubNotFoundError as exc:  # the App is not installed there
         log.warning("task_sync_repo_unreadable", repo=repo, error=str(exc))
@@ -89,9 +98,9 @@ async def _round(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: R
     return True
 
 
-async def read_relations(ctx: SyncContext, max_age: timedelta) -> Relations:
+async def hydrate_due(ctx: SyncContext, max_age: timedelta) -> Hydrated:
     """Re-read due rows until none is left or the time box is up, committing after each repository's batch."""
-    found = Relations()
+    found = Hydrated()
     cutoff = datetime.now(UTC) - max_age
     while True:
         if ctx.deadline.passed():

@@ -1,4 +1,4 @@
-"""The task sync job against a fake GitHub: the changes phase, the relations phase, the time box and the pass's actions."""
+"""The task sync job against a fake GitHub: the changes phase, the hydrate phase, the time box and the pass's actions."""
 
 from collections.abc import Callable, Iterator
 from datetime import timedelta
@@ -8,16 +8,16 @@ import httpx
 import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.mirror.compute import load
-from fact.api.sync import relations
+from fact.api.sync import hydrate
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport, sync_pass
-from fact.core.models import MirroredTask, Project, TaskCursor
+from fact.core.models import MirroredTask, Project, Run, TaskCursor
 from fact.core.settings import CONFIG_VAR, Settings, TaskSyncSettings, reset_settings
 from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, HomeGitHub, MirrorGitHub
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 READY, PLANNED, NEEDS_HUMAN = "fact:ready", "fact:planned", "fact:needs-human"
 LISTING = "/repos/acme/app/issues"
@@ -48,8 +48,8 @@ async def _sync(
     seconds: float = 60,
     clock: Callable[[], float] | None = None,
 ) -> SyncReport:
-    """One pass; `max_age` 0 makes the relations phase re-read every row."""
-    settings = app.state.settings.model_copy(update={"task_sync": TaskSyncSettings(relations_max_age_seconds=max_age)})
+    """One pass; `max_age` 0 makes the hydrate phase re-read every row."""
+    settings = app.state.settings.model_copy(update={"task_sync": TaskSyncSettings(hydrate_max_age_seconds=max_age)})
     deadline = Deadline(seconds, clock) if clock else Deadline(seconds)
     return await sync_pass(settings, app.state.sessions, FakeApp(github), deadline)  # type: ignore[arg-type]
 
@@ -99,11 +99,11 @@ async def test_a_repository_under_the_rate_floor_is_left_until_its_reset(
     assert bool(github.requests) is read
     assert (key(2) in await _rows(app)) is read
     assert report.changes[0].skipped is not read
-    assert report.relations is not None
-    assert ("acme/app" in report.relations.skipped) is not read
+    assert report.hydrated is not None
+    assert ("acme/app" in report.hydrated.skipped) is not read
 
 
-async def test_a_repository_failing_in_the_relations_phase_is_left_for_a_later_pass(
+async def test_a_repository_failing_in_the_hydrate_phase_is_left_for_a_later_pass(
     app: FastAPI, github: MirrorGitHub
 ) -> None:
     github.add(1, READY)
@@ -119,11 +119,11 @@ async def test_a_repository_failing_in_the_relations_phase_is_left_for_a_later_p
 
     report = await _sync(app, github, max_age=0)
 
-    assert report.relations is not None
-    assert report.relations.skipped == {"acme/app"}
+    assert report.hydrated is not None
+    assert report.hydrated.skipped == {"acme/app"}
 
 
-async def test_a_blocked_by_link_reaches_the_mirror_in_the_relations_phase(app: FastAPI, github: MirrorGitHub) -> None:
+async def test_a_blocked_by_link_reaches_the_mirror_in_the_hydrate_phase(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, READY)
     await _sync(app, github)
@@ -135,7 +135,7 @@ async def test_a_blocked_by_link_reaches_the_mirror_in_the_relations_phase(app: 
     assert (row.blockers, row.waiting_on) == ([key(2)], [key(2)])
 
 
-async def test_a_deleted_issue_leaves_the_mirror_in_the_relations_phase(app: FastAPI, github: MirrorGitHub) -> None:
+async def test_a_deleted_issue_leaves_the_mirror_in_the_hydrate_phase(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, READY)
     await _sync(app, github)
@@ -212,10 +212,10 @@ async def test_a_pass_stops_at_its_time_box_and_the_next_goes_on_from_its_cursor
     assert set(await _rows(app)) == {key(n) for n in range(1, 6)}
 
 
-async def test_the_relations_phase_goes_on_from_the_oldest_rows(
+async def test_the_hydrate_phase_goes_on_from_the_oldest_rows(
     app: FastAPI, github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(relations, "BATCH", 2)
+    monkeypatch.setattr(hydrate, "BATCH", 2)
     for n in range(1, 6):
         github.add(n, READY, updated=n)
     asked: list[list[str]] = []
@@ -286,3 +286,82 @@ async def test_a_task_row_keeps_its_issues_body_and_a_minimal_row_none(app: Fast
     await _sync(app, github)
 
     assert (await _rows(app))[key(1)].body == "Fix it better."
+
+
+async def test_an_issue_the_batch_did_not_return_is_confirmed_before_its_row_goes(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    github.add(1, READY)
+    github.add(2, READY)
+    await _sync(app, github)
+    real, misses = github.node, [2]  # the batch misses #2 once, as a flaky answer would
+
+    def node(n: int) -> dict | None:
+        return None if n in misses and not misses.remove(n) else real(n)  # `remove` returns None: only the first read
+
+    github.node = node  # type: ignore[method-assign]
+    reads = len(github.requests)
+
+    report = await _sync(app, github, max_age=0)
+
+    assert set(await _rows(app)) == {key(1), key(2)}  # read alone, GitHub still has it
+    assert report.hydrated is not None
+    assert report.hydrated.gone == []
+    assert len(github.requests) > reads
+
+
+async def test_a_task_gone_at_github_stays_closed_while_a_run_references_it(app: FastAPI, github: MirrorGitHub) -> None:
+    github.add(1, READY)
+    await _sync(app, github)
+    async with app.state.sessions() as session:
+        row = (await load(session))[key(1)]
+        project_id = await session.scalar(select(Project.id).where(Project.name == PROJECT))
+        session.add(
+            Run(workflow_id="wf-1", project_id=project_id, task_key=key(1), workflow_type="std", task_id=row.id)
+        )
+        await session.commit()
+    del github.issues[1]
+
+    await _sync(app, github, max_age=0)
+
+    row = (await _rows(app))[key(1)]
+    assert (row.state, row.close_reason) == ("closed", "deleted")
+    async with app.state.sessions() as session:
+        run = await session.scalar(select(Run).where(Run.task_key == key(1)))
+    assert run is not None
+    assert run.task_id == row.id
+
+
+async def test_a_project_whose_config_cannot_be_read_keeps_its_rows(app: FastAPI, github: MirrorGitHub) -> None:
+    github.add(1, READY)
+    await _sync(app, github)
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
+        await session.commit()
+    home = HomeGitHub()
+    home.issues = github.issues
+    home.config_status = 503  # the home's `.fact/project.yaml` cannot be read this pass
+
+    report = await _sync(app, home, max_age=0)
+
+    row = (await _rows(app))[key(1)]
+    assert (row.minimal, row.project) == (False, PROJECT)
+    assert report.hydrated is not None
+    assert report.hydrated.gone == []
+
+
+async def test_nothing_is_held_for_an_unsynced_repository_while_a_config_cannot_be_read(
+    app: FastAPI, github: MirrorGitHub
+) -> None:
+    github.add(1, READY, body="Depends on other/lib#3\n")
+    home = HomeGitHub()
+    home.issues = github.issues
+    home.config_status = 503
+    async with app.state.sessions() as session:
+        await session.execute(update(Project).where(Project.name == PROJECT).values(path=None))
+        await session.commit()
+
+    report = await _sync(app, home)
+
+    assert report.held == []
+    assert NEEDS_HUMAN not in github.issues[1].labels

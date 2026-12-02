@@ -5,7 +5,10 @@ from dataclasses import dataclass, field
 from fact.api.project_home import HomeError, project_settings
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.models import MirroredTask
 from fact.core.settings import ProjectRef, Settings
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
@@ -13,6 +16,9 @@ log = get_logger(__name__)
 @dataclass(frozen=True)
 class SyncedRepos:
     github: dict[str, tuple[str, str]] = field(default_factory=dict)  # lower-cased repo -> (repo, project)
+    unreadable: tuple[
+        str, ...
+    ] = ()  # projects whose config could not be read this time (their repos are the last known)
 
     def project_of(self, repo: str) -> str | None:
         """Return the project whose task repository `repo` is; None when no project syncs it."""
@@ -20,19 +26,36 @@ class SyncedRepos:
         return found[1] if found else None
 
 
-async def synced_repos(settings: Settings, refs: list[ProjectRef], app: GitHubApp | None = None) -> SyncedRepos:
+async def known_repos(session: AsyncSession, project: str) -> set[str]:
+    """Return the task repositories `project` last synced: the repositories of its full rows in the mirror."""
+    query = select(MirroredTask.repo).where(
+        MirroredTask.project == project, MirroredTask.minimal.is_(False), MirroredTask.repo.is_not(None)
+    )
+    return {repo for repo in await session.scalars(query.distinct()) if repo}
+
+
+async def synced_repos(
+    session: AsyncSession, settings: Settings, refs: list[ProjectRef], app: GitHubApp | None = None
+) -> SyncedRepos:
     """
     Read each registered project's `.fact/project.yaml` (its checkout, else its home on GitHub).
 
-    A project whose config cannot be read or is invalid syncs nothing this time.
+    A project whose config cannot be read or is invalid keeps the task repositories it last synced (those of its rows
+    in the mirror) and is listed in `unreadable`: a failed read is not a project that stopped syncing, so nothing is
+    demoted or dropped for it, and nothing that waits on its repositories is held for being unsynced.
     """
-    synced = SyncedRepos()
+    github: dict[str, tuple[str, str]] = {}
+    unreadable: list[str] = []
     for ref in refs:
         try:
             source = (await project_settings(settings, ref, app)).task_source
         except HomeError as exc:
-            log.warning("task_sync_project_skipped", project=ref.name, error=str(exc))
+            repos = await known_repos(session, ref.name)
+            log.warning("task_sync_project_unreadable", project=ref.name, error=str(exc), kept=sorted(repos))
+            unreadable.append(ref.name)
+            for repo in repos:
+                github.setdefault(repo.lower(), (repo, ref.name))
             continue
         if source is not None:
-            synced.github.setdefault(source.repo.lower(), (source.repo, ref.name))
-    return synced
+            github.setdefault(source.repo.lower(), (source.repo, ref.name))
+    return SyncedRepos(github, tuple(unreadable))

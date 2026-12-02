@@ -47,7 +47,7 @@ async def refresh_issues(state: State, event: str, payload: Payload) -> set[str]
     settings, projects = state.settings, set[str]()
     app = github_app.shared_app(settings)
     async with state.sessions() as session:
-        synced = await synced_repos(settings, await registered(session), app)
+        synced = await synced_repos(session, settings, await registered(session), app)
         if (old := transferred_away(event, payload)) is not None and (project := await forget(session, old)):
             projects.add(project)
         keys = [k for k in named_issues(payload) if k != old] if event != "label" else await _labelled(session, payload)

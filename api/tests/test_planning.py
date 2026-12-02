@@ -156,7 +156,7 @@ async def test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reop
     [RPCError("down", RPCStatusCode.UNAVAILABLE, b""), RuntimeError("boom")],
     ids=["temporal-refuses", "unexpected"],
 )
-async def test_a_failed_start_leaves_no_draft_behind(
+async def test_a_failed_start_leaves_its_draft_closed_dropped(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal, error: Exception
 ) -> None:
     dropped = await _new_task(client)
@@ -169,7 +169,9 @@ async def test_a_failed_start_leaves_no_draft_behind(
     assert failed_new.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
     assert failed_continue.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
     async with app.state.sessions() as session:
-        assert await store.find(session, f"fact:{PROJECT}/draft-2") is None  # the never-run draft is gone
+        failed = await store.find(session, f"fact:{PROJECT}/draft-2")  # its failed start's run is kept, so is the row
+        assert failed is not None
+        assert (failed.state, failed.close_reason) == ("closed", "dropped")
         row = await store.find(session, dropped["key"])
         assert row is not None
         assert (row.state, row.close_reason) == ("closed", "dropped")  # closed again with its old reason

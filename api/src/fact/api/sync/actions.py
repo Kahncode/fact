@@ -83,8 +83,14 @@ def unreadable_reference(row: MirroredTask, rows: Rows, synced: SyncedRepos) -> 
 
 
 async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, synced: SyncedRepos) -> list[str]:
-    """Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys."""
-    held = []
+    """
+    Hold each ready task waiting on an issue no project syncs, once per such issue; return their keys.
+
+    None while a project's config could not be read (`synced.unreadable`): which repositories nobody syncs is not known.
+    """
+    held: list[str] = []
+    if synced.unreadable:
+        return held
     for row in rows.values():
         if not (is_issue(row.key) and is_ready(row)) or has_label(row, NEEDS_HUMAN):
             continue

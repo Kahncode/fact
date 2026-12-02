@@ -4,7 +4,7 @@ A project's scheduled tasks in the mirror: its `.fact/schedules/` read whole eac
 Each enabled schedule file is the internal task `fact:<project>/<name>`, its row the task's truth
 (`12-integrations.md`, Scheduled tasks): the file gives its title, priority, type, complexity, cron, workflow, body or
 prompt and path; its labels and whether it is due are fact's own and left as they are. A file gone or set
-`enabled: false` deletes the row through `store.delete`, which unlinks its runs, and resolves its `task_held`. A file
+`enabled: false` removes the row through `store.remove` (kept, closed, when a run references it) and resolves its `task_held`. A file
 that does not parse leaves its row as it was; one whose name makes no valid key, or whose key a task fact created
 already holds, is skipped. A folder that cannot be
 read changes nothing, nor does a home without a checkout while the pass has no App or the home's rate budget seen last
@@ -13,7 +13,7 @@ is under `task_sync.rate_floor`.
 
 from datetime import UTC, datetime
 
-from fact.api.mirror.store import delete, link_runs
+from fact.api.mirror.store import link_runs, remove
 from fact.api.notification_resolve import task_released
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import ScheduleFile, read_schedules
@@ -122,5 +122,5 @@ async def read_schedules_into_mirror(
         written += 1
     for gone in existing.values():  # deleted, renamed or disabled: its hold goes with it
         await task_released(session, gone.key)
-        await delete(session, gone)
+        await remove(session, gone)
     return written
