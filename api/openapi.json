@@ -336,6 +336,19 @@
         "title": "Closing",
         "type": "object"
       },
+      "CrawlStarted": {
+        "properties": {
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo"
+        ],
+        "title": "CrawlStarted",
+        "type": "object"
+      },
       "CurrentStage": {
         "description": "Where an active run is: the stage of its latest step not finished, else of its latest step.",
         "properties": {
@@ -9826,6 +9839,46 @@
           }
         },
         "summary": "List Project Runs"
+      }
+    },
+    "/api/v1/projects/{project}/task-crawl": {
+      "post": {
+        "description": "List the project's task repository whole at the next sync pass, reading every task the mirror lacks.",
+        "operationId": "start_task_crawl_api_v1_projects__project__task_crawl_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrawlStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Task Crawl"
       }
     },
     "/api/v1/projects/{project}/tasks": {

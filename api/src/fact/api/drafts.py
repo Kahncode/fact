@@ -14,7 +14,6 @@ from datetime import UTC, datetime
 from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
 from fact.api.mirror.store import delete, find
 from fact.api.notification_resolve import task_released
-from fact.api.run_start import counts_as_run
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Run
@@ -36,8 +35,8 @@ async def next_draft_name(session: AsyncSession, project: str) -> str:
     """
     Return `draft-<n>`, one past the project's highest draft number, so numbers are never reused.
 
-    Runs count too: a draft whose start failed is deleted (`draft_not_started`) but its failed run stays, and a new
-    draft under that number would take the run as its own.
+    Runs count too: a draft whose start failed keeps its failed run (and, with it, its row, closed: `draft_not_started`),
+    and a new draft under that number would take the run as its own.
     """
     prefix = internal_key(project, DRAFT_PREFIX)
     rows = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(prefix, autoescape=True)))
@@ -93,15 +92,16 @@ async def draft_run_ended(session: AsyncSession, run: Run, was: str) -> None:
 
 async def draft_not_started(session: AsyncSession, key: str, reason: str = DROPPED) -> None:
     """
-    Undo a draft whose planning run did not start, and commit: never counted as a run, it goes; else it closes.
+    Undo a draft whose planning run did not start, and commit: no run at all, it goes; else it closes.
 
-    A draft that never ran is deleted, so failed starts leave no drafts behind. A draft that has runs is closed with
-    `reason` (as it was before Continue reopened it).
+    A draft no run references is deleted, so failed starts leave no drafts behind. A draft a run references, even a
+    start that never reached Temporal, is closed with `reason` (as it was before Continue reopened it): the run is
+    kept, never unlinked.
     """
     row = await find(session, key)
     if row is None:
         return
-    ran = await session.scalar(select(Run.id).where(func.lower(Run.task_key) == key.lower(), counts_as_run()).limit(1))
+    ran = await session.scalar(select(Run.id).where(func.lower(Run.task_key) == key.lower()).limit(1))
     if ran is None:
         await delete(session, row)
         log.info("draft_discarded", task_key=key)

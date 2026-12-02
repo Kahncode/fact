@@ -2,7 +2,7 @@
 An issue as the task mirror stores it, parsed from GitHub's REST issue JSON or a GraphQL `Issue`/`PullRequest` node.
 
 `Issue.parent`, `sub_issues` and `blockers` are None when the read did not carry relations (a REST listing): the
-row keeps those it had, and the relations phase reads them. A PR (a `Depends on` may name one) is only ever a minimal
+row keeps those it had, and the hydrate phase reads them. A PR (a `Depends on` may name one) is only ever a minimal
 row: closed as completed once merged, closed as not planned when closed without merging.
 """
 

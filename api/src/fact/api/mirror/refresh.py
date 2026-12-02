@@ -53,12 +53,12 @@ async def rehydrate(session: AsyncSession, app: GitHubApp, synced: SyncedRepos, 
 
 
 async def forget(session: AsyncSession, key: str) -> str | None:
-    """Remove issue `key` from the mirror (transferred away) and commit; return its project, None if not mirrored."""
+    """Take issue `key` out of the mirror (transferred away: kept, closed, with runs) and commit; return its project, None if not mirrored."""
     row = await store.find(session, key)
     if row is None:
         return None
     project = row.project
-    await store.delete(session, row)
+    await store.remove(session, row, "transferred")
     await refresh(session)
     await session.commit()
     return project

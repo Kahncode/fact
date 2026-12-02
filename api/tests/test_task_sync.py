@@ -1,4 +1,4 @@
-"""The task sync job against a fake GitHub: the changes phase, the relations phase, the time box and the pass's actions."""
+"""The task sync job against a fake GitHub: the changes phase, the hydrate phase, the time box and the pass's actions."""
 
 from collections.abc import Callable, Iterator
 from datetime import timedelta
@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fact.api.candidates import ready_tasks
 from fact.api.mirror.compute import load
-from fact.api.sync import relations
+from fact.api.sync import hydrate
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport, sync_pass
@@ -48,8 +48,10 @@ async def _sync(
     seconds: float = 60,
     clock: Callable[[], float] | None = None,
 ) -> SyncReport:
-    """One pass; `max_age` 0 makes the relations phase re-read every row."""
-    settings = app.state.settings.model_copy(update={"task_sync": TaskSyncSettings(relations_max_age_seconds=max_age)})
+    """One pass; `max_age` 0 makes the hydrate phase re-read every row."""
+    settings = app.state.settings.model_copy(
+        update={"task_sync": TaskSyncSettings(hydrate_max_age_seconds=max_age, crawl_pages_per_pass=0)}
+    )
     deadline = Deadline(seconds, clock) if clock else Deadline(seconds)
     return await sync_pass(settings, app.state.sessions, FakeApp(github), deadline)  # type: ignore[arg-type]
 
@@ -99,11 +101,11 @@ async def test_a_repository_under_the_rate_floor_is_left_until_its_reset(
     assert bool(github.requests) is read
     assert (key(2) in await _rows(app)) is read
     assert report.changes[0].skipped is not read
-    assert report.relations is not None
-    assert ("acme/app" in report.relations.skipped) is not read
+    assert report.hydrated is not None
+    assert ("acme/app" in report.hydrated.skipped) is not read
 
 
-async def test_a_repository_failing_in_the_relations_phase_is_left_for_a_later_pass(
+async def test_a_repository_failing_in_the_hydrate_phase_is_left_for_a_later_pass(
     app: FastAPI, github: MirrorGitHub
 ) -> None:
     github.add(1, READY)
@@ -119,11 +121,11 @@ async def test_a_repository_failing_in_the_relations_phase_is_left_for_a_later_p
 
     report = await _sync(app, github, max_age=0)
 
-    assert report.relations is not None
-    assert report.relations.skipped == {"acme/app"}
+    assert report.hydrated is not None
+    assert report.hydrated.skipped == {"acme/app"}
 
 
-async def test_a_blocked_by_link_reaches_the_mirror_in_the_relations_phase(app: FastAPI, github: MirrorGitHub) -> None:
+async def test_a_blocked_by_link_reaches_the_mirror_in_the_hydrate_phase(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, READY)
     await _sync(app, github)
@@ -135,7 +137,7 @@ async def test_a_blocked_by_link_reaches_the_mirror_in_the_relations_phase(app: 
     assert (row.blockers, row.waiting_on) == ([key(2)], [key(2)])
 
 
-async def test_a_deleted_issue_leaves_the_mirror_in_the_relations_phase(app: FastAPI, github: MirrorGitHub) -> None:
+async def test_a_deleted_issue_leaves_the_mirror_in_the_hydrate_phase(app: FastAPI, github: MirrorGitHub) -> None:
     github.add(1, READY)
     github.add(2, READY)
     await _sync(app, github)
@@ -212,10 +214,10 @@ async def test_a_pass_stops_at_its_time_box_and_the_next_goes_on_from_its_cursor
     assert set(await _rows(app)) == {key(n) for n in range(1, 6)}
 
 
-async def test_the_relations_phase_goes_on_from_the_oldest_rows(
+async def test_the_hydrate_phase_goes_on_from_the_oldest_rows(
     app: FastAPI, github: MirrorGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(relations, "BATCH", 2)
+    monkeypatch.setattr(hydrate, "BATCH", 2)
     for n in range(1, 6):
         github.add(n, READY, updated=n)
     asked: list[list[str]] = []

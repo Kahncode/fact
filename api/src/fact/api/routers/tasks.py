@@ -95,7 +95,8 @@ async def refresh_mirror(
     A GitHub failure raises a 502 `HTTPException`.
     """
     settings = request.app.state.settings
-    app, synced = github_app.shared_app(settings), await synced_repos(settings, await registered(session))
+    app = github_app.shared_app(settings)
+    synced = await synced_repos(session, settings, await registered(session))
     try:
         refreshed = await rehydrate(session, app, synced, key)
     except (GitHubError, httpx.HTTPError) as exc:

@@ -8,6 +8,7 @@ import pytest
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror import store
 from fact.api.project_schedules import read_schedules
+from fact.api.schedule_firing import wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.enums import NotificationKind
@@ -80,7 +81,7 @@ async def test_labels_survive_a_pass(app: FastAPI, checkout: Path) -> None:
 
 
 @pytest.mark.parametrize("change", ["delete", "disable"])
-async def test_a_file_gone_or_disabled_leaves_the_mirror_unlinks_its_runs_and_releases_it(
+async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_releases_it(
     app: FastAPI, checkout: Path, change: str
 ) -> None:
     path = checkout / ".fact/schedules/a.yaml"
@@ -107,14 +108,18 @@ async def test_a_file_gone_or_disabled_leaves_the_mirror_unlinks_its_runs_and_re
     else:
         path.write_text(SCHEDULE + "enabled: false\n", encoding="utf-8")
 
-    assert await _row(app) is None
+    gone = await _row(app)  # a run references it: kept, closed, never unlinked
+    assert gone is not None
+    assert (gone.state, gone.close_reason) == ("closed", "deleted")
     async with app.state.sessions() as session:
         run = await session.get(Run, "r1")
         assert run is not None
-        assert (run.task_key, run.task_id) == (KEY, None)
+        assert (run.task_key, run.task_id) == (KEY, gone.id)
         held = await session.scalar(select(Notification).where(Notification.dedupe_key == "held"))
         assert held is not None
         assert held.resolved_at is not None
+        assert await wanted_schedules(session) == {}  # a kept row has no Temporal Schedule: it never fires again
+    assert gone.due_since is None
 
 
 async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> None:

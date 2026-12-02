@@ -44,7 +44,7 @@ from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_lock import Lease, pool_lease
 from fact.api.pools import Member, counted, in_pool, members, read_member
-from fact.api.projects import lookup, registry
+from fact.api.projects import lookup, registered
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project, held_by_project, slot_requests
 from fact.api.scheduler_switch import is_on
@@ -216,8 +216,9 @@ async def _reread(state: State, member: Member, task: ReadyTask) -> str:
         return ""
     settings: Settings = state.settings
     try:
-        app, synced = github_app.shared_app(settings), await synced_repos(settings, await registry(state.sessions))
+        app = github_app.shared_app(settings)
         async with state.sessions() as session:
+            synced = await synced_repos(session, settings, await registered(session))
             await hydrate(session, app, synced, task.task_key)
             await session.commit()
             ok = await still_ready(settings, session, member, task.task_key)

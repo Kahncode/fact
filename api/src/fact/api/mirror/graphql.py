@@ -1,9 +1,11 @@
 """
-The mirror's GraphQL reads: one task with its relations (hydrate), and batches of mirrored rows (the relations phase).
+The mirror's GraphQL reads: one task with its relations (hydrate), and batches of mirrored rows (the hydrate phase).
 
 A row with a node id is read through `nodes(ids: [...])`; one without (a `Depends on` reference never read yet) by
 its repository and number, as an aliased `issueOrPullRequest`. A node GitHub answers null (`NOT_FOUND`) is gone: a
-deleted issue, or one the App can no longer see. Any other GraphQL error raises `GitHubError`.
+deleted issue, or one the App can no longer see. A repository GitHub answers null for is not an issue gone: `read_one`
+raises `GitHubNotFoundError`, so a renamed or unreachable repository never reads as its issues deleted. Any other GraphQL
+error raises `GitHubError`.
 """
 
 import json
@@ -12,7 +14,7 @@ from typing import Any
 
 import httpx
 from fact.api.mirror.issue import Issue, from_graphql
-from fact.core.github import GitHubError
+from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.github.app import split_full_name
 from fact.core.tasks import parse_key
 
@@ -60,12 +62,15 @@ def _issue(node: dict[str, Any] | None) -> Issue | None:
 
 
 async def read_one(client: httpx.AsyncClient, key: str) -> Issue | None:
-    """Read issue `key` with its relations in one query; None when GitHub has no such issue."""
+    """Read issue `key` with its relations in one query; None when its repository has no such issue."""
     parsed = parse_key(key)
     assert parsed.repo is not None  # noqa: S101 - callers pass `gh:` keys
     owner, name = split_full_name(parsed.repo)
     data = await _post(client, ONE_QUERY, {"owner": owner, "name": name, "number": int(parsed.id)})
-    return _issue((data.get("repository") or {}).get("issueOrPullRequest"))
+    if (repository := data.get("repository")) is None:  # not the issue gone: the repository is, to this token
+        msg = f"GitHub cannot see {parsed.repo}: it may be renamed, moved or no longer installed"
+        raise GitHubNotFoundError(msg)
+    return _issue(repository.get("issueOrPullRequest"))
 
 
 def batch_query(wanted: list[Wanted]) -> tuple[str, dict[str, Any]]:

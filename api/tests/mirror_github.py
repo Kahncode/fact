@@ -85,10 +85,11 @@ class MirrorGitHub:
             found = [self._rest(n, f) for n, f in sorted(self.issues.items(), reverse=True) if f.state == "open"]
         else:
             assert params["state"] == "all"
-            assert (params["sort"], params["direction"]) == ("updated", "asc")
+            assert (params["sort"], params["direction"]) in {("updated", "asc"), ("created", "asc")}
+            by_created = params["sort"] == "created"  # the crawl: oldest first, as numbers grow
             found = sorted(
                 (self._rest(n, f) for n, f in self.issues.items()),
-                key=lambda i: (i["updated_at"], i["number"]),
+                key=lambda i: (i["number"],) if by_created else (i["updated_at"], i["number"]),
             )
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
@@ -249,8 +250,12 @@ class FakeApp:
 class HomeGitHub(MirrorGitHub):
     """Also serves the home's `.fact/project.yaml`, as GitHub does for a project registered without a checkout."""
 
+    config_status = 200  # another status fails the read of that file, as a GitHub outage would
+
     def handle(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/repos/acme/app/contents/.fact/project.yaml":
+            if self.config_status != 200:  # noqa: PLR2004 - HTTP OK
+                return httpx.Response(self.config_status, json={"message": "unavailable"})
             return httpx.Response(200, text=PROJECT_YAML)
         if "/contents/" in request.url.path:  # no workflow files
             return httpx.Response(404, json={"message": "Not Found"})
