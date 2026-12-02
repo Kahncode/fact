@@ -22,6 +22,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
 from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
@@ -34,7 +35,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[USER])
+router = APIRouter(prefix="/api/v1", dependencies=[USER, factory_admin()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

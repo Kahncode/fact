@@ -1,5 +1,5 @@
 """
-Project-scoped routes: each `user` route naming a project, run, task, gate or artifact declares a project policy.
+Project-scoped routes: each `user` route naming a project, run, task, gate, step or artifact declares a project policy.
 
 A resource asked through another project's path, or one that does not exist, answers 404 before its handler.
 """
@@ -20,7 +20,7 @@ from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
 from httpx import AsyncClient
 
-SCOPED = {"project", "run_id", "gate_id", "key"}  # a path naming one of these is about a project
+SCOPED = {"project", "run_id", "gate_id", "key", "step_id"}  # a path naming one of these is about a project
 TASK = "gh:acme/app#7"  # mirrored in `fact`
 FILE = "sessions/s-1.jsonl"  # stored, but outside any run
 
@@ -61,7 +61,7 @@ def test_each_user_route_naming_a_project_resource_reads_on_a_get_and_writes_oth
 
 
 def _mismatched(route: Route) -> str:
-    """Fill the route's path with another project's task, or a run, gate, project or artifact that is not there."""
+    """Fill the route's path with another project's task, or a run, gate, step, project or artifact that is not there."""
     params = _params(route.path)
     artifact = route.path.startswith("/api/v1/artifacts/")
     values = {
@@ -70,6 +70,8 @@ def _mismatched(route: Route) -> str:
         "gate_id": "review-1",
         "key": FILE if artifact else TASK.replace("#", "%23"),
         "workflow_type": "standard",
+        "step_id": "nope",
+        "name": "log",
     }
     return re.sub(r"{([^}:]+)(:path)?}", lambda m: values[m.group(1)], route.path)
 

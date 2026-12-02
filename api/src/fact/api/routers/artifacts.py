@@ -14,7 +14,7 @@ from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
 from fact.api.auth import RUNNER, USER
-from fact.api.auth.policy import project
+from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_artifact
 from fact.api.auth.scope import require_artifact_pool
 from fact.api.deps import get_artifacts, get_session
@@ -102,7 +102,7 @@ def file_response(store: ArtifactStore, key: str) -> Response:
     return StreamingResponse(chunks(), media_type=media, headers=headers)
 
 
-@router.post("/artifact-urls", dependencies=[RUNNER], response_model=ArtifactUrl)
+@router.post("/artifact-urls", dependencies=[RUNNER, runner()], response_model=ArtifactUrl)
 async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: Store, session: Session) -> ArtifactUrl:
     """
     Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.
@@ -120,7 +120,7 @@ async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: St
     return ArtifactUrl(url=url, method=body.method, expires_at=expires_at)
 
 
-@router.put("/artifacts/{key:path}", dependencies=[RUNNER], status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/artifacts/{key:path}", dependencies=[RUNNER, runner()], status_code=status.HTTP_204_NO_CONTENT)
 async def put_artifact(key: str, request: Request, store: Store, session: Session) -> Response:
     _key(key)  # 400 on a bad key before reading the body
     await require_artifact_pool(request, session, key)
@@ -136,7 +136,7 @@ async def get_artifact(key: str, store: Store) -> Response:
 
 @router.patch(
     "/artifacts/{key:path}",
-    dependencies=[RUNNER],
+    dependencies=[RUNNER, runner()],
     response_model=ArtifactSize,
     responses={status.HTTP_409_CONFLICT: {"model": ArtifactSize, "description": "The offset is past the end"}},
 )
@@ -168,7 +168,7 @@ async def append_artifact(
     return ArtifactSize(size=size)
 
 
-@router.head("/artifacts/{key:path}", dependencies=[RUNNER])
+@router.head("/artifacts/{key:path}", dependencies=[RUNNER, runner()])
 async def artifact_size(key: str, request: Request, store: Store, session: Session) -> Response:
     """Return the artifact's current size in `Content-Length`, for a reader to resume from; 404 when it does not exist."""
     _key(key)

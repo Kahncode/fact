@@ -17,6 +17,7 @@ from typing import Annotated
 
 from fact.api.auth import RUNNER
 from fact.api.auth.authenticator import Caller
+from fact.api.auth.policy import runner
 from fact.api.auth.scope import pool_projects, require_project_pool
 from fact.api.deps import get_session
 from fact.api.notification_resolve import resolve
@@ -31,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[RUNNER])
+router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 REFUSAL_PREFIX = "version_refused:"

@@ -15,6 +15,7 @@ from typing import Annotated
 from fact.api import usage_reads
 from fact.api.auth import RUNNER, USER
 from fact.api.auth.authenticator import Caller
+from fact.api.auth.policy import factory_admin, runner
 from fact.api.deps import get_session
 from fact.core.models import UsageWindow, utcnow
 from fact.core.usage_models import UsageAccount
@@ -84,7 +85,7 @@ async def _upsert(
     await session.commit()
 
 
-@router.put("/usage/{account}", dependencies=[RUNNER])
+@router.put("/usage/{account}", dependencies=[RUNNER, runner()])
 async def report_usage(account: Account, body: UsageReport, session: Session) -> list[WindowOut]:
     """Record the windows a runner saw for `account`, and its read's outcome; windows not mentioned stay."""
     try:
@@ -124,13 +125,13 @@ async def _account(session: AsyncSession, account: str) -> AccountUsage:
     )
 
 
-@router.get("/runner/usage/{account}", dependencies=[RUNNER])
+@router.get("/runner/usage/{account}", dependencies=[RUNNER, runner()])
 async def account_usage(account: Account, session: Session) -> AccountUsage:
     """Return the account's stored windows, which every runner of it decides its pause from, and its read's state."""
     return await _account(session, account)
 
 
-@router.post("/runner/usage/{account}/claim", dependencies=[RUNNER])
+@router.post("/runner/usage/{account}/claim", dependencies=[RUNNER, runner()])
 async def claim_read(account: Account, request: Request, session: Session) -> ReadClaim:
     """Grant the account's usage read to this caller: one per interval for the factory, none before `next_read_at`."""
     caller: Caller | None = getattr(request.state, "caller", None)
@@ -139,7 +140,7 @@ async def claim_read(account: Account, request: Request, session: Session) -> Re
     return ReadClaim(granted=granted, next_read_at=state.next_read_at, read_claimed_until=state.read_claimed_until)
 
 
-@router.get("/usage", dependencies=[USER])
+@router.get("/usage", dependencies=[USER, factory_admin()])
 async def list_usage(session: Session) -> list[WindowOut]:
     """Every account's windows, by account and window name."""
     return await _rows(session)

@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
@@ -61,7 +62,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
-router = APIRouter(prefix="/api/v1", dependencies=[USER])
+router = APIRouter(prefix="/api/v1", dependencies=[USER, factory_admin()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 RESERVE_ATTEMPTS = 3

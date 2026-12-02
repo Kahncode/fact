@@ -20,6 +20,7 @@ from typing import Annotated
 
 import httpx
 from fact.api.auth import SERVICE
+from fact.api.auth.policy import service
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import internal_source
@@ -35,7 +36,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[SERVICE])
+router = APIRouter(prefix="/api/v1", dependencies=[SERVICE, service()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

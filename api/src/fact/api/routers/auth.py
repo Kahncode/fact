@@ -12,7 +12,9 @@ from datetime import datetime
 from http import HTTPStatus
 
 from fact.api.auth import SERVICE, AuthClass, Requires
+from fact.api.auth.authenticator import Caller
 from fact.api.auth.guard import unauthorized
+from fact.api.auth.policy import service, signed_in
 from fact.api.auth.session import set_cookie
 from fact.api.auth.sign_in import create_code, redeem
 from fastapi import APIRouter, Depends, Request
@@ -40,15 +42,16 @@ class SignInCode(Requires):
         code = request.query_params.get("code")
         if not code or not await redeem(request.app.state.sessions, code):
             raise unauthorized(USED_OR_EXPIRED)
+        request.state.caller = Caller(AuthClass.USER)  # who `signed_in()` sees
 
 
-@router.post("/api/v1/auth/local/codes", status_code=HTTPStatus.CREATED, dependencies=[SERVICE])
+@router.post("/api/v1/auth/local/codes", status_code=HTTPStatus.CREATED, dependencies=[SERVICE, service()])
 async def create_sign_in_code(request: Request) -> SignInCodeOut:
     code, expires_at = await create_code(request.app.state.sessions)
     return SignInCodeOut(code=code, path=f"{SIGN_IN_PATH}?code={code}", expires_at=expires_at)
 
 
-@router.get(SIGN_IN_PATH, dependencies=[Depends(SignInCode())], include_in_schema=False)
+@router.get(SIGN_IN_PATH, dependencies=[Depends(SignInCode()), signed_in()], include_in_schema=False)
 async def sign_in_locally(request: Request) -> RedirectResponse:
     response = RedirectResponse("/", status_code=HTTPStatus.SEE_OTHER)
     set_cookie(response, request, request.app.state.auth.sessions.issue())
