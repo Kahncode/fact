@@ -61,7 +61,7 @@ async def test_a_light_workspace_shares_the_cache_s_objects_and_the_next_one_fet
     assert _git("log", "-1", "--format=%s", "origin/main", cwd=worktree) == "moved.md"  # fetched again
     cache = settings.data_dir / "repos" / "cache" / "acme.widget.git"
     alternates = (worktree / ".git" / "objects" / "info" / "alternates").read_text(encoding="utf-8")
-    assert alternates.strip() == str(cache / "objects")  # the objects borrowed, not copied
+    assert Path(alternates.strip()) == cache / "objects"  # the objects borrowed, not copied
     assert _git("remote", "get-url", "origin", cwd=worktree) == remote.as_uri()
     await runner.teardown(second)
 
