@@ -29,6 +29,10 @@ any: `Agent("Learn", paths=["docs/**", "**/*.md"])`). The framework enforces it 
 commits its session made since its start, or the files it left uncommitted or untracked, touch any other path, every
 clone is restored to its head at the step's start (its local commits only: nothing pushed is rewritten), nothing is
 pushed, and the step ends `failed_error` with those paths in its outputs (`outside_paths`, repository -> paths).
+
+`needs_change=True` declares a step that reads the run's change (a review, the address of its findings, a learn
+from it): in a run without a change (`fact.sdk.changes`) it is skipped, not run, and returns a `skipped` result
+with no answer. Its sessions called directly (`session`, as a fix does) are never skipped.
 """
 
 import functools
@@ -44,6 +48,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import RECORD_STEP_OUTCOME, StepOutcomeInput
     from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.sdk.changes import skips_without_change
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.stages import Stage
 
@@ -58,6 +63,7 @@ class AgentResult[A: BaseModel]:
 
     step: StepResult
     answer: A | None = None
+    skipped: bool = False  # the step needs a change and the run has none: no session ran, nothing was recorded
 
     @property
     def passed(self) -> bool:
@@ -113,6 +119,7 @@ class Agent[A: BaseModel](Step):
         writes: bool = True,
         tools: Sequence[str] | None = None,
         paths: Sequence[str] | None = None,
+        needs_change: bool = False,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT, loops_to=then)
         if tools is not None and (isinstance(tools, str) or not all(isinstance(t, str) and t.strip() for t in tools)):
@@ -134,13 +141,22 @@ class Agent[A: BaseModel](Step):
         self.writes = writes  # each session ends with a checkpoint; False: it is not meant to change the workspace
         self.tools = tuple(tools or ())  # the only tools its sessions get; empty: every tool of the harness
         self.paths = tuple(paths or ())  # the only paths its sessions may change; empty: any
+        self.needs_change = needs_change  # it reads the run's change: skipped in a run without one
 
     @property
     def prompt(self) -> str:
         return self._prompt or self.id
 
     async def run_on(self, run: Run, context: str = "", *, required: bool | None = None) -> AgentResult[A]:
-        """Run the step: one session, then `then` if it passed. `required` overrides the declaration's."""
+        """
+        Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
+
+        A step that `needs_change` in a run without one runs nothing and records nothing: its result is `skipped`,
+        passed with no answer, and `then` does not run.
+        """
+        if self.needs_change and await skips_without_change(run, self.id):
+            summary = f"{self.id} skipped: the run has no change"
+            return AgentResult(step=StepResult(outcome=StepOutcome.PASSED, summary=summary), skipped=True)
         required = self.required if required is None else required
         result = await self.session(run, context, required=required)
         if not result.passed:

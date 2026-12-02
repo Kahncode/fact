@@ -112,6 +112,7 @@ class Run:
         self.pushed_at: datetime | None = None  # workflow time of the last push
         self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again
         self.outputs: dict[str, RunOutput] = {}  # what the run produced, by key, as its steps last recorded it
+        self.changed = False  # the run was seen to have a change (`fact.sdk.changes`): it keeps it
         self.last_step: StepResult | None = None  # the last agent step's result: an Apply records its tasks there
         self.slots = SlotSteps(self)
         self.lifecycle = LifecycleSteps(self)

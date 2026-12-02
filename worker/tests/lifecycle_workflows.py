@@ -1,5 +1,7 @@
 """Small workflows on `Workflow`, to test the lifecycle the framework runs around `steps()`."""
 
+from fact.core.enums import RunOutcome
+from fact.core.types import RunResult
 from fact.sdk import Agent, ChangeSet, Workflow, workflow
 
 
@@ -48,3 +50,26 @@ class LeavesFollowUps(Workflow):
 
     async def steps(self) -> None:
         await self.implement()
+
+
+@workflow("leaves_follow_ups_then_fails")
+class LeavesFollowUpsThenFails(Workflow):
+    """An agent step that leaves follow-ups, then one that fails (its result or its activity) and ends the run."""
+
+    implement = Agent("Implement", writes=False)
+    again = Agent("Again", prompt="implement", writes=False)  # the fakes' scripted prompt
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.again()
+
+
+@workflow("leaves_follow_ups_then_stops")
+class LeavesFollowUpsThenStops(Workflow):
+    """An agent step that leaves follow-ups, then `steps()` ends the run `stopped`."""
+
+    implement = Agent("Implement", writes=False)
+
+    async def steps(self) -> RunResult:
+        await self.implement()
+        return RunResult(outcome=RunOutcome.STOPPED, summary="stopped")

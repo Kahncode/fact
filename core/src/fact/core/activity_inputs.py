@@ -219,6 +219,18 @@ class CheckpointResult(_Input):
     outside: dict[str, list[str]] = Field(default_factory=dict)
 
 
+class WorkspaceChangedInput(_Input):
+    """
+    Whether the run has a change (`workspace_changed`), in any clone of `repos`.
+
+    A commit not on `origin/<default_branch>` (the PR's base; a resumed branch's commits count) or an uncommitted or
+    untracked file.
+    """
+
+    handle: WorkspaceHandle
+    repos: list[RepoCheckout]
+
+
 class BranchHeadsInput(_Input):
     """Read the commit each clone of the workspace has checked out (`branch_heads`): a step's start, to restore it."""
 
