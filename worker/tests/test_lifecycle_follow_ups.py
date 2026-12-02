@@ -84,7 +84,8 @@ async def test_a_failure_to_file_leaves_the_outcome_as_it_was() -> None:
 )
 async def test_a_failed_run_still_files_its_follow_ups(failure: StepResult | Exception) -> None:
     answer = {"status": "done", "summary": "designed", "follow_ups": FOLLOW_UPS[:1]}
-    fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer), failure])
+    fails = [failure, failure]  # a `failed_error` session is tried once more
+    fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer), *fails])
     filer = Filer()
     env = await time_skipping_env()
     async with workers(env.client, fakes, LeavesFollowUpsThenFails, real=[filer.file_follow_ups]):
