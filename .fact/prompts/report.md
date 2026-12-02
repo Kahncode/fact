@@ -25,6 +25,6 @@ End with the structured answer:
 
 - `status`: `done` when the investigation is complete; `blocked` when you could not do it.
 - `summary`: the report, in markdown: a short overview, then one entry per finding with its file, evidence and how confident you are, then what you checked and found clean. It is what a person reads first.
-- `create`: one task per finding worth doing, each with a conventional-commit `title`, a `body` (the finding, its evidence, what to change and why it matters) and `acceptance_criteria` that are each checkable. Give `labels` its `type:*` and `complexity:*`, and a `priority` that follows the finding's severity. Several findings that share files and context belong in one task. Leave `ready` false: a person decides what runs. Answer `[]` when there is nothing worth doing.
+- `create`: one task per finding worth doing, each with a conventional-commit `title`, a `body` (the finding, its evidence, what to change and why it matters) and `acceptance_criteria` that are each checkable. Give `labels` exactly one work type, `type:feature`, `type:bug` or `type:chore`, and exactly one complexity, `complexity:trivial`, `complexity:standard` or `complexity:complex`, and no other label (any other label is created on the tracker as it is). Give each a `priority` that follows the finding's severity. Several findings that share files and context belong in one task. Leave `ready` false: a person decides what runs. Answer `[]` when there is nothing worth doing.
 - `edit`: always `[]`.
 - `blocker` and `retryable`: when blocked, as usual.

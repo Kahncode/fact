@@ -6,8 +6,11 @@ there is no interactive session. One read-only `Agent` step answers a `Proposal`
 the edits to existing ones), which the run applies at once through the task source as `fact:planned` tasks (the
 scheduler never starts those; a person promotes the ones worth doing, or presses Plan on one). The step's `summary`
 is the report itself, shown on the run page. Each task filed is one `task_filed` item in the Inbox, with Plan and Mark
-ready, so processing a report is a pass over the Inbox. A run with no finding applies an empty proposal, so it ends `succeeded`
-and does not hold its scheduled task; the proposal's `ready` flag is ignored (`ready` tasks would start at once). The step
+ready, so processing a report is a pass over the Inbox. A run with no finding applies an empty proposal, so it ends
+`succeeded` and does not hold its scheduled task; the proposal's `ready` flag is ignored (`ready` tasks would start at
+once). Only `create` is applied, and a task may only name another task of the proposal as its parent or dependency: its
+`edit` list and its references to any other task are dropped in code, whatever the prompt says, since an injected agent
+must not touch tasks it did not file. The step
 cannot ask a person (`ask=False`: no `needs_human` gate, no `answer` session in the manifest): an agent that is blocked
 ends the run `needs_human`, which holds the scheduled task and notifies.
 """
@@ -23,7 +26,16 @@ class Report(Workflow):
 
     async def steps(self) -> None:
         proposal = (await self.report()).answer or Proposal()
-        planned = proposal.model_copy(
-            update={"create": [task.model_copy(update={"ready": False}) for task in proposal.create]}
-        )
-        await self.apply_proposal(planned, notify=True)  # nobody watches: one inbox item per task filed
+        refs = {task.ref for task in proposal.create}
+        filed = [
+            task.model_copy(
+                update={
+                    "ready": False,
+                    "parent": task.parent if task.parent in refs else None,
+                    "depends_on": [name for name in task.depends_on if name in refs],
+                }
+            )
+            for task in proposal.create
+        ]
+        # `edit` is dropped: a report only files tasks; nobody watches, so one inbox item per task filed
+        await self.apply_proposal(Proposal(create=filed), notify=True)
