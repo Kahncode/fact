@@ -10,7 +10,8 @@ from pathlib import Path
 
 SITE = Path(__file__).resolve().parents[2] / "site" / "src"
 CONTENT = SITE / "content"
-CODE = ("components", "pages", "layouts", "lib", "scripts")
+# The sample widgets' words show on the page too; `data/` holds only links and figures.
+CODE = ("components", "pages", "layouts", "lib", "scripts", "samples")
 
 
 def mentions(pattern: str) -> dict[str, list[str]]:

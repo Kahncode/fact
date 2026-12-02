@@ -46,7 +46,7 @@ day:
 
 # "fact builds itself": a real run, red step included.
 run:
-  task: "fact:Kahncode/fact#388"
+  task: "fact#388"
   title: One header for tasks and runs
   steps:
     - { status: passed, label: "prepare, setup", time: "0:42", cost: "—" }
