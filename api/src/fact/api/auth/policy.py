@@ -1,0 +1,197 @@
+"""
+Policies: what each route allows, declared as a reusable dependency that carries its data (`19-cloud.md`, Auth).
+
+A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `runner()`, `service()`,
+`signed_in()` (a person's own session, and the change stream whose topics the route scopes), `factory_admin()` (the
+global operator routes) or `project(action, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from
+the route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
+credential code, and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
+when the viewer may not, as for a project that does not exist. Nothing here decides access to a project but `can`.
+
+`mount` refuses a router with a route that declares no policy, or two, as it refuses one with no class.
+"""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from http import HTTPStatus
+
+from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin
+from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
+from fact.api.auth.guard import INVALID, SIGNED_OUT, UnclassedRouteError, presigned_url, route_class, unauthorized
+from fact.api.auth.resolvers import Resolver, not_found
+from fact.api.auth.webhook import signed
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.dependencies.models import Dependant
+from fastapi.params import Depends as DependsParam
+from fastapi.routing import APIRoute
+
+
+class Kind(StrEnum):
+    PUBLIC = "public"
+    WEBHOOK = "webhook"
+    PRESIGNED = "presigned"
+    RUNNER = "runner"
+    SERVICE = "service"
+    SIGNED_IN = "signed_in"
+    FACTORY_ADMIN = "factory_admin"
+    PROJECT = "project"
+
+
+# Who passes a policy that is about no project: the credential, not a project, decides it.
+PASSES: dict[Kind, frozenset[Principal]] = {
+    Kind.WEBHOOK: frozenset({Principal.WEBHOOK}),
+    Kind.RUNNER: frozenset({Principal.RUNNER, Principal.SERVICE}),
+    Kind.SERVICE: frozenset({Principal.SERVICE}),
+    Kind.SIGNED_IN: frozenset({Principal.USER, Principal.SERVICE}),
+}
+
+
+@dataclass(frozen=True)
+class Policy:
+    """A route's policy as data, and the dependency that enforces it; it returns the request's viewer."""
+
+    kind: Kind
+    action: Action | None = None  # a project policy's
+    resolver: Resolver | None = None  # a project policy's
+
+    def __str__(self) -> str:
+        """Write the policy as the route snapshot does: `runner`, `project(read, by_run(run_id))`."""
+        if self.kind is not Kind.PROJECT:
+            return str(self.kind)
+        return f"{self.kind}({self.action}, {self.resolver})"
+
+    async def __call__(self, request: Request) -> Viewer:
+        if self.kind is Kind.PRESIGNED:  # the URL's signature is the credential: it names no one
+            if not presigned_url(request):
+                raise unauthorized(INVALID)
+            viewer = ANONYMOUS
+        elif self.kind is Kind.PUBLIC:
+            viewer = await _lenient_viewer(request)
+        else:
+            viewer = await resolve_viewer(request, webhook=self.kind is Kind.WEBHOOK)
+        if self.kind is Kind.PROJECT:
+            await self._project(request, viewer)
+        elif self.kind not in {Kind.PUBLIC, Kind.PRESIGNED}:
+            _require(self.kind, viewer)
+        request.state.viewer = viewer
+        return viewer
+
+    async def _project(self, request: Request, viewer: Viewer) -> None:
+        if self.resolver is None or self.action is None:
+            msg = "a project policy needs an action and a resolver"
+            raise TypeError(msg)
+        async with request.app.state.sessions() as session:
+            found = await self.resolver(request, session)
+        if not can(viewer, found, self.action):
+            raise not_found()  # never 403: that would tell a probe the project exists
+        request.state.project = found
+
+
+def _require(kind: Kind, viewer: Viewer) -> None:
+    allowed = is_factory_admin(viewer) if kind is Kind.FACTORY_ADMIN else viewer.principal in PASSES[kind]
+    if allowed:
+        return
+    if viewer.principal is Principal.ANONYMOUS:
+        raise unauthorized(SIGNED_OUT)
+    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} cannot call a {kind} route")
+
+
+def viewer_of(caller: Caller | None) -> Viewer:
+    if caller is None:
+        return ANONYMOUS
+    return Viewer(Principal(caller.auth_class.value), pool=caller.pool)
+
+
+async def resolve_viewer(request: Request, *, webhook: bool = False) -> Viewer:
+    """
+    Return who the request is, from the credential the route guard read, else read here.
+
+    A webhook delivery is its signature (401 without a valid one); a credential that is not valid answers 401 and is
+    never taken as anonymous; no credential is anonymous.
+    """
+    if webhook:
+        if not await signed(request.app.state.settings, request):
+            raise unauthorized(INVALID)
+        return Viewer(Principal.WEBHOOK)
+    caller: Caller | None = getattr(request.state, "caller", None)
+    if caller is not None:
+        return viewer_of(caller)
+    try:
+        return viewer_of(await request.app.state.auth.identify(request))
+    except BadCredentialError:
+        raise unauthorized(INVALID) from None
+    except NoMachineIdError:
+        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
+
+
+async def _lenient_viewer(request: Request) -> Viewer:
+    """Return the viewer of a public route, which answers anyone: a credential that is not valid reads as anonymous."""
+    try:
+        return await resolve_viewer(request)
+    except HTTPException:
+        return ANONYMOUS
+
+
+def public() -> DependsParam:
+    return Depends(Policy(Kind.PUBLIC))
+
+
+def webhook() -> DependsParam:
+    return Depends(Policy(Kind.WEBHOOK))
+
+
+def presigned() -> DependsParam:
+    return Depends(Policy(Kind.PRESIGNED))
+
+
+def runner() -> DependsParam:
+    return Depends(Policy(Kind.RUNNER))
+
+
+def service() -> DependsParam:
+    return Depends(Policy(Kind.SERVICE))
+
+
+def signed_in() -> DependsParam:
+    return Depends(Policy(Kind.SIGNED_IN))
+
+
+def factory_admin() -> DependsParam:
+    return Depends(Policy(Kind.FACTORY_ADMIN))
+
+
+def project(action: Action | str, resolver: Resolver) -> DependsParam:
+    return Depends(Policy(Kind.PROJECT, Action(action), resolver))
+
+
+def route_policies(dependant: Dependant) -> list[Policy]:
+    """Every policy in a route's dependency tree (`APIRoute.dependant`), outermost first."""
+    return list(_walk(dependant))
+
+
+def _walk(dependant: Dependant) -> Iterator[Policy]:
+    for sub in dependant.dependencies:
+        if isinstance(sub.call, Policy):
+            yield sub.call
+        yield from _walk(sub)
+
+
+def route_policy(route: APIRoute) -> Policy:
+    """Return the one policy `route` declares; raise `UnclassedRouteError` otherwise."""
+    policies = route_policies(route.dependant)
+    if len(policies) != 1:
+        msg = f"{sorted(route.methods)} {route.path} declares {len(policies)} policies, not one"
+        raise UnclassedRouteError(msg)
+    return policies[0]
+
+
+def mount(app: FastAPI, router: APIRouter) -> None:
+    """Include `router`, once each of its routes declares exactly one class and exactly one policy."""
+    for route in router.routes:
+        if not isinstance(route, APIRoute):
+            msg = f"{route!r} is not an API route: it cannot declare an auth class"
+            raise UnclassedRouteError(msg)
+        route_class(route)
+        route_policy(route)
+    app.include_router(router)

@@ -16,6 +16,7 @@ import { StepLayout } from "@/components/run/step-layout";
 import { StepPanel } from "@/components/run/step-panel";
 import { StepsTable } from "@/components/run/steps-table";
 import { UsageSection } from "@/components/run/usage-tables";
+import { Section } from "@/components/ui/heading";
 import { PAGE_CLASSES } from "@/lib/page";
 import { ErrorState, Loading } from "@/components/states";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
@@ -74,12 +75,9 @@ function MainColumn({
         selected={selected}
         onSelect={onSelect}
       />
-      <section aria-labelledby="run-steps" className="flex flex-col gap-2">
-        <h2 id="run-steps" className="text-lg font-semibold">
-          Steps
-        </h2>
+      <Section id="run-steps" title="Steps">
         <StepsTable run={run} now={now} selected={selected?.id} onSelect={onSelect} />
-      </section>
+      </Section>
       <UsageSection run={run} onSelect={onSelect} />
       <RunSummary run={run} beside={selected === undefined} />
       {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}

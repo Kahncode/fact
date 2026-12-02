@@ -1,18 +1,21 @@
 """
-The run lock (on the worker's disk, for both runners) and `WORKSPACE.md`.
+The run lock (on the worker's disk, for both runners), `WORKSPACE.md`, and the checks of a workspace's names.
 
 The locks are OS file locks (`filelock`), so they hold across worker processes and are released when a process dies.
 Their names start with a dot, which no run id or repository name can, so they never collide with a run.
 """
 
+import re
 import stat
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from fact.core.types import WorkspaceSpec
+from fact.worker.runners.base import RunnerError
 from filelock import AsyncFileLock
 
 WORKSPACE_MD = "WORKSPACE.md"
+_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 # a light workspace's clone (`WorkspaceSpec.shallow`): the tip of every branch, its files fetched as they are read,
 # so a resumed task branch is found and a repository of any size clones in seconds
@@ -21,6 +24,37 @@ SHALLOW_CLONE = ("--depth", "1", "--no-single-branch", "--filter=blob:none")
 
 def folder(full_name: str) -> str:
     return full_name.partition("/")[2]
+
+
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
+
+
+def check_full_name(full_name: str) -> None:
+    """Refuse anything but `owner/repo` with safe parts: the name becomes a folder of the workspace."""
+    owner, _, repo = full_name.partition("/")
+    if not all(_SAFE_NAME.match(part) for part in (owner, repo)):
+        msg = f"repository must be 'owner/repo', got {full_name!r}"
+        raise RunnerError(msg)
+
+
+def check_repos(spec: WorkspaceSpec) -> None:
+    """Refuse repositories sharing a folder name, unsafe names and branch names that git would read as options."""
+    names = [folder(r.full_name) for r in spec.repos]
+    if len(set(names)) != len(names):
+        msg = "two repositories share a folder name; the workspace needs distinct repo names"
+        raise RunnerError(msg)
+    for repo in spec.repos:
+        check_full_name(repo.full_name)
+        for branch in (repo.branch, repo.default_branch):
+            if branch.startswith("-") or not branch.strip():
+                msg = f"invalid branch name {branch!r}"
+                raise RunnerError(msg)
+
+
+def check_run_id(run_id: str) -> None:
+    if not _RUN_ID.match(run_id):
+        msg = f"invalid run id {run_id!r}"
+        raise RunnerError(msg)
 
 
 def run_lock(root: Path) -> AsyncFileLock:

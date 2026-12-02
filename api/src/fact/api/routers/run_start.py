@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
@@ -61,7 +62,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
-router = APIRouter(prefix="/api/v1", dependencies=[USER])
+router = APIRouter(prefix="/api/v1", dependencies=[USER, factory_admin()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 RESERVE_ATTEMPTS = 3
@@ -271,7 +272,16 @@ async def start_task(state: State, body: RunStart, session: AsyncSession, *, pla
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
-        spec = run_input(found, run.id, link, handoff, started_by, webhooks=settings.github_webhooks, number=number)
+        spec = run_input(
+            found,
+            run.id,
+            link,
+            handoff,
+            started_by,
+            webhooks=settings.github_webhooks,
+            number=number,
+            idle_release=settings.interactive.idle_release,
+        )
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
         except WorkflowAlreadyStartedError:

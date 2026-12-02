@@ -7,6 +7,7 @@ import { RepositoryPicker } from "@/components/projects/repository-picker";
 import { Section } from "@/components/settings/fields";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
 import { detailOf } from "@/lib/api-errors";
 
 // New project (docs/spec/11-ui-and-notifications.md, Projects and New project): pick a repository the GitHub App
@@ -44,17 +45,16 @@ function Create({
         create.mutate();
       }}
     >
-      <label className="flex flex-col gap-1 text-sm">
-        Project name
-        <input
+      <Field label="Project name" className="max-w-sm">
+        <Input
           required
+          mono
           value={name}
           onChange={(event) => {
             setName(event.target.value);
           }}
-          className="h-9 max-w-sm rounded-md border bg-card px-3 font-mono"
         />
-      </label>
+      </Field>
       <Button
         type="submit"
         className="self-start"

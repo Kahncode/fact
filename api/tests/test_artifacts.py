@@ -2,11 +2,25 @@ from collections.abc import AsyncIterator
 from http import HTTPStatus
 
 import pytest
+from fact.core.models import Project, Run
+from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 
 CHUNKS = 5
 CHUNK_SIZE = 100_000
 KEY = "runs/r1/implement/1/output.log"
+
+
+@pytest.fixture(autouse=True)
+async def runs(app: FastAPI) -> None:
+    """Record the runs these keys name: a download finds its project through the key's run."""
+    async with app.state.sessions() as session, session.begin():
+        project_id = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        session.add_all(
+            Run(id=run_id, workflow_id=f"wf-{run_id}", project_id=project_id, task_key="k", workflow_type="s")
+            for run_id in ("r1", "r")
+        )
 
 
 async def test_upload_download(client: AsyncClient) -> None:
@@ -59,7 +73,7 @@ async def test_missing_is_404(client: AsyncClient) -> None:
 )
 async def test_escape_refused(client: AsyncClient, key: str) -> None:
     assert (await client.put(f"/api/v1/artifacts/{key}", content=b"x")).status_code == HTTPStatus.BAD_REQUEST
-    assert (await client.get(f"/api/v1/artifacts/{key}")).status_code == HTTPStatus.BAD_REQUEST
+    assert (await client.get(f"/api/v1/artifacts/{key}")).status_code == HTTPStatus.NOT_FOUND  # outside a run
 
 
 LIVE = "runs/r/implement/1/transcript.jsonl"

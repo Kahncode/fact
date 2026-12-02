@@ -5,6 +5,8 @@ import { PullRequestLink, TaskLink } from "@/components/links";
 import { Tooltip } from "@/components/ui/tooltip";
 import { taskStatus, waitKeyLabel, type StatusDetail, type TaskStatus } from "@/lib/task-status";
 import { cn } from "@/lib/utils";
+import type { Status } from "@/lib/status";
+import { StatusDot } from "@/components/ui/status-dot";
 
 // The Status cell of the Tasks page's tables (`@/lib/task-status` writes it): its words with a dot, linking to the run
 // while one goes, over a detail line of links or a number. The tasks it waits on are short task links, each with a dot
@@ -13,13 +15,8 @@ import { cn } from "@/lib/utils";
 /** The project's tasks by lower-cased key: what a waited-on task's dot reads its status from. */
 export type TaskIndex = ReadonlyMap<string, Task>;
 
-function Dot({ tone, small = false }: { tone: string; small?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("shrink-0 rounded-full", small ? "size-2" : "size-2.5", tone)}
-    />
-  );
+function Dot({ tone, small = false }: { tone: Status; small?: boolean }) {
+  return <StatusDot status={tone} size={small ? 8 : 10} />;
 }
 
 function WaitedOn({
@@ -40,7 +37,7 @@ function WaitedOn({
     <span data-waits-on={taskKey} className="inline-flex items-center gap-1">
       <Tooltip content={words}>
         <span tabIndex={0} aria-label={words} className="inline-flex">
-          <Dot tone={status?.tone ?? "bg-status-queued"} small />
+          <Dot tone={status?.tone ?? "queued"} small />
         </span>
       </Tooltip>
       <TaskLink project={project} taskKey={taskKey} label={waitKeyLabel(taskKey, own)} />

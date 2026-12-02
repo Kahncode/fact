@@ -1,0 +1,92 @@
+"""
+Project-scoped routes: each `user` route naming a project, run, task, gate, step or artifact declares a project policy.
+
+A resource asked through another project's path, or one that does not exist, answers 404 before its handler.
+"""
+
+import re
+from dataclasses import dataclass
+from http import HTTPStatus
+
+import pytest
+from fact.api.app import create_app
+from fact.api.auth import AuthClass
+from fact.api.auth.access import Action
+from fact.api.auth.guard import route_classes
+from fact.api.auth.policy import Kind, route_policies
+from fact.core.models import MirroredTask
+from fact.core.settings import Settings
+from fastapi import FastAPI
+from fastapi.dependencies.models import Dependant
+from httpx import AsyncClient
+
+SCOPED = {"project", "run_id", "gate_id", "key", "step_id"}  # a path naming one of these is about a project
+TASK = "gh:acme/app#7"  # mirrored in `fact`
+FILE = "sessions/s-1.jsonl"  # stored, but outside any run
+
+
+@dataclass(frozen=True)
+class Route:
+    method: str
+    path: str
+    dependant: Dependant
+
+
+def _user_routes(app: FastAPI) -> list[Route]:
+    """Every `user` route of the app, one per method, as `test_auth.app_routes` enumerates them."""
+    return [
+        Route(method, ctx.path, ctx.dependant)
+        for included in app.routes
+        for ctx in included.effective_route_contexts()
+        for method in sorted(ctx.methods or ())
+        if method != "OPTIONS" and route_classes(ctx.dependencies) == [AuthClass.USER]
+    ]
+
+
+def _params(path: str) -> set[str]:
+    return {p.split(":")[0] for p in re.findall(r"{([^}]+)}", path)}
+
+
+def _scoped(settings: Settings) -> list[Route]:
+    return [r for r in _user_routes(create_app(settings)) if _params(r.path) & SCOPED]
+
+
+def test_each_user_route_naming_a_project_resource_reads_on_a_get_and_writes_otherwise(settings: Settings) -> None:
+    routes = _scoped(settings)
+    assert routes, "no project-scoped route found"
+    for route in routes:
+        policies = [p for p in route_policies(route.dependant) if p.kind is Kind.PROJECT]
+        expected = Action.READ if route.method == "GET" else Action.WRITE
+        assert [p.action for p in policies] == [expected], f"{route.method} {route.path}"
+
+
+def _mismatched(route: Route) -> str:
+    """Fill the route's path with another project's task, or a run, gate, step, project or artifact that is not there."""
+    params = _params(route.path)
+    artifact = route.path.startswith("/api/v1/artifacts/")
+    values = {
+        "project": "remote" if "key" in params else "nope",  # `remote` exists, the task is `fact`'s
+        "run_id": "nope",
+        "gate_id": "review-1",
+        "key": FILE if artifact else TASK.replace("#", "%23"),
+        "workflow_type": "standard",
+        "step_id": "nope",
+        "name": "log",
+    }
+    return re.sub(r"{([^}:]+)(:path)?}", lambda m: values[m.group(1)], route.path)
+
+
+@pytest.fixture
+async def seeded(app: FastAPI) -> FastAPI:
+    async with app.state.sessions() as session, session.begin():
+        session.add(MirroredTask(key=TASK, project="fact", title="t", state="open", labels=["fact:ready"]))
+    app.state.artifacts.put_bytes(FILE, b"{}\n")
+    return app
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_another_project_s_or_an_unknown_resource_is_not_found(client: AsyncClient, settings: Settings) -> None:
+    for route in _scoped(settings):
+        path = _mismatched(route)
+        response = await client.request(route.method, path, json={})
+        assert (response.status_code, response.json()) == (HTTPStatus.NOT_FOUND, {"detail": "Not found"}), path

@@ -1,7 +1,7 @@
 """
 Deny by default: every route declares exactly one class, as a dependency.
 
-`mount` refuses a router with a route that declares none, or two.
+`mount` (`fact.api.auth.policy`) refuses a router with a route that declares none, or two; or no policy, or two.
 
 A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`), on the route or
 on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not
@@ -19,7 +19,7 @@ from fact.api.auth.classes import ACCEPTS, AuthClass
 from fact.api.auth.session import SAFE_METHODS, same_origin
 from fact.api.auth.webhook import signed
 from fact.core.artifacts import LocalArtifactStore
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 
@@ -45,7 +45,7 @@ class Requires:
                 raise unauthorized(INVALID)
             return
         if self.auth_class is AuthClass.PRESIGNED:  # the URL's signature is the credential, never a token or cookie
-            if not presigned(request):
+            if not presigned_url(request):
                 raise unauthorized(INVALID)
             return
         try:
@@ -60,7 +60,7 @@ class Requires:
         request.state.caller = caller  # routes scoped to a pool read it (`scope`)
 
 
-def presigned(request: Request) -> bool:
+def presigned_url(request: Request) -> bool:
     """Whether the URL is one the local artifact store signed for this method (HEAD reads as GET) and key."""
     store = request.app.state.artifacts
     if not isinstance(store, LocalArtifactStore):
@@ -87,7 +87,7 @@ PUBLIC = Depends(Requires(AuthClass.PUBLIC))
 
 
 class UnclassedRouteError(Exception):
-    """A route that declares no class, or more than one: it is never mounted."""
+    """A route that declares no class or no policy, or more than one: it is never mounted."""
 
 
 def route_classes(dependencies: Iterable[DependsParam]) -> list[AuthClass]:
@@ -101,13 +101,3 @@ def route_class(route: APIRoute) -> AuthClass:
         msg = f"{sorted(route.methods)} {route.path} declares {len(classes)} auth classes, not one"
         raise UnclassedRouteError(msg)
     return classes[0]
-
-
-def mount(app: FastAPI, router: APIRouter) -> None:
-    """Include `router`, once each of its routes declares exactly one class."""
-    for route in router.routes:
-        if not isinstance(route, APIRoute):
-            msg = f"{route!r} is not an API route: it cannot declare an auth class"
-            raise UnclassedRouteError(msg)
-        route_class(route)
-    app.include_router(router)

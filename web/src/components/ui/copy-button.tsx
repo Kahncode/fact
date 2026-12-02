@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -36,17 +37,15 @@ export function CopyButton({
   };
   return (
     <Tooltip content={copied ? "Copied" : label}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-xs"
         onClick={copy}
         aria-label={label}
-        className={cn(
-          "rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground",
-          className,
-        )}
+        className={cn("[&_svg]:size-3.5", className)}
       >
-        <Icon name={copied ? "copied" : "copy"} className="size-3.5" />
-      </button>
+        <Icon name={copied ? "copied" : "copy"} />
+      </Button>
     </Tooltip>
   );
 }

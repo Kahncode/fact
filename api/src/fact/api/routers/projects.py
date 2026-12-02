@@ -16,6 +16,8 @@ held and why (`held`: paused), for the Home banners.
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin, project
+from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import section_lines
 from fact.api.deps import get_session
 from fact.api.pools import project_pool_load
@@ -66,12 +68,12 @@ async def find_project(session: AsyncSession, name: str) -> Project:
     return project
 
 
-@router.get("/projects")
+@router.get("/projects", dependencies=[factory_admin()])
 async def list_projects(session: Session) -> list[ProjectOut]:
     return [await project_out(session, p) for p in await session.scalars(select(Project).order_by(Project.name))]
 
 
-@router.get("/projects/{project}")
+@router.get("/projects/{project}", dependencies=[project("read", by_project())])
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
     row = await find_project(session, project)
     out = await project_out(session, row)
@@ -91,7 +93,9 @@ class ProjectDeletion(BaseModel):
     name: str  # the project's name again, as the person typed it: a guard against deleting the wrong one
 
 
-@router.delete("/projects/{project}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/projects/{project}", dependencies=[project("write", by_project())], status_code=status.HTTP_204_NO_CONTENT
+)
 async def delete_project(
     project: str, body: ProjectDeletion, request: Request, session: Session, background: BackgroundTasks
 ) -> None:
@@ -114,7 +118,7 @@ async def delete_project(
     background.add_task(delete_schedules, state.temporal, state.sessions, project)
 
 
-@router.post("/projects/{project}/pause")
+@router.post("/projects/{project}/pause", dependencies=[project("write", by_project())])
 async def pause_project(project: str, session: Session) -> ProjectOut:
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     row = await find_project(session, project)
@@ -123,7 +127,7 @@ async def pause_project(project: str, session: Session) -> ProjectOut:
     return await project_out(session, row)
 
 
-@router.post("/projects/{project}/resume")
+@router.post("/projects/{project}/resume", dependencies=[project("write", by_project())])
 async def resume_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Let the scheduler start the project's tasks again, filling its pool's free slots after the response."""
     row = await find_project(session, project)

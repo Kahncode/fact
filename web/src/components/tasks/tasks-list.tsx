@@ -8,6 +8,8 @@ import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { indexTasks, taskColumns, type Joined } from "@/components/tasks/task-columns";
 import type { TaskIndex } from "@/components/tasks/task-status";
+import { Callout } from "@/components/ui/callout";
+import { Heading, HeadingCount } from "@/components/ui/heading";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
@@ -36,12 +38,12 @@ function Group({
 }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <Heading level="section" className="flex items-center gap-2">
         <Icon name={icon} className="text-ink-muted" />
         {title}
-        <span className="font-mono text-sm font-bold text-muted-foreground">{count}</span>
+        <HeadingCount value={count} />
         {extra}
-      </h2>
+      </Heading>
       {children}
     </section>
   );
@@ -128,22 +130,22 @@ const OPTIMISTIC_NOTE =
 function IncompatibleBanner({ tasks }: { tasks: readonly Task[] }) {
   if (tasks.some((task) => task.hold === "factory")) {
     return (
-      <p role="status" className="rounded-md border bg-status-failed/10 px-3 py-2 text-sm">
+      <Callout tone="error" role="status">
         Its tasks are held by a factory problem: see{" "}
         <Link to="/" className="font-medium underline">
           Home
         </Link>
         .
-      </p>
+      </Callout>
     );
   }
   if (!tasks.some((task) => task.hold === "incompatible")) return null;
   return (
-    <p role="status" className="rounded-md border bg-status-failed/10 px-3 py-2 text-sm">
+    <Callout tone="error" role="status">
       This version of fact cannot run the project: the fact range its{" "}
       <code>.fact/project.yaml</code> declares leaves it out. Its tasks wait until a fact version in
       that range runs it.
-    </p>
+    </Callout>
   );
 }
 

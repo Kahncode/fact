@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-
-import { Select } from "@/components/ui/select";
 import { trackerQuery } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { Field, Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import {
   COMPLEXITIES,
   hasFilters,
@@ -19,23 +19,11 @@ import {
   type TasksSearch,
 } from "@/lib/tasks-search";
 import { useSettled } from "@/lib/use-settled";
-import { cn } from "@/lib/utils";
 
 // All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own
 // fields and labels, applied in the page as the list is fact's copy; a notice under it sends the same search to the
 // task tracker for everything else. The Finished view has the same toolbar without the toggle, the state and the order
 // (its tasks are closed, newest closed first), its filters applied by the API.
-
-const fieldClass = "h-8 rounded-md border bg-card px-2 text-sm";
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {label}
-      {children}
-    </label>
-  );
-}
 
 function Choice<T extends string>({
   label,
@@ -83,28 +71,21 @@ function OpenClosed({
   onChange: (search: TasksSearch) => void;
 }) {
   const option = (label: string, count: number | undefined, closed: boolean) => (
-    <button
-      type="button"
-      aria-pressed={Boolean(search.closed) === closed}
+    <FilterChip
+      pressed={Boolean(search.closed) === closed}
       onClick={() => {
         onChange(
           closed ? { ...search, closed: true, state: undefined } : { ...search, closed: undefined },
         );
       }}
-      className={cn(
-        "px-2.5 text-sm first:rounded-l-md last:rounded-r-md",
-        Boolean(search.closed) === closed
-          ? "bg-paper-sunken font-medium text-ink"
-          : "text-ink-muted hover:text-ink",
-      )}
     >
       {count ?? "–"} {label}
-    </button>
+    </FilterChip>
   );
   return (
-    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-      <span>Show</span>
-      <div role="group" aria-label="Open or closed" className="flex h-8 rounded-md border bg-card">
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-muted-foreground">Show</span>
+      <div role="group" aria-label="Open or closed" className="flex gap-1">
         {option("Open", counts?.open, false)}
         {option("Closed", counts?.closed, true)}
       </div>
@@ -142,9 +123,11 @@ export function TasksToolbar({
       }}
     >
       <Field label="Search">
-        <input
+        <Input
           type="search"
-          className={cn(fieldClass, "w-56")}
+          size="sm"
+          icon={<Icon name="search" />}
+          className="w-56"
           placeholder="Key or title"
           value={search.text ?? ""}
           onChange={(event) => {
@@ -197,7 +180,7 @@ export function TasksToolbar({
       {hasFilters(search) && (
         <Button
           type="button"
-          variant="ghost"
+          variant="link"
           size="sm"
           onClick={() => {
             onChange({ view: search.view, closed: search.closed, sort: search.sort });

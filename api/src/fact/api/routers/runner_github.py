@@ -14,6 +14,7 @@ from http import HTTPStatus
 from typing import Annotated
 
 from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
@@ -32,7 +33,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[RUNNER])
+router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 MAX_REPOSITORIES = 50

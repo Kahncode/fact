@@ -11,6 +11,7 @@ import { askOf, type InboxRow, type Notification } from "@/components/inbox/mode
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { RelativeTime } from "@/components/relative-time";
 import { ErrorState, Loading } from "@/components/states";
+import { Surface } from "@/components/ui/surface";
 import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +129,7 @@ export function NeedsYou({ project }: { project?: string | undefined }) {
         <p className="text-sm text-muted-foreground">Nothing in the inbox.</p>
       )}
       {rows.length > 0 && (
-        <div className="flex grow flex-col rounded-md border bg-card p-1">
+        <Surface padding="none" className="flex grow flex-col p-1">
           <ul aria-label="Inbox" className="flex flex-col">
             {rows.slice(0, HOME_SHOWN).map((row) => {
               const item = row.items[0];
@@ -148,7 +149,7 @@ export function NeedsYou({ project }: { project?: string | undefined }) {
             })}
           </ul>
           <More hidden={rows.length - HOME_SHOWN} link={link} />
-        </div>
+        </Surface>
       )}
     </HomeSection>
   );

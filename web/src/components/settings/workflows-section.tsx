@@ -7,6 +7,7 @@ import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github
 import { isFactory } from "@/lib/factory";
 import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import { Heading } from "@/components/ui/heading";
 import type { Column } from "@/lib/table";
 
 type StageSettings = Schemas["WorkflowOut"]["stages"][number];
@@ -112,9 +113,10 @@ function WorkflowCard({
   return (
     <article aria-label={workflow.name} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-heading text-lg">
-          {workflow.name} <code className="text-sm text-muted-foreground">{workflow.path}</code>
-        </h3>
+        <Heading level="subsection">
+          {workflow.name}{" "}
+          <code className="text-sm font-normal text-muted-foreground">{workflow.path}</code>
+        </Heading>
         <ViewOnGitHub project={project} path={workflow.path} lines={workflow.lines} />
       </div>
       <Fields>

@@ -2,6 +2,7 @@ import type { Schemas } from "@/api/client";
 import { apiDate, formatUntil } from "@/lib/format";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import { shortKey, taskRepo } from "@/lib/task-key";
+import type { Status } from "@/lib/status";
 
 // A task's status on the Tasks page, in a few words the UI writes from the API's structured fields (never a hold
 // sentence from the API): while a run goes, the run's own words (Starting, its stage, Waiting for you, for review or
@@ -24,20 +25,20 @@ export type StatusDetail =
 
 export interface TaskStatus {
   label: string;
-  /** The background class of its dot. */
-  tone: string;
+  /** The status its dot shows. */
+  tone: Status;
   detail?: StatusDetail | undefined;
   /** The run the status is about, while one goes: the status links to it. */
   runId?: string | undefined;
 }
 
 const TONES = {
-  queued: "bg-status-queued",
-  running: "bg-status-running",
-  waiting: "bg-status-waiting",
-  passed: "bg-status-passed",
-  failed: "bg-status-failed",
-} as const;
+  queued: "queued",
+  running: "running",
+  waiting: "waiting",
+  passed: "passed",
+  failed: "failed",
+} as const satisfies Record<Status, Status>;
 
 function openPR(run: TaskRun | null | undefined): StatusDetail | undefined {
   const pr = run?.prs?.find((each) => each.state !== "merged" && each.state !== "closed");
@@ -140,7 +141,7 @@ function heldStatus(task: Task): TaskStatus {
   }
   const outcome = task.last_run?.outcome;
   const label = outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "Ended";
-  return { label, ...waiting, detail: { kind: "text", text: "not started again" } };
+  return { label, ...waiting, detail: { kind: "text", text: "not started yet" } };
 }
 
 function closedStatus(task: Task): TaskStatus {
@@ -181,7 +182,7 @@ export const HELD_GROUPS = [
   "Paused",
   "Incompatible fact version",
   "Held by a factory problem",
-  "Not started again",
+  "Not started yet",
 ] as const;
 
 /** The held group a held task is listed under. */
@@ -203,7 +204,7 @@ export function heldGroup(task: Task): (typeof HELD_GROUPS)[number] {
     case "factory":
       return "Held by a factory problem";
     default:
-      return "Not started again";
+      return "Not started yet";
   }
 }
 

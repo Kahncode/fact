@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin, project
+from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.insight_schemas import Insights, ProjectInsights, WorkflowInsights
 from fact.api.insight_workflow import UnknownVersionError, workflow_insights
@@ -37,13 +39,13 @@ def _window(start: datetime | None, end: datetime | None) -> Window:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
-@router.get("/insights")
+@router.get("/insights", dependencies=[factory_admin()])
 async def get_insights(session: Session, start: From = None, end: To = None) -> Insights:
     """Count every project's runs created in [`from`, `to`) together, as a project's insights count its own (Home)."""
     return await insights(session, None, _window(start, end))
 
 
-@router.get("/projects/{project}/insights")
+@router.get("/projects/{project}/insights", dependencies=[project("read", by_project())])
 async def get_project_insights(project: str, session: Session, start: From = None, end: To = None) -> ProjectInsights:
     """
     Count the project's runs created in [`from`, `to`): per day by outcome, tasks done, cost, human share and per stage.
@@ -54,7 +56,7 @@ async def get_project_insights(project: str, session: Session, start: From = Non
     return await project_insights(session, project, await _project_id(session, project), window)
 
 
-@router.get("/projects/{project}/workflows/{workflow_type}/insights")
+@router.get("/projects/{project}/workflows/{workflow_type}/insights", dependencies=[project("read", by_project())])
 async def get_workflow_insights(  # noqa: PLR0913, PLR0917 - path, window and version
     project: str, workflow_type: str, session: Session, start: From = None, end: To = None, version: Version = None
 ) -> WorkflowInsights:

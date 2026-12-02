@@ -11,10 +11,13 @@ import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
-import { formatDuration, formatUsd } from "@/lib/format";
+import { Heading, HeadingCount } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
+import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
 import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 
 type Detail = Schemas["TaskDetail"];
 
@@ -26,12 +29,19 @@ type Detail = Schemas["TaskDetail"];
 // happens in the task tracker.
 
 /** Its runs added up, as the run page's figures: machine time and known cost, once it has a run. */
-function Totals({ totals }: { totals: Detail["totals"] }) {
+function Totals({ task, now }: { task: Detail; now: Date }) {
+  const totals = task.totals;
   if (!totals?.runs) return null;
+  // Wall time of every run, ticking while one is open, as each run's own header counts it (the stored machine time
+  // only moves when a step ends, and leaves out waits, so beside a run's it would read lower and jump).
+  const seconds = task.runs.reduce(
+    (sum, run) => sum + (elapsedSeconds(run.started_at, run.ended_at, now) ?? 0),
+    0,
+  );
   return (
     <>
-      <Figure label="Machine time" icon="time">
-        {formatDuration(totals.machine_seconds)}
+      <Figure label="Run time" icon="time">
+        {formatDuration(seconds)}
       </Figure>
       <Figure label="Total cost" icon="cost">
         {formatUsd(totals.cost_usd)}
@@ -46,7 +56,17 @@ function capitalized(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function Header({ project, task, note }: { project: string; task: Detail; note: ReactNode }) {
+function Header({
+  project,
+  task,
+  note,
+  now,
+}: {
+  project: string;
+  task: Detail;
+  note: ReactNode;
+  now: Date;
+}) {
   return (
     <DetailHeader
       above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
@@ -55,10 +75,10 @@ function Header({ project, task, note }: { project: string; task: Detail; note: 
       below={note}
       facts={
         <>
-          <StatusChip tone={STATE_TONES[task.state]}>
+          <StatusChip status={STATE_TONES[task.state]}>
             {capitalized(STATE_LABELS[task.state])}
           </StatusChip>
-          <Totals totals={task.totals} />
+          <Totals task={task} now={now} />
         </>
       }
     />
@@ -69,7 +89,7 @@ function OpenPullRequests({ task }: { task: Detail }) {
   const prs = openPullRequests(task.runs);
   if (prs.length === 0) return null;
   return (
-    <p className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm">
+    <p className={cn(CARD, "flex flex-wrap items-center gap-3 p-3 text-sm")}>
       <span className="font-medium">Open pull request</span>
       {prs.map((pr) => (
         <PullRequestLink key={pr.url} pr={pr} withRepo />
@@ -95,9 +115,11 @@ export function Description({
   placeholder?: boolean;
 }) {
   return (
-    <section aria-label="Description" className="overflow-hidden rounded-md border bg-card">
+    <section aria-label="Description" className={cn(CARD, "overflow-hidden")}>
       <div className="flex items-center justify-between gap-2 border-b bg-paper-sunken/50 px-4 py-1.5">
-        <h2 className="font-sans text-sm font-medium text-muted-foreground">Description</h2>
+        <Heading level="label" as="h2">
+          Description
+        </Heading>
         {!placeholder && task.body.trim() && (
           <CopyButton text={task.body} label="Copy the description" />
         )}
@@ -131,7 +153,7 @@ export function TaskDetail({
   const now = useNow();
   return (
     <div className="flex flex-col gap-6">
-      <Header project={project} task={task} note={note} />
+      <Header project={project} task={task} note={note} now={now} />
       {/* The main column, then the sidebar at its right from 1280 px (under it below). */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -139,15 +161,11 @@ export function TaskDetail({
           <OpenPullRequests task={task} />
           <Description task={task} placeholder={placeholder} />
           <section aria-label="Runs" className="flex flex-col gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <Heading level="section" className="flex items-center gap-2">
               <Icon name="runs" className="text-ink-muted" />
               Runs
-              {!placeholder && (
-                <span className="font-mono text-sm font-bold text-muted-foreground">
-                  {task.runs.length}
-                </span>
-              )}
-            </h2>
+              {!placeholder && <HeadingCount value={task.runs.length} />}
+            </Heading>
             {placeholder ? (
               <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
             ) : (

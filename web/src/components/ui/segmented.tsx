@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 // A segmented control: a few mutually exclusive choices side by side in one sunken track, the chosen one raised. The
-// Tasks tab's view (Queue | All tasks) and the inbox's filters. Each choice is a button with `aria-pressed`.
+// Tasks tab's view (Queue | All tasks) and the inbox's filters. The chosen one's radius is the track's less its
+// padding (a mark inside a control, `rounded-xs`). Each choice is a button with `aria-pressed`.
 
 export interface Segment<T extends string> {
   id: T;
@@ -17,6 +18,7 @@ export function Segmented<T extends string>({
   segments,
   value,
   onChange,
+  disabled = false,
   className,
 }: {
   /** The group's accessible name. */
@@ -24,6 +26,8 @@ export function Segmented<T extends string>({
   segments: readonly Segment<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** Every choice disabled, such as while a change is saved. */
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -39,11 +43,12 @@ export function Segmented<T extends string>({
             key={segment.id}
             type="button"
             aria-pressed={active}
+            disabled={disabled}
             onClick={() => {
               onChange(segment.id);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1 text-sm whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+              "inline-flex items-center gap-1.5 rounded-xs px-3 py-1 text-sm whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
               active ? "bg-card font-medium text-ink shadow-sm" : "text-ink-muted hover:text-ink",
             )}
           >

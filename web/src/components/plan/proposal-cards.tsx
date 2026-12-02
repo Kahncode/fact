@@ -10,7 +10,10 @@ import {
   ReadyToggle,
   type CardText,
 } from "@/components/plan/card-parts";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/surface";
 import type { ProposedTask } from "@/lib/proposal";
+import { cn } from "@/lib/utils";
 
 // One card of the Tasks tab: a task to create (new, or created once applied, with its link); an edit of an existing
 // task is `EditCard`. Each has the planned/ready toggle, its
@@ -61,7 +64,7 @@ export function Shell({
     <li
       aria-label={label}
       style={{ marginLeft: `${String(depth * 1.5)}rem` }}
-      className="flex flex-col gap-2 rounded-md border bg-card p-3"
+      className={cn(CARD, "flex flex-col gap-2 p-3")}
     >
       {children}
     </li>
@@ -120,14 +123,16 @@ export function Opened({
 
 export function OpenButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="tertiary"
+      size="sm"
       aria-expanded={open}
       onClick={onToggle}
-      className="text-xs text-sage-ink hover:underline"
+      className="self-start"
     >
       {open ? "Hide details" : "Details"}
-    </button>
+    </Button>
   );
 }
 

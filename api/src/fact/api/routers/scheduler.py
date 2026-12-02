@@ -13,6 +13,7 @@ The scheduler: `start_next` by hand, what it would do, and (dev only) its on/off
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
+from fact.api.auth.policy import factory_admin, service
 from fact.api.deps import get_session
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
@@ -43,37 +44,37 @@ async def _state(request: Request, session: AsyncSession) -> SchedulerState:
     return SchedulerState(switch=dev, on=await is_on(session) if dev else None)
 
 
-@router.post("/scheduler/run-next", dependencies=[USER])
+@router.post("/scheduler/run-next", dependencies=[USER, factory_admin()])
 async def scheduler_run_next(request: Request) -> list[NextStart]:
     """Call `start_next` once for every pool, whether the scheduler is on or off; say what each started or why not."""
     state = request.app.state
     return [await start_next(state, pool.name, ignore_switch=True) for pool in state.settings.pools]
 
 
-@router.get("/scheduler/preview", dependencies=[USER])
+@router.get("/scheduler/preview", dependencies=[USER, factory_admin()])
 async def scheduler_preview(request: Request) -> SchedulerPreview:
     """List the ready tasks in the order `start_next` would start them, and why each one waits, if it does."""
     return await preview(request.app.state)
 
 
-@router.get("/scheduler/active", dependencies=[SERVICE])
+@router.get("/scheduler/active", dependencies=[SERVICE, service()])
 async def active_runs(session: Session) -> ActiveRuns:
     return ActiveRuns(active=sum((await active_by_project(session)).values()))
 
 
-@router.get("/scheduler", dependencies=[USER])
+@router.get("/scheduler", dependencies=[USER, factory_admin()])
 async def scheduler_state(request: Request, session: Session) -> SchedulerState:
     return await _state(request, session)
 
 
-@dev_router.post("/scheduler/on", dependencies=[USER])
+@dev_router.post("/scheduler/on", dependencies=[USER, factory_admin()])
 async def scheduler_on(request: Request, session: Session, background: BackgroundTasks) -> SchedulerState:
     await set_on(session, on=True)
     background.add_task(start_all, request.app.state)
     return await _state(request, session)
 
 
-@dev_router.post("/scheduler/off", dependencies=[USER])
+@dev_router.post("/scheduler/off", dependencies=[USER, factory_admin()])
 async def scheduler_off(request: Request, session: Session) -> SchedulerState:
     await set_on(session, on=False)
     return await _state(request, session)

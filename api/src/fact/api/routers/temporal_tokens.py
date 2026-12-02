@@ -11,6 +11,7 @@ from http import HTTPStatus
 from typing import Any
 
 from fact.api.auth import PUBLIC, RUNNER
+from fact.api.auth.policy import public, runner
 from fact.api.auth.scope import caller_pool
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fastapi import APIRouter, HTTPException, Request
@@ -28,14 +29,14 @@ def _signer(request: Request) -> TemporalJwtSigner | None:
     return getattr(request.app.state, "temporal_jwt", None)
 
 
-@router.get("/temporal/jwks", dependencies=[PUBLIC])
+@router.get("/temporal/jwks", dependencies=[PUBLIC, public()])
 async def temporal_jwks(request: Request) -> dict[str, Any]:
     """Return the public keys Temporal JWTs are signed with (none while the API has no key)."""
     signer = _signer(request)
     return signer.jwks() if signer is not None else {"keys": []}
 
 
-@router.post("/runner/temporal-token", dependencies=[RUNNER])
+@router.post("/runner/temporal-token", dependencies=[RUNNER, runner()])
 async def temporal_token(request: Request) -> TemporalTokenOut:
     """Issue a `<namespace>:worker` Temporal JWT to the runner asking."""
     signer = _signer(request)

@@ -17,6 +17,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
+from fact.api.auth.policy import factory_admin, project, service
+from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
@@ -101,7 +103,7 @@ class Abandoned(BaseModel):
     pr_errors: list[str] = Field(default_factory=list)  # the PRs that could not be closed, and why
 
 
-@router.post("/projects", dependencies=[USER], status_code=status.HTTP_201_CREATED)
+@router.post("/projects", dependencies=[USER, factory_admin()], status_code=status.HTTP_201_CREATED)
 async def create_project(body: ProjectCreate, request: Request, session: Session) -> ProjectCreated:
     """Register the project `onboarding`, open its onboarding task and start it, past the pool's cap."""
     if is_factory(body.name):
@@ -136,7 +138,7 @@ async def _start(request: Request, session: AsyncSession, key: str) -> tuple[str
     return started.run_id, None
 
 
-@router.get("/projects/{project}/onboarding", dependencies=[USER])
+@router.get("/projects/{project}/onboarding", dependencies=[USER, project("read", by_project())])
 async def get_onboarding(project: str, session: Session) -> Onboarding:
     """Return the project's onboarding task and its latest run; 404 when the project or the task is unknown."""
     row = await find_project(session, project)
@@ -160,7 +162,7 @@ async def get_onboarding(project: str, session: Session) -> Onboarding:
     return Onboarding(project=row.name, status=row.status, task=state, run=run)
 
 
-@router.post("/projects/{project}/activate", dependencies=[SERVICE])
+@router.post("/projects/{project}/activate", dependencies=[SERVICE, service()])
 async def activate_project(project: str, request: Request, session: Session) -> ProjectOut:
     """Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable."""
     row = await find_project(session, project)
@@ -171,7 +173,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
     return await project_out(session, row)
 
 
-@router.post("/projects/{project}/abandon", dependencies=[USER])
+@router.post("/projects/{project}/abandon", dependencies=[USER, project("write", by_project())])
 async def abandon(
     project: str, body: AbandonIn, request: Request, session: Session, background: BackgroundTasks
 ) -> Abandoned:

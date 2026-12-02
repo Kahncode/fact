@@ -12,6 +12,8 @@ from typing import Annotated, Any
 
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.authenticator import Caller
+from fact.api.auth.policy import project, service
+from fact.api.auth.resolvers import by_run
 from fact.api.deps import get_session
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorKind, MessageSource
@@ -89,7 +91,7 @@ async def _act(request: Request, session: AsyncSession, run_id: str, action: Ses
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/session/messages", dependencies=[USER])
+@router.post("/runs/{run_id}/session/messages", dependencies=[USER, project("write", by_run())])
 async def send_message(run_id: str, body: MessageIn, request: Request, session: Session) -> Touched:
     """Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking)."""
     if not body.text.strip():
@@ -98,7 +100,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     return await _act(request, session, run_id, action)
 
 
-@router.put("/runs/{run_id}/session/output", dependencies=[USER])
+@router.put("/runs/{run_id}/session/output", dependencies=[USER, project("write", by_run())])
 async def edit_output(run_id: str, body: OutputIn, request: Request, session: Session) -> Touched:
     """
     Replace the step's current output with the person's edit (a card edited in the planning view).
@@ -110,7 +112,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     return await _act(request, session, run_id, action)
 
 
-@router.post("/runs/{run_id}/session/apply", dependencies=[USER])
+@router.post("/runs/{run_id}/session/apply", dependencies=[USER, project("write", by_run())])
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
     return await _act(
@@ -118,14 +120,14 @@ async def apply(run_id: str, request: Request, session: Session) -> Touched:
     )
 
 
-@router.post("/runs/{run_id}/session/finish", dependencies=[USER])
+@router.post("/runs/{run_id}/session/finish", dependencies=[USER, project("write", by_run())])
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionKind.FINISH, author=author_of(request))
     return await _act(request, session, run_id, action)
 
 
-@router.get("/runs/{run_id}/session", dependencies=[USER])
+@router.get("/runs/{run_id}/session", dependencies=[USER, project("read", by_run())])
 async def session_status(run_id: str, request: Request, session: Session) -> SessionStatus:
     """Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none."""
     run, handle = await run_handle(request, session, run_id)
@@ -140,7 +142,7 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
     return live.session
 
 
-@router.put("/runs/{run_id}/messages/{key}", dependencies=[SERVICE])
+@router.put("/runs/{run_id}/messages/{key}", dependencies=[SERVICE, service()])
 async def record_message(run_id: str, key: Key, body: RecordedMessageIn, session: Session) -> MessageOut:
     """Add a message to the run's task's conversation, once per key: recording it again returns the first."""
     run = await session.get(Run, run_id)
@@ -160,7 +162,7 @@ async def record_message(run_id: str, key: Key, body: RecordedMessageIn, session
     return _out(row)
 
 
-@router.get("/runs/{run_id}/conversation", dependencies=[USER])
+@router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run())])
 async def conversation(run_id: str, session: Session) -> list[MessageOut]:
     """Read the run's task's whole conversation, across all its runs, oldest first."""
     run = await session.get(Run, run_id)

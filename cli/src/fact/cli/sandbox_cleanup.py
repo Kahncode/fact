@@ -33,6 +33,7 @@ from fact.core.sandboxes import (
     SANDBOXES_SUBDIR,
     VOLUME_PREFIX,
     image_tag,
+    stock_tag,
 )
 from fact.core.settings import Settings
 
@@ -199,7 +200,7 @@ def named_tags(settings: Settings, report: Report) -> set[str] | None:
 
     None when a pin's sandboxes cannot be read, so no image is taken for an orphan.
     """
-    tags: set[str] = set()
+    tags: set[str] = {stock_tag()}  # fact's stock light image, any project's light workspace
     root = settings.pinned_dir / PROJECTS_SUBDIR
     removed = set(report.removed)
     projects = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []

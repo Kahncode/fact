@@ -5,6 +5,7 @@ import { LiveQuery } from "@/components/states";
 import { Description } from "@/components/tasks/task-detail";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
+import { Heading } from "@/components/ui/heading";
 import { useNow } from "@/lib/use-now";
 
 // The task an inbox item is about, under what it asks (docs/spec/11-ui-and-notifications.md, Inbox): what a person
@@ -15,7 +16,7 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
   const task = useTask(project, taskKey);
   const now = useNow();
   return (
-    <section aria-label="Task" className="@container flex min-w-0 flex-col gap-4 border-t pt-5">
+    <section aria-label="Task" className="@container flex min-w-0 flex-col gap-4 border-t pt-6">
       <LiveQuery
         query={task}
         source="the task tracker"
@@ -25,7 +26,9 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
         {(detail, { placeholder, note }) => (
           <>
             <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="text-xl font-semibold wrap-anywhere">{detail.title || detail.key}</h3>
+              <Heading level="subsection" className="wrap-anywhere">
+                {detail.title || detail.key}
+              </Heading>
               <TaskLink project={project} taskKey={detail.key} url={detail.url} />
               {note}
             </div>
@@ -33,10 +36,10 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
               <div className="flex min-w-0 flex-col gap-4">
                 <Description task={detail} placeholder={placeholder} />
                 <div className="flex flex-col gap-2">
-                  <h4 className="flex items-center gap-2 font-sans text-sm font-semibold">
-                    <Icon name="runs" className="text-ink-muted" />
+                  <Heading level="label" as="h4" className="flex items-center gap-2">
+                    <Icon name="runs" />
                     Runs
-                  </h4>
+                  </Heading>
                   {placeholder ? (
                     <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
                   ) : (

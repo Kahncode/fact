@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { isDraftKey } from "@/lib/task-key";
+import type { Status } from "@/lib/status";
 
 // The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
 // Pages, refined: Tasks): `?view=all&closed=true&state=blocked&label=fact:ready&type=bug&priority=high&text=login`,
@@ -28,14 +29,14 @@ export const STATE_LABELS: Record<TaskState, string> = {
   needs_human: "needs you",
   closed: "closed",
 };
-/** The background class of a task state's dot. */
-export const STATE_TONES: Record<TaskState, string> = {
-  ready: "bg-status-passed",
-  running: "bg-status-running",
-  blocked: "bg-status-queued",
-  planned: "bg-status-queued",
-  needs_human: "bg-status-waiting",
-  closed: "bg-status-queued",
+/** The status a task state's dot shows. */
+export const STATE_TONES: Record<TaskState, Status> = {
+  ready: "passed",
+  running: "running",
+  blocked: "queued",
+  planned: "queued",
+  needs_human: "waiting",
+  closed: "queued",
 };
 
 export const TASK_TYPES = ["feature", "bug", "chore"] as const;

@@ -20,7 +20,7 @@ export function DayMarks({
           highlight(day.day) && (
             <span
               key={day.day}
-              className="absolute inset-y-0 rounded-full bg-sage-ink"
+              className="absolute inset-y-0 bg-sage-ink"
               style={{
                 left: `calc(${String((index / days.length) * 100)}% + 1px)`,
                 width: `calc(${String(100 / days.length)}% - 2px)`,

@@ -24,3 +24,4 @@ Read only the sections a task points you to.
 | [17-future-ideas.md](17-future-ideas.md) | Ideas not in v0 |
 | [18-sources.md](18-sources.md) | Links |
 | [19-cloud.md](19-cloud.md) | M5: hosted control plane on Railway and Supabase, runner connectivity and credentials, auth on every route, webhooks |
+| [20-site.md](20-site.md) | The site on sofact.dev: hosting, `site/`, the landing page's sections, the look, illustrations, signup and privacy, the docs plan, the self-updating page, approved mockups |

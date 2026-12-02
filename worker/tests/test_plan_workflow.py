@@ -63,7 +63,7 @@ async def _waiting(handle: WorkflowHandle, turns: int) -> WorkflowStatus:
         session = getattr(status, "session", None)
         return session is not None and session.state == SessionState.WAITING and session.turns == turns
 
-    return await until_status(handle, ready, idle=True)
+    return await until_status(handle, ready, idle=True, timer=True)  # the idle window's timer runs
 
 
 async def _act(handle: WorkflowHandle, action: SessionActionKind, text: str = "") -> None:

@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
+from fact.api.auth.policy import project, service
+from fact.api.auth.resolvers import by_run
 from fact.api.deps import get_session
 from fact.api.notification_resolve import output_recorded
 from fact.api.run_schemas import OutputIn, OutputOut
@@ -30,7 +32,7 @@ async def outputs_by_run(session: AsyncSession, run_ids: Sequence[str]) -> dict[
     return found
 
 
-@router.put("/runs/{run_id}/outputs/{key}", dependencies=[SERVICE])
+@router.put("/runs/{run_id}/outputs/{key}", dependencies=[SERVICE, service()])
 async def record_output(run_id: str, key: Key, body: OutputIn, session: Session) -> OutputOut:
     """
     Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
@@ -67,7 +69,7 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
     return row
 
 
-@router.get("/runs/{run_id}/outputs", dependencies=[USER])
+@router.get("/runs/{run_id}/outputs", dependencies=[USER, project("read", by_run())])
 async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
     if await session.get(Run, run_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")

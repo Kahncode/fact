@@ -4,11 +4,11 @@ import { Icon } from "@/components/icons";
 import { KindIcon } from "@/components/inbox/kind-icon";
 import { LinkifiedText } from "@/components/linkified-text";
 import { NeedKind } from "@/components/needs-you/need";
-import { cn } from "@/lib/utils";
+import { Callout } from "@/components/ui/callout";
 
 // The Needs you card (docs/spec/11-ui-and-notifications.md, Inbox): what a task or a run needs from a person, in one
 // line, and the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
-// and in the step's panel, with its need's kind icon; framed as Home's banners are.
+// and in the step's panel, with its need's kind icon, in the attention Callout's frame.
 
 export function NeedsYouCard({
   reason,
@@ -25,9 +25,8 @@ export function NeedsYouCard({
   error?: string | undefined;
 }) {
   const kind = useContext(NeedKind);
-  // the 14rem basis is a width only beside the buttons: in the column it would be a height
-  const line = (basis: string) => (
-    <p className={cn("flex min-w-0 items-center gap-2.5 wrap-anywhere", basis)}>
+  const line = (
+    <p className="flex min-w-0 items-center gap-2 wrap-anywhere">
       {kind ? (
         <KindIcon kind={kind} className="size-5" />
       ) : (
@@ -39,27 +38,28 @@ export function NeedsYouCard({
     </p>
   );
   const buttons = children && <div className="flex flex-wrap gap-2">{children}</div>;
+  const alert = error && (
+    <p role="alert" className="text-sm text-status-failed">
+      {error}
+    </p>
+  );
   return (
-    <section
-      aria-label="Needs you"
-      className="flex flex-col gap-2 rounded-md border border-status-waiting/50 bg-card px-4 py-3 text-sm"
-    >
+    <section aria-label="Needs you">
       {body ? (
-        <>
-          {line("")}
-          {body}
-          {buttons}
-        </>
+        <Callout tone="attention" icon={null}>
+          <div className="flex flex-col gap-2">
+            {line}
+            {body}
+            {buttons}
+            {alert}
+          </div>
+        </Callout>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {line("flex-[1_1_14rem]")}
-          {buttons}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {error}
-        </p>
+        // without a body the buttons sit at the line's right, wrapping under it in a narrow column
+        <Callout tone="attention" icon={null} actions={buttons}>
+          {line}
+          {alert}
+        </Callout>
       )}
     </section>
   );
