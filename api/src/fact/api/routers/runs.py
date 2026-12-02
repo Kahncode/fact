@@ -1,6 +1,8 @@
 from typing import Annotated, Any
 
 from fact.api.auth import RUNNER, SERVICE, USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
 from fact.api.drafts import draft_run_ended
@@ -139,7 +141,7 @@ async def list_runs(
     return await list_rows(session, scope, limit, offset)
 
 
-@router.get("/runs/{run_id}", dependencies=[USER])
+@router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run())])
 async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
     """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
     run = await _run_or_404(session, run_id)

@@ -8,6 +8,8 @@ is safe for the box. An internal task's row is its own truth, so there is nothin
 """
 
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_task
 from fact.api.projects import registered_ref
 from fact.api.routers.project_tasks import Session, _check_key
 from fact.api.routers.tasks import refresh_mirror
@@ -26,7 +28,7 @@ class TaskSynced(BaseModel):
     mirrored: bool  # False: the tracker has no such issue now (it left the mirror)
 
 
-@router.post("/projects/{project}/tasks/{key:path}/sync")
+@router.post("/projects/{project}/tasks/{key:path}/sync", dependencies=[project("write", by_task())])
 async def sync_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskSynced:

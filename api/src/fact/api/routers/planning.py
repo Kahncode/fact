@@ -13,6 +13,8 @@ is removed, a reopened one closed again.
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project, by_task
 from fact.api.deps import get_session
 from fact.api.drafts import create_draft, draft_not_started, reopen_draft
 from fact.api.mirror.store import find
@@ -51,7 +53,9 @@ async def _plan(state: State, session: AsyncSession, project: str, key: str) -> 
     return await start_task(state, body, session, plan=True)
 
 
-@router.post("/projects/{project}/drafts", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/projects/{project}/drafts", dependencies=[project("write", by_project())], status_code=status.HTTP_201_CREATED
+)
 async def new_task(project: str, body: DraftIn, request: Request, session: Session) -> DraftStarted:
     """Create a draft (New task) whose body is the person's first message, and start its planning run at once."""
     if not body.message.strip():
@@ -68,7 +72,11 @@ async def new_task(project: str, body: DraftIn, request: Request, session: Sessi
     return DraftStarted(key=key, run=started)
 
 
-@router.post("/projects/{project}/tasks/{key:path}/plan", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/projects/{project}/tasks/{key:path}/plan",
+    dependencies=[project("write", by_task())],
+    status_code=status.HTTP_201_CREATED,
+)
 async def plan_task(project: str, key: str, request: Request, session: Session) -> RunStarted:
     """
     Plan: start the project's planning workflow on the task; 409 while it has a run going.
