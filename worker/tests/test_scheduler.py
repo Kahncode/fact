@@ -7,15 +7,15 @@ On the local dev server: the time-skipping server does not implement Schedules.
 from datetime import timedelta
 
 import pytest
+import temporal_server
 from fact.core.scheduler import SCHEDULE_ID
 from fact.worker.scheduler import delete_leftover_schedule
 from temporalio.client import Schedule, ScheduleActionStartWorkflow, ScheduleIntervalSpec, ScheduleSpec
 from temporalio.service import RPCError
-from temporalio.testing import WorkflowEnvironment
 
 
 async def test_leftover_schedule_is_deleted() -> None:
-    async with await WorkflowEnvironment.start_local() as env:
+    async with await temporal_server.start_local() as env:
         schedule = Schedule(
             action=ScheduleActionStartWorkflow("SchedulerTick", id="tick", task_queue="control"),
             spec=ScheduleSpec(intervals=[ScheduleIntervalSpec(every=timedelta(seconds=30))]),

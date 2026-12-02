@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
+import temporal_server
 from fact.core.gates import (
     SEND_MESSAGE,
     STATUS,
@@ -78,7 +79,7 @@ class _Connection:
 
 @pytest.fixture(scope="module")  # one test server per module: starting one costs about half a second
 async def env() -> AsyncIterator[WorkflowEnvironment]:
-    async with await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as e:
+    async with await temporal_server.start_time_skipping(data_converter=pydantic_data_converter) as e:
         yield e
 
 

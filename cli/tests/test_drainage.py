@@ -11,13 +11,13 @@ from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 
 import pytest
+import temporal_server
 from fact.cli import drainage
 from fact.core.settings import Settings
 from temporalio import workflow
 from temporalio.api.workflowservice.v1 import SetWorkerDeploymentCurrentVersionRequest
 from temporalio.client import Client, WorkflowHandle
 from temporalio.common import VersioningBehavior, WorkerDeploymentVersion
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker, WorkerDeploymentConfig
 
 TEMPORAL = shutil.which("temporal")
@@ -78,9 +78,7 @@ async def _until(predicate: Callable[[], Awaitable[bool]]) -> None:
 async def test_an_old_version_needs_a_worker_until_its_last_run_ends() -> None:
     queue = f"wf-drain-{uuid.uuid4().hex[:8]}"
     old, new = (queue, "old"), (queue, "new")
-    env_cm = await WorkflowEnvironment.start_local(
-        dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
-    )
+    env_cm = await temporal_server.start_local(dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE)
     async with env_cm as env, AsyncExitStack() as stack:
         settings = Settings(temporal={"address": env.client.service_client.config.target_host})
         await stack.enter_async_context(_worker(env.client, queue, "old"))

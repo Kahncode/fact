@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import temporal_server
 from api_bridge import TemporalStub, serve_api
 from fact.core.activity_contract import CONTROL_QUEUE
 from fact.core.enums import RunOutcome
@@ -21,7 +22,6 @@ from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fastapi import FastAPI
 from temporalio.contrib.pydantic import pydantic_data_converter
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 QUEUE = "wf-acme"
@@ -73,7 +73,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
     api: FastAPI, settings: Settings
 ) -> None:
     async with (
-        await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as env,
+        await temporal_server.start_time_skipping(data_converter=pydantic_data_converter) as env,
         httpx.AsyncClient(  # with the local credential, as the workers' client
             transport=httpx.ASGITransport(app=api), base_url=BASE, headers=auth_headers(settings)
         ) as client,

@@ -64,6 +64,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = ["S101", "INP001"] # asserts; tests dirs are not packages
+"testing/*" = ["S101", "INP001"] # test helpers shared by every package's tests, and their own tests
 "core/migrations/*" = ["INP001"] # Alembic env and versions are scripts, not packages
 ".claude/skills/*" = ["INP001", "T201"] # standalone scripts that print
 ".claude/hooks/*" = ["INP001", "T201", "S603", "S607", "PLW1510", "C901", "PLR0911", "FBT001"] # hook scripts talk through stdout/stderr and run git/formatters
@@ -94,7 +95,7 @@ source_modules = ["fact.api", "fact.cli"]
 forbidden_modules = ["fact.sdk"]
 
 [tool.pytest.ini_options]
-testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "scripts/tests"]
+testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "scripts/tests", "testing"]
 # importlib: same test file names across packages. -n: one worker per CPU, at most 4 (agents in containers see the
 # host's CPU count and several runs share a machine); `-n0` runs in-process, for a debugger or `-s`.
 addopts = "--import-mode=importlib -n auto --maxprocesses=4"
