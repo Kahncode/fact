@@ -1,18 +1,18 @@
 # Web app design system
 
-The rules for how the web app (`web/`) looks. Read this before you design, plan or change any UI; follow it over what a page happens to do today. See it rendered, light and dark side by side, in `index.html` (open it from the disk).
+The rules for how the web app (`web/`) looks. Read this before you design, plan or change any UI; follow it over what a page happens to do today. See it rendered, light and dark side by side, in `web/design/index.html` (open it from the disk). Its tokens and that page live next to the code that builds from them, as `docs/` is inert.
 
 | File | What it is |
 | --- | --- |
 | `DESIGN.md` | This file: the rules, for agents and people. |
-| `tokens.json` | Every token, light and dark. The source of truth for the design. |
-| `index.html` | The preview: every token and component in both themes, with measured contrast. Self-contained; the token CSS inside is generated. |
-| `scripts/design_system.py` | `uv run python scripts/design_system.py` writes the token block (both themes) from `tokens.json` into `index.html` and into the app's `web/src/styles/index.css`; `--check` fails when either is stale (CI runs it through `scripts/tests/test_design_system.py`). |
+| `web/design/tokens.json` | Every token, light and dark. The source of truth for the design. |
+| `web/design/index.html` | The preview: every token and component in both themes, with measured contrast. Self-contained; the token CSS inside is generated. |
+| `scripts/design_system.py` | `uv run python scripts/design_system.py` writes the token block (both themes) from `tokens.json` into `web/design/index.html` and into the app's `web/src/styles/index.css`; `--check` fails when either is stale (CI runs it through `scripts/tests/test_design_system.py`). |
 | `scripts/site_tokens.py` | `uv run python scripts/site_tokens.py` writes the site's `site/src/styles/tokens.css` from `tokens.json` (light only); `--check` fails when it is stale (CI's `site` job). |
 
 Scope: the web app. The site (`site/`, `docs/spec/20-site.md`) shares these tokens and components and adds its own flair, in `site/DESIGN.md`. The brand (voice, personality, palette origin) is `docs/brand/`; the product's look and feel decision is `docs/spec/11-ui-and-notifications.md` (Look and feel, UI rules). Where this file and the spec disagree on how it looks, change this file or the spec on purpose, not by drift.
 
-**Changing it:** edit `tokens.json` (never the generated block of `index.css`), run `scripts/design_system.py` and `scripts/site_tokens.py`, look at `index.html` in both themes. A new component or variant is added to `index.html` in the same change as the code.
+**Changing it:** edit `tokens.json` (never the generated block of `index.css`), run `scripts/design_system.py` and `scripts/site_tokens.py`, look at `web/design/index.html` in both themes. A new component or variant is added to `web/design/index.html` in the same change as the code.
 
 ## Principles
 
@@ -94,6 +94,7 @@ Each row: the component (existing one in `web/src/components/`, or **new** if it
 | `FilterChip` (`ui/filter-chip`) | A filter toggle: square 32 px, border on `card`, pressed `sage-soft` with a `sage-ink` border, an optional mono count. |
 | `CountBadge` (`ui/count-badge`; the inbox badge) | The hand-drawn amber blob with a mono bold 12 px number: 24 px high, as wide as its digits need (`3`, `12`, `99+`), `badge-fill`. |
 | `StatusDot` (`ui/status-dot`) | `status="queued\|waiting\|running\|passed\|failed"` (the `Status` type of `lib/status.ts`), sizes 8, 10, 12, `pulse` for something going on now. Components take a status, never a `bg-status-*` class string. |
+| `SetupChecklist` (`repository-setup/setup-checklist`) | One repository's setup checks, advice only (`12-integrations.md`, Repository setup): a row per check with a small `StatusChip` (Passed `passed`, Advice `waiting`, Unknown `queued`; never failed), its title, message and the GitHub page to change it on. The only action a row carries is fact's own Sync labels (secondary, small, `writes`) on the labels row. Settings shows one section per repository; the onboarding view shows it under the current stage. |
 | `Segmented` (`ui/segmented`) | One of a few views, the chosen one raised on a sunken track; count in mono bold. |
 | `Select` (`ui/select`) | Native select with our caret; `field` (the field recipe, 32 px, `size="default"` 36 px) and `ghost`. |
 | `Input`, `Textarea`, `Field` (`ui/input`, `ui/textarea`; the recipe in `ui/field.ts`) | One field recipe, filled with `field` (the sunken paper) so it reads as an inset well on the page, a card, a dialog or a side panel; a `card` fill would leave a field in a card or side panel only a 1 px border. `border-input`, 6 px, sizes 32 and 36, `mono` for ids; hover darkens the border, focus lifts the fill to `card` with the ring; `error` is `border-status-failed/60` with a `help err` line. `Select`, `Checkbox` and `Radio` share the fill. A label above is the Label style (`Field`: label, field, then a `help` or `error` line); `icon` puts a search magnifier inside at the left. |

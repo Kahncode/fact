@@ -25,9 +25,11 @@ dev = [
     "fact-sdk",
     "fact-cli",
     "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
     "import-linter>=2.17",
     "moto[server]>=5.2.6",
     "pillow>=13.0.0",
+    "actionlint-py>=1.7.12.25",
 ]
 # The SDK `.railway/railway.py` is written with, pinned while it is in beta (`scripts/railway_config.py`)
 deploy = ["railway-sdk==0.7.0"]
@@ -93,7 +95,9 @@ forbidden_modules = ["fact.sdk"]
 
 [tool.pytest.ini_options]
 testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "scripts/tests"]
-addopts = "--import-mode=importlib" # same test file names across packages
+# importlib: same test file names across packages. -n: one worker per CPU, at most 4 (agents in containers see the
+# host's CPU count and several runs share a machine); `-n0` runs in-process, for a debugger or `-s`.
+addopts = "--import-mode=importlib -n auto --maxprocesses=4"
 asyncio_mode = "auto"
 # One event loop for the run, so a Temporal test server started once can serve a whole module (`temporal_env`).
 asyncio_default_fixture_loop_scope = "session"

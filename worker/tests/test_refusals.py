@@ -6,7 +6,7 @@ from dataclasses import replace
 import httpx
 from fact.core.refusals import RefusalClass, RefusalWorker
 from fact.worker.generation import Refused
-from fact.worker.refusals import Who, notify_refused, resolve_refusals
+from fact.worker.refusals import Who, notify_refused, resolve_key, resolve_refusals
 
 
 async def test_a_refused_version_sends_one_error_notification_per_version() -> None:
@@ -80,27 +80,18 @@ async def test_a_factory_refusal_names_the_project_whose_config_could_name_anoth
     assert (sent[0]["refusal"]["project"], sent[0]["refusal"]["file"]) == ("acme", ".fact/project.yaml")
 
 
-async def test_a_project_whose_version_loads_takes_its_refusals_out_of_the_inbox() -> None:
-    resolved: list[str] = []
-    listed = [
-        {"id": 1, "project_id": 7, "dedupe_key": "version_refused:acme:abc:"},
-        {
-            "id": 2,
-            "project_id": 8,
-            "dedupe_key": "version_refused:acme-two:def:",
-        },  # another project, sharing the prefix
-        {"id": 3, "project_id": None, "dedupe_key": "version_refused:acme:0123:"},  # an older worker sent no project
-    ]
+async def test_a_project_whose_version_loads_resolves_its_refusals_by_project_and_a_cause_that_passes_by_key() -> None:
+    sent: list[tuple[str, dict]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            by_project = "project" in request.url.params
-            items = [n for n in listed if not by_project or n["project_id"] is not None]
-            return httpx.Response(200, json={"items": items, "count": len(items)})
-        resolved.append(request.url.path)
-        return httpx.Response(200, json={})
+        sent.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(204)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await resolve_refusals(http, "http://api.test", "acme")
+        await resolve_key(http, "http://api.test", "machine_refused:control:git")
 
-    assert resolved == ["/api/v1/notifications/1/resolve", "/api/v1/notifications/3/resolve"]
+    assert sent == [  # the API matches `version_refused:acme:` by key, so one an older worker sent without a project too
+        ("/api/v1/refusals/resolve", {"project": "acme"}),
+        ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
+    ]

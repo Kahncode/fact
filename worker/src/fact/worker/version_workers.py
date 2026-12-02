@@ -31,6 +31,7 @@ from fact.worker.activities.conversation import ConversationActivities
 from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.gates import GateActivities
+from fact.worker.activities.github_runner import GitHubRunnerActivities
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
@@ -46,7 +47,7 @@ from fact.worker.activity_workers import Activity, activity_workers
 from fact.worker.deployments import deployment_config
 from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
-from fact.worker.registry import ApiRegistry
+from fact.worker.registry import ApiRegistry, Registry
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
@@ -101,6 +102,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     slots: Slots | None = None,
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
     run_github: RunGitHub | None = None,
+    registry: Registry | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
@@ -109,7 +111,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     version's pool, which `prepare_workspace` claims and `teardown_workspace` frees. `on_usage`: the runner's
     `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App the control
     activities use (the control worker's); `run_github` the runner's GitHub through the API, which the push asks its
-    write token of.
+    write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`).
     """
     default_sandbox = project.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
@@ -125,8 +127,9 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
     push = PushActivities(runner, run_github, reporter)
-    registry = ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner reads its pool's projects
+    registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
+    github_runner = GitHubRunnerActivities(github, settings.api_url, http, project.home_sha if project else None)
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
@@ -168,6 +171,9 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         onboarding.detect_home,
         onboarding.seed_home,
         onboarding.activate_project,
+        onboarding.repository_setup,
+        github_runner.dispatch_github_runner,
+        github_runner.cancel_github_runner,
     ]
 
 

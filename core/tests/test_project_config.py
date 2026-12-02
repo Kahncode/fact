@@ -114,9 +114,14 @@ def test_docker_only_field_refused_on_a_local_pool() -> None:
         RunnerPoolSettings(name="p", type="local", memory="4g")
 
 
+def test_a_runner_workflow_is_refused_off_a_github_pool() -> None:
+    with pytest.raises(ValidationError, match="workflow: only for type github"):
+        RunnerPoolSettings(name="pc", type="docker", workflow="runner.yaml")
+
+
 def test_planning_paths_match_whole_paths() -> None:
-    globs = ["docs/**", "tasks/backlog.md", "*.md"]
-    allowed = ["docs/spec/08-planning.md", "tasks/backlog.md", "AGENTS.md"]
+    globs = ["docs/**", "*.md"]
+    allowed = ["docs/spec/08-planning.md", "AGENTS.md"]
     assert [
-        p for p in [*allowed, "core/README.md", "tasks/0001.md", "core/x.py"] if planning_path_allowed(p, globs)
+        p for p in [*allowed, "core/README.md", "src/notes.md", "core/x.py"] if planning_path_allowed(p, globs)
     ] == (allowed)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 SCRIPT = SCRIPTS / "site_tokens.py"
-TOKENS = SCRIPTS.parent / "docs" / "web" / "design" / "tokens.json"
+TOKENS = SCRIPTS.parent / "web" / "design" / "tokens.json"
 
 
 def run(*args: str | Path) -> subprocess.CompletedProcess[str]:

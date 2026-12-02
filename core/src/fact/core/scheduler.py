@@ -25,6 +25,7 @@ from fact.core.capacity import RunnerSeen, capacity_hold, free_slots
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.pool_pause import PoolPause
+from fact.core.pools import GITHUB_POOL
 from fact.core.types import PRIORITIES, Priority
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -196,7 +197,10 @@ class _Slots:
         self.active = {p.project: p.active for p in ready.projects}
         self.caps = {p.pool: p.max_concurrent_runs for p in ready.pools}
         self.free = {p.pool: p.max_concurrent_runs - p.slots for p in ready.pools}
-        self.capacity = {p.pool: free_slots(p.runners) for p in ready.pools}
+        # a `github` pool's runs each dispatch their own job: only its cap counts
+        self.capacity = {
+            p.pool: p.max_concurrent_runs if p.pool_type == GITHUB_POOL else free_slots(p.runners) for p in ready.pools
+        }
         self.runners = {p.pool: p.runners for p in ready.pools}
         self.pauses = {p.pool: p.pause for p in ready.pools if p.pause is not None}
 

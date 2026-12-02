@@ -96,18 +96,6 @@
     "policy": "listed"
   },
   {
-    "method": "POST",
-    "path": "/api/v1/notifications/{notification_id}/resolve",
-    "class": "user",
-    "policy": "listed"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/notifications/{notification_id}/unresolve",
-    "class": "user",
-    "policy": "listed"
-  },
-  {
     "method": "GET",
     "path": "/api/v1/pools",
     "class": "user",
@@ -228,6 +216,12 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/repository-setup",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/resume",
     "class": "user",
@@ -313,6 +307,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/refusals/resolve",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/run-records",
     "class": "service",
     "policy": "service"
@@ -327,7 +327,7 @@
     "method": "GET",
     "path": "/api/v1/runner/github-identity",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -362,6 +362,12 @@
   {
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-token",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/status",
     "class": "runner",
     "policy": "runner(run)"
   },
@@ -406,6 +412,12 @@
     "path": "/api/v1/runs/{run_id}/gates/{gate_id}",
     "class": "user",
     "policy": "project(write, by_gate(gate_id, run_id))"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/github-dispatch",
+    "class": "service",
+    "policy": "service"
   },
   {
     "method": "POST",
@@ -483,7 +495,7 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/steps",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -537,7 +549,7 @@
     "method": "PATCH",
     "path": "/api/v1/steps/{step_id}",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "GET",

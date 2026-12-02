@@ -1,8 +1,9 @@
 """
-Keep the web app's design system consistent: `docs/web/design/tokens.json` is the source of truth.
+Keep the web app's design system consistent: `web/design/tokens.json` is the source of truth.
 
 `uv run python scripts/design_system.py` writes the token CSS (both themes) into the block between the
-`tokens:begin` and `tokens:end` markers of `docs/web/design/index.html` and of the app's `web/src/styles/index.css`.
+`tokens:begin` and `tokens:end` markers of the design page `web/design/index.html` and of the app's
+`web/src/styles/index.css`.
 `--check` writes nothing and exits 1 when either block is out of date, so the design and the app cannot drift.
 """
 
@@ -12,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DESIGN = ROOT / "docs" / "web" / "design"
+DESIGN = ROOT / "web" / "design"
 TOKENS = DESIGN / "tokens.json"
 PAGE = DESIGN / "index.html"
 APP_CSS = ROOT / "web" / "src" / "styles" / "index.css"

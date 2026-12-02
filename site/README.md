@@ -18,9 +18,9 @@ Node.js 22.23.4 or later and pnpm (`corepack enable` installs the version `packa
 | The built site with the signup Functions on `http://localhost:8788` (below)                          | `pnpm preview:functions`                                             |
 | Refresh the figures `src/data/facts.json` (from the repository root)                                 | `uv run python scripts/site_facts.py`                                |
 | Make the logomark and the illustrations blend into the paper (`dev` and `build` run it)              | `pnpm paper` (`uv run ../scripts/site_paper.py`)                     |
-| Regenerate the tokens after `docs/web/design/tokens.json` changed (from the repository root)         | `uv run python scripts/site_tokens.py` (`--check` fails while stale) |
+| Regenerate the tokens after `web/design/tokens.json` changed (from the repository root)              | `uv run python scripts/site_tokens.py` (`--check` fails while stale) |
 
-CI's `site` job runs lint, typecheck, the tests, the token check and the build on a change under `site/`, to `docs/web/design/tokens.json`, to `scripts/site_tokens.py`, to `scripts/site_paper.py` or to the logomark.
+CI's `site` job runs lint, typecheck, the tests, the token check and the build on a change under `site/`, to `web/design/tokens.json`, to `scripts/site_tokens.py`, to `scripts/site_paper.py` or to the logomark.
 
 ## Where things live
 

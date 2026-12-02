@@ -63,8 +63,8 @@ function tracker(source: ProjectSettings["task_source"]) {
   );
 }
 
-/** The task tracker and agents; `controls` (label sync) follow its fields. */
-export function GeneralSection({ project, controls }: { project: Project; controls: ReactNode }) {
+/** The task tracker and agents. */
+export function GeneralSection({ project }: { project: Project }) {
   const settings = settingsOf(project);
   if (!settings) return null;
   return (
@@ -77,19 +77,12 @@ export function GeneralSection({ project, controls }: { project: Project; contro
           {HARNESS_ACCOUNTS[settings.defaults.harness] ?? settings.defaults.harness}
         </Field>
       </Fields>
-      {controls}
     </FileSection>
   );
 }
 
-/** The project's repositories; `controls` (the GitHub access check) follow them. */
-export function RepositoriesSection({
-  project,
-  controls,
-}: {
-  project: Project;
-  controls: ReactNode;
-}) {
+/** The project's repositories. */
+export function RepositoriesSection({ project }: { project: Project }) {
   const settings = settingsOf(project);
   if (!settings) return null;
   return (
@@ -104,7 +97,6 @@ export function RepositoriesSection({
           </li>
         ))}
       </ul>
-      {controls}
     </FileSection>
   );
 }

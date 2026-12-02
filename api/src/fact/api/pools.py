@@ -133,7 +133,7 @@ def loads(  # noqa: PLR0913 - what a pool's load is made of
                 slots=sum(held.get(m.project, 0) for m in counted(found, pool.name)),
                 projects=names,
                 runners=runners.get(pool.name, []),
-                hold=capacity_hold(pool.name, runners.get(pool.name, [])),
+                hold="" if pool.runner_workflow else capacity_hold(pool.name, runners.get(pool.name, [])),
                 pause=(pauses or {}).get(pool.name),
             )
         )

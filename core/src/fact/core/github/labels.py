@@ -56,7 +56,7 @@ class LabelChange:
     action: LabelAction
 
 
-async def _existing_labels(client: httpx.AsyncClient, owner: str, repo: str) -> dict[str, dict]:
+async def existing_labels(client: httpx.AsyncClient, owner: str, repo: str) -> dict[str, dict]:
     """Every label on the repository, keyed by lower-cased name, following pagination."""
     labels: dict[str, dict] = {}
     url: str | None = f"/repos/{owner}/{repo}/labels?per_page=100"
@@ -67,7 +67,8 @@ async def _existing_labels(client: httpx.AsyncClient, owner: str, repo: str) -> 
     return labels
 
 
-def _differs(label: Label, existing: dict) -> bool:
+def differs(label: Label, existing: dict) -> bool:
+    """Whether `existing` (a label as GitHub lists it) has another name, color or description than `label`."""
     return (
         existing["name"] != label.name
         or existing["color"].upper() != label.color.upper()
@@ -80,7 +81,7 @@ async def sync_labels(
 ) -> list[LabelChange]:
     """Create the missing `labels` on `owner/repo` and fix color, description and case of existing ones."""
     owner, repo = split_full_name(full_name)
-    existing = await _existing_labels(client, owner, repo)
+    existing = await existing_labels(client, owner, repo)
     changes: list[LabelChange] = []
     for label in labels:
         current = existing.get(label.name.lower())
@@ -88,7 +89,7 @@ async def sync_labels(
         if current is None:
             await client.post(f"/repos/{owner}/{repo}/labels", json={"name": label.name, **body})
             changes.append(LabelChange(label.name, LabelAction.CREATED))
-        elif _differs(label, current):
+        elif differs(label, current):
             path = f"/repos/{owner}/{repo}/labels/{quote(current['name'], safe='')}"
             await client.patch(path, json={"new_name": label.name, **body})
             changes.append(LabelChange(label.name, LabelAction.UPDATED))

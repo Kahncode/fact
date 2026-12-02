@@ -76,6 +76,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_settings.test_labels_are_synced_on_the_task_repository",
         "test_project_settings.test_a_project_without_a_task_source_has_no_labels_to_sync",
     ],
+    ("/api/v1/projects/{project}/repository-setup", "GET"): [
+        "test_repository_setup.test_every_repository_gets_every_check_and_github_is_only_read",
+        "test_repository_setup.test_without_the_app_every_check_it_reads_is_unknown_and_the_answer_is_200",
+    ],
     ("/api/v1/projects/{project}/visibility", "PUT"): [
         "test_project_settings.test_a_project_is_public_only_while_every_repository_is",
         "test_project_settings.test_making_a_project_private_always_succeeds",
@@ -133,6 +137,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
+    ],
+    ("/api/v1/runs/{run_id}/github-dispatch", "PUT"): [
+        "test_github_jobs.test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once"
     ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
@@ -289,8 +296,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
     ],
-    ("/api/v1/notifications/{notification_id}/resolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
-    ("/api/v1/notifications/{notification_id}/unresolve", "POST"): ["test_notifications.test_resolve_by_hand_and_undo"],
+    ("/api/v1/refusals/resolve", "POST"): [
+        "test_refusal_notifications.test_the_control_worker_resolves_a_projects_refusals_and_only_refusals",
+        "test_refusal_notifications.test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox",
+    ],
     ("/api/v1/notifications/{notification_id}/read", "POST"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
@@ -303,6 +312,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
         "test_runner_github.test_refused_for_another_pools_run_an_ended_run_and_another_repository",
         "test_runner_github.test_without_the_app_the_api_says_so",
+    ],
+    ("/api/v1/runner/runs/{run_id}/status", "GET"): [
+        "test_github_jobs.test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run_alone",
     ],
     ("/api/v1/runner/github-job/credentials", "POST"): [
         "test_github_jobs.test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run_alone",

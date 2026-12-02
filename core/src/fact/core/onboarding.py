@@ -7,12 +7,13 @@ What the factory's `onboard` workflow reads, decides with and writes (`12-integr
 - `ScaffoldInput` and `ScaffoldResult`: the `scaffold` script's input and result (`fact.sdk.scaffold`), which writes
   fact's template where `.fact/` lacks it and returns the `.fact/` diff the `review` gate shows (with `diff_only`, it
   writes nothing and returns the diff alone, after the agents changed the branch).
-- The inputs of the control activities `detect_home`, `seed_home` and `activate_project`.
+- The inputs of the control activities `detect_home`, `seed_home`, `activate_project` and `repository_setup`.
 """
 
 from enum import StrEnum
 
 from fact.core.pools import DEFAULT_POOL
+from fact.core.repository_setup import MergePolicy, RepositorySetup
 from fact.core.types import DEFAULT_ROUTE, PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -100,6 +101,24 @@ class ActivateProjectInput(_Model):
     attempt: int
     project: str  # the subject
     task_key: str  # the onboarding task, closed as completed once the project is active
+
+
+class RepositorySetupInput(_Model):
+    """The `setup` stage: the checklist of the subject's home and the repositories and task source chosen for it."""
+
+    run_id: str
+    stage_id: str
+    attempt: int
+    home: str
+    repositories: list[str] = Field(default_factory=list)  # besides the home
+    task_repository: str | None = None
+    policy: MergePolicy = Field(default_factory=MergePolicy)
+
+
+class RepositorySetupResult(_Model):
+    """Each repository's checklist, the home first: advice for a person, never a reason to stop."""
+
+    repositories: list[RepositorySetup] = Field(default_factory=list)
 
 
 class Activated(_Model):

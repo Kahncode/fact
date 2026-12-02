@@ -5,12 +5,12 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 `ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
-from fact.core.pools import DEFAULT_POOL
+from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -105,6 +105,8 @@ class WorkspaceHandle(_Model):
     branches: dict[str, str] = Field(default_factory=dict)
     # full names whose branch, as prepared, lacks its default branch's head: a resumed branch `main` moved past
     behind_base: list[str] = Field(default_factory=list)
+    # when the runner's job started, on a `github` pool (its job's limit counts from it); None elsewhere
+    job_started_at: datetime | None = None
 
 
 class Usage(_Model):
@@ -211,6 +213,11 @@ class RunInput(_Model):
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
+    # a `github` pool's runner workflow (`.github/workflows/<file>`): the run dispatches it and its job alone polls
+    # `runner-github-<run_id>`; None: a pool whose runners poll `runner-<pool>`
+    runner_workflow: str | None = None
+    # a `github` pool's `job_deadline_margin`: this close to the job's limit the run starts no step and ends `needs_human`
+    job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
     # an interactive step keeps its slot and workspace this long after its last reply (`interactive.idle_release`)

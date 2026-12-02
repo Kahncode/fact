@@ -133,9 +133,9 @@ async def test_builds_each_sandbox_once(
     built: list[str] = []
     real_build = sandboxes._build  # noqa: SLF001
 
-    async def counting_build(project: str, name: str, folder: Path, tag: str) -> None:
+    async def counting_build(project: str, name: str, folder: Path, tag: str, cache: str | None) -> None:
         built.append(name)
-        await real_build(project, name, folder, tag)
+        await real_build(project, name, folder, tag, cache)
 
     monkeypatch.setattr(sandboxes, "_build", counting_build)
 

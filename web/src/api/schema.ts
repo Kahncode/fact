@@ -238,46 +238,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/notifications/{notification_id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve
-         * @description Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.
-         */
-        post: operations["resolve_api_v1_notifications__notification_id__resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/{notification_id}/unresolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unresolve
-         * @description Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.
-         */
-        post: operations["unresolve_api_v1_notifications__notification_id__unresolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/pools": {
         parameters: {
             query?: never;
@@ -511,6 +471,8 @@ export interface paths {
         /**
          * Check Github Access
          * @description Mint a token for the home and each repository of the project; say what the App reached (never the token).
+         *
+         *     On a `github` pool, also whether the App can dispatch the runner workflow (`runner`).
          */
         post: operations["check_github_access_api_v1_projects__project__github_check_post"];
         delete?: never;
@@ -595,6 +557,26 @@ export interface paths {
          * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
          */
         post: operations["pause_project_api_v1_projects__project__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/repository-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Repository Setup
+         * @description Each repository's setup checklist, advice only; reads GitHub, writes nothing.
+         */
+        get: operations["get_repository_setup_api_v1_projects__project__repository_setup_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -893,6 +875,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/refusals/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Refusals
+         * @description Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
+         *
+         *     Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
+         *     key is 400, and a notification of another type under such a key stays as it is.
+         */
+        post: operations["resolve_refusals_api_v1_refusals_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/run-records": {
         parameters: {
             query?: never;
@@ -1070,6 +1075,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/runs/{run_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Run Status
+         * @description Return the run's status, for a runner of its pool or its own job; 404 for a run that does not exist.
+         */
+        get: operations["runner_run_status_api_v1_runner_runs__run_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/temporal-token": {
         parameters: {
             query?: never;
@@ -1178,6 +1203,26 @@ export interface paths {
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/github-dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Github Dispatch
+         * @description Record the Actions run of the run's GitHub runners job (idempotent).
+         */
+        put: operations["record_github_dispatch_api_v1_runs__run_id__github_dispatch_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2311,6 +2356,23 @@ export interface components {
              * @default []
              */
             repositories: components["schemas"]["RepositoryAccess"][];
+            runner?: components["schemas"]["GitHubRunnerCheck"] | null;
+        };
+        /** GitHubDispatchIn */
+        GitHubDispatchIn: {
+            /** Actions Run Id */
+            actions_run_id: number;
+            /** Repository */
+            repository: string;
+        };
+        /** GitHubDispatchOut */
+        GitHubDispatchOut: {
+            /** Actions Run Id */
+            actions_run_id: number;
+            /** Repository */
+            repository: string;
+            /** Run Id */
+            run_id: string;
         };
         /** GitHubIdentityOut */
         GitHubIdentityOut: {
@@ -2328,10 +2390,38 @@ export interface components {
             harness: {
                 [key: string]: string;
             };
+            /** Project */
+            project: string;
             /** Run Id */
             run_id: string;
             session: components["schemas"]["IssuedToken"];
             temporal: components["schemas"]["IssuedToken"];
+        };
+        /** GitHubRunnerCheck */
+        GitHubRunnerCheck: {
+            /**
+             * Actions Write
+             * @default false
+             */
+            actions_write: boolean;
+            /** Branch */
+            branch: string;
+            /** Pool */
+            pool: string;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /** Repository */
+            repository: string;
+            /** Workflow */
+            workflow: string;
+            /**
+             * Workflow Found
+             * @default false
+             */
+            workflow_found: boolean;
         };
         /** GitHubTokenIn */
         GitHubTokenIn: {
@@ -3185,6 +3275,14 @@ export interface components {
              */
             visibility: "private" | "public";
         };
+        /** ProjectRepositorySetup */
+        ProjectRepositorySetup: {
+            /**
+             * Repositories
+             * @default []
+             */
+            repositories: components["schemas"]["RepositorySetup"][];
+        };
         /** ProjectVersionOut */
         ProjectVersionOut: {
             /** Home Sha */
@@ -3320,6 +3418,16 @@ export interface components {
          */
         RefusalClass: "project" | "access" | "factory" | "machine";
         /**
+         * RefusalResolve
+         * @description The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`).
+         */
+        RefusalResolve: {
+            /** Dedupe Key */
+            dedupe_key?: string | null;
+            /** Project */
+            project?: string | null;
+        };
+        /**
          * RefusalWorker
          * @enum {string}
          */
@@ -3349,6 +3457,26 @@ export interface components {
             merge_order: number;
             /** Role */
             role: string | null;
+        };
+        /**
+         * RepositorySetup
+         * @description One repository's checklist: every check, in `CHECKS` order.
+         */
+        RepositorySetup: {
+            /** Checks */
+            checks?: components["schemas"]["SetupCheck"][];
+            /** Full Name */
+            full_name: string;
+            /**
+             * Home
+             * @default false
+             */
+            home: boolean;
+            /**
+             * Task Repository
+             * @default false
+             */
+            task_repository: boolean;
         };
         /**
          * ResolvedFilter
@@ -3791,6 +3919,12 @@ export interface components {
             /** Dedupe Key */
             dedupe_key: string;
         };
+        /** RunnerRunStatus */
+        RunnerRunStatus: {
+            /** Run Id */
+            run_id: string;
+            status: components["schemas"]["RunStatus"];
+        };
         /**
          * RunnerSeen
          * @description A connected runner of a pool, as its last heartbeat advertised it.
@@ -3945,6 +4079,27 @@ export interface components {
              */
             turns: number;
         };
+        /** SetupCheck */
+        SetupCheck: {
+            id: components["schemas"]["SetupCheckId"];
+            /** Link */
+            link: string;
+            /** Message */
+            message: string;
+            status: components["schemas"]["SetupStatus"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * SetupCheckId
+         * @enum {string}
+         */
+        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules";
+        /**
+         * SetupStatus
+         * @enum {string}
+         */
+        SetupStatus: "passed" | "advice" | "unknown";
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -5296,68 +5451,6 @@ export interface operations {
             };
         };
     };
-    resolve_api_v1_notifications__notification_id__resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                notification_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unresolve_api_v1_notifications__notification_id__unresolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                notification_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_pools_api_v1_pools_get: {
         parameters: {
             query?: never;
@@ -5965,6 +6058,37 @@ export interface operations {
             };
         };
     };
+    get_repository_setup_api_v1_projects__project__repository_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRepositorySetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     resume_project_api_v1_projects__project__resume_post: {
         parameters: {
             query?: never;
@@ -6457,6 +6581,37 @@ export interface operations {
             };
         };
     };
+    resolve_refusals_api_v1_refusals_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefusalResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_run_api_v1_run_records_post: {
         parameters: {
             query?: never;
@@ -6700,6 +6855,37 @@ export interface operations {
             };
         };
     };
+    runner_run_status_api_v1_runner_runs__run_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerRunStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     temporal_token_api_v1_runner_temporal_token_post: {
         parameters: {
             query?: never;
@@ -6914,6 +7100,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_github_dispatch_api_v1_runs__run_id__github_dispatch_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubDispatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubDispatchOut"];
                 };
             };
             /** @description Validation Error */

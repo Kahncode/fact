@@ -13,6 +13,7 @@ in the container user's global git config, which holds the helper, never the tok
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 
 from fact.core.activity_contract import runner_queue
@@ -68,6 +69,7 @@ class DockerRunner:
         remote_url: Callable[[str], str] = github_url,
         github: RunGitHub | None = None,
         task_queue: str | None = None,
+        job_started_at: datetime | None = None,
     ) -> None:
         self._settings = settings
         self._images = dict(images)
@@ -75,6 +77,7 @@ class DockerRunner:
         self.remote_url = remote_url
         self._github = github
         self.task_queue = task_queue or runner_queue(pool.name)  # its machine's queue on the pool, when given
+        self.job_started_at = job_started_at  # a GitHub runners job's start, which its handles carry
 
     def capabilities(self) -> RunnerCapabilities:
         return RunnerCapabilities(name=PROFILE, isolation="container", runs_as_user=False, supports_resume=True)
@@ -123,7 +126,7 @@ class DockerRunner:
         repos = {repo.full_name: str(_clone(repo.full_name)) for repo in spec.repos}
         return WorkspaceHandle(
             run_id=spec.run_id, root=str(WORKSPACE), task_queue=self.task_queue, repos=repos, branches=branches
-        )
+        ).model_copy(update={"job_started_at": self.job_started_at})
 
     async def _create(self, spec: WorkspaceSpec, image: str) -> WorkspaceHandle:
         await docker_cli.remove(spec.run_id)  # a retry after a crash mid-prepare finds this run's half-made one

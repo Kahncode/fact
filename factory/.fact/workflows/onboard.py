@@ -20,7 +20,9 @@ no setup command and nothing of the repository executed in a factory process.
   fix is an agent session at `write`'s stage, with its tools, on the prompt `repair`: given the check's output, fact's
   SDK API snapshot and the authoring rules, it ports workflows written for an older SDK, moves the `fact` range and
   completes what is missing. Out of fixes, the `needs_human` gate asks (approve checks again, reject ends the run).
-- `setup`: the repository setup checklist, a no-op until issue 230 fills it.
+- `setup` (`SetupChecklist`, a control activity) reads the repository setup checklist of the home and the repositories
+  chosen for it (`docs/spec/12-integrations.md`, Repository setup), once, after the first `check`; the onboarding view
+  shows it as advice. It never fails the run and never waits for a person.
 - `review` (a gate) shows the `.fact/` diff as the agents left it (`scaffold` again, `diff_only`) and `write`'s notes:
   approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
   at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
@@ -49,6 +51,7 @@ from fact.sdk import (
     ScaffoldInput,
     ScaffoldResult,
     Script,
+    SetupChecklist,
     Stage,
     StepExecutor,
     Workflow,
@@ -95,7 +98,7 @@ class Onboard(Workflow):
         fix_prompt="repair",
         script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),
     )
-    setup = Stage("Repository setup", StepExecutor.GITHUB)  # the setup checklist (issue 230): nothing yet
+    setup = SetupChecklist("Repository setup")  # advice only: never fails the run, never waits
     review = Stage("Review .fact/", StepExecutor.GATE)
     ship = ChangeSet("Onboarding PR", ci_fix=no_ci_fix, max_ci_fixes=0, on_green="wait", describe=describe)
     activate = Activate("Activate the project")
@@ -131,9 +134,13 @@ class Onboard(Workflow):
         # the template went into a repository with code (on a restart, the branch holds it already): fill it in
         fill = home.state == HomeState.NO_FACT or (home.state != HomeState.EMPTY and bool(written.written))
         note = ""
+        checked = False
         while True:
             notes = await self._write(spec, written, note) if fill or note else ""
             await self.check()
+            if not checked:
+                await self.setup(home, choices)
+                checked = True
             final = await self.scaffold(spec.model_copy(update={"diff_only": True}))
             details = {
                 "summary": self._review_summary(final),

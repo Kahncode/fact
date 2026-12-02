@@ -4,7 +4,7 @@ The look of `sofact.dev` (`docs/spec/20-site.md`, Look). It is the web app's des
 
 ## Shared with the app
 
-- **Tokens:** `src/styles/tokens.css`, generated from `docs/web/design/tokens.json` by `scripts/site_tokens.py` (never edited by hand; CI's `--check` fails when it is stale). Light only. Tailwind names them as the app does: `bg-card`, `text-ink-muted`, `border-border`, `bg-paper-raised`, `text-sage-ink`, `bg-status-failed`, `shadow-popover`.
+- **Tokens:** `src/styles/tokens.css`, generated from `web/design/tokens.json` by `scripts/site_tokens.py` (never edited by hand; CI's `--check` fails when it is stale). Light only. Tailwind names them as the app does: `bg-card`, `text-ink-muted`, `border-border`, `bg-paper-raised`, `text-sage-ink`, `bg-status-failed`, `shadow-popover`.
 - **Fonts:** Fraunces with its optical-size axis (`font-heading`), DM Sans (`font-sans`) and JetBrains Mono (`font-mono`) as in the app, plus Caveat (`font-hand`), the site's handwriting. All self-hosted from `@fontsource-variable`; the site requests nothing from another origin.
 - **Components from the app, as they are:** the run graph's nodes and edges, status chips and dots, the Needs-you callout, buttons. No hand-drawn touch on data, tables, charts or the graph.
 

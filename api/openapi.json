@@ -781,9 +781,66 @@
             },
             "title": "Repositories",
             "type": "array"
+          },
+          "runner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GitHubRunnerCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "GitHubAccess",
+        "type": "object"
+      },
+      "GitHubDispatchIn": {
+        "properties": {
+          "actions_run_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Actions Run Id",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "actions_run_id"
+        ],
+        "title": "GitHubDispatchIn",
+        "type": "object"
+      },
+      "GitHubDispatchOut": {
+        "properties": {
+          "actions_run_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Actions Run Id",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "actions_run_id",
+          "run_id"
+        ],
+        "title": "GitHubDispatchOut",
         "type": "object"
       },
       "GitHubIdentityOut": {
@@ -814,6 +871,10 @@
             "title": "Harness",
             "type": "object"
           },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
           "run_id": {
             "title": "Run Id",
             "type": "string"
@@ -827,11 +888,58 @@
         },
         "required": [
           "run_id",
+          "project",
           "temporal",
           "harness",
           "session"
         ],
         "title": "GitHubJobCredentials",
+        "type": "object"
+      },
+      "GitHubRunnerCheck": {
+        "properties": {
+          "actions_write": {
+            "default": false,
+            "title": "Actions Write",
+            "type": "boolean"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          },
+          "workflow_found": {
+            "default": false,
+            "title": "Workflow Found",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pool",
+          "repository",
+          "workflow",
+          "branch"
+        ],
+        "title": "GitHubRunnerCheck",
         "type": "object"
       },
       "GitHubTokenIn": {
@@ -3146,6 +3254,20 @@
         "title": "ProjectOut",
         "type": "object"
       },
+      "ProjectRepositorySetup": {
+        "properties": {
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositorySetup"
+            },
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "title": "ProjectRepositorySetup",
+        "type": "object"
+      },
       "ProjectVersionOut": {
         "properties": {
           "home_sha": {
@@ -3551,6 +3673,39 @@
         "title": "RefusalClass",
         "type": "string"
       },
+      "RefusalResolve": {
+        "description": "The refusals to resolve: the one keyed `dedupe_key`, or every one of `project` (`version_refused:<project>:`).",
+        "properties": {
+          "dedupe_key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dedupe Key"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "pattern": "^[^:]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          }
+        },
+        "title": "RefusalResolve",
+        "type": "object"
+      },
       "RefusalWorker": {
         "enum": [
           "control",
@@ -3655,6 +3810,37 @@
           "merge_order"
         ],
         "title": "RepositoryOut",
+        "type": "object"
+      },
+      "RepositorySetup": {
+        "description": "One repository's checklist: every check, in `CHECKS` order.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SetupCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "home": {
+            "default": false,
+            "title": "Home",
+            "type": "boolean"
+          },
+          "task_repository": {
+            "default": false,
+            "title": "Task Repository",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "RepositorySetup",
         "type": "object"
       },
       "ResolvedFilter": {
@@ -5065,6 +5251,23 @@
         "title": "RunnerResolve",
         "type": "object"
       },
+      "RunnerRunStatus": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "status"
+        ],
+        "title": "RunnerRunStatus",
+        "type": "object"
+      },
       "RunnerSeen": {
         "description": "A connected runner of a pool, as its last heartbeat advertised it.",
         "properties": {
@@ -5475,6 +5678,58 @@
         ],
         "title": "SessionStatus",
         "type": "object"
+      },
+      "SetupCheck": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/SetupCheckId"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SetupStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "message",
+          "link"
+        ],
+        "title": "SetupCheck",
+        "type": "object"
+      },
+      "SetupCheckId": {
+        "enum": [
+          "access",
+          "merge",
+          "delete_branch",
+          "labels",
+          "fact_check",
+          "branch_rules"
+        ],
+        "title": "SetupCheckId",
+        "type": "string"
+      },
+      "SetupStatus": {
+        "enum": [
+          "passed",
+          "advice",
+          "unknown"
+        ],
+        "title": "SetupStatus",
+        "type": "string"
       },
       "SignInCodeOut": {
         "properties": {
@@ -8765,86 +9020,6 @@
         "summary": "Mark Read"
       }
     },
-    "/api/v1/notifications/{notification_id}/resolve": {
-      "post": {
-        "description": "Resolve a notification by hand, out of the inbox; resolving it again keeps the first time.",
-        "operationId": "resolve_api_v1_notifications__notification_id__resolve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "notification_id",
-            "required": true,
-            "schema": {
-              "title": "Notification Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resolve"
-      }
-    },
-    "/api/v1/notifications/{notification_id}/unresolve": {
-      "post": {
-        "description": "Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again.",
-        "operationId": "unresolve_api_v1_notifications__notification_id__unresolve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "notification_id",
-            "required": true,
-            "schema": {
-              "title": "Notification Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Unresolve"
-      }
-    },
     "/api/v1/pools": {
       "get": {
         "operationId": "list_pools_api_v1_pools_get",
@@ -9411,7 +9586,7 @@
     },
     "/api/v1/projects/{project}/github/check": {
       "post": {
-        "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).",
+        "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).\n\nOn a `github` pool, also whether the App can dispatch the runner workflow (`runner`).",
         "operationId": "check_github_access_api_v1_projects__project__github_check_post",
         "parameters": [
           {
@@ -9645,6 +9820,46 @@
           }
         },
         "summary": "Pause Project"
+      }
+    },
+    "/api/v1/projects/{project}/repository-setup": {
+      "get": {
+        "description": "Each repository's setup checklist, advice only; reads GitHub, writes nothing.",
+        "operationId": "get_repository_setup_api_v1_projects__project__repository_setup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRepositorySetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repository Setup"
       }
     },
     "/api/v1/projects/{project}/resume": {
@@ -10780,6 +10995,38 @@
         "summary": "Get Workflow Insights"
       }
     },
+    "/api/v1/refusals/resolve": {
+      "post": {
+        "description": "Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.\n\nOnly `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other\nkey is 400, and a notification of another type under such a key stays as it is.",
+        "operationId": "resolve_refusals_api_v1_refusals_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefusalResolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Refusals"
+      }
+    },
     "/api/v1/run-records": {
       "post": {
         "operationId": "create_run_api_v1_run_records_post",
@@ -11049,6 +11296,46 @@
           }
         },
         "summary": "Github Token"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/status": {
+      "get": {
+        "description": "Return the run's status, for a runner of its pool or its own job; 404 for a run that does not exist.",
+        "operationId": "runner_run_status_api_v1_runner_runs__run_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerRunStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Run Status"
       }
     },
     "/api/v1/runner/temporal-token": {
@@ -11506,6 +11793,56 @@
           }
         },
         "summary": "Answer Gate"
+      }
+    },
+    "/api/v1/runs/{run_id}/github-dispatch": {
+      "put": {
+        "description": "Record the Actions run of the run's GitHub runners job (idempotent).",
+        "operationId": "record_github_dispatch_api_v1_runs__run_id__github_dispatch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubDispatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubDispatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Github Dispatch"
       }
     },
     "/api/v1/runs/{run_id}/instructions": {

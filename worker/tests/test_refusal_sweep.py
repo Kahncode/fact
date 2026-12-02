@@ -59,19 +59,22 @@ async def test_the_control_worker_sweeps_its_own_and_the_settings_problems_but_t
         "machine_refused:runner:kryopc:docker",  # a runner's own
         "version_refused:acme:abc:",  # a project's: resolved when it loads
     ]
-    resolved: list[int] = []
+    resolved: list[tuple[str, dict]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
             items = [{"id": i, "dedupe_key": key} for i, key in enumerate(listed)]
             return httpx.Response(200, json={"items": items, "count": len(items)})
-        resolved.append(int(request.url.path.split("/")[-2]))
-        return httpx.Response(200, json={})
+        resolved.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(204)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         await sweep_control(http, API, {"factory_refused:pool:gpu"})
 
-    assert [listed[i] for i in resolved] == ["factory_refused:fact_version:~9.0", "machine_refused:control:git"]
+    assert resolved == [
+        ("/api/v1/refusals/resolve", {"dedupe_key": "factory_refused:fact_version:~9.0"}),
+        ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
+    ]
 
 
 async def test_a_runner_sweeps_its_own_machine_by_key_but_docker_and_what_still_fails() -> None:

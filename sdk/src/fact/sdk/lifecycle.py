@@ -13,7 +13,8 @@ The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temp
 
 Every end records the outcome, reports it to the task (`report_run_end`), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), tears the workspace down when the run succeeded and
-every output is pushed (any other end leaves it on disk for a person) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
+every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
+`fact.sdk.github_runner`) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
 `LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`,
@@ -103,8 +104,9 @@ class LifecycleSteps(Component):
         if (event := self._end_event(result)) is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
-        if self._done(result):
+        if self._done(result) and not run.github_runner.enabled:
             await run.teardown()
+        await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
         await run.pull_requests.post_cost_comment(run.prs)
         return result
 

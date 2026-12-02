@@ -2,7 +2,7 @@
 A refused version's notification carries its typed `refusal`.
 
 A factory problem has no project and comes back when sent again after it was resolved; a runner refuses and resolves
-with no project only for its own machine.
+with no project only for its own machine. The control worker resolves refusals, and nothing else, by key or project.
 """
 
 from http import HTTPStatus
@@ -55,7 +55,8 @@ async def test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the
     body = {"notification_type": "error", "title": "Worker `control`: git", "dedupe_key": key, "refusal": {**MACHINE}}
     first = (await client.post("/api/v1/notifications", json=body)).json()
     assert first["project_id"] is None
-    await client.post(f"/api/v1/notifications/{first['id']}/resolve")
+    resolved = await client.post("/api/v1/refusals/resolve", json={"dedupe_key": key})
+    assert resolved.status_code == HTTPStatus.NO_CONTENT
 
     again = await client.post("/api/v1/notifications", json={**body, "body": "it failed again"})
 
@@ -102,3 +103,24 @@ async def test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machin
     (listed,) = (await client.get("/api/v1/notifications", params={"resolved": "all"})).json()["items"]
     assert (listed["dedupe_key"], listed["project_id"], listed["refusal"]) == (mine["dedupe_key"], None, MACHINE)
     assert listed["resolved_at"] is not None
+
+
+async def test_the_control_worker_resolves_a_projects_refusals_and_only_refusals(client: AsyncClient) -> None:
+    async def notify(notification_type: str, key: str, project: str | None = "fact") -> None:
+        body = {"notification_type": notification_type, "project": project, "title": key, "dedupe_key": key}
+        assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+    await notify("error", "version_refused:fact:a:")
+    await notify("error", "version_refused:fact:0123:", None)  # an older worker sent it without its project
+    await notify("error", "version_refused:fact-two:b:")  # another project sharing the prefix
+    await notify("gate_waiting", "gate:g-1")
+    await notify("gate_waiting", "version_refused:fact:gate")  # not an `error`, whatever its key
+    url = "/api/v1/refusals/resolve"
+
+    assert (await client.post(url, json={"project": "fact"})).status_code == HTTPStatus.NO_CONTENT
+    assert (await client.post(url, json={"dedupe_key": "gate:g-1"})).status_code == HTTPStatus.BAD_REQUEST
+    for neither_or_both in ({}, {"project": "fact", "dedupe_key": "version_refused:fact:a:"}):
+        assert (await client.post(url, json=neither_or_both)).status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+    inbox = (await client.get("/api/v1/notifications")).json()["items"]
+    assert {n["dedupe_key"] for n in inbox} == {"version_refused:fact-two:b:", "gate:g-1", "version_refused:fact:gate"}
