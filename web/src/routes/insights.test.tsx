@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -220,8 +221,9 @@ test("the range switch changes the search", async () => {
 test("the sidebar picks the dashboard: a workflow sets ?workflow=, Overview clears it and the version", async () => {
   serve();
   server.use(
-    http.get("/api/v1/projects/{project}/workflows/{workflow_type}/insights", ({ response }) =>
-      response(500).empty(),
+    http.get(
+      "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
+      () => new HttpResponse(null, { status: 404 }),
     ),
   );
   renderWithRouter(
