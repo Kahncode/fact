@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 from fact.core.experiments import Assignment, ExperimentConfig, VariantConfig, assign, assign_one
 from fact.core.project_config import ConfigError, load_project_config
-from fact.core.settings import REPO_ROOT
 
 BASE = "name: p\nfact: '~0.11'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 RUNS = [f"run{i:05d}" for i in range(10_000)]
@@ -40,11 +39,6 @@ def test_payload_is_any_mapping_and_probabilities_may_add_up_to_one(tmp_path: Pa
     variants = "{a: {probability: 0.1}, b: {probability: 0.2}, c: {probability: 0.7, payload: {x: [1, {y: z}]}}}"
     config = load_project_config(_experiments(tmp_path, variants)).experiments["e"]
     assert config.variants["c"].payload == {"x": [1, {"y": "z"}]}
-
-
-def test_facts_own_config_runs_claude_entrypoint_on_half_the_runs() -> None:
-    config = load_project_config(REPO_ROOT).experiments["claude_entrypoint"]
-    assert config.variants == {"labeled": VariantConfig(probability=0.5, payload={"entrypoint": "fact"})}
 
 
 def test_assignment_is_the_same_for_the_same_experiment_and_run() -> None:

@@ -263,7 +263,8 @@ def test_missing_binary_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         _local().build_argv(HarnessRequest(prompt="x", handle=_ws(tmp_path)))
 
 
-async def test_run_streams_transcript_and_messages(tmp_path: Path) -> None:
+async def test_run_streams_transcript_and_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")  # a worker started from a Claude Code session
     record = tmp_path / "record.json"
     prompt = "reply with OK\n" + "x" * 50_000  # longer than a Windows command line
     env = {"FAKE_STREAM": str(OK_STREAM), "FAKE_RECORD": str(record), "FAKE_STDERR": "noise on stderr\n"}
@@ -282,6 +283,7 @@ async def test_run_streams_transcript_and_messages(tmp_path: Path) -> None:
     assert recorded["prompt"] == prompt
     assert recorded["argv"][:4] == ["-p", "--output-format", "stream-json", "--verbose"]
     assert recorded["disable_auto_memory"] == "1"
+    assert recorded["entrypoint"] is None  # never inherited: Claude Code reports its own
 
 
 async def test_cancel_kills_process_and_keeps_transcript(tmp_path: Path) -> None:
