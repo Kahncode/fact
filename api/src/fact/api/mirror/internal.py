@@ -46,6 +46,7 @@ def task_of(row: MirroredTask) -> Task:
             "type": row.work_type or "chore",
             "complexity": row.complexity or "standard",
             "priority": row.priority,
+            "labels": list(labels),
             "needs_human": any(n.lower() == NEEDS_HUMAN for n in labels),
         }
     )

@@ -6,6 +6,7 @@ Prompt templates for this project's agent steps. `agent_step` renders `.fact/pro
 | --- | --- |
 | `$task_id`, `$task_title`, `$task_body` | The task |
 | `$acceptance_criteria` | The task's criteria, one `- ` line each |
+| `$task_labels` | Every label the task carries (`fact:*` ones too), one `- ` line each, or `(none)`: a hint, such as `type:bug`, the agent weighs against the task's text. No other tracker data is a placeholder: not the task's comments (untrusted input), parent or dependencies |
 | `$context` | Text the workflow passes, such as failing check output |
 | `$workspace` | The workspace root, which holds `WORKSPACE.md` and every repository's clone |
 | `$stage_id` | The step's stage, such as `implement` |

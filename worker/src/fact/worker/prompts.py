@@ -78,12 +78,20 @@ def prompt_path(repo_root: Path, name: str) -> Path:
 
 
 def variables(task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = "") -> dict[str, str]:
+    """
+    Return the prompt's placeholders.
+
+    Of the tracker, only the task's own text and its labels (`$task_labels`, a hint the agent weighs against the text)
+    go in: never its comments (untrusted input), parent or dependencies.
+    """
     criteria = "\n".join(f"- {c}" for c in task.acceptance_criteria)
+    labels = "\n".join(f"- {label}" for label in task.labels)
     return {
         "task_id": task.id,
         "task_title": task.title,
         "task_body": task.body,
         "acceptance_criteria": criteria or "(none listed)",
+        "task_labels": labels or "(none)",
         "context": context,
         "workspace": workspace,
         "stage_id": stage_id,

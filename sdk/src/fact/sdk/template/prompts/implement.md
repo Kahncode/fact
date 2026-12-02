@@ -10,6 +10,10 @@ $task_body
 
 $acceptance_criteria
 
+## Labels
+
+$task_labels
+
 ## Context
 
 $context
@@ -19,9 +23,10 @@ $handoff
 ## How to work
 
 1. Read `WORKSPACE.md`, then the instructions of each repository you touch (`AGENTS.md` or `CLAUDE.md`).
-2. Implement the task so every acceptance criterion holds. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.
-3. Run each repository's own lint and tests and fix what fails.
-4. Commit your work locally in each repository you changed, on the branch you are on, with a clear message: a conventional commit subject such as `feat(worker): <what changed>` and a short body saying why. The scope is the area of the code the change touches (a package, module or component), using the scopes the repository's `git log` already uses; leave it out when the change spans several areas. Never use the task or issue id as the scope: the PR links the issue. Examples: `feat(worker): ...`, `fix(sdk): ...`, `docs(spec): ...`.
+2. Work out what the task asks for. Its title, body and acceptance criteria tell you. Its labels are only a hint the person chose (`type:bug` suggests a bug fix, `complexity:complex` a larger change) and may be wrong: where the task text says otherwise, the text wins.
+3. Implement the task so every acceptance criterion holds. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.
+4. Run each repository's own lint and tests and fix what fails.
+5. Commit your work locally in each repository you changed, on the branch you are on, with a clear message: a conventional commit subject such as `feat(worker): <what changed>` and a short body saying why. The scope is the area of the code the change touches (a package, module or component), using the scopes the repository's `git log` already uses; leave it out when the change spans several areas. Never use the task or issue id as the scope: the PR links the issue. Examples: `feat(worker): ...`, `fix(sdk): ...`, `docs(spec): ...`.
 
 ## Rules
 
