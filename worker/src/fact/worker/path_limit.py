@@ -6,7 +6,8 @@ Before anything is pushed, `refuse_outside` lists, in each clone, the paths the 
 untracked ones (ignored files aside). A path no glob matches (`fact.core.project_config.path_allowed`) fails a
 `checkpoint` step: every clone is reset to its head at the step's start and its untracked files removed
 (`git reset --hard`, `git clean -fd`), so only the step's local commits go, never one the run pushed (a clone whose
-commits since its start include a pushed one is not reset). It returns `outside` (paths per repository) and
+commits since its start include a pushed one, from a long wait's checkpoint during the step, is reset to the newest of
+them instead). It returns `outside` (paths per repository) and
 `refused`, and the caller pushes nothing.
 """
 
@@ -73,12 +74,12 @@ async def _restore(
     target = since or "HEAD"
     if since is not None:
         try:
-            made = await git.lines("rev-list", f"{since}..HEAD")
+            made = await git.lines("rev-list", f"{since}..HEAD")  # newest first
         except RunnerError:
             made = []
-        if pushed.intersection(made):  # never: a checkpoint pushes only at a step's end
-            log(f"## {name}: a commit since {since[:12]} was pushed, its commits are left")
-            target = "HEAD"
+        if newest := next((sha for sha in made if sha in pushed), None):  # a long wait's checkpoint pushed it
+            log(f"## {name}: {newest[:12]}, since {since[:12]}, was pushed: its commits are left")
+            target = newest
     log(f"## {name}: restored to {target if target == 'HEAD' else target[:12]}")
     for args in (("reset", "--hard", "--quiet", target), ("clean", "-fd", "--quiet")):
         for line in await git.lines(*args):

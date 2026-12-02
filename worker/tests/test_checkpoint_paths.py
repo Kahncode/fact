@@ -33,9 +33,11 @@ ALLOWED = ["docs/**", "**/*.md"]
 
 
 async def _limited(
-    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], since: dict
+    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], since: dict, pushed: tuple[str, ...] = ()
 ) -> CheckpointResult:
-    spec = CheckpointInput(run_id=handle.run_id, handle=handle, repos=repos, allowed_paths=ALLOWED, since=since)
+    spec = CheckpointInput(
+        run_id=handle.run_id, handle=handle, repos=repos, allowed_paths=ALLOWED, since=since, pushed_heads=list(pushed)
+    )
     return await ActivityEnvironment().run(push.checkpoint, spec)
 
 
@@ -87,6 +89,27 @@ async def test_a_commit_outside_the_allowed_paths_is_undone_and_nothing_pushed( 
         assert _git("ls-remote", "--heads", str(remotes[name]), BRANCH, cwd=one) == ""  # never pushed
     (step,) = await _checkpoint_steps(client, handle.run_id)
     assert (step["outcome"], step["outputs"]["refused"]) == ("failed_error", {REPOS[0]: ["widget.py"]})
+
+
+async def test_a_commit_after_one_a_long_wait_pushed_is_undone_back_to_the_pushed_one(
+    runner: LocalRunner,
+    reporter: StepReporter,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remotes: dict[str, Path],
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    since = await _since(push, handle)
+    one = Path(handle.repos[REPOS[0]])
+    docs = _commit(one, "NOTES.md")
+    waited = await _limited(push, handle, repos, since)  # the checkpoint before a question's wait
+    _commit(one, "widget.py")  # after the answer
+
+    result = await _limited(push, handle, repos, since, tuple(waited.pushed.values()))
+
+    assert (waited.pushed, result.outside) == ({REPOS[0]: docs}, {REPOS[0]: ["widget.py"]})
+    assert _git("rev-parse", "HEAD", cwd=one) == docs
+    assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remotes[REPOS[0]]) == docs
 
 
 async def test_uncommitted_and_untracked_files_outside_are_refused_and_removed(
