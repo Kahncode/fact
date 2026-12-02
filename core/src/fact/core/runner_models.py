@@ -1,9 +1,14 @@
-"""ORM models of the runners' heartbeats (`fact.api.capacity`) and the pools' pauses (`fact.api.pool_pauses`)."""
+"""
+ORM models of the runners and their credentials.
+
+Heartbeats (`fact.api.capacity`), pools' pauses (`fact.api.pool_pauses`), GitHub runners' dispatches
+(`fact.api.github_jobs`) and run tokens (`fact.api.auth.run_tokens`).
+"""
 
 from datetime import datetime
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, Integer, String, Text, text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -41,3 +46,37 @@ class PoolPause(Base):
     reason: Mapped[str] = mapped_column(Text)
     set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`, or `person <who>`
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GitHubDispatch(Base):
+    """
+    A run's GitHub Actions job: the Actions run fact dispatched the runner workflow as, in `repository`.
+
+    A job's OIDC token gets the run's credentials only when its `run_id` is one of these (`fact.api.github_jobs`).
+    """
+
+    __tablename__ = "github_dispatches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
+    repository: Mapped[str] = mapped_column(String(300))  # `owner/repo`, the project's repository it runs in
+    # GitHub's id of the workflow run, in decimal: past 2**31 already, and Integer is the portable integer type
+    actions_run_id: Mapped[str] = mapped_column(String(30), unique=True)
+    dispatched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RunToken(Base):
+    """
+    A session credential limited to one run (`fact.api.auth.run_tokens`), stored as its SHA-256.
+
+    A GitHub runners job gets one in exchange for its OIDC token: it reaches that run's push tokens and artifact URLs
+    only, while the run is active and until `expires_at`.
+    """
+
+    __tablename__ = "run_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

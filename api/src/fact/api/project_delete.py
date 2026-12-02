@@ -37,6 +37,7 @@ from fact.core.models import (
     Step,
     TaskCursor,
 )
+from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
 from fact.core.settings import Settings
 from fact.core.version_models import UpgradeRestart
@@ -79,7 +80,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     about = (Notification.project_id == project.id) | Notification.run_id.in_(runs)
     deleted.notifications = list(await session.scalars(select(Notification.id).where(about)))
     await _bulk(session, delete(Notification).where(about))
-    for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage):
+    for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
     await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
