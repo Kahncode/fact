@@ -9,19 +9,29 @@ it is listed too, with its code's path and no stages.
 `POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says
 what the App reached (never the token); `POST /projects/{project}/labels/sync` creates fact's labels on its task
 repository and fixes the color and description of existing ones, never deleting a label.
+`PUT /projects/{project}/visibility` makes the project public or private (the Danger zone's Make public): public only
+while every repository of the project reads as public on GitHub through the App at that moment, else 409 naming the
+private or unreadable ones, and never the internal project; private always. Nothing about the repositories' privacy is
+stored, and nothing checks it again later (`16-decisions.md`, Public projects).
 """
 
+import asyncio
 from datetime import datetime
 from typing import Annotated
 
 import httpx
 from fact.api.auth import USER
+from fact.api.auth.access import Action
+from fact.api.auth.policy import project as project_policy
+from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
 from fact.api.project_home import HomeError, parse_workflows, project_settings, workflow_files
 from fact.api.projects import ref_of
-from fact.api.schemas import LineRange
+from fact.api.routers.projects import project_out
+from fact.api.schemas import LineRange, ProjectOut
 from fact.api.workflow_steps import SOURCE_SUFFIX, ChangeSetSettings, workflow_change_sets
+from fact.core.enums import ProjectVisibility
 from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, sync_labels
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
@@ -89,6 +99,24 @@ class LabelSync(BaseModel):
     changed: int
 
 
+class VisibilityChange(BaseModel):
+    visibility: ProjectVisibility
+
+
+async def _repositories(session: AsyncSession, project: Project) -> list[str]:
+    """Return the project's home and each of its repositories, the home first, each once."""
+    repos = await session.scalars(select(Repository.full_name).where(Repository.project_id == project.id))
+    return list(dict.fromkeys([project.home_repo, *repos]))
+
+
+async def _public(app: github_app.GitHubApp, full_name: str) -> bool:
+    """Whether the App reads `full_name` as public now; a repository it cannot read is not."""
+    try:
+        return await app.is_public(full_name)
+    except GitHubError, httpx.HTTPError:
+        return False
+
+
 async def _project(session: AsyncSession, name: str) -> Project:
     project = await session.scalar(select(Project).where(Project.name == name))
     if project is None:
@@ -138,6 +166,28 @@ async def get_project_workflows(project: str, request: Request, session: Session
     return ProjectWorkflows(workflows=workflows)
 
 
+@router.put("/projects/{project}/visibility", dependencies=[project_policy(Action.WRITE, by_project())])
+async def set_project_visibility(
+    project: str, body: VisibilityChange, request: Request, session: Session
+) -> ProjectOut:
+    """Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private."""
+    row = await _project(session, project)
+    if body.visibility is ProjectVisibility.PUBLIC:
+        if row.internal:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"{project} is the factory's own project: it is never public")
+        names = await _repositories(session, row)
+        app = github_app.shared_app(request.app.state.settings)
+        public = await asyncio.gather(*(_public(app, n) for n in names))
+        if not_public := [n for n, ok in zip(names, public, strict=True) if not ok]:
+            detail = (
+                f"{project} cannot be public: not public on GitHub or not readable by the App: {', '.join(not_public)}"
+            )
+            raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    row.visibility = body.visibility
+    await session.commit()
+    return await project_out(session, row)
+
+
 async def _repository_access(app: github_app.GitHubApp, full_name: str) -> RepositoryAccess:
     try:
         token = await app.installation_token(full_name)
@@ -156,8 +206,7 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
 async def check_github_access(project: str, request: Request, session: Session) -> GitHubAccess:
     """Mint a token for the home and each repository of the project; say what the App reached (never the token)."""
     row = await _project(session, project)
-    repos = await session.scalars(select(Repository.full_name).where(Repository.project_id == row.id))
-    names = list(dict.fromkeys([row.home_repo, *repos]))
+    names = await _repositories(session, row)
     app = github_app.shared_app(request.app.state.settings)
     try:
         info = await app.app_info()

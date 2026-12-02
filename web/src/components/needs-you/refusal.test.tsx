@@ -27,6 +27,7 @@ function serveProjects() {
           status: "active",
           repositories: [],
           held: [],
+          visibility: "private",
           open_runs: 0,
         },
       ]),

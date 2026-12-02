@@ -2643,6 +2643,15 @@
           "task_key": {
             "title": "Task Key",
             "type": "string"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
@@ -2765,6 +2774,15 @@
               "active"
             ],
             "title": "Status",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "title": "Visibility",
             "type": "string"
           }
         },
@@ -2990,6 +3008,15 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "public"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
@@ -3039,6 +3066,15 @@
         ],
         "title": "ProjectVersionOut",
         "type": "object"
+      },
+      "ProjectVisibility": {
+        "description": "Who reads a project (`16-decisions.md`, Public projects): set by an admin, never in `.fact/project.yaml`.",
+        "enum": [
+          "private",
+          "public"
+        ],
+        "title": "ProjectVisibility",
+        "type": "string"
       },
       "ProjectWorkflows": {
         "properties": {
@@ -7689,6 +7725,18 @@
         "title": "VersionsOut",
         "type": "object"
       },
+      "VisibilityChange": {
+        "properties": {
+          "visibility": {
+            "$ref": "#/components/schemas/ProjectVisibility"
+          }
+        },
+        "required": [
+          "visibility"
+        ],
+        "title": "VisibilityChange",
+        "type": "object"
+      },
       "WebhookAck": {
         "properties": {
           "delivery": {
@@ -10312,6 +10360,56 @@
           }
         },
         "summary": "Project Tracker"
+      }
+    },
+    "/api/v1/projects/{project}/visibility": {
+      "put": {
+        "description": "Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private.",
+        "operationId": "set_project_visibility_api_v1_projects__project__visibility_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Project Visibility"
       }
     },
     "/api/v1/projects/{project}/workflows": {
