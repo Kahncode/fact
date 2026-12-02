@@ -176,7 +176,11 @@ async def set_project_visibility(
         if row.internal:
             raise HTTPException(status.HTTP_409_CONFLICT, f"{project} is the factory's own project: it is never public")
         names = await _repositories(session, row)
-        app = github_app.shared_app(request.app.state.settings)
+        try:
+            app = github_app.shared_app(request.app.state.settings)
+        except GitHubAppConfigError as exc:
+            detail = f"{project} cannot be public: the GitHub App is not configured ({exc}), so it reads none of: "
+            raise HTTPException(status.HTTP_409_CONFLICT, detail + ", ".join(names)) from exc
         public = await asyncio.gather(*(_public(app, n) for n in names))
         if not_public := [n for n, ok in zip(names, public, strict=True) if not ok]:
             detail = (

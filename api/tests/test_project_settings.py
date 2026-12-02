@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fact.api.config_lines import section_lines
 from fact.api.schemas import LineRange
-from fact.core.github import FACT_LABELS, GitHubNotFoundError, github_client
+from fact.core.github import FACT_LABELS, GitHubAppConfigError, GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.github.app import AppInfo, Installation, InstallationToken
 from fact.core.models import Project, Repository
@@ -273,6 +273,31 @@ async def test_a_project_is_public_only_while_every_repository_is(
     assert made.status_code == HTTPStatus.OK, made.text
     assert made.json()["visibility"] == "public"
     assert (await client.get("/api/v1/projects/remote")).json()["visibility"] == "public"
+
+
+def _unconfigured(_settings: object = None) -> None:
+    msg = "GITHUB_APP_ID is not set"
+    raise GitHubAppConfigError(msg)
+
+
+@pytest.mark.parametrize(
+    ("cause", "reason"),
+    [("not-installed", "not readable by the App"), ("app-not-configured", "the GitHub App is not configured")],
+)
+async def test_public_is_refused_naming_each_repository_the_app_cannot_read(
+    client: AsyncClient, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch, cause: str, reason: str
+) -> None:
+    github.public = {HOME}  # public on GitHub, but the App cannot read it
+    github.installed.discard(HOME)
+    if cause == "app-not-configured":
+        monkeypatch.setattr(github_app, "shared_app", _unconfigured)
+
+    answer = await _set_visibility(client, "public")
+
+    assert answer.status_code == HTTPStatus.CONFLICT, answer.text
+    assert reason in answer.json()["detail"]
+    assert HOME in answer.json()["detail"]
+    assert (await client.get("/api/v1/projects/remote")).json()["visibility"] == "private"
 
 
 async def test_making_a_project_private_always_succeeds(client: AsyncClient, github: FakeGitHub) -> None:
