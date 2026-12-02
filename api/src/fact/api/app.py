@@ -8,7 +8,7 @@ from pathlib import Path
 from fact.api.auth import authenticator, mount, url_signer
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
-from fact.api.middleware import RequestIdMiddleware, unhandled_exception_handler
+from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
     artifacts,
@@ -58,6 +58,7 @@ from fact.core.db import create_engine, database_url, session_factory
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.logging import configure_logging
 from fact.core.s3_artifacts import open_store
+from fact.core.scrub import Scrubber, secrets_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.core.version import VERSION
 from fastapi import FastAPI
@@ -81,6 +82,10 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.auth = authenticator(settings, app.state.sessions)
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
+        app.state.scrubber = Scrubber(secrets_from_settings(settings))  # anonymous logs and transcripts
+        # Anonymous `/stream` connections open now: a plain count, as each request runs on this one event loop; a
+        # restart loses it along with the connections it counted, so it changes nothing but the cap.
+        app.state.anonymous_streams = 0
         app.state.temporal_jwt = jwt_signer(settings)  # runners' Temporal JWTs (`fact.api.temporal_jwt`)
         app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
         app.state.factory_version = (sha := await asyncio.to_thread(factory_sha), VERSION)  # `GET /version`
@@ -94,6 +99,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
 
     # No /docs or /openapi.json: every route is authenticated (`fact.api.auth`); the schema is `api/openapi.json`.
     app = FastAPI(title="fact", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(NoStoreMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(Exception, unhandled_exception_handler)
     _mount_routers(app, settings)

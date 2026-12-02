@@ -118,15 +118,30 @@ def _credentials(app: FastAPI, kind: str) -> dict[str, str]:
     return {"Authorization": "Bearer not-the-token"} if kind == "wrong" else {}
 
 
+def _admit_anonymous(app: FastAPI) -> set[tuple[str, str]]:
+    """Return the routes whose policy lets a request without a credential through: public reads, the stream."""
+    return {
+        (method, ctx.path)
+        for route in app.routes
+        for ctx in route.effective_route_contexts()
+        for method in ctx.methods or ()
+        if any(p.admits_anonymous for p in route_policies(ctx.dependant))
+    }
+
+
 async def test_no_route_answers_without_a_valid_credential_of_its_class(app: FastAPI, anonymous: AsyncClient) -> None:
+    open_to_anonymous = _admit_anonymous(app)
     answered = []
     for method, path, (cls,) in app_routes(app):
         if path in PUBLIC_PATHS:
             continue
         url = re.sub(r"\{[^}]+\}", "x", path)
         for kind in ["none", "wrong", *OTHER_CLASSES.get(cls, [])]:
+            refused = {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}
+            if kind == "none" and (method, path) in open_to_anonymous:
+                refused.add(HTTPStatus.NOT_FOUND)  # project `x` is not public: it does not exist (`test_public`)
             response = await anonymous.request(method, url, headers=_credentials(app, kind), json={})
-            if response.status_code not in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
+            if response.status_code not in refused:
                 answered.append((method, path, kind, response.status_code))
     assert answered == []
 

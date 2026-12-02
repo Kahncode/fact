@@ -16,6 +16,7 @@ held and why (`held`: paused), for the Home banners.
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.access import Viewer, access_of
 from fact.api.auth.policy import factory_admin, project
 from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import section_lines
@@ -44,7 +45,8 @@ def _held(project: Project) -> list[RunsHeld]:
     return [RunsHeld(reason="paused", detail=f"project {project.name} is paused")] if project.paused else []
 
 
-async def project_out(session: AsyncSession, project: Project) -> ProjectOut:
+async def project_out(session: AsyncSession, project: Project, viewer: Viewer) -> ProjectOut:
+    """Return the project as its routes answer it, with what `viewer` may do to it (`access`)."""
     query = select(Repository).where(Repository.project_id == project.id)
     repos = await session.scalars(query.order_by(Repository.merge_order, Repository.full_name))
     path = project_path(ref_of(project))
@@ -57,6 +59,7 @@ async def project_out(session: AsyncSession, project: Project) -> ProjectOut:
         status=project.status,
         paused=project.paused,
         visibility=project.visibility,
+        access=access_of(viewer, project),
         held=_held(project),
         open_runs=await open_runs(session, project.id),
     )
@@ -70,14 +73,15 @@ async def find_project(session: AsyncSession, name: str) -> Project:
 
 
 @router.get("/projects", dependencies=[factory_admin()])
-async def list_projects(session: Session) -> list[ProjectOut]:
-    return [await project_out(session, p) for p in await session.scalars(select(Project).order_by(Project.name))]
+async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
+    projects = await session.scalars(select(Project).order_by(Project.name))
+    return [await project_out(session, p, request.state.viewer) for p in projects]
 
 
-@router.get("/projects/{project}", dependencies=[project("read", by_project())])
+@router.get("/projects/{project}", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
     row = await find_project(session, project)
-    out = await project_out(session, row)
+    out = await project_out(session, row, request.state.viewer)
     if is_onboarding(row):  # a name and a home: nothing of its `.fact/` is read
         return ProjectDetail(**out.model_dump())
     try:
@@ -120,12 +124,12 @@ async def delete_project(
 
 
 @router.post("/projects/{project}/pause", dependencies=[project("write", by_project())])
-async def pause_project(project: str, session: Session) -> ProjectOut:
+async def pause_project(project: str, request: Request, session: Session) -> ProjectOut:
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     row = await find_project(session, project)
     row.paused = True
     await session.commit()
-    return await project_out(session, row)
+    return await project_out(session, row, request.state.viewer)
 
 
 @router.post("/projects/{project}/resume", dependencies=[project("write", by_project())])
@@ -135,4 +139,4 @@ async def resume_project(project: str, request: Request, session: Session, backg
     row.paused = False
     await session.commit()
     background.add_task(start_project_pool, request.app.state, project)
-    return await project_out(session, row)
+    return await project_out(session, row, request.state.viewer)

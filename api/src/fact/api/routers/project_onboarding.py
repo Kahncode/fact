@@ -122,7 +122,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
     key = (await open_task(session, body.name, body.home)).key
-    out = await project_out(session, project)
+    out = await project_out(session, project, request.state.viewer)
     run_id, error = await _start(request, session, key)
     return ProjectCreated(**out.model_dump(), task_key=key, run_id=run_id, start_error=error)
 
@@ -172,7 +172,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
         await activate(request.app.state.settings, session, row)
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return await project_out(session, row)
+    return await project_out(session, row, request.state.viewer)
 
 
 @router.post("/projects/{project}/abandon", dependencies=[USER, project("write", by_project())])

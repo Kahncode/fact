@@ -2,14 +2,14 @@ from typing import Annotated, Any
 
 from fact.api.auth import RUNNER, SERVICE, USER
 from fact.api.auth.policy import factory_admin, project, runner, service
-from fact.api.auth.resolvers import by_run
+from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
 from fact.api.drafts import draft_run_ended
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_detail import run_extras
-from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, RunFilter, list_rows
+from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, list_rows
 from fact.api.run_schemas import (
     RunCreate,
     RunDetail,
@@ -141,7 +141,20 @@ async def list_runs(
     return await list_rows(session, scope, limit, offset)
 
 
-@router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run())])
+@router.get("/projects/{project}/runs", dependencies=[USER, project("read", by_project(), anonymous=True)])
+async def list_project_runs(
+    project: str,
+    session: Session,
+    scope: Annotated[ProjectRunFilter, Query()],
+    *,
+    limit: Annotated[int, Query(ge=1, le=LIST_MAX)] = LIST_DEFAULT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[RunRow]:
+    """Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project."""
+    return await list_rows(session, RunFilter(**scope.model_dump(), project=project), limit, offset)
+
+
+@router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def get_run(run_id: str, request: Request, session: Session, store: Store) -> RunDetail:
     """Return the run page's run: the run, its manifest, its steps in order, its task, its PRs and its links."""
     run = await _run_or_404(session, run_id)

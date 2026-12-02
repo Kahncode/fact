@@ -2589,6 +2589,15 @@
       "ProjectCreated": {
         "description": "The project, `onboarding`, with its onboarding task and the run started for it.",
         "properties": {
+          "access": {
+            "default": "read",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -2707,6 +2716,15 @@
       "ProjectDetail": {
         "description": "A project with its project-wide settings, as its `.fact/project.yaml` has them now.",
         "properties": {
+          "access": {
+            "default": "read",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -2980,6 +2998,15 @@
       },
       "ProjectOut": {
         "properties": {
+          "access": {
+            "default": "read",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -9610,6 +9637,209 @@
         "summary": "Resume Project"
       }
     },
+    "/api/v1/projects/{project}/runs": {
+      "get": {
+        "description": "Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project.",
+        "operationId": "list_project_runs_api_v1_projects__project__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "started_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StartedBy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workflow_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workflow Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workflow_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workflow Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunRow"
+                  },
+                  "title": "Response List Project Runs Api V1 Projects  Project  Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Runs"
+      }
+    },
     "/api/v1/projects/{project}/tasks": {
       "get": {
         "description": "List the project's tasks from the task mirror, each with its place in the queue and its latest run; maybe a page.",
@@ -9843,7 +10073,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}": {
       "get": {
-        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer.",
+        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never\nhydrates one.",
         "operationId": "get_task_api_v1_projects__project__tasks__key__get",
         "parameters": [
           {
@@ -10738,22 +10968,6 @@
         "parameters": [
           {
             "in": "query",
-            "name": "project",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Project"
-            }
-          },
-          {
-            "in": "query",
             "name": "status",
             "required": false,
             "schema": {
@@ -10886,6 +11100,22 @@
                 }
               ],
               "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
             }
           },
           {
@@ -11652,6 +11882,98 @@
         "summary": "Change Slot"
       }
     },
+    "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream": {
+      "get": {
+        "description": "Stream a step attempt's `log` or `transcript` from byte `offset`, then each appended chunk, as the step route does.\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is\nas stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets\nand known token shapes (best effort), the offsets still the stored file's bytes.",
+        "operationId": "attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "stage_id",
+            "required": true,
+            "schema": {
+              "title": "Stage Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Attempt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OutputName"
+            }
+          },
+          {
+            "description": "The byte to start from",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "The byte to start from",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "An EventSource's resume point; wins over `offset`",
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An EventSource's resume point; wins over `offset`",
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attempt Output Stream"
+      }
+    },
     "/api/v1/runs/{run_id}/status": {
       "get": {
         "description": "Query the workflow's own view: current stage and attempt, the open gate, why it waits, outcomes so far.",
@@ -12084,7 +12406,7 @@
     },
     "/api/v1/stream": {
       "get": {
-        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.",
+        "description": "Change hints of the topics named, one `message` event per changed row: data `{\"type\", \"id\", \"project\", \"run\"}`.\n\nA topic is `project:<name>` (every hint of that project), `run:<id>` (that run and its steps), `home` (every\nproject's hints: what Home, the Runs page and the global inbox show) or `notifications` (every notification,\nfor the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).\nPublished after each write that commits the change; the client refetches. No ids and no replay: on reconnect\nthe client refetches what it shows.\n\nWithout signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,\ninternal or unknown one); the stream ends at the first hint after the project stops being public, and past\n`api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).",
         "operationId": "change_stream_api_v1_stream_get",
         "parameters": [
           {

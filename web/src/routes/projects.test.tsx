@@ -20,6 +20,7 @@ function project(
     status,
     paused,
     visibility: "private",
+    access: "write",
     open_runs: 0,
   };
 }

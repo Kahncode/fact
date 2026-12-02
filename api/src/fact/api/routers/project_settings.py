@@ -134,7 +134,7 @@ def _workflow_out(name: str, config: WorkflowConfig) -> WorkflowOut:
     )
 
 
-@router.get("/projects/{project}/workflows", dependencies=[project("read", by_project())])
+@router.get("/projects/{project}/workflows", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project_workflows(project: str, request: Request, session: Session) -> ProjectWorkflows:
     row = await _project(session, project)
     try:
@@ -188,7 +188,7 @@ async def set_project_visibility(
             raise HTTPException(status.HTTP_409_CONFLICT, detail)
     row.visibility = body.visibility
     await session.commit()
-    return await project_out(session, row)
+    return await project_out(session, row, request.state.viewer)
 
 
 async def _repository_access(app: github_app.GitHubApp, full_name: str) -> RepositoryAccess:

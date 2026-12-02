@@ -1,6 +1,7 @@
 import { sse } from "msw";
 
-// A step's output stream (`GET /api/v1/steps/<id>/output/<name>/stream`) as the API sends it: `output` events
+// A step attempt's output stream (`GET /api/v1/runs/<run>/stages/<stage>/attempts/<n>/output/<name>/stream`) as the
+// API sends it: `output` events
 // carrying the text and the offset to resume from, then `end` unless the step is still running.
 
 export type SendOutput = (text: string) => void;
@@ -10,7 +11,7 @@ export function serveOutput(name: "log" | "transcript", chunks: string[], ended 
   const live = new Promise<SendOutput>((resolve) => {
     connected = resolve;
   });
-  const url = `${window.location.origin}/api/v1/steps/:stepId/output/${name}/stream`;
+  const url = `${window.location.origin}/api/v1/runs/:runId/stages/:stageId/attempts/:attempt/output/${name}/stream`;
   return {
     handler: sse<{ output: string; end: string }>(url, ({ client }) => {
       let offset = 0;
