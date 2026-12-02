@@ -10,4 +10,3 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 
 | Mockup | What | Approved |
 | --- | --- | --- |
-| [`inbox-sidebar/`](inbox-sidebar/index.html) | Inbox with its filters, Resolved switch and sort in the same sidebar | Layout of the sidebar (a project's Inbox tab; Home's inbox is undecided) |

@@ -198,7 +198,7 @@ async def test_pr_goes_on_the_branch_the_workspace_checked_out() -> None:
 @pytest.mark.parametrize(
     ("fakes", "outcome", "agent_steps"),
     [
-        (FakeActivities(setup_outcome=StepOutcome.FAILED_CHECKS), RunOutcome.FAILED, 0),
+        (FakeActivities(setup_outcome=StepOutcome.FAILED_CHECKS), RunOutcome.NEEDS_HUMAN, 0),
         (FakeActivities(implement_outcome=StepOutcome.FAILED_ERROR), RunOutcome.FAILED, 2),  # tried once more
         (FakeActivities(implement_outcome=StepOutcome.NEEDS_HUMAN), RunOutcome.NEEDS_HUMAN, 1),
     ],

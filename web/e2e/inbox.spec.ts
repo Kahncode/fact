@@ -4,7 +4,10 @@ import { expect, test } from "@playwright/test";
 // to review and a task a run filed; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
 test("an open gate approved from the side pane leaves the unresolved list", async ({ page }) => {
   await page.goto("/projects/demo/inbox");
-  const filters = page.getByRole("group", { name: "Notification type" });
+  // a project's Inbox tab has its filters in the left sidebar, under Show
+  const filters = page
+    .getByRole("navigation", { name: "Inbox" })
+    .getByRole("group", { name: "Show" });
   await expect(filters.getByRole("button", { name: "All 4" })).toBeVisible();
 
   // one row per task: its notification type and what it needs under its title
