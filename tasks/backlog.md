@@ -212,3 +212,7 @@ A page for the factory's runner pools and their connected runners (`GET /api/v1/
 ## Public showcase: listing and search
 
 Public projects (`16-decisions.md`, Public projects) are reached by direct link only. Later: an anonymous landing that lists the factory's public projects, and a search over them, built on a `visible(viewer)` query helper every listing goes through, with the leakage walk in `19-cloud.md`, Auth extended to it. Needs a decision on who curates the list (an admin flag per public project, or all of them) and what `/` shows a signed-out visitor.
+
+## Site copy: fact is never an admin on your repository
+
+Say on the landing page and the public docs that fact asks for no administrative right on a repository (`16-decisions.md`, fact is never an admin on a repository), and that the few settings that help (merge method, auto-merge, delete head branches) are advice in Settings, for the person to change. Read `docs/brand/voice.md` first.
