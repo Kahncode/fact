@@ -61,7 +61,7 @@ graph TD
 | Temporal server | `deploy/temporal/`, `docker/temporal.Dockerfile` | Exists | The production `temporal` service (#105, `deploy/temporal/README.md`): `server/` is Temporal 1.32.2's Go `main` built with fact's authorizer (`authorizer.go`: the default one plus a `worker` role that may poll and complete activity tasks on `runner-*` queues; tests in `authorizer_test.go`, run by the image build), `config.yaml` the server config (TLS and the JWT claim mapper on the public frontend 7233, keys from a JWKS URL, an internal frontend 7236 for the private network), `start.py` the entrypoint (JWKS file, schemas, namespace) |
 | Agent tooling | `.agents/` | Exists | Canonical skills (`.agents/skills/`) and subagent definitions (`.agents/agents/`); the SessionStart hook `@.claude/hooks/project_dot_agents.py` projects them into the gitignored `.claude/skills` and `.claude/agents` (see `docs/decisions.md`) |
 | CI | `@.github/workflows/ci.yaml` | Exists | On push to main and PRs: checkout with LFS files (the `images` job without, as Railway checks out: the `api` image's `lfs` stage fetches the UI's brand images, `deploy/api/lfs_fetch.py`, and `scripts/image_smoke.py` checks they are PNGs), `uv sync --locked`, ruff, black `--check`, `lint-imports`, pytest (20 min step timeout); PRs on ubuntu, main on ubuntu and windows; on `main`, once every job is green, `deploy` deploys a version bump to Railway (`scripts/deploy_changes.py`, `scripts/railway_deploy.py`) and `railway-apply` applies a merged PR's `.railway/` plan, which `@.github/workflows/railway-plan.yaml` comments on the PR (`docs/deploy.md` §4) |
-| Work items | GitHub issues on `Kahncode/fact`, `tasks/` | Exists | fact's work is `fact:ready` issues since M2-12; `tasks/` keeps `backlog.md` |
+| Work items | GitHub issues on `Kahncode/fact` | Exists | fact's work is `fact:ready` issues since M2-12; ideas are `fact:idea` issues |
 | Design spec | `docs/spec/` | Exists | Design, one file per section |
 
 ## What exists in `fact.core`
@@ -307,7 +307,7 @@ Three local processes: Temporal dev server, the API, and the worker, with two SQ
 
 ## Milestones
 
-The roadmap (M0 onwards) is the Roadmap section of `tasks/backlog.md`, the only place milestones are kept. Work after M2 is GitHub issues.
+Work is GitHub issues. The early roadmap (M0 onwards) was the Roadmap section of the former `tasks/backlog.md`, in git history.
 
 ## Subsystem Links
 
@@ -326,7 +326,7 @@ No `docs/<subsystem>.md` deep-dive files exist yet. Design documentation lives i
 | Web UI design system (tokens, light and dark, components) | `docs/web/design/DESIGN.md`, rendered in `docs/web/design/index.html` |
 | Storage and stack | `docs/spec/13-storage-and-stack.md` |
 | Dogfooding and safety, pinned checkout | `docs/spec/14-dogfooding-and-safety.md` |
-| Milestones | `tasks/backlog.md` (Roadmap) |
+| Milestones | GitHub issues |
 | Decisions and open questions (design) | `docs/spec/16-decisions.md` |
 | Implementation decisions log, open items | `docs/decisions.md` |
 | Implementation decisions log, continued (from M2-07) | `docs/decisions-2.md` |

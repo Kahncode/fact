@@ -115,8 +115,8 @@ def test_docker_only_field_refused_on_a_local_pool() -> None:
 
 
 def test_planning_paths_match_whole_paths() -> None:
-    globs = ["docs/**", "tasks/backlog.md", "*.md"]
-    allowed = ["docs/spec/08-planning.md", "tasks/backlog.md", "AGENTS.md"]
+    globs = ["docs/**", "*.md"]
+    allowed = ["docs/spec/08-planning.md", "AGENTS.md"]
     assert [
-        p for p in [*allowed, "core/README.md", "tasks/0001.md", "core/x.py"] if planning_path_allowed(p, globs)
+        p for p in [*allowed, "core/README.md", "src/notes.md", "core/x.py"] if planning_path_allowed(p, globs)
     ] == (allowed)

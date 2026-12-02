@@ -20,7 +20,7 @@ fact is a software factory: a service that turns tracker issues into reviewed Gi
 - **Web UI design system:** `docs/web/design/DESIGN.md` before designing, planning or changing any UI in `web/`: the tokens (light and dark), type, spacing, the one component per meaning and what the pages do today; `docs/web/design/index.html` shows it all rendered in both themes, and `tokens.json` is its source (`scripts/design_system.py`). Scoped to the web app; the landing page has its own.
 - **Site:** `docs/spec/20-site.md` before planning or building anything on `sofact.dev` (the landing page, docs, blog, signup): hosting, `site/`, sections, look, the self-updating page. Approved mockups are in `docs/mockups/` and go into the tasks that build them (`docs/agents/issue-tracker.md`); image prompts for the generated illustrations are `docs/brand/image-prompts.md`.
 - **Naming:** `docs/agents/naming.md` before naming anything (a field, enum, column, config key, component, UI label): never the word `kind`, and never a bare `type`; name a thing by what it is, qualified by its owner (`notification_type`, a step's `executor`), and the file lists every rename and the rule for new names.
-- **Work:** GitHub issues on `Kahncode/fact` (`fact:ready` issues are tasks the scheduler may start; labels in `docs/spec/12-integrations.md`). `tasks/backlog.md` holds ideas and problems not yet planned.
+- **Work:** GitHub issues on `Kahncode/fact` (`fact:ready` issues are tasks the scheduler may start; labels in `docs/spec/12-integrations.md`). Ideas and problems not yet planned are open issues labeled `fact:idea`.
 
 ---
 
@@ -48,7 +48,6 @@ fact/
 ├── factory/.fact/         the factory project's config and workflows (`_factory`, a system name), loaded from the factory's pin
 ├── docs/spec/             design, one file per section (start at README.md)
 ├── docs/brand/            brand: voice guidelines (voice.md), brandbook and discovery interview (README.md)
-├── tasks/                 backlog.md
 ├── .github/workflows/     CI (ci.yaml, which deploys a version bump of `main` to Railway) and railway-plan.yaml
 ├── .agents/skills/        shared agent skills (canonical)
 ├── .agents/agents/        subagent definitions (canonical)
@@ -84,7 +83,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Task                    | Command                                         |
 | ----------------------- | ----------------------------------------------- |
 | Install                 | `uv sync`                                       |
-| Run all tests           | `uv run pytest`                                 |
+| Run all tests (in parallel: `-n auto`, at most 4 workers, from `addopts`; `-n0` runs in-process, for a debugger, `-s` or one test) | `uv run pytest` |
 | Run one package's tests | `uv run pytest core/tests`                      |
 | Run a single test       | `uv run pytest path/to/test_file.py::test_name` |
 | Run the core and API database tests on Postgres (each test gets a fresh database; CI's `postgres` job) | `FACT_TEST_DATABASE_URL=postgresql://<server>/postgres uv run pytest core/tests api/tests` |
@@ -249,6 +248,8 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 
 - **Never touch the running factory while developing (absolute rule).** The factory keeps running, locally too, while fact is developed. Development never writes to the running factory's `data_dir` (its database, `temporal.db`, artifacts, pins, `run/`): no migrations, scripts or one-off fixes against its database, and no second API or worker started on it (an API migrates its database at start). It never stops, restarts or re-pins the factory's processes (`fact dev`, `fact use`, `fact shutdown`, `fact reset`) unless the person asks. To try a change on real data, copy the database into a data folder of its own (`FACT_DATA_DIR=<copy>`) and run the change there.
 - Python 3.15, uv. Run things with `uv run ...`.
+- **`docs/` is inert (hard rule, never broken).** Everything under `docs/` is for agents and people to read: nothing imports it, reads it at runtime, or builds from it, and no test, script, image or CI job depends on its content. Deleting `docs/` must break nothing. A file a build needs lives next to the code that uses it, never in `docs/`. No exceptions, no allowlist. (`docs/web/design/tokens.json` still breaks this today; moving it, and a check that fails on any reference to `docs/` in code, scripts, configs and workflows, are tracked in #469.)
+- **CI runs what a change touches** (`.github/workflows/ci.yaml`). On a pull request the `paths` job filters: a change of only docs (`docs/**`, `AGENTS.md`, `CLAUDE.md`, `README*.md`) runs no job, one outside `web/` and `site/` runs the Python checks, `web` runs for `web/`, `api/`, `core/`, `sdk/`, `worker/`, `scripts/` and the lockfiles, and the Temporal image builds only when its Dockerfile or `deploy/temporal/` changed. A push to `main` and a run by hand always run everything (the deploy needs every job green). The one check a branch ruleset requires is `ci-ok`, which always runs and passes when every job passed or was skipped. Docker layers and the Playwright browser come from GitHub's cache. A new job needs its filter and a place in `ci-ok`'s `needs`.
 - **Never use the word "kind" (absolute rule).** Not in code, a column, an API field, a config key, UI copy, a doc or a comment, and no bare `type` either: name each thing by what it is, qualified by its owner (`notification_type`, `output_type`, a step's `executor`; `docs/agents/naming.md` has the rule and every rename). Check `docs/spec/05-domain-model.md` before reusing a word that already means something here (step type, work type, stage).
 - **UI follows the design system (`docs/web/design/DESIGN.md`).** Use its tokens and components, never a raw colour, a one-off heading, field, banner or popover recipe, an off-scale shadow, radius or spacing; a new component or variant goes into `docs/web/design/index.html` in the same change, a token into `tokens.json` (then `uv run python scripts/design_system.py`, which writes the token block, both themes, of `index.html` and of `web/src/styles/index.css`; never edit that block by hand). Shared components live in `web/src/components/ui/` (Button `default`/`secondary`/`tertiary`/`destructive`/`ghost`/`link`; a status is the typed `Status` of `web/src/lib/status.ts`, never a `bg-status-*` class string); every page must work in the light and dark themes.
 - No backwards compatibility before 1.0: databases are reset often, so don't fix up stored data, keep aliases or deprecated names, or add compatibility shims for old payloads, APIs or configs. Schema changes still get a new migration (past migrations stay untouched).
