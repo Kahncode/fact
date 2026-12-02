@@ -52,7 +52,7 @@ class UpgradeRun:
     outcome: str | None
     factory_sha: str  # the 12 characters of its build id
     superseded_at: datetime | None  # when its version stopped being current
-    long_wait: bool  # waiting on a person or a usage reset: it holds no slot and asks for none
+    long_wait: bool  # waiting on a person: it holds no slot and asks for none
     restart: Restart | None
 
 

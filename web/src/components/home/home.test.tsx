@@ -10,8 +10,8 @@ import { asReader } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// Both homes from seeded API answers: `acme` has a question waiting, a run paused on the usage limit and one closed
-// task; `shop` has a run going.
+// Both homes from seeded API answers: `acme` has a question waiting, a run going and one closed task; `shop` has a
+// run going.
 
 function project(fields: Partial<Schemas["ProjectOut"]>): Schemas["ProjectOut"] {
   return {
@@ -66,7 +66,7 @@ const CLOSED = task({
 });
 
 const OPEN = [
-  task({ key: "gh:acme/app#2", id: "2", title: "Paused task", state: "running", queue: "running" }),
+  task({ key: "gh:acme/app#2", id: "2", title: "Busy task", state: "running", queue: "running" }),
   task({ key: "gh:acme/app#5", id: "5", title: "First up", queue: "next", position: 1 }),
   task({ key: "gh:acme/app#6", id: "6", title: "Second up", queue: "next", position: 2 }),
   task({
@@ -105,7 +105,7 @@ const RUNS = [
   runRow({
     id: "a",
     task_key: "gh:acme/app#2",
-    task_title: "Paused task",
+    task_title: "Busy task",
     status: "waiting",
   }),
   runRow({ id: "b", project_id: 2, task_key: "gh:shop/web#3", task_title: "Shop task" }),
@@ -134,7 +134,6 @@ function seed(): { finished: string[]; inbox: (string | null)[] } {
         inbox.push(query.get("project"));
       const items = [
         notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" }),
-        notification({ id: 5, kind: "usage_wait", task_key: "gh:acme/app#2", run_id: "a" }),
       ];
       return response(200).json({ items, count: items.length });
     }),
@@ -170,7 +169,7 @@ test("the user home: project cards lead to their project, those needing you firs
     "/projects/acme",
     "/projects/shop",
   ]);
-  // the usage-limit wait needs nobody: only the question counts
+  // only the question needs you
   await within(projects).findByText(/2 running · 1 next/);
   expect(cards[0]).toHaveTextContent(/^acme→1 need you · 2 running · 1 next3 merged this week/);
   expect(within(projects).getByRole("link", { name: "All projects →" })).toHaveAttribute(
@@ -196,7 +195,7 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
       .map((row) => row.textContent),
   ).toEqual([
     // the task waiting on you (Asks#1) is in Needs you, not here
-    expect.stringMatching(/^Paused task#2.*Paused on usage limit/),
+    expect.stringMatching(/^Busy task#2Implement/),
   ]);
 
   const next = await screen.findByRole("list", { name: "Next up" });

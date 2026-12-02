@@ -44,7 +44,7 @@ async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, ap
     released, closed, held, live = "gh:o/r#1", "gh:o/r#2", "gh:o/r#3", "gh:o/r#4"
     for key in (released, closed, held):
         run_id = await _run(client, key)
-        for kind in ("task_held", "run_failed", "usage_wait"):
+        for kind in ("task_held", "run_failed"):
             await _notify(client, run_id, kind)
     merged = await _run(client, "gh:o/r#9", outcome="succeeded")
     output = {"kind": "change_set", "state": "merged", "data": {"prs": []}}

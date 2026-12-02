@@ -101,13 +101,7 @@ export function nodeStatus(attempts: readonly Step[], passedOver: boolean): Node
   if (!latest) return passedOver ? "skipped" : "not_started";
   if (latest.status === "queued") return "not_started";
   if (latest.status === "running") return "running";
-  if (
-    latest.status === "waiting" ||
-    latest.outcome === "needs_human" ||
-    latest.outcome === "rate_limited"
-  ) {
-    return "waiting";
-  }
+  if (latest.status === "waiting" || latest.outcome === "needs_human") return "waiting";
   if (latest.outcome === "passed") return "passed";
   if (latest.outcome === "stopped") return "skipped";
   return "failed";

@@ -180,7 +180,7 @@ class Run(Base):
     # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
     # whether the run holds one of its pool's slots (`max_concurrent_runs` counts these): from its start until a long
-    # wait (a gate, a question, a review, a usage pause) gives it back, and again from a grant (`fact.api.slots`)
+    # wait (a gate, a question, a review) gives it back, and again from a grant (`fact.api.slots`)
     holds_slot: Mapped[bool] = mapped_column(Boolean, default=True, server_default=false(), index=True)
     # when the run, its long wait over with work to do, asked for a slot again: `start_next` grants the oldest first
     wants_slot_at: Mapped[datetime | None] = _ts()

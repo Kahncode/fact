@@ -5,8 +5,7 @@ The task sync's notification sweep, once per pass: what an event missed, read fr
 
 - the `task_held` of a task whose mirror row is closed or no longer carries `fact:needs-human` (a finished run's, or
   run-less); a running run's is left to its end;
-- the `run_failed` and `usage_wait` of a finished run whose task's mirror row is closed;
-- the `usage_wait` of any finished run: it waits no more;
+- the `run_failed` of a finished run whose task's mirror row is closed;
 - the `prs_ready` of a run whose change set output is recorded `merged` or `closed`, and one created before a
   `wait_for_review` step of its run finished: a review answered it (a later round sends its own).
 
@@ -16,7 +15,7 @@ the `task_held` of every held task without one.
 """
 
 from fact.api.held_notifications import is_held
-from fact.api.notification_resolve import ENDED_CHANGE_SET, TASK_RUN_KINDS, resolve
+from fact.api.notification_resolve import ENDED_CHANGE_SET, resolve
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import NotificationKind, OutputKind, RunStatus, StepKind, StepStatus
 from fact.core.models import MirroredTask, Notification, Run, RunOutputRow, Step
@@ -30,8 +29,9 @@ async def resolve_stale(session: AsyncSession) -> int:
     finished = select(Run.id).where(Run.status == RunStatus.FINISHED)
     closed = select(func.lower(MirroredTask.key)).where(MirroredTask.state == "closed")
     of_closed = finished.where(func.lower(Run.task_key).in_(closed))
-    count += await resolve(session, Notification.kind.in_(TASK_RUN_KINDS), Notification.run_id.in_(of_closed))
-    count += await resolve(session, Notification.kind == NotificationKind.USAGE_WAIT, Notification.run_id.in_(finished))
+    count += await resolve(
+        session, Notification.kind == NotificationKind.RUN_FAILED, Notification.run_id.in_(of_closed)
+    )
     ended = select(RunOutputRow.run_id).where(
         RunOutputRow.kind == OutputKind.CHANGE_SET, RunOutputRow.state.in_([str(s) for s in ENDED_CHANGE_SET])
     )

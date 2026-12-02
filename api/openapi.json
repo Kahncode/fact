@@ -1705,8 +1705,7 @@
           "run_finished",
           "task_held",
           "step_notice",
-          "error",
-          "usage_wait"
+          "error"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -4810,8 +4809,7 @@
         "enum": [
           "gate",
           "review",
-          "ci",
-          "usage_limit"
+          "ci"
         ],
         "title": "RunWait",
         "type": "string"
@@ -6027,8 +6025,7 @@
           "needs_human",
           "over_budget",
           "stopped_by_monitor",
-          "stopped",
-          "rate_limited"
+          "stopped"
         ],
         "title": "StepOutcome",
         "type": "string"
@@ -6997,18 +6994,6 @@
             },
             "title": "Prs",
             "type": "array"
-          },
-          "resume_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resume At"
           },
           "stage": {
             "anyOf": [

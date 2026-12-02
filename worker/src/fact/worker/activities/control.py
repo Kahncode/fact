@@ -5,7 +5,6 @@ Control activities: bookkeeping a workflow needs around its steps.
   fact version, the workflow's stage manifest, and the worker version the run is pinned to with its config version
   and home SHA. Those two come from the project version whose activity workers these are (`activity_workers.py`): a
   run's activities run on its build.
-- `record_run_waiting`: mark the run `waiting` while it sleeps without a gate (a usage limit), then `running` again.
 - `record_run_slot`: give the run's pool slot back before a long wait, or ask for one once it has work again
   (`POST /runs/{id}/slot`); it returns whether the run holds one now (else the `slot_granted` signal brings it).
 - `record_output`: store what the run produced (a change set and its state), by run and key; recording it again
@@ -26,14 +25,12 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
-    RECORD_RUN_WAITING,
     RECORD_STEP_OUTCOME,
     RecordMessageInput,
     RecordOutputInput,
     RunFinishedInput,
     RunSlotInput,
     RunStartedInput,
-    RunWaitingInput,
     StepOutcomeInput,
 )
 from fact.core.enums import RunStatus
@@ -84,13 +81,6 @@ class ControlActivities:
     async def record_run_finished(self, spec: RunFinishedInput) -> None:
         body = {"status": RunStatus.FINISHED, "outcome": spec.outcome, "ended_at": _now()}
         await self._patch_run(spec.run_id, body)
-
-    @activity.defn(name=RECORD_RUN_WAITING)
-    async def record_run_waiting(self, spec: RunWaitingInput) -> None:
-        await self._patch_run(spec.run_id, {"status": RunStatus.WAITING if spec.waiting else RunStatus.RUNNING})
-        if spec.reason:
-            with bind_run(spec.run_id):
-                log.info("run_waiting" if spec.waiting else "run_resumed", reason=spec.reason)
 
     @activity.defn(name=RECORD_RUN_SLOT)
     async def record_run_slot(self, spec: RunSlotInput) -> bool:

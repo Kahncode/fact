@@ -7,7 +7,7 @@ The cloud upgrade: older versions keep no waiting run alive, and drain within a 
 `upgrade.poll_seconds` once the API's version is current here (the newest generation, through its start), reading
 `GET /api/v1/upgrade/runs`:
 
-- a run on an older version in a long wait (a gate or a question, the review wait, a usage pause: it holds no slot and
+- a run on an older version in a long wait (a gate or a question, the review wait: it holds no slot and
   asks for none) is stopped gracefully on its own version (reason `upgrade`), and its task started again on the current
   one once it shows `stopped` (`fact.cli.restarts`, shared with the breaking upgrade). A run entering a long wait later
   is found at a later check. A run holding a slot (computing, waiting for CI) finishes where it is;

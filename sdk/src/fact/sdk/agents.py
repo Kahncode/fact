@@ -1,10 +1,8 @@
 """
-Agent sessions, a component of the run: run a session, resume it when that may help, wait out usage limits.
+Agent sessions, a component of the run: run a session and resume it when that may help.
 
-When to resume is decided in `fact.sdk.sessions`. A session the usage limit refused (`rate_limited`) sleeps on a
-durable timer until its `resume_at`, however far away (a full weekly window means days), with the run marked
-`waiting`, the `status` query saying `usage limit until <time>` and one `usage_wait` notification per pause; then the
-same session is resumed.
+When to resume is decided in `fact.sdk.sessions`. A session the account's usage limit refused is a failed step like
+any other (`failed_error`): a run never waits for a usage reset; only the pool pause reacts to usage.
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
 `input`, `workspace`, `next_attempt`, `human` (steering, notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
@@ -13,20 +11,15 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        AGENT_STEP,
-        RECORD_RUN_WAITING,
-        AgentStepInput,
-        RunWaitingInput,
-    )
-    from fact.core.enums import NotificationKind, StepOutcome
+    from fact.core.activity_contract import AGENT_STEP, AgentStepInput
+    from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult
@@ -34,15 +27,11 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.component import Component
     from fact.sdk.sessions import (
         INTERRUPTED,
-        LIMIT_PAUSED,
         MAX_ERROR_RETRIES,
-        MAX_LIMIT_PAUSES,
         MAX_RESUMES,
         RESUME_DELAY,
         error_retry_context,
         interrupted_session,
-        limit_resume_at,
-        limit_session,
         retry_reason,
     )
     from fact.sdk.step_defaults import resolve, timeout_s
@@ -65,11 +54,6 @@ class _Options:
     tools: tuple[str, ...] = ()  # the only tools the session gets (`Agent(tools=...)`); empty: every tool
 
 
-def _limit_exhausted(result: StepResult) -> StepResult:
-    summary = f"the usage limit stopped the session {MAX_LIMIT_PAUSES + 1} times: {result.summary}"
-    return result.model_copy(update={"outcome": StepOutcome.NEEDS_HUMAN, "summary": summary})
-
-
 class AgentSteps(Component):
     async def session(  # noqa: PLR0913 - the session's options, each a keyword
         self,
@@ -87,8 +71,7 @@ class AgentSteps(Component):
 
         The session is resumed once (a new attempt of the stage) if the worker stopped during it, or if the agent
         answered `blocked` with `retryable: true`; a step ending `failed_error` is tried once more, its session resumed
-        when it has one; see `fact.sdk.sessions`. A session the usage limit refused waits
-        for the reset and is resumed, up to `MAX_LIMIT_PAUSES` times, then ends `needs_human`. With `ask`, a session
+        when it has one (a session the usage limit refused included); see `fact.sdk.sessions`. With `ask`, a session
         answering `blocked` with a `question` (else its `blocker`) asks a person on the task (`fact.sdk.asking`) and is resumed with the
         answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
@@ -127,10 +110,10 @@ class AgentSteps(Component):
         """
         Run (or resume) a session, resuming it as `fact.sdk.sessions` says; return its last step's result.
 
-        A person's `message` is sent once; the resumes that follow use the resume prompt, but a usage pause sends it again.
+        A person's `message` is sent once; the resumes that follow use the resume prompt.
         """
         first_context = context
-        resumes = pauses = errors = 0
+        resumes = errors = 0
         while True:
             try:
                 result = await self._agent_session(stage_id, prompt, context, resume, options)
@@ -141,16 +124,6 @@ class AgentSteps(Component):
                 resumes += 1
                 workflow.logger.warning("%s: worker stopped during the session; resuming %s", stage_id, resume)
                 context, options = INTERRUPTED, replace(options, message=False)
-                continue
-            if result.outcome == StepOutcome.RATE_LIMITED:
-                if pauses == MAX_LIMIT_PAUSES:
-                    return _limit_exhausted(result)
-                pauses += 1
-                limited = await self.wait_out_limit(stage_id, result)
-                if options.message:  # never answered: the message goes again to the session it was for
-                    resume = limited or resume
-                else:
-                    resume, context = limited, LIMIT_PAUSED if limited else first_context  # no session: start over
                 continue
             retry = error_retry_context(result)
             if retry is not None and errors < MAX_ERROR_RETRIES:
@@ -167,26 +140,6 @@ class AgentSteps(Component):
             await workflow.sleep(RESUME_DELAY)
             resume, context = result.session_id, f"you reported a temporary problem: {reason}"
             options = replace(options, message=False)
-
-    async def wait_out_limit(self, stage_id: str, result: StepResult) -> str | None:
-        """Sleep until a `rate_limited` step's `resume_at`, the run marked waiting and notified; return its session."""
-        resume_at = limit_resume_at(result, workflow.now()).astimezone(UTC)
-        reason = f"usage limit until {resume_at:%Y-%m-%d %H:%M} UTC"
-        workflow.logger.info("%s: %s", stage_id, reason)
-        self.run.human.note_waiting(reason)
-        run_id = self.run.input.run_id
-        await self.run.record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=True, reason=reason))
-        title = f"{self.run.input.task.key}: waiting for Claude usage limit until {resume_at:%Y-%m-%d %H:%M} UTC"
-        try:
-            await self.run.human.notify(NotificationKind.USAGE_WAIT, title, key=f"usage_wait:{resume_at:%Y%m%dT%H%M}")
-            self.run.raise_if_stopped()  # a stop that canceled the record above is not delivered again
-            # a long wait: the session's file is saved, and the resumed session asks for a slot and a fresh workspace
-            await self.run.long_waits.enter(stage_id, limit_session(result))
-            await workflow.sleep(max(resume_at - workflow.now(), timedelta(0)))
-        finally:
-            self.run.human.note_waiting(None)
-        await self.run.record(RECORD_RUN_WAITING, RunWaitingInput(run_id=run_id, waiting=False, reason=reason))
-        return limit_session(result)
 
     async def _agent_session(
         self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options

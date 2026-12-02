@@ -67,20 +67,9 @@ async def test_a_finished_review_wait_resolves_the_rounds_prs_ready_and_a_later_
     assert await _inbox(client) == {"prs_ready:2"}
 
 
-async def test_a_resumed_run_resolves_its_usage_wait(client: AsyncClient) -> None:
+async def test_a_stopped_run_resolves_its_gates_and_failures(client: AsyncClient) -> None:
     run_id = await _run(client)
-    await _patch(client, f"/runs/{run_id}", {"status": "waiting"})
-    await _notify(client, run_id, "usage_wait", "usage_wait:20261201T0000")
-    await _notify(client, run_id, "gate_waiting", "gate:g-1")
-
-    await _patch(client, f"/runs/{run_id}", {"status": "running"})
-
-    assert await _inbox(client) == {"gate:g-1"}
-
-
-async def test_a_stopped_run_resolves_its_waits_and_failures(client: AsyncClient) -> None:
-    run_id = await _run(client)
-    for kind, key in (("usage_wait", "usage_wait:t"), ("run_failed", "run_failed"), ("gate_waiting", "gate:g-1")):
+    for kind, key in (("run_failed", "run_failed"), ("gate_waiting", "gate:g-1")):
         await _notify(client, run_id, kind, key)
     await _notify(client, run_id, "task_held", "held")
 
@@ -119,9 +108,7 @@ async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client
 
 async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
     run_id = await _run(client)
-    read = [
-        await _notify(client, run_id, kind, kind) for kind in ("run_finished", "run_failed", "usage_wait", "task_held")
-    ]
+    read = [await _notify(client, run_id, kind, kind) for kind in ("run_finished", "run_failed", "task_held")]
 
     for notification in read:
         assert (await client.post(f"/api/v1/notifications/{notification}/read")).status_code == HTTPStatus.OK

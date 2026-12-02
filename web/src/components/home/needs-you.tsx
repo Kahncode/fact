@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 // Home's Inbox (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task with its kind's
 // icon, as the inbox shows it, the first few (`HOME_SHOWN`). A row opens that item in the inbox, where its card holds the action;
-// the row has no button of its own. The heading opens the inbox. What needs nobody (a usage-limit wait, a finished
+// the row has no button of its own. The heading opens the inbox. What needs nobody (a failed or finished
 // run's notice) is not here (`home-data.ts`).
 
 /** Where a row opens: its item in the project's inbox on a project's home, else in yours, on Home (`/`). */

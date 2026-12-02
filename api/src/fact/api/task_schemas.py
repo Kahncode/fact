@@ -25,7 +25,6 @@ class TaskRun(BaseModel):
     # while it goes (the list only): the stage it is at, and what it waits for (`fact.api.task_run_waits`)
     stage: CurrentStage | None = None
     waiting_for: RunWait | None = None
-    resume_at: datetime | None = None  # with `usage_limit`: when the run resumes
 
 
 class TaskSchedule(BaseModel):

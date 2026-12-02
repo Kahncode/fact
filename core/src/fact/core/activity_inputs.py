@@ -265,14 +265,6 @@ class RecordOutputInput(_Input):
     output: RunOutput
 
 
-class RunWaitingInput(_Input):
-    """The run starts (`waiting`) or stops waiting without a gate, such as for a usage limit to reset."""
-
-    run_id: str
-    waiting: bool
-    reason: str = ""  # such as `usage limit until <time>`, for the log
-
-
 class RunSlotInput(_Input):
     """
     The run gives its pool slot back before a long wait (`ask` False), or asks for one once it has work again (True).
