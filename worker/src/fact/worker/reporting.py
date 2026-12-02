@@ -21,7 +21,6 @@ from typing import Any, Literal
 
 import httpx
 from fact.core.artifacts import step_key
-from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepKind, StepOutcome, StepStatus
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
@@ -266,11 +265,6 @@ class StepReporter:
 
     async def send_inputs(self, step_id: str, inputs: dict[str, Any]) -> None:
         await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json={"inputs": inputs})
-
-    async def report_usage(self, account: str, usage: ClaudeUsage) -> bool:
-        """Record the subscription usage windows a run saw (`PUT /usage/<account>`); False if the API refused."""
-        windows = [w.model_dump(mode="json") for w in usage.windows]
-        return await self._send("report usage", "PUT", f"/usage/{account}", json={"windows": windows}) is not None
 
     async def download_text(self, key: str) -> str | None:
         """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""

@@ -1,10 +1,11 @@
 """
-ORM models: runs and their records, notifications, usage, the scheduler switch and the task mirror.
+ORM models: runs and their records, notifications, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, notifications, usage windows, the scheduler switch, the pool locks,
+Projects, repositories, runs, run outputs, steps, notifications, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
-`fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in `fact.core.webhook_models`, the runners' heartbeats in
-`fact.core.runner_models`, the usage reads in `fact.core.usage_models`, the factory versions the API ran in
+`fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in
+`fact.core.webhook_models`, the runners' heartbeats and the pools' pauses in `fact.core.runner_models`, the factory
+versions the API ran in
 `fact.core.version_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
@@ -28,8 +29,7 @@ from fact.core.enums import (
     StartedBy,
     StepStatus,
 )
-from fact.core.runner_models import RunnerHeartbeat  # noqa: F401 (registers its table on Base.metadata)
-from fact.core.usage_models import UsageAccount  # noqa: F401 (registers its table on Base.metadata)
+from fact.core.runner_models import PoolPause, RunnerHeartbeat  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
@@ -313,21 +313,6 @@ class Notification(Base):
     resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
     refusal: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # a refused version's `fact.core.refusals.Refusal`
-
-
-class UsageWindow(Base):
-    """The last state seen of one subscription usage window (such as `five_hour`) of an agent account."""
-
-    __tablename__ = "usage_windows"
-    __table_args__ = (UniqueConstraint("account", "window", name="uq_usage_windows_account_window"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    account: Mapped[str] = mapped_column(String(50))  # `claude-<account uuid>` (`fact.core.claude_account`)
-    window: Mapped[str] = mapped_column(String(50))
-    utilization: Mapped[float] = mapped_column(Float)  # 0..1
-    rejected: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # the account is refused
-    resets_at: Mapped[datetime] = _ts(nullable=False)
-    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
 class SchedulerSwitch(Base):

@@ -12,10 +12,11 @@ it, about a minute, when no task comes for that version) cannot starve another. 
 claim holds one past the size, so it starts and resumes while the pool is full. A claim that finds no slot (only after
 a restart that forgot a reservation) fails retryably (`SLOTS_FULL`) and Temporal hands the task on.
 
-While the runner's harness account is inside its usage reserve (`paused`, from `fact.worker.capacity.Account`) no slot
-is free: the runner sends no poll, and a poll already out when the pause began finds its claim refused (`SLOTS_FULL`),
-so the task goes to another runner, or back to this one after the reset. A light workspace's claim past the size is
-refused the same way: the pause holds past the cap too.
+While the runner holds the pool (`on_hold`: Docker unavailable on a `docker` pool, `docker_watch.py`) no slot is free:
+the runner sends no poll, and a poll already out when the hold began finds its claim refused (`SLOTS_FULL`), so the
+task goes to another runner, or back to this one once Docker answers. A light workspace's claim past the size is
+refused the same way: the hold holds past the cap too. Usage never holds slots: a runner whose account reaches its
+reserve pauses its pools in the factory instead (`usage_watch.py`), and runs going on carry on.
 
 The workspaces held are on disk (`<data_dir>/run/slots/<generation>-<pool>.json`, run id to workflow id), so a
 restarted runner still counts the runs it holds; the reservations are only polls in flight, which a restart ends. A
@@ -64,10 +65,10 @@ class Slots:
         client: Client | None = None,
         *,
         clock: Callable[[], float] = time.monotonic,
-        paused: Callable[[], bool] = lambda: False,
+        on_hold: Callable[[], bool] = lambda: False,
     ) -> None:
         self.pool, self.size, self._path, self._client, self._clock = pool, size, path, client, clock
-        self.paused = paused  # whether the runner's account is inside its usage reserve: it takes no new run
+        self.on_hold = on_hold  # whether the runner holds the pool (Docker unavailable): it takes no new run
         self._next_reconcile = 0.0
         self.held: dict[str, str] = self._read()  # run id -> workflow id
         # polls out: a permit Temporal forgets (rare, at a worker's shutdown) is garbage collected and gone from it
@@ -106,8 +107,8 @@ class Slots:
         return max(self.size - len(self.held), 0)
 
     def free(self) -> int:
-        """Return the slots neither held by a workspace nor reserved by a poll; none while the runner is paused."""
-        if self.paused():
+        """Return the slots neither held by a workspace nor reserved by a poll; none while the pool is on hold."""
+        if self.on_hold():
             return 0
         return max(self.size - len(self.held) - len(self._reserved), 0)
 
@@ -141,14 +142,14 @@ class Slots:
         """
         Hold a slot for `run_id`, the one its poll reserved; return whether it is new (False: the run holds one).
 
-        Raise `SlotsFullError` when every slot is held already, or the runner is paused. `past_cap`: a light workspace
+        Raise `SlotsFullError` when every slot is held already, or the pool is on hold. `past_cap`: a light workspace
         a person waits on (the pool's past-cap queue, polled without a reservation) holds one when every slot is held,
-        but not while the runner is paused.
+        but not while the pool is on hold.
         """
         if run_id in self.held:
             return False
-        if self.paused():  # the usage reserve holds past the cap too: `past_cap` is an exception to the size alone
-            msg = f"runner's harness account is inside its usage reserve: it takes no new run of pool {self.pool}"
+        if self.on_hold():  # the hold holds past the cap too: `past_cap` is an exception to the size alone
+            msg = f"runner holds pool {self.pool} (Docker unavailable): it takes no new run of it"
             raise SlotsFullError(msg)
         if past_cap:
             self.held[run_id] = workflow_id

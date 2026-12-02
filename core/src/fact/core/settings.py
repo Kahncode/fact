@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import dotenv_values
-from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_blocks
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
@@ -113,8 +113,11 @@ class ClaudeReserve(_Section):  # share of each Claude usage window a runner lea
 
 
 class ClaudeSettings(_Section):
-    # a runner takes no new run while its account's usage window is inside its reserve (`fact.core.usage_reserve`)
+    # a runner pauses the pools it serves once a window of its account reaches `1 - reserve` (`fact.core.usage_reserve`)
     reserve: ClaudeReserve = Field(default_factory=ClaudeReserve)
+    # where the runner learns its account's windows: `stream`, from its agent steps alone; `login`, also from the usage
+    # endpoint read with this machine's own Claude Code login (at most every 5 minutes), the same account as the agents'
+    usage_source: Literal["stream", "login"] = "stream"
 
 
 class WorkerSettings(_Section):
@@ -301,6 +304,7 @@ class Settings(BaseSettings):
         if dupes := sorted({n for n in names if names.count(n) > 1}):
             msg = f"pool names must be unique: {', '.join(dupes)}"
             raise ValueError(msg)
+        check_blocks(pools)
         return pools
 
     @field_validator("log_level", mode="before")

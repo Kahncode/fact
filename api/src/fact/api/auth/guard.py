@@ -3,7 +3,7 @@ Deny by default: every route declares exactly one class, as a dependency.
 
 `mount` (`fact.api.auth.policy`) refuses a router with a route that declares none, or two; or no policy, or two.
 
-A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`), on the route or
+A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`, `POOL`), on the route or
 on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not
 accept (`ACCEPTS`) answers 403, and so does a write the session cookie authenticates without the API's own `Origin`.
 A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.webhook`): without a valid one, 401.
@@ -99,6 +99,7 @@ SERVICE = Depends(Requires(AuthClass.SERVICE))
 WEBHOOK = Depends(Requires(AuthClass.WEBHOOK))
 PRESIGNED = Depends(Requires(AuthClass.PRESIGNED))
 PUBLIC = Depends(Requires(AuthClass.PUBLIC))
+POOL = Depends(Requires(AuthClass.POOL))
 
 
 class UnclassedRouteError(Exception):

@@ -2,7 +2,8 @@
 Runner pools: factory resources (`pools` in `fact.yaml`, `Settings.pools`) that projects name in `runner_pool`.
 
 A pool is configuration, not a process: where runs execute and how many runs of the projects naming it go at once.
-Its runners poll `runner-<name>` (`fact.core.activity_contract.runner_queue`).
+Its runners poll `runner-<name>` (`fact.core.activity_contract.runner_queue`). Its `blocks` name the pools it makes
+unavailable while it is paused (`fact.core.pool_pause`): pools whose runners use the same Claude subscription.
 """
 
 from typing import Literal, Self
@@ -31,6 +32,8 @@ class RunnerPoolSettings(BaseModel):
     cpus: float = Field(default=4, gt=0)
     pids: int = Field(default=4096, ge=1)  # `docker run --pids-limit`
     run_args: list[str] = []  # after fact's own `docker run` arguments, before the workflow's
+    # the pools this one makes unavailable while it is paused: they run on the same subscription (checked by `Settings`)
+    blocks: list[str] = []
 
     @model_validator(mode="after")
     def _docker_fields_only_on_docker(self) -> Self:
@@ -38,3 +41,15 @@ class RunnerPoolSettings(BaseModel):
             msg = f"{', '.join(misplaced)}: only for kind docker, not {self.kind}"
             raise ValueError(msg)
         return self
+
+
+def check_blocks(pools: list[RunnerPoolSettings]) -> None:
+    """Refuse a `blocks` entry naming the pool itself or a pool the settings do not define."""
+    names = {p.name for p in pools}
+    for pool in pools:
+        if pool.name in pool.blocks:
+            msg = f"pool {pool.name} cannot block itself"
+            raise ValueError(msg)
+        if unknown := sorted(set(pool.blocks) - names):
+            msg = f"pool {pool.name} blocks unknown pools: {', '.join(unknown)}"
+            raise ValueError(msg)

@@ -43,7 +43,7 @@ async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
 
 
 def _heartbeat(free: int, machine: str = "m1") -> dict:
-    return {"machine_id": machine, "pools": [{"pool": POOL, "slots": 2, "free": free}], "paused_until": None}
+    return {"machine_id": machine, "pools": [{"pool": POOL, "slots": 2, "free": free}]}
 
 
 async def test_with_no_runner_connected_nothing_starts_and_the_preview_says_why(
@@ -112,7 +112,7 @@ async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_wh
     client: AsyncClient, temporal: FakeTemporal  # noqa: ARG001 - the pool's tasks synced
 ) -> None:
     held = {"pool": POOL, "slots": 2, "free": 2, "hold": "Docker is not available on this runner"}
-    beat = {"machine_id": "kryopc", "pools": [held], "paused_until": None}
+    beat = {"machine_id": "kryopc", "pools": [held]}
     assert (await client.put("/api/v1/runner/heartbeat", json=beat)).json() == {"woke": []}
 
     preview = (await client.get("/api/v1/scheduler/preview")).json()
