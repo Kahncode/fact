@@ -1,8 +1,8 @@
 """
 Resolvers: how a project policy finds the project a request is about (`docs/spec/19-cloud.md`, Auth).
 
-Each reads the path: the project's name, a run id, a task key, a gate (through its run) or an artifact key (its
-`runs/<run>/` prefix), and returns the project or answers 404. When the path also names a project (`{project}`), a
+Each reads the path: the project's name, a run id, a task key, a gate (through its run), a step (through its run) or
+an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404. When the path also names a project (`{project}`), a
 nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
 private names exist.
 """
@@ -12,7 +12,7 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
-from fact.core.models import Project, Run
+from fact.core.models import Project, Run, Step
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +32,7 @@ class By(StrEnum):
     TASK = "task"
     GATE = "gate"
     ARTIFACT = "artifact"
+    STEP = "step"
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,11 @@ class Resolver:
     param: str
     run_param: str = "run_id"
 
+    def __str__(self) -> str:
+        """Write the resolver as the route snapshot does: `by_run(run_id)`, `by_gate(gate_id, run_id)`."""
+        params = f"{self.param}, {self.run_param}" if self.by is By.GATE else self.param
+        return f"by_{self.by}({params})"
+
     async def __call__(self, request: Request, session: AsyncSession) -> Project:
         value = str(request.path_params.get(self.param, ""))
         named = request.path_params.get(PROJECT_PARAM)
@@ -49,6 +55,8 @@ class Resolver:
             project = await _by_name(session, value)
         elif self.by is By.TASK:
             project = await _by_task(session, value, named)
+        elif self.by is By.STEP:
+            project = await _by_step(session, value)
         else:
             project = await _by_run(session, self._run_id(request, value))
         if project is None or (named is not None and project.name != named):
@@ -85,6 +93,11 @@ async def _by_run(session: AsyncSession, run_id: str) -> Project | None:
     return None if run is None else await session.get(Project, run.project_id)
 
 
+async def _by_step(session: AsyncSession, step_id: str) -> Project | None:
+    step = await session.get(Step, step_id) if step_id else None
+    return None if step is None else await _by_run(session, step.run_id)
+
+
 async def _by_task(session: AsyncSession, key: str, named: str | None) -> Project | None:
     """
     Return the project of the task's full mirror row, else the path's project (its route reads the task's source).
@@ -115,3 +128,7 @@ def by_gate(param: str = "gate_id", run_param: str = "run_id") -> Resolver:
 
 def by_artifact(param: str = "key") -> Resolver:
     return Resolver(By.ARTIFACT, param)
+
+
+def by_step(param: str = "step_id") -> Resolver:
+    return Resolver(By.STEP, param)

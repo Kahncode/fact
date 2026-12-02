@@ -4,12 +4,13 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
 from fact.api.project_activity import ProjectActivity, project_activity
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[USER])
+router = APIRouter(prefix="/api/v1", dependencies=[USER, factory_admin()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

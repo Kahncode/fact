@@ -9,6 +9,7 @@ or started its task again.
 from typing import Annotated
 
 from fact.api.auth import SERVICE
+from fact.api.auth.policy import service
 from fact.api.deps import get_session
 from fact.api.upgrade_restarts import RestartIn, RestartOut, RestartUpdate, UpgradeRunsOut, restart_out, upgrade_runs
 from fact.core.models import Run, utcnow
@@ -17,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[SERVICE])
+router = APIRouter(prefix="/api/v1", dependencies=[SERVICE, service()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

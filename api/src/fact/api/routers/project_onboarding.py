@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
-from fact.api.auth.policy import project
+from fact.api.auth.policy import factory_admin, project, service
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.mirror.internal import MirrorInternalTasks
@@ -103,7 +103,7 @@ class Abandoned(BaseModel):
     pr_errors: list[str] = Field(default_factory=list)  # the PRs that could not be closed, and why
 
 
-@router.post("/projects", dependencies=[USER], status_code=status.HTTP_201_CREATED)
+@router.post("/projects", dependencies=[USER, factory_admin()], status_code=status.HTTP_201_CREATED)
 async def create_project(body: ProjectCreate, request: Request, session: Session) -> ProjectCreated:
     """Register the project `onboarding`, open its onboarding task and start it, past the pool's cap."""
     if is_factory(body.name):
@@ -162,7 +162,7 @@ async def get_onboarding(project: str, session: Session) -> Onboarding:
     return Onboarding(project=row.name, status=row.status, task=state, run=run)
 
 
-@router.post("/projects/{project}/activate", dependencies=[SERVICE])
+@router.post("/projects/{project}/activate", dependencies=[SERVICE, service()])
 async def activate_project(project: str, request: Request, session: Session) -> ProjectOut:
     """Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable."""
     row = await find_project(session, project)
