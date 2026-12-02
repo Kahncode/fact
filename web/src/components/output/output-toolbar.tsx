@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { StatusDot } from "@/components/ui/status-dot";
 import type { StreamState } from "@/lib/output-stream";
 
 // What the log and the transcript share: the bar above them (live badge, follow toggle, download) and the state
@@ -29,25 +31,20 @@ export function OutputToolbar({
       {live && (
         <>
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className="size-2 animate-pulse rounded-full bg-status-running"
-            />
+            <StatusDot status="running" size={8} pulse />
             Live
           </span>
-          <Button
-            variant={follow ? "secondary" : "outline"}
-            size="sm"
-            aria-pressed={follow}
+          <FilterChip
+            pressed={follow}
             onClick={() => {
               onFollowChange(!follow);
             }}
           >
             Follow
-          </Button>
+          </FilterChip>
         </>
       )}
-      <Button variant="outline" size="sm" asChild>
+      <Button variant="secondary" size="sm" asChild>
         <a href={download} download>
           <Icon name="download" />
           Download

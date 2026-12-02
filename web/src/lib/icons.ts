@@ -42,6 +42,9 @@ import {
   Trash,
   Mail,
   ListPlus,
+  Monitor,
+  Moon,
+  Sun,
   type LucideIcon,
 } from "lucide-react";
 
@@ -95,6 +98,10 @@ export const Icons = {
   delete: Trash,
   download: Download,
   mail: Mail, // sends an email (a sign-in link)
+  // the user menu's theme choice
+  themeLight: Sun,
+  themeDark: Moon,
+  themeSystem: Monitor,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;

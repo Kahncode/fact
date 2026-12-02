@@ -11,6 +11,7 @@ import { VersionBar } from "@/components/insights/version-bar";
 import { VersionsTable } from "@/components/insights/versions";
 import { RunGraph, type StageLink } from "@/components/run/run-graph";
 import { StepLayout, type PanelKind } from "@/components/run/step-layout";
+import { Heading } from "@/components/ui/heading";
 import { RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
 import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
 
@@ -152,13 +153,15 @@ export function WorkflowInsightsView({
           <DayCharts days={insights.days} merged={insights.merged_days} highlight={highlight} />
           <RunGraph manifest={manifest} now={now} annotations={annotations} link={link} />
           <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
-            <h2 id="workflow-stages" className="text-lg font-semibold">
+            <Heading id="workflow-stages" level="section">
               Stages
-            </h2>
+            </Heading>
             <StagesTable stages={current} context={context} link={link} />
             {older.length > 0 && (
               <>
-                <h3 className="mt-4 text-base font-semibold">Not in the current version</h3>
+                <Heading level="subsection" className="mt-4">
+                  Not in the current version
+                </Heading>
                 <StagesTable
                   label="Not in the current version"
                   stages={older}
@@ -169,9 +172,9 @@ export function WorkflowInsightsView({
             )}
           </section>
           <section aria-labelledby="workflow-versions" className="flex flex-col gap-2">
-            <h2 id="workflow-versions" className="text-lg font-semibold">
+            <Heading id="workflow-versions" level="section">
               Versions
-            </h2>
+            </Heading>
             <VersionsTable versions={insights.versions} picked={version} onPick={fromLine} />
           </section>
           <TokensSection insights={insights} />

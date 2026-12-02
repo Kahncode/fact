@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { FilesEditedView } from "@/components/output/files-edited-view";
@@ -7,11 +7,11 @@ import { JsonBlock } from "@/components/output/fields-view";
 import { InputsView, PromptView } from "@/components/output/step-inputs";
 import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
+import { ContentTabs } from "@/components/ui/content-tabs";
 import { filesEdited, findCall, type CallPlace } from "@/lib/files-edited";
 import { useOutputStream } from "@/lib/output-stream";
 import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
 import { buildTranscript, parseMessage } from "@/lib/transcript";
-import { cn } from "@/lib/utils";
 
 // A step attempt's output in its side panel, as tabs from what it received to what it gave: for an agent step its
 // prompt (as the agent got it), its inputs, its transcript (the first shown), the log, the files the agent edited and
@@ -45,28 +45,23 @@ function Tabs({
   onSelect: (tab: Tab) => void;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
     <section aria-label="Output" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div role="tablist" aria-label="Output" className="flex shrink-0 flex-wrap gap-1">
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={shown === name}
-            onClick={() => {
-              onSelect(name);
-            }}
-            className={cn(
-              "rounded-md px-2 py-1 text-sm hover:bg-accent",
-              shown === name && "bg-paper-sunken font-semibold",
-            )}
-          >
-            {LABELS[name]}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" aria-label={LABELS[shown]} className="flex min-h-0 flex-1 flex-col">
+      <ContentTabs
+        label="Output"
+        tabs={tabs.map((name) => ({ id: name, label: LABELS[name] }))}
+        value={shown}
+        onChange={onSelect}
+        tabId={(name) => `${id}-tab-${name}`}
+        panelId={(name) => `${id}-panel-${name}`}
+      />
+      <div
+        role="tabpanel"
+        id={`${id}-panel-${shown}`}
+        aria-labelledby={`${id}-tab-${shown}`}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {children}
       </div>
     </section>

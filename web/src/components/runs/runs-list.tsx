@@ -20,7 +20,7 @@ function Pager({
   return (
     <nav aria-label="Pages" className="flex items-center justify-end gap-3 text-sm">
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={page === 1}
         onClick={() => {
@@ -31,7 +31,7 @@ function Pager({
       </Button>
       <span className="font-mono">Page {page}</span>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={!more}
         onClick={() => {

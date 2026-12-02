@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Sketch, type SketchName } from "@/components/sketches";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { StatusDot } from "@/components/ui/status-dot";
 
 // One loading, empty and error pattern for every page (docs/spec/11-ui-and-notifications.md, Shared patterns).
 
@@ -15,7 +17,10 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
   );
 }
 
-/** Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty and what to do about it. */
+/**
+ * Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty and what to do about it. The title is
+ * a line in the heading font, not a heading in the outline.
+ */
 export function Empty({
   title,
   sketch,
@@ -44,32 +49,31 @@ export function NoMatch({ title, onClear }: { title: string; onClear?: (() => vo
       <Icon name="search" className="size-4" />
       {title}
       {onClear && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="font-medium text-sage-ink underline-offset-2 hover:underline"
-        >
+        <Button variant="link" className="h-auto p-0" onClick={onClear}>
           Clear filters
-        </button>
+        </Button>
       )}
     </p>
   );
 }
 
+/** Nothing could be read: an error callout with what failed and a retry. */
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div
+    <Callout
+      tone="error"
       role="alert"
-      className="flex flex-wrap items-center gap-3 rounded-md border border-status-failed/40 bg-card px-4 py-3"
+      actions={
+        onRetry && (
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            <Icon name="retry" />
+            Try again
+          </Button>
+        )
+      }
     >
-      <span className="min-w-0 wrap-anywhere text-status-failed">{message}</span>
-      {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          <Icon name="retry" />
-          Try again
-        </Button>
-      )}
-    </div>
+      {message}
+    </Callout>
   );
 }
 
@@ -84,25 +88,21 @@ export function Refreshing({ source }: { source: string }) {
       className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
       data-refreshing="true"
     >
-      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-sage" />
+      <StatusDot status="running" size={8} pulse />
       Refreshing from {source}…
     </p>
   );
 }
 
-/** A live read that failed while an earlier copy is shown: the copy stays, with a retry. */
+/** A live read that failed while an earlier copy is shown: the copy stays, with a retry, in a small error callout. */
 export function RefreshFailed({ source, onRetry }: { source: string; onRetry: () => void }) {
   return (
-    <p role="alert" className="inline-flex flex-wrap items-center gap-2 text-xs text-status-failed">
-      Could not refresh from {source}: showing fact&apos;s last copy.
-      <button
-        type="button"
-        onClick={onRetry}
-        className="text-sage-ink underline-offset-2 hover:underline"
-      >
+    <Callout tone="error" role="alert" className="px-2 py-1 text-xs">
+      Could not refresh from {source}: showing fact&apos;s last copy.{" "}
+      <Button variant="link" className="h-auto p-0 text-xs" onClick={onRetry}>
         Try again
-      </button>
-    </p>
+      </Button>
+    </Callout>
   );
 }
 

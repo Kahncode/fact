@@ -22,8 +22,6 @@ import { heldReason } from "@/lib/holds";
 
 type RunDetail = Schemas["RunDetail"];
 
-const DANGER = "bg-status-failed text-white hover:bg-status-failed/90";
-
 export interface NeedsYouProps {
   need: Need;
   project: string | undefined;
@@ -49,7 +47,7 @@ function RunLink({
   primary?: boolean;
 }) {
   return (
-    <Button size="sm" variant={primary ? "default" : "outline"} asChild>
+    <Button size="sm" variant={primary ? "default" : "secondary"} asChild>
       <Link
         to="/projects/$project/runs/$runId"
         params={{ project, runId }}
@@ -73,7 +71,7 @@ function ErrorFix({ need, project }: { need: Need; project: string | undefined }
   return (
     <NeedsYouCard reason="Fix what the error says. It clears by itself once fixed.">
       {link && (
-        <Button size="sm" asChild className={DANGER}>
+        <Button size="sm" variant="destructive" asChild>
           <a href={link} target="_blank" rel="noreferrer">
             Open what to fix
             <Icon name="external" />

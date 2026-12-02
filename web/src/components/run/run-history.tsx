@@ -5,7 +5,10 @@ import { artifactTextQuery, taskRunsQuery } from "@/api/run-queries";
 import { LinkifiedText } from "@/components/linkified-text";
 import { ErrorState } from "@/components/states";
 import { TaskRuns } from "@/components/tasks/task-runs";
+import { Section } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
 import { apiDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
@@ -16,8 +19,7 @@ type Run = Schemas["RunDetail"];
 export function HandoffNote({ noteRef }: { noteRef: string }) {
   const note = useQuery(artifactTextQuery(noteRef));
   return (
-    <section aria-label="Handoff note" className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Handoff note</h2>
+    <Section id="handoff-note" title="Handoff note">
       {note.isError && (
         <ErrorState
           message="Could not load the handoff note."
@@ -25,11 +27,11 @@ export function HandoffNote({ noteRef }: { noteRef: string }) {
         />
       )}
       {note.data !== undefined && (
-        <pre className="max-h-96 reading overflow-auto rounded-md border bg-card p-3 text-sm whitespace-pre-wrap">
+        <pre className={cn(CARD, "max-h-96 reading overflow-auto p-3 text-sm whitespace-pre-wrap")}>
           <LinkifiedText text={note.data} />
         </pre>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -50,11 +52,8 @@ export function PreviousRuns({
   );
   if (!project || previous.length === 0) return null;
   return (
-    <section aria-labelledby="previous-runs" className="flex flex-col gap-2">
-      <h2 id="previous-runs" className="text-lg font-semibold">
-        Previous runs
-      </h2>
+    <Section id="previous-runs" title="Previous runs">
       <TaskRuns project={project} runs={previous} now={now} />
-    </section>
+    </Section>
   );
 }

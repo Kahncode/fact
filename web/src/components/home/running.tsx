@@ -8,15 +8,16 @@ import { TaskLink } from "@/components/links";
 import { apiDate, formatDuration } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
+import type { Status } from "@/lib/status";
 
 // Home's Running (docs/spec/11-ui-and-notifications.md, Home): the tasks with a run going, one row per task with what
 // its run does now and for how long it has gone; a row opens the task's page. A project's Queue lists every one.
 
-function tone(entry: InFlight): string {
+function status(entry: InFlight): Status {
   if (entry.needsYou || entry.doing.startsWith("Paused") || entry.doing.startsWith("Waiting")) {
-    return "bg-status-waiting";
+    return "waiting";
   }
-  return entry.doing === "Starting" ? "bg-status-queued" : "bg-status-running";
+  return entry.doing === "Starting" ? "queued" : "running";
 }
 
 function Row({
@@ -35,7 +36,7 @@ function Row({
   const seconds = Math.max(0, Math.round((now.getTime() - since.getTime()) / 1000));
   return (
     <HomeRow
-      marker={<Dot tone={tone(entry)} />}
+      marker={<Dot status={status(entry)} />}
       title={run.task_title ?? run.task_key}
       sub={
         <>

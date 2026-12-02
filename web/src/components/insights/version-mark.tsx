@@ -54,7 +54,7 @@ export function VersionMark({
         y={top - 8}
         textAnchor="middle"
         className={cn(
-          "font-mono text-[11px]",
+          "font-mono text-xs",
           picked ? "fill-foreground font-bold" : "fill-muted-foreground",
         )}
       >

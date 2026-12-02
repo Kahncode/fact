@@ -11,10 +11,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive: "bg-destructive text-white hover:bg-destructive/90",
-        outline: "border bg-card hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        secondary: "border bg-card hover:bg-accent hover:text-accent-foreground",
+        tertiary:
+          "border bg-secondary text-secondary-foreground hover:bg-secondary/70 disabled:border-transparent",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        ghost: "text-ink-muted hover:bg-accent hover:text-accent-foreground",
         link: "text-sage-ink underline-offset-4 hover:underline",
       },
       size: {
@@ -23,6 +24,7 @@ const buttonVariants = cva(
         lg: "h-10 px-6",
         icon: "size-9",
         "icon-sm": "size-8",
+        "icon-xs": "size-7",
       },
     },
     defaultVariants: {
@@ -31,6 +33,11 @@ const buttonVariants = cva(
     },
   },
 );
+
+// The one button (docs/web/design/DESIGN.md, Components): `default` is the page's one main action, `secondary` the
+// usual one (bordered), `tertiary` a quiet one (sunken fill, bordered), `destructive` the dangerous one. Every call to
+// action has a fill or a border: `ghost` is for an icon-only button (an `icon*` size) and nothing else, `link` sits
+// inside a sentence.
 
 /**
  * A button. `pending` is its action in flight: the button is disabled, busy, and shows a spinner before its label

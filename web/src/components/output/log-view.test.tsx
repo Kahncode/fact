@@ -12,7 +12,7 @@ test("a live log shows its colors and line numbers, finds a line, and takes appe
   render(<LogView stepId="s1" live download="/api/v1/artifacts/runs/r1/checks/1/output.log" />);
 
   const failed = await screen.findByText("FAILED");
-  expect(failed).toHaveStyle({ color: "#a33a2a" });
+  expect(failed.style.getPropertyValue("color")).toBe("var(--ansi-1)");
   expect(screen.getAllByRole("listitem")[1]).toHaveTextContent(/^2FAILED test_widget$/);
   expect(screen.getByRole("button", { name: "Follow" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(

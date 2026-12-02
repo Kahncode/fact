@@ -5,7 +5,6 @@ import { usePlanTask } from "@/api/planning-queries";
 import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { useRunNow } from "@/components/tasks/use-run-now";
-import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 
@@ -48,7 +47,7 @@ function PlanButton({ project, task }: { project: string; task: TaskDetail }) {
   return (
     <>
       <Button
-        variant="outline"
+        variant="secondary"
         pending={plan.isPending}
         onClick={() => {
           plan.mutate(task.key, {
@@ -106,7 +105,7 @@ function GoingRun({
  */
 export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
   const { runNow, ready, markReady, error } = useTaskPageActions(project, task);
-  const { going, hint } = runNow;
+  const { going } = runNow;
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">
@@ -117,13 +116,13 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
         )}
         {!going && task.state !== "closed" && <PlanButton project={project} task={task} />}
         {canMarkReady(task) && (
-          <Button variant="outline" pending={ready.isPending} onClick={markReady}>
+          <Button variant="secondary" pending={ready.isPending} onClick={markReady}>
             <Icon name="ready" />
             Mark ready
           </Button>
         )}
         {task.url && (
-          <Button variant="outline" asChild>
+          <Button variant="secondary" asChild>
             <a href={task.url} target="_blank" rel="noreferrer">
               Open in task tracker
               <Icon name="external" />
@@ -131,11 +130,6 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
           </Button>
         )}
       </div>
-      {hint && task.state !== "needs_human" && (
-        <span className="text-sm text-muted-foreground">
-          <LinkifiedText text={hint} project={project} />
-        </span>
-      )}
       {error && (
         <p role="alert" className="text-sm text-status-failed">
           {error.message}

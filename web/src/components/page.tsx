@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Heading } from "@/components/ui/heading";
 import { PAGE_CLASSES, type PageWidth } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +23,7 @@ export function Page({
   return (
     <main className={cn("flex flex-col gap-6 py-6 sm:py-8", PAGE_CLASSES[width])}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{title}</h1>
+        <Heading level="page">{title}</Heading>
         {actions}
       </div>
       {children}

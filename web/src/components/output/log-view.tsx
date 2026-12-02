@@ -1,7 +1,9 @@
 import { useMemo, useState, type CSSProperties } from "react";
 
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
+import { Icon } from "@/components/icons";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Input } from "@/components/ui/input";
 import { VirtualList } from "@/components/output/virtual-list";
 import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
 import { useOutputStream } from "@/lib/output-stream";
@@ -38,7 +40,7 @@ function highlight(text: string, query: string) {
     typeof part === "string" ? (
       part
     ) : (
-      <mark key={i} className="rounded-sm bg-status-waiting/40 text-inherit">
+      <mark key={i} className="rounded-xs bg-status-waiting/40 text-inherit">
         {part.match}
       </mark>
     ),
@@ -87,8 +89,10 @@ function SearchBox({
 }) {
   return (
     <>
-      <input
+      <Input
         type="search"
+        size="sm"
+        icon={<Icon name="search" />}
         aria-label="Search the log"
         placeholder="Search"
         value={query}
@@ -98,7 +102,7 @@ function SearchBox({
         onKeyDown={(event) => {
           if (event.key === "Enter") onStep(event.shiftKey ? -1 : 1);
         }}
-        className="w-40 rounded-md border bg-card px-2 py-1 text-sm"
+        className="w-40"
       />
       {query && (
         <span className="font-mono text-xs text-muted-foreground" aria-live="polite">

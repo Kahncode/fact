@@ -18,7 +18,6 @@ import { homeBranch } from "@/lib/github";
 type Refusal = Schemas["Refusal"];
 type Project = Schemas["ProjectOut"];
 
-const DANGER = "bg-status-failed text-white hover:bg-status-failed/90";
 const FIXED_BY = "Whoever runs the factory fixes it";
 const FACT_DIR = ".fact/";
 const PROJECT_YAML = ".fact/project.yaml";
@@ -50,12 +49,7 @@ function External({
   children: ReactNode;
 }) {
   return (
-    <Button
-      size="sm"
-      variant={primary ? "default" : "outline"}
-      asChild
-      className={primary ? DANGER : undefined}
-    >
+    <Button size="sm" variant={primary ? "destructive" : "secondary"} asChild>
       <a href={href} target="_blank" rel="noreferrer">
         {children}
         <Icon name="external" />

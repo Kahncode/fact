@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
+import { Heading } from "@/components/ui/heading";
 
 // The header a task's page and a run's page share (docs/spec/11-ui-and-notifications.md, Pages, refined): the task's
 // key above its title, then one row of what matters now (its status chip, time and cost as figures, its PRs), its
@@ -44,7 +45,9 @@ export function DetailHeader({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{above}</div>
-          <h1 className="text-3xl font-semibold wrap-anywhere">{title}</h1>
+          <Heading level="page" className="wrap-anywhere">
+            {title}
+          </Heading>
         </div>
         {actions}
       </div>
