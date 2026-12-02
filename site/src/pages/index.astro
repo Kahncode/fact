@@ -1,12 +1,38 @@
 ---
+// The landing page (docs/spec/20-site.md, The landing page): the hero, the nine sections in their order, the footer,
+// and the page's pencil. The copy is src/content/landing/; the components only place it.
+import { z } from "astro/zod";
+import Footer from "../components/Footer.astro";
+import Pencil from "../components/Pencil.astro";
+import Community from "../components/landing/Community.astro";
+import Config from "../components/landing/Config.astro";
+import Fork from "../components/landing/Fork.astro";
+import Hero from "../components/landing/Hero.astro";
+import How from "../components/landing/How.astro";
+import Humans from "../components/landing/Humans.astro";
+import Practice from "../components/landing/Practice.astro";
+import Proof from "../components/landing/Proof.astro";
+import Scary from "../components/landing/Scary.astro";
+import Sources from "../components/landing/Sources.astro";
 import Base from "../layouts/Base.astro";
+import { landing } from "../lib/copy";
+
+const { data } = await landing("header", z.object({ title: z.string(), description: z.string() }));
 ---
 
-<Base title="fact" description="A software factory for humans.">
-  <main class="relative flex min-h-screen flex-col items-center justify-center gap-4 px-6">
-    <div class="dot-grid" aria-hidden="true"></div>
-    <h1 class="relative text-5xl font-semibold">fact</h1>
-    <p class="relative text-lg text-ink-muted">A software factory for humans.</p>
-    <p class="relative font-hand text-2xl text-sage-ink">The page is on its way.</p>
+<Base title={data.title} description={data.description}>
+  <main class="relative">
+    <Hero />
+    <How />
+    <Config />
+    <Sources />
+    <Humans />
+    <Proof />
+    <Scary />
+    <Practice />
+    <Fork />
+    <Community />
   </main>
+  <Footer />
+  <Pencil />
 </Base>

@@ -1,0 +1,101 @@
+---
+// The hero's wall of runs (site/DESIGN.md, Wall of runs): three columns of run lines scrolling up behind the
+// Needs-you card, at low contrast. Built here, at build time, from the seeded sample list; each column is written
+// twice so its loop is seamless. Still under prefers-reduced-motion; hidden below 900 px with the hero's right side.
+import { z } from "astro/zod";
+import { samples } from "../lib/copy";
+
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+
+const Wall = z.object({
+  wall: z.object({
+    first_run: z.number(),
+    lines: z.number(),
+    steps: z.array(z.string()),
+    fail_every: z.number(),
+    fail_at: z.number(),
+    merged_every: z.number(),
+    merged_at: z.number(),
+    columns: z.array(z.object({ seed: z.number(), seconds: z.number(), delay: z.number() })),
+  }),
+});
+const { wall } = await samples(Wall);
+
+// A run's line from its index: pass or fail, number, step, a cost spread over a few dollars, sometimes merged.
+function line(j: number) {
+  const failed = j % wall.fail_every === wall.fail_at;
+  const step = wall.steps[(j * 3) % wall.steps.length] ?? "";
+  const cost = (1 + ((j * 37) % 90) / 40).toFixed(2);
+  const merged = j % wall.merged_every === wall.merged_at ? " merged" : "";
+  return { failed, text: `#${String(wall.first_run + j)} ${step} $${cost}${merged}` };
+}
+const columns = wall.columns.map((column) => ({
+  ...column,
+  lines: Array.from({ length: wall.lines }, (_, i) => line(i + column.seed)),
+}));
+---
+
+<div class="run-wall" role="img" aria-label={label}>
+  {columns.map((column) => (
+    <div
+      class="run-wall-col"
+      style={`animation-duration:${String(column.seconds)}s;animation-delay:-${String(column.delay)}s`}
+      aria-hidden="true"
+    >
+      {[0, 1].map(() =>
+        column.lines.map((l) => (
+          <div>
+            <span class={l.failed ? "no" : "ok"}>{l.failed ? "✗" : "✓"}</span> {l.text}
+          </div>
+        )),
+      )}
+    </div>
+  ))}
+</div>
+
+<style>
+  .run-wall {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 600px;
+    height: 640px;
+    overflow: hidden;
+    mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+  }
+  .run-wall-col {
+    position: absolute;
+    top: 0;
+    width: 190px;
+    font: 12px/2.15 var(--font-mono);
+    color: var(--ink-muted);
+    white-space: nowrap;
+    opacity: 0.62;
+    animation: run-wall-up linear infinite;
+  }
+  .run-wall-col:nth-child(2) {
+    left: 200px;
+  }
+  .run-wall-col:nth-child(3) {
+    left: 400px;
+  }
+  .ok {
+    color: var(--ansi-2);
+  }
+  .no {
+    color: var(--ansi-1);
+  }
+  @keyframes run-wall-up {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .run-wall-col {
+      animation: none;
+    }
+  }
+</style>

@@ -1,0 +1,20 @@
+---
+// "Sounds scary? It's because it is.": the risk said first, centred, the second sentence circled by the pencil, and
+// the tightrope illustration under it.
+import { z } from "astro/zod";
+import { IllustrationSlot, landing } from "../../lib/copy";
+import Illustration from "../Illustration.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+
+const Scary = z.object({ title: z.string(), circle: z.string(), illustration: IllustrationSlot });
+const { data, Content } = await landing("scary", Scary);
+---
+
+<Section id="scary" wrapClass="max-w-[880px] text-center">
+  <SectionHeading title={data.title} circle={data.circle} size="display" />
+  <div class="body-copy mt-[18px] mb-[26px] [&_p]:mx-auto [&_p]:mb-0 [&_p]:max-w-[36em]">
+    <Content />
+  </div>
+  <Illustration {...data.illustration} width={300} height={200} class="mx-auto" />
+</Section>

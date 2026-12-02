@@ -1,0 +1,32 @@
+---
+// The app's run graph node (web/src/components/run/graph-parts.tsx): a 2 px border that is its status, dashed when
+// not started, the status dot, the label, and a mono line. No hand-drawn touch.
+import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type NodeStatus } from "../lib/status";
+import StatusDot from "./StatusDot.astro";
+
+interface Props {
+  label: string;
+  status: NodeStatus;
+  line?: string | undefined;
+}
+
+const { label, status, line } = Astro.props;
+const words = line ?? NODE_STATUS_LABELS[status];
+---
+
+<div
+  role="img"
+  aria-label={`${label}, ${NODE_STATUS_LABELS[status]}${line ? `, ${line}` : ""}`}
+  data-status={status}
+  class:list={[
+    "flex w-[var(--nw,132px)] flex-none flex-col justify-center gap-1 rounded-md border-2 bg-card px-2.5 py-2 text-left shadow-sm",
+    NODE_STYLES[status],
+    status === "running" && "shadow-popover",
+  ]}
+>
+  <span class="flex items-center gap-1.5">
+    <StatusDot status={NODE_DOTS[status]} pulse={status === "running"} />
+    <span class="truncate text-sm font-medium">{label}</span>
+  </span>
+  <span class="truncate font-mono text-xs text-muted-foreground">{words}</span>
+</div>

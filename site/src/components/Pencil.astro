@@ -1,0 +1,71 @@
+---
+// The page's pencil (site/DESIGN.md, The pencil): the graphite grain the strokes are masked with, the canvas of the
+// cursor trail, and the scripts that draw. Without JavaScript none of it draws and the page is complete, only less
+// drawn; under prefers-reduced-motion the strokes show finished, with no trail and no scroll drawing.
+---
+
+<svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="pencil-grain" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="1.1"
+        numOctaves="2"
+        seed="3"
+        result="t"
+      ></feTurbulence>
+      <feColorMatrix
+        in="t"
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.3 1.78"
+        result="m"
+      ></feColorMatrix>
+      <feComposite in="SourceGraphic" in2="m" operator="in"></feComposite>
+    </filter>
+  </defs>
+</svg>
+<canvas class="pencil-trail" aria-hidden="true"></canvas>
+
+<script>
+  import { drawAnnotations, watchSections } from "../scripts/pencil";
+  import { drawScrollLine } from "../scripts/scroll-line";
+  import { startTrail } from "../scripts/trail";
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function draw() {
+    drawAnnotations(reduced);
+    drawScrollLine(reduced);
+  }
+
+  void document.fonts.ready.then(() => {
+    draw();
+    watchSections(reduced);
+    let timer: number | undefined;
+    addEventListener("resize", () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(draw, 250);
+    });
+  });
+  startTrail(reduced);
+</script>
+
+<style is:global>
+  .pencil-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 7;
+  }
+  .pencil-trail {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 60;
+  }
+</style>

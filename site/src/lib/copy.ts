@@ -1,0 +1,81 @@
+import { getCollection, getEntry, render } from "astro:content";
+import { z } from "astro/zod";
+
+// Reading the page's copy, links, figures and samples. Components place what these return and type no words, URLs or
+// numbers of their own (docs/spec/20-site.md, Content apart from layout).
+
+/** A call to action: its words and where it goes (a key of src/data/links.yaml, or an in-page `#anchor`). */
+export const Cta = z.object({
+  label: z.string(),
+  link: z.string(),
+  primary: z.boolean().default(false),
+});
+export type Cta = z.infer<typeof Cta>;
+
+/** An illustration slot: the file's name under src/assets/illustrations/, its alt text, and what it will show. */
+export const IllustrationSlot = z.object({
+  name: z.string(),
+  alt: z.string(),
+  description: z.string(),
+});
+
+/** One landing page section's copy (`src/content/landing/<id>.md`): its frontmatter checked by `schema`, its body. */
+export async function landing<S extends z.ZodType>(id: string, schema: S) {
+  const entry = await getEntry("copy", `landing/${id}`);
+  if (!entry) throw new Error(`src/content/landing/${id}.md is missing`);
+  const parsed = schema.safeParse(entry.data);
+  if (!parsed.success) {
+    throw new Error(`src/content/landing/${id}.md: ${z.prettifyError(parsed.error)}`);
+  }
+  const { Content } = await render(entry);
+  return { data: parsed.data, Content };
+}
+
+/** The page's links (src/data/links.yaml). */
+export async function links(): Promise<Record<string, string>> {
+  const entry = await getEntry("data", "links");
+  if (!entry) throw new Error("src/data/links.yaml is missing");
+  return Object.fromEntries(Object.entries(entry.data).map(([key, value]) => [key, String(value)]));
+}
+
+/**
+ * Where a link goes: an in-page anchor or a path as it is, else the URL links.yaml gives its key. An empty value (a
+ * link not set yet, such as the Discord invite) gives `undefined`, and the button shows disabled.
+ */
+export function resolve(link: string, all: Record<string, string>): string | undefined {
+  if (link.startsWith("#") || link.startsWith("/")) return link;
+  if (!(link in all)) throw new Error(`src/data/links.yaml has no "${link}"`);
+  const url = all[link];
+  return url === "" ? undefined : url;
+}
+
+/** The figures src/data/facts.json holds (written by the figures script); none when the file does not exist. */
+export async function facts(): Promise<Record<string, string | number | boolean>> {
+  // looked up in the collection rather than by `getEntry`, which warns about an entry that does not exist yet
+  const entry = (await getCollection("data")).find(({ id }) => id === "facts");
+  return entry?.data ?? {};
+}
+
+/** The sample data of the page's UI re-renders (src/samples/landing.yaml), checked by `schema`. */
+export async function samples<S extends z.ZodType>(schema: S): Promise<z.infer<S>> {
+  const entry = await getEntry("samples", "landing");
+  if (!entry) throw new Error("src/samples/landing.yaml is missing");
+  return schema.parse(entry.data);
+}
+
+/** A copy template with `{name}` slots filled from `values` (a sample count in a hand note). */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (slot, name: string) => {
+    const value = values[name];
+    if (value === undefined) throw new Error(`No value for ${slot} in "${template}"`);
+    return String(value);
+  });
+}
+
+/** A title with the words the pencil circles split out: `[before, circled, after]`. */
+export function splitCircle(title: string, circle: string | undefined): [string, string, string] {
+  if (!circle) return [title, "", ""];
+  const at = title.indexOf(circle);
+  if (at < 0) throw new Error(`"${circle}" is not in "${title}"`);
+  return [title.slice(0, at), circle, title.slice(at + circle.length)];
+}

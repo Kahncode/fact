@@ -90,7 +90,7 @@ A design that has been looked at and approved is not described again in a task: 
 
 A mockup is temporary: it is committed with the spec so the tasks can carry its HTML, and the last task of the epic deletes it once the page is built, so it cannot go stale beside the site (the components and `site/DESIGN.md` are the reference after that).
 
-The first mockup is `docs/mockups/landing/index.html` (1 Dec 2026): the hero is approved (layout and copy); the other sections are approved in layout and order, their copy is not final.
+The landing page is built; its mockup is deleted and `site/DESIGN.md` is the reference.
 
 ## Open for the next planning session
 

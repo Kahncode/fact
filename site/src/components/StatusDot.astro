@@ -1,0 +1,27 @@
+---
+// A status dot (the app's ui/status-dot): one of the round marks the design allows, never the only carrier of its
+// status: pair it with its word.
+import { STATUS_FILL, type Status } from "../lib/status";
+
+interface Props {
+  status: Status;
+  size?: 8 | 10 | 12;
+  pulse?: boolean;
+  class?: string;
+}
+
+const { status, size = 10, pulse = false, class: className } = Astro.props;
+const sizes = { 8: "size-2", 10: "size-2.5", 12: "size-3" };
+---
+
+<span
+  aria-hidden="true"
+  data-status={status}
+  class:list={[
+    "inline-block shrink-0 rounded-full",
+    sizes[size],
+    STATUS_FILL[status],
+    pulse && "animate-pulse",
+    className,
+  ]}
+></span>

@@ -1,0 +1,112 @@
+---
+// "fact builds itself": the copy, the figures that src/data/facts.json holds (none when it has none), the two calls
+// to action; on the right a real run card, red step included, and its margin note.
+import { z } from "astro/zod";
+import { Cta, facts, landing, links, resolve, samples } from "../../lib/copy";
+import Button from "../Button.astro";
+import Chip from "../Chip.astro";
+import HandNote from "../HandNote.astro";
+import NoteCard from "../NoteCard.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+import StatusDot from "../StatusDot.astro";
+
+const Proof = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  figures: z.array(
+    z.object({ key: z.string(), label: z.string(), unit: z.literal("usd").optional() }),
+  ),
+  figures_note: z.string(),
+  ctas: z.array(Cta),
+  run_chip: z.string(),
+  note: z.string(),
+});
+const Run = z.object({
+  task: z.string(),
+  title: z.string(),
+  steps: z.array(
+    z.object({
+      status: z.enum(["passed", "failed"]),
+      label: z.string(),
+      note: z.string().optional(),
+      time: z.string(),
+      cost: z.string(),
+    }),
+  ),
+});
+const { data, Content } = await landing("proof", Proof);
+const { run } = await samples(z.object({ run: Run }));
+const all = await links();
+const known = await facts();
+
+// A figure shows only when facts.json has it as a number.
+const shown = data.figures.flatMap((figure) => {
+  const value = known[figure.key];
+  if (typeof value !== "number") return [];
+  const text = value.toLocaleString("en-US");
+  return [{ label: figure.label, value: figure.unit === "usd" ? `$${text}` : text }];
+});
+---
+
+<Section id="proof" alt>
+  <div class="split">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      {shown.length > 0 && (
+        <div class="mt-1.5 mb-6 flex flex-wrap gap-[26px]" data-figures>
+          {shown.map((figure) => (
+            <div class="font-mono text-[13px] text-ink-muted">
+              <strong class="block font-mono text-2xl font-bold text-ink">{figure.value}</strong>
+              {figure.label}
+            </div>
+          ))}
+        </div>
+      )}
+      <div class="flex flex-wrap items-center gap-3">
+        {data.ctas.map((cta) => (
+          <Button href={resolve(cta.link, all)} variant={cta.primary ? "primary" : "secondary"}>
+            {cta.label}
+          </Button>
+        ))}
+      </div>
+      {shown.length > 0 && <p class="mt-4 text-sm text-ink-muted">{data.figures_note}</p>}
+    </div>
+    <div class="relative">
+      <NoteCard
+        tilt={-1.2}
+        tapes={[
+          "left:36px;top:-12px;transform:rotate(-5deg)",
+          "right:30px;bottom:-10px;transform:rotate(-3deg)",
+        ]}
+      >
+        <div class="flex flex-wrap items-center gap-2.5 border-b px-3.5 py-2.5">
+          <span class="font-mono text-xs text-ink-muted">{run.task}</span>
+          <b class="font-heading text-base font-semibold">{run.title}</b>
+          <Chip pr="merged" class="ml-auto">
+            {data.run_chip}
+          </Chip>
+        </div>
+        <div class="px-4 pt-1 pb-3">
+          {run.steps.map((step) => (
+            <div class="grid grid-cols-[14px_1fr_auto_auto] items-center gap-3 border-b border-dashed py-[7px] last:border-0">
+              <StatusDot status={step.status} />
+              <span>
+                {step.label}
+                {step.note && <span class="text-status-failed"> {step.note}</span>}
+              </span>
+              <span class="font-mono text-[12.5px] font-bold">{step.time}</span>
+              <span class="font-mono text-xs text-ink-muted">{step.cost}</span>
+            </div>
+          ))}
+        </div>
+      </NoteCard>
+      <HandNote tilt={3} place="right:6px;top:-34px">
+        {data.note}
+      </HandNote>
+    </div>
+  </div>
+</Section>

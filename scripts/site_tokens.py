@@ -41,6 +41,9 @@ def build_css(tokens: dict) -> str:
     theme += [f"  --font-{name}: {value};" for name, value in tokens["font"].items()]
     theme += [f"  --color-{name}: var(--{name});" for name in theme_names(tokens)]
     theme += [f"  --radius-{size}: var(--radius);" for size in ("sm", "md", "lg", "xl")]
+    # the design's shadows and no other, as in the app: `shadow-sm`, `shadow-popover`, `shadow-modal`
+    theme.append("  --shadow-*: initial;")
+    theme += [f"  --shadow-{name}: var(--shadow-{name});" for name in tokens["shadow"]]
     theme.append("}")
     return HEADER + "\n" + "\n".join(root) + "\n\n" + "\n".join(theme) + "\n"
 
