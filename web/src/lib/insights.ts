@@ -98,6 +98,15 @@ export function dayTotal<K extends string>(day: Day<K>, buckets: readonly Bucket
   return buckets.reduce((sum, bucket) => sum + day[bucket.key], 0);
 }
 
+/** The y axis' top: the busiest day rounded up to an even number, so the middle gridline is whole. */
+export function axisTop<K extends string>(
+  days: readonly Day<K>[],
+  buckets: readonly Bucket<K>[],
+): number {
+  const busiest = Math.max(0, ...days.map((day) => dayTotal(day, buckets)));
+  return Math.max(2, busiest + (busiest % 2));
+}
+
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 
 /** "42%", or "—" for a share with nothing to count. */

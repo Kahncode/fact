@@ -90,7 +90,7 @@ function ProjectBody({ project, range }: { project: string; range: Range }) {
       <ErrorState message="Could not load the insights." onRetry={() => void insights.refetch()} />
     );
   }
-  return <ProjectInsightsView insights={insights.data} />;
+  return <ProjectInsightsView insights={insights.data} scope={{ project, range }} />;
 }
 
 function WorkflowBody({

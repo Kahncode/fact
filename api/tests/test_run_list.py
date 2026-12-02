@@ -285,6 +285,7 @@ async def test_the_total_counts_every_page_on_both_routes(client: AsyncClient) -
         ("/api/v1/projects/fact/runs", {"version": 1}),  # a version is one workflow's
         ("/api/v1/runs", {"version": 1, "workflow_type": "task"}),  # in one project
         ("/api/v1/runs", {"bucket": "merged"}),
+        ("/api/v1/runs", {"merged_by": "someone"}),
     ],
 )
 async def test_a_filter_without_what_it_needs_is_refused(

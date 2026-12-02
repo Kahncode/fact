@@ -10,13 +10,15 @@ import {
 } from "@/components/insights/trend-frame";
 import { CompactNumber } from "@/components/compact-number";
 import { dayLabel } from "@/lib/day-chart";
+import type { DrillScope } from "@/lib/drill";
 import { formatUsd } from "@/lib/format";
 import { formatCost } from "@/lib/insights";
 import { niceScale, rollingAverage } from "@/lib/trend-chart";
 
 // Cost per day (docs/spec/11-ui-and-notifications.md, Insights): the known cost of each day's steps as a soft area,
 // its 7-day average as the line to read, and a ring under the axis on each day with steps that reported no cost
-// (unknown, never 0), in a lane of its own so it never covers the data.
+// (unknown, never 0), in a lane of its own so it never covers the data. With a scope, a day's column opens that day's
+// runs, the most expensive first, and the Daily cost legend entry the window's.
 
 type DayCost = Schemas["DayCost"] & { average: number };
 
@@ -165,7 +167,7 @@ function figures(days: readonly DayCost[], total: number, unknown: number): Figu
 
 function legend(unknown: number): LegendEntry[] {
   return [
-    { label: "Daily cost", mark: "area", color: "bg-sage" },
+    { label: "Daily cost", mark: "area", color: "bg-sage", drill: true },
     { label: "7-day average", mark: "line", color: "border-sage-ink" },
     ...(unknown > 0
       ? [
@@ -203,7 +205,13 @@ function tip(day: DayCost): TipContent {
   };
 }
 
-export function CostChart({ days: costDays }: { days: readonly Schemas["DayCost"][] }) {
+export function CostChart({
+  days: costDays,
+  scope,
+}: {
+  days: readonly Schemas["DayCost"][];
+  scope?: DrillScope | undefined;
+}) {
   const averages = rollingAverage(costDays.map((day) => Number(day.cost_usd)));
   const days = costDays.map((day, index) => ({ ...day, average: averages[index] ?? 0 }));
   const total = days.reduce((sum, day) => sum + Number(day.cost_usd), 0);
@@ -220,6 +228,12 @@ export function CostChart({ days: costDays }: { days: readonly Schemas["DayCost"
       gutters={{ left: 56, right: 64 }}
       plot={(props) => <CostPlot {...props} />}
       tooltip={tip}
+      drill={
+        scope && {
+          to: (day) => ({ ...scope, filter: { day, sort: "cost" } }),
+          hint: "most expensive runs first",
+        }
+      }
     />
   );
 }

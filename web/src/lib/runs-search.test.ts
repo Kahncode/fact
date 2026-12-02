@@ -90,6 +90,31 @@ test("range and day are UTC days and narrow each other; the Insights filters pas
   });
 });
 
+test("with merged, range and day count the merge's day: PRs merged per day's runs", () => {
+  const now = new Date("2026-12-02T15:00:00Z");
+  expect(parseRunsSearch({ merged: "person", day: "2026-11-28" })).toEqual({
+    merged: "person",
+    day: "2026-11-28",
+  });
+  expect(runsQuery({ range: "30d", day: "2026-11-28", merged: "person" }, now)).toEqual({
+    limit: 51,
+    offset: 0,
+    merged_by: "person",
+    merged_since: "2026-11-28T00:00:00.000Z",
+    merged_until: "2026-11-29T00:00:00.000Z",
+  });
+  expect(runsQuery({ range: "7d", merged: "no_person", from: "2026-11-01" }, now)).toEqual({
+    limit: 51,
+    offset: 0,
+    since: new Date(2026, 10, 1).toISOString(),
+    merged_by: "no_person",
+    merged_since: "2026-11-26T00:00:00.000Z",
+  });
+  expect(insightsChips({ merged: "no_person" }).map((chip) => [chip.label, chip.value])).toEqual([
+    ["Merged", "No human action"],
+  ]);
+});
+
 test("removing the stage chip removes the attempts counted there", () => {
   const search = { workflow: ["standard"], version: 2, stage: "checks", attempts: 2, page: 3 };
   expect(insightsChips(search).map((chip) => [chip.label, chip.value])).toEqual([

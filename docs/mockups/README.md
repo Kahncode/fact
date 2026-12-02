@@ -10,4 +10,3 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 
 | Mockup | What | Approved |
 | --- | --- | --- |
-| [`insights-sidebar/`](insights-sidebar/index.html) | Insights with a left sidebar (Overview, Workflows), compact numbers, the stage panel's Failed runs section and the filtered Runs page drill-down | Layout of the sidebar, the stage panel's Failed runs section |

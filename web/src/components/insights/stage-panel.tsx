@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { CompactNumber } from "@/components/compact-number";
+import { DrillLink } from "@/components/insights/drill-link";
+import { FailedRuns } from "@/components/insights/failed-runs";
 import { SpreadChart } from "@/components/insights/spread-chart";
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Tooltip } from "@/components/ui/tooltip";
+import type { DrillFilter, DrillScope } from "@/lib/drill";
 import { formatDuration } from "@/lib/format";
 import { ATTEMPT_BUCKETS } from "@/lib/insights";
 import { USAGE_HINTS } from "@/lib/usage";
@@ -15,7 +18,8 @@ import type { VersionLine } from "@/lib/workflow-versions";
 
 // A workflow stage's panel (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stage panel), opened in the
 // split view as the run page's step panel: the stage's time per run day by day (median and band, with the version
-// lines), its runs by attempts, its totals and its four sorts of token.
+// lines), its runs by attempts (each row, and the runs that ran it more than once, a link to those runs), its totals,
+// its four sorts of token, then its newest failed runs (`FailedRuns`).
 
 type StageInsight = Schemas["StageInsight"];
 
@@ -72,7 +76,18 @@ function Pairs({
   );
 }
 
-function RunsByAttempts({ stage }: { stage: StageInsight }) {
+/** The Runs filter of each attempts row: how many attempts the runs made at the stage. */
+const ATTEMPTS: Record<(typeof ATTEMPT_BUCKETS)[number]["key"], DrillFilter> = {
+  once: { attempts: 1 },
+  twice: { attempts: 2 },
+  three_times: { attempts: 3 },
+  four_or_more: { min_attempts: 4 },
+};
+
+const ROW_LINK =
+  "grid grid-cols-[7rem_1fr_3rem] items-center gap-2 rounded-xs px-1 -mx-1 hover:bg-paper-sunken focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+
+function RunsByAttempts({ stage, scope }: { stage: StageInsight; scope: DrillScope }) {
   const largest = Math.max(1, ...ATTEMPT_BUCKETS.map((bucket) => stage.attempt_runs[bucket.key]));
   const repeated = stage.runs - stage.attempt_runs.once;
   return (
@@ -81,23 +96,36 @@ function RunsByAttempts({ stage }: { stage: StageInsight }) {
         {ATTEMPT_BUCKETS.map((bucket) => {
           const runs = stage.attempt_runs[bucket.key];
           return (
-            <li key={bucket.key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-2">
-              <span className="text-muted-foreground">{bucket.label}</span>
-              <span aria-hidden="true" className="h-2.5 rounded-sm bg-paper-sunken">
-                <span
-                  className={cn("block h-full rounded-sm", bucket.swatch)}
-                  style={{ width: `${String((runs / largest) * 100)}%` }}
-                />
-              </span>
-              <span className="text-right font-mono font-bold">
-                <CompactNumber value={runs} />
-              </span>
+            <li key={bucket.key}>
+              <DrillLink
+                {...scope}
+                filter={{ stage: stage.stage_id, ...ATTEMPTS[bucket.key] }}
+                title="Open these runs"
+                className={cn(ROW_LINK, "hover:no-underline")}
+              >
+                <span className="text-muted-foreground">{bucket.label}</span>
+                <span aria-hidden="true" className="h-2.5 rounded-sm bg-paper-sunken">
+                  <span
+                    className={cn("block h-full rounded-sm", bucket.swatch)}
+                    style={{ width: `${String((runs / largest) * 100)}%` }}
+                  />
+                </span>
+                <span className="text-right font-mono font-bold">
+                  <CompactNumber value={runs} />
+                </span>
+              </DrillLink>
             </li>
           );
         })}
       </ul>
       <p className="text-sm text-muted-foreground">
-        {plural(Math.max(0, repeated), "run", "runs")} ran it more than once
+        <DrillLink
+          {...scope}
+          filter={{ stage: stage.stage_id, min_attempts: 2 }}
+          className="rounded-xs text-sage-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {plural(Math.max(0, repeated), "run", "runs")} ran it more than once
+        </DrillLink>
       </p>
     </Section>
   );
@@ -129,7 +157,6 @@ function Totals({ stage }: { stage: StageInsight }) {
               </>
             ),
           },
-          { term: "Failed runs", value: <CompactNumber value={stage.failed_runs} /> },
         ]}
       />
       {stage.cost_unknown_steps > 0 && (
@@ -180,6 +207,8 @@ export function StagePanel({
   highlight,
   onPickVersion,
   onClose,
+  scope,
+  now,
 }: {
   stage: StageInsight;
   versions: readonly VersionLine[];
@@ -187,6 +216,9 @@ export function StagePanel({
   highlight: ((day: string) => boolean) | undefined;
   onPickVersion: (version: number) => void;
   onClose: () => void;
+  /** The workflow, version and range the panel's links and failed runs are of. */
+  scope: DrillScope;
+  now: Date;
 }) {
   return (
     <aside aria-label={`Stage ${stage.label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
@@ -210,9 +242,10 @@ export function StagePanel({
           onPickVersion={onPickVersion}
           level={3}
         />
-        <RunsByAttempts stage={stage} />
+        <RunsByAttempts stage={stage} scope={scope} />
         <Totals stage={stage} />
         <Tokens stage={stage} />
+        <FailedRuns stage={stage} scope={scope} now={now} />
       </div>
     </aside>
   );

@@ -199,6 +199,13 @@ for (const theme of THEMES) {
     const errors = await withSystemTheme(page, theme);
     await page.goto("/projects/demo/insights");
     await expect(page.locator("main svg").first()).toBeVisible();
+    // a bar's segment is a link: focused, it shows its ring and its day's tooltip says what a click opens
+    const chart = page.getByRole("region", { name: "Runs per day" });
+    await chart
+      .getByRole("link", { name: /: \d+ runs$/ })
+      .first()
+      .focus();
+    await expect(chart.getByRole("tooltip")).toContainText("Click: open these runs");
     await page.goto("/projects/demo/insights?workflow=standard");
     await expect(page.locator("main svg").first()).toBeVisible();
     await test.info().attach(`insights-${theme}.png`, {
