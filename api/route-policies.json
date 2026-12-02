@@ -114,6 +114,18 @@
     "policy": "factory_admin"
   },
   {
+    "method": "DELETE",
+    "path": "/api/v1/pools/{pool}/pause",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/pools/{pool}/pause",
+    "class": "pool",
+    "policy": "pool_writer"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/pools/{pool}/tokens",
     "class": "user",
@@ -338,18 +350,6 @@
   {
     "method": "POST",
     "path": "/api/v1/runner/temporal-token",
-    "class": "runner",
-    "policy": "runner"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/runner/usage/{account}",
-    "class": "runner",
-    "policy": "runner"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/runner/usage/{account}/claim",
     "class": "runner",
     "policy": "runner"
   },
@@ -580,18 +580,6 @@
     "path": "/api/v1/upgrade/runs/{run_id}/restart",
     "class": "service",
     "policy": "service"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/usage",
-    "class": "user",
-    "policy": "factory_admin"
-  },
-  {
-    "method": "PUT",
-    "path": "/api/v1/usage/{account}",
-    "class": "runner",
-    "policy": "runner"
   },
   {
     "method": "GET",

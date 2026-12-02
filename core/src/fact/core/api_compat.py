@@ -9,4 +9,4 @@ unable to record anything. Such a change adds 1 to `API_COMPAT`: the follower (`
 a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 """
 
-API_COMPAT = 2
+API_COMPAT = 3

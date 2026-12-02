@@ -1,9 +1,9 @@
 """
 Each runner pool's live capacity: the free slots its connected runners advertise (`fact.core.capacity`).
 
-A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, its slots, how many are free
-and until when its harness account pauses it (`record`); it answers which pools' capacity came back (none advertised
-by a connected runner before, some now: a runner connecting, coming back after `GONE_AFTER`, or its usage reset), so
+A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, its slots and how many are
+free (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
+runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills them (`start_ready`) without waiting for a sync pass. `start_next` starts a new task only while
 `connected` runners have a free slot, and `take`s one for each start: a runner's capacity is what it advertised less
 the starts given since, until its next heartbeat says again.
@@ -26,8 +26,8 @@ MAX_SLOTS = 1000
 class PoolSlots(BaseModel):
     pool: str = Field(min_length=1, max_length=200)
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces of the pool the runner holds at most
-    free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now: 0 while its account is paused
-    hold: str | None = Field(default=None, max_length=2000)  # why it takes none besides its usage (Docker down)
+    free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
+    hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
 
 
 def _aware(at: datetime) -> datetime:
@@ -39,13 +39,11 @@ def _connected(row: RunnerHeartbeat, now: datetime) -> bool:
 
 
 def _seen(row: RunnerHeartbeat) -> RunnerSeen:
-    paused = _aware(row.paused_until) if row.paused_until is not None else None
     return RunnerSeen(
         machine_id=row.machine_id,
         slots=row.slots,
         free=max(row.free - row.taken, 0),
         last_seen=_aware(row.last_seen),
-        paused_until=paused,
         hold=row.hold,
     )
 
@@ -70,9 +68,7 @@ def _advertised(rows: list[RunnerHeartbeat], pool: str, now: datetime) -> int:
     return sum(r.free for r in rows if r.pool == pool and _connected(r, now))
 
 
-async def record(
-    session: AsyncSession, machine_id: str, pools: list[PoolSlots], paused_until: datetime | None, now: datetime
-) -> list[str]:
+async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots], now: datetime) -> list[str]:
     """Record a runner's heartbeat; return the pools whose connected runners advertised no free slot before, some now."""
     names = [p.pool for p in pools]
     rows = await _rows(session, names)
@@ -85,7 +81,7 @@ async def record(
             session.add(row)
             rows.append(row)
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
-        row.paused_until, row.last_seen, row.hold = paused_until, now, slots.hold
+        row.last_seen, row.hold = now, slots.hold
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
 

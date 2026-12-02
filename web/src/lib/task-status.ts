@@ -128,6 +128,7 @@ function heldStatus(task: Task): TaskStatus {
       return { label: "Factory problem", tone: TONES.failed };
     case "cap":
     case "runners":
+    case "pool_paused":
       return { label: "Ready", tone: TONES.passed };
     default:
       break;

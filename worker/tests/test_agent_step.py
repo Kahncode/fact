@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from fact.core.activity_contract import AGENT_INTERRUPTED
+from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepOutcome
 from fact.core.project_config import load_project_config
 from fact.core.settings import Settings
@@ -154,10 +156,11 @@ class Env:
     client: AsyncClient
     tmp_path: Path
     handle: WorkspaceHandle
+    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None  # the runner's usage watch
 
     def activities(self, harness: FakeHarness) -> AgentActivities:
         reporter = StepReporter("http://test", self.client, log_dir=self.tmp_path / "logs")
-        return AgentActivities({harness.name: harness}, reporter, LocalRunner(Settings()))
+        return AgentActivities({harness.name: harness}, reporter, LocalRunner(Settings()), self.on_usage)
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401
         values = {
@@ -231,7 +234,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nfact: '~0.9'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        f"name: widget\nfact: '~0.10'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
         "defaults:\n  harness: fake\n  model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")

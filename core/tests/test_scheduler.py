@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fact.core.capacity import RunnerSeen
+from fact.core.pool_pause import PoolPause
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, SlotRequest, plan, queue
 from fact.core.types import Priority
 
@@ -100,13 +101,24 @@ def test_new_tasks_start_only_within_the_free_slots_the_runners_advertise() -> N
     assert planned[1].detail == "the free slots the runners of pool a advertise (1) are taken"
 
 
-def test_a_pool_without_runners_or_with_every_runner_paused_starts_nothing() -> None:
+def test_a_pool_without_runners_starts_nothing() -> None:
     ready = _ready([_task("1")], a=(0, 3))
     alone = ready.model_copy(update={"pools": [ready.pools[0].model_copy(update={"runners": []})]})
     assert [(p.hold, p.detail) for p in plan(alone)] == [(Hold.RUNNERS, "no runner of pool a is connected")]
-    paused = RunnerSeen(machine_id="m", slots=2, free=0, last_seen=SEEN, paused_until=SEEN + timedelta(hours=1))
-    waiting = ready.model_copy(update={"pools": [ready.pools[0].model_copy(update={"runners": [paused]})]})
-    assert plan(waiting)[0].detail == "every runner of pool a is paused for its usage limit until 2026-11-30 01:00 UTC"
+
+
+def test_a_paused_pool_starts_no_task_but_grants_a_run_asking_for_a_slot() -> None:
+    pause = PoolPause(
+        pool="a", paused_until=SEEN + timedelta(hours=1), reason="five_hour 91%", set_by="runner m", set_at=SEEN
+    )
+    asking = SlotRequest(run_id="r1", project="a", task_key="gh:acme/a#9", asked_at=SEEN)
+    ready = _ready([_task("1")], (asking,), a=(0, 3))
+    paused = ready.model_copy(update={"pools": [ready.pools[0].model_copy(update={"pause": pause})]})
+
+    requests, tasks = queue(paused)
+
+    assert [r.hold for r in requests] == [None]
+    assert [(t.hold, t.detail) for t in tasks] == [(Hold.POOL_PAUSED, pause.detail("a"))]
 
 
 def test_unknown_project_gets_nothing() -> None:
