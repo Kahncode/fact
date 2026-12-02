@@ -1,6 +1,13 @@
 import { expect, test } from "vitest";
 
-import { elapsedSeconds, formatDuration, formatRelative, formatUsd } from "@/lib/format";
+import {
+  elapsedSeconds,
+  formatCompact,
+  formatCompactUsd,
+  formatDuration,
+  formatRelative,
+  formatUsd,
+} from "@/lib/format";
 
 test.each([
   ["0", "$0.00"],
@@ -8,6 +15,35 @@ test.each([
   ["1234.5", "$1,234.50"],
 ])("formats %s USD as %s", (value, expected) => {
   expect(formatUsd(value)).toBe(expected);
+});
+
+test.each([
+  [0, "0"],
+  [999, "999"],
+  [1000, "1K"],
+  [1234, "1.2K"],
+  [1250, "1.3K"],
+  [999_949, "999.9K"],
+  [999_950, "1M"],
+  [3_400_000, "3.4M"],
+  [5_600_000_000, "5.6B"],
+  [1_500_000_000_000, "1500B"],
+  [-999, "-999"],
+  [-1234, "-1.2K"],
+  [-999_950, "-1M"],
+])("shortens %d to %s", (value, expected) => {
+  expect(formatCompact(value)).toBe(expected);
+});
+
+test.each([
+  ["12.34", "$12.34"],
+  ["999.99", "$999.99"],
+  ["999.996", "$1K"],
+  ["1204.5", "$1.2K"],
+  [3_400_000, "$3.4M"],
+  [-1204.5, "-$1.2K"],
+])("shortens the cost %s to %s", (value, expected) => {
+  expect(formatCompactUsd(value)).toBe(expected);
 });
 
 const now = new Date("2026-11-29T12:00:00Z");

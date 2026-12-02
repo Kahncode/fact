@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import type { Column } from "@/lib/table";
 import { USAGE_HINTS } from "@/lib/usage";
 
@@ -6,8 +7,6 @@ import { USAGE_HINTS } from "@/lib/usage";
 // rates, each explained once, in its header's tooltip.
 
 type TokenTotals = Schemas["TokenTotals"];
-
-const count = new Intl.NumberFormat("en-US");
 
 export const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
 
@@ -17,7 +16,7 @@ export function tokenColumns<T>(tokens: (row: T) => TokenTotals): Column<T>[] {
     id,
     header,
     hint,
-    cell: (row) => count.format(tokens(row)[id]),
+    cell: (row) => <CompactNumber value={tokens(row)[id]} />,
     sort: (row) => tokens(row)[id],
     ...NUMBER,
   });

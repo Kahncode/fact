@@ -194,10 +194,10 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   ).getAllByRole("row");
   expect(rows.map((row) => row.textContent)).toEqual([
     "Harness / modelStepsUncached inputCache readCache writeOutputTotal known costNo cost reported",
-    "claude-code / claude-sonnet-5-551,000800,000100,00040,000$10.40—",
-    "claude-code (default model)2500100,00020,0005,000$2.002 steps",
+    "claude-code / claude-sonnet-5-551K800K100K40K$10.40—",
+    "claude-code (default model)2500100K20K5K$2.002 steps",
     // the window's tokens; no step's cost is counted as $0
-    "Total71,500900,000120,00045,000$12.402 steps",
+    "Total71.5K900K120K45K$12.402 steps",
   ]);
 });
 

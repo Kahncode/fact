@@ -17,6 +17,51 @@ export function formatUsd(value: string | number): string {
   return usd.format(Number(value));
 }
 
+const count = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** `1,234,567`: a number in full, the exact value a compact figure's tooltip shows. */
+export function formatCount(value: number): string {
+  return count.format(value);
+}
+
+const COMPACT_UNITS = [
+  [1e3, "K"],
+  [1e6, "M"],
+  [1e9, "B"],
+] as const;
+
+/** The tenths of `size` in the unit at `index` of `COMPACT_UNITS`. */
+function tenthsOf(size: number, index: number): number {
+  const [unit] = COMPACT_UNITS[index] ?? [1];
+  return Math.round((size / unit) * 10);
+}
+
+/**
+ * An aggregate figure shortened from 1,000 (docs/spec/11-ui-and-notifications.md, Compact numbers): `999`, `1K`,
+ * `1.2K`, `3.4M`, `5.6B`, at most one decimal and no trailing `.0`. A value that rounds up to 1,000 of a unit reads as
+ * the next one (999,950 is `1M`, not `1000K`).
+ */
+export function formatCompact(value: number): string {
+  const size = Math.abs(value);
+  let index = COMPACT_UNITS.findLastIndex(([unit]) => size >= unit);
+  if (index < 0) return count.format(value);
+  let tenths = tenthsOf(size, index);
+  if (tenths >= 10_000 && index < COMPACT_UNITS.length - 1) {
+    index += 1;
+    tenths = tenthsOf(size, index);
+  }
+  const suffix = COMPACT_UNITS[index]?.[1] ?? "";
+  return `${value < 0 ? "-" : ""}${String(tenths / 10)}${suffix}`;
+}
+
+/** An aggregate cost: `$12.34` below $1,000, `$1.2K` from it (`formatCompact`); `formatUsd` is its exact value. */
+export function formatCompactUsd(value: string | number): string {
+  // in whole cents, so $999.996 (which would read $1,000.00) is compact too
+  const cents = Math.round(Math.abs(Number(value)) * 100);
+  if (cents < 100_000) return usd.format(Number(value));
+  return `${Number(value) < 0 ? "-" : ""}$${formatCompact(cents / 100)}`;
+}
+
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [

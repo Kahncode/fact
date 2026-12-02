@@ -286,11 +286,16 @@ test("picking a stage opens its panel, and Escape, its close button or a second 
   ]);
   const tokens = within(within(panel).getByLabelText("Tokens", { selector: "dl" }));
   expect(tokens.getAllByRole("definition").map((value) => value.textContent)).toEqual([
-    "1,200",
-    "50,000",
-    "8,000",
-    "3,000",
+    "1.2K",
+    "50K",
+    "8K",
+    "3K",
   ]);
+  // the exact value is one focus away
+  const exact = tokens.getByText("1.2K");
+  fireEvent.focus(exact);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("1,200");
+  fireEvent.blur(exact);
 
   fireEvent.keyDown(document, { key: "Escape" });
   expect(row).toHaveAttribute("aria-selected", "false");
