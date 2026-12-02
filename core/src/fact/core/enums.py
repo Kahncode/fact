@@ -113,14 +113,15 @@ class NotificationType(StrEnum):
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
     RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
+    TASK_FILED = "task_filed"  # a run nobody watches (a `report`) created a task: Plan it or mark it ready
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
-# hold (`task_held`) asks for what a person must do. Every other type asks a
-# person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`); none is ever
-# dismissed by hand.
+# hold (`task_held`) asks for what a person must do, and a task an unattended run filed (`task_filed`) asks for its
+# triage. Every other type asks a person for something and leaves the inbox only once that is done
+# (`fact.api.notification_resolve`); none is ever dismissed by hand.
 INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
     {
         NotificationType.RUN_FINISHED,
@@ -143,6 +144,7 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.RUN_FAILED: NotificationSeverity.ERROR,
     NotificationType.RUN_FINISHED: NotificationSeverity.INFO,
     NotificationType.TASK_HELD: NotificationSeverity.WARNING,
+    NotificationType.TASK_FILED: NotificationSeverity.INFO,
     NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
     NotificationType.ERROR: NotificationSeverity.ERROR,
 }

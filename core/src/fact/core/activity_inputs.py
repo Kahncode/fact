@@ -317,6 +317,7 @@ class NotifyInput(_Input):
     body: str = ""
     link: str | None = None
     dedupe_key: str = Field(max_length=300)  # such as `<run id>:gate:<gate id>`: one per run state
+    task_key: str | None = None  # the task it is about when not its run's, such as a task the run filed
 
 
 class HandoffStep(_Input):

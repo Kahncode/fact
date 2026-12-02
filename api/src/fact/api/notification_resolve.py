@@ -13,6 +13,8 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
+- `task_filed` (a task a run nobody watches filed, `notifications.task_key` the new task's; `fact.api.filed_notifications`):
+  the task was triaged: its mirror row turned `fact:ready` or `fact:running`, or closed, or a run of it was created.
 - `run_finished`, `step_notice` and `run_failed` (`INFORMATIONAL_NOTIFICATION_TYPES`): read
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
@@ -131,11 +133,21 @@ async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
 
 
 async def run_created(session: AsyncSession, run: Run) -> None:
-    """Resolve the failures and holds of the task's earlier runs, and its run-less hold: a run started."""
+    """
+    Resolve what a run starting answers.
+
+    The failures and holds of the task's earlier runs, its run-less hold, and the `task_filed` about it (a task a run
+    filed was triaged once it runs, Plan included).
+    """
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
     await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
+    await resolve(
+        session,
+        Notification.notification_type == NotificationType.TASK_FILED,
+        func.lower(Notification.task_key) == run.task_key.lower(),
+    )
 
 
 async def task_released(session: AsyncSession, task_key: str) -> None:

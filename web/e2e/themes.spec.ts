@@ -114,6 +114,24 @@ for (const theme of THEMES) {
     expect(errors).toEqual([]);
   });
 
+  test(`a filed task's card renders in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // the seeded API's `task_filed`: a run nobody watched filed the planned issue #3
+    await page.goto("/projects/demo/inbox");
+    await page.getByRole("button", { name: /Filed · / }).click();
+    const card = page
+      .getByRole("complementary", { name: "Inbox item" })
+      .getByRole("region", { name: "Needs you" });
+    await expect(card.getByRole("button", { name: "Plan" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Mark ready" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Open the task" })).toBeVisible();
+    await test.info().attach(`filed-task-${theme}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+
   test.describe("signed out", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
