@@ -86,16 +86,6 @@ function serve(items: Item[]) {
     http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) =>
       response(200).json(set(Number(params.notification_id), { read_at: "2026-11-29T10:00:00Z" })),
     ),
-    http.post("/api/v1/notifications/{notification_id}/resolve", ({ params, response }) => {
-      posted.push({ path: `resolve ${params.notification_id}` });
-      return response(200).json(
-        set(Number(params.notification_id), { resolved_at: "2026-11-29T10:00:00Z" }),
-      );
-    }),
-    http.post("/api/v1/notifications/{notification_id}/unresolve", ({ params, response }) => {
-      posted.push({ path: `unresolve ${params.notification_id}` });
-      return response(200).json(set(Number(params.notification_id), { resolved_at: null }));
-    }),
     http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
       posted.push({ path: `gate ${params.run_id} ${params.gate_id}`, body: await request.json() });
       set(1, { resolved_at: "2026-11-29T10:00:00Z" }); // the run recorded the answer

@@ -3,7 +3,10 @@
 from http import HTTPStatus
 from typing import Any
 
+from fact.core.models import Notification
+from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import update
 
 RUN = {"workflow_id": "wf-1", "project": "fact", "task_key": "task:M2-03", "workflow_type": "standard"}
 
@@ -27,6 +30,13 @@ async def _inbox(client: AsyncClient) -> set[str]:
 async def _patch(client: AsyncClient, path: str, body: dict[str, Any]) -> None:
     response = await client.patch(f"/api/v1{path}", json=body)
     assert response.status_code == HTTPStatus.OK, response.text
+
+
+async def _reopen(app: FastAPI, *ids: int) -> None:
+    """Put resolved notifications back in the inbox, as no route does: what an event then does to them shows."""
+    async with app.state.sessions() as session:
+        await session.execute(update(Notification).where(Notification.id.in_(ids)).values(resolved_at=None))
+        await session.commit()
 
 
 async def test_an_answered_gate_resolves_its_own_notification(client: AsyncClient) -> None:
@@ -88,7 +98,9 @@ async def test_a_failed_run_keeps_its_failure_in_the_inbox_until_read(client: As
     assert await _inbox(client) == {"run_failed"}  # the gate no longer waits; the failure is not read yet
 
 
-async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client: AsyncClient) -> None:
+async def test_a_run_or_gate_recorded_finished_again_leaves_a_reopened_one_alone(
+    app: FastAPI, client: AsyncClient
+) -> None:
     run_id = await _run(client)
     gate = await _notify(client, run_id, "gate_waiting", "gate:g-1")
     failed = await _notify(client, run_id, "run_failed", "run_failed")
@@ -97,8 +109,7 @@ async def test_a_run_or_gate_recorded_finished_again_leaves_an_undo_alone(client
     answered = {"status": "finished", "outcome": "passed", "outputs": {"gate_id": "g-1"}}
     await _patch(client, f"/steps/{step_id}", answered)
     await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "stopped"})
-    for notification in (gate, failed):
-        await client.post(f"/api/v1/notifications/{notification}/unresolve")
+    await _reopen(app, gate, failed)
 
     await _patch(client, f"/steps/{step_id}", answered)  # an activity retry
     await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "stopped", "human_touches": 1})

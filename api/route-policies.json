@@ -96,18 +96,6 @@
     "policy": "listed"
   },
   {
-    "method": "POST",
-    "path": "/api/v1/notifications/{notification_id}/resolve",
-    "class": "user",
-    "policy": "listed"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/notifications/{notification_id}/unresolve",
-    "class": "user",
-    "policy": "listed"
-  },
-  {
     "method": "GET",
     "path": "/api/v1/pools",
     "class": "user",
@@ -310,6 +298,12 @@
     "path": "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/refusals/resolve",
+    "class": "service",
+    "policy": "service"
   },
   {
     "method": "POST",
