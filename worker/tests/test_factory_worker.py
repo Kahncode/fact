@@ -10,10 +10,10 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
+import temporal_server
 from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE
 from fact.worker.factory_worker import factory_worker, serve_while_current
 from temporalio.client import Client, Schedule, ScheduleActionStartWorkflow, ScheduleSpec, WorkflowFailureError
-from temporalio.testing import WorkflowEnvironment
 
 API = "http://api.test"
 KEY = "fact:acme/nightly"
@@ -35,7 +35,7 @@ class FireRoute:
 
 @pytest.fixture
 async def client() -> AsyncIterator[Client]:
-    async with await WorkflowEnvironment.start_local() as env:
+    async with await temporal_server.start_local() as env:
         yield env.client
 
 

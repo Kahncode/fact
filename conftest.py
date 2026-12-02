@@ -9,8 +9,10 @@ With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create d
 
 import asyncio
 import os
+import sys
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import asyncpg
 import boto3
@@ -25,6 +27,12 @@ from sqlalchemy import URL, make_url
 # Tests read this checkout's fact.yaml, never one a developer's shell points `FACT_CONFIG` at: an outside file
 # (the main checkout seen from a worktree, say) can carry keys this branch has removed or renamed.
 os.environ.pop("FACT_CONFIG", None)
+
+# Test modules of every package import the helpers in testing/ (such as `temporal_server`) by name;
+# `--import-mode=importlib` adds no path.
+TESTING = str(Path(__file__).parent / "testing")
+if TESTING not in sys.path:
+    sys.path.insert(0, TESTING)
 
 TEST_DATABASE_VAR = "FACT_TEST_DATABASE_URL"
 

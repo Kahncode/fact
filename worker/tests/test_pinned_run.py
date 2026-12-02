@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.core.activity_contract import (
     NOTIFY,
     RECORD_RUN_FINISHED,
@@ -36,7 +37,6 @@ from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentVersionReq
 from temporalio.client import Client, WorkflowExecutionStatus
 from temporalio.common import VersioningBehavior
 from temporalio.contrib.pydantic import pydantic_data_converter
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 TEMPORAL = shutil.which("temporal")
@@ -108,7 +108,7 @@ async def test_run_is_pinned_and_runs_its_activities_on_its_build(tmp_path: Path
     other = ProjectWorkflows(project, "acme/home", home_sha, tmp_path, version_id("e" * 40, home_sha), workflows)
     builds = {current.version: Build(current.version), other.version: Build(other.version)}
 
-    env_cm = await WorkflowEnvironment.start_local(
+    env_cm = await temporal_server.start_local(
         data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
     )
     async with env_cm as env, AsyncExitStack() as stack:
@@ -169,7 +169,7 @@ async def test_two_generations_each_run_their_own_runs_activities(tmp_path: Path
     )
     builds = {gen_a.version: Build(gen_a.version), gen_b.version: Build(gen_b.version)}
 
-    env_cm = await WorkflowEnvironment.start_local(
+    env_cm = await temporal_server.start_local(
         data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
     )
     async with env_cm as env, AsyncExitStack() as stack:
@@ -224,7 +224,7 @@ async def test_a_new_version_is_made_current_while_the_old_runner_polls_its_queu
     new = ProjectWorkflows(project, "acme/home", home, tmp_path, version_id("e" * 40, home), workflows)
     runner_queues = {runner_queue(project), machine_queue(project, "pc")}
 
-    env_cm = await WorkflowEnvironment.start_local(
+    env_cm = await temporal_server.start_local(
         data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
     )
     async with env_cm as env, AsyncExitStack() as stack:

@@ -6,6 +6,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.api.app import create_app
 from fact.api.auth.session import COOKIE, Identity
 from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id, workflow_type
@@ -29,7 +30,6 @@ from temporalio import workflow
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 
@@ -207,7 +207,7 @@ async def test_temporal_down_is_503(client: AsyncClient) -> None:
 
 
 async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient) -> None:
-    env_cm = await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter)
+    env_cm = await temporal_server.start_time_skipping(data_converter=pydantic_data_converter)
     async with (
         env_cm as env,
         Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard]),

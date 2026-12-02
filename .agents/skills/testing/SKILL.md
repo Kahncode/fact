@@ -48,6 +48,7 @@ A test gives the same answer on every run, on every OS, under load:
 - Each wait that could hang (a subprocess, a workflow result, a queue) has its own short timeout, so a hang fails fast with its cause; pytest-timeout's 60 s is the last resort.
 - Network is localhost fakes only, on port 0 (the OS picks a free port). Paths come from `tmp_path`.
 - Inputs are fixed: no `now()`, random values or dict-order luck in assertions.
+- A Temporal environment starts through `testing/temporal_server.py` (`start_time_skipping`, `start_local`), never `WorkflowEnvironment` directly: it uses the servers fact's sandbox image ships, so a test never downloads one.
 - A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.
 - A test that fails once without a code change is flaky: fix its cause or delete it. Never rerun until green.
 
