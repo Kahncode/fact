@@ -1,0 +1,7 @@
+# A step records the tasks it filed, and its side panel lists them
+
+**What:** #530 (49964e2). `FactWorkflow.apply_proposal` keeps recording the run's `tasks` output and also adds the keys it created and edited to the `outputs.tasks` (`created`, `edited`) of the step that proposed them: the run's last agent step (`Run.last_step`, set by `AgentSteps`), through `LifecycleSteps.record_step_tasks` and the `record_step_outcome` activity, whose `StepOutcomeInput.outcome` is now optional so it patches outputs alone. The `follow_ups` step (`file_follow_ups`) writes its own `outputs.tasks`. The step panel's `StepTasks` (`web/src/components/run/step-tasks.tsx`) shows a Tasks section, Created and Edited apart, each row the title from the task mirror linking to the task's page, its key and its tracker link; a key the mirror lacks shows the key alone; nothing for a step that filed none.
+
+**Why:** the run's `tasks` output belongs to the run, so a report or a planning run gave no way to tell which step filed which issue without opening the tracker.
+
+**Choices:** the step is found as the run's last agent step rather than passed in, so `apply_proposal`'s signature stays as it is (a planning Apply runs right after the turn that proposed, a report's right after its agent step). The section is a new list variant (`.fx-filed` in `web/design/index.html`, `StepTasks` in `docs/web/design/DESIGN.md`) built on the existing link components (`TaskLink`, the tracker badge).
