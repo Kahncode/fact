@@ -10,7 +10,7 @@ from fact.api.drafts import draft_run_ended
 from fact.api.notification_resolve import gate_step_changed, run_changed
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_detail import run_extras
-from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, list_rows
+from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, count_rows, list_rows
 from fact.api.run_schemas import (
     RunCreate,
     RunDetail,
@@ -125,9 +125,18 @@ async def update_run(
     return RunOut.model_validate(run)
 
 
-@router.get("/runs", dependencies=[USER, listed()])
-async def list_runs(
+TOTAL_HEADER = "X-Total-Count"
+TOTAL = {
+    status.HTTP_200_OK: {
+        "headers": {TOTAL_HEADER: {"description": "How many runs the filters match.", "schema": {"type": "integer"}}}
+    }
+}
+
+
+@router.get("/runs", dependencies=[USER, listed()], responses=TOTAL)
+async def list_runs(  # noqa: PLR0913 - the route's parameters
     request: Request,
+    response: Response,
     session: Session,
     scope: Annotated[RunFilter, Query()],
     *,
@@ -138,15 +147,24 @@ async def list_runs(
     Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.
 
     Filters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`
-    (created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.
-    Only the runs of the viewer's own projects (`listed`).
+    (created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):
+    `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
+    `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
+    or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
+    Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+    (`listed`).
     """
-    return await list_rows(session, scope, limit, offset, listed_ids(request.state.viewer))
+    listed_projects = listed_ids(request.state.viewer)
+    response.headers[TOTAL_HEADER] = str(await count_rows(session, scope, listed_projects))
+    return await list_rows(session, scope, limit, offset, listed_projects)
 
 
-@router.get("/projects/{project}/runs", dependencies=[USER, project("read", by_project(), anonymous=True)])
-async def list_project_runs(
+@router.get(
+    "/projects/{project}/runs", dependencies=[USER, project("read", by_project(), anonymous=True)], responses=TOTAL
+)
+async def list_project_runs(  # noqa: PLR0913 - the route's parameters
     project: str,
+    response: Response,
     session: Session,
     scope: Annotated[ProjectRunFilter, Query()],
     *,
@@ -154,7 +172,9 @@ async def list_project_runs(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[RunRow]:
     """Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project."""
-    return await list_rows(session, RunFilter(**scope.model_dump(), project=project), limit, offset)
+    scope_of_project = RunFilter(**scope.model_dump(), project=project)
+    response.headers[TOTAL_HEADER] = str(await count_rows(session, scope_of_project))
+    return await list_rows(session, scope_of_project, limit, offset)
 
 
 @router.get("/runs/{run_id}", dependencies=[USER, project("read", by_run(), anonymous=True)])

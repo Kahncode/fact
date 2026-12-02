@@ -7,15 +7,12 @@ the 30 days to now) and their steps:
 - PRs merged per day count the change sets merged in the window instead, by their merge day
   (`fact.api.insight_merges`); cost per day counts the steps that ended in the window, and human actions the
   notifications asking a person that were open during it (`fact.api.insight_days`).
-- A run's bucket: its change set merged with `fact:auto-merge` (merged by fact), merged otherwise (merged after
-  review), outcome `failed` or `needs_human` (failed), anything else (other, runs still going included).
+- A run's bucket, whether it needed a person and the stage it failed at are its `RunFacts`
+  (`fact.api.run_predicates`), the expressions the Runs list filters by, so a count and its list agree.
 - A task is done when one of its runs succeeded and its change set, if it has one, merged; cost per task is the window's
   whole known cost over the tasks done.
 - Tokens and the per harness and model breakdown count finished steps, as the stages' cost does
   (`fact.api.insight_usage`).
-- A finished run needed a person when it has a finished `gate` step (any gate answered, on the task or through the
-  API), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs were labeled
-  `fact:needs-review`.
 """
 
 from collections import defaultdict
@@ -27,12 +24,11 @@ from decimal import Decimal
 from fact.api.insight_days import action_days, cost_days
 from fact.api.insight_merges import merged_days
 from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights
-from fact.api.insight_stages import FAILED, per, stage_insights, utc
+from fact.api.insight_stages import per, stage_insights, utc
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.routers.run_outputs import outputs_by_run
-from fact.api.run_rows import classification_labels
-from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus, StepExecutor, StepStatus
-from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
+from fact.api.run_predicates import Bucket, RunFacts, run_facts
+from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus
 from fact.core.models import Run, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,15 +60,23 @@ class Window:
         return [first + timedelta(days=n) for n in range((last - first).days + 1)]
 
 
+# `DayRuns`' field of each bucket
+DAY_FIELDS = {
+    Bucket.AUTO_MERGED: "merged_by_fact",
+    Bucket.HUMAN_REVIEW: "merged_after_review",
+    Bucket.FAILED: "failed",
+    Bucket.OTHER: "other",
+}
+
+
 @dataclass(frozen=True)
 class Seen:
-    """What the window's runs did: their steps, change set states and classification labels."""
+    """What the window's runs did: their steps, change set states and facts."""
 
     runs: Sequence[Run]
     steps: Sequence[Step]
     change_sets: dict[str, str | None]
-    labels: dict[str, str]
-    gated: frozenset[str]  # runs with a finished `gate` step: a person answered it
+    facts: dict[str, RunFacts]
 
 
 async def read_runs(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> Seen:
@@ -90,24 +94,12 @@ async def read_runs(session: AsyncSession, project_id: int | None, window: Windo
         for run_id, found in outputs.items()
         if any(o.output_type == OutputType.CHANGE_SET for o in found)
     }
-    gated = frozenset(s.run_id for s in steps if s.executor == StepExecutor.GATE and s.status == StepStatus.FINISHED)
-    return Seen(runs, steps, change_sets, await classification_labels(session, list(change_sets)), gated)
-
-
-def _bucket(run: Run, seen: Seen) -> str:
-    if seen.change_sets.get(run.id) == ChangeSetState.MERGED:
-        return "merged_by_fact" if seen.labels.get(run.id) == AUTO_MERGE_LABEL else "merged_after_review"
-    return "failed" if run.outcome in FAILED else "other"
+    return Seen(runs, steps, change_sets, await run_facts(session, ids))
 
 
 def _done(run: Run, seen: Seen) -> bool:
     merged = seen.change_sets.get(run.id, ChangeSetState.MERGED) == ChangeSetState.MERGED
     return run.outcome == RunOutcome.SUCCEEDED and merged
-
-
-def _needed_person(run: Run, seen: Seen) -> bool:
-    reviewed = seen.labels.get(run.id) == NEEDS_REVIEW_LABEL
-    return run.id in seen.gated or run.human_touches > 0 or run.outcome == RunOutcome.STOPPED or reviewed
 
 
 def _share(part: int, whole: int) -> float | None:
@@ -117,18 +109,18 @@ def _share(part: int, whole: int) -> float | None:
 def run_days(window: Window, seen: Seen) -> list[DayRuns]:
     counts: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for run in seen.runs:
-        counts[utc(run.created_at).date()][_bucket(run, seen)] += 1
+        counts[utc(run.created_at).date()][DAY_FIELDS[seen.facts[run.id].bucket]] += 1
     return [DayRuns(day=day, **counts.get(day, {})) for day in window.days()]
 
 
 async def insights(session: AsyncSession, project_id: int | None, window: Window) -> Insights:
     """Count one project's runs in the window, or every project's (`project_id` None)."""
     seen = await read_runs(session, project_id, window, None)
-    buckets = [_bucket(r, seen) for r in seen.runs]
+    buckets = [seen.facts[r.id].bucket for r in seen.runs]
     finished = [r for r in seen.runs if r.status == RunStatus.FINISHED]
     tasks_done = len({r.task_key for r in seen.runs if _done(r, seen)})
     cost = sum((Decimal(r.cost_usd) for r in seen.runs), Decimal(0))
-    merged_by_fact = buckets.count("merged_by_fact")
+    auto_merged = buckets.count(Bucket.AUTO_MERGED)
     return Insights(
         from_=window.start,
         to=window.end,
@@ -141,9 +133,9 @@ async def insights(session: AsyncSession, project_id: int | None, window: Window
         cost_usd=cost,
         cost_unknown_steps=sum(r.cost_unknown_steps for r in seen.runs),
         cost_per_task_usd=per(cost, tasks_done) if tasks_done else None,
-        needed_person_share=_share(sum(1 for r in finished if _needed_person(r, seen)), len(finished)),
-        auto_merged_share=_share(merged_by_fact, merged_by_fact + buckets.count("merged_after_review")),
-        stages=stage_insights(seen.runs, seen.steps),
+        needed_person_share=_share(sum(1 for r in finished if seen.facts[r.id].needed_person), len(finished)),
+        auto_merged_share=_share(auto_merged, auto_merged + buckets.count(Bucket.HUMAN_REVIEW)),
+        stages=stage_insights(seen.runs, seen.steps, seen.facts),
         tokens=token_totals(seen.steps),
         models=model_usage(seen.steps),
     )
