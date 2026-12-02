@@ -1,0 +1,48 @@
+---
+// "Spec-driven development": the copy on the right, the workflow's code taped to the page on the left with the small
+// graph that run follows under it, and the margin note above.
+import { z } from "astro/zod";
+import { landing, samples } from "../../lib/copy";
+import { GraphNodes } from "../../lib/samples";
+import HandNote from "../HandNote.astro";
+import NoteCard from "../NoteCard.astro";
+import RunGraph from "../RunGraph.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+import WorkflowCode from "../WorkflowCode.astro";
+
+const Config = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  code_path: z.string(),
+  code_label: z.string(),
+  code: z.string(),
+  note: z.string(),
+});
+const { data, Content } = await landing("config", Config);
+const { workflow } = await samples(z.object({ workflow: GraphNodes }));
+---
+
+<Section id="config">
+  <div class="split split-rev">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <div class="body-copy">
+        <Content />
+      </div>
+    </div>
+    <div class="relative grid gap-[34px]">
+      <NoteCard tilt={1} tapes={["left:40px;top:-12px;transform:rotate(-3deg)"]} id="code-card">
+        <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5 font-mono text-xs text-ink-muted">
+          <span>{data.code_path}</span>
+          <span class="ml-auto">{data.code_label}</span>
+        </div>
+        <WorkflowCode code={data.code} />
+      </NoteCard>
+      <RunGraph nodes={workflow} nodeWidth="104px" label={data.code_path} class="p-3.5" />
+      <HandNote tilt={3} place="right:-4px;top:-34px">
+        {data.note}
+      </HandNote>
+    </div>
+  </div>
+</Section>

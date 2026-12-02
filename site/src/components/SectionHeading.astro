@@ -1,0 +1,37 @@
+---
+// A section's eyebrow and title. `circle` names the words the pencil loops (src/scripts/pencil.ts); the loop is
+// drawn around them, beside the text, never on data.
+import { splitCircle } from "../lib/copy";
+
+interface Props {
+  title: string;
+  eyebrow?: string | undefined;
+  circle?: string | undefined;
+  size?: "section" | "display";
+  class?: string;
+}
+
+const { title, eyebrow, circle, size = "section", class: className } = Astro.props;
+const [before, circled, after] = splitCircle(title, circle);
+---
+
+{eyebrow && (
+  <p class="mb-3 font-mono text-[13px] font-medium tracking-[0.06em] text-sage-ink uppercase">
+    {eyebrow}
+  </p>
+)}
+<h2
+  class:list={[
+    "mb-4",
+    size === "display" ? "text-[clamp(36px,5.4vw,64px)]" : "text-[clamp(32px,4vw,48px)]",
+    className,
+  ]}
+>
+  {before}
+  {circled && (
+    <span data-pencil="circle" class="relative inline-block">
+      {circled}
+    </span>
+  )}
+  {after}
+</h2>

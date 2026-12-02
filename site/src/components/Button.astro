@@ -1,0 +1,53 @@
+---
+// The app's button (docs/web/design/DESIGN.md, Components; web/src/components/ui/button.tsx): four levels, square
+// 6 px corners, and every call to action has a fill or a border. `lg` (40 px) is the page's one big action. With an
+// `href` it is a link; without one (a link not set yet) it shows disabled.
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"a"> & {
+  variant?: "primary" | "secondary" | "tertiary" | "destructive";
+  size?: "sm" | "default" | "lg";
+  as?: "a" | "button" | "span";
+  type?: "button" | "submit";
+};
+
+const {
+  variant = "secondary",
+  size = "lg",
+  as,
+  href,
+  type,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const variants = {
+  primary: "bg-primary text-primary-foreground hover:bg-primary/90",
+  secondary: "border bg-card hover:bg-accent hover:text-accent-foreground",
+  tertiary: "border bg-secondary text-secondary-foreground hover:bg-secondary/70",
+  destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+};
+const sizes = {
+  sm: "h-8 px-3 text-[13px]",
+  default: "h-9 px-4 text-sm",
+  lg: "h-10 px-5 text-[15px]",
+};
+const Tag = as ?? (href ? "a" : "span");
+const disabled = Tag === "span" && !as;
+---
+
+<Tag
+  href={Tag === "a" ? href : undefined}
+  type={Tag === "button" ? (type ?? "button") : undefined}
+  aria-disabled={disabled ? "true" : undefined}
+  class:list={[
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap no-underline transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+    variants[variant],
+    sizes[size],
+    disabled && "pointer-events-none opacity-50",
+    className,
+  ]}
+  {...rest}
+>
+  <slot />
+</Tag>

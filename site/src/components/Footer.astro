@@ -1,0 +1,37 @@
+---
+// The page footer: the licence, the links, and "Built by Kahncode", the founder's only trace on the site (footer.md).
+import { z } from "astro/zod";
+import { landing, links, resolve } from "../lib/copy";
+
+const Footer = z.object({
+  title: z.string(),
+  license: z.string(),
+  links: z.array(z.object({ label: z.string(), link: z.string() })),
+  credit_link: z.string(),
+});
+const { data } = await landing("footer", Footer);
+const all = await links();
+const items = data.links.flatMap((item) => {
+  const href = resolve(item.link, all);
+  return href ? [{ label: item.label, href }] : [];
+});
+---
+
+<footer class="wrap">
+  <div class="flex flex-wrap justify-between gap-3 pt-8 pb-14 text-sm text-ink-muted">
+    <span>
+      {data.license}
+      {items.map((item) => (
+        <>
+          {" · "}
+          <a href={item.href} class="hover:text-ink">
+            {item.label}
+          </a>
+        </>
+      ))}
+    </span>
+    <a href={resolve(data.credit_link, all)} class="hover:text-ink">
+      {data.title}
+    </a>
+  </div>
+</footer>

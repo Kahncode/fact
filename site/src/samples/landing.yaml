@@ -1,0 +1,55 @@
+# The landing page's sample widgets: what the UI re-renders show (a sample day, a sample run, the wall of runs).
+# Illustrations of the product, labelled as such, not figures about fact: a figure is read from src/data/facts.json.
+# Kept here so no component or copy file types a number (docs/spec/20-site.md, honesty rules).
+
+# The hero's wall of runs: three columns of run lines built at build time from this seeded list.
+wall:
+  first_run: 1040
+  lines: 44
+  steps: [implement, checks, review, ship, classify, fix_ci, plan, setup]
+  # a run fails when (index + seed) % fail_every == fail_at; merged when % merged_every == merged_at
+  fail_every: 13
+  fail_at: 5
+  merged_every: 7
+  merged_at: 3
+  columns:
+    - { seed: 0, seconds: 70, delay: 0 }
+    - { seed: 11, seconds: 52, delay: 9 }
+    - { seed: 23, seconds: 86, delay: 18 }
+
+# "What it does": the lifecycle as one of fact's workflows shows it on its run page.
+lifecycle:
+  - { label: Spec, status: passed, line: "you · 20m" }
+  - { label: Plan, status: passed, line: "2m 10s · $0.31" }
+  - { label: Implement, status: running, line: "6m 02s · $0.42" }
+  - { label: Checks, status: not_started }
+  - { label: Review, status: not_started }
+  - { label: Ship, status: not_started }
+  - { label: Learn, status: not_started }
+
+# "Spec-driven development": the graph beside the workflow's code.
+workflow:
+  - { label: implement, status: passed, line: "11m 08s" }
+  - { label: checks, status: waiting, line: "needs you" }
+  - { label: ship, status: not_started }
+
+# "For humans": a sample day, fact's runs against the times it asked for you.
+day:
+  start_hour: 8
+  end_hour: 18
+  hour_step: 2
+  bars: 110
+  runs: 37
+  merged: 14
+  # when fact asked for you, as a fraction of the day
+  asks: [0.27, 0.717]
+
+# "fact builds itself": a real run, red step included.
+run:
+  task: "fact:Kahncode/fact#388"
+  title: One header for tasks and runs
+  steps:
+    - { status: passed, label: "prepare, setup", time: "0:42", cost: "—" }
+    - { status: passed, label: implement, time: "11:08", cost: "$1.94" }
+    - { status: failed, label: checks, note: "red once, fixed once", time: "3:20", cost: "$0.31" }
+    - { status: passed, label: "ship: classified, merged by fact", time: "6:15", cost: "$0.12" }

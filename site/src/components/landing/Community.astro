@@ -1,0 +1,57 @@
+---
+// "Come watch. Come talk.": the copy and the two-cups illustration; the Discord card and the "Keep me posted" card.
+import { z } from "astro/zod";
+import { Cta, IllustrationSlot, landing, links, resolve } from "../../lib/copy";
+import Button from "../Button.astro";
+import Illustration from "../Illustration.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+import SubscribeForm from "../SubscribeForm.astro";
+
+const Community = z.object({
+  title: z.string(),
+  discord: z.object({ title: z.string(), body: z.string(), cta: Cta }),
+  list: z.object({
+    title: z.string(),
+    body: z.string(),
+    label: z.string(),
+    placeholder: z.string(),
+    button: z.string(),
+    sending: z.string(),
+    success: z.string(),
+    error: z.string(),
+    privacy: z.string(),
+    privacy_link: z.string(),
+  }),
+  illustration: IllustrationSlot,
+});
+const { data, Content } = await landing("community", Community);
+const all = await links();
+const { discord, list } = data;
+---
+
+<Section id="community" alt>
+  <div class="split">
+    <div class="copy">
+      <SectionHeading title={data.title} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      <Illustration {...data.illustration} width={220} height={150} />
+    </div>
+    <div class="grid gap-4">
+      <div class="rounded-md border bg-card px-5 py-4 shadow-popover">
+        <h3 class="text-lg leading-7">{discord.title}</h3>
+        <p class="mt-0.5 mb-3 text-ink/90">{discord.body}</p>
+        <Button href={resolve(discord.cta.link, all)} variant="primary">
+          {discord.cta.label}
+        </Button>
+      </div>
+      <div class="rounded-md border bg-card px-5 py-4 shadow-popover">
+        <h3 class="text-lg leading-7">{list.title}</h3>
+        <p class="mt-0.5 mb-1 text-ink/90">{list.body}</p>
+        <SubscribeForm {...list} privacyHref={resolve("privacy", all) ?? "/privacy"} />
+      </div>
+    </div>
+  </div>
+</Section>

@@ -7,7 +7,8 @@
 @import "./tokens.css";
 
 /* Self-hosted variable fonts, bundled from @fontsource-variable: no request leaves sofact.dev. */
-@import "@fontsource-variable/fraunces";
+/* Fraunces with its optical size axis, as the mockup and Google Fonts serve it: large headings get the display cut */
+@import "@fontsource-variable/fraunces/opsz.css";
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/jetbrains-mono";
 @import "@fontsource-variable/caveat";
@@ -15,6 +16,49 @@
 @theme inline {
   /* handwriting: margin notes and hand-drawn labels, site only */
   --font-hand: "Caveat Variable", "Bradley Hand", cursive;
+}
+
+/* Site-only flair colours (site/DESIGN.md): washi tape, the pencil's graphite. */
+:root {
+  --tape: rgb(224 200 140 / 0.7);
+  --graphite: var(--sage-ink);
+}
+
+/* The page's width: 1160 px of content with 28 px gutters (16 px on a phone). */
+@utility wrap {
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (min-width: 640px) {
+    padding-inline: 28px;
+  }
+}
+
+/* The Needs-you callout's fill: the waiting colour at 12% over a card, opaque (it sits over the wall of runs). */
+@utility bg-attention {
+  background-color: color-mix(in oklab, var(--status-waiting) 12%, var(--card));
+}
+
+/* A sunken section's torn paper edges, top and bottom: a wavy strip of the page's paper over each edge. */
+@utility torn {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background: var(--paper);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7C40 2 70 12 110 7S190 3 230 8 320 12 400 6L400 0H0Z'/%3E%3C/svg%3E")
+      0 0 / 100% 100% no-repeat;
+  }
+  &::before {
+    top: -1px;
+  }
+  &::after {
+    bottom: -1px;
+    transform: scaleY(-1);
+  }
 }
 
 /* The faint dot grid behind a section: graph dots, fading out towards the edges. Its parent is `relative`. */
@@ -37,19 +81,54 @@
   }
   /* the paper and its grain: a fractal noise tile in ink at 7%, over the whole page */
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-background font-sans text-[17px] leading-[1.6] text-foreground antialiased;
+    overflow-x: hidden;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .19 0 0 0 0 .17 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   h1,
   h2,
   h3,
   h4 {
-    @apply font-heading;
+    @apply font-heading leading-[1.08] font-semibold tracking-[-0.015em];
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
   }
   code,
   kbd,
   samp {
     @apply font-mono;
+  }
+}
+
+/* Two columns, copy and picture (1 : 1.15); `split-rev` puts the copy on the right. One column below 900 px. */
+@utility split {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 40px;
+  align-items: center;
+  @media (min-width: 901px) {
+    grid-template-columns: 1fr 1.15fr;
+    gap: 72px;
+  }
+}
+@utility split-rev {
+  @media (min-width: 901px) {
+    grid-template-columns: 1.15fr 1fr;
+    & > .copy {
+      order: 2;
+    }
+  }
+}
+
+/* A section's body copy (its Markdown): ink a shade softer than headings, lines kept short. */
+@utility body-copy {
+  & p {
+    margin-bottom: 24px;
+    max-width: 33em;
+    color: color-mix(in oklab, var(--ink) 88%, var(--paper));
   }
 }
 

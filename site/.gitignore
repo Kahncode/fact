@@ -4,3 +4,8 @@ dist/
 .astro/
 # wrangler's local state
 .wrangler/
+# scripts/site_paper.py writes these at dev and build time from the committed images
+src/assets/logomark.webp
+src/assets/illustrations/*.webp
+# the repository's .gitignore ignores every lib/ (Python packaging); the site's helpers live in src/lib/
+!src/lib/

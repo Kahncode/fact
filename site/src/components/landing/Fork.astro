@@ -1,0 +1,40 @@
+---
+// "Not happy? Fork it." (approved: the explanation and the single GitHub button): the copy, "Fork it." circled by
+// the pencil, one button to the repository and nothing else; the fork illustration beside it.
+import { z } from "astro/zod";
+import { Cta, IllustrationSlot, landing, links, resolve } from "../../lib/copy";
+import Button from "../Button.astro";
+import Illustration from "../Illustration.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+
+const Fork = z.object({
+  title: z.string(),
+  circle: z.string(),
+  ctas: z.array(Cta).length(1),
+  illustration: IllustrationSlot,
+});
+const { data, Content } = await landing("fork", Fork);
+const all = await links();
+---
+
+<Section id="fork">
+  <div class="split">
+    <div class="copy">
+      <SectionHeading title={data.title} circle={data.circle} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        {data.ctas.map((cta) => (
+          <Button href={resolve(cta.link, all)} variant="primary">
+            {cta.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+    <div class="grid place-items-center">
+      <Illustration {...data.illustration} width={300} height={230} />
+    </div>
+  </div>
+</Section>

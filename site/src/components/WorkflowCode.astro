@@ -1,0 +1,33 @@
+---
+// A workflow's Python, as a code card shows it: decorators and keywords in sage ink, strings in the log's amber.
+// A small highlighter for the few tokens a workflow file shows, so the page loads no syntax library.
+interface Props {
+  code: string;
+}
+const { code } = Astro.props;
+
+const TOKEN = /(@\w+|"[^"]*"|\b(?:class|async def|def|await|return|import|from)\b)/;
+const KEYWORD = /^(?:@\w+|class|async def|def|await|return|import|from)$/;
+const parts = code
+  .trimEnd()
+  .split(TOKEN)
+  .filter((part) => part !== "")
+  .map((text) => ({
+    text,
+    kind: text.startsWith('"') ? "s" : KEYWORD.test(text) ? "k" : "",
+  }));
+---
+
+<pre class="overflow-auto px-[18px] py-3.5 font-mono text-[13px] leading-[1.65] text-ink">{
+  parts.map((part) => (part.kind ? <span class={part.kind}>{part.text}</span> : part.text))
+}</pre>
+
+<style>
+  .k {
+    color: var(--sage-ink);
+    font-weight: 700;
+  }
+  .s {
+    color: var(--ansi-3);
+  }
+</style>

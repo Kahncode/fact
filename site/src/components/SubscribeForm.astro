@@ -1,0 +1,93 @@
+---
+// "Keep me posted": an email field and a button posting to /api/subscribe (the signup Function). Without JavaScript
+// it is a plain form post; with it, the post goes through `fetch` and the line under the field says where it stands:
+// sending, the confirmation to look for, or an error that says what to do.
+interface Props {
+  label: string;
+  placeholder: string;
+  button: string;
+  sending: string;
+  success: string;
+  error: string;
+  privacy: string;
+  privacy_link: string;
+  privacyHref: string;
+}
+
+const { label, placeholder, button, sending, success, error, privacy, privacy_link, privacyHref } =
+  Astro.props;
+---
+
+<form
+  class="subscribe mt-2"
+  method="post"
+  action="/api/subscribe"
+  data-sending={sending}
+  data-success={success}
+  data-error={error}
+>
+  <div class="flex gap-2">
+    <input
+      type="email"
+      name="email"
+      required
+      autocomplete="email"
+      placeholder={placeholder}
+      aria-label={label}
+      class="h-9 min-w-0 flex-1 rounded-md border border-input bg-field px-3 text-[15px] transition-colors outline-none placeholder:text-ink-muted hover:border-ink-muted/50 focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    />
+    <button
+      type="submit"
+      class="inline-flex h-9 shrink-0 items-center justify-center rounded-md border bg-card px-4 text-[15px] font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+    >
+      {button}
+    </button>
+  </div>
+  <p class="subscribe-status mt-2 hidden text-sm" role="status" aria-live="polite"></p>
+  <p class="mt-2.5 text-sm text-ink-muted">
+    {privacy}
+    <a class="border-b border-sage font-medium text-sage-ink" href={privacyHref}>
+      {privacy_link}
+    </a>
+  </p>
+</form>
+
+<script>
+  type State = "sending" | "success" | "error";
+
+  function show(form: HTMLFormElement, state: State) {
+    const line = form.querySelector<HTMLElement>(".subscribe-status");
+    const button = form.querySelector<HTMLButtonElement>("button[type=submit]");
+    if (!line || !button) return;
+    line.textContent = form.dataset[state] ?? "";
+    line.dataset.state = state;
+    line.hidden = false;
+    line.classList.remove("hidden");
+    line.classList.toggle("text-status-failed", state === "error");
+    line.classList.toggle("text-sage-ink", state === "success");
+    line.classList.toggle("text-ink-muted", state === "sending");
+    button.disabled = state === "sending";
+  }
+
+  async function submit(form: HTMLFormElement) {
+    show(form, "sending");
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: new URLSearchParams(new FormData(form) as unknown as Record<string, string>),
+      });
+      show(form, response.ok ? "success" : "error");
+      if (response.ok) form.reset();
+    } catch {
+      show(form, "error");
+    }
+  }
+
+  for (const form of document.querySelectorAll<HTMLFormElement>("form.subscribe")) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void submit(form);
+    });
+  }
+</script>

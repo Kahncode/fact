@@ -1,0 +1,60 @@
+---
+// The app's Needs-you callout (Callout `attention`): what happened, the machine detail, and the two answers, taped
+// over the hero's wall of runs. The buttons are a picture of the app's, not actions.
+import Button from "./Button.astro";
+import Chip from "./Chip.astro";
+import NoteCard from "./NoteCard.astro";
+
+interface Props {
+  chip: string;
+  title: string;
+  code: string;
+  body: string;
+  actions: string[];
+  /** This card's place among the cards waiting, and how many there are. */
+  index?: number;
+  total?: number;
+  class?: string;
+  id?: string;
+}
+
+const {
+  chip,
+  title,
+  code,
+  body,
+  actions,
+  index = 1,
+  total = 1,
+  class: className,
+  id,
+} = Astro.props;
+---
+
+<NoteCard
+  tone="attention"
+  tilt={2.2}
+  tapes={["left:128px;top:-12px;transform:rotate(3deg)"]}
+  class={className}
+  id={id}
+>
+  <div class="flex flex-wrap items-center gap-2.5 border-b px-3.5 py-2.5">
+    <Chip status="waiting">{chip}</Chip>
+    <span class="ml-auto font-mono text-xs text-ink-muted">
+      {index} of {total}
+    </span>
+  </div>
+  <div class="px-4 pt-3.5 pb-4">
+    <p class="font-heading text-lg font-semibold">{title}</p>
+    <p class="mt-1.5 mb-3 text-ink/90">
+      <span class="font-mono text-[12.5px]">{code}</span>{" "}{body}
+    </p>
+    <div class="flex gap-1.5" aria-hidden="true">
+      {actions.map((action, i) => (
+        <Button as="span" size="sm" variant={i === 0 ? "primary" : "secondary"}>
+          {action}
+        </Button>
+      ))}
+    </div>
+  </div>
+</NoteCard>

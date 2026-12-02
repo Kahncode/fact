@@ -1,0 +1,106 @@
+---
+// The hero (approved: layout, copy, behaviour): the lockup, the headline with "humans." for the pencil to circle,
+// the lede and the calls to action on the left; on the right the Needs-you card taped over the wall of runs, and the
+// margin note with its arrow to the card. Below 900 px the right side is hidden and the left stacks alone.
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+import { z } from "astro/zod";
+import { Cta, fill, landing, links, resolve, samples, splitCircle } from "../../lib/copy";
+import Button from "../Button.astro";
+import HandNote from "../HandNote.astro";
+import Header from "../Header.astro";
+import NeedsYouCard from "../NeedsYouCard.astro";
+import RunWall from "../RunWall.astro";
+
+const Hero = z.object({
+  title: z.string(),
+  circle: z.string(),
+  wordmark: z.string(),
+  logo_alt: z.string(),
+  ctas: z.array(Cta),
+  small: z.string(),
+  card: z.object({
+    chip: z.string(),
+    title: z.string(),
+    code: z.string(),
+    body: z.string(),
+    actions: z.array(z.string()),
+  }),
+  note: z.string(),
+  wall_label: z.string(),
+});
+const { data, Content } = await landing("hero", Hero);
+const { day } = await samples(z.object({ day: z.object({ runs: z.number() }) }));
+const all = await links();
+const [before, circled] = splitCircle(data.title, data.circle);
+const logos = import.meta.glob<ImageMetadata>("../../assets/logomark.webp", {
+  eager: true,
+  import: "default",
+});
+const logo = logos["../../assets/logomark.webp"];
+---
+
+<section id="hero" class="hero relative min-h-[700px] pb-[70px]" data-pencil-section>
+  <div class="dot-grid" aria-hidden="true"></div>
+  <div class="wrap relative">
+    <Header />
+    <div class="max-w-[540px]">
+      <div class="mt-1.5 mb-1 flex items-center gap-3.5">
+        {logo ? (
+          <Image
+            src={logo}
+            alt={data.logo_alt}
+            width={380}
+            class="size-[120px] flex-none mix-blend-multiply sm:size-[190px]"
+            loading="eager"
+          />
+        ) : (
+          <span class="size-[120px] flex-none sm:size-[190px]" />
+        )}
+        <p class="relative z-[3] font-heading text-[clamp(72px,10vw,112px)] leading-none font-semibold tracking-[-0.03em]">
+          {data.wordmark}
+        </p>
+      </div>
+      <h1 class="relative z-[3] mt-1.5 mb-4 max-w-[11em] text-[clamp(40px,5vw,58px)]">
+        {before}
+        <span id="humans" data-pencil="circle" class="relative inline-block">
+          {circled}
+        </span>
+      </h1>
+      <div class="hero-lede relative z-[3] mb-6 max-w-[24em] text-[19px]">
+        <Content />
+      </div>
+      <div class="relative z-[3] flex flex-wrap items-center gap-3">
+        {data.ctas.map((cta) => (
+          <Button href={resolve(cta.link, all)} variant={cta.primary ? "primary" : "secondary"}>
+            {cta.label}
+          </Button>
+        ))}
+      </div>
+      <p class="relative z-[3] mt-4 text-sm text-ink-muted">{data.small}</p>
+    </div>
+    <div class="hero-right absolute top-[70px] right-7 z-[1] h-[640px] w-[640px]">
+      <RunWall label={data.wall_label} />
+      <NeedsYouCard
+        {...data.card}
+        id="herocard"
+        class="absolute top-[150px] left-2.5 z-[4] w-[330px]"
+      />
+      <HandNote
+        id="h1note"
+        class="top-[400px] left-0 w-[300px] rounded-md bg-paper/90 px-2.5 py-1 text-[25px]"
+        data-pencil-arrow="herocard"
+      >
+        {fill(data.note, { runs: day.runs })}
+      </HandNote>
+    </div>
+  </div>
+</section>
+
+<style>
+  @media (max-width: 900px) {
+    .hero-right {
+      display: none;
+    }
+  }
+</style>
