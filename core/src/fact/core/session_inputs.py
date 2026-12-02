@@ -2,7 +2,7 @@
 The input of `save_session` and `restore_session`: an agent session's file, kept in the artifact store over a long wait.
 
 A run in a long wait tears its workspace down (`10-observability.md`, Run queue); when the wait is inside an agent
-session (a question, a usage pause), the session's file goes to the artifact store first and is put back in the
+session (a question), the session's file goes to the artifact store first and is put back in the
 fresh workspace, so the session resumes with its context.
 """
 

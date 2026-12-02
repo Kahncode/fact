@@ -160,7 +160,7 @@ async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(
 
 
 async def test_active_runs(client: AsyncClient) -> None:
-    await add_run(client, 1, "gh:acme/app#6", status="waiting")  # paused on the usage limit: counts
+    await add_run(client, 1, "gh:acme/app#6", status="waiting")  # waiting at a gate: counts
     await add_run(client, 2, "gh:acme/app#4", **FAILED)
     assert (await client.get("/api/v1/scheduler/active")).json() == {"active": 1}
 

@@ -18,7 +18,6 @@ export const KIND_ICONS: Record<string, { icon: IconName; tone: string }> = {
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
   error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
   task_held: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
-  usage_wait: { icon: "time", tone: "bg-paper-sunken text-ink-muted" },
   run_finished: { icon: "passed", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
 };
@@ -37,15 +36,10 @@ export const KIND_FILTERS = {
 export type KindFilter = keyof typeof KIND_FILTERS;
 
 /**
- * The kinds that only inform (`fact.core.enums.INFORMATIONAL_KINDS`): read, they leave the inbox. A failed run and a
- * usage pause ask nothing: the scheduler retries a failure, a hold asks what a person must do, a pause resumes.
+ * The kinds that only inform (`fact.core.enums.INFORMATIONAL_KINDS`): read, they leave the inbox. A failed run asks
+ * nothing: the scheduler retries a failure, and a hold asks what a person must do.
  */
-export const INFORMS: ReadonlySet<string> = new Set([
-  "run_finished",
-  "step_notice",
-  "run_failed",
-  "usage_wait",
-]);
+export const INFORMS: ReadonlySet<string> = new Set(["run_finished", "step_notice", "run_failed"]);
 
 /** Each kind in a few words, for the pane's line of what is asked. */
 export const KIND_LABELS: Record<string, string> = {
@@ -54,7 +48,6 @@ export const KIND_LABELS: Record<string, string> = {
   run_failed: "Run failed",
   error: "Error",
   task_held: "Held",
-  usage_wait: "Usage limit",
   run_finished: "Run finished",
   step_notice: "Notice",
 };
@@ -131,8 +124,6 @@ export function askOf(item: Notification): string {
     }
     case "task_held":
       return heldReason(item.title) ?? "reschedule it, or mark it done";
-    case "usage_wait":
-      return "resumes by itself once the limit resets";
     default:
       return body || item.title;
   }

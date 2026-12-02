@@ -1,7 +1,7 @@
 """
 `save_session` and `restore_session`: an agent session's file to the artifact store and back, over a long wait.
 
-A run in a long wait tears its workspace down; when the wait is inside a session (a question, a usage pause), the
+A run in a long wait tears its workspace down; when the wait is inside a session (a question), the
 workflow saves the session's file first and restores it in the fresh workspace, so `--resume` keeps the agent's context
 (`fact.sdk.long_waits`). The harness the stage routes to knows where its sessions live; the bytes go through presigned
 URLs, as every artifact of a runner does. Both are idempotent: the key is the session's.

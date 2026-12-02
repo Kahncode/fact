@@ -78,6 +78,5 @@ Commits on `docs/web-copy-review`:
 - **Classification panel** (Route, Risk, Door): it is going away.
 - **Empty states with no next step** ("No runs match", "No project matches", "No open tasks"): worth a line with the action, once the filters and planning views settle.
 - **The Projects table and project switcher say "Needs you"** for the count of inbox items waiting on a person: a state, so it stays. Say if you want "Inbox" there.
-- **Usage-limit times in notifications** stay ISO in UTC: the server cannot know the reader's locale.
 - **fact[bot]'s comments** (the steering reply, the question prompt, the review-after-merge mention, the cost comment) already read in the instrument voice and are unchanged.
 - **Playwright scenarios** were updated by string only and not run here (they need a browser install and the seeded API).

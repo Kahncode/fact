@@ -9,7 +9,7 @@ class Standard(Workflow):
         review = await self.review()  # an AgentResult[Review]
 ```
 
-A call runs one session (`AgentSteps.session`: resumes, usage pauses, questions to a person) and returns an
+A call runs one session (`AgentSteps.session`: resumes, questions to a person) and returns an
 `AgentResult`, typed by the step's `answer` model. A step that does not pass, or whose answer does not parse, ends the
 run with the matching outcome (`needs_human` if the agent needs a person, else `failed`), unless the step is
 `required=False`: then it is logged and the run goes on, even past an activity that failed (timed out, interrupted

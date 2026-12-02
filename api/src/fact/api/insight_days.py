@@ -5,7 +5,7 @@ Cost per day and human actions per day (`docs/spec/11-ui-and-notifications.md`, 
   ran an agent without reporting a cost counts on its day as unknown, never as 0 (as `fact.api.run_totals` does).
 - Human actions: the notifications that ask a person to act (`HUMAN_ACTION_KINDS`): opened on the day created,
   resolved on the day resolved, and outstanding at the end of each day (at the window's end for its last day).
-  The informational kinds (`INFORMATIONAL_KINDS`: a run finished or failed, a step's notice, a usage pause) ask nothing.
+  The informational kinds (`INFORMATIONAL_KINDS`: a run finished or failed, a step's notice) ask nothing.
 """
 
 from __future__ import annotations

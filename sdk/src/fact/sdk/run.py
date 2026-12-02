@@ -31,7 +31,6 @@ with workflow.unsafe.imports_passed_through():
         Retry,
         RunFinishedInput,
         RunStartedInput,
-        RunWaitingInput,
         StepOutcomeInput,
     )
     from fact.core.enums import RunOutcome, StepOutcome
@@ -73,7 +72,6 @@ SETUP_STAGE = "setup"
 BookkeepingInput = (
     RunStartedInput
     | RunFinishedInput
-    | RunWaitingInput
     | PostCostCommentInput
     | RecordOutputInput
     | StepOutcomeInput

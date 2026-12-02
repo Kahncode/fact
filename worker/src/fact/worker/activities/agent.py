@@ -3,13 +3,13 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC
 from pathlib import Path, PurePosixPath
 from string import Template
 from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
-from fact.core.claude_usage import LIMIT_FALLBACK, ClaudeUsage
+from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepKind, StepOutcome
 from fact.core.factory_project import factory_root
 from fact.core.types import Route, StepResult, WorkspaceHandle
@@ -130,13 +130,13 @@ def judge(result: HarnessResult) -> tuple[StepOutcome, str, dict[str, Any]]:
     return outcome, summary, outputs
 
 
-def rate_limited(result: HarnessResult, session_id: str | None, now: datetime) -> tuple[str, dict[str, Any]]:
-    """Summary and outputs (`resume_at` ISO, `session_id`) of a session the usage limit refused."""
-    resume_at = result.usage_windows.resume_at(1.0)
-    if resume_at is None or resume_at <= now:
-        resume_at = now + LIMIT_FALLBACK
-    summary = f"usage limit until {resume_at.isoformat()}: {result.final_message}"
-    return summary, {"resume_at": resume_at.isoformat(), "session_id": result.session_id or session_id}
+def limit_refused(result: HarnessResult) -> str:
+    """Summary of a session the account's usage limit refused: a failed step naming the limit and its reset."""
+    refused = result.usage_windows.blocked(1.0)
+    resets = max((w.resets_at for w in refused), default=None)
+    when = f" until {resets.astimezone(UTC):%Y-%m-%d %H:%M} UTC" if resets else ""
+    names = f" ({', '.join(w.name for w in refused)})" if refused else ""
+    return f"the Claude usage limit{names} refused the session{when}: {result.final_message}"
 
 
 def _non_retryable(exc: Exception) -> ApplicationError:
@@ -230,10 +230,10 @@ class AgentActivities:
             step.log(f"usage windows: {result.usage_windows.summary()}")
         if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve
             await self._on_usage(result.usage_windows)
-        self._finish(step, result, progress.session_id)
+        self._finish(step, result)
 
     @staticmethod
-    def _finish(step: StepContext, result: HarnessResult, session_id: str | None) -> None:
+    def _finish(step: StepContext, result: HarnessResult) -> None:
         for i, part in enumerate(result.parts, 1):
             cost = "unknown" if part.cost_usd is None else f"${part.cost_usd:.4f}"
             step.log(f"result {i}/{len(result.parts)}: {part.stop_reason}, {part.num_turns} turns, session cost {cost}")
@@ -244,10 +244,10 @@ class AgentActivities:
         )
         for denial in result.permission_denials:
             step.log(f"permission denied: {denial.tool_name} {json.dumps(denial.tool_input)[:500]}")
-        if result.rate_limited:
-            summary, outputs = rate_limited(result, session_id, datetime.now(UTC))
+        if result.limit_refused:  # a failed step like any other: the pool pause, not the run, reacts to usage
+            summary = limit_refused(result)
             step.log(summary)
-            step.finish(StepOutcome.RATE_LIMITED, summary, outputs, result.usage)
+            step.finish(StepOutcome.FAILED_ERROR, summary, usage=result.usage)
             return
         outcome, summary, outputs = judge(result)
         step.finish(outcome, summary, outputs, result.usage)

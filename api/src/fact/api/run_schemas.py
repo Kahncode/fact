@@ -196,7 +196,7 @@ class TaskNeeds(BaseModel):
 
     notification_id: int  # the inbox item it is
     run_id: str | None
-    kind: str  # `gate_waiting`, `prs_ready`, `task_held`, `run_failed`, `usage_wait` or `error`
+    kind: str  # `gate_waiting`, `prs_ready`, `task_held`, `run_failed` or `error`
     title: str
     body: str
     task_key: str | None = None

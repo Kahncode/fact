@@ -1,6 +1,6 @@
 """Control activities: recording the run's start, waits, end and outputs through the runs API."""
 
-from fact.core.activity_contract import RecordOutputInput, RunFinishedInput, RunStartedInput, RunWaitingInput
+from fact.core.activity_contract import RecordOutputInput, RunFinishedInput, RunStartedInput
 from fact.core.enums import ChangeSetState, RunOutcome
 from fact.core.types import PRRef, change_set_output
 from fact.core.version import VERSION
@@ -33,16 +33,6 @@ async def test_record_run_started_stores_the_manifest_in_run_detail(client: Asyn
     manifest = (await client.get(f"/api/v1/runs/{run_id}")).json()["manifest"]
     assert manifest == STANDARD.manifest()
     assert {"id": "checks", "label": "Lint and test", "kind": "shell", "loops_to": "implement"} in manifest
-
-
-async def test_record_run_waiting_and_running_again(client: AsyncClient, run_id: str) -> None:
-    activities = ControlActivities(BASE, client)
-    await activities.record_run_started(RunStartedInput(run_id=run_id))
-
-    await activities.record_run_waiting(RunWaitingInput(run_id=run_id, waiting=True, reason="usage limit until 15:00"))
-    assert (await client.get(f"/api/v1/runs/{run_id}")).json()["status"] == "waiting"
-    await activities.record_run_waiting(RunWaitingInput(run_id=run_id, waiting=False))
-    assert (await client.get(f"/api/v1/runs/{run_id}")).json()["status"] == "running"
 
 
 async def test_record_run_started_records_the_pinned_version(client: AsyncClient, run_id: str) -> None:

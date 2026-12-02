@@ -3,7 +3,7 @@ import type { Schemas } from "@/api/client";
 type Run = Schemas["RunDetail"];
 type Live = Schemas["WorkflowStatus"];
 
-/** Why the run waits: the open gate, what the workflow says (such as the usage limit until a time), or the review. */
+/** Why the run waits: the open gate, what the workflow says (such as waiting for a free slot), or the review. */
 export function waitReason(run: Run, live: Live | undefined): string | null {
   if (run.status === "finished") return null;
   if (live?.gate) {

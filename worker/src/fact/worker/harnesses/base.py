@@ -65,7 +65,7 @@ class HarnessResult(_Model):
     structured_output: dict[str, Any] | None = None  # the final answer matching `output_schema`, when one was asked
     permission_denials: list[PermissionDenial] = Field(default_factory=list)
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)  # subscription windows the run reported
-    rate_limited: bool = False  # the subscription's usage limit refused the run: wait for the reset, then resume
+    limit_refused: bool = False  # the account's usage limit refused the run: the step fails
 
 
 class Harness(Protocol):

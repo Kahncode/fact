@@ -105,7 +105,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
   ) : null;
 }
 
-/** The card of a review a run waits for: its PRs to review. A failed run and a usage pause only inform: no card. */
+/** The card of a review a run waits for: its PRs to review. A failed run only informs: no card. */
 function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: string }) {
   const runId = need.run_id ?? "";
   return (
