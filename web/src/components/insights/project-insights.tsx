@@ -40,7 +40,7 @@ function tiles(insights: Schemas["Insights"]): Tile[] {
       note: "of finished runs",
     },
     {
-      label: "Merged by fact",
+      label: "Auto merged",
       value: formatShare(insights.auto_merged_share),
       note: "of merged PRs",
     },

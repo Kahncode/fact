@@ -87,8 +87,8 @@ const WORKFLOW: Schemas["WorkflowInsights"] = {
   runs: 5,
   days: DAYS.map((day) => ({
     day,
-    merged_by_fact: 1,
-    merged_after_review: 0,
+    auto_merged: 1,
+    human_review: 0,
     failed: 0,
     other: 1,
   })),

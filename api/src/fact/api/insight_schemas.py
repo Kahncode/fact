@@ -11,8 +11,8 @@ class DayRuns(BaseModel):
     """The runs created on one UTC day, by how they ended."""
 
     day: date
-    merged_by_fact: int = 0  # the change set merged with `fact:auto-merge`
-    merged_after_review: int = 0  # the change set merged after a person reviewed it
+    auto_merged: int = 0  # the change set merged with `fact:auto-merge`
+    human_review: int = 0  # the change set merged with `fact:needs-review`
     failed: int = 0  # outcome `failed` or `needs_human`
     other: int = 0  # anything else, runs still going included
 

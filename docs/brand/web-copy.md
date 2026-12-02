@@ -63,7 +63,7 @@ Commits on `docs/web-copy-review`:
 
 1. **American spelling** in `web/src` (the only British string in the UI was "Centre the view"; the rest were identifiers, comments and tests), then in code comments, docs, prompts and tests across the repository.
 2. **Web copy**:
-   - Needs you everywhere a person is asked to act: run and step outcomes, holds, the task state filter ("needs you"), task status details, inbox rows, the Run now refusal. Metrics keep "human" in sentence case ("Needed a human", "Merged by fact", "Merged after human review", "No human action", "Human action").
+   - Needs you everywhere a person is asked to act: run and step outcomes, holds, the task state filter ("needs you"), task status details, inbox rows, the Run now refusal. Metrics keep "human" in sentence case ("Needed a human", "Human review", "No human action", "Human action"); the merge buckets read "Auto merged" and "Human review", by classification, not by who merged (`docs/spec/11-ui-and-notifications.md`, Names).
    - Waiting for a person or event, waiting on another task: "Waiting for you", "Waiting on", "Waiting on parent", "Waiting on other tasks".
    - A parent whose only open dependencies are its own sub-issues reads **Parent** with "n open sub-issues" and is grouped under "Parents with open sub-issues", not "Waits on #12, #13". The state filter's "blocked" now reads "waiting".
    - The inbox is the inbox: Home loads "the inbox", the Inbox page too, the pane is an "Inbox item".

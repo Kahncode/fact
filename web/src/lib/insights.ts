@@ -63,16 +63,16 @@ export type Day<K extends string> = { day: string } & Record<K, number>;
 /** How runs ended, bottom of the stack first; each color is at its own lightness. */
 export const BUCKETS = [
   {
-    key: "merged_by_fact",
-    label: "Merged by fact",
-    fill: "fill-chart-merged-by-fact",
-    swatch: "bg-chart-merged-by-fact",
+    key: "auto_merged",
+    label: "Auto merged",
+    fill: "fill-chart-auto-merged",
+    swatch: "bg-chart-auto-merged",
   },
   {
-    key: "merged_after_review",
-    label: "Merged after human review",
-    fill: "fill-chart-merged-after-review",
-    swatch: "bg-chart-merged-after-review",
+    key: "human_review",
+    label: "Human review",
+    fill: "fill-chart-human-review",
+    swatch: "bg-chart-human-review",
   },
   { key: "other", label: "Other", fill: "fill-chart-other", swatch: "bg-chart-other" },
   { key: "failed", label: "Failed", fill: "fill-chart-failed", swatch: "bg-chart-failed" },
@@ -83,14 +83,14 @@ export const MERGE_BUCKETS = [
   {
     key: "no_person",
     label: "No human action",
-    fill: "fill-chart-merged-by-fact",
-    swatch: "bg-chart-merged-by-fact",
+    fill: "fill-chart-auto-merged",
+    swatch: "bg-chart-auto-merged",
   },
   {
     key: "needed_person",
     label: "Human action",
-    fill: "fill-chart-merged-after-review",
-    swatch: "bg-chart-merged-after-review",
+    fill: "fill-chart-human-review",
+    swatch: "bg-chart-human-review",
   },
 ] as const satisfies readonly Bucket<keyof Omit<DayMerges, "day">>[];
 
