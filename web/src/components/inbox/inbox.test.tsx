@@ -107,7 +107,7 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
-  fireEvent.change(within(pane).getByLabelText("Reply"), { target: { value: "go ahead" } });
+  fireEvent.change(within(pane).getByLabelText("Your answer"), { target: { value: "go ahead" } });
   fireEvent.click(within(pane).getByRole("button", { name: /Approve/ }));
 
   expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();

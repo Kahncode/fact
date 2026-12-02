@@ -169,7 +169,7 @@ for (const theme of THEMES) {
 
   test(`a field on a card is an inset well in the ${theme} theme`, async ({ page }) => {
     await withSystemTheme(page, theme);
-    await page.goto("/projects/demo");
+    await page.goto("/projects/demo/tasks");
     await page.getByRole("button", { name: "New task" }).click();
     const form = page.getByRole("form", { name: "New task" });
     const field = form.getByRole("textbox", { name: "First message" });

@@ -118,7 +118,7 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
   return (
     <ActionForm
       name="Stop run"
-      prompt="Why stop it? The next run of the task gets this in its handoff note."
+      prompt="Why are you stopping it? The next run gets this in its handoff note."
       noText={force}
       submitLabel="Stop run"
       submitIcon="stop"
@@ -148,7 +148,7 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
   return (
     <ActionForm
       name="Add instruction"
-      prompt="Instruction for the run's next agent step (a running step is not interrupted)"
+      prompt="Your instruction for the next agent step"
       submitLabel="Queue instruction"
       submitIcon="instruct"
       pending={add.isPending}

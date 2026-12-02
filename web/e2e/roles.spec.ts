@@ -31,6 +31,7 @@ test("a viewer reads vault: the viewer's banner, no Inbox or Settings, New task 
   );
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(tabs(page)).toHaveText(["Home", "Tasks", "Runs", "Insights"]);
+  await page.goto("/projects/vault/tasks");
   const newTask = page.getByRole("button", { name: "New task" });
   await expect(newTask).toBeDisabled();
   await newTask.locator("..").hover();
@@ -46,6 +47,7 @@ test("a member acts on vault: the Inbox, New task on, no Settings", async ({ pag
   await signInAs(page, "member", baseURL);
   await page.goto("/projects/vault");
   await expect(tabs(page)).toHaveText(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
+  await page.goto("/projects/vault/tasks");
   await expect(page.getByRole("button", { name: "New task" })).toBeEnabled();
   await expect(page.getByRole("status").filter({ hasText: "Read only." })).toHaveCount(0);
 

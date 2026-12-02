@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test("New task opens the planning view; a message brings a proposal, which Apply creates", async ({
   page,
 }) => {
-  await page.goto("/projects/demo");
+  await page.goto("/projects/demo/tasks");
   await page.getByRole("button", { name: "New task" }).click();
   await page.getByRole("textbox", { name: "First message" }).fill("Export items as CSV");
   await page.getByRole("button", { name: "Start planning" }).click();

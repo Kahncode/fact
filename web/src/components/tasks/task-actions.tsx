@@ -45,14 +45,22 @@ function useTaskPageActions(project: string, task: TaskDetail) {
 }
 
 /** Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. */
-function PlanButton({ project, task }: { project: string; task: TaskDetail }) {
+function PlanButton({
+  project,
+  task,
+  primary,
+}: {
+  project: string;
+  task: TaskDetail;
+  primary: boolean;
+}) {
   const navigate = useNavigate();
   const plan = usePlanTask(project);
   return (
     <>
       <Button
         writes
-        variant="secondary"
+        variant={primary ? "default" : "secondary"}
         pending={plan.isPending}
         onClick={() => {
           plan.mutate(task.key, {
@@ -111,15 +119,19 @@ function GoingRun({
 export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
   const { runNow, ready, markReady, error } = useTaskPageActions(project, task);
   const { going } = runNow;
+  // A planned task cannot run yet: planning it further is the action, so it is the only call to action.
+  const planned = !going && task.state === "planned" && !task.schedule;
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">
         {going ? (
           <GoingRun project={project} task={task} run={going} />
         ) : (
-          <RunNowButton runNow={runNow} />
+          !planned && <RunNowButton runNow={runNow} />
         )}
-        {!going && task.state !== "closed" && <PlanButton project={project} task={task} />}
+        {!going && task.state !== "closed" && (
+          <PlanButton project={project} task={task} primary={planned} />
+        )}
         {canMarkReady(task) && (
           <Button writes variant="secondary" pending={ready.isPending} onClick={markReady}>
             <Icon name="ready" />
