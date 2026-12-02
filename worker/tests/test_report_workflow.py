@@ -16,6 +16,14 @@ load_standard()  # puts `.fact/workflows/` on the path, so the sandbox can impor
 Report = importlib.import_module("report").Report
 
 FOUND = {"create": [{"ref": "dead", "title": "chore(sdk): drop the unused types module", "ready": True}], "edit": []}
+OVERREACH = {
+    "create": [
+        {"ref": "a", "title": "fix: a", "ready": True},
+        {"ref": "b", "title": "fix: b", "parent": "a", "depends_on": ["a", "gh:other/repo#7"]},
+        {"ref": "c", "title": "fix: c", "parent": "gh:other/repo#8"},
+    ],
+    "edit": [{"key": "gh:acme/widget#1", "add_labels": ["bug"], "ready": True}],
+}
 CLEAN = {"create": [], "edit": []}
 
 
@@ -60,6 +68,17 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
     assert [s.prompt_name for s in reporter.steps] == ["report"]
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not fakes.of(CHECKPOINT)  # it only reads
+
+
+async def test_a_report_only_files_tasks_and_only_ties_them_to_each_other() -> None:
+    reporter = Reporter(OVERREACH)
+    result, _ = await _run(reporter, "run-report-overreach")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    [applied] = reporter.applied
+    assert applied.proposal.edit == []  # an injected agent cannot edit or ready another task
+    a, b, c = applied.proposal.create
+    assert (a.ready, b.parent, b.depends_on, c.parent) == (False, "a", ["a"], None)  # no reference outside the proposal
 
 
 async def test_a_report_with_no_finding_still_succeeds() -> None:
