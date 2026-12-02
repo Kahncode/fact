@@ -1,0 +1,7 @@
+// Cloudflare Pages: the static build in dist/, Pages Functions from functions/ (the signup, docs/spec/20-site.md).
+// The Pages project is connected by a person; CI only builds.
+{
+  "name": "fact-site",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "./dist",
+}

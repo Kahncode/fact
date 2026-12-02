@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Astro's generated types and the content layer's cache
+.astro/
+# wrangler's local state
+.wrangler/

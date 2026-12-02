@@ -1,0 +1,69 @@
+/*
+ * The site's styles: the web app's tokens (tokens.css, generated from docs/web/design/tokens.json by
+ * scripts/site_tokens.py), the self-hosted fonts, and the page itself: paper, grain, dot grid. Light only.
+ * The site-only flair is listed in site/DESIGN.md.
+ */
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Self-hosted variable fonts, bundled from @fontsource-variable: no request leaves sofact.dev. */
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/caveat";
+
+@theme inline {
+  /* handwriting: margin notes and hand-drawn labels, site only */
+  --font-hand: "Caveat Variable", "Bradley Hand", cursive;
+}
+
+/* The faint dot grid behind a section: graph dots, fading out towards the edges. Its parent is `relative`. */
+@utility dot-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--graph-dot) 1.2px, transparent 1.4px);
+  background-size: 26px 26px;
+  opacity: 0.5;
+  mask-image: radial-gradient(ellipse at 50% 50%, #000 0, transparent 70%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  /* the paper and its grain: a fractal noise tile in ink at 7%, over the whole page */
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .19 0 0 0 0 .17 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+  }
+  code,
+  kbd,
+  samp {
+    @apply font-mono;
+  }
+}
+
+/* Reduced motion: nothing moves. Strokes show finished, the cursor trail and scrolling walls stay off. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

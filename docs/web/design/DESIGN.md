@@ -8,10 +8,11 @@ The rules for how the web app (`web/`) looks. Read this before you design, plan 
 | `tokens.json` | Every token, light and dark. The source of truth for the design. |
 | `index.html` | The preview: every token and component in both themes, with measured contrast. Self-contained; the token CSS inside is generated. |
 | `scripts/design_system.py` | `uv run python scripts/design_system.py` regenerates the token block of `index.html` from `tokens.json`; `--check` fails when it is stale or when a light token differs from `web/src/styles/index.css` (CI runs it through `scripts/tests/test_design_system.py`). |
+| `scripts/site_tokens.py` | `uv run python scripts/site_tokens.py` writes the site's `site/src/styles/tokens.css` from `tokens.json` (light only); `--check` fails when it is stale (CI's `site` job). |
 
-Scope: the web app only. The landing page and the docs site get their own design systems. The brand (voice, personality, palette origin) is `docs/brand/`; the product's look and feel decision is `docs/spec/11-ui-and-notifications.md` (Look and feel, UI rules). Where this file and the spec disagree on how it looks, change this file or the spec on purpose, not by drift.
+Scope: the web app. The site (`site/`, `docs/spec/20-site.md`) shares these tokens and components and adds its own flair, in `site/DESIGN.md`. The brand (voice, personality, palette origin) is `docs/brand/`; the product's look and feel decision is `docs/spec/11-ui-and-notifications.md` (Look and feel, UI rules). Where this file and the spec disagree on how it looks, change this file or the spec on purpose, not by drift.
 
-**Changing it:** edit `tokens.json` (and `index.css` for a light token, as the app has them), run `scripts/design_system.py`, look at `index.html` in both themes. A new component or variant is added to `index.html` in the same change as the code.
+**Changing it:** edit `tokens.json` (and `index.css` for a light token, as the app has them), run `scripts/design_system.py` and `scripts/site_tokens.py`, look at `index.html` in both themes. A new component or variant is added to `index.html` in the same change as the code.
 
 ## Principles
 

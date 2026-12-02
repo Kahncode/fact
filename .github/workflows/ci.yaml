@@ -110,6 +110,55 @@ jobs:
             web/test-results/
           retention-days: 7
 
+  site-changes:
+    # Whether the push or PR touches the site (docs/spec/20-site.md): its folder, the tokens it builds its CSS from,
+    # or the script that does. Run by hand, the site is always checked.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # the PR's changed files
+    outputs:
+      site: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.site == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            site:
+              - "site/**"
+              - "docs/web/design/tokens.json"
+              - "scripts/site_tokens.py"
+
+  site:
+    # The site's checks: lint, types, its token CSS against tokens.json, the build. Deploying to Cloudflare Pages is
+    # Pages' own, once a person connects the project.
+    needs: site-changes
+    if: needs.site-changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # corepack installs the pnpm version site/package.json pins
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      # Fails when tokens.json changed without `scripts/site_tokens.py`
+      - run: uv run --no-project python ../scripts/site_tokens.py --check
+      - run: pnpm build
+
   images:
     # The Railway images (docs/deploy.md) build, and the api image migrates and serves /health and the UI on SQLite
     runs-on: ubuntu-latest
