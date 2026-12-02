@@ -26,17 +26,18 @@ jobs:
       pull-requests: read  # the PR's changed files
     outputs:
       python: ${{ github.event_name != 'pull_request' || steps.filter.outputs.python == 'true' }}
-      web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
-      temporal: ${{ github.event_name != 'pull_request' || steps.filter.outputs.temporal == 'true' }}
+      web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
+      temporal: ${{ github.event_name != 'pull_request' || steps.touched.outputs.temporal == 'true' }}
       images: ${{ github.event_name != 'pull_request' || steps.filter.outputs.images == 'true' }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
+      # `every` is the step's whole quantifier, so the filters that list what they want and the ones that exclude what
+      # they do not are two steps. Here a file matches only when every pattern does: everything but the negations.
       - id: filter
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@v3
         with:
-          # a file matches only when every pattern does: everything but what the negations name
           predicate-quantifier: every
           filters: |
             python:
@@ -54,6 +55,11 @@ jobs:
               - "!CLAUDE.md"
               - "!**/README*.md"
               - "!site/**"
+      - id: touched
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
             web:
               - "web/**"
               - "api/**"
@@ -65,9 +71,9 @@ jobs:
               - "uv.lock"
               - ".github/workflows/ci.yaml"
             temporal:
-              - "docker/temporal.Dockerfile"
-              - "deploy/temporal/**"
-              - ".github/workflows/ci.yaml"
+                - "docker/temporal.Dockerfile"
+                - "deploy/temporal/**"
+                - ".github/workflows/ci.yaml"
 
   check:
     needs: paths
