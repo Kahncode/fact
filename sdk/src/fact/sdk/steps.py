@@ -23,6 +23,12 @@ own names and rules (Claude Code's `Read`, `Edit`, `Bash(git:*)`): nothing else 
 An agent step `writes` by default: each session at its stage (its fixes too) ends with a checkpoint, whatever its
 outcome, pushing what it committed (`fact.sdk.checkpoints`). A step not meant to change the workspace declares
 `writes=False` (a review): it never checkpoints, and a session that moved a branch head gets a warning on its step.
+
+`paths` limits what a writing step may change to those paths (globs matched whole, `*` within one folder, `**` across
+any: `Agent("Learn", paths=["docs/**", "**/*.md"])`). The framework enforces it at the step's checkpoints: if the
+commits its session made since its start, or the files it left uncommitted or untracked, touch any other path, every
+clone is restored to its head at the step's start (its local commits only: nothing pushed is rewritten), nothing is
+pushed, and the step ends `failed_error` with those paths in its outputs (`outside_paths`, repository -> paths).
 """
 
 import functools
@@ -35,6 +41,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.activity_contract import RECORD_STEP_OUTCOME, StepOutcomeInput
     from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.outcomes import RunEnded, step_ended
@@ -105,10 +112,17 @@ class Agent[A: BaseModel](Step):
         ask: bool = True,
         writes: bool = True,
         tools: Sequence[str] | None = None,
+        paths: Sequence[str] | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT, loops_to=then)
         if tools is not None and (isinstance(tools, str) or not all(isinstance(t, str) and t.strip() for t in tools)):
             msg = f"Agent {label!r}: `tools` is a list of tool names, such as ['Read', 'Edit', 'Bash(git:*)']"
+            raise TypeError(msg)
+        if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
+            msg = f"Agent {label!r}: `paths` is a list of glob patterns, such as ['docs/**', '**/*.md']"
+            raise TypeError(msg)
+        if paths and not writes:
+            msg = f"Agent {label!r}: `paths` limits what a step writes; a `writes=False` step checkpoints nothing"
             raise TypeError(msg)
         self._prompt = prompt
         self.answer = answer
@@ -119,6 +133,7 @@ class Agent[A: BaseModel](Step):
         self.asks = ask
         self.writes = writes  # each session ends with a checkpoint; False: it is not meant to change the workspace
         self.tools = tuple(tools or ())  # the only tools its sessions get; empty: every tool of the harness
+        self.paths = tuple(paths or ())  # the only paths its sessions may change; empty: any
 
     @property
     def prompt(self) -> str:
@@ -153,7 +168,10 @@ class Agent[A: BaseModel](Step):
         `writes` checkpoints at the end, whatever happened, a stop included.
         """
         pr_text = self.pr_text if pr_text is None else pr_text
+        outside: dict[str, list[str]] = {}
         try:
+            if self.paths:
+                await run.checkpoints.limit_to(self.paths)
             prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
             step = await run.agents.session(
                 self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes, tools=self.tools
@@ -164,9 +182,32 @@ class Agent[A: BaseModel](Step):
                 raise
             step = session_failed(exc)
         finally:
-            if self.writes:
-                await run.checkpoints.checkpoint()
+            try:
+                if self.writes:
+                    await run.checkpoints.checkpoint()
+            finally:
+                if self.paths:
+                    outside = run.checkpoints.unlimit()
+        if outside:
+            step = await self._refused(run, step, outside)
         return self.parse(step)
+
+    async def _refused(self, run: Run, step: StepResult, outside: dict[str, list[str]]) -> StepResult:
+        """End the step `failed_error` (one that did not pass keeps its outcome), naming the paths outside `paths`."""
+        listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
+        summary = f"{self.id} changed paths outside {', '.join(self.paths)}, so nothing was pushed: {listed}"
+        outcome = StepOutcome.FAILED_ERROR if step.outcome == StepOutcome.PASSED else step.outcome
+        step_id = step.outputs.get("step_id")
+        outputs = {k: v for k, v in step.outputs.items() if k != "step_id"} | {"outside_paths": outside}
+        corrected = step.model_copy(
+            update={"outcome": outcome, "summary": limit_text(summary, SUMMARY_MAX_BYTES), "outputs": outputs}
+        )
+        workflow.logger.warning("%s", corrected.summary)
+        run.human.note_outcome(self.id, run.attempts(self.id), outcome)
+        if isinstance(step_id, str):  # the activity created the step's row: record the outcome there
+            spec = StepOutcomeInput(run_id=run.input.run_id, step_id=step_id, outcome=outcome, outputs=outputs)
+            await run.record(RECORD_STEP_OUTCOME, spec)
+        return corrected
 
     def parse(self, step: StepResult) -> AgentResult[A]:
         """Parse a passed step's answer; one that does not parse makes the step `failed_error`."""

@@ -173,6 +173,11 @@ class CheckpointInput(_Input):
     `planning`: a planning run's checkpoint instead, which commits what the clones hold and lands it on each
     repository's default branch (fetch, rebase, push, retried on rejection), refusing a commit touching a path outside
     `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`).
+
+    `allowed_paths`: the checkpoint of a step limited to these paths (`Agent(paths=...)`, globs matched whole,
+    `fact.core.project_config.path_allowed`): before any push, a commit since `since` (full name -> the clone's head
+    at the step's start) or an uncommitted or untracked file touching another path restores every clone to its head
+    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. Not with `planning`.
     """
 
     run_id: str
@@ -182,6 +187,8 @@ class CheckpointInput(_Input):
     attempt: int = 1
     planning: bool = False
     planning_paths: list[str] = Field(default_factory=list)
+    allowed_paths: list[str] = Field(default_factory=list)
+    since: dict[str, str] = Field(default_factory=dict)
 
 
 class CheckpointResult(_Input):
@@ -196,6 +203,9 @@ class CheckpointResult(_Input):
     A planning checkpoint only: `refused` says which commits touch paths outside the planning paths (nothing was
     pushed); `conflict` which repository's rebase onto the default branch stopped on a conflict, left in progress in
     its clone for the agent to resolve (nothing of that repository was pushed).
+
+    With `allowed_paths`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
+    clone was restored to its head at the step's start, nothing was pushed and `refused` says so.
     """
 
     pushed: dict[str, str] = Field(default_factory=dict)
@@ -205,6 +215,13 @@ class CheckpointResult(_Input):
     refused: str | None = None
     conflict: str | None = None
     dirty: list[str] = Field(default_factory=list)
+    outside: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class BranchHeadsInput(_Input):
+    """Read the commit each clone of the workspace has checked out (`branch_heads`): a step's start, to restore it."""
+
+    handle: WorkspaceHandle
 
 
 class PostCostCommentInput(_Input):

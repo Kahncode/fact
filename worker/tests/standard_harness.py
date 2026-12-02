@@ -73,6 +73,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, summary="looks good", outputs=CLEAN_REVIEW)
     )
     address_outcome: StepOutcome = StepOutcome.PASSED
+    address_outputs: dict[str, Any] = field(default_factory=lambda: {"summary": "addressed"})
     learn: StepResult | Exception = field(
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, outputs=LEARNED)
     )
@@ -193,7 +194,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
             return StepResult(outcome=outcome, summary=summary)
         if spec.prompt_name == "address_review":
             self.test_failures += self.test_failures_after_address
-            return StepResult(outcome=self.address_outcome, summary="addressed", outputs={"summary": "addressed"})
+            return StepResult(outcome=self.address_outcome, summary="addressed", outputs=self.address_outputs)
         outputs = {"title": "feat(widget): add the widget"} if implementing else {}
         outcome = self.implement_outcome if implementing else StepOutcome.PASSED
         return StepResult(outcome=outcome, summary=f"{spec.prompt_name} done", outputs=outputs)
@@ -256,6 +257,7 @@ async def workers(
         fakes.restore_session,
         fakes.push_branch,
         fakes.checkpoint,
+        fakes.branch_heads,
         fakes.describe_change_set,
         fakes.open_change_set,
         fakes.post_cost_comment,

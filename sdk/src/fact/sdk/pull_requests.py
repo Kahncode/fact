@@ -66,15 +66,18 @@ class PullRequestSteps(Component):
         """
         Keep what a passed session wrote for the PR description.
 
-        Its `assumptions` (fix sessions may add some too) and its `spec_ambiguous` verdict always; with `pr_text`, its
-        `title` and `summary` replace the earlier ones, and the first one's step summary is the fallback.
+        Its `assumptions` (fix sessions may add some too) and its `spec_ambiguous` verdict always; with `pr_text`, a
+        non-empty `title` replaces the earlier one, and with it its non-empty `summary` (every session answers a
+        summary, its step's: one that answers no title, as an `address` that did not change what the PR does, keeps
+        the earlier PR text), and the first one's step summary is the fallback.
         """
         run = self.run
         run.assumptions += [a for a in assumptions_output(result) if a not in run.assumptions]
         run.spec_ambiguous = run.spec_ambiguous or spec_ambiguous_output(result)
         if pr_text:
-            run.pr_title = text_output(result, "title") or run.pr_title
-            run.pr_summary = text_output(result, "summary") or run.pr_summary
+            if title := text_output(result, "title"):
+                run.pr_title = title
+                run.pr_summary = text_output(result, "summary") or run.pr_summary
             run.pr_fallback = run.pr_fallback or result.summary.strip() or None
 
     async def push(self, description: PRDescription) -> list[PRRef]:

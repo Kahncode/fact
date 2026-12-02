@@ -38,6 +38,7 @@ End with the structured answer:
 
 - `status`: `done` only when the fixes are committed and the checks pass; `blocked` when you could not address the review.
 - `summary`: what you fixed, and which findings you left and why.
+- `title`: leave it out or empty unless your change alters what the PR does (a new behavior, a dropped part, a different approach): then the pull request's new title for the whole change, a conventional commit subject such as `feat(worker): <what it adds>` (the scope names the area of the code it touches, never the task id), and write `summary` as the pull request's new summary for the whole change instead: a few lines of markdown saying what changed, why, which findings you left and why, and anything a reviewer should check. With no `title`, the earlier PR title and summary stay.
 - `assumptions`: each assumption you made where the task or the docs did not say, one sentence each; leave it out or `[]` when you made none. They are added to the PR description.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `question`: when blocked because you need information or a decision only a person can give (the task is unclear, two readings change what gets built): the question to ask them, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer. Leave it out for any other blocker.

@@ -14,6 +14,7 @@ from typing import Literal
 
 from fact.core.activity_inputs import (
     AgentStepInput,
+    BranchHeadsInput,
     Check,
     CheckpointInput,
     CheckpointResult,
@@ -80,6 +81,7 @@ __all__ = [
     "ANSWER_TIMEOUT",
     "APPLY_PROPOSAL",
     "APP_SLUG",
+    "BRANCH_HEADS",
     "CANCEL_GITHUB_RUNNER",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
@@ -141,6 +143,7 @@ __all__ = [
     "AppSlugInput",
     "ApplyProposalInput",
     "ApplyResult",
+    "BranchHeadsInput",
     "CIPoll",
     "CancelGitHubRunnerInput",
     "Cancellation",
@@ -223,6 +226,7 @@ FACT_DIR_CHANGED = "fact_dir_changed"  # whether a run's change touches `.fact/`
 SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
 PUSH_BRANCH = "push_branch"
 CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not pushed, at the end of a writing step
+BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
@@ -341,6 +345,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # git in the run's clone: through the runner, so on the run's queue (`docker`: in its container)
     PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
     CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
+    BRANCH_HEADS: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's HEAD only
     CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _CONTROL,

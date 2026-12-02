@@ -189,7 +189,8 @@ class AgentActivities:
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        return step.result.model_copy(update={"session_id": progress.session_id})
+        outputs = step.result.outputs if step.step_id is None else {**step.result.outputs, "step_id": step.step_id}
+        return step.result.model_copy(update={"session_id": progress.session_id, "outputs": outputs})
 
     async def _run(self, spec: AgentStepInput, route: Route, step: StepContext, progress: _Progress) -> None:
         harness = self._harness(route.harness)

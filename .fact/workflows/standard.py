@@ -17,7 +17,10 @@ tries again, reject ends the run `needs_human`); base sync and CI out of attempt
 gate. An agent that is blocked with a `question` asks it on the task (`fact.sdk.asking`): a person's answer resumes
 it, and one who stops it ends the run `needs_human`, like an agent blocked without a question; one that errors ends it
 `failed`. Every agent step but `learn` is required: one that does not pass ends the run (`fact.sdk.steps`); a `learn`
-that does not pass keeps the earlier PR text. The framework runs the lifecycle around `steps()`: the start and end,
+that does not pass leaves the docs as they were. The PR title and summary come from `implement`, then from an `address`
+whose change alters what the PR does (one that answers none keeps the earlier text); `learn` only updates the docs,
+limited to `docs/**` and `**/*.md` (`Agent(paths=...)`): one that changes any other path is restored, pushes nothing and
+fails. The framework runs the lifecycle around `steps()`: the start and end,
 task reporting, stop, teardown, the run-end notifications and the cost comment (`fact.sdk.lifecycle`).
 """
 
@@ -44,8 +47,9 @@ class Standard(Workflow):
     implement = Agent("Implement")
     checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
     review = Agent("Review", answer=Review, pr_text=False, writes=False)  # reads only: no checkpoint
-    address = Agent("Address review", prompt="address_review", then=checks, pr_text=False)
-    learn = Agent("Learn", required=False)  # one that does not pass leaves the earlier PR text in place
+    address = Agent("Address review", prompt="address_review", then=checks)  # its title and summary, if any, replace
+    # the docs only: a change to another path is undone and fails the step, and one that does not pass ends no run
+    learn = Agent("Learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"])
     ship = ChangeSet(
         ci_fix=Agent("Fix CI", prompt="fix_ci"),
         max_ci_fixes=MAX_CI_FIX_ATTEMPTS,
