@@ -25,6 +25,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
+from fact.api.organizations import is_internal
 from fact.api.project_home import HomeError, parse_workflows, project_settings, workflow_files
 from fact.api.projects import ref_of
 from fact.api.routers.projects import project_out
@@ -172,7 +173,7 @@ async def set_project_visibility(
     """Make the project public (409 while any repository is not public on GitHub now, or it is internal) or private."""
     row = await _project(session, project)
     if body.visibility is ProjectVisibility.PUBLIC:
-        if row.internal:
+        if is_internal(row):
             raise HTTPException(status.HTTP_409_CONFLICT, f"{project} is the factory's own project: it is never public")
         names = await _repositories(session, row)
         try:

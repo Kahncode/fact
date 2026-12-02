@@ -203,7 +203,7 @@ async def seed(settings: Settings) -> None:
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
-        await seed_onboarding(client, app.state.sessions)
+        await seed_onboarding(client, app.state.sessions, app.state.settings)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
 
 

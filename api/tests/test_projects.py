@@ -8,13 +8,19 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.api.app import create_app
+from fact.api.onboarding import register
 from fact.api.projects import sync_projects
 from fact.core.enums import RunStatus
-from fact.core.factory_project import FACTORY_PROJECT, SYSTEM_NAME_RULE
+from fact.core.factory_project import (
+    DEFAULT_ORGANIZATION,
+    FACTORY_ORGANIZATION,
+    FACTORY_PROJECT,
+    SYSTEM_NAME_RULE,
+)
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
-from fact.core.models import Project, Run
+from fact.core.models import Organization, Project, Run
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -170,14 +176,16 @@ async def test_fact_yaml_projects_are_imported_once_with_a_warning(
             async with app.router.lifespan_context(app):
                 async with app.state.sessions() as session:
                     rows = (await session.scalars(select(Project))).all()
+                    orgs = (await session.scalars(select(Organization.name).order_by(Organization.id))).all()
                 transport = ASGITransport(app=app)
                 headers = auth_headers(settings)
                 async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as client:
                     names = [p["name"] for p in (await client.get("/api/v1/projects")).json()]
-        assert [(r.name, r.home_repo, r.path, r.internal) for r in rows] == [
-            (PROJECT, HOME, checkout.as_posix(), False),
-            (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix(), True),  # the API's own, internal
+        assert [(r.name, r.home_repo, r.path, r.organization.name) for r in rows] == [
+            (PROJECT, HOME, checkout.as_posix(), FACTORY_ORGANIZATION),  # a dev environment's: alongside the factory
+            (FACTORY_PROJECT, "Kahncode/fact", (REPO_ROOT / "factory").as_posix(), FACTORY_ORGANIZATION),
         ]
+        assert orgs == [FACTORY_ORGANIZATION, DEFAULT_ORGANIZATION]  # ensured once: the second start adds nothing
         assert names == [FACTORY_PROJECT, PROJECT]  # by name: `_` sorts first
         assert any(e["event"] == "fact_yaml_projects_deprecated" for e in logs)
     reset_settings()
@@ -212,3 +220,34 @@ async def test_fact_yaml_projects_are_not_imported_outside_a_dev_environment(
     async with app.state.sessions() as session:
         assert [p.name for p in await session.scalars(select(Project))] == [FACTORY_PROJECT]  # registered all the same
     reset_settings()
+
+
+@pytest.mark.usefixtures("github")
+async def test_a_project_registered_in_a_dev_environment_is_the_factory_s(app: FastAPI, client: AsyncClient) -> None:
+    await client.post("/api/v1/projects", json={"name": PROJECT, "home": HOME})
+
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+    assert project is not None
+    assert project.organization is not None
+    assert project.organization.name == FACTORY_ORGANIZATION
+
+
+async def test_outside_a_dev_environment_a_project_is_default_s_and_the_factory_project_the_factory_s(
+    app: FastAPI, settings: Settings
+) -> None:
+    production = settings.model_copy(update={"env": AppEnv.PRODUCTION})
+    async with app.state.sessions() as session:
+        await register(session, production, PROJECT, HOME, "main")
+        session.add(Project(name="older", home_repo="acme/older"))  # registered before organizations
+        await session.commit()
+
+    await sync_projects(production, app.state.sessions)
+
+    async with app.state.sessions() as session:
+        rows = await session.scalars(select(Project).order_by(Project.name))
+        assert {p.name: p.organization.name for p in rows if p.organization} == {
+            FACTORY_PROJECT: FACTORY_ORGANIZATION,
+            PROJECT: DEFAULT_ORGANIZATION,
+            "older": DEFAULT_ORGANIZATION,
+        }
