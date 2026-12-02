@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from fact.api.insight_stages import FAILED
 from fact.api.scheduler import preview
+from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputKind
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.scheduler import Hold
@@ -111,7 +112,7 @@ async def project_activity(state: State, session: AsyncSession, now: datetime) -
     """Every registered project's activity, by name."""
     days = window_days(now)
     start = _start(days)
-    projects = (await session.execute(select(Project.id, Project.name).order_by(Project.name))).all()
+    projects = (await session.execute(select(Project.id, Project.name).order_by(byte_order(Project.name)))).all()
     merged, last, runs = await _merged(session, start), await _last_merged(session), await _runs(session, start)
     running, next_up = await _scheduler(state)
     found = []

@@ -101,7 +101,7 @@ class Project(Base):
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # `onboarding` (`fact.core.enums.ProjectStatus`): nothing of it is loaded or scheduled until it is activated
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
-    # the factory's own (`factory`, set by the API at every start): only a factory admin reaches it (`fact.api.auth.access`)
+    # the factory's own (`_factory`, set by the API at every start): only a factory admin reaches it (`fact.api.auth.access`)
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # `private` or `public` (`fact.core.enums.ProjectVisibility`): set through `PUT /projects/{project}/visibility`
     visibility: Mapped[str] = mapped_column(

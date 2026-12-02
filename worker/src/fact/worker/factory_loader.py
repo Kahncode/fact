@@ -1,5 +1,5 @@
 """
-Load the factory project (`factory`, `fact.core.factory_project`) from the factory checkout the worker runs from.
+Load the factory project (`_factory`, `fact.core.factory_project`) from the factory checkout the worker runs from.
 
 Never from a home clone: its `.fact/` is `factory/.fact/` in the worker's own pin, its home SHA the factory SHA and
 its config version the git tree hash of `factory/.fact` at that SHA, so its build id is

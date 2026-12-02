@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 GITHUB_PREFIX = "gh:"
 INTERNAL_PREFIX = "fact:"
 _GITHUB_KEY_RE = re.compile(r"^gh:([A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([1-9]\d*)$")
-_INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
+_INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9_][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 DRAFT_PREFIX = "draft-"  # a draft's name: `draft-<n>`
 _DRAFT_RE = re.compile(r"^fact:[^/]+/draft-([1-9]\d*)$")

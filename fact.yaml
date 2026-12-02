@@ -55,7 +55,7 @@ pools:
     memory: 8g
     cpus: 4
     pids: 4096
-# The factory project (`factory`, its .fact/ in factory/ here): the work fact does for itself, such as onboarding a
+# The factory project (`_factory`, its .fact/ in factory/ here): the work fact does for itself, such as onboarding a
 # project. Its runs execute on this pool, which `pools` must define.
 factory:
   runner_pool: docker

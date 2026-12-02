@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
     ConfigError,
@@ -31,11 +32,11 @@ def test_the_factory_project_needs_no_repository_nor_workflow_and_runs_on_the_fa
     settings = Settings()
 
     assert (config.repositories, config.default_workflow) == ([], None)
-    assert for_project("factory", config, settings).runner_pool == settings.factory.runner_pool
-    project_pool(for_project("factory", config, settings), settings)  # a pool the committed fact.yaml defines
+    assert for_project(FACTORY_PROJECT, config, settings).runner_pool == settings.factory.runner_pool
+    project_pool(for_project(FACTORY_PROJECT, config, settings), settings)  # a pool the committed fact.yaml defines
 
 
-@pytest.mark.parametrize("name", ["acme", "factory"])  # a home naming itself `factory` is no factory project
+@pytest.mark.parametrize("name", ["acme", FACTORY_PROJECT])  # a home naming itself `_factory` is no factory project
 def test_any_other_project_still_needs_its_repositories_and_default_workflow(tmp_path: Path, name: str) -> None:
     _write(tmp_path, "project.yaml", f'name: {name}\nfact: "~0.1"\n')
     with pytest.raises(ConfigError) as exc:

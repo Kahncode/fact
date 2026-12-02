@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // New project against the seeded API (`scripts/seeded_api.py`), whose fake GitHub App reaches `example/shop`. Creating a
-// project starts its onboarding run in `factory` (accepted, as no worker runs here, and recorded started at `detect`),
+// project starts its onboarding run in `_factory` (accepted, as no worker runs here, and recorded started at `detect`),
 // which the runs lists and Home would show, so this file runs after the others (`playwright.config.ts`).
 
 test("a new project is created onboarding and opens on its onboarding view", async ({ page }) => {
