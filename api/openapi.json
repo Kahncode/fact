@@ -871,6 +871,10 @@
             "title": "Harness",
             "type": "object"
           },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
           "run_id": {
             "title": "Run Id",
             "type": "string"
@@ -884,6 +888,7 @@
         },
         "required": [
           "run_id",
+          "project",
           "temporal",
           "harness",
           "session"
@@ -5244,6 +5249,23 @@
           "dedupe_key"
         ],
         "title": "RunnerResolve",
+        "type": "object"
+      },
+      "RunnerRunStatus": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "status"
+        ],
+        "title": "RunnerRunStatus",
         "type": "object"
       },
       "RunnerSeen": {
@@ -11274,6 +11296,46 @@
           }
         },
         "summary": "Github Token"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/status": {
+      "get": {
+        "description": "Return the run's status, for a runner of its pool or its own job; 404 for a run that does not exist.",
+        "operationId": "runner_run_status_api_v1_runner_runs__run_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunnerRunStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Run Status"
       }
     },
     "/api/v1/runner/temporal-token": {

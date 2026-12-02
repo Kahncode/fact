@@ -1,0 +1,195 @@
+"""
+`python -m fact.worker --role github-job` (`fact runner --github-run`): one GitHub runners job, for one run.
+
+The runner workflow (`templates/fact-runner.yaml`) checks the project's home out at the run's home SHA, installs fact at
+its factory SHA and starts this (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: The job). It sends every
+output of the process to its log file (`job_output`), so the public Actions log carries only the run id, step names,
+outcomes and exit codes, and that file goes to the artifact store (`runs/<run id>/github-job/job.log`) as it grows.
+It exchanges the job's OIDC token for the run's credentials (`github_job.JobJwts`), refuses to serve another run or
+another factory build, loads the home's `.fact/` as the control worker loaded it (same build id), builds the run's
+sandbox images with GitHub's build cache, and runs the version's workspace activities on the `docker` runner, the
+job's VM as its host, polling only `runner-github-<run_id>`. Its API calls carry the run token; its Temporal JWT is
+renewed by exchanging a fresh OIDC token. It exits 0 once the run has ended (`github_job.RunWatch`), 1 when it could
+not serve the run.
+"""
+
+import asyncio
+import os
+from collections.abc import Sequence
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+import httpx
+from fact.core.activity_contract import github_runner_queue
+from fact.core.logging import get_logger
+from fact.core.settings import Settings, get_settings
+from fact.worker.activity_workers import activity_workers
+from fact.worker.client import api_http, connect
+from fact.worker.github_job import JobCredentials, JobError, JobJwts, RunWatch
+from fact.worker.job_output import job_output
+from fact.worker.live_output import LiveOutput
+from fact.worker.load_errors import WorkflowLoadError
+from fact.worker.loader import ProjectWorkflows, config_version_of, factory_sha, load_checkout
+from fact.worker.process import HTTP_TIMEOUT_S, stop_task
+from fact.worker.registry import StaticRegistry
+from fact.worker.run_github import RunGitHub, api_github
+from fact.worker.runners import DockerRunner, LocalRunner
+from fact.worker.sandboxes import GHA_CACHE
+from fact.worker.temporal_jwt import keep_fresh
+from fact.worker.version_checks import sandbox_images, sandbox_names
+from fact.worker.version_workers import factory_activities
+from pydantic import SecretStr
+from temporalio.client import Client
+from temporalio.worker import Worker
+
+log = get_logger(__name__)
+
+API_PREFIX = "/api/v1"
+LOG_KEY = "runs/{run_id}/github-job/job.log"
+LOG_INTERVAL_S = 5.0  # between uploads of the job's log
+CLAUDE_TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name
+
+
+@dataclass(frozen=True)
+class GitHubJobOptions:
+    run_id: str
+    factory_sha: str
+    home_sha: str
+    repository: str  # the home, `owner/repo`: where the job runs
+    checkout: Path  # the home checked out at `home_sha`
+    cache: str | None = GHA_CACHE  # the sandbox build cache: GitHub's
+
+
+class JobRefusedError(RuntimeError):
+    """The job cannot serve its run: credentials of another run, another factory build, a version that fails."""
+
+
+async def load_version(settings: Settings, credentials: JobCredentials, options: GitHubJobOptions) -> ProjectWorkflows:
+    """Load the home's `.fact/` at the home SHA with the run's sandbox images, under the control worker's build id."""
+    if (built := await factory_sha()) != options.factory_sha:
+        msg = f"this fact is {built}, the run's factory is {options.factory_sha}: install fact at the run's SHA"
+        raise JobRefusedError(msg)
+    project, checkout = credentials.project, options.checkout
+    config_version = await config_version_of(checkout, options.home_sha)
+    shas = (options.home_sha, config_version, options.factory_sha)
+    loaded = await load_checkout(project, options.repository, checkout, shas, settings, build_sandboxes=False)
+    if loaded.pool.runner_workflow is None:
+        msg = f"project {project}'s runner_pool {loaded.pool.name!r} is not a github pool of the factory settings"
+        raise JobRefusedError(msg)
+    names = sandbox_names(project, checkout, loaded.default_sandbox, loaded.workflows)
+    return replace(loaded, sandbox_images=await sandbox_images(project, checkout, names, options.cache))
+
+
+def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built from
+    client: Client,
+    settings: Settings,
+    http: httpx.AsyncClient,
+    project: ProjectWorkflows,
+    run_id: str,
+    github: RunGitHub | None,
+) -> list[Worker]:
+    """Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one."""
+    queue = github_runner_queue(run_id)
+    local = LocalRunner(settings, github=github)
+    runner = DockerRunner(
+        settings, project.sandbox_images, project.pool, remote_url=local.remote_url, github=github, task_queue=queue
+    )
+    activities = factory_activities(settings, http, runner, None, project, run_github=github, registry=StaticRegistry())
+    return activity_workers(client, project, activities, control=False, workspace_queue=queue)
+
+
+async def serve_until_ended(workers: Sequence[Worker], watch: RunWatch) -> str:
+    """Run the workers until the run has ended; return how it ended."""
+    async with AsyncExitStack() as stack:
+        for worker in workers:
+            await stack.enter_async_context(worker)
+        return await watch.ended()
+
+
+def _job_settings(settings: Settings, credentials: JobCredentials) -> Settings:
+    """Return the settings the run's activities see: the harness's token is the one the exchange gave."""
+    token = credentials.harness.get(CLAUDE_TOKEN_VAR)
+    return settings.model_copy(update={"claude_code_oauth_token": SecretStr(token)}) if token else settings
+
+
+async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
+    settings: Settings,
+    credentials: JobCredentials,
+    options: GitHubJobOptions,
+    jwts: JobJwts,
+    http: httpx.AsyncClient,
+    live: LiveOutput,
+) -> str:
+    async with AsyncExitStack() as stack:
+        stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(live.run()))
+        project = await load_version(settings, credentials, options)
+        client = await connect(settings, api_key=credentials.temporal.token)
+        refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
+        stack.push_async_callback(stop_task, refreshing)
+        github = await api_github(http, settings.api_url)
+        workers = job_workers(client, settings, http, project, options.run_id, github)
+        return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
+
+
+async def _serve(settings: Settings, credentials: JobCredentials, options: GitHubJobOptions, jwts: JobJwts) -> int:
+    """Serve the run; log how the job ended, then upload the job's log a last time so the store has the end."""
+    headers = {"Authorization": f"Bearer {credentials.session}"}
+    async with api_http(settings, HTTP_TIMEOUT_S, headers) as http:
+        base = settings.api_url.rstrip("/") + API_PREFIX
+        job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
+        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): job_log}, LOG_INTERVAL_S)
+        code, reason = 1, "cancelled"
+        try:
+            code, reason = 0, await _serve_run(settings, credentials, options, jwts, http, live)
+        except Exception as exc:  # noqa: BLE001 - whatever stops the job is logged to its log, never to the public one
+            code, reason = 1, _failed(options.run_id, exc)
+        finally:
+            _ended(options.run_id, code, reason)
+            await live.flush()
+        return code
+
+
+def _failed(run_id: str, exc: Exception) -> str:
+    """Log why the job failed to the job's log (with its traceback when unexpected); return the end's reason."""
+    if isinstance(exc, (JobError, JobRefusedError, WorkflowLoadError, httpx.HTTPError)):
+        log.error("github_job_failed", run_id=run_id, error=str(exc) or type(exc).__name__)
+    else:
+        log.error("github_job_failed", run_id=run_id, error=type(exc).__name__, exc_info=exc)
+    return "failed"
+
+
+def _ended(run_id: str, code: int, reason: str) -> None:
+    log.info("github_job_ended", run_id=run_id, reason=reason, exit_code=code)
+
+
+def _own(credentials: JobCredentials, run_id: str) -> JobCredentials:
+    """Return the credentials when they are the run's; the job serves no other run."""
+    if credentials.run_id != run_id:
+        msg = f"the job's credentials are for run {credentials.run_id}, not {run_id}"
+        raise JobRefusedError(msg)
+    return credentials
+
+
+async def _run(settings: Settings, options: GitHubJobOptions) -> int:
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_S) as plain:
+        jwts = JobJwts(plain, settings.api_url, settings.github_runners.audience, dict(os.environ))
+        try:
+            credentials = _own(await jwts.exchange(), options.run_id)
+        except Exception as exc:  # noqa: BLE001 - logged to the job's log, never to the public one
+            _ended(options.run_id, 1, _failed(options.run_id, exc))
+            return 1
+        return await _serve(_job_settings(settings, credentials), credentials, options, jwts)
+
+
+async def run_github_job(options: GitHubJobOptions, settings: Settings | None = None) -> int:
+    """Serve the run until it ends; return the process's exit code."""
+    settings = settings or get_settings()
+    job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
+    with job_output(job_log, settings.env):
+        log.info("github_job_started", run_id=options.run_id)
+        try:
+            return await _run(settings, options)
+        except Exception as exc:  # noqa: BLE001 - a traceback on the real stderr would be public
+            _ended(options.run_id, 1, _failed(options.run_id, exc))
+            return 1

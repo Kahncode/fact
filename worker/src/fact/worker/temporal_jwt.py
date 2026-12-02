@@ -12,6 +12,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Protocol
 
 import httpx
 from fact.core.logging import get_logger
@@ -29,6 +30,12 @@ log = get_logger(__name__)
 class IssuedJwt:
     token: str = field(repr=False)
     expires_at: datetime
+
+
+class JwtSource(Protocol):
+    """Where a worker's Temporal JWTs come from: the API for its credential, or a GitHub job's OIDC exchange."""
+
+    async def issue(self) -> IssuedJwt: ...
 
 
 class TemporalJwts:
@@ -51,7 +58,7 @@ def refresh_delay(jwt: IssuedJwt, now: datetime) -> float:
 
 async def keep_fresh(
     client: Client,
-    jwts: TemporalJwts,
+    jwts: JwtSource,
     current: IssuedJwt,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> None:

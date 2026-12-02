@@ -6,7 +6,8 @@ A sandbox is `.fact/sandboxes/<name>/` (a Docker build context with its `Dockerf
 the hash covering the folder's file paths and contents, and labeled as fact's (`fact.core.sandboxes`), so cleanup can
 recognize it. fact's stock light image (`LIGHT_SANDBOX`, every light workspace's) is built from fact's own folder
 (`fact.core.sandboxes.STOCK_SANDBOXES`) instead, tagged `fact-sandbox/fact-stock/light:<hash>`, and shared by every
-project. A tag that already exists is not built again. The name-to-tag map lives in the worker process: every load computes it again, so
+project. A tag that already exists is not built again. A GitHub runners job, whose VM starts with no image, builds with
+GitHub's cache (`cache="gha"`: buildx's `type=gha`, one scope per sandbox) instead of a registry. The name-to-tag map lives in the worker process: every load computes it again, so
 losing it costs only the `docker image inspect` calls.
 """
 
@@ -34,6 +35,17 @@ INFO_TIMEOUT_S = 60.0
 INSPECT_TIMEOUT_S = 60.0
 BUILD_TIMEOUT_S = 3600.0
 TAIL_LINES = 20  # of a failed build's output, in its error
+GHA_CACHE = "gha"  # GitHub Actions' cache: needs a buildx builder and the job's `ACTIONS_*` cache variables
+
+
+def cache_args(cache: str | None, scope: str) -> list[str]:
+    """Return the build's cache arguments: GitHub's cache, read and written in `scope`, and the image loaded."""
+    if cache is None:
+        return []
+    if cache != GHA_CACHE:
+        msg = f"unknown sandbox build cache {cache!r}"
+        raise ValueError(msg)
+    return ["--cache-from", f"type=gha,scope={scope}", "--cache-to", f"type=gha,mode=max,scope={scope}", "--load"]
 
 
 class SandboxError(RuntimeError):
@@ -77,9 +89,9 @@ async def check_docker(cwd: Path) -> None:
         raise DockerUnavailableError(msg)
 
 
-async def _build(project: str, name: str, folder: Path, tag: str) -> None:
+async def _build(project: str, name: str, folder: Path, tag: str, cache: str | None) -> None:
     labels = [f"{LABEL_SANDBOX}=true", f"{LABEL_PROJECT}={project}", f"{LABEL_NAME}={name}"]
-    args = ["build", "--progress=plain", "--tag", tag]
+    args = ["build", "--progress=plain", "--tag", tag, *cache_args(cache, f"fact-sandbox-{project}-{name}")]
     for label in labels:
         args += ["--label", label]
     log.info("sandbox_build_started", project=project, sandbox=name, tag=tag)
@@ -103,9 +115,13 @@ def _folder(checkout: Path, name: str) -> Path:
     return STOCK_SANDBOXES / name if name == LIGHT_SANDBOX else checkout / SANDBOXES_SUBDIR / name
 
 
-async def build_sandboxes(project: str, checkout: Path, names: Iterable[str]) -> Mapping[str, str]:
+async def build_sandboxes(
+    project: str, checkout: Path, names: Iterable[str], cache: str | None = None
+) -> Mapping[str, str]:
     """
     Build each named sandbox of `checkout` whose tag does not exist yet; return each name's tag.
+
+    `cache`: `GHA_CACHE` to build with GitHub's cache (a GitHub runners job), else Docker's local one.
 
     Raise `DockerUnavailableError` when `docker info` fails, and `SandboxError` for a missing folder or failed build.
     """
@@ -125,6 +141,6 @@ async def build_sandboxes(project: str, checkout: Path, names: Iterable[str]) ->
         if code == 0:
             log.info("sandbox_reused", project=owner, sandbox=name, tag=tag)
         else:
-            await _build(owner, name, folder, tag)
+            await _build(owner, name, folder, tag, cache)
         tags[name] = tag
     return tags

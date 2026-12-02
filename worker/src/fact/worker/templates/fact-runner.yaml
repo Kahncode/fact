@@ -1,0 +1,76 @@
+# fact's runner workflow: one job runs one fact run on a GitHub-hosted runner (fact's worker/README.md, GitHub runners).
+# Commit it as .github/workflows/fact-runner.yaml on the default branch, or under the `workflow` name the factory's
+# `github` pool sets. fact dispatches it once per run; nothing else should. It asks for no secret: the job gets its
+# run's credentials from the fact API in exchange for its GitHub OIDC token (`id-token: write`), and prints only the run
+# id, step names and exit codes, as anyone can read this log on a public repository.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables; none is a secret):
+#   FACT_API_URL           the fact API's URL, reachable from GitHub
+#   FACT_TEMPORAL_ADDRESS  the factory's Temporal frontend, reachable from GitHub (host:port)
+#   FACT_REPOSITORY        where fact is installed from (default Kahncode/fact)
+#   FACT_ENV               the factory settings overlay to read (default production)
+name: fact runner
+run-name: fact run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The fact run this job runs
+        required: true
+        type: string
+      factory_sha:
+        description: The fact commit the run is pinned to
+        required: true
+        type: string
+      home_sha:
+        description: The commit of this repository the run's .fact/ comes from
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the home at the run's home SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.home_sha }}
+          path: home
+          persist-credentials: false
+      - name: Check out fact at the run's factory SHA
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.FACT_REPOSITORY || 'Kahncode/fact' }}
+          ref: ${{ inputs.factory_sha }}
+          path: fact
+          lfs: true
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - name: Install fact
+        working-directory: fact
+        run: uv sync --locked --quiet
+      # the sandbox images build with GitHub's cache (`type=gha`), which needs a buildx builder and the runtime's cache
+      # variables in the job's environment; no registry
+      - name: Set up Docker Buildx  # made the current builder, which `docker build` uses
+        uses: docker/setup-buildx-action@v3
+      - name: Expose GitHub's cache to Docker
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Run the run
+        working-directory: home
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          FACTORY_SHA: ${{ inputs.factory_sha }}
+          HOME_SHA: ${{ inputs.home_sha }}
+          FACT_ENV: ${{ vars.FACT_ENV || 'production' }}
+          FACT_API__URL: ${{ vars.FACT_API_URL }}
+          FACT_TEMPORAL__ADDRESS: ${{ vars.FACT_TEMPORAL_ADDRESS }}
+          FACT_DATA_DIR: ${{ runner.temp }}/fact
+        run: uv run --project ../fact fact runner --github-run "$RUN_ID" --job "$FACTORY_SHA" "$HOME_SHA"
