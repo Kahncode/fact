@@ -1,14 +1,14 @@
 import { useContext, type ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
-import { KindIcon } from "@/components/inbox/kind-icon";
+import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { LinkifiedText } from "@/components/linkified-text";
-import { NeedKind } from "@/components/needs-you/need";
+import { NeedNotificationType } from "@/components/needs-you/need";
 import { Callout } from "@/components/ui/callout";
 
 // The Needs you card (docs/spec/11-ui-and-notifications.md, Inbox): what a task or a run needs from a person, in one
 // line, and the actions that do it. The same card in the inbox's opened item, on the task's page, on the run's page
-// and in the step's panel, with its need's kind icon, in the attention Callout's frame.
+// and in the step's panel, with its need's notification type icon, in the attention Callout's frame.
 
 export function NeedsYouCard({
   reason,
@@ -24,11 +24,11 @@ export function NeedsYouCard({
   body?: ReactNode;
   error?: string | undefined;
 }) {
-  const kind = useContext(NeedKind);
+  const notificationType = useContext(NeedNotificationType);
   const line = (
     <p className="flex min-w-0 items-center gap-2 wrap-anywhere">
-      {kind ? (
-        <KindIcon kind={kind} className="size-5" />
+      {notificationType ? (
+        <NotificationTypeIcon notificationType={notificationType} className="size-5" />
       ) : (
         <Icon name="gate" className="text-status-waiting" />
       )}

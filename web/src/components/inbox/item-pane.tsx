@@ -5,14 +5,14 @@ import {
   gateOf,
   gateStage,
   INFORMS,
-  KIND_LABELS,
+  NOTIFICATION_TYPE_LABELS,
   messageOf,
   type Notification,
   type RunDetail,
 } from "@/components/inbox/model";
 import { failedStep, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
-import { KindIcon } from "@/components/inbox/kind-icon";
+import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
@@ -44,10 +44,13 @@ function stageOf(item: Notification, run: RunDetail | undefined) {
   return { label, attempt: at.attempt };
 }
 
-/** The kinds whose message the Needs you card shows. */
+/** The notification types whose message the Needs you card shows. */
 const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
 
-/** What is asked: its kind, stage, attempt and age, the question or message, and the reply or the kind's action. */
+/**
+ * What is asked: its notification type, stage, attempt and age, the question or message, and the reply or the
+ * notification type's action.
+ */
 function Asked(props: PaneProps) {
   const { item, run, project, note, onNote, onDecide, answering, error } = props;
   const open = item.resolved_at === null;
@@ -59,8 +62,8 @@ function Asked(props: PaneProps) {
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-          <KindIcon kind={item.notification_type} className="size-5" />
-          {KIND_LABELS[item.notification_type] ?? item.notification_type}
+          <NotificationTypeIcon notificationType={item.notification_type} className="size-5" />
+          {NOTIFICATION_TYPE_LABELS[item.notification_type] ?? item.notification_type}
         </span>
         {at && <span>· {at.label}</span>}
         {at && <span>· attempt {at.attempt}</span>}

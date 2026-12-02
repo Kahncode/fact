@@ -1,12 +1,15 @@
 import type { Task } from "@/api/task-queries";
-import { KindIcon, KindLine } from "@/components/inbox/kind-icon";
+import {
+  NotificationTypeIcon,
+  NotificationTypeLine,
+} from "@/components/inbox/notification-type-icon";
 import { askOf, INFORMS, type InboxRow } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
 import { cn } from "@/lib/utils";
 
-// One row of the inbox (direction A, a quiet list): its newest item's kind icon, the task's title (bold while unread)
-// over the kind and what it needs, and its priority over its age at the right. An item for information only is muted, a
-// resolved one dimmed. No border: hover is a light fill, the opened row a soft sage one.
+// One row of the inbox (direction A, a quiet list): its newest item's notification type icon, the task's title (bold
+// while unread) over the notification type and what it needs, and its priority over its age at the right. An item for
+// information only is muted, a resolved one dimmed. No border: hover is a light fill, the opened row a soft sage one.
 
 export function InboxRowView({
   row,
@@ -44,7 +47,7 @@ export function InboxRowView({
           resolved && "opacity-60",
         )}
       >
-        <KindIcon kind={item.notification_type} />
+        <NotificationTypeIcon notificationType={item.notification_type} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn(
@@ -55,7 +58,7 @@ export function InboxRowView({
           >
             {title}
           </span>
-          <KindLine kind={item.notification_type} ask={askOf(item)} />
+          <NotificationTypeLine notificationType={item.notification_type} ask={askOf(item)} />
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
           {priority && (

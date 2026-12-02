@@ -3,7 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { operations } from "@/api/schema";
 
-// Query keys start with the kind of row they show (`runs`, `steps`, `notifications`, `projects`, `tasks`,
+// Query keys start with the sort of row they show (`runs`, `steps`, `notifications`, `projects`, `tasks`,
 // `insights`), so a change hint from `/api/v1/stream` refetches by prefix (`@/lib/live-updates`).
 
 export const projectsQuery = queryOptions({

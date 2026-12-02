@@ -27,9 +27,9 @@ export interface Answer {
 }
 
 export type Item =
-  | { kind: "text"; key: string; role: "agent" | "user"; text: string }
-  | { kind: "work"; key: string; calls: ToolCall[] }
-  | { kind: "subagent"; key: string; agent: Agent };
+  | { itemType: "text"; key: string; role: "agent" | "user"; text: string }
+  | { itemType: "work"; key: string; calls: ToolCall[] }
+  | { itemType: "subagent"; key: string; agent: Agent };
 
 export interface Agent {
   /** The tool call that started it; "" for the step's own session. */
@@ -166,7 +166,7 @@ class Builder {
   private text(agent: Agent, role: "agent" | "user", text: string) {
     if (!text.trim()) return;
     this.open.delete(agent);
-    agent.items.push({ kind: "text", key: this.key(), role, text });
+    agent.items.push({ itemType: "text", key: this.key(), role, text });
   }
 
   private assistant(agent: Agent, message: Message) {
@@ -192,7 +192,7 @@ class Builder {
       sub.name = str(call.input.subagent_type) ?? "Subagent";
       sub.task = str(call.input.description) ?? str(call.input.prompt)?.split("\n")[0] ?? "";
       this.open.delete(agent);
-      agent.items.push({ kind: "subagent", key: this.key(), agent: sub });
+      agent.items.push({ itemType: "subagent", key: this.key(), agent: sub });
       return;
     }
     const row = this.open.get(agent);
@@ -200,7 +200,7 @@ class Builder {
     else {
       const calls = [call];
       this.open.set(agent, calls);
-      agent.items.push({ kind: "work", key: this.key(), calls });
+      agent.items.push({ itemType: "work", key: this.key(), calls });
     }
   }
 

@@ -6,7 +6,10 @@ import { projectsQuery } from "@/api/queries";
 import { needsYouRows, useOpenNotifications } from "@/components/home/home-data";
 import { ProjectChip } from "@/components/home/home-row";
 import { HOME_SHOWN, HomeSection, More } from "@/components/home/section";
-import { KindIcon, KindLine } from "@/components/inbox/kind-icon";
+import {
+  NotificationTypeIcon,
+  NotificationTypeLine,
+} from "@/components/inbox/notification-type-icon";
 import { askOf, type InboxRow, type Notification } from "@/components/inbox/model";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { RelativeTime } from "@/components/relative-time";
@@ -15,10 +18,10 @@ import { Surface } from "@/components/ui/surface";
 import { shortKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// Home's Inbox (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task with its kind's
-// icon, as the inbox shows it, the first few (`HOME_SHOWN`). A row opens that item in the inbox, where its card holds the action;
-// the row has no button of its own. The heading opens the inbox. What needs nobody (a failed or finished
-// run's notice) is not here (`home-data.ts`).
+// Home's Inbox (docs/spec/11-ui-and-notifications.md, Home): what waits on a person, one row per task with its
+// notification type's icon, as the inbox shows it, the first few (`HOME_SHOWN`). A row opens that item in the inbox,
+// where its card holds the action; the row has no button of its own. The heading opens the inbox. What needs nobody (a
+// failed or finished run's notice) is not here (`home-data.ts`).
 
 /** Where a row opens: its item in the project's inbox on a project's home, else in yours, on Home (`/`). */
 function ItemLink({
@@ -73,14 +76,14 @@ function Row({
         project={across ? undefined : project}
         className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-paper-sunken/50"
       >
-        <KindIcon kind={item.notification_type} />
+        <NotificationTypeIcon notificationType={item.notification_type} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn("truncate text-sm text-ink", unread ? "font-semibold" : "font-medium")}
           >
             {title}
           </span>
-          <KindLine kind={item.notification_type} ask={askOf(item)} />
+          <NotificationTypeLine notificationType={item.notification_type} ask={askOf(item)} />
           <span className="mt-0.5 flex items-center gap-1.5 text-xs">
             {across && project && <ProjectChip name={project} />}
             {row.taskKey && (

@@ -205,7 +205,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
   expect(await within(about).findByText("The plan.")).toBeInTheDocument();
 });
 
-test("one list holds every kind, the kind chips narrow it, and Resolved adds the resolved items below", async () => {
+test("one list holds every item, the notification type chips narrow it, and Resolved adds the resolved items below", async () => {
   serve([
     notification({
       id: 5,

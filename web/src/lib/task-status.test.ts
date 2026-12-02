@@ -58,7 +58,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       last_run: run({ status: "waiting", waiting_for: "review", prs: [{ ...PR, state: "open" }] }),
     }),
     "Waiting for review",
-    { kind: "pr", pr: { ...PR, state: "open" } },
+    { lineType: "pr", pr: { ...PR, state: "open" } },
   ],
   [
     "CI",
@@ -67,21 +67,21 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       last_run: run({ waiting_for: "ci", prs: [{ ...PR, state: "open" }] }),
     }),
     "Waiting for CI",
-    { kind: "pr", pr: { ...PR, state: "open" } },
+    { lineType: "pr", pr: { ...PR, state: "open" } },
   ],
-  ["next", task({ position: 2 }), "Ready", { kind: "position", position: 2 }],
-  ["pool full", task({ position: 3, hold: "cap" }), "Ready", { kind: "position", position: 3 }],
+  ["next", task({ position: 2 }), "Ready", { lineType: "position", position: 2 }],
+  ["pool full", task({ position: 3, hold: "cap" }), "Ready", { lineType: "position", position: 3 }],
   [
     "needs a person, no run",
     held({ task_hold: "needs_human" }),
     "Needs you",
-    { kind: "text", text: "a task for you" },
+    { lineType: "text", text: "a task for you" },
   ],
   [
     "needs a person, run stopped",
     held({ task_hold: "needs_human", last_run: ended("stopped") }),
     "Needs you",
-    { kind: "text", text: "run stopped" },
+    { lineType: "text", text: "run stopped" },
   ],
   [
     "needs a person, PR closed",
@@ -90,19 +90,19 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       last_run: ended("succeeded", { prs: [{ ...PR, state: "closed" }] }),
     }),
     "Needs you",
-    { kind: "text", text: "PR closed" },
+    { lineType: "text", text: "PR closed" },
   ],
   [
     "failed in a row",
     held({ task_hold: "needs_human", failed_runs: 3, last_run: ended("failed") }),
     "Needs you",
-    { kind: "text", text: "failed 3 times in a row" },
+    { lineType: "text", text: "failed 3 times in a row" },
   ],
   [
     "failure cap",
     held({ task_hold: "failure_cap", failed_runs: 3 }),
     "Needs you",
-    { kind: "text", text: "failed 3 times in a row" },
+    { lineType: "text", text: "failed 3 times in a row" },
   ],
   [
     "dependency",
@@ -112,33 +112,33 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       blocked_by: ["gh:acme/app#241"],
     }),
     "Waiting on",
-    { kind: "keys", keys: ["gh:acme/app#241"] },
+    { lineType: "keys", keys: ["gh:acme/app#241"] },
   ],
   [
     "parent",
     held({ task_hold: "parent", gated_by: "gh:acme/app#230", blocked_by: ["gh:acme/app#230"] }),
     "Waiting on parent",
-    { kind: "keys", keys: ["gh:acme/app#230"] },
+    { lineType: "keys", keys: ["gh:acme/app#230"] },
   ],
   ["paused project", held({ hold: "paused" }), "Paused", undefined],
   [
     "paused, its own hold first",
     held({ hold: "paused", task_hold: "parent", gated_by: "gh:acme/app#9" }),
     "Waiting on parent",
-    { kind: "keys", keys: ["gh:acme/app#9"] },
+    { lineType: "keys", keys: ["gh:acme/app#9"] },
   ],
   ["incompatible", held({ hold: "incompatible" }), "Incompatible", undefined],
   [
     "ended, not offered again",
     held({ last_run: ended("nothing_to_do") }),
     "Nothing to do",
-    { kind: "text", text: "not started yet" },
+    { lineType: "text", text: "not started yet" },
   ],
   [
     "parent without work type",
     held({ sub_issues: ["gh:acme/app#2", "gh:acme/app#3"] }),
     "Parent",
-    { kind: "text", text: "2 open sub-issues" },
+    { lineType: "text", text: "2 open sub-issues" },
   ],
   [
     "parent with open sub-issues is being worked, not waiting",
@@ -149,7 +149,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       sub_issues: ["gh:acme/app#2", "gh:acme/app#3"],
     }),
     "Parent",
-    { kind: "text", text: "2 open sub-issues" },
+    { lineType: "text", text: "2 open sub-issues" },
   ],
   [
     "a task waiting on a sub-issue and another task still waits on both",
@@ -160,7 +160,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       sub_issues: ["gh:acme/app#2"],
     }),
     "Waiting on",
-    { kind: "keys", keys: ["gh:acme/app#2", "gh:acme/app#9"] },
+    { lineType: "keys", keys: ["gh:acme/app#2", "gh:acme/app#9"] },
   ],
   ["planned", task({ state: "planned", queue: "not_ready", position: null }), "Planned", undefined],
   [
@@ -172,7 +172,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       last_run: ended("succeeded", { prs: [{ ...PR, state: "merged" }] }),
     }),
     "Done",
-    { kind: "pr", pr: { ...PR, state: "merged" } },
+    { lineType: "pr", pr: { ...PR, state: "merged" } },
   ],
   [
     "closed",
@@ -196,7 +196,7 @@ test("a held task joining Next up reads Ready after the tasks it waits on", () =
   const status = taskStatus(held({ task_hold: "dependency" }), ["gh:acme/app#244"]);
   expect([status.label, status.detail]).toEqual([
     "Ready",
-    { kind: "after", keys: ["gh:acme/app#244"] },
+    { lineType: "after", keys: ["gh:acme/app#244"] },
   ]);
 });
 

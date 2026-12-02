@@ -47,7 +47,7 @@ function useFocusKeys(input: React.RefObject<HTMLInputElement | null>) {
 function useRunCommand() {
   const navigate = useNavigate();
   return (command: Command) => {
-    if (command.kind === "go") {
+    if (command.commandType === "go") {
       void navigate(command.target);
       return;
     }

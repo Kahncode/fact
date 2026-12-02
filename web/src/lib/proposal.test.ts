@@ -23,10 +23,10 @@ test("removing a task moves its sub-issues up to its parent and drops it from ev
 
 test("a body diff keeps the lines both share", () => {
   expect(lineDiff("goal\nold\nend", "goal\nnew\nend")).toEqual([
-    { kind: "same", text: "goal" },
-    { kind: "removed", text: "old" },
-    { kind: "added", text: "new" },
-    { kind: "same", text: "end" },
+    { change: "same", text: "goal" },
+    { change: "removed", text: "old" },
+    { change: "added", text: "new" },
+    { change: "same", text: "end" },
   ]);
 });
 

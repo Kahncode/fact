@@ -5,7 +5,7 @@ import { artifactTextQuery } from "@/api/run-queries";
 
 // What a step attempt received, whole. The worker records it on the step's row at its start (`StepOut.inputs`: an
 // agent step's context values, harness, model and prompt; a Script step's argv and input; a check's commands; a gate's
-// kind and details), a Script input too large for the row in the artifact `input_artifact` names, and the agent step's
+// stage and details), a Script input too large for the row in the artifact `input_artifact` names, and the agent step's
 // rendered prompt, exactly as the agent got it, in the artifact `prompt_artifact` names.
 
 type Step = Schemas["StepOut"];

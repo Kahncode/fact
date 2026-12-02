@@ -3,7 +3,7 @@ import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { apiDate, elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { stepKindIcon } from "@/lib/icons";
+import { stepExecutorIcon } from "@/lib/icons";
 import { stepState, stepStatus } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -15,8 +15,8 @@ type Step = Schemas["StepOut"];
 // The run's step attempts in the order they ran (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail):
 // a row opens the attempt's side panel, as a click on its node in the graph does (`?step=<id>`).
 
-/** What each step kind is, for its icon's tooltip. */
-const KIND_NAMES: Record<string, string> = {
+/** What runs each step, for its icon's tooltip. */
+const EXECUTOR_NAMES: Record<string, string> = {
   agent: "Agent",
   checks: "Checks",
   script: "Script",
@@ -57,9 +57,9 @@ function columns(
           }}
           className="inline-flex items-center gap-1.5 text-left font-medium hover:underline focus-visible:outline-none"
         >
-          <Tooltip content={`${KIND_NAMES[step.executor] ?? step.executor} step`}>
+          <Tooltip content={`${EXECUTOR_NAMES[step.executor] ?? step.executor} step`}>
             <span className="inline-flex">
-              <Icon name={stepKindIcon(step.executor)} className="text-ink-muted" />
+              <Icon name={stepExecutorIcon(step.executor)} className="text-ink-muted" />
             </span>
           </Tooltip>
           {label(step)}

@@ -13,7 +13,7 @@ function agent(id: string, calls: ToolCall[], items: Agent["items"] = []): Agent
     name: id || "Main",
     task: "",
     call: undefined,
-    items: [{ kind: "work", key: `w-${id}`, calls }, ...items],
+    items: [{ itemType: "work", key: `w-${id}`, calls }, ...items],
     cwd: "/workspace",
   };
 }
@@ -45,7 +45,7 @@ test("each file sums its edits' lines, a write adds all it wrote, and a failed c
       call("e2", "Edit", { file_path: "/elsewhere/b.py", old_string: "p", new_string: "q" }, true),
       call("r1", "Read", { file_path: "/workspace/fact/c.py" }),
     ],
-    [{ kind: "subagent", key: "s", agent: sub }],
+    [{ itemType: "subagent", key: "s", agent: sub }],
   );
 
   expect(filesEdited(root)).toEqual([

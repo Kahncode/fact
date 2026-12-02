@@ -110,11 +110,11 @@ export const Icons = {
 
 export type IconName = keyof typeof Icons;
 
-/** The icon of a step kind (`agent`, `shell`, `gate`, `github`, ...). */
-export function stepKindIcon(kind: string): IconName {
-  if (kind === "agent") return "agent";
-  if (kind === "gate") return "gate";
-  if (kind === "github") return "pr";
-  if (kind === "checks") return "checks";
+/** The icon of a step executor (`agent`, `shell`, `gate`, `github`, ...). */
+export function stepExecutorIcon(executor: string): IconName {
+  if (executor === "agent") return "agent";
+  if (executor === "gate") return "gate";
+  if (executor === "github") return "pr";
+  if (executor === "checks") return "checks";
   return "script";
 }

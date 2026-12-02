@@ -11,8 +11,11 @@ export type Notification = Schemas["NotificationOut"];
 export type RunDetail = Schemas["RunDetail"];
 type Task = Schemas["TaskOut"];
 
-/** Each kind's icon and tint (`KindIcon`): what the item is, at a glance, wherever an item shows. */
-export const KIND_ICONS: Record<string, { icon: IconName; tone: string }> = {
+/**
+ * Each notification type's icon and tint (`NotificationTypeIcon`): what the item is, at a glance, wherever an item
+ * shows.
+ */
+export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: string }> = {
   gate_waiting: { icon: "gate", tone: "bg-status-waiting/15 text-status-waiting" },
   prs_ready: { icon: "pr", tone: "bg-pr-open/15 text-pr-open" },
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
@@ -22,27 +25,33 @@ export const KIND_ICONS: Record<string, { icon: IconName; tone: string }> = {
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
 };
 
-/** An unknown kind's icon. */
-export const OTHER_KIND = { icon: "info", tone: "bg-paper-sunken text-ink-muted" } as const;
-
-/** The inbox's kind filters, each the kinds it shows; an item of another kind shows under All only. */
-export const KIND_FILTERS = {
-  gate_waiting: { label: "Questions", kinds: ["gate_waiting"] },
-  prs_ready: { label: "Reviews", kinds: ["prs_ready"] },
-  run_failed: { label: "Failures", kinds: ["run_failed", "error"] },
-  task_held: { label: "Held", kinds: ["task_held"] },
-} as const satisfies Record<string, { label: string; kinds: readonly string[] }>;
-
-export type KindFilter = keyof typeof KIND_FILTERS;
+/** An unknown notification type's icon. */
+export const OTHER_NOTIFICATION_TYPE = {
+  icon: "info",
+  tone: "bg-paper-sunken text-ink-muted",
+} as const;
 
 /**
- * The kinds that only inform (`fact.core.enums.INFORMATIONAL_KINDS`): read, they leave the inbox. A failed run asks
- * nothing: the scheduler retries a failure, and a hold asks what a person must do.
+ * The inbox's notification type filters, each the notification types it shows; an item of another notification type
+ * shows under All only.
+ */
+export const NOTIFICATION_TYPE_FILTERS = {
+  gate_waiting: { label: "Questions", notificationTypes: ["gate_waiting"] },
+  prs_ready: { label: "Reviews", notificationTypes: ["prs_ready"] },
+  run_failed: { label: "Failures", notificationTypes: ["run_failed", "error"] },
+  task_held: { label: "Held", notificationTypes: ["task_held"] },
+} as const satisfies Record<string, { label: string; notificationTypes: readonly string[] }>;
+
+export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
+
+/**
+ * The notification types that only inform (`fact.core.enums.INFORMATIONAL_NOTIFICATION_TYPES`): read, they leave the
+ * inbox. A failed run asks nothing: the scheduler retries a failure, and a hold asks what a person must do.
  */
 export const INFORMS: ReadonlySet<string> = new Set(["run_finished", "step_notice", "run_failed"]);
 
-/** Each kind in a few words, for the pane's line of what is asked. */
-export const KIND_LABELS: Record<string, string> = {
+/** Each notification type in a few words, for the pane's line of what is asked. */
+export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   gate_waiting: "Question",
   prs_ready: "Review",
   run_failed: "Run failed",
@@ -112,7 +121,10 @@ function lead(text: string): string {
 const PR_NUMBER = /\/pull\/(\d+)/;
 const ASK_AT_GATE = "Approve or reject it in the inbox.";
 
-/** What the item needs, in one muted line under the row's title, after its kind (`KIND_LABELS`). */
+/**
+ * What the item needs, in one muted line under the row's title, after its notification type
+ * (`NOTIFICATION_TYPE_LABELS`).
+ */
 export function askOf(item: Notification): string {
   const body = lead(item.body);
   switch (item.notification_type) {

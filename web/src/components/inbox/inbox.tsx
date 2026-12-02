@@ -8,20 +8,20 @@ import {
   type NotificationQuery,
 } from "@/api/queries";
 import {
-  KindChips,
+  NotificationTypeChips,
   ResolvedSwitch,
   SortControl,
-  type KindChoice,
+  type NotificationTypeChoice,
 } from "@/components/inbox/inbox-filters";
 import { InboxRowView } from "@/components/inbox/inbox-row";
 import { ItemPane } from "@/components/inbox/item-pane";
 import {
   groupRows,
-  KIND_FILTERS,
+  NOTIFICATION_TYPE_FILTERS,
   sortRows,
   type InboxRow,
   type InboxSort,
-  type KindFilter,
+  type NotificationTypeFilter,
   type Notification,
 } from "@/components/inbox/model";
 import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
@@ -31,9 +31,10 @@ import { Empty, ErrorState, Loading } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
 
 // The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item, filtered
-// by scope, a project's or every one. One list of everything open, each row its kind's icon (a question, a review, a
-// failure, a held task; muted when it only informs), one row per task, sorted by the task's priority or by time. The
-// kind chips narrow it; Resolved adds the resolved items, dimmed, below the open ones, so nothing open moves.
+// by scope, a project's or every one. One list of everything open, each row its notification type's icon (a question, a
+// review, a failure, a held task; muted when it only informs), one row per task, sorted by the task's priority or by
+// time. The notification type chips narrow it; Resolved adds the resolved items, dimmed, below the open ones, so
+// nothing open moves.
 
 export interface InboxProps {
   /** The project whose notifications to show; every project's when omitted. */
@@ -48,26 +49,32 @@ function isFactory(row: InboxRow): boolean {
   return row.items[0]?.project_id == null;
 }
 
-/** Whether the row's newest item is of the chosen kind. */
-function ofKind(row: InboxRow, kind: KindChoice): boolean {
-  if (kind === "all") return true;
-  const kinds: readonly string[] = KIND_FILTERS[kind].kinds;
-  return kinds.includes(row.items[0]?.notification_type ?? "");
+/** Whether the row's newest item is of the chosen notification type. */
+function ofNotificationType(row: InboxRow, notificationType: NotificationTypeChoice): boolean {
+  if (notificationType === "all") return true;
+  const types: readonly string[] = NOTIFICATION_TYPE_FILTERS[notificationType].notificationTypes;
+  return types.includes(row.items[0]?.notification_type ?? "");
 }
 
-function countKinds(rows: readonly InboxRow[]): Record<KindFilter, number> {
-  const counts = Object.fromEntries(Object.keys(KIND_FILTERS).map((id) => [id, 0])) as Record<
-    KindFilter,
-    number
-  >;
-  for (const id of Object.keys(KIND_FILTERS) as KindFilter[]) {
-    counts[id] = rows.filter((row) => ofKind(row, id)).length;
+function countNotificationTypes(rows: readonly InboxRow[]): Record<NotificationTypeFilter, number> {
+  const counts = Object.fromEntries(
+    Object.keys(NOTIFICATION_TYPE_FILTERS).map((id) => [id, 0]),
+  ) as Record<NotificationTypeFilter, number>;
+  for (const id of Object.keys(NOTIFICATION_TYPE_FILTERS) as NotificationTypeFilter[]) {
+    counts[id] = rows.filter((row) => ofNotificationType(row, id)).length;
   }
   return counts;
 }
 
-/** The open rows, then (with Resolved) the resolved ones of tasks with nothing open, of the chosen kind. */
-function useRows(scope: NotificationQuery, kind: KindChoice, resolved: boolean, sort: InboxSort) {
+/**
+ * The open rows, then (with Resolved) the resolved ones of tasks with nothing open, of the chosen notification type.
+ */
+function useRows(
+  scope: NotificationQuery,
+  notificationType: NotificationTypeChoice,
+  resolved: boolean,
+  sort: InboxSort,
+) {
   const list = useQuery(notificationsQuery({ ...scope, resolved: "false" }));
   const done = useQuery({
     ...notificationsQuery({ ...scope, resolved: "true" }),
@@ -85,12 +92,12 @@ function useRows(scope: NotificationQuery, kind: KindChoice, resolved: boolean, 
   const taskOf = useInboxTasks([...openRows, ...doneRows]);
   const sorted = [
     ...sortRows(
-      openRows.filter((row) => ofKind(row, kind)),
+      openRows.filter((row) => ofNotificationType(row, notificationType)),
       sort,
       taskOf,
     ),
     ...sortRows(
-      doneRows.filter((row) => ofKind(row, kind)),
+      doneRows.filter((row) => ofNotificationType(row, notificationType)),
       "newest",
       taskOf,
     ),
@@ -99,7 +106,7 @@ function useRows(scope: NotificationQuery, kind: KindChoice, resolved: boolean, 
   const rows = scope.project
     ? sorted
     : [...sorted.filter(isFactory), ...sorted.filter((row) => !isFactory(row))];
-  const counts = list.data ? countKinds(openRows) : undefined;
+  const counts = list.data ? countNotificationTypes(openRows) : undefined;
   const total = list.data ? openRows.length : undefined;
   return {
     list,
@@ -112,23 +119,30 @@ function useRows(scope: NotificationQuery, kind: KindChoice, resolved: boolean, 
   };
 }
 
-const NO_COUNTS: Record<KindFilter, undefined> = {
+const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
   gate_waiting: undefined,
   prs_ready: undefined,
   run_failed: undefined,
   task_held: undefined,
 };
 
-function emptyText(kind: KindChoice): string {
-  return kind === "all" ? "Nothing in your inbox" : `No ${KIND_FILTERS[kind].label.toLowerCase()}`;
+function emptyText(notificationType: NotificationTypeChoice): string {
+  return notificationType === "all"
+    ? "Nothing in your inbox"
+    : `No ${NOTIFICATION_TYPE_FILTERS[notificationType].label.toLowerCase()}`;
 }
 
 export function Inbox({ project, selected, onSelect }: InboxProps) {
-  const [kind, setKind] = useState<KindChoice>("all");
+  const [notificationType, setNotificationType] = useState<NotificationTypeChoice>("all");
   const [resolved, setResolved] = useState(false);
   const [sort, setSort] = useState<InboxSort>("priority");
   const scope: NotificationQuery = useMemo(() => (project ? { project } : {}), [project]);
-  const { list, listed, rows, taskOf, counts, total, order } = useRows(scope, kind, resolved, sort);
+  const { list, listed, rows, taskOf, counts, total, order } = useRows(
+    scope,
+    notificationType,
+    resolved,
+    sort,
+  );
   const stored = useQuery(notificationCountQuery({ ...scope, resolved: "false" })).data;
   const [cursor, setCursor] = useState<number>();
   const item = useOpened(listed, selected, onSelect);
@@ -148,7 +162,12 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
     <div className="grid w-full grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6">
       <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-2">
-          <KindChips value={kind} counts={counts ?? NO_COUNTS} total={total} onChange={setKind} />
+          <NotificationTypeChips
+            value={notificationType}
+            counts={counts ?? NO_COUNTS}
+            total={total}
+            onChange={setNotificationType}
+          />
           <div className="flex items-center justify-between gap-2">
             <ResolvedSwitch on={resolved} onChange={setResolved} />
             <SortControl sort={sort} onSort={setSort} />
@@ -158,7 +177,7 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
           list={list}
           rows={rows}
           taskOf={taskOf}
-          empty={emptyText(kind)}
+          empty={emptyText(notificationType)}
           cursor={cursor}
           selected={selected}
           onOpen={open}

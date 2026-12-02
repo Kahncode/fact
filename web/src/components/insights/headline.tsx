@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
 import { formatDuration, formatUsd } from "@/lib/format";
 import { formatDecimal, formatShare } from "@/lib/insights";
-import { formatChange, type ChangeKind } from "@/lib/workflow-versions";
+import { formatChange, type ChangeFormat } from "@/lib/workflow-versions";
 
 // A workflow's headline numbers (docs/spec/11-ui-and-notifications.md, Workflow dashboard), in plain words: runs, the
 // share that succeeded, median total time (start to end, every wait included), median machine time (while its steps
@@ -16,30 +16,30 @@ interface Figure {
   label: string;
   value: (figures: Figures) => string;
   number: (figures: Figures) => number | null;
-  kind: ChangeKind;
+  format: ChangeFormat;
 }
 
 const seconds = (value: number | null) => (value === null ? "—" : formatDuration(value));
 
 const FIGURES: Figure[] = [
-  { label: "Runs", value: (f) => String(f.runs), number: (f) => f.runs, kind: "count" },
+  { label: "Runs", value: (f) => String(f.runs), number: (f) => f.runs, format: "count" },
   {
     label: "Succeeded",
     value: (f) => formatShare(f.success_rate),
     number: (f) => f.success_rate,
-    kind: "share",
+    format: "share",
   },
   {
     label: "Median total time",
     value: (f) => seconds(f.median_total_seconds),
     number: (f) => f.median_total_seconds,
-    kind: "relative",
+    format: "relative",
   },
   {
     label: "Median machine time",
     value: (f) => seconds(f.median_machine_seconds),
     number: (f) => f.median_machine_seconds,
-    kind: "relative",
+    format: "relative",
   },
   {
     label: "Average cost per run",
@@ -48,19 +48,19 @@ const FIGURES: Figure[] = [
         ? "—"
         : `${formatUsd(f.cost_per_run_usd)}${f.cost_unknown_runs > 0 ? "+" : ""}`,
     number: (f) => (f.cost_per_run_usd === null ? null : Number(f.cost_per_run_usd)),
-    kind: "relative",
+    format: "relative",
   },
   {
     label: "Attempts per stage",
     value: (f) => formatDecimal(f.attempts_per_stage),
     number: (f) => f.attempts_per_stage,
-    kind: "ratio",
+    format: "ratio",
   },
 ];
 
 function note(figure: Figure, headline: Headline, against: string) {
   const change = headline.previous
-    ? formatChange(figure.number(headline), figure.number(headline.previous), figure.kind)
+    ? formatChange(figure.number(headline), figure.number(headline.previous), figure.format)
     : null;
   const unknown =
     figure.label === "Average cost per run" && headline.cost_unknown_runs > 0

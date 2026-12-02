@@ -11,7 +11,7 @@ import {
 
 import { Icon } from "@/components/icons";
 import { formatDuration } from "@/lib/format";
-import { stepKindIcon } from "@/lib/icons";
+import { stepExecutorIcon } from "@/lib/icons";
 import { StatusDot } from "@/components/ui/status-dot";
 import { NODE_DOTS, NODE_STATUS_LABELS, NODE_STYLES, type GraphNode } from "@/lib/run-graph";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ function StageBody({ node, lines }: { node: GraphNode; lines: readonly string[] 
     <>
       <span className="flex items-center gap-1.5">
         {node.status && <StatusDot status={NODE_DOTS[node.status]} />}
-        <Icon name={stepKindIcon(node.kind)} className="size-3.5 text-ink-muted" />
+        <Icon name={stepExecutorIcon(node.executor)} className="size-3.5 text-ink-muted" />
         <span className="truncate text-sm font-medium">{node.label}</span>
         {node.attempts.length > 1 && (
           <span

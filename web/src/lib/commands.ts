@@ -28,7 +28,8 @@ export type Target =
   | { to: "/projects/$project/tasks/$key"; params: { project: string; key: string } }
   | { to: "/projects/$project/runs/$runId"; params: { project: string; runId: string } };
 
-export type Command = { kind: "go"; target: Target } | { kind: "do"; run: () => void };
+export type Command =
+  { commandType: "go"; target: Target } | { commandType: "do"; run: () => void };
 
 export type CommandGroup = "Recent" | "Actions" | "Pages" | "Projects" | "Tasks" | "Runs";
 
@@ -39,7 +40,7 @@ export interface CommandItem {
   detail?: string | undefined;
   /** The project it belongs to. */
   project?: string | undefined;
-  /** Its kind when the group does not say it (a recent item), and its state: `task`, `closed`, `running` ... */
+  /** Its sort when the group does not say it (a recent item), and its state: `task`, `closed`, `running` ... */
   meta?: string | undefined;
   /** Shown muted, as a closed task. */
   done?: boolean;
@@ -160,7 +161,7 @@ function projectPages(
     group: "Pages",
     label: `Go to ${label}`,
     project,
-    command: { kind: "go", target: target(project) },
+    command: { commandType: "go", target: target(project) },
   }));
 }
 
@@ -177,7 +178,7 @@ function pages(text: string, context: CommandContext): CommandItem[] {
     group: "Pages",
     label: `Go to ${label}`,
     detail,
-    command: { kind: "go", target },
+    command: { commandType: "go", target },
   }));
   const current = context.project
     ? projectPages(text, context.project, true, context.allowed ?? EVERY_RIGHT)
@@ -191,7 +192,7 @@ function pages(text: string, context: CommandContext): CommandItem[] {
 
 function recentItems(recent: readonly Recent[]): CommandItem[] {
   return recent.map((item): CommandItem => {
-    if (item.kind === "task") {
+    if (item.itemType === "task") {
       return {
         id: `recent:task:${item.key}`,
         group: "Recent",
@@ -200,7 +201,7 @@ function recentItems(recent: readonly Recent[]): CommandItem[] {
         project: item.project,
         meta: "task",
         command: {
-          kind: "go",
+          commandType: "go",
           target: {
             to: "/projects/$project/tasks/$key",
             params: { project: item.project, key: item.key },
@@ -216,7 +217,7 @@ function recentItems(recent: readonly Recent[]): CommandItem[] {
       project: item.project,
       meta: "run",
       command: {
-        kind: "go",
+        commandType: "go",
         target: {
           to: "/projects/$project/runs/$runId",
           params: { project: item.project, runId: item.id },
@@ -234,7 +235,7 @@ function actionItems(text: string, actions: readonly PageAction[]): CommandItem[
       group: "Actions",
       label: action.label,
       detail: action.detail,
-      command: { kind: "do", run: action.run },
+      command: { commandType: "do", run: action.run },
     }));
 }
 
@@ -243,7 +244,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     id: `project:${name}`,
     group: "Projects",
     label: name,
-    command: { kind: "go", target: { to: "/projects/$project", params: { project: name } } },
+    command: { commandType: "go", target: { to: "/projects/$project", params: { project: name } } },
   }));
   const tasks: CommandItem[] = found.tasks.map((task) => ({
     id: `task:${task.key}`,
@@ -254,7 +255,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     meta: STATE_LABELS[task.state],
     done: task.state === "closed",
     command: {
-      kind: "go",
+      commandType: "go",
       target: {
         to: "/projects/$project/tasks/$key",
         params: { project: task.project, key: task.key },
@@ -269,7 +270,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     project: run.project,
     meta: run.outcome ?? run.status,
     command: {
-      kind: "go",
+      commandType: "go",
       target: {
         to: "/projects/$project/runs/$runId",
         params: { project: run.project, runId: run.id },

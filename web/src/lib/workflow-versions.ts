@@ -63,8 +63,8 @@ export function newIn(
   return version && Date.parse(version.first_run_at) >= Date.parse(from) ? version.number : null;
 }
 
-/** Each number's change, worded for its kind; null when there is nothing to compare. */
-export type ChangeKind = "count" | "share" | "ratio" | "relative";
+/** Each number's change, worded for its format; null when there is nothing to compare. */
+export type ChangeFormat = "count" | "share" | "ratio" | "relative";
 
 const signed = new Intl.NumberFormat("en-US", {
   signDisplay: "exceptZero",
@@ -79,14 +79,14 @@ const signedPercent = new Intl.NumberFormat("en-US", {
 export function formatChange(
   current: number | null | undefined,
   previous: number | null | undefined,
-  kind: ChangeKind,
+  format: ChangeFormat,
 ): string | null {
   if (current === null || current === undefined || previous === null || previous === undefined) {
     return null;
   }
   const delta = current - previous;
-  if (kind === "count" || kind === "ratio") return signed.format(delta);
-  if (kind === "share") return `${signed.format(Math.round(delta * 100))} pts`;
+  if (format === "count" || format === "ratio") return signed.format(delta);
+  if (format === "share") return `${signed.format(Math.round(delta * 100))} pts`;
   if (previous === 0) return delta === 0 ? "0%" : null;
   return signedPercent.format(delta / previous);
 }

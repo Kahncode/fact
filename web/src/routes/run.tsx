@@ -104,7 +104,7 @@ function RunBody({
   useRemember(
     project
       ? {
-          kind: "run",
+          itemType: "run",
           project,
           id: run.id,
           taskKey: run.task_key,

@@ -20,9 +20,9 @@ function Streamed({ step }: { step: StepAttempt }) {
   return (
     <>
       {items.map((item) =>
-        item.kind === "text" && item.role === "agent" ? (
+        item.itemType === "text" && item.role === "agent" ? (
           <Markdown key={item.key} text={item.text} reading={false} />
-        ) : item.kind === "work" ? (
+        ) : item.itemType === "work" ? (
           <p key={item.key} className="font-mono text-xs text-muted-foreground">
             {item.calls.map((call) => call.name).join(" · ")}
           </p>
