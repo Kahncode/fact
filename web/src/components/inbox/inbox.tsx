@@ -187,13 +187,13 @@ export function Inbox({
   const sidebar = controls === "sidebar";
   return (
     // The list and the opened item side by side at every width, in columns whose widths never follow what they hold:
-    // switching filters, loading or an empty list moves nothing. In a project's tab the controls' sidebar comes first.
+    // switching filters, loading or an empty list moves nothing. In a project's tab the controls' sidebar comes first:
+    // beside them from `lg`, across the top below it (as a tab's sidebar sits above its page), so a phone never
+    // scrolls sideways.
     <div
       className={cn(
-        "grid w-full items-start gap-4 sm:gap-6",
-        sidebar
-          ? "grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)]"
-          : "grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)]",
+        "grid w-full grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6",
+        sidebar && "lg:grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)]",
       )}
     >
       {sidebar && (
@@ -206,7 +206,7 @@ export function Inbox({
           onSort={setSort}
           resolved={resolved}
           onResolved={setResolved}
-          className="sticky top-4 lg:top-4 lg:w-auto"
+          className="col-span-2 lg:top-4 lg:col-span-1 lg:w-auto"
         />
       )}
       <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
