@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
 
-// The run graph's controls over its canvas: zoom in and out, recenter, and follow the run.
+// The run graph's controls over its canvas: zoom in and out, recenter, and follow the run. Floating over the canvas,
+// each is a small bordered card button with the popover shadow; Follow, pressed, takes the selected (`sage-soft`) fill.
 
 function ControlButton({
   label,
@@ -29,8 +30,8 @@ function ControlButton({
         aria-pressed={pressed}
         onClick={onClick}
         className={cn(
-          "inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md border bg-card px-1.5 text-xs text-ink-muted shadow-sm hover:bg-accent hover:text-ink",
-          pressed && "border-sage text-sage-ink",
+          "inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md border bg-card px-1.5 text-xs text-ink-muted shadow-popover transition-colors hover:bg-accent hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+          pressed && "border-sage-ink bg-sage-soft text-sage-ink",
         )}
       >
         {children}
@@ -53,7 +54,7 @@ export function ViewControls({
 }) {
   const flow = useReactFlow();
   return (
-    <Panel position="top-right" className="!m-[10px] flex gap-1">
+    <Panel position="top-right" className="!m-3 flex gap-1">
       <ControlButton
         label="Zoom in"
         tip="Zoom in"

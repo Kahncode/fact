@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ProjectCard } from "@/components/projects/project-summary";
 import { useProjectSummaries, type ProjectSummary } from "@/components/projects/summary";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
 
 // The user home's Your projects and its inbox's project chips (docs/spec/11-ui-and-notifications.md, Home). A card
@@ -11,15 +12,15 @@ import { Segmented } from "@/components/ui/segmented";
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {
   const { projects } = summaries;
   return (
-    <section aria-labelledby="your-projects" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="your-projects" className="text-xl font-semibold">
-          Your projects
-        </h2>
+    <Section
+      id="your-projects"
+      title="Your projects"
+      actions={
         <Link to="/projects" className="text-sm font-medium text-sage-ink hover:underline">
           All projects →
         </Link>
-      </div>
+      }
+    >
       {projects.isPending && <Loading label="Loading the projects…" />}
       {projects.isError && (
         <ErrorState
@@ -39,7 +40,7 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
           ))}
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 

@@ -18,8 +18,9 @@ from dataclasses import replace
 from http import HTTPStatus
 
 from fact.api.auth import USER, AuthClass, Requires
-from fact.api.auth.authenticator import BEARER
+from fact.api.auth.authenticator import BEARER, Caller
 from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
+from fact.api.auth.policy import signed_in
 from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
 from fact.api.project_access.sign_in import admit, read_identity
@@ -60,9 +61,10 @@ class SupabaseJwt(Requires):
         request.state.identity = Identity.from_claims(claims)
         request.state.claims = claims
         request.state.token = token
+        request.state.caller = Caller(AuthClass.USER, identity=request.state.identity)  # who `signed_in()` sees
 
 
-@router.post("/session", status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(SupabaseJwt())])
+@router.post("/session", status_code=HTTPStatus.NO_CONTENT, dependencies=[Depends(SupabaseJwt()), signed_in()])
 async def create_session(request: Request, response: Response) -> None:
     state = request.app.state
     claims = request.state.claims
@@ -74,7 +76,7 @@ async def create_session(request: Request, response: Response) -> None:
     set_cookie(response, request, state.auth.sessions.issue(identity))
 
 
-@router.get("/session", dependencies=[USER])
+@router.get("/session", dependencies=[USER, signed_in()])
 async def read_session(request: Request) -> SessionOut:
     caller = request.state.caller
     identity = caller.identity or Identity()
@@ -87,6 +89,6 @@ async def read_session(request: Request) -> SessionOut:
     )
 
 
-@router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER])
+@router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER, signed_in()])
 async def logout(request: Request, response: Response) -> None:
     clear_cookie(response, request)

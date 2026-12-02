@@ -2,9 +2,9 @@ import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { formatUsd } from "@/lib/format";
-import { runState, runTone, stageOrOutcome } from "@/lib/run-status";
-import { cn } from "@/lib/utils";
+import { runState, runStatus, stageOrOutcome } from "@/lib/run-status";
 import { Tooltip } from "@/components/ui/tooltip";
+import { StatusDot } from "@/components/ui/status-dot";
 
 type Run = Schemas["RunRow"];
 
@@ -14,7 +14,7 @@ type Run = Schemas["RunRow"];
 export function StatusBadge({ run }: { run: { status: string; outcome: string | null } }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
-      <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", runTone(run))} />
+      <StatusDot status={runStatus(run)} />
       {runState(run)}
     </span>
   );
@@ -24,11 +24,9 @@ export function StatusBadge({ run }: { run: { status: string; outcome: string | 
 export function RunDot({ run }: { run: { status: string; outcome: string | null } }) {
   return (
     <Tooltip content={runState(run)}>
-      <span
-        role="img"
-        aria-label={runState(run)}
-        className={cn("size-2.5 shrink-0 rounded-full", runTone(run))}
-      />
+      <span role="img" aria-label={runState(run)} className="inline-flex shrink-0">
+        <StatusDot status={runStatus(run)} />
+      </span>
     </Tooltip>
   );
 }

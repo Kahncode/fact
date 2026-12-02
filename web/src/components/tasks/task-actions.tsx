@@ -47,7 +47,7 @@ function PlanButton({ project, task }: { project: string; task: TaskDetail }) {
   return (
     <>
       <Button
-        variant="outline"
+        variant="secondary"
         pending={plan.isPending}
         onClick={() => {
           plan.mutate(task.key, {
@@ -92,7 +92,7 @@ function GoingRun({
       ) : (
         <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
           <Icon name="runs" />
-          Go to the run
+          Open the run
         </Link>
       )}
     </Button>
@@ -116,13 +116,13 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
         )}
         {!going && task.state !== "closed" && <PlanButton project={project} task={task} />}
         {canMarkReady(task) && (
-          <Button variant="outline" pending={ready.isPending} onClick={markReady}>
+          <Button variant="secondary" pending={ready.isPending} onClick={markReady}>
             <Icon name="ready" />
             Mark ready
           </Button>
         )}
         {task.url && (
-          <Button variant="outline" asChild>
+          <Button variant="secondary" asChild>
             <a href={task.url} target="_blank" rel="noreferrer">
               Open in task tracker
               <Icon name="external" />

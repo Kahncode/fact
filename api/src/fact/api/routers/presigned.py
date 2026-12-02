@@ -8,11 +8,12 @@ sends nothing of its own, as it does to S3. With the S3 store no URL of these is
 import asyncio
 
 from fact.api.auth import PRESIGNED
+from fact.api.auth.policy import presigned
 from fact.api.routers.artifacts import Store, file_response
 from fastapi import APIRouter, Request, status
 from fastapi.responses import Response
 
-router = APIRouter(prefix="/api/v1", dependencies=[PRESIGNED])
+router = APIRouter(prefix="/api/v1", dependencies=[PRESIGNED, presigned()])
 
 
 @router.put("/presigned/{key:path}", status_code=status.HTTP_204_NO_CONTENT)

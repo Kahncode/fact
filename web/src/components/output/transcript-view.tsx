@@ -7,6 +7,7 @@ import type { CallPlace } from "@/lib/files-edited";
 import type { StreamState } from "@/lib/output-stream";
 import type { Agent, Item } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
+import { CARD } from "@/components/ui/surface";
 
 // An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output). A subagent is one line in its
 // parent's transcript; opening it shows its own transcript in a pane beside its parent's when the step panel is wide
@@ -83,7 +84,7 @@ function Pane({
       follow={follow}
       onFollowChange={onFollowChange}
       scrollTo={scrollTo}
-      className="min-h-64 flex-1 rounded-md border bg-paper-raised px-3"
+      className={cn(CARD, "min-h-64 flex-1 px-3")}
       row={row}
     />
   );
@@ -103,7 +104,7 @@ function Breadcrumb({ chain, onPick }: { chain: Agent[]; onPick: (depth: number)
             ) : (
               <button
                 type="button"
-                className="text-sage-ink hover:underline"
+                className="rounded-md text-sage-ink underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 onClick={() => {
                   onPick(depth);
                 }}

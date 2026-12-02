@@ -13,8 +13,17 @@ import pytest
 from fact.api.app import create_app
 from fact.api.auth import PUBLIC, USER, AuthClass, UnclassedRouteError, mount, pool_tokens
 from fact.api.auth.guard import route_classes
+from fact.api.auth.policy import Kind, factory_admin, public, route_policies
 from fact.api.auth.session import COOKIE
 from fact.api.auth.sign_in import CODE_LIFETIME, create_code
+from fact.api.route_policies import (
+    REGENERATE_COMMAND,
+    SNAPSHOT_PATH,
+    differences,
+    dump,
+    live_table,
+    read_snapshot,
+)
 from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.settings import AppEnv, Settings
 from fastapi import APIRouter, FastAPI
@@ -36,31 +45,58 @@ def app_routes(app: FastAPI) -> Iterator[tuple[str, str, list[AuthClass]]]:
                     yield method, ctx.path, route_classes(ctx.dependencies)
 
 
-def test_every_route_declares_one_class_and_only_health_version_and_the_jwks_are_public(settings: Settings) -> None:
-    routes = list(app_routes(create_app(settings)))
+def test_every_route_declares_one_class_and_one_policy_and_only_health_version_and_the_jwks_are_public(
+    settings: Settings,
+) -> None:
+    app = create_app(settings)
+    routes = list(app_routes(app))
     assert len(routes) > MANY, "the routes were not found: FastAPI may have changed how it exposes them"
     unclassed = [(method, path, classes) for method, path, classes in routes if len(classes) != 1]
     assert unclassed == []
     public = {path for _, path, classes in routes if classes == [AuthClass.PUBLIC]}
     assert public == PUBLIC_PATHS
+    policies = {
+        (method, ctx.path): route_policies(ctx.dependant)
+        for route in app.routes
+        for ctx in route.effective_route_contexts()
+        for method in ctx.methods or ()
+    }
+    assert [route for route, found in policies.items() if len(found) != 1] == []
+    assert {path for (_, path), found in policies.items() if found[0].kind is Kind.PUBLIC} == PUBLIC_PATHS
 
 
-def test_a_router_with_a_route_without_a_class_is_not_mounted() -> None:
+def test_the_route_policies_match_the_committed_snapshot(settings: Settings) -> None:
+    live = live_table(settings)
+    assert differences(read_snapshot(), live) == [], f"run `{REGENERATE_COMMAND}` after an intended change"
+    assert SNAPSHOT_PATH.read_text(encoding="utf-8") == dump(live)
+
+
+def test_a_changed_policy_differs_from_the_snapshot() -> None:
+    published = read_snapshot()
+    loosened = [dict(e, policy="public") if e["path"] == "/api/v1/pools" else e for e in published]
+    assert differences(published, loosened) == ["GET /api/v1/pools: user / factory_admin -> user / public"]
+
+
+def test_a_router_with_a_route_without_a_class_or_a_policy_is_not_mounted() -> None:
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
     router = APIRouter(prefix="/api/v1")
 
-    @router.get("/classed", dependencies=[USER])
+    @router.get("/classed", dependencies=[USER, factory_admin()])
     async def classed() -> None: ...
 
-    @router.get("/unclassed")
+    @router.get("/unclassed", dependencies=[factory_admin()])
     async def unclassed() -> None: ...
 
     with pytest.raises(UnclassedRouteError, match="/api/v1/unclassed"):
         mount(app, router)
     twice = APIRouter(dependencies=[USER])
-    twice.get("/both", dependencies=[PUBLIC])(classed)
+    twice.get("/both", dependencies=[PUBLIC, public()])(classed)
     with pytest.raises(UnclassedRouteError, match="2 auth classes"):
         mount(app, twice)
+    unpoliced = APIRouter(dependencies=[USER])
+    unpoliced.get("/unpoliced")(classed)
+    with pytest.raises(UnclassedRouteError, match="/unpoliced declares 0 policies"):
+        mount(app, unpoliced)
     assert app.routes == []
 
 

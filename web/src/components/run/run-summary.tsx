@@ -78,7 +78,7 @@ export function RunSummary({ run, beside = false }: { run: Run; beside?: boolean
         className={cn(
           "grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-6 gap-y-3",
           beside &&
-            "min-[1860px]:absolute min-[1860px]:top-0 min-[1860px]:left-full min-[1860px]:ml-10 min-[1860px]:flex min-[1860px]:w-64 min-[1860px]:flex-col min-[1860px]:gap-0",
+            "min-[1860px]:absolute min-[1860px]:top-0 min-[1860px]:left-full min-[1860px]:ml-8 min-[1860px]:flex min-[1860px]:w-64 min-[1860px]:flex-col min-[1860px]:gap-0",
         )}
       >
         <Item term="Started by">

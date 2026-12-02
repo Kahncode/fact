@@ -190,8 +190,8 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
       .getAllByRole("listitem")
       .map((row) => row.textContent),
   ).toEqual([
+    // the task waiting on you (Asks#1) is in Needs you, not here
     expect.stringMatching(/^Paused task#2.*Paused on usage limit/),
-    expect.stringMatching(/^Asks#1.*Waiting for you/), // a project's Queue lists the tasks waiting on you too
   ]);
 
   const next = await screen.findByRole("list", { name: "Next up" });

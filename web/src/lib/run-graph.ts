@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { apiDate, elapsedSeconds } from "@/lib/format";
+import type { Status } from "@/lib/status";
 
 // The run graph's model (docs/spec/11-ui-and-notifications.md, Run graph): one node per stage in the manifest's order
 // (then any stage a step ran that the manifest does not list), a forward edge between consecutive stages, an edge for
@@ -32,13 +33,14 @@ export const NODE_STYLES: Record<NodeStatus, string> = {
   waiting: "border-status-waiting",
 };
 
-export const NODE_DOTS: Record<NodeStatus, string> = {
-  not_started: "bg-status-queued",
-  running: "bg-status-running",
-  passed: "bg-status-passed",
-  failed: "bg-status-failed",
-  skipped: "bg-status-queued",
-  waiting: "bg-status-waiting",
+/** The status a node's dot shows. */
+export const NODE_DOTS: Record<NodeStatus, Status> = {
+  not_started: "queued",
+  running: "running",
+  passed: "passed",
+  failed: "failed",
+  skipped: "queued",
+  waiting: "waiting",
 };
 
 export interface GraphNode {

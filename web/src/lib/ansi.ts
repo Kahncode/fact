@@ -15,25 +15,9 @@ export interface AnsiSegment {
   style: AnsiStyle;
 }
 
-// The 16 terminal colors, dark enough to read on the paper background (bright ones a step lighter).
-const PALETTE = [
-  "#2f2e2b",
-  "#a33a2a",
-  "#4f7a4f",
-  "#8a6a12",
-  "#33609a",
-  "#7f4a8a",
-  "#2b7a7a",
-  "#6b6760",
-  "#57544e",
-  "#c0503d",
-  "#5f9460",
-  "#a8832a",
-  "#4a7cc0",
-  "#9a62a6",
-  "#3a9494",
-  "#8c877d",
-];
+// The 16 terminal colors: the design's `--ansi-0` to `--ansi-15` tokens (docs/web/design/tokens.json `color.ansi`),
+// each theme's own pair, so black never vanishes on the dark paper. 0-7 normal, 8-15 bright.
+const PALETTE = Array.from({ length: 16 }, (_, index) => `var(--ansi-${String(index)})`);
 
 // CSI sequences (SGR and the rest), OSC sequences ended by BEL or ST, and lone two-character escapes.
 // eslint-disable-next-line no-control-regex

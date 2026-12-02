@@ -6,10 +6,11 @@ import { Markdown } from "@/components/markdown";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { RelativeTime } from "@/components/relative-time";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Tooltip } from "@/components/ui/tooltip";
 import { landings, type Landing } from "@/lib/landings";
 import { questionIds } from "@/lib/proposal";
-import { cn } from "@/lib/utils";
+import { Surface } from "@/components/ui/surface";
 
 // The planning view's left column (docs/spec/11-ui-and-notifications.md, Planning view): the task's conversation, its
 // messages as the run recorded them, each push the session made noted where it happened, the turn running streamed
@@ -25,7 +26,7 @@ function PersonMessage({ author, body }: { author: string; body: string }) {
   return (
     <li className="flex flex-col items-end gap-1">
       <span className="text-xs text-muted-foreground">{author}</span>
-      <div className="max-w-[85%] rounded-lg bg-paper-sunken px-3 py-2 text-sm whitespace-pre-wrap">
+      <div className="max-w-[85%] rounded-md bg-paper-sunken px-3 py-2 text-sm whitespace-pre-wrap">
         {body}
       </div>
     </li>
@@ -39,9 +40,9 @@ function AgentMessage({ message, project }: { message: Message; project: string 
         <Icon name="agent" />
         {message.author} · <RelativeTime value={message.at} />
       </span>
-      <div className="rounded-lg border bg-card px-3 py-2">
+      <Surface padding="compact">
         <Markdown text={message.body} reading={false} project={project} />
-      </div>
+      </Surface>
     </li>
   );
 }
@@ -90,7 +91,7 @@ function Choices({
         <Tooltip key={id} content={`Take the recommended answer to ${id}`}>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               onPick(id);
             }}
@@ -184,13 +185,12 @@ export function Conversation({
           send();
         }}
       >
-        <textarea
+        <Textarea
           ref={composerRef}
           aria-label="Message"
           rows={3}
           value={draft}
           placeholder={waiting ? "Answer, or ask for changes" : "The planner is busy…"}
-          className={cn("w-full resize-y rounded-md border bg-card p-2 text-sm")}
           onChange={(event) => {
             onDraftChange(event.target.value);
           }}

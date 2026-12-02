@@ -35,3 +35,25 @@ test("the avatar opens who is signed in and the menu; Sign out ends the session"
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   vi.unstubAllGlobals();
 });
+
+test("the theme choice sets the page's theme at once, is saved, and System forgets it", async () => {
+  renderWithRouter(<UserMenu />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Account menu/ }));
+  expect(screen.getByRole("menuitemradio", { name: "System" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  expect(localStorage.getItem("fact-theme")).toBe("dark");
+  expect(screen.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "System" }));
+  expect(localStorage.getItem("fact-theme")).toBeNull();
+  // jsdom has no system dark setting: System is light here
+  expect(document.documentElement).toHaveAttribute("data-theme", "light");
+});

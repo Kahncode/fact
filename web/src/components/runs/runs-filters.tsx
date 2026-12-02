@@ -1,22 +1,10 @@
-import type { ReactNode } from "react";
-
-import { Select } from "@/components/ui/select";
 import { WorkflowFilter } from "@/components/runs/workflow-filter";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { RUN_OUTCOMES, RUN_STATUSES, STARTED_BY, type RunsSearch } from "@/lib/runs-search";
 
 type Filters = Omit<RunsSearch, "page">;
-
-const fieldClass = "h-8 rounded-md border bg-card px-2 text-sm";
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {label}
-      {children}
-    </label>
-  );
-}
 
 function Choice<T extends string>({
   label,
@@ -59,9 +47,9 @@ function DayField({
 }) {
   return (
     <Field label={label}>
-      <input
+      <Input
         type="date"
-        className={fieldClass}
+        size="sm"
         value={value ?? ""}
         onChange={(event) => {
           onChange(event.target.value || undefined);
@@ -115,18 +103,13 @@ export function RunsFilters({
         options={STARTED_BY}
         onChange={set("started_by")}
       />
-      <WorkflowFilter
-        options={workflows}
-        value={filters.workflow}
-        fieldClass={fieldClass}
-        onChange={set("workflow")}
-      />
+      <WorkflowFilter options={workflows} value={filters.workflow} onChange={set("workflow")} />
       <DayField label="From" value={filters.from} onChange={set("from")} />
       <DayField label="To" value={filters.to} onChange={set("to")} />
       {active && (
         <Button
           type="button"
-          variant="ghost"
+          variant="link"
           size="sm"
           onClick={() => {
             onChange({});

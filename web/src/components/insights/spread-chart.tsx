@@ -2,11 +2,11 @@ import { useId, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import {
-  TipRow,
   TrendChart,
   YGrid,
   type LegendEntry,
   type PlotProps,
+  type TipContent,
 } from "@/components/insights/trend-frame";
 import { VersionMark } from "@/components/insights/version-mark";
 import { formatDuration } from "@/lib/format";
@@ -178,21 +178,26 @@ const LEGEND: LegendEntry[] = [
   { label: "Half of the runs (25th to 75th percentile)", mark: "area", color: "bg-sage" },
 ];
 
-function Tip({ day }: { day: SpreadDay }) {
-  if (!day.spread) return <p className="text-muted-foreground">No run ended this day</p>;
-  return (
-    <>
-      <TipRow swatch="bg-sage-ink" label="Median" value={formatDuration(day.spread.median)} />
-      <TipRow
-        swatch="bg-sage/40"
-        label="Half of the runs"
-        value={`${formatDuration(day.spread.p25)} – ${formatDuration(day.spread.p75)}`}
-      />
-      {day.runs !== undefined && (
-        <TipRow swatch="bg-transparent" label="Runs" value={String(day.runs)} />
-      )}
-    </>
-  );
+function tip(day: SpreadDay): TipContent {
+  if (!day.spread)
+    return { rows: [], footer: <p className="text-muted-foreground">No run ended this day</p> };
+  return {
+    rows: [
+      {
+        key: "median",
+        swatch: "bg-sage-ink",
+        label: "Median",
+        value: formatDuration(day.spread.median),
+      },
+      {
+        key: "half",
+        swatch: "bg-sage/40",
+        label: "Half of the runs",
+        value: `${formatDuration(day.spread.p25)} – ${formatDuration(day.spread.p75)}`,
+      },
+      ...(day.runs === undefined ? [] : [{ key: "runs", label: "Runs", value: day.runs }]),
+    ],
+  };
 }
 
 export function SpreadChart({
@@ -256,7 +261,7 @@ export function SpreadChart({
           />
         ))
       }
-      tooltip={(day) => <Tip day={day} />}
+      tooltip={tip}
     />
   );
 }

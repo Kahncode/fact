@@ -1,11 +1,5 @@
 import type { Schemas } from "@/api/client";
-import {
-  EndLabel,
-  TipRow,
-  TrendChart,
-  YGrid,
-  type PlotProps,
-} from "@/components/insights/trend-frame";
+import { EndLabel, TrendChart, YGrid, type PlotProps } from "@/components/insights/trend-frame";
 import { topRounded } from "@/lib/day-chart";
 import { bottomRounded, niceScale, stepLine, type Columns } from "@/lib/trend-chart";
 
@@ -60,7 +54,7 @@ function FlowAxis({ at, largest }: { at: Columns; largest: number }) {
         x={at.left - 8}
         y={ZERO - HALF + 4}
         textAnchor="end"
-        className="fill-muted-foreground font-mono text-[11px]"
+        className="fill-muted-foreground font-mono text-xs"
       >
         {largest}
       </text>
@@ -68,7 +62,7 @@ function FlowAxis({ at, largest }: { at: Columns; largest: number }) {
         x={at.left - 8}
         y={ZERO + HALF + 4}
         textAnchor="end"
-        className="fill-muted-foreground font-mono text-[11px]"
+        className="fill-muted-foreground font-mono text-xs"
       >
         {largest}
       </text>
@@ -142,17 +136,18 @@ export function ActionsChart({ days }: { days: readonly DayActions[] }) {
           <Flow {...props} />
         </>
       )}
-      tooltip={(day) => (
-        <>
-          <TipRow swatch={OPENED.swatch} label="Opened" value={String(day.opened)} />
-          <TipRow swatch={RESOLVED.swatch} label="Resolved" value={String(day.resolved)} />
-          <TipRow
-            swatch="bg-foreground"
-            label="Waiting at day's end"
-            value={String(day.outstanding)}
-          />
-        </>
-      )}
+      tooltip={(day) => ({
+        rows: [
+          { key: "opened", swatch: OPENED.swatch, label: "Opened", value: day.opened },
+          { key: "resolved", swatch: RESOLVED.swatch, label: "Resolved", value: day.resolved },
+          {
+            key: "outstanding",
+            swatch: "bg-foreground",
+            label: "Waiting at day's end",
+            value: day.outstanding,
+          },
+        ],
+      })}
     />
   );
 }

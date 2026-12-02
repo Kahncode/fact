@@ -56,7 +56,7 @@ export function HeldCard({
       )}
       <Button
         size="sm"
-        variant={showRun ? "outline" : "default"}
+        variant={showRun ? "secondary" : "default"}
         pending={release.isPending}
         onClick={onRelease}
       >

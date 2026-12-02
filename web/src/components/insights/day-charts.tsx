@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DayMarks, type Highlight } from "@/components/insights/day-marks";
+import { Heading } from "@/components/ui/heading";
+import { ChartTooltip } from "@/components/ui/tooltip";
 import { HEIGHT, WIDTH, dayLabel, topRounded } from "@/lib/day-chart";
 import { BUCKETS, MERGE_BUCKETS, dayTotal, type Bucket, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
@@ -80,20 +82,17 @@ function Tooltip<K extends string>({
   const right = index < count / 2;
   const edge = `${String(((right ? index + 1 : index) / count) * 100)}%`;
   return (
-    <div
-      role="tooltip"
+    <ChartTooltip
+      title={dayLabel(day.day)}
+      rows={chart.buckets.map((bucket) => ({
+        key: bucket.key,
+        label: bucket.label,
+        value: day[bucket.key],
+        swatch: bucket.swatch,
+      }))}
       style={right ? { left: edge } : { right: `calc(100% - ${edge})` }}
-      className="pointer-events-none absolute top-0 z-10 mx-1 w-max rounded-md border bg-popover px-3 py-2 text-xs shadow-sm"
-    >
-      <p className="mb-1 font-medium">{dayLabel(day.day)}</p>
-      {chart.buckets.map((bucket) => (
-        <p key={bucket.key} className="flex items-center gap-2">
-          <span aria-hidden="true" className={cn("size-2.5 rounded-sm", bucket.swatch)} />
-          <span className="text-muted-foreground">{bucket.label}</span>
-          <span className="ml-auto pl-3 font-mono font-bold">{day[bucket.key]}</span>
-        </p>
-      ))}
-    </div>
+      className="top-0 mx-1"
+    />
   );
 }
 
@@ -102,7 +101,7 @@ function Legend<K extends string>({ chart, days }: { chart: Chart<K>; days: read
     <ul aria-label={`${chart.title} legend`} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {chart.buckets.map((bucket) => (
         <li key={bucket.key} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn("size-3 rounded-sm", bucket.swatch)} />
+          <span aria-hidden="true" className={cn("size-3 rounded-xs", bucket.swatch)} />
           {bucket.label}
           <span className="font-mono font-bold">
             {days.reduce((sum, day) => sum + day[bucket.key], 0)}
@@ -242,9 +241,9 @@ function DayChart<K extends string>({
 }) {
   return (
     <section aria-labelledby={chart.id} className="flex min-w-0 flex-col gap-3">
-      <h2 id={chart.id} className="text-lg font-semibold">
+      <Heading id={chart.id} level="section">
         {chart.title}
-      </h2>
+      </Heading>
       <Legend chart={chart} days={days} />
       <Plot chart={chart} days={days} highlight={highlight} />
     </section>

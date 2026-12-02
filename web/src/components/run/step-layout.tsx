@@ -218,7 +218,7 @@ export function StepLayout({
       {page}
       <div
         className={cn(
-          "@container fixed inset-y-0 right-0 z-40 w-full max-w-[40rem] border-l bg-card shadow-xl",
+          "@container fixed inset-y-0 right-0 z-40 w-full max-w-[40rem] border-l bg-card shadow-modal",
           closing
             ? "motion-safe:animate-out motion-safe:duration-200 motion-safe:fill-mode-forwards motion-safe:slide-out-to-right"
             : "motion-safe:animate-in motion-safe:duration-300 motion-safe:slide-in-from-right",

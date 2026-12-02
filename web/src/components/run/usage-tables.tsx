@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
+import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
@@ -199,15 +200,15 @@ export function UsageSection({
   // with one harness and model its table is the total row again
   const shown = routes.length > 1 ? view : "step";
   return (
-    <section aria-labelledby="run-usage" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="run-usage" className="text-lg font-semibold">
-          Usage
-        </h2>
-        {routes.length > 1 && (
+    <Section
+      id="run-usage"
+      title="Usage"
+      actions={
+        routes.length > 1 && (
           <Segmented label="Usage view" segments={VIEWS} value={view} onChange={setView} />
-        )}
-      </div>
+        )
+      }
+    >
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No step has reported usage yet.</p>
       ) : shown === "step" ? (
@@ -229,6 +230,6 @@ export function UsageSection({
           minWidth="min-w-[60rem]"
         />
       )}
-    </section>
+    </Section>
   );
 }

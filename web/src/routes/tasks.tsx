@@ -34,7 +34,7 @@ function OpenInTracker({ project }: { project: string }) {
   const url = tracker.data?.tasks_url;
   if (!url) return null;
   return (
-    <Button variant="outline" asChild>
+    <Button variant="secondary" asChild>
       <a href={url} target="_blank" rel="noreferrer">
         Open in task tracker
         <Icon name="external" />
@@ -111,6 +111,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
       <LiveQuery
         query={task}
         source={internal ? "fact" : "the task tracker"}
+        quiet
         loading="Loading the task…"
         failed={`Could not load ${taskKey}.`}
       >
