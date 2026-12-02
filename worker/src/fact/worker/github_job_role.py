@@ -9,15 +9,18 @@ It exchanges the job's OIDC token for the run's credentials (`github_job.JobJwts
 another factory build, loads the home's `.fact/` as the control worker loaded it (same build id), builds the run's
 sandbox images with GitHub's build cache, and runs the version's workspace activities on the `docker` runner, the
 job's VM as its host, polling only `runner-github-<run_id>`. Its API calls carry the run token; its Temporal JWT is
-renewed by exchanging a fresh OIDC token. It exits 0 once the run has ended (`github_job.RunWatch`), 1 when it could
+renewed by exchanging a fresh OIDC token. Its workspace handles carry when the job started (`job_started_at`: the
+runner workflow's first step records it in `FACT_JOB_STARTED`, else the process's start), from which the run counts
+GitHub's 6 h job limit (`fact.sdk.github_runner`). It exits 0 once the run has ended (`github_job.RunWatch`), 1 when it could
 not serve the run.
 """
 
 import asyncio
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -49,6 +52,7 @@ API_PREFIX = "/api/v1"
 LOG_KEY = "runs/{run_id}/github-job/job.log"
 LOG_INTERVAL_S = 5.0  # between uploads of the job's log
 CLAUDE_TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name
+JOB_STARTED_VAR = "FACT_JOB_STARTED"  # the job's start (ISO 8601, UTC), which the runner workflow's first step records
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,7 @@ class GitHubJobOptions:
     repository: str  # the home, `owner/repo`: where the job runs
     checkout: Path  # the home checked out at `home_sha`
     cache: str | None = GHA_CACHE  # the sandbox build cache: GitHub's
+    started_at: datetime | None = None  # when the job started, from which GitHub's limit counts; None: read at start
 
 
 class JobRefusedError(RuntimeError):
@@ -81,6 +86,15 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
     return replace(loaded, sandbox_images=await sandbox_images(project, checkout, names, options.cache))
 
 
+def job_started(environ: Mapping[str, str], now: datetime) -> datetime:
+    """Return when the job started: what its first step recorded, else `now` (a little later than its start)."""
+    try:
+        recorded = datetime.fromisoformat(environ.get(JOB_STARTED_VAR, ""))
+    except ValueError:
+        return now
+    return recorded if recorded.tzinfo is not None else recorded.replace(tzinfo=UTC)
+
+
 def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built from
     client: Client,
     settings: Settings,
@@ -88,12 +102,20 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     project: ProjectWorkflows,
     run_id: str,
     github: RunGitHub | None,
+    *,
+    started_at: datetime | None = None,
 ) -> list[Worker]:
     """Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one."""
     queue = github_runner_queue(run_id)
     local = LocalRunner(settings, github=github)
     runner = DockerRunner(
-        settings, project.sandbox_images, project.pool, remote_url=local.remote_url, github=github, task_queue=queue
+        settings,
+        project.sandbox_images,
+        project.pool,
+        remote_url=local.remote_url,
+        github=github,
+        task_queue=queue,
+        job_started_at=started_at,
     )
     activities = factory_activities(settings, http, runner, None, project, run_github=github, registry=StaticRegistry())
     return activity_workers(client, project, activities, control=False, workspace_queue=queue)
@@ -128,7 +150,7 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)
         github = await api_github(http, settings.api_url)
-        workers = job_workers(client, settings, http, project, options.run_id, github)
+        workers = job_workers(client, settings, http, project, options.run_id, github, started_at=options.started_at)
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 
 
@@ -185,6 +207,8 @@ async def _run(settings: Settings, options: GitHubJobOptions) -> int:
 async def run_github_job(options: GitHubJobOptions, settings: Settings | None = None) -> int:
     """Serve the run until it ends; return the process's exit code."""
     settings = settings or get_settings()
+    if options.started_at is None:
+        options = replace(options, started_at=job_started(os.environ, datetime.now(UTC)))
     job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
     with job_output(job_log, settings.env):
         log.info("github_job_started", run_id=options.run_id)

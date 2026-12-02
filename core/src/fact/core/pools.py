@@ -10,6 +10,7 @@ A `github` pool has no runners of its own: each run dispatches the project's run
 run's queue (`fact.core.activity_contract.github_runner_queue`) and runs its container as a `docker` pool does.
 """
 
+from datetime import timedelta
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -20,6 +21,8 @@ DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})  # the ru
 CONTAINER_POOLS = frozenset({"docker", "github"})  # the pools that run each run in its own container
 GITHUB_POOL = "github"  # a pool whose runs each dispatch a GitHub Actions job, the run's only runner
 RUNNER_WORKFLOW = "fact-runner.yaml"  # the runner workflow a `github` pool dispatches, under `.github/workflows/`
+GITHUB_JOB_LIMIT = timedelta(hours=6)  # GitHub's limit on a hosted runner's job: GitHub kills the job past it
+JOB_DEADLINE_MARGIN = timedelta(minutes=30)  # a `github` pool's default: its runs start no step this close to the limit
 
 
 class RunnerPoolSettings(BaseModel):
@@ -45,14 +48,18 @@ class RunnerPoolSettings(BaseModel):
     blocks: list[str] = []
     # `github`: the runner workflow's file name under `.github/workflows/` of each project's home
     workflow: str = Field(default=RUNNER_WORKFLOW, pattern=r"^[A-Za-z0-9_.-]+\.ya?ml$")
+    # `github`: how long before the job's limit (`GITHUB_JOB_LIMIT`) its run starts no new step and ends `needs_human`
+    job_deadline_margin: timedelta = Field(default=JOB_DEADLINE_MARGIN, ge=timedelta(0), lt=GITHUB_JOB_LIMIT)
 
     @model_validator(mode="after")
     def _container_fields_only_on_container_pools(self) -> Self:
         if self.kind not in CONTAINER_POOLS and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
             msg = f"{', '.join(misplaced)}: only for kind docker or github, not {self.kind}"
             raise ValueError(msg)
-        if self.kind != GITHUB_POOL and "workflow" in self.model_fields_set:
-            msg = f"workflow: only for kind github, not {self.kind}"
+        if self.kind != GITHUB_POOL and (
+            misplaced := sorted({"workflow", "job_deadline_margin"} & self.model_fields_set)
+        ):
+            msg = f"{', '.join(misplaced)}: only for kind github, not {self.kind}"
             raise ValueError(msg)
         return self
 
