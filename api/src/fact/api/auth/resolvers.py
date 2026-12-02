@@ -110,6 +110,11 @@ async def _by_task(session: AsyncSession, key: str, named: str | None) -> Projec
     return await _by_name(session, named) if named is not None and key else None
 
 
+async def find_project(session: AsyncSession, name: str) -> Project | None:
+    """Return the project named `name`, or None."""
+    return await _by_name(session, name)
+
+
 def by_project(param: str = PROJECT_PARAM) -> Resolver:
     return Resolver(By.PROJECT, param)
 

@@ -162,7 +162,7 @@ async def record_message(run_id: str, key: Key, body: RecordedMessageIn, session
     return _out(row)
 
 
-@router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run())])
+@router.get("/runs/{run_id}/conversation", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def conversation(run_id: str, session: Session) -> list[MessageOut]:
     """Read the run's task's whole conversation, across all its runs, oldest first."""
     run = await session.get(Run, run_id)

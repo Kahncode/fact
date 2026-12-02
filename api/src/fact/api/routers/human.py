@@ -130,7 +130,7 @@ async def steer(run_id: str, body: InstructionIn, request: Request, session: Ses
     return await touch(session, run)
 
 
-@router.get("/runs/{run_id}/status", dependencies=[project("read", by_run())])
+@router.get("/runs/{run_id}/status", dependencies=[project("read", by_run(), anonymous=True)])
 async def live_status(run_id: str, request: Request, session: Session) -> WorkflowStatus:
     """Query the workflow's own view: current stage and attempt, the open gate, why it waits, outcomes so far."""
     run, handle = await run_handle(request, session, run_id)

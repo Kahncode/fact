@@ -65,6 +65,7 @@ function serve(items: Item[]) {
           repositories: [],
           held: [],
           visibility: "private",
+          access: "write",
           open_runs: 0,
         },
       ]),

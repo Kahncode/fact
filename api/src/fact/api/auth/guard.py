@@ -9,6 +9,10 @@ accept (`ACCEPTS`) answers 403, and so does a write the session cookie authentic
 A `webhook` route's credential is the delivery's HMAC signature (`fact.api.auth.webhook`): without a valid one, 401.
 A `presigned` route's is the URL's own signature (`fact.core.presign`), which the local artifact store issued for that
 method and key: without a valid, unexpired one, 401.
+
+A `user` route lets a request with no credential through to its policy only when that policy admits an anonymous
+visitor (`admits_anonymous`: a public project's reads and the change stream) and only on a GET or HEAD; the policy then
+decides (`fact.api.auth.policy`). Any other request without a credential is 401 here.
 """
 
 from collections.abc import Iterable
@@ -24,6 +28,7 @@ from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 
 INVALID = "invalid credentials"
+READ_METHODS = frozenset({"GET", "HEAD"})  # the only methods an anonymous visitor ever passes
 SIGNED_OUT = "not signed in"
 
 
@@ -55,9 +60,19 @@ class Requires:
         except NoMachineIdError:
             raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
         if caller is None:
+            if self.auth_class is AuthClass.USER and admits_anonymous(request):
+                return  # the route's policy decides what an anonymous visitor reads
             raise unauthorized(SIGNED_OUT)
         check(self.auth_class, caller, request)
         request.state.caller = caller  # routes scoped to a pool read it (`scope`)
+
+
+def admits_anonymous(request: Request) -> bool:
+    """Whether the request is a read of a route whose policy admits an anonymous visitor (it decides the rest)."""
+    route = request.scope.get("route")
+    if request.method not in READ_METHODS or not isinstance(route, APIRoute):
+        return False
+    return any(getattr(d.call, "admits_anonymous", False) is True for d in route.dependant.dependencies)
 
 
 def presigned_url(request: Request) -> bool:

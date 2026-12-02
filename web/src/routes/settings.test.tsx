@@ -33,6 +33,7 @@ function project(paused: boolean, openRuns = 0, name = "acme"): Schemas["Project
     ],
     paused,
     visibility: "private",
+    access: "write",
     open_runs: openRuns,
     held: [],
     settings: SETTINGS,

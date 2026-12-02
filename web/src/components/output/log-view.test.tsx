@@ -9,7 +9,13 @@ test("a live log shows its colors and line numbers, finds a line, and takes appe
   const stream = serveOutput("log", ["$ pytest\n\x1b[31mFAILED\x1b[0m test_widget\n"], false);
   server.use(stream.handler);
 
-  render(<LogView stepId="s1" live download="/api/v1/artifacts/runs/r1/checks/1/output.log" />);
+  render(
+    <LogView
+      step={{ run_id: "r1", stage_id: "checks", attempt: 1 }}
+      live
+      download="/api/v1/artifacts/runs/r1/checks/1/output.log"
+    />,
+  );
 
   const failed = await screen.findByText("FAILED");
   expect(failed.style.getPropertyValue("color")).toBe("var(--ansi-1)");

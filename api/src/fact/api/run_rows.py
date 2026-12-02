@@ -25,10 +25,9 @@ LIST_MAX = 200
 ROUTE_LABELS = {"auto_merge": AUTO_MERGE_LABEL, "human_review": NEEDS_REVIEW_LABEL}
 
 
-class RunFilter(BaseModel):
+class ProjectRunFilter(BaseModel):
     """The Runs page's filters (`docs/spec/11-ui-and-notifications.md`, Pages, refined: Runs); all are ANDed."""
 
-    project: str | None = None  # a project's name
     status: str | None = None  # a `RunStatus`
     outcome: RunOutcome | None = None
     started_by: StartedBy | None = None
@@ -38,6 +37,12 @@ class RunFilter(BaseModel):
     workflow_id: str | None = None
     since: datetime | None = None  # created at or after
     until: datetime | None = None  # created before
+
+
+class RunFilter(ProjectRunFilter):
+    """The Runs page's filters, and the project when the path names none."""
+
+    project: str | None = None  # a project's name
 
 
 def _utc(moment: datetime) -> datetime:

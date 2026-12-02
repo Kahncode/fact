@@ -72,6 +72,8 @@ def _mismatched(route: Route) -> str:
         "workflow_type": "standard",
         "step_id": "nope",
         "name": "log",
+        "stage_id": "implement",
+        "attempt": "1",
     }
     return re.sub(r"{([^}:]+)(:path)?}", lambda m: values[m.group(1)], route.path)
 

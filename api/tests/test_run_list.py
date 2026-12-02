@@ -72,6 +72,13 @@ async def test_each_filter_narrows_the_list(client: AsyncClient, params: dict[st
     assert await _ids(client, **params) == expected
 
 
+@pytest.mark.usefixtures("runs")
+async def test_a_project_s_runs_are_its_own_with_the_same_filters(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/projects/fact/runs", params={"outcome": "succeeded", "project": "remote"})
+    assert [r["workflow_id"] for r in response.json()] == ["d", "c"]  # the path's project, a `project` query ignored
+    assert [r["workflow_id"] for r in (await client.get("/api/v1/projects/remote/runs")).json()] == ["b"]
+
+
 async def test_several_workflow_types_match_any_of_them(client: AsyncClient) -> None:
     for name, workflow_type in (("a", "task"), ("b", "plan"), ("c", "review")):
         await _run(client, name, workflow_type=workflow_type)

@@ -597,6 +597,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Runs
+         * @description Return the project's runs as `GET /runs?project=` does: the Runs page and Home of one project.
+         */
+        get: operations["list_project_runs_api_v1_projects__project__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks": {
         parameters: {
             query?: never;
@@ -631,7 +651,8 @@ export interface paths {
          *     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
          *     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
          *     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
-         *     source, an issue hydrated before the answer.
+         *     source, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never
+         *     hydrates one.
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;
@@ -1340,6 +1361,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attempt Output Stream
+         * @description Stream a step attempt's `log` or `transcript` from byte `offset`, then each appended chunk, as the step route does.
+         *
+         *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is
+         *     as stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets
+         *     and known token shapes (best effort), the offsets still the stored file's bytes.
+         */
+        get: operations["attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/status": {
         parameters: {
             query?: never;
@@ -1595,6 +1640,10 @@ export interface paths {
          *     for the shell's badge and desktop notifications on any page); no topic, or an unknown one, is refused (400).
          *     Published after each write that commits the change; the client refetches. No ids and no replay: on reconnect
          *     the client refetches what it shows.
+         *
+         *     Without signing in, name exactly one topic, `project:<name>` of a public project (else 401, or 404 for a private,
+         *     internal or unknown one); the stream ends at the first hint after the project stops being public, and past
+         *     `api.anonymous_stream_limit` anonymous streams open at once the next is refused (429).
          */
         get: operations["change_stream_api_v1_stream_get"];
         put?: never;
@@ -2897,6 +2946,12 @@ export interface components {
          * @description The project, `onboarding`, with its onboarding task and the run started for it.
          */
         ProjectCreated: {
+            /**
+             * Access
+             * @default read
+             * @enum {string}
+             */
+            access: "read" | "write";
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -2948,6 +3003,12 @@ export interface components {
          * @description A project with its project-wide settings, as its `.fact/project.yaml` has them now.
          */
         ProjectDetail: {
+            /**
+             * Access
+             * @default read
+             * @enum {string}
+             */
+            access: "read" | "write";
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -3047,6 +3108,12 @@ export interface components {
         };
         /** ProjectOut */
         ProjectOut: {
+            /**
+             * Access
+             * @default read
+             * @enum {string}
+             */
+            access: "read" | "write";
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -5907,6 +5974,48 @@ export interface operations {
             };
         };
     };
+    list_project_runs_api_v1_projects__project__runs_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                outcome?: components["schemas"]["RunOutcome"] | null;
+                started_by?: components["schemas"]["StartedBy"] | null;
+                workflow_type?: string | string[] | null;
+                task_key?: string | null;
+                workflow_id?: string | null;
+                since?: string | null;
+                until?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks_api_v1_projects__project__tasks_get: {
         parameters: {
             query?: {
@@ -6603,7 +6712,6 @@ export interface operations {
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: {
-                project?: string | null;
                 status?: string | null;
                 outcome?: components["schemas"]["RunOutcome"] | null;
                 started_by?: components["schemas"]["StartedBy"] | null;
@@ -6612,6 +6720,7 @@ export interface operations {
                 workflow_id?: string | null;
                 since?: string | null;
                 until?: string | null;
+                project?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -7131,6 +7240,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunSlot"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get: {
+        parameters: {
+            query?: {
+                /** @description The byte to start from */
+                offset?: number;
+            };
+            header?: {
+                /** @description An EventSource's resume point; wins over `offset` */
+                "last-event-id"?: number | null;
+            };
+            path: {
+                run_id: string;
+                stage_id: string;
+                attempt: number;
+                name: components["schemas"]["OutputName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

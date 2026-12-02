@@ -72,6 +72,8 @@ class ApiSettings(_Section):
     # The URL clients reach the API at when it is not `http://<host>:<port>` (hosted: the control worker's private
     # `http://api.railway.internal:8000`, a runner's `https://app.sofact.dev`); None: derived from host and port
     url: str | None = None
+    # `/stream` connections of anonymous visitors (public projects) open at once in this process; one more is 429
+    anonymous_stream_limit: int = Field(default=100, ge=0)
 
 
 class ConcurrencySettings(_Section):

@@ -23,6 +23,7 @@ function project(id: number, name: string): Schemas["ProjectOut"] {
     status: "active",
     paused: false,
     visibility: "private",
+    access: "write",
     open_runs: 0,
   };
 }

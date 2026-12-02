@@ -105,6 +105,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_github_webhook.test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled",
     ],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
+    ("/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream", "GET"): [
+        "test_public_projects.test_an_anonymous_output_read_is_scrubbed_and_a_signed_in_one_is_not",
+        "test_public_projects.test_a_scrubbed_read_resumes_at_a_line_boundary",
+    ],
+    ("/api/v1/projects/{project}/runs", "GET"): [
+        "test_run_list.test_a_project_s_runs_are_its_own_with_the_same_filters"
+    ],
     ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
         "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
         "test_stream.test_output_of_an_unknown_step_is_404",
