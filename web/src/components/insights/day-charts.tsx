@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import { DayMarks, type Highlight } from "@/components/insights/day-marks";
 import { Heading } from "@/components/ui/heading";
 import { ChartTooltip } from "@/components/ui/tooltip";
@@ -104,7 +105,7 @@ function Legend<K extends string>({ chart, days }: { chart: Chart<K>; days: read
           <span aria-hidden="true" className={cn("size-3 rounded-xs", bucket.swatch)} />
           {bucket.label}
           <span className="font-mono font-bold">
-            {days.reduce((sum, day) => sum + day[bucket.key], 0)}
+            <CompactNumber value={days.reduce((sum, day) => sum + day[bucket.key], 0)} />
           </span>
         </li>
       ))}

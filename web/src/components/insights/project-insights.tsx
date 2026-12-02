@@ -3,8 +3,8 @@ import { DayCharts } from "@/components/insights/day-charts";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
 import { TokensSection } from "@/components/insights/tokens";
 import { TrendCharts } from "@/components/insights/trend-charts";
-import { formatUsd } from "@/lib/format";
-import { formatCost, formatShare } from "@/lib/insights";
+import { CompactNumber } from "@/components/compact-number";
+import { formatShare } from "@/lib/insights";
 
 type ProjectInsights = Schemas["ProjectInsights"];
 
@@ -15,18 +15,23 @@ type ProjectInsights = Schemas["ProjectInsights"];
 function tiles(insights: Schemas["Insights"]): Tile[] {
   const unknown = insights.cost_unknown_steps;
   return [
-    { label: "Runs", value: String(insights.runs) },
-    { label: "Tasks done", value: String(insights.tasks_done) },
+    { label: "Runs", value: <CompactNumber value={insights.runs} /> },
+    { label: "Tasks done", value: <CompactNumber value={insights.tasks_done} /> },
     {
       label: "Total cost",
-      value: formatCost(insights.cost_usd, unknown),
+      value: <CompactNumber value={insights.cost_usd} usd suffix={unknown > 0 ? "+" : ""} />,
       ...(unknown > 0 && {
         note: `${String(unknown)} ${unknown === 1 ? "step" : "steps"} reported no cost`,
       }),
     },
     {
       label: "Average cost per task",
-      value: insights.cost_per_task_usd === null ? "—" : formatUsd(insights.cost_per_task_usd),
+      value:
+        insights.cost_per_task_usd === null ? (
+          "—"
+        ) : (
+          <CompactNumber value={insights.cost_per_task_usd} usd />
+        ),
       ...(insights.cost_per_task_usd === null && { note: "No task done" }),
     },
     {

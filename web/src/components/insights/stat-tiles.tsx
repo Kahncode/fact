@@ -7,7 +7,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 
 export interface Tile {
   label: string;
-  value: string;
+  value: ReactNode;
   note?: ReactNode;
 }
 

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export interface Figure {
   label: string;
-  value: string;
+  value: ReactNode;
   note?: string;
 }
 

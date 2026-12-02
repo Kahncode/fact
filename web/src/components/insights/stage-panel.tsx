@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import { SpreadChart } from "@/components/insights/spread-chart";
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatDuration } from "@/lib/format";
-import { ATTEMPT_BUCKETS, formatCost } from "@/lib/insights";
+import { ATTEMPT_BUCKETS } from "@/lib/insights";
 import { USAGE_HINTS } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import type { VersionLine } from "@/lib/workflow-versions";
@@ -18,10 +19,13 @@ import type { VersionLine } from "@/lib/workflow-versions";
 
 type StageInsight = Schemas["StageInsight"];
 
-const count = new Intl.NumberFormat("en-US");
-
-function plural(n: number, one: string, many: string): string {
-  return `${count.format(n)} ${n === 1 ? one : many}`;
+/** "1.2K runs": the count in its compact form, then the word. */
+function plural(n: number, one: string, many: string): ReactNode {
+  return (
+    <>
+      <CompactNumber value={n} /> {n === 1 ? one : many}
+    </>
+  );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -38,7 +42,7 @@ function Pairs({
   pairs,
 }: {
   label: string;
-  pairs: { term: string; value: string; hint?: string }[];
+  pairs: { term: string; value: ReactNode; hint?: string }[];
 }) {
   return (
     <dl aria-label={label} className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
@@ -85,7 +89,9 @@ function RunsByAttempts({ stage }: { stage: StageInsight }) {
                   style={{ width: `${String((runs / largest) * 100)}%` }}
                 />
               </span>
-              <span className="text-right font-mono font-bold">{runs}</span>
+              <span className="text-right font-mono font-bold">
+                <CompactNumber value={runs} />
+              </span>
             </li>
           );
         })}
@@ -103,13 +109,27 @@ function Totals({ stage }: { stage: StageInsight }) {
       <Pairs
         label="Totals"
         pairs={[
-          { term: "Cost", value: formatCost(stage.cost_usd, stage.cost_unknown_steps) },
+          {
+            term: "Cost",
+            value: (
+              <CompactNumber
+                value={stage.cost_usd}
+                usd
+                suffix={stage.cost_unknown_steps > 0 ? "+" : ""}
+              />
+            ),
+          },
           { term: "Machine time", value: formatDuration(stage.machine_seconds) },
           {
             term: "Attempts",
-            value: `${count.format(stage.attempts)} (${plural(stage.retries, "repeat", "repeats")})`,
+            value: (
+              <>
+                <CompactNumber value={stage.attempts} /> (
+                {plural(stage.retries, "repeat", "repeats")})
+              </>
+            ),
           },
-          { term: "Failed runs", value: count.format(stage.failed_runs) },
+          { term: "Failed runs", value: <CompactNumber value={stage.failed_runs} /> },
         ]}
       />
       {stage.cost_unknown_steps > 0 && (
@@ -129,20 +149,24 @@ function Tokens({ stage }: { stage: StageInsight }) {
         pairs={[
           {
             term: "Uncached input",
-            value: count.format(stage.tokens.uncached_input),
+            value: <CompactNumber value={stage.tokens.uncached_input} />,
             hint: USAGE_HINTS.uncachedInput,
           },
           {
             term: "Cache read",
-            value: count.format(stage.tokens.cache_read),
+            value: <CompactNumber value={stage.tokens.cache_read} />,
             hint: USAGE_HINTS.cacheRead,
           },
           {
             term: "Cache write",
-            value: count.format(stage.tokens.cache_write),
+            value: <CompactNumber value={stage.tokens.cache_write} />,
             hint: USAGE_HINTS.cacheWrite,
           },
-          { term: "Output", value: count.format(stage.tokens.output), hint: USAGE_HINTS.output },
+          {
+            term: "Output",
+            value: <CompactNumber value={stage.tokens.output} />,
+            hint: USAGE_HINTS.output,
+          },
         ]}
       />
     </Section>

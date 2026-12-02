@@ -8,6 +8,7 @@ import {
   type PlotProps,
   type TipContent,
 } from "@/components/insights/trend-frame";
+import { CompactNumber } from "@/components/compact-number";
 import { dayLabel } from "@/lib/day-chart";
 import { formatUsd } from "@/lib/format";
 import { formatCost } from "@/lib/insights";
@@ -144,12 +145,20 @@ function figures(days: readonly DayCost[], total: number, unknown: number): Figu
   return [
     {
       label: `Over ${String(days.length)} days`,
-      value: formatCost(String(total), unknown),
+      value: <CompactNumber value={total} usd suffix={unknown > 0 ? "+" : ""} />,
       ...(unknown > 0 && { note: `${steps(unknown)} reported no cost` }),
     },
-    { label: "Average per day", value: formatUsd(total / Math.max(1, days.length)) },
+    {
+      label: "Average per day",
+      value: <CompactNumber value={total / Math.max(1, days.length)} usd />,
+    },
     ...(peak && Number(peak.cost_usd) > 0
-      ? [{ label: `Peak, ${dayLabel(peak.day)}`, value: formatUsd(peak.cost_usd) }]
+      ? [
+          {
+            label: `Peak, ${dayLabel(peak.day)}`,
+            value: <CompactNumber value={peak.cost_usd} usd />,
+          },
+        ]
       : []),
   ];
 }

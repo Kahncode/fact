@@ -1,7 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
 import { Heading } from "@/components/ui/heading";
-import { formatUsd } from "@/lib/format";
+import { CompactNumber } from "@/components/compact-number";
 import type { Column } from "@/lib/table";
 import { USAGE_HINTS } from "@/lib/usage";
 import { NUMBER, tokenColumns } from "@/components/insights/token-columns";
@@ -30,13 +30,19 @@ const COLUMNS: Column<Row>[] = [
     sort: (row) => row.label,
     className: "whitespace-nowrap",
   },
-  { id: "steps", header: "Steps", cell: (row) => row.steps, sort: (row) => row.steps, ...NUMBER },
+  {
+    id: "steps",
+    header: "Steps",
+    cell: (row) => <CompactNumber value={row.steps} />,
+    sort: (row) => row.steps,
+    ...NUMBER,
+  },
   ...tokenColumns<Row>((row) => row.tokens),
   {
     id: "cost",
     header: "Total known cost",
     hint: USAGE_HINTS.cost,
-    cell: (row) => formatUsd(row.cost),
+    cell: (row) => <CompactNumber value={row.cost} usd />,
     sort: (row) => row.cost,
     ...NUMBER,
   },
@@ -44,7 +50,14 @@ const COLUMNS: Column<Row>[] = [
     id: "unknown",
     header: "No cost reported",
     hint: "Steps whose harness reported no cost: unknown, never counted as $0.",
-    cell: (row) => (row.unknown > 0 ? `${String(row.unknown)} steps` : "—"),
+    cell: (row) =>
+      row.unknown > 0 ? (
+        <>
+          <CompactNumber value={row.unknown} /> {row.unknown === 1 ? "step" : "steps"}
+        </>
+      ) : (
+        "—"
+      ),
     sort: (row) => row.unknown,
     ...NUMBER,
   },
