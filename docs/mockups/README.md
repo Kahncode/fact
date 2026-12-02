@@ -10,4 +10,4 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 
 | Mockup | What | Approved |
 | --- | --- | --- |
-| `landing/index.html` | The landing page on sofact.dev (`docs/spec/20-site.md`), 1 Dec 2026 | The hero (layout, copy, behaviour); every section's layout and order; the fork section's explanation and button. Copy of the other sections is not final. Drop a Gemini image on a dashed box to see an illustration in place. |
+| _none open_ | | |

@@ -1,0 +1,41 @@
+---
+// The app's two small labels (ui/chip): a status chip (its dot and its words) and, with `tag`, a tag naming a label
+// in mono. Square, as everything is: no pills.
+import type { Status } from "../lib/status";
+import StatusDot from "./StatusDot.astro";
+
+interface Props {
+  status?: Status;
+  /** A PR's state rather than a status: its dot takes the PR colour. */
+  pr?: "open" | "merged" | "closed";
+  tag?: boolean;
+  class?: string;
+}
+
+const { status, pr, tag = false, class: className } = Astro.props;
+const prFill = { open: "bg-pr-open", merged: "bg-pr-merged", closed: "bg-pr-closed" };
+---
+
+{tag ? (
+  <span
+    class:list={[
+      "inline-block rounded-md border bg-card px-1.5 font-mono text-xs leading-5",
+      className,
+    ]}
+  >
+    <slot />
+  </span>
+) : (
+  <span
+    class:list={[
+      "inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+      className,
+    ]}
+  >
+    {status && <StatusDot status={status} size={8} />}
+    {pr && (
+      <span aria-hidden="true" class:list={["inline-block size-2 rounded-full", prFill[pr]]} />
+    )}
+    <slot />
+  </span>
+)}

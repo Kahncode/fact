@@ -1,0 +1,20 @@
+---
+// A margin note in handwriting (site/DESIGN.md, Hand note): Caveat in sage ink, slightly rotated (`tilt`, degrees),
+// placed absolutely beside what it talks about. `data-pencil-arrow="<id>"` has the pencil draw an arrow from it to
+// that element.
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"p"> & { tilt?: number; place?: string };
+const { class: className, tilt = -4, place = "", ...rest } = Astro.props;
+---
+
+<p
+  class:list={[
+    "hand-note absolute z-[5] font-hand text-[24px] leading-[1.05] font-bold text-sage-ink",
+    className,
+  ]}
+  style={`rotate:${String(tilt)}deg;${place}`}
+  {...rest}
+>
+  <slot />
+</p>

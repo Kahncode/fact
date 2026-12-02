@@ -1,0 +1,29 @@
+---
+// The page header: the navigation along the top of the hero (the copy and links are header.md's).
+import { landing, links, resolve, Cta } from "../lib/copy";
+import { z } from "astro/zod";
+import Button from "./Button.astro";
+
+const Nav = z.object({
+  nav: z.array(Cta.omit({ primary: true }).extend({ button: z.boolean().default(false) })),
+});
+const { data } = await landing("header", Nav);
+const all = await links();
+---
+
+<header class="relative z-[6]">
+  <nav class="flex items-center gap-4 py-4 text-[15px] whitespace-nowrap text-ink-muted sm:gap-6">
+    <span class="flex-1"></span>
+    {data.nav.map((item) =>
+      item.button ? (
+        <Button href={resolve(item.link, all)} size="sm" class="px-3.5 text-[15px] text-ink">
+          {item.label}
+        </Button>
+      ) : (
+        <a href={resolve(item.link, all)} class="hover:text-ink">
+          {item.label}
+        </a>
+      ),
+    )}
+  </nav>
+</header>

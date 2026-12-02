@@ -1,0 +1,30 @@
+---
+// A landing page section: the faint dot grid behind it and the page's width (1160 px). `alt` is the alternate
+// sunken paper with torn edges top and bottom (site/DESIGN.md, Torn section edge). Every section is a place the
+// pencil draws in when it scrolls into view (`data-pencil-section`, src/scripts/pencil.ts).
+interface Props {
+  id: string;
+  alt?: boolean;
+  class?: string;
+  wrapClass?: string;
+  label?: string;
+}
+
+const { id, alt = false, class: className, wrapClass, label } = Astro.props;
+---
+
+<section
+  id={id}
+  aria-label={label}
+  data-pencil-section
+  class:list={[
+    "relative py-[72px] min-[901px]:py-[112px]",
+    alt && "torn bg-paper-sunken",
+    className,
+  ]}
+>
+  <div class="dot-grid" aria-hidden="true"></div>
+  <div class:list={["wrap relative", wrapClass]}>
+    <slot />
+  </div>
+</section>
