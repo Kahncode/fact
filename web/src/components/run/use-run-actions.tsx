@@ -45,7 +45,7 @@ export function useRunActions(run: Run): { buttons: ReactNode; panel: ReactNode 
         <Icon name="instruct" />
         Add instruction
       </Button>
-      <Button variant="secondary" onClick={stop}>
+      <Button variant="destructive" onClick={stop}>
         <Icon name="stop" />
         Stop
       </Button>
