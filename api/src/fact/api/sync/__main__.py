@@ -66,6 +66,7 @@ async def run(max_seconds: float | None) -> int:
         "task_sync_done",
         finished=report.finished,
         repos=[(c.repo, c.issues, c.not_modified) for c in report.changes],
+        crawled=[(c.repo, c.pages, c.added) for c in report.crawled],
         hydrated=report.hydrated.read if report.hydrated else 0,
         gone=report.hydrated.gone if report.hydrated else [],
         closed_parents=report.closed_parents,

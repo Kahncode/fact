@@ -49,7 +49,9 @@ async def _sync(
     clock: Callable[[], float] | None = None,
 ) -> SyncReport:
     """One pass; `max_age` 0 makes the hydrate phase re-read every row."""
-    settings = app.state.settings.model_copy(update={"task_sync": TaskSyncSettings(hydrate_max_age_seconds=max_age)})
+    settings = app.state.settings.model_copy(
+        update={"task_sync": TaskSyncSettings(hydrate_max_age_seconds=max_age, crawl_pages_per_pass=0)}
+    )
     deadline = Deadline(seconds, clock) if clock else Deadline(seconds)
     return await sync_pass(settings, app.state.sessions, FakeApp(github), deadline)  # type: ignore[arg-type]
 

@@ -88,6 +88,8 @@ class TaskSyncSettings(_Section):
     dev_max_seconds: float = Field(default=60.0, gt=0)  # and gives it this time box
     rate_floor: int = Field(default=500, ge=0)  # an installation with fewer requests left is skipped until its reset
     hydrate_max_age_seconds: float = Field(default=600.0, ge=0)  # rows re-read in the hydrate phase past this age
+    crawl_interval_seconds: float = Field(default=86400.0, ge=0)  # a task repository is listed whole this often
+    crawl_pages_per_pass: int = Field(default=5, ge=0)  # pages of 100 issues a pass's crawl reads at most; 0: no crawl
 
 
 class AccessSettings(_Section):

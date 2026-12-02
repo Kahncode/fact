@@ -244,13 +244,20 @@ class MirroredTask(Base):
 
 
 class TaskCursor(Base):
-    """The changes phase's place in one task repository: its `since`, the ETag of that read, the rate budgets seen."""
+    """
+    The sync's place in one task repository: the changes phase's `since` and its ETag, the crawl's lap, the budgets.
+
+    The crawl lists the repository whole from time to time (`fact.api.sync.crawl`): `crawl_page` is the next page of
+    the lap going on (None: no lap), `crawl_done_at` when the last lap finished (None: never).
+    """
 
     __tablename__ = "task_cursors"
 
     repo: Mapped[str] = mapped_column(String(300), primary_key=True)  # "owner/repo"
     since: Mapped[datetime | None] = _ts()  # None: the next pass reads the repository whole
     etag: Mapped[str | None] = mapped_column(String(200))  # of the first page read with `since`
+    crawl_page: Mapped[int | None] = mapped_column(Integer)
+    crawl_done_at: Mapped[datetime | None] = _ts()
     # GitHub's rate limits last seen through this repository's token: {"core": {"remaining": n, "reset": epoch}, ...}
     budgets: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)

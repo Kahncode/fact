@@ -85,10 +85,11 @@ class MirrorGitHub:
             found = [self._rest(n, f) for n, f in sorted(self.issues.items(), reverse=True) if f.state == "open"]
         else:
             assert params["state"] == "all"
-            assert (params["sort"], params["direction"]) == ("updated", "asc")
+            assert (params["sort"], params["direction"]) in {("updated", "asc"), ("created", "asc")}
+            by_created = params["sort"] == "created"  # the crawl: oldest first, as numbers grow
             found = sorted(
                 (self._rest(n, f) for n, f in self.issues.items()),
-                key=lambda i: (i["updated_at"], i["number"]),
+                key=lambda i: (i["number"],) if by_created else (i["updated_at"], i["number"]),
             )
         since = datetime.fromisoformat(params["since"]) if "since" in params else None
         found = [i for i in found if since is None or datetime.fromisoformat(i["updated_at"]) >= since]
