@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -18,10 +19,18 @@ interface State {
   name?: string;
   paused: boolean;
   openRuns?: number;
+  visibility?: Schemas["ProjectDetail"]["visibility"];
+  /** The repositories the API finds not public when asked to make the project public. */
+  privateRepos?: string[];
   calls: string[];
 }
 
-function project(paused: boolean, openRuns = 0, name = "acme"): Schemas["ProjectDetail"] {
+function project(
+  paused: boolean,
+  openRuns = 0,
+  name = "acme",
+  visibility: Schemas["ProjectDetail"]["visibility"] = "private",
+): Schemas["ProjectDetail"] {
   return {
     id: 1,
     name,
@@ -32,7 +41,7 @@ function project(paused: boolean, openRuns = 0, name = "acme"): Schemas["Project
       { full_name: "acme/home", role: "backend", default_branch: "trunk", merge_order: 0 },
     ],
     paused,
-    visibility: "private",
+    visibility,
     open_runs: openRuns,
     held: [],
     settings: SETTINGS,
@@ -100,7 +109,7 @@ const INSIGHTS: Schemas["ProjectInsights"] = {
 };
 
 function serve(state: State) {
-  const current = () => project(state.paused, state.openRuns, state.name);
+  const current = () => project(state.paused, state.openRuns, state.name, state.visibility);
   server.use(
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(current())),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
@@ -114,6 +123,17 @@ function serve(state: State) {
     http.post("/api/v1/projects/{project}/resume", ({ response }) => {
       state.calls.push("resume");
       state.paused = false;
+      return response(200).json(current());
+    }),
+    http.put("/api/v1/projects/{project}/visibility", async ({ request, response }) => {
+      const { visibility } = await request.json();
+      state.calls.push(visibility);
+      if (visibility === "public" && state.privateRepos?.length) {
+        const detail = `acme cannot be public: not public on GitHub or not readable by the App: ${state.privateRepos.join(", ")}`;
+        // the schema declares no 409: the route raises it as an HTTPException
+        return response.untyped(HttpResponse.json({ detail }, { status: 409 }));
+      }
+      state.visibility = visibility;
       return response(200).json(current());
     }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
@@ -189,6 +209,45 @@ test("with open runs, the delete row pauses the project, then offers a disabled 
     ),
   ).toBeInTheDocument();
   expect(state.calls).toEqual(["pause"]);
+});
+
+test("Make public says what becomes readable, needs the name typed, then the row offers Make private", async () => {
+  const state: State = { paused: false, calls: [] };
+  serve(state);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Make public" }));
+  const dialog = screen.getByRole("dialog", { name: "Make acme public" });
+  expect(within(dialog).getByText("step logs and agent transcripts")).toBeInTheDocument();
+  expect(within(dialog).getByText(/scrubber is best-effort/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/cannot recall what was already seen/)).toBeInTheDocument();
+  const confirm = within(dialog).getByRole("button", { name: "Make public" });
+  const name = within(dialog).getByRole("textbox", { name: "Type acme to confirm" });
+  fireEvent.change(name, { target: { value: "acm" } });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(name, { target: { value: "acme" } });
+  fireEvent.click(confirm);
+
+  const row = await screen.findByRole("group", { name: "This project is public" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(within(row).getByRole("button", { name: "Make private" }));
+
+  expect(await screen.findByRole("button", { name: "Make public" })).toBeInTheDocument();
+  expect(state.calls).toEqual(["public", "private"]);
+});
+
+test("a refused Make public shows the repositories that are not public in the dialog", async () => {
+  const state: State = { paused: false, privateRepos: ["acme/home", "acme/api"], calls: [] };
+  serve(state);
+  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Make public" }));
+  const dialog = screen.getByRole("dialog", { name: "Make acme public" });
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "acme" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Make public" }));
+
+  expect(await within(dialog).findByText(/acme\/home, acme\/api/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Make private" })).not.toBeInTheDocument();
 });
 
 test("the header edits the project file on GitHub; each pencil shows its section's lines", async () => {

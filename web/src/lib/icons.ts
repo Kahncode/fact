@@ -45,6 +45,8 @@ import {
   Monitor,
   Moon,
   Sun,
+  Globe,
+  Lock,
   type LucideIcon,
 } from "lucide-react";
 
@@ -96,6 +98,8 @@ export const Icons = {
   sync: RefreshCw,
   add: Plus,
   delete: Trash,
+  makePublic: Globe, // Make public: anyone reads the project
+  makePrivate: Lock, // Make private
   download: Download,
   mail: Mail, // sends an email (a sign-in link)
   // the user menu's theme choice
