@@ -7,11 +7,13 @@ from pathlib import Path
 import pytest
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.core.models import Notification
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from sqlalchemy import update
 
 RUN = {"workflow_id": "wf-1", "project": "issues", "task_key": "gh:acme/app#1", "workflow_type": "standard"}
 
@@ -68,10 +70,12 @@ async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_s
     run_id = await _ended_with_prs_open(client, 5)
     await _sync(app, github)
     note = (await client.get("/api/v1/notifications", params={"resolved": "all"})).json()["items"][0]
-    await client.post(f"/api/v1/notifications/{note['id']}/unresolve")
+    async with app.state.sessions() as session:  # back in the inbox, as no route puts it
+        await session.execute(update(Notification).where(Notification.id == note["id"]).values(resolved_at=None))
+        await session.commit()
     github.requests.clear()
 
     await _sync(app, github)
 
-    assert await _state(client, run_id) == ("merged", 0)  # the sweep reads the state: an undo does not hold
+    assert await _state(client, run_id) == ("merged", 0)  # the sweep reads the state: a reopened one does not stay
     assert not github.paths("GET", "/repos/acme/app/pulls/5")  # not read again

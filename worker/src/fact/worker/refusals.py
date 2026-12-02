@@ -6,14 +6,15 @@ machine and pool, the home SHA, the sandbox, the file and line), titled by whose
 
 - `project` and `access`: addressed to the project, keyed `version_refused:<project>:...`. The worker is the only one
   that knows when the project's next version loads and is made current, so it resolves them then, through the API's
-  own route (`POST /notifications/{id}/resolve`), best effort: a failure only leaves them in the inbox until the next
-  load. They are matched by key, not by the notification's project, so one an older worker sent without its project
-  goes too.
+  service route for refusals (`POST /refusals/resolve` with the project), best effort: a failure only leaves them in
+  the inbox until the next load. They are matched by key, not by the notification's project, so one an older worker
+  sent without its project goes too.
 - `factory` and `machine` (factory problems): addressed to the factory, with no project, keyed by where and why
   (`machine_refused:control:<cause>`, `machine_refused:runner:<machine id>:<cause>`, `factory_refused:<cause>:<subject>`),
   so a runner without Docker is one notification however many projects it refuses. The worker that sent one
-  resolves it (`resolve_key`) at its next check of that cause that passes (`fact.worker.config_versions`); a runner
-  through `POST /runner/notifications/resolve`, for its own machine only. A process's memory of what it sent dies
+  resolves it (`resolve_key`) at its next check of that cause that passes (`fact.worker.config_versions`): the control
+  worker through `POST /refusals/resolve` with its key, a runner through `POST /runner/notifications/resolve`, for its
+  own machine only. A process's memory of what it sent dies
   with it, so after its first config round a worker resolves those a previous one sent that nothing fails on now
   (`sweep_control`, `sweep_runner`): Docker up after a restart, the upgrade a `fact` range only newer versions satisfy.
 """
@@ -150,22 +151,28 @@ async def notify_refused(
             log.warning("refusal_not_notified", project=item.project, error=str(exc))
 
 
+RESOLVE = "/api/v1/refusals/resolve"  # the control worker's: `error` refusals only, by key or by project
+
+
+async def _resolve(http: httpx.AsyncClient, api_url: str, body: dict[str, str]) -> None:
+    (await http.post(api_url.rstrip("/") + RESOLVE, json=body)).raise_for_status()
+
+
 async def _resolve_matching(http: httpx.AsyncClient, api_url: str, matches: Callable[[str], bool]) -> None:
-    base = api_url.rstrip("/")
+    """Resolve each open refusal whose key `matches`, listed first: the control worker's sweep."""
     response = await http.get(
-        f"{base}/api/v1/notifications", params={"kind": NotificationKind.ERROR.value, "limit": PAGE}
+        f"{api_url.rstrip('/')}/api/v1/notifications", params={"kind": NotificationKind.ERROR.value, "limit": PAGE}
     )
     response.raise_for_status()
     for item in response.json()["items"]:
-        if matches(str(item.get("dedupe_key", ""))):
-            (await http.post(f"{base}/api/v1/notifications/{item['id']}/resolve")).raise_for_status()
+        if matches(key := str(item.get("dedupe_key", ""))):
+            await _resolve(http, api_url, {"dedupe_key": key})
 
 
 async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str) -> None:
-    """Resolve every open refusal of `project`: a version of it now loads."""
-    prefix = f"{VERSION_REFUSED}{project}:"
+    """Resolve every open refusal of `project` (`version_refused:<project>:`): a version of it now loads."""
     try:
-        await _resolve_matching(http, api_url, lambda key: key.startswith(prefix))
+        await _resolve(http, api_url, {"project": project})
     except httpx.HTTPError as exc:
         log.warning("refusals_not_resolved", project=project, error=str(exc))
 
@@ -177,7 +184,7 @@ async def resolve_key(http: httpx.AsyncClient, api_url: str, key: str, who: Who 
             url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
             (await http.post(url, json={"dedupe_key": key})).raise_for_status()
         else:
-            await _resolve_matching(http, api_url, lambda found: found == key)
+            await _resolve(http, api_url, {"dedupe_key": key})
     except httpx.HTTPError as exc:
         log.warning("refusal_not_resolved", key=key, error=str(exc))
 

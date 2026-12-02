@@ -78,22 +78,6 @@ async def test_severity_defaults_by_kind_and_project_comes_from_the_run(client: 
     assert unknown.status_code == HTTPStatus.NOT_FOUND
 
 
-async def test_resolve_by_hand_and_undo(client: AsyncClient) -> None:
-    run_id = await _run_id(client)
-    created = (await client.post("/api/v1/notifications", json=_body(run_id, "g"))).json()
-    resolved = await client.post(f"/api/v1/notifications/{created['id']}/resolve")
-    assert resolved.status_code == HTTPStatus.OK
-    assert resolved.json()["resolved_at"] is not None
-    assert (await client.get("/api/v1/notifications")).json()["items"] == []
-
-    undone = (await client.post(f"/api/v1/notifications/{created['id']}/unresolve")).json()
-
-    assert (undone["resolved_at"], undone["read_at"]) == (None, None)  # read and resolved are separate
-    assert [n["id"] for n in (await client.get("/api/v1/notifications")).json()["items"]] == [created["id"]]
-    for action in ("resolve", "unresolve"):
-        assert (await client.post(f"/api/v1/notifications/999/{action}")).status_code == HTTPStatus.NOT_FOUND
-
-
 async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: AsyncClient) -> None:
     run_id = await _run_id(client)
     ids = {}
@@ -104,7 +88,7 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
         ("done", run_id, {"kind": "run_finished"}),
     ):
         ids[key] = (await client.post("/api/v1/notifications", json=_body(run, key, **extra))).json()["id"]
-    await client.post(f"/api/v1/notifications/{ids['done']}/resolve")
+    await client.post(f"/api/v1/notifications/{ids['done']}/read")  # it asks nothing: read, it is resolved
 
     async def listed(**params: str) -> list[int]:
         listing = (await client.get("/api/v1/notifications", params=params)).json()

@@ -41,17 +41,26 @@ def retry_policy(retry: Retry) -> RetryPolicy:
     )
 
 
-def task_queue(
-    name: str, spec: ActivitySpec, handle: WorkspaceHandle | None, pool: str | None = None, *, past_cap: bool = False
+def task_queue(  # noqa: PLR0913 - the queues are keyword-only
+    name: str,
+    spec: ActivitySpec,
+    handle: WorkspaceHandle | None,
+    pool: str | None = None,
+    *,
+    past_cap: bool = False,
+    run_queue: str | None = None,
 ) -> str:
     """
     Return the control queue, or for a `workspace` activity the queue of the runner machine holding the workspace.
 
     Without a handle, `prepare_workspace` goes to `pool`'s queue: the runner that takes it returns its machine's. A
-    light workspace (`past_cap`) goes to the pool's past-cap queue, which runners poll without a free slot.
+    light workspace (`past_cap`) goes to the pool's past-cap queue, which runners poll without a free slot. A run with
+    its own runner (`run_queue`: a `github` pool's job) prepares on that runner's queue, light or not.
     """
     if spec.zone == "control":
         return CONTROL_QUEUE
+    if handle is None and name == PREPARE_WORKSPACE and run_queue is not None:
+        return run_queue
     if handle is None and name == PREPARE_WORKSPACE and pool is not None:
         return past_cap_queue(pool) if past_cap else runner_queue(pool)
     if handle is None:
@@ -69,11 +78,13 @@ async def call_activity[T](  # noqa: PLR0913 - the options are keyword-only
     pool: str | None = None,
     max_duration: timedelta | None = None,
     retry: Retry | None = None,
+    run_queue: str | None = None,
 ) -> T:
     """
     Schedule activity `name` as its spec says and return its result; `max_duration` replaces the spec's default.
 
-    `retry` replaces the spec's retry policy: a poll's slower fallback interval once webhooks wake it.
+    `retry` replaces the spec's retry policy: a poll's slower fallback interval once webhooks wake it. `run_queue`: the
+    queue of the run's own runner, where `prepare_workspace` goes (`task_queue`).
 
     The maximum duration bounds each attempt; with unlimited retries (`maximum_attempts` 0) it bounds them all, and
     the spec's `attempt_duration` (when set) each attempt.
@@ -85,7 +96,9 @@ async def call_activity[T](  # noqa: PLR0913 - the options are keyword-only
         name,
         arg,
         result_type=result_type,
-        task_queue=task_queue(name, spec, handle, pool, past_cap=isinstance(arg, WorkspaceSpec) and arg.light),
+        task_queue=task_queue(
+            name, spec, handle, pool, past_cap=isinstance(arg, WorkspaceSpec) and arg.light, run_queue=run_queue
+        ),
         start_to_close_timeout=spec.attempt_duration or duration,
         schedule_to_close_timeout=duration if retry.maximum_attempts == 0 else None,
         heartbeat_timeout=HEARTBEAT_TIMEOUT,

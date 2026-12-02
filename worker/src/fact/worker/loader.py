@@ -31,7 +31,7 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.factory_project import PROJECT_NAME, is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
-from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
+from fact.core.pools import CONTAINER_POOLS, DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     ProjectConfig,
@@ -284,9 +284,9 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         default_sandbox = config.default_sandbox if config is not None else None
         workflows = checked_workflows(project, checkout, sha, config)
         images: Mapping[str, str] = {}
-        if pool.kind == "docker":
+        if pool.kind in CONTAINER_POOLS:  # a `github` pool's job builds its images itself, from the home SHA
             names = sandbox_names(project, checkout, default_sandbox, workflows)
-            images = await sandbox_images(project, checkout, names) if build_sandboxes else {}
+            images = await sandbox_images(project, checkout, names) if build_sandboxes and pool.kind == "docker" else {}
     except WorkflowLoadError as exc:
         exc.pool = exc.pool or (config.runner_pool if config is not None else DEFAULT_POOL)
         raise
