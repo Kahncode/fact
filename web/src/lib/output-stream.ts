@@ -1,12 +1,15 @@
 import { useMemo, useSyncExternalStore } from "react";
 
+import { stepOutputUrl, type OutputName, type StepAttempt } from "@/api/run-queries";
+
 // A step's output, followed live (docs/spec/10-observability.md, How data flows):
-// `GET /api/v1/steps/<id>/output/<log|transcript>/stream?offset=N` sends the file from the offset, then each chunk
+// `GET /api/v1/runs/<run>/stages/<stage>/attempts/<n>/output/<log|transcript>/stream?offset=N` (`stepOutputUrl`)
+// sends the file from the offset, then each chunk
 // appended to it (`output`, data `{offset, text}`, the offset also the event id), `reset` when a retried attempt
 // emptied it, and `end` once the step ended and the whole file was sent. The browser reconnects by itself with
 // `Last-Event-ID`, so a dropped stream resumes where it was; a closed one reopens from the last offset.
 
-export type OutputName = "log" | "transcript";
+export type { OutputName, StepAttempt };
 export type StreamState = "connecting" | "live" | "ended" | "error";
 
 export interface OutputSnapshot<T> {
@@ -25,11 +28,6 @@ interface OutputEvent {
   text: string;
 }
 
-export function outputStreamUrl(stepId: string, name: OutputName, offset: number): string {
-  const path = `/api/v1/steps/${encodeURIComponent(stepId)}/output/${name}/stream`;
-  return `${path}?offset=${String(offset)}`;
-}
-
 /** One output file's lines, with `map` applied once per line (a line it maps to undefined is dropped). */
 export class OutputStream<T> {
   private items: T[] = [];
@@ -42,7 +40,7 @@ export class OutputStream<T> {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
-    private readonly stepId: string,
+    private readonly step: StepAttempt,
     private readonly name: OutputName,
     private readonly map: (line: string) => T | undefined,
   ) {
@@ -62,7 +60,7 @@ export class OutputStream<T> {
 
   private open() {
     if (this.state === "ended" || this.source) return;
-    const source = new EventSource(outputStreamUrl(this.stepId, this.name, this.offset));
+    const source = new EventSource(stepOutputUrl(this.step, this.name, this.offset));
     this.source = source;
     source.onopen = () => {
       this.setState("live");
@@ -135,12 +133,16 @@ export class OutputStream<T> {
   }
 }
 
-/** Follows a step's output for as long as the calling component is mounted. */
+/** Follows a step attempt's output for as long as the calling component is mounted. */
 export function useOutputStream<T>(
-  stepId: string,
+  step: StepAttempt,
   name: OutputName,
   map: (line: string) => T | undefined,
 ): OutputSnapshot<T> {
-  const stream = useMemo(() => new OutputStream(stepId, name, map), [stepId, name, map]);
+  const { run_id, stage_id, attempt } = step;
+  const stream = useMemo(
+    () => new OutputStream({ run_id, stage_id, attempt }, name, map),
+    [run_id, stage_id, attempt, name, map],
+  );
   return useSyncExternalStore(stream.subscribe, stream.getSnapshot);
 }

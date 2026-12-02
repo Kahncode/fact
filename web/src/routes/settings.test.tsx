@@ -42,6 +42,7 @@ function project(
     ],
     paused,
     visibility,
+    access: "write",
     open_runs: openRuns,
     held: [],
     settings: SETTINGS,

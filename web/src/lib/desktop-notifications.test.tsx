@@ -115,6 +115,7 @@ test("a notification created while the app is open shows on the desktop, and cli
           repositories: [],
           held: [],
           visibility: "private",
+          access: "write",
           open_runs: 0,
         },
       ]),

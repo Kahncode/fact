@@ -15,6 +15,7 @@ function project(name: string): Schemas["ProjectOut"] {
     repositories: [],
     paused: false,
     visibility: "private",
+    access: "write",
     open_runs: 0,
     held: [],
   };

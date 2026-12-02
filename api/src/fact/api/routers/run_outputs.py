@@ -69,7 +69,7 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
     return row
 
 
-@router.get("/runs/{run_id}/outputs", dependencies=[USER, project("read", by_run())])
+@router.get("/runs/{run_id}/outputs", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
     if await session.get(Run, run_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
