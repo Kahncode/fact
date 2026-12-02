@@ -8,8 +8,8 @@ window; without it, compared with the previous window of the same length. The da
 always count every run that ended in the window, whenever it was created.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 
 from fact.api.insight_figures import figures, stage_days, time_days
@@ -19,6 +19,7 @@ from fact.api.insight_stages import stage_insights
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.insight_versions import History, read_history, version_insights
 from fact.api.insights import Seen, Window, read_runs, run_days
+from fact.api.run_predicates import RunFacts
 from fact.api.run_schemas import ManifestStage
 from fact.core.models import Run, Step
 from sqlalchemy import select
@@ -33,12 +34,13 @@ class UnknownVersionError(LookupError):
 class Slice:
     runs: Sequence[Run]
     steps: Sequence[Step]
+    facts: Mapping[str, RunFacts] = field(default_factory=dict)
 
 
 def _of_version(seen: Seen, history: History, number: int) -> Slice:
     runs = [r for r in seen.runs if history.of_run.get(r.id) == number]
     ids = {r.id for r in runs}
-    return Slice(runs, [s for s in seen.steps if s.run_id in ids])
+    return Slice(runs, [s for s in seen.steps if s.run_id in ids], seen.facts)
 
 
 @dataclass(frozen=True)
@@ -55,7 +57,7 @@ async def _compared(scope: _Scope, seen: Seen, history: History, version: int | 
         window = scope.window
         earlier = Window(window.start - (window.end - window.start), window.start)
         previous = await read_runs(scope.session, scope.project_id, earlier, scope.workflow_type)
-        return Slice(seen.runs, seen.steps), Slice(previous.runs, previous.steps)
+        return Slice(seen.runs, seen.steps, seen.facts), Slice(previous.runs, previous.steps, previous.facts)
     current = _of_version(seen, history, version)
     return current, _of_version(seen, history, version - 1) if version > 1 else None
 
@@ -78,7 +80,7 @@ def _stages(
     current: Slice, previous: Slice | None, history: History, days: dict[str, list[StageDay]], window: list[date]
 ) -> list[StageInsight]:
     before = (
-        {s.stage_id: s.machine_seconds_per_run for s in stage_insights(previous.runs, previous.steps)}
+        {s.stage_id: s.machine_seconds_per_run for s in stage_insights(previous.runs, previous.steps, previous.facts)}
         if previous
         else {}
     )
@@ -92,7 +94,7 @@ def _stages(
                 "previous_machine_seconds_per_run": before.get(stage.stage_id),
             }
         )
-        for stage in stage_insights(current.runs, current.steps)
+        for stage in stage_insights(current.runs, current.steps, current.facts)
     ]
 
 

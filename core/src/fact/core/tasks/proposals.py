@@ -7,21 +7,29 @@ created with its labels, then made its parent's sub-issue, linked to its blocker
 ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
 same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
 and writes each link and status only if still missing.
+
+The labels a proposal may give a task are fact's to decide, not the agent's (GitHub creates any label it is given):
+a `type:*` naming a work type fact defines (or `type:epic`), a `complexity:*` naming a complexity, and any label
+outside the `fact:*`, `type:*`, `complexity:*` and `priority:*` namespaces. The others are dropped and named in the
+result's `dropped_labels`, never silently.
 """
 
 import re
 from typing import Protocol, runtime_checkable
 
-from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
-from fact.core.holds import NEEDS_HUMAN
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
 from fact.core.tasks.base import TaskStatus
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START, with_context
-from fact.core.types import PRIORITIES, Priority
+from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
 
-# labels only the factory sets, or that `ready`, `idea` and `priority` decide: dropped from a proposal's own labels
-_RESERVED = {READY_LABEL, PLANNED_LABEL, IDEA_LABEL, NEEDS_HUMAN, "fact:running", AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL}
+# the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:running`):
+# a proposal's edit never adds or removes one of their labels by name
+_OWN_NAMESPACES = ("fact:", "priority:")
+# the labels of fact's namespaces a proposal may give a task; any other `fact:*`, `type:*`, `complexity:*` or
+# `priority:*` is dropped
+_ALLOWED = {f"type:{t}" for t in (*WORK_TYPES, EPIC_TYPE)} | {f"complexity:{c}" for c in COMPLEXITIES}
+_NAMESPACES = ("fact:", "type:", "complexity:", "priority:")
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 CRITERIA_HEADING = "## Acceptance criteria"
 
@@ -94,9 +102,24 @@ def _created_labels(task: ProposedTask) -> tuple[list[str], list[str]]:
     return add, [*remove, IDEA_LABEL]
 
 
-def _own_labels(labels: list[str]) -> list[str]:
-    reserved = {name.lower() for name in _RESERVED}
-    return [name for name in labels if name.lower() not in reserved and not name.lower().startswith("priority:")]
+def _own_labels(labels: list[str]) -> tuple[list[str], list[str]]:
+    """Split the labels a proposal gives a task into those fact writes and those it drops (`_ALLOWED`)."""
+    kept: list[str] = []
+    dropped: list[str] = []
+    for name in labels:
+        lower = name.strip().lower()
+        allowed = lower in _ALLOWED or not lower.startswith(_NAMESPACES)
+        (kept if allowed else dropped).append(name)
+    return kept, dropped
+
+
+def _removable(labels: list[str]) -> tuple[list[str], list[str]]:
+    """Split the labels an edit removes into those fact removes and those it refuses: any `fact:*` or `priority:*`."""
+    kept: list[str] = []
+    refused: list[str] = []
+    for name in labels:
+        (refused if name.strip().lower().startswith(_OWN_NAMESPACES) else kept).append(name)
+    return kept, refused
 
 
 def _priority_labels(priority: Priority) -> tuple[list[str], list[str]]:
@@ -115,7 +138,7 @@ def _context(body: str) -> str | None:
     return body[start + len(CONTEXT_START) : end] if end >= 0 else None
 
 
-async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id: str) -> None:
+async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id: str) -> list[str]:
     """Bring a task an earlier Apply created in line with the proposal: title, body (context kept), labels."""
     current = await writer.read_body(key)
     body = _created_body(task, run_id)
@@ -127,30 +150,35 @@ async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id
         priority_add, priority_remove = _priority_labels(task.priority)
     else:
         priority_add, priority_remove = [], [f"priority:{p}" for p in PRIORITIES]
-    await writer.set_labels(
-        key, add=[*_own_labels(task.labels), *add, *priority_add], remove=[*remove, *priority_remove]
-    )
+    own, dropped = _own_labels(task.labels)
+    await writer.set_labels(key, add=[*own, *add, *priority_add], remove=[*remove, *priority_remove])
+    return dropped
 
 
 async def _create(
     writer: TaskWriter, task: ProposedTask, run_id: str, keys: dict[str, str], found: dict[str, str]
-) -> str:
-    """Create the task (or update the one an earlier try created), then its parent link, blockers and status."""
+) -> tuple[str, list[str]]:
+    """
+    Create the task (or update the one an earlier try created), then its parent link, blockers and status.
+
+    Return its key and the labels of the proposal it was not given.
+    """
     key = found.get(marker(run_id, task.ref))
     if key is None:
-        labels = [*_own_labels(task.labels), *_created_labels(task)[0]]
+        own, dropped = _own_labels(task.labels)
+        labels = [*own, *_created_labels(task)[0]]
         if task.priority is not None:
             labels.append(f"priority:{task.priority}")
         key = await writer.create(task.title, _created_body(task, run_id), labels)
     else:
-        await _update_found(writer, key, task, run_id)
+        dropped = await _update_found(writer, key, task, run_id)
     if task.parent is not None:
         await writer.set_parent(key, keys.get(task.parent, task.parent))
     for dep in task.depends_on:
         await writer.add_blocker(key, keys.get(dep, dep))
     if not task.idea:  # an idea is outside the backlog: no status
         await writer.advance_status(key, _status(task.ready))
-    return key
+    return key, dropped
 
 
 async def _edited_body(writer: TaskWriter, edit: TaskEdit) -> str | None:
@@ -166,9 +194,11 @@ async def _edited_body(writer: TaskWriter, edit: TaskEdit) -> str | None:
     return body if body != current else None
 
 
-async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> None:
+async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> list[str]:
+    """Write the edit; return the labels it adds or removes that fact did not write."""
     await writer.edit(edit.key, title=edit.title, body=await _edited_body(writer, edit))
-    add, remove = _own_labels(edit.add_labels), _own_labels(edit.remove_labels)
+    (add, dropped), (remove, refused) = _own_labels(edit.add_labels), _removable(edit.remove_labels)
+    dropped = list(dict.fromkeys([*dropped, *refused]))
     if edit.ready is not None:
         ready_add, ready_remove = _status_labels(edit.ready)
         add, remove = [*add, *ready_add], [*remove, *ready_remove, IDEA_LABEL]  # planned now: no longer an idea
@@ -183,15 +213,20 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> Non
         await writer.add_blocker(edit.key, keys.get(dep, dep))
     if edit.ready is not None:
         await writer.advance_status(edit.key, _status(edit.ready))
+    return dropped
 
 
 async def apply(writer: TaskWriter, proposal: Proposal, run_id: str) -> ApplyResult:
     """Write `proposal` through `writer`: the tasks to create in dependency order, then the edits."""
     keys: dict[str, str] = {}
+    dropped: dict[str, list[str]] = {}
     ordered = proposal.ordered()
     found = await writer.find_marked([marker(run_id, task.ref) for task in ordered]) if ordered else {}
     for task in ordered:
-        keys[task.ref] = await _create(writer, task, run_id, keys, found)
+        keys[task.ref], labels = await _create(writer, task, run_id, keys, found)
+        if labels:
+            dropped[keys[task.ref]] = labels
     for edit in proposal.edit:
-        await _edit(writer, edit, keys)
-    return ApplyResult(created=keys, edited=[edit.key for edit in proposal.edit])
+        if labels := await _edit(writer, edit, keys):
+            dropped[edit.key] = list(dict.fromkeys([*dropped.get(edit.key, []), *labels]))
+    return ApplyResult(created=keys, edited=[edit.key for edit in proposal.edit], dropped_labels=dropped)

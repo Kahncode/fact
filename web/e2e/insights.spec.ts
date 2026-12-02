@@ -39,7 +39,10 @@ test("a workflow's dashboard shows its numbers, run times, stages and versions, 
 }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/projects/demo/insights");
-  await page.getByRole("button", { name: "Workflow standard" }).click();
+  await page
+    .getByRole("navigation", { name: "Insights" })
+    .getByRole("link", { name: "standard" })
+    .click();
 
   await expect(page).toHaveURL(/[?&]workflow=standard/);
   await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("15");

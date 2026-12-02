@@ -81,7 +81,7 @@ A heading is a **level**, not a size: use the level's component and never put `t
 
 ## Layout
 
-Pages are centred in `Page` (`web/src/components/page.tsx`): `wide` 1280 px (data pages, pane layouts), `narrow` 896 px (a page with little to show). Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer lines. Below 1280 px a sidebar moves under its main column and the step panel becomes a sheet; the Inbox's list and item pane stay side by side. One table per page fills its column so tables line up.
+Pages are centred in `Page` (`web/src/components/page.tsx`): `wide` 1280 px (data pages, pane layouts), `narrow` 896 px (a page with little to show). Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer lines. A tab's left sidebar (`SideNav`) sits beside the title and content inside the same 1280 px; the graph and the step panel share what remains. Below 1280 px a sidebar moves under its main column and the step panel becomes a sheet; the Inbox's list and item pane stay side by side. One table per page fills its column so tables line up.
 
 ## Components
 
@@ -112,6 +112,8 @@ Each row: the component (existing one in `web/src/components/`, or **new** if it
 | `KeyValue` (`ui/key-value`; the task sidebar) | Group title (Label style), then rows: muted key left, mono value right. |
 | `Empty`, `NoMatch`, `ErrorState`, `Loading`, `Refreshing` (`states`) | One pattern for loading, empty and error. An empty state has its sketch (one per meaning, `sketches.tsx`); a list a filter emptied gets one quiet line with Clear filters, never a sketch. |
 | `TaskLink`, `PullRequestLink` (`links`) | A task always links to fact's page with a small tracker badge; a PR is a state-coloured icon and its number. |
+| `StepTasks` (`run/step-tasks`) | The tasks a step filed, in its panel: a Subsection heading with the count, then a group per Created and Edited (Label-style title, a card of rows); a row is the task's title linking to its page, its short key (mono, muted) and the tracker badge, or a `TaskLink` when the mirror has no title. |
+| `SideNav` (`ui/side-nav`) | A tab's left sidebar that picks its view (Insights first; `11-ui-and-notifications.md`, Insights navigation): 13rem (`w-52`), not collapsible, navigation only, beside the page's title and content from `lg` (`Page`'s `sidebar`) and above them below it. Groups: a title in the Label style (with a down chevron) and its items indented on a left rule; a group without a title lists its items at the top level. An item is a link (a pick is a URL, usually a search parameter), 32 px, an icon, its label, an optional mono bold count at the right and optional sub-items, indented the same; hover `paper-sunken`, the current item `sage-soft` with `font-medium` and `aria-current="page"` (the caller says which is current, not the router's match). |
 | `ProjectTabs`, `HandCircle` | The active tab is circled by hand; Settings sits apart. What a viewer gets comes from `useAllowed()` (`lib/access`): Settings needs `admin`, the Inbox and onboarding `write`; an anonymous visitor also gets no project switcher and no notifications. |
 | Run graph (`run/graph-*`) | A node's 2 px border is its status; dashed when not started; taken edges `graph-taken`, untaken dashed. No hand-drawn touch. |
 | Log / transcript | Mono 12 px on `card`; ANSI colours from tokens. |

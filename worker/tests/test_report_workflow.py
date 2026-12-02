@@ -2,7 +2,14 @@
 
 import importlib
 
-from fact.core.activity_contract import AGENT_STEP, APPLY_PROPOSAL, CHECKPOINT, PREPARE_WORKSPACE, AgentStepInput
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    APPLY_PROPOSAL,
+    CHECKPOINT,
+    PREPARE_WORKSPACE,
+    RECORD_STEP_OUTCOME,
+    AgentStepInput,
+)
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.types import RunResult, StepResult
@@ -38,13 +45,14 @@ class Reporter:
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         self.steps.append(spec)
-        outputs = {"status": "done", "summary": "the report", **self.answer}
+        outputs = {"status": "done", "summary": "the report", "step_id": "step-report", **self.answer}
         return StepResult(outcome=StepOutcome.PASSED, summary="the report", outputs=outputs)
 
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         self.applied.append(spec)
-        return ApplyResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create, 9)})
+        created = {t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create, 9)}
+        return ApplyResult(created=created, edited=[e.key for e in spec.proposal.edit])
 
 
 async def _run(reporter: Reporter, run_id: str) -> tuple[RunResult, FakeActivities]:
@@ -63,6 +71,10 @@ async def test_report_files_its_findings_planned_never_ready() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED  # the Apply's tasks are its output
     assert [o.data["created"] for o in result.outputs] == [{"dead": "gh:acme/widget#9"}]
+    [step] = fakes.of(RECORD_STEP_OUTCOME)
+    assert (step.step_id, step.outcome) == ("step-report", None)  # the report step keeps its outcome
+    assert step.outputs["tasks"] == {"created": ["gh:acme/widget#9"], "edited": []}
+    assert step.outputs["summary"] == "the report"  # next to what it already recorded
     [applied] = reporter.applied
     assert [t.ready for t in applied.proposal.create] == [False]  # a finding never starts by itself
     assert applied.notify  # nobody watches: each task created is one `task_filed` (`test_apply_proposal.py`)
@@ -84,10 +96,11 @@ async def test_a_report_only_files_tasks_and_only_ties_them_to_each_other() -> N
 
 async def test_a_report_with_no_finding_still_succeeds() -> None:
     reporter = Reporter(CLEAN)
-    result, _ = await _run(reporter, "run-report-clean")
+    result, fakes = await _run(reporter, "run-report-clean")
 
     assert result.outcome == RunOutcome.SUCCEEDED  # not `nothing_to_do`: that would hold the scheduled task
     assert [t for a in reporter.applied for t in a.proposal.create] == []
+    assert not fakes.of(RECORD_STEP_OUTCOME)  # the step filed nothing: no `tasks` on it
 
 
 def test_a_report_never_waits_for_a_person() -> None:

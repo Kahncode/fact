@@ -1127,8 +1127,12 @@ export interface paths {
          * @description Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.
          *
          *     Filters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`
-         *     (created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.
-         *     Only the runs of the viewer's own projects (`listed`).
+         *     (created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):
+         *     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
+         *     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
+         *     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
+         *     Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+         *     (`listed`).
          */
         get: operations["list_runs_api_v1_runs_get"];
         put?: never;
@@ -2051,6 +2055,12 @@ export interface components {
          */
         AuthorType: "person" | "agent" | "fact";
         /**
+         * Bucket
+         * @description How a run ended, as Insights' runs per day stacks it.
+         * @enum {string}
+         */
+        Bucket: "auto_merged" | "human_review" | "other" | "failed";
+        /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
          *
@@ -2591,6 +2601,12 @@ export interface components {
             /** Loops To */
             loops_to?: string | null;
         };
+        /**
+         * Merge
+         * @description A change set's classification: the label classify put on its PRs.
+         * @enum {string}
+         */
+        Merge: "auto_merged" | "human_review";
         /** MessageIn */
         MessageIn: {
             /** Text */
@@ -3791,6 +3807,11 @@ export interface components {
             /** Wants Slot */
             wants_slot: boolean;
         };
+        /**
+         * RunSort
+         * @enum {string}
+         */
+        RunSort: "newest" | "cost" | "duration";
         /** RunStart */
         RunStart: {
             /**
@@ -6133,6 +6154,16 @@ export interface operations {
                 workflow_id?: string | null;
                 since?: string | null;
                 until?: string | null;
+                version?: number | null;
+                stage?: string | null;
+                attempts?: number | null;
+                min_attempts?: number | null;
+                max_attempts?: number | null;
+                failed_stage?: string | null;
+                needed_person?: boolean | null;
+                merge?: components["schemas"]["Merge"] | null;
+                bucket?: components["schemas"]["Bucket"] | null;
+                sort?: components["schemas"]["RunSort"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -6147,6 +6178,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description How many runs the filters match. */
+                    "X-Total-Count"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6919,6 +6952,16 @@ export interface operations {
                 workflow_id?: string | null;
                 since?: string | null;
                 until?: string | null;
+                version?: number | null;
+                stage?: string | null;
+                attempts?: number | null;
+                min_attempts?: number | null;
+                max_attempts?: number | null;
+                failed_stage?: string | null;
+                needed_person?: boolean | null;
+                merge?: components["schemas"]["Merge"] | null;
+                bucket?: components["schemas"]["Bucket"] | null;
+                sort?: components["schemas"]["RunSort"] | null;
                 project?: string | null;
                 limit?: number;
                 offset?: number;
@@ -6932,6 +6975,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description How many runs the filters match. */
+                    "X-Total-Count"?: number;
                     [name: string]: unknown;
                 };
                 content: {

@@ -19,7 +19,7 @@ from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from fact.api.insight_stages import FAILED
+from fact.api.run_predicates import FAILED
 from fact.api.scheduler import preview
 from fact.core.db import byte_order
 from fact.core.enums import ChangeSetState, OutputType

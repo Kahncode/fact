@@ -7,6 +7,7 @@ import {
   Coins,
   Copy,
   Check,
+  ChevronDown,
   ChevronRight,
   DiagramFlowHorizontal,
   ExternalLink,
@@ -77,6 +78,7 @@ export const Icons = {
   passed: CircleCheck,
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
+  navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
   edit: Pencil,
   ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
   info: Info,
