@@ -1,0 +1,59 @@
+---
+// The privacy page (docs/spec/20-site.md, Signup): the copy is src/content/legal/privacy.md; who runs the list and how
+// to reach them come from src/data/links.yaml, never typed here. A production build (SITE_ENV=production) fails while
+// either is empty; any other build shows a visible marker in their place.
+import { getEntry, render } from "astro:content";
+import { SITE_ENV } from "astro:env/server";
+import { z } from "astro/zod";
+import TextPage from "../components/TextPage.astro";
+import { links } from "../lib/copy";
+
+const entry = await getEntry("copy", "legal/privacy");
+if (!entry) throw new Error("src/content/legal/privacy.md is missing");
+const data = z
+  .object({
+    title: z.string(),
+    description: z.string(),
+    back: z.string(),
+    updated: z.string(),
+    controller: z.string(),
+  })
+  .parse(entry.data);
+const { Content } = await render(entry);
+
+const all = await links();
+const missing = (["controller_name", "privacy_contact"] as const).filter((key) => !all[key]);
+if (SITE_ENV === "production" && missing.length > 0) {
+  throw new Error(
+    `The privacy page needs ${missing.join(" and ")} in src/data/links.yaml before a production build`,
+  );
+}
+
+// The controller line with its two slots filled: the values, or a marker naming what to fill in.
+const parts = data.controller.split(/(\{controller_name\}|\{privacy_contact\})/).map((part) => {
+  const key = /^\{(\w+)\}$/.exec(part)?.[1];
+  if (key === undefined) return { text: part };
+  const value = all[key] ?? "";
+  return value
+    ? { text: value, key }
+    : { text: `[${key}: set it in src/data/links.yaml]`, key, missing: true };
+});
+---
+
+<TextPage title={data.title} description={data.description} back={data.back}>
+  <p data-controller>
+    {parts.map((part) =>
+      part.missing ? (
+        <mark class="bg-attention px-1 font-mono text-sm text-ink" data-missing={part.key}>
+          {part.text}
+        </mark>
+      ) : part.key === "privacy_contact" ? (
+        <a href={`mailto:${part.text}`}>{part.text}</a>
+      ) : (
+        part.text
+      ),
+    )}
+  </p>
+  <Content />
+  <p class="mt-10 text-sm text-ink-muted">{data.updated}</p>
+</TextPage>

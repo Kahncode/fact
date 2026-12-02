@@ -131,10 +131,11 @@ jobs:
               - "docs/web/design/tokens.json"
               - "scripts/site_tokens.py"
               - "scripts/site_paper.py"
+              - "scripts/site_facts.py"
               - "web/public/brand/logomark.png"
 
   site:
-    # The site's checks: lint, types, its token CSS against tokens.json, the build (which runs scripts/site_paper.py). Deploying to Cloudflare Pages is
+    # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build (which runs scripts/site_paper.py). Deploying to Cloudflare Pages is
     # Pages' own, once a person connects the project.
     needs: site-changes
     if: needs.site-changes.outputs.site == 'true'
@@ -160,6 +161,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm test
       # Fails when tokens.json changed without `scripts/site_tokens.py`
       - run: uv run --no-project python ../scripts/site_tokens.py --check
       - run: pnpm build

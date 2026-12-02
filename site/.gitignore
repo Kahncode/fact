@@ -9,3 +9,6 @@ src/assets/logomark.webp
 src/assets/illustrations/*.webp
 # the repository's .gitignore ignores every lib/ (Python packaging); the site's helpers live in src/lib/
 !src/lib/
+# the signup's local secrets (`wrangler pages dev` and `pnpm preview:functions` read it) and the local list
+.dev.vars
+.dev-contacts.json

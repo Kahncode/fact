@@ -49,10 +49,10 @@ export function resolve(link: string, all: Record<string, string>): string | und
   return url === "" ? undefined : url;
 }
 
-/** The figures src/data/facts.json holds (written by the figures script); none when the file does not exist. */
-export async function facts(): Promise<Record<string, string | number | boolean>> {
+/** The figures src/data/facts.json holds (written by scripts/site_facts.py); none when the file does not exist. */
+export async function facts(): Promise<Partial<Record<string, string | number>>> {
   // looked up in the collection rather than by `getEntry`, which warns about an entry that does not exist yet
-  const entry = (await getCollection("data")).find(({ id }) => id === "facts");
+  const entry = (await getCollection("facts")).find(({ id }) => id === "facts");
   return entry?.data ?? {};
 }
 
