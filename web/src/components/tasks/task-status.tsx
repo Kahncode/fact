@@ -3,7 +3,13 @@ import { Link } from "@tanstack/react-router";
 import type { Task } from "@/api/task-queries";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { Tooltip } from "@/components/ui/tooltip";
-import { taskStatus, waitKeyLabel, type StatusDetail, type TaskStatus } from "@/lib/task-status";
+import {
+  blockedByTask,
+  taskStatus,
+  waitKeyLabel,
+  type StatusDetail,
+  type TaskStatus,
+} from "@/lib/task-status";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -64,10 +70,12 @@ function Detail({
     case "position":
       return <span className="font-mono">#{detail.position} in queue</span>;
     case "after":
+    case "blocks":
     case "keys":
       return (
         <span className="flex flex-wrap items-center gap-x-2">
           {detail.lineType === "after" && "after"}
+          {detail.lineType === "blocks" && "blocks"}
           {detail.keys.map((key) => (
             <WaitedOn key={key} project={project} taskKey={key} own={own} index={index} />
           ))}
@@ -108,7 +116,8 @@ export function TaskStatusCell({
   after?: readonly string[] | undefined;
   index?: TaskIndex | undefined;
 }) {
-  const status = taskStatus(task, after);
+  const blocks = index && !after ? blockedByTask(task, index.values()) : [];
+  const status = taskStatus(task, after, blocks);
   return (
     <div className="flex flex-col gap-0.5 text-sm">
       <Words status={status} project={project} />
