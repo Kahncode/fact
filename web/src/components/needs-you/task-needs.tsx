@@ -9,7 +9,7 @@ type Detail = Schemas["TaskDetail"];
 // answered right here as anywhere else.
 
 export function TaskNeedsYou({ project, task }: { project: string; task: Detail }) {
-  if (task.needs) return <NeedsYou need={task.needs} project={project} />;
+  if (task.needs) return <NeedsYou need={task.needs} project={project} taskHere={task.key} />;
   const held = task.state === "needs_human" || taskHold(task) === "needs_human";
   return held ? <NeedsYou need={heldNeed(task.key)} project={project} /> : null;
 }

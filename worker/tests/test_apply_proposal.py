@@ -1,5 +1,7 @@
 """`apply_proposal`: the control worker writes a planning proposal through the task source, then hydrates what it wrote."""
 
+import json
+import re
 from pathlib import Path
 
 import httpx
@@ -96,3 +98,82 @@ async def test_a_source_that_cannot_create_tasks_is_refused(tmp_path: Path) -> N
     with pytest.raises(ApplicationError) as err:
         await activities.apply_proposal(SPEC)
     assert err.value.non_retryable
+
+
+MARKER = re.compile(r"<!-- fact:proposed \S+ -->")
+
+
+class NumberingWriter(FakeWriter):
+    """Creates `#2`, `#3`, ... in turn; finds again what an earlier attempt created, as its marker does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.made: dict[str, str] = {}
+
+    async def find_marked(self, markers: list[str]) -> dict[str, str]:
+        return {m: self.made[m] for m in markers if m in self.made}
+
+    async def create(self, title: str, body: str, labels: list[str]) -> str:
+        del title, labels
+        key = f"gh:acme/widget#{len(self.made) + 2}"
+        found = MARKER.search(body)
+        assert found is not None
+        self.made[found.group()] = key
+        return key
+
+
+REPORTED = Proposal(
+    create=[
+        ProposedTask(ref="a", title="fix(api): check the origin", body="## Goal\n\nCheck it.\nAlways.\n\nMore.\nLast."),
+        ProposedTask(ref="b", title="fix(web): escape the title"),
+    ],
+    edit=[TaskEdit(key=EDITED, title="B")],
+)
+
+
+async def _apply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: ApplyProposalInput) -> list[dict[str, object]]:
+    """Apply `spec` twice (a retried Apply); return the bodies posted to the notifications API."""
+    monkeypatch.setattr(task_status, "source_for", lambda *_: NumberingWriter())
+    sent: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/notifications"):
+            sent.append(json.loads(request.content))
+        return httpx.Response(200, json={})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        await activities.apply_proposal(spec)
+        await activities.apply_proposal(spec)
+    return sent
+
+
+async def test_an_unattended_apply_files_one_notification_per_task_created(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = await _apply(
+        tmp_path, monkeypatch, ApplyProposalInput(run_id="r1", project="acme", proposal=REPORTED, notify=True)
+    )
+
+    first = {(n["task_key"], n["dedupe_key"], n["link"]) for n in sent}
+    assert first == {
+        ("gh:acme/widget#2", "r1:task_filed:gh:acme/widget#2", "/projects/acme/tasks/gh%3Aacme%2Fwidget%232"),
+        ("gh:acme/widget#3", "r1:task_filed:gh:acme/widget#3", "/projects/acme/tasks/gh%3Aacme%2Fwidget%233"),
+    }  # the retry sends the same keys again, which the API keeps once; the edit sends none
+    assert len(sent) == 2 * len(first)  # each attempt sent both
+    assert {n["notification_type"] for n in sent} == {"task_filed"}
+    assert sent[0]["title"] == "fix(api): check the origin"
+    assert sent[0]["body"] == "Check it.\nAlways.\nMore."
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        ApplyProposalInput(run_id="r1", project="acme", proposal=REPORTED),  # a person's Apply
+        ApplyProposalInput(run_id="r1", project="acme", proposal=Proposal(), notify=True),  # a clean report
+    ],
+)
+async def test_a_persons_apply_or_an_empty_proposal_files_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: ApplyProposalInput
+) -> None:
+    assert await _apply(tmp_path, monkeypatch, spec) == []

@@ -97,7 +97,7 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
     assert after_apply.session is not None
     assert after_apply.session.applied == {"created": {"api": "gh:acme/widget#9"}, "edited": []}
     [applied] = planner.applied
-    assert (applied.run_id, applied.project) == ("run-1", "acme")
+    assert (applied.run_id, applied.project, applied.notify) == ("run-1", "acme", False)  # the person just applied
     assert [t.ref for t in applied.proposal.create] == ["api"]
     assert any("gh:acme/widget#9" in m.body for m in planner.messages if m.author_type == AuthorType.FACT)
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1

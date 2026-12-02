@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
   error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
   task_held: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
+  task_filed: { icon: "planned", tone: "bg-sage-soft text-sage-ink" },
   run_finished: { icon: "passed", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
 };
@@ -57,6 +58,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   run_failed: "Run failed",
   error: "Error",
   task_held: "Held",
+  task_filed: "Filed",
   run_finished: "Run finished",
   step_notice: "Notice",
 };
@@ -136,6 +138,8 @@ export function askOf(item: Notification): string {
     }
     case "task_held":
       return heldReason(item.title) ?? "reschedule it, or mark it done";
+    case "task_filed":
+      return "a run filed it: plan it, or mark it ready";
     default:
       return body || item.title;
   }
