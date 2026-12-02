@@ -13,6 +13,7 @@ import { StatusChip } from "@/components/ui/chip";
 import { formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
+import type { Status } from "@/lib/status";
 
 // The Projects page's table (docs/spec/11-ui-and-notifications.md, Projects and New project): one row per project with
 // its state, what needs you, its runs going and next up, and its last 7 days. A row opens the project, an onboarding one
@@ -20,15 +21,15 @@ import { cn } from "@/lib/utils";
 
 const NUMBER = "font-mono tabular-nums";
 
-const TONES: Record<ProjectState, string> = {
-  Active: "bg-status-passed",
-  Onboarding: "bg-status-running",
-  Paused: "bg-status-waiting",
+const STATUSES: Record<ProjectState, Status> = {
+  Active: "passed",
+  Onboarding: "running",
+  Paused: "waiting",
 };
 
 function StatePill({ state }: { state: ProjectState }) {
   return (
-    <StatusChip tone={TONES[state]} size="sm">
+    <StatusChip status={STATUSES[state]} size="sm">
       {state}
     </StatusChip>
   );

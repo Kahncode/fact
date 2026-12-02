@@ -3,7 +3,9 @@ import { ProjectChips, YourProjects } from "@/components/home/your-projects";
 import { Inbox } from "@/components/inbox/inbox";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Page } from "@/components/page";
+import { Callout } from "@/components/ui/callout";
 import { CloseButton } from "@/components/ui/close-button";
+import { Heading } from "@/components/ui/heading";
 import { noProjectYet } from "@/lib/factory";
 
 // The user home (docs/spec/11-ui-and-notifications.md, Home): your projects, each card a link to it, then your inbox
@@ -31,27 +33,27 @@ export function UserHome({
   return (
     <Page title="Home">
       {deleted && (
-        <div
+        <Callout
           role="status"
-          className="flex items-center justify-between gap-3 rounded-md border bg-card px-4 py-2 text-sm"
+          tone="neutral"
+          actions={
+            <CloseButton
+              label="Dismiss"
+              onClick={() => {
+                onSearch({ ...(project && { project }), ...(item !== undefined && { item }) });
+              }}
+            />
+          }
         >
-          <span>
-            The project <span className="font-medium">{deleted}</span> was deleted.
-          </span>
-          <CloseButton
-            label="Dismiss"
-            onClick={() => {
-              onSearch({ ...(project && { project }), ...(item !== undefined && { item }) });
-            }}
-          />
-        </div>
+          The project <span className="font-medium">{deleted}</span> was deleted.
+        </Callout>
       )}
       <YourProjects summaries={summaries} />
       <section aria-labelledby="home-inbox" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="home-inbox" className="text-xl font-semibold">
+          <Heading id="home-inbox" level="section">
             Inbox
-          </h2>
+          </Heading>
           <ProjectChips
             summaries={summaries.summaries}
             value={project}

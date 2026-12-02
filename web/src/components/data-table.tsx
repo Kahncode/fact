@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Fragment, useRef, useState, type HTMLAttributes, type MouseEvent } from "react";
 
+import { CARD } from "@/components/ui/surface";
 import { Tooltip } from "@/components/ui/tooltip";
 import { FOCUSED_ROW, useRowKeys } from "@/lib/row-keys";
 import { nextSort, sortRows, type Column, type Direction, type Sort } from "@/lib/table";
@@ -71,7 +72,7 @@ function HeaderCell<T>({
               onSort(column.id);
             }}
             className={cn(
-              "inline-flex items-center gap-1 rounded-sm hover:text-foreground",
+              "inline-flex items-center gap-1 rounded-md hover:text-foreground",
               right && "flex-row-reverse",
             )}
           >
@@ -192,10 +193,7 @@ export function DataTable<T>({
   const shown = sections(sortRows(rows, columns, sort), group, groups);
   return (
     // As wide as its area, so tables on one page line up; below its minimum width it scrolls sideways.
-    <div
-      ref={container}
-      className={cn("w-full overflow-x-auto rounded-md border bg-card", className)}
-    >
+    <div ref={container} className={cn(CARD, "w-full overflow-x-auto", className)}>
       <table aria-label={label} className={cn("w-full text-left text-sm", minWidth)}>
         <thead className="text-xs text-muted-foreground">
           <tr>

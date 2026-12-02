@@ -1,5 +1,6 @@
 import type { Task } from "@/api/task-queries";
 import { RelativeTime } from "@/components/relative-time";
+import { KeyValue } from "@/components/ui/key-value";
 import { Tooltip } from "@/components/ui/tooltip";
 import { describeCron } from "@/lib/cron";
 
@@ -41,26 +42,26 @@ export function NextFire({ schedule }: { schedule: Schedule }) {
 /** A scheduled task page's schedule: its cron, its next fire and its file on GitHub, where it changes (through a PR). */
 export function ScheduleFacts({ schedule }: { schedule: Schedule }) {
   return (
-    <dl aria-label="Schedule" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-      <dt className="text-muted-foreground">Cron</dt>
-      <dd>
-        <Cron cron={schedule.cron} />
-      </dd>
-      <dt className="text-muted-foreground">Next fire</dt>
-      <dd>
-        <NextFire schedule={schedule} />
-      </dd>
-      <dt className="text-muted-foreground">File</dt>
-      <dd className="min-w-0">
-        <a
-          href={schedule.file_url}
-          target="_blank"
-          rel="noreferrer"
-          className="font-mono text-xs break-all hover:underline"
-        >
-          {schedule.file}
-        </a>
-      </dd>
-    </dl>
+    <KeyValue
+      label="Schedule"
+      rows={[
+        { key: "Cron", mono: false, value: <Cron cron={schedule.cron} /> },
+        { key: "Next fire", mono: false, value: <NextFire schedule={schedule} /> },
+        {
+          key: "File",
+          mono: false,
+          value: (
+            <a
+              href={schedule.file_url}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-xs break-all hover:underline"
+            >
+              {schedule.file}
+            </a>
+          ),
+        },
+      ]}
+    />
   );
 }

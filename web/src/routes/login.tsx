@@ -2,6 +2,9 @@ import { useEffect, useState, type SubmitEvent } from "react";
 
 import { GitHubMark, Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { Heading } from "@/components/ui/heading";
+import { Field, Input } from "@/components/ui/input";
 import { afterLogin, returnedError, signedIn, startSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
@@ -68,7 +71,7 @@ export function LoginPage({
     <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
       <div className="flex items-center gap-3">
         <img src="/brand/logomark.png" alt="" className="size-10 rounded-full" />
-        <h1 className="text-3xl font-semibold">Sign in</h1>
+        <Heading level="page">Sign in</Heading>
       </div>
       {supabase ? (
         <SupabaseSignIn status={status} setStatus={setStatus} />
@@ -80,9 +83,9 @@ export function LoginPage({
         </p>
       )}
       {status.kind === "error" && (
-        <p role="alert" className="text-status-failed">
+        <Callout tone="error" role="alert">
           {status.message}
-        </p>
+        </Callout>
       )}
     </main>
   );
@@ -139,21 +142,19 @@ function SupabaseSignIn({
         Continue with GitHub
       </Button>
       <form onSubmit={(event) => void withEmail(event)} className="flex flex-col gap-2">
-        <label htmlFor="login-email" className="text-sm font-medium">
-          Email
-        </label>
-        <input
-          id="login-email"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-          }}
-          className="h-9 rounded-md border bg-card px-3"
-        />
-        <Button type="submit" variant="outline" disabled={working}>
+        <Field label="Email">
+          <Input
+            id="login-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+            }}
+          />
+        </Field>
+        <Button type="submit" variant="secondary" disabled={working}>
           <Icon name="mail" />
           Email a sign-in link
         </Button>

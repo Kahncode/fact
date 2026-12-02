@@ -10,13 +10,16 @@ import { cn } from "@/lib/utils";
 
 // Markdown from a tracker (an issue's body), read-only. react-markdown renders no raw HTML, so a body cannot inject
 // markup; links open in a new tab. Task keys in its text are task links (`remarkTaskKeys`), in the page's project
-// unless `project` names one. It keeps to a reading width (`.reading`) unless its column already bounds it.
+// unless `project` names one. It keeps to a reading width (`.reading`) unless its column already bounds it. Its
+// headings keep to the type scale below the page's own (h1 18 px, h2 16 px, h3 14 px); code sits on the sunken paper,
+// so it themes with the tokens.
 
 const STYLES = cn(
   "flex flex-col gap-2 text-sm leading-relaxed",
-  "[&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold",
+  "[&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold",
   "[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_li:has(>input)]:list-none",
   "[&_a]:text-sage-ink [&_a]:underline [&_code]:font-mono [&_code]:text-[0.85em]",
+  "[&_:not(pre)>code]:rounded-xs [&_:not(pre)>code]:bg-paper-sunken [&_:not(pre)>code]:px-1",
   "[&_pre]:overflow-x-auto [&_pre]:p-2",
   "[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
   "[&_table]:text-left [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2",
@@ -29,7 +32,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
     <CopyBox
       text={() => ref.current?.textContent ?? ""}
       label="Copy code"
-      className="rounded-md border bg-muted"
+      className="rounded-md border bg-paper-sunken"
     >
       <pre ref={ref}>{children}</pre>
     </CopyBox>

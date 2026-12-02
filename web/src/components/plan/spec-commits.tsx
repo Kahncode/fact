@@ -2,6 +2,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { RelativeTime } from "@/components/relative-time";
 import { Empty } from "@/components/states";
+import { CARD } from "@/components/ui/surface";
 import { landings, type Landing } from "@/lib/landings";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,7 @@ function Push({ landing }: { landing: Landing }) {
   return (
     <li
       aria-label={`${landing.repo} at ${landing.head.slice(0, 7)}`}
-      className="flex flex-col gap-2 rounded-md border bg-card p-3"
+      className={cn(CARD, "flex flex-col gap-2 p-3")}
     >
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <Icon name="pr" />

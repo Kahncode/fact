@@ -30,7 +30,7 @@ export function VersionLine({ uiSha = __FACT_UI_SHA__ }: { uiSha?: string }) {
         <span
           tabIndex={0}
           aria-label="fact version"
-          className="pointer-events-auto rounded-sm bg-paper/80 px-1.5 py-0.5 font-mono text-xs text-ink-muted backdrop-blur-sm"
+          className="pointer-events-auto rounded-md bg-paper/80 px-1.5 py-0.5 font-mono text-xs text-ink-muted backdrop-blur-sm"
         >
           fact {data.fact_version} · {short(data.factory_sha)}
           {uiDiffers && <span> · UI {short(uiSha)}</span>}

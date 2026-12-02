@@ -1,12 +1,12 @@
 import type { Schemas } from "@/api/client";
 import {
   EndLabel,
-  TipRow,
   TrendChart,
   YGrid,
   type Figure,
   type LegendEntry,
   type PlotProps,
+  type TipContent,
 } from "@/components/insights/trend-frame";
 import { dayLabel } from "@/lib/day-chart";
 import { formatUsd } from "@/lib/format";
@@ -170,20 +170,28 @@ function legend(unknown: number): LegendEntry[] {
   ];
 }
 
-function Tip({ day }: { day: DayCost }) {
-  return (
-    <>
-      <TipRow swatch="bg-sage" label="Cost" value={formatUsd(day.cost_usd)} />
-      <TipRow swatch="bg-sage-ink" label="7-day average" value={formatUsd(day.average)} />
-      {day.cost_unknown_steps > 0 && (
-        <TipRow
-          swatch="bg-status-waiting"
-          label="No cost reported"
-          value={steps(day.cost_unknown_steps)}
-        />
-      )}
-    </>
-  );
+function tip(day: DayCost): TipContent {
+  return {
+    rows: [
+      { key: "cost", swatch: "bg-sage", label: "Cost", value: formatUsd(day.cost_usd) },
+      {
+        key: "average",
+        swatch: "bg-sage-ink",
+        label: "7-day average",
+        value: formatUsd(day.average),
+      },
+      ...(day.cost_unknown_steps > 0
+        ? [
+            {
+              key: "unknown",
+              swatch: "bg-status-waiting",
+              label: "No cost reported",
+              value: steps(day.cost_unknown_steps),
+            },
+          ]
+        : []),
+    ],
+  };
 }
 
 export function CostChart({ days: costDays }: { days: readonly Schemas["DayCost"][] }) {
@@ -200,9 +208,9 @@ export function CostChart({ days: costDays }: { days: readonly Schemas["DayCost"
       figures={figures(days, total, unknown)}
       legend={legend(unknown)}
       height={HEIGHT}
-      gutters={{ left: 52, right: 64 }}
+      gutters={{ left: 56, right: 64 }}
       plot={(props) => <CostPlot {...props} />}
-      tooltip={(day) => <Tip day={day} />}
+      tooltip={tip}
     />
   );
 }

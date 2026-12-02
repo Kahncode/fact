@@ -11,10 +11,13 @@ import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
 import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Heading, HeadingCount } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
 import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 
 type Detail = Schemas["TaskDetail"];
 
@@ -55,7 +58,7 @@ function Header({ project, task, note }: { project: string; task: Detail; note: 
       below={note}
       facts={
         <>
-          <StatusChip tone={STATE_TONES[task.state]}>
+          <StatusChip status={STATE_TONES[task.state]}>
             {capitalized(STATE_LABELS[task.state])}
           </StatusChip>
           <Totals totals={task.totals} />
@@ -69,7 +72,7 @@ function OpenPullRequests({ task }: { task: Detail }) {
   const prs = openPullRequests(task.runs);
   if (prs.length === 0) return null;
   return (
-    <p className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm">
+    <p className={cn(CARD, "flex flex-wrap items-center gap-3 p-3 text-sm")}>
       <span className="font-medium">Open pull request</span>
       {prs.map((pr) => (
         <PullRequestLink key={pr.url} pr={pr} withRepo />
@@ -95,9 +98,11 @@ export function Description({
   placeholder?: boolean;
 }) {
   return (
-    <section aria-label="Description" className="overflow-hidden rounded-md border bg-card">
+    <section aria-label="Description" className={cn(CARD, "overflow-hidden")}>
       <div className="flex items-center justify-between gap-2 border-b bg-paper-sunken/50 px-4 py-1.5">
-        <h2 className="font-sans text-sm font-medium text-muted-foreground">Description</h2>
+        <Heading level="label" as="h2">
+          Description
+        </Heading>
         {!placeholder && task.body.trim() && (
           <CopyButton text={task.body} label="Copy the description" />
         )}
@@ -139,15 +144,11 @@ export function TaskDetail({
           <OpenPullRequests task={task} />
           <Description task={task} placeholder={placeholder} />
           <section aria-label="Runs" className="flex flex-col gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <Heading level="section" className="flex items-center gap-2">
               <Icon name="runs" className="text-ink-muted" />
               Runs
-              {!placeholder && (
-                <span className="font-mono text-sm font-bold text-muted-foreground">
-                  {task.runs.length}
-                </span>
-              )}
-            </h2>
+              {!placeholder && <HeadingCount value={task.runs.length} />}
+            </Heading>
             {placeholder ? (
               <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
             ) : (

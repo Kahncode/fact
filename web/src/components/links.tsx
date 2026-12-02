@@ -19,7 +19,7 @@ export function TrackerIcon({ url, taskKey }: { url: string; taskKey: string }) 
         target="_blank"
         rel="noreferrer"
         aria-label={`Open ${taskKey} in the task tracker`}
-        className="inline-grid size-5 shrink-0 place-items-center rounded-sm text-ink-muted hover:bg-accent hover:text-ink"
+        className="inline-grid size-5 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-accent hover:text-ink"
       >
         <Icon name="external" className="size-3.5" />
       </a>
@@ -105,7 +105,7 @@ export function PullRequestLink({ pr, withRepo = false }: { pr: PR; withRepo?: b
       rel="noreferrer"
       title={title}
       aria-label={`Pull request ${title}`}
-      className="inline-flex items-center gap-1 rounded-sm text-sm text-ink-muted hover:text-ink hover:underline"
+      className="inline-flex items-center gap-1 rounded-md text-sm text-ink-muted hover:text-ink hover:underline"
     >
       <Icon name={look.icon} className={look.tone} />
       <span className="font-mono">

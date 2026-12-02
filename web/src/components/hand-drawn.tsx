@@ -70,7 +70,7 @@ export function HandBlob({ className }: { className?: string }) {
     >
       <path
         d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"
-        fill="var(--status-waiting)"
+        fill="var(--badge-fill)"
       />
       <path
         d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3"

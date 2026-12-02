@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
 import {
   DEFAULT_RANGE,
   RANGE_LABELS,
@@ -18,6 +18,7 @@ import {
   type Range,
 } from "@/lib/insights";
 import { useNow } from "@/lib/use-now";
+import { Heading } from "@/components/ui/heading";
 
 // A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights): a dashboard
 // picker, the project overview or one workflow's dashboard (`?workflow=<type>`, and `?version=<n>` for one of its
@@ -45,11 +46,9 @@ function Dashboards({
       {choices.map((choice) => {
         const active = choice.workflow === search.workflow;
         return (
-          <Button
+          <FilterChip
             key={choice.label}
-            variant={active ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={active}
+            pressed={active}
             aria-label={choice.workflow ? `Workflow ${choice.workflow}` : choice.label}
             onClick={() => {
               onSearchChange({ ...search, workflow: choice.workflow, version: undefined });
@@ -66,7 +65,7 @@ function Dashboards({
                 {choice.label}
               </>
             )}
-          </Button>
+          </FilterChip>
         );
       })}
     </div>
@@ -142,7 +141,7 @@ function WorkflowBody({
       range={range}
       header={
         <>
-          <h1 className="text-3xl font-semibold">Insights</h1>
+          <Heading level="page">Insights</Heading>
           {header}
         </>
       }

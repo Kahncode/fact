@@ -34,7 +34,7 @@ function OpenInTracker({ project }: { project: string }) {
   const url = tracker.data?.tasks_url;
   if (!url) return null;
   return (
-    <Button variant="outline" asChild>
+    <Button variant="secondary" asChild>
       <a href={url} target="_blank" rel="noreferrer">
         Open in task tracker
         <Icon name="external" />

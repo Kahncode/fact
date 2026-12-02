@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { SpreadChart } from "@/components/insights/spread-chart";
 import { CloseButton } from "@/components/ui/close-button";
+import { Heading } from "@/components/ui/heading";
+import { StatTile } from "@/components/ui/stat-tile";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatDuration } from "@/lib/format";
 import { ATTEMPT_BUCKETS, formatCost } from "@/lib/insights";
@@ -25,7 +27,7 @@ function plural(n: number, one: string, many: string): string {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-base font-semibold">{title}</h3>
+      <Heading level="subsection">{title}</Heading>
       {children}
     </section>
   );
@@ -41,10 +43,14 @@ function Pairs({
   return (
     <dl aria-label={label} className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
       {pairs.map((pair) => (
-        <div key={pair.term} className="flex flex-col rounded-md border px-3 py-2">
-          <dd className="font-mono text-lg font-bold">{pair.value}</dd>
-          <dt className="order-first text-xs text-muted-foreground">
-            {/* a term with a hint is underlined with dots, and its tooltip opens on hover and on focus */}
+        // the panel is narrow: a smaller value than the Stat style, so four fit a row
+        <StatTile
+          key={pair.term}
+          as="dl"
+          className="[&>dd]:text-lg"
+          value={pair.value}
+          label={
+            // a term with a hint is underlined with dots, and its tooltip opens on hover and on focus
             <Tooltip content={pair.hint}>
               <span
                 tabIndex={pair.hint ? 0 : undefined}
@@ -55,8 +61,8 @@ function Pairs({
                 {pair.term}
               </span>
             </Tooltip>
-          </dt>
-        </div>
+          }
+        />
       ))}
     </dl>
   );
@@ -162,7 +168,7 @@ export function StagePanel({
     <aside aria-label={`Stage ${stage.label}`} className="flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex shrink-0 items-start justify-between gap-2">
         <div className="flex flex-col">
-          <h2 className="text-xl font-semibold">{stage.label}</h2>
+          <Heading level="section">{stage.label}</Heading>
           <p className="text-sm text-muted-foreground">
             Reached by {plural(stage.runs, "run", "runs")}
           </p>

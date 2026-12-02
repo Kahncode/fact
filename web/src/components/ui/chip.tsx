@@ -1,19 +1,20 @@
 import type { ReactNode } from "react";
 
+import { StatusDot } from "@/components/ui/status-dot";
+import type { Status } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
-// The UI's two small labels (docs/spec/11-ui-and-notifications.md, Look and feel): a status chip says where something
-// stands (a run, a task, a project), a tag names a label. Both are square, as the design's cards and buttons are; a
-// round pill is a control (a filter chip, a segmented choice), never a status.
+// The UI's two small labels (docs/web/design/DESIGN.md, Components): a status chip says where something stands (a
+// run, a task, a project), a tag names a label. Both are square, as everything is: no pills.
 
-/** Where something stands: its tone's dot and its words, in a square chip. `tone` is a `bg-status-*` class. */
+/** Where something stands: its status dot and its words, in a square chip. */
 export function StatusChip({
-  tone,
+  status,
   size = "default",
   className,
   children,
 }: {
-  tone: string;
+  status: Status;
   size?: "default" | "sm";
   className?: string;
   children: ReactNode;
@@ -26,10 +27,7 @@ export function StatusChip({
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn("shrink-0 rounded-full", size === "sm" ? "size-2" : "size-3", tone)}
-      />
+      <StatusDot status={status} size={size === "sm" ? 8 : 12} />
       {children}
     </span>
   );
@@ -40,11 +38,25 @@ export function Tag({ muted = false, children }: { muted?: boolean; children: Re
   return (
     <span
       className={cn(
-        "inline-block rounded-sm border px-1.5 font-mono text-xs leading-5",
+        "inline-block rounded-md border px-1.5 font-mono text-xs leading-5",
         muted ? "text-muted-foreground" : "bg-card",
       )}
     >
       {children}
     </span>
+  );
+}
+
+/** A key cap (`?`, `g p`): square, 4 px corners, as a mark inside a control. */
+export function Kbd({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <kbd
+      className={cn(
+        "inline-block min-w-5 rounded-xs border border-b-2 bg-card px-1 text-center font-mono text-xs leading-[18px] text-ink-muted",
+        className,
+      )}
+    >
+      {children}
+    </kbd>
   );
 }

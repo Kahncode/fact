@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
 import { RunNeedsYou } from "@/components/needs-you/run-needs";
 import { StepOutput } from "@/components/output/step-output";
+import { Heading } from "@/components/ui/heading";
 import { FACTORY_PROJECT } from "@/lib/factory";
 import type { WizardStage } from "@/lib/onboarding";
 import { NODE_STATUS_LABELS } from "@/lib/run-graph";
@@ -25,7 +26,7 @@ export function CurrentStage({ run, stage }: { run: Run; stage: WizardStage | un
   return (
     <section aria-label="Current stage" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 className="text-xl font-semibold">{stage.label}</h2>
+        <Heading level="section">{stage.label}</Heading>
         <span className="text-sm text-muted-foreground">{NODE_STATUS_LABELS[stage.status]}</span>
       </div>
       {gate && <RunNeedsYou run={run} project={FACTORY_PROJECT} />}
