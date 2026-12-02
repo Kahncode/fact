@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from fact.api.capacity import connected
 from fact.api.failure_cap import released
 from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
+from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, loads, members
 from fact.api.run_counts import active_by_project, held_by_project, run_histories, slot_requests
 from fact.core.holds import NEEDS_HUMAN
@@ -118,6 +119,7 @@ async def ready_tasks(settings: Settings, session: AsyncSession) -> ReadyTasks:
     active, found = await active_by_project(session), await members(settings, session)
     tasks = [t for member in found for t in await pool_tasks(settings, session, member)]
     runners = await connected(session, datetime.now(UTC))
-    pools, projects = loads(settings, found, active, await held_by_project(session), runners)
+    pauses = await effective_pauses(settings, session)
+    pools, projects = loads(settings, found, active, await held_by_project(session), runners, pauses=pauses)
     requests = await slot_requests(session, [m.project for m in found])
     return ReadyTasks(tasks=tasks, projects=projects, pools=pools, requests=requests)

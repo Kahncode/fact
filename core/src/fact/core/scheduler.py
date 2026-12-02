@@ -12,7 +12,8 @@ still has it.
 deterministic. Each project's candidates are ordered on their own; the projects take turns, the one with the fewest
 active runs first (then by name), each offering its next task into its runner pool's free slots: projects naming the
 same pool share its `max_concurrent_runs`, and a new task starts only within the free slots the pool's connected
-runners advertise (`fact.core.capacity`).
+runners advertise (`fact.core.capacity`), and never while the pool is paused (POOL_PAUSED, `fact.core.pool_pause`).
+A run asking for a slot is granted it whatever pauses its pool.
 """
 
 from collections import deque
@@ -23,6 +24,7 @@ from enum import StrEnum
 from fact.core.capacity import RunnerSeen, capacity_hold, free_slots
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
+from fact.core.pool_pause import PoolPause
 from fact.core.types import PRIORITIES, Priority
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,7 +40,10 @@ class Hold(StrEnum):
     PARENT = "parent"  # an ancestor (parent issue) is not marked ready: its label gates the task
     FAILURE_CAP = "failure_cap"  # its last `concurrency.max_failed_runs` runs failed: a person restarts it
     CAP = "cap"  # the project's runner pool is at its `max_concurrent_runs`, across every project on it
-    RUNNERS = "runners"  # no runner of its pool is connected with a free slot (or every one is paused on its usage)
+    RUNNERS = "runners"  # no runner of its pool is connected with a free slot
+    # its runner pool is paused, or blocked by a paused pool (`fact.core.pool_pause`): its runners' account is inside
+    # its usage reserve, or a person paused it; `paused` is the project's
+    POOL_PAUSED = "pool_paused"
     INCOMPATIBLE = "incompatible"  # its project's `fact` range excludes this fact version: the worker refuses it
     # a factory problem refuses its project (a runner pool the factory lacks, a `fact` range only a newer fact
     # satisfies): no change in the project fixes it, whoever runs the factory does (its card is on Home)
@@ -86,7 +91,8 @@ class PoolLoad(_Model):
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
     projects: list[str] = Field(default_factory=list)  # the registered projects naming it
     runners: list[RunnerSeen] = Field(default_factory=list)  # its connected runners, as their heartbeats say
-    hold: str = ""  # why its runners take no new run (`capacity_hold`): none connected, all paused, none free
+    hold: str = ""  # why its runners take no new run (`capacity_hold`): none connected, none free
+    pause: PoolPause | None = None  # the pause that holds it now, its own or a blocking pool's (`fact.core.pool_pause`)
 
 
 class SlotRequest(_Model):
@@ -192,6 +198,7 @@ class _Slots:
         self.free = {p.pool: p.max_concurrent_runs - p.slots for p in ready.pools}
         self.capacity = {p.pool: free_slots(p.runners) for p in ready.pools}
         self.runners = {p.pool: p.runners for p in ready.pools}
+        self.pauses = {p.pool: p.pause for p in ready.pools if p.pause is not None}
 
     def _full(self, project: str) -> str:
         """Take a free slot of the project's pool; why there is none, or "" once taken."""
@@ -209,6 +216,8 @@ class _Slots:
 
     def take(self, task: ReadyTask) -> PlannedTask:
         pool = self.pool_of.get(task.project, "")
+        if (pause := self.pauses.get(pool)) is not None:
+            return PlannedTask(task=task, hold=Hold.POOL_PAUSED, detail=pause.detail(pool))
         if self.free.get(pool, 0) > 0 and self.capacity.get(pool, 0) <= 0:
             runners = self.runners.get(pool, [])
             detail = capacity_hold(pool, runners, taken=free_slots(runners))
@@ -242,7 +251,8 @@ def queue(ready: ReadyTasks) -> tuple[list[PlannedRequest], list[PlannedTask]]:
     A run asking for a slot takes its pool's next free one under the cap before any new task. Each project's tasks are
     ordered on their own by effective priority, then id. The projects take turns, the one with
     the fewest active runs first (then by name), each offering its next task; a project fills only its runner pool's
-    slots, shared with the other projects on it, and within the free slots its connected runners advertise (RUNNERS).
+    slots, shared with the other projects on it, and within the free slots its connected runners advertise (RUNNERS),
+    none while the pool is paused (POOL_PAUSED).
     """
     slots = _Slots(ready)
     requests = [slots.grant(r) for r in sorted(ready.requests, key=lambda r: (r.asked_at, r.run_id))]

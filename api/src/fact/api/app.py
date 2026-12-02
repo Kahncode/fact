@@ -21,6 +21,7 @@ from fact.api.routers import (
     notifications,
     onboarding,
     planning,
+    pool_pauses,
     pool_tokens,
     presigned,
     project_activity,
@@ -45,7 +46,6 @@ from fact.api.routers import (
     tasks,
     temporal_tokens,
     upgrades,
-    usage,
     version,
     versions,
 )
@@ -125,8 +125,8 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, project_task_labels.router)
     mount(app, project_task_sync.router)
     mount(app, project_tracker.router)
-    mount(app, usage.router)
     mount(app, pool_tokens.router)
+    mount(app, pool_pauses.router)
     mount(app, runner_heartbeat.router)
     mount(app, runner_github.router)
     mount(app, runner_projects.router)

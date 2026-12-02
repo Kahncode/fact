@@ -3,8 +3,8 @@ Claude Code subscription usage: the 5-hour and weekly windows, and when they res
 
 Two sources feed the same `ClaudeUsage` model:
 
-- `fetch_claude_usage(token)` calls the account's usage endpoint with an OAuth token (the runner's, once the factory
-  granted it the account's read: `fact.worker.capacity`). The endpoint is undocumented and may change.
+- `fetch_claude_usage(token)` calls the account's usage endpoint with an OAuth token (the runner's own Claude Code
+  login, with `claude.usage_source: login`: `fact.worker.usage_watch`). The endpoint is undocumented and may change.
 - `parse_rate_limit_info(info)` reads the `rate_limit_event` that `claude -p --output-format stream-json` emits, which
   needs no token and costs nothing extra when a run is already in progress.
 
@@ -13,8 +13,8 @@ can start a durable timer) until exactly then.
 
 `ClaudeUsage.full(thresholds)` applies one threshold per window (the scheduler's reserves).
 
-A refused read (`UsageRefusedError`) carries its status and the `Retry-After` it asked for, so the factory can stop
-every runner of the account from reading until then (`fact.api.usage_reads`).
+A refused read (`UsageRefusedError`) carries its status and the `Retry-After` it asked for, so the runner reads
+again no sooner (`fact.worker.usage_watch`).
 
 `read_cli_token()` reads the token Claude Code itself stored (a `claude setup-token` token is refused by the endpoint).
 """

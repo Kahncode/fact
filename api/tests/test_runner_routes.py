@@ -46,13 +46,10 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
 
 
 def _unscoped() -> list[Call]:
-    """Return the runner's calls naming no pool: its Temporal JWT, the App's identity, its usage, its projects."""
+    """Return the runner's calls naming no pool: its Temporal JWT, the App's identity, its projects."""
     return [
         ("POST", "/api/v1/runner/temporal-token", None),
         ("GET", "/api/v1/runner/github-identity", None),
-        ("PUT", "/api/v1/usage/claude", {"windows": []}),
-        ("GET", "/api/v1/runner/usage/claude", None),
-        ("POST", "/api/v1/runner/usage/claude/claim", None),
         ("GET", "/api/v1/runner/projects", None),
         ("GET", "/api/v1/runner/active-runs", None),
     ]

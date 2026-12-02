@@ -1,4 +1,4 @@
-"""agent_step when the usage limit refuses the session: outcome `rate_limited`, and the windows reach the usage API."""
+"""agent_step when the usage limit refuses the session: outcome `rate_limited`; the windows reach the usage watch."""
 
 # ruff: noqa: F811 - the tests take the fixtures imported from test_agent_step by name
 from datetime import UTC, datetime, timedelta
@@ -25,7 +25,7 @@ def _limited(windows: tuple[UsageWindow, ...]) -> FakeHarness:
     return FakeHarness(result)
 
 
-async def test_rate_limited_session_resumes_at_the_reset_and_reports_windows(env: Env) -> None:
+async def test_rate_limited_session_resumes_at_the_reset(env: Env) -> None:
     result = await env.run(_limited((FULL, WEEK)))
 
     assert result.outcome == StepOutcome.RATE_LIMITED
@@ -34,22 +34,17 @@ async def test_rate_limited_session_resumes_at_the_reset_and_reports_windows(env
     step = await env.step()
     assert (step["outcome"], step["outputs"]) == ("rate_limited", result.outputs)
 
-    usage = (await env.client.get("/api/v1/usage")).json()
-    assert [(u["account"], u["window"], u["utilization"]) for u in usage] == [
-        ("claude", "five_hour", 1.0),
-        ("claude", "seven_day", 0.5),
-    ]
 
+async def test_the_windows_a_session_saw_reach_the_runners_usage_watch(env: Env) -> None:
+    seen: list[ClaudeUsage] = []
 
-async def test_windows_are_reported_for_a_session_that_passed(env: Env) -> None:
+    async def watch(usage: ClaudeUsage) -> None:
+        seen.append(usage)
+
+    env.on_usage = watch
     harness = FakeHarness(_result().model_copy(update={"usage_windows": ClaudeUsage(windows=(WEEK,))}))
     assert (await env.run(harness)).outcome == StepOutcome.PASSED
-    assert [u["window"] for u in (await env.client.get("/api/v1/usage")).json()] == ["seven_day"]
-
-
-async def test_no_windows_reports_nothing(env: Env) -> None:
-    assert (await env.run(FakeHarness())).outcome == StepOutcome.PASSED
-    assert (await env.client.get("/api/v1/usage")).json() == []
+    assert seen == [ClaudeUsage(windows=(WEEK,))]
 
 
 def test_limit_without_a_known_reset_waits_the_fallback() -> None:

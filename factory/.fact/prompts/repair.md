@@ -11,7 +11,7 @@ $context
 Fix every problem the check names, and nothing else:
 
 - **A workflow written for an older SDK**: port it to the current SDK below. Find what the removed or changed name became (a renamed parameter, a moved option, a new step type) and use it, keeping what the workflow does. Never delete a workflow, a stage or a prompt to make the check pass; when something has no equivalent, keep the closest behavior and say so in your summary.
-- **A `fact` range that excludes this version** (`fact` in `.fact/project.yaml`): move it so it includes the version the check names, such as `~0.9`, and port the workflows to that version's SDK.
+- **A `fact` range that excludes this version** (`fact` in `.fact/project.yaml`): move it so it includes the version the check names, such as `~0.10`, and port the workflows to that version's SDK.
 - **Something missing** (a prompt, a workflow's settings file, a required key, a script a `Script` step runs): add it, following the rest of the `.fact/`. A missing prompt is a markdown file `.fact/prompts/<name>.md` in the style of the others, using only the placeholders they use.
 - **Invalid config** (`project.yaml`, a workflow's `<name>.yaml`, a `schedules/<name>.yaml`): fix it to match its schema below, keeping each value's intent.
 

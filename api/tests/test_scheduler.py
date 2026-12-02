@@ -1,7 +1,6 @@
 """What the scheduler may start: the mirror's ready tasks filtered by runs, the preview and the active runs."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -102,12 +101,11 @@ async def test_preview_order_reasons_and_runners(app: FastAPI, client: AsyncClie
         ("6", None),
         ("7", "dependency"),
     ]
-    resets = datetime(2026, 12, 1, 18, 1, 30, tzinfo=UTC)
-    await connect_runner(app.state, free=0, paused_until=resets)  # its account is inside its usage reserve
+    await connect_runner(app.state, free=0)  # every slot it holds is taken
     preview = (await client.get(PREVIEW)).json()
     (runner,) = next(p for p in preview["pools"] if p["pool"] == "local")["runners"]
-    assert (runner["machine_id"], runner["free"], datetime.fromisoformat(runner["paused_until"])) == ("m1", 0, resets)
-    why = "every runner of pool local is paused for its usage limit until 2026-12-01 18:01 UTC"
+    assert (runner["machine_id"], runner["free"]) == ("m1", 0)
+    why = "the runners of pool local have no free slot"
     assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("runners", why)] * 3
 
 
@@ -131,7 +129,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
     """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.9"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.10"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
@@ -143,7 +141,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
 
 @pytest.mark.parametrize(
     "change",
-    [("runner_pool: local", "runner_pool: gpu"), ('fact: "~0.9"', 'fact: ">=99.0"')],
+    [("runner_pool: local", "runner_pool: gpu"), ('fact: "~0.10"', 'fact: ">=99.0"')],
     ids=["a pool the factory lacks", "a range only a newer fact satisfies"],
 )
 async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(

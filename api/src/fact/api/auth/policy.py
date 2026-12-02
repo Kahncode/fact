@@ -3,7 +3,8 @@ Policies: what each route allows, declared as a reusable dependency that carries
 
 A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `runner()`, `service()`,
 `signed_in()` (a person's own session, and the change stream whose topics the route scopes), `factory_admin()` (the
-global operator routes) or `project(action, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from
+global operator routes), `pool_writer()` (a runner of the path's `{pool}`, or a factory admin: a pool's pause) or
+`project(action, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from
 the route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code, and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
 when the viewer may not, as for a project that does not exist. Nothing here decides access to a project but `can`.
@@ -35,6 +36,7 @@ class Kind(StrEnum):
     SERVICE = "service"
     SIGNED_IN = "signed_in"
     FACTORY_ADMIN = "factory_admin"
+    POOL_WRITER = "pool_writer"
     PROJECT = "project"
 
 
@@ -72,6 +74,8 @@ class Policy:
             viewer = await resolve_viewer(request, webhook=self.kind is Kind.WEBHOOK)
         if self.kind is Kind.PROJECT:
             await self._project(request, viewer)
+        elif self.kind is Kind.POOL_WRITER:
+            _pool_writer(viewer, str(request.path_params.get("pool", "")))
         elif self.kind not in {Kind.PUBLIC, Kind.PRESIGNED}:
             _require(self.kind, viewer)
         request.state.viewer = viewer
@@ -95,6 +99,17 @@ def _require(kind: Kind, viewer: Viewer) -> None:
     if viewer.principal is Principal.ANONYMOUS:
         raise unauthorized(SIGNED_OUT)
     raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} cannot call a {kind} route")
+
+
+def _pool_writer(viewer: Viewer, pool: str) -> None:
+    """Let a factory admin pass, and a runner only with a token of `pool` (the factory's own credential reaches any)."""
+    if is_factory_admin(viewer):
+        return
+    if viewer.principal is Principal.RUNNER and viewer.pool in {None, pool}:
+        return
+    if viewer.principal is Principal.ANONYMOUS:
+        raise unauthorized(SIGNED_OUT)
+    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} of pool {viewer.pool} cannot write pool {pool}")
 
 
 def viewer_of(caller: Caller | None) -> Viewer:
@@ -160,6 +175,10 @@ def signed_in() -> DependsParam:
 
 def factory_admin() -> DependsParam:
     return Depends(Policy(Kind.FACTORY_ADMIN))
+
+
+def pool_writer() -> DependsParam:
+    return Depends(Policy(Kind.POOL_WRITER))
 
 
 def project(action: Action | str, resolver: Resolver) -> DependsParam:

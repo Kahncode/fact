@@ -5,8 +5,8 @@ Nothing ticks: the API calls `start_next` when a run ends, a task changes or a s
 switch (`on`/`off` answer 404).
 
 `status` shows the switch and what `start_next` would do (`GET /scheduler/preview`, from the task mirror, no GitHub):
-each runner pool's cap, slots held and active runs, its connected runners (machine id, slots free of how many, last
-seen, paused until) or why none takes a new run, the runs asking for a slot (served first), the ready tasks in start
+each runner pool's cap, slots held and active runs, its pause (until when, who set it, why), its connected runners
+(machine id, slots free of how many, last seen) or why none takes a new run, the runs asking for a slot (served first), the ready tasks in start
 order and why each one waits.
 `run-next` calls `start_next` once per pool, even while the switch is off (`POST /scheduler/run-next`).
 """
@@ -41,12 +41,14 @@ def _utc(at: str) -> str:
 
 
 def _show_runners(pool: dict[str, Any]) -> None:
-    """Show the pool's connected runners, and why they take no new run when they do not."""
+    """Show the pool's pause and connected runners, and why they take no new run when they do not."""
+    if pause := pool.get("pause"):
+        via = "" if pause["pool"] == pool["pool"] else f" (pool {pause['pool']} blocks it)"
+        typer.echo(f"  paused until {_utc(pause['paused_until'])} by {pause['set_by']}{via}: {pause['reason']}")
     for runner in pool.get("runners", []):
-        paused = f", paused until {_utc(runner['paused_until'])}" if runner.get("paused_until") else ""
         typer.echo(
             f"  runner {runner['machine_id']}: {runner['free']} of {runner['slots']} slots free, "
-            f"last seen {_utc(runner['last_seen'])}{paused}"
+            f"last seen {_utc(runner['last_seen'])}"
         )
     if pool.get("hold"):
         typer.echo(f"  no new run: {pool['hold']}")

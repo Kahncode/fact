@@ -1,0 +1,144 @@
+"""
+A runner's usage watch: it pauses the pools it serves once its Claude account reaches its reserve (`19-cloud.md`).
+
+Usage limits are the runner's business: the factory stores no window and never reads a Claude credential. The runner
+process of the newest worker generation on a machine (`newest`, `generation.still_newest`; a draining one never reads
+nor writes) learns its account's windows
+
+- from the stream of every agent step it runs (`observe`, called by `capacity.Advertiser.after_step`), and
+- with `claude.usage_source: login`, also from the usage endpoint, read with this machine's own Claude Code login
+  (`read_cli_token`, never the `CLAUDE_CODE_OAUTH_TOKEN` the agents run with, which cannot read it), at most every
+  `READ_INTERVAL`; a refusal backs off locally (`Retry-After`, else `READ_INTERVAL` doubled per refusal in a row, at
+  most `MAX_BACKOFF`).
+
+When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default) it writes
+a pause for every pool it serves (`PUT /api/v1/pools/{pool}/pause`; they share the machine's account) until that
+window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
+ends: it neither reads nor writes meanwhile. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
+Pools served by other runners on the same subscription are paused through a `blocks` list, not by this runner (A
+runner pool can be paused).
+"""
+
+import asyncio
+import os
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+
+import httpx
+from fact.core import claude_usage
+from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavailableError
+from fact.core.logging import get_logger
+from fact.core.runner_auth import MACHINE_HEADER
+from fact.core.settings import ClaudeSettings
+from fact.core.usage_reserve import full_reason, paused_until, reserve_windows
+
+log = get_logger(__name__)
+
+API_KEY_VAR = "ANTHROPIC_API_KEY"  # pragma: allowlist secret
+API_PREFIX = "/api/v1"
+READ_INTERVAL = timedelta(minutes=5)  # the usage endpoint is read at most this often
+MAX_BACKOFF = timedelta(hours=1)  # the longest wait after refused reads
+
+
+def read_login_usage() -> ClaudeUsage:
+    """Read the account's windows with this machine's Claude Code login (blocking); never the `.env` token."""
+    return claude_usage.fetch_claude_usage(claude_usage.read_cli_token())
+
+
+def backoff(failures: int, retry_after: float | None) -> timedelta:
+    """Return the wait after `failures` failed reads in a row: `Retry-After` when given, else the doubled interval."""
+    if retry_after is not None:
+        return max(timedelta(seconds=retry_after), READ_INTERVAL)
+    return min(READ_INTERVAL * 2 ** max(failures, 0), MAX_BACKOFF)
+
+
+def bills_api(environ: Mapping[str, str] = os.environ) -> bool:
+    """Whether the harness bills the API key (no subscription windows to watch)."""
+    return bool(environ.get(API_KEY_VAR))
+
+
+class UsageWatch:
+    """Pause the runner's pools once its account reaches its reserve; nothing on a draining generation's runner."""
+
+    def __init__(  # noqa: PLR0913 - what the watch reads and where it writes
+        self,
+        http: httpx.AsyncClient,
+        api_url: str,
+        machine_id: str,
+        pools: Sequence[str],
+        claude: ClaudeSettings,
+        *,
+        newest: Callable[[], bool] = lambda: True,
+        enabled: bool = True,
+        read: Callable[[], ClaudeUsage] = read_login_usage,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._http, self._base, self._machine_id = http, api_url.rstrip("/") + API_PREFIX, machine_id
+        self._pools, self._claude, self._enabled, self._read, self._clock = list(pools), claude, enabled, read, clock
+        self.newest = newest  # set once the runner knows its generation (`generation.still_newest`)
+        self.usage = ClaudeUsage()
+        self.paused_until: datetime | None = None  # the pause it wrote: no read nor write before then
+        self._next_read: datetime | None = None
+        self._failures = 0
+
+    def _active(self, now: datetime) -> bool:
+        """Whether the watch may read or write now: enabled, the newest generation's, and not inside its own pause."""
+        if not self._enabled or not self.newest():
+            return False
+        if self.paused_until is not None and now < self.paused_until:
+            return False
+        if self.paused_until is not None:  # the pause ended: what it saw before is stale
+            self.paused_until, self.usage = None, ClaudeUsage()
+        return True
+
+    async def observe(self, usage: ClaudeUsage) -> None:
+        """Take the windows an agent step's stream reported, and pause the pools if one reached the reserve."""
+        if not usage.windows or not self._active(self._clock()):
+            return
+        self.usage = self.usage.merge(usage)
+        await self._decide()
+
+    async def round(self) -> None:
+        """One round: with `usage_source: login`, read the endpoint when due; pause the pools if a window is full."""
+        now = self._clock()
+        if not self._active(now):
+            return
+        if self._claude.usage_source == "login" and (self._next_read is None or now >= self._next_read):
+            await self._read_login(now)
+        await self._decide()
+
+    async def _read_login(self, now: datetime) -> None:
+        try:
+            read = await asyncio.to_thread(self._read)
+        except UsageUnavailableError as exc:
+            self._failures += 1
+            retry_after = exc.retry_after if isinstance(exc, UsageRefusedError) else None
+            wait = backoff(self._failures, retry_after)
+            self._next_read = now + wait
+            log.warning("usage_read_failed", error=str(exc), failures=self._failures, next_read=self._next_read)
+            return
+        self._failures, self._next_read = 0, now + READ_INTERVAL
+        self.usage = self.usage.merge(read)
+
+    async def _decide(self) -> None:
+        now = self._clock()
+        until = paused_until(self.usage, self._claude, now)
+        if until is None:
+            return
+        reason = full_reason(reserve_windows(self.usage, self._claude))
+        written = [await self._write(pool, until, reason) for pool in self._pools]
+        if all(written):  # one not written: the next round writes again (a runner only moves the end later)
+            self.paused_until = until
+            log.info("pools_paused", pools=self._pools, until=until.isoformat(), reason=reason)
+
+    async def _write(self, pool: str, until: datetime, reason: str) -> bool:
+        body = {"until": until.isoformat(), "reason": reason[:2000]}
+        try:
+            response = await self._http.put(
+                f"{self._base}/pools/{pool}/pause", json=body, headers={MACHINE_HEADER: self._machine_id}
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            log.warning("pool_pause_failed", pool=pool, error=str(exc))
+            return False
+        return True

@@ -106,6 +106,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
         "projects": [PROJECT, FACTORY_PROJECT],  # the factory project's pool: `factory.runner_pool`, local here
         "runners": [],
         "hold": "no runner of pool local is connected",
+        "pause": None,
     }
     assert detail["settings"]["task_source"] == {"kind": "github", "repo": TASK_REPO}
     temporal = FailingClient()

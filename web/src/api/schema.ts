@@ -295,6 +295,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pools/{pool}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pause Pool
+         * @description Pause the pool until `until`; a runner only moves the end later.
+         */
+        put: operations["pause_pool_api_v1_pools__pool__pause_put"];
+        post?: never;
+        /**
+         * Clear Pool Pause
+         * @description Clear the pool's pause, then fill it and the pools it blocks.
+         */
+        delete: operations["clear_pool_pause_api_v1_pools__pool__pause_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pools/{pool}/tokens": {
         parameters: {
             query?: never;
@@ -999,46 +1023,6 @@ export interface paths {
          * @description Issue a `<namespace>:worker` Temporal JWT to the runner asking.
          */
         post: operations["temporal_token_api_v1_runner_temporal_token_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runner/usage/{account}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Account Usage
-         * @description Return the account's stored windows, which every runner of it decides its pause from, and its read's state.
-         */
-        get: operations["account_usage_api_v1_runner_usage__account__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/runner/usage/{account}/claim": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Claim Read
-         * @description Grant the account's usage read to this caller: one per interval for the factory, none before `next_read_at`.
-         */
-        post: operations["claim_read_api_v1_runner_usage__account__claim_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1769,46 +1753,6 @@ export interface paths {
         patch: operations["update_restart_api_v1_upgrade_runs__run_id__restart_patch"];
         trace?: never;
     };
-    "/api/v1/usage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Usage
-         * @description Every account's windows, by account and window name.
-         */
-        get: operations["list_usage_api_v1_usage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usage/{account}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Report Usage
-         * @description Record the windows a runner saw for `account`, and its read's outcome; windows not mentioned stay.
-         */
-        put: operations["report_usage_api_v1_usage__account__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/version": {
         parameters: {
             query?: never;
@@ -1891,24 +1835,6 @@ export interface components {
         };
         /** @enum {string} */
         Access: "read" | "write";
-        /**
-         * AccountUsage
-         * @description An account's stored windows and its shared read: when it was last read, when it may be read next.
-         */
-        AccountUsage: {
-            /** Account */
-            account: string;
-            /** Last Error */
-            last_error?: string | null;
-            /** Next Read At */
-            next_read_at?: string | null;
-            /** Read At */
-            read_at?: string | null;
-            /** Read Claimed Until */
-            read_claimed_until?: string | null;
-            /** Windows */
-            windows: components["schemas"]["WindowOut"][];
-        };
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -1983,7 +1909,7 @@ export interface components {
          * AuthClass
          * @enum {string}
          */
-        AuthClass: "user" | "runner" | "service" | "webhook" | "presigned" | "public";
+        AuthClass: "user" | "runner" | "service" | "webhook" | "presigned" | "public" | "pool";
         /**
          * AuthorKind
          * @enum {string}
@@ -2351,7 +2277,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "incompatible" | "factory";
+        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory";
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -2553,6 +2479,7 @@ export interface components {
         NextStart: {
             /** Granted */
             granted?: string[];
+            hold?: components["schemas"]["Hold"] | null;
             /** Pool */
             pool: string;
             /**
@@ -2739,6 +2666,22 @@ export interface components {
             /** Url */
             url: string | null;
         };
+        /** PauseIn */
+        PauseIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /** PauseSet */
+        PauseSet: {
+            /** Changed */
+            changed: boolean;
+            pause: components["schemas"]["PoolPause"];
+        };
         /** PinOut */
         PinOut: {
             /** Path */
@@ -2798,6 +2741,7 @@ export interface components {
             kind: string;
             /** Max Concurrent Runs */
             max_concurrent_runs: number;
+            pause?: components["schemas"]["PoolPause"] | null;
             /** Pool */
             pool: string;
             /** Projects */
@@ -2809,6 +2753,28 @@ export interface components {
              * @default 0
              */
             slots: number;
+        };
+        /**
+         * PoolPause
+         * @description A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.
+         */
+        PoolPause: {
+            /**
+             * Paused Until
+             * Format: date-time
+             */
+            paused_until: string;
+            /** Pool */
+            pool: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Set At
+             * Format: date-time
+             */
+            set_at: string;
+            /** Set By */
+            set_by: string;
         };
         /** PoolSlots */
         PoolSlots: {
@@ -3130,32 +3096,6 @@ export interface components {
             full_name: string;
             /** Project */
             project?: string | null;
-        };
-        /** ReadClaim */
-        ReadClaim: {
-            /** Granted */
-            granted: boolean;
-            /** Next Read At */
-            next_read_at?: string | null;
-            /** Read Claimed Until */
-            read_claimed_until?: string | null;
-        };
-        /**
-         * ReadOutcome
-         * @description How the granted read went: `ok`, or refused (`status` 429 or 403, `retry_after`) or failed (`error`).
-         */
-        ReadOutcome: {
-            /** Error */
-            error?: string | null;
-            /**
-             * Result
-             * @enum {string}
-             */
-            result: "ok" | "refused" | "failed";
-            /** Retry After */
-            retry_after?: number | null;
-            /** Status */
-            status?: number | null;
         };
         /**
          * ReadyTask
@@ -3660,8 +3600,6 @@ export interface components {
         RunnerHeartbeatIn: {
             /** Machine Id */
             machine_id: string;
-            /** Paused Until */
-            paused_until?: string | null;
             /** Pools */
             pools: components["schemas"]["PoolSlots"][];
         };
@@ -3681,6 +3619,7 @@ export interface components {
             kind: string | null;
             /** Name */
             name: string;
+            pause?: components["schemas"]["PoolPause"] | null;
             /** Runners */
             runners?: components["schemas"]["RunnerSeen"][];
             /** Tokens */
@@ -3731,8 +3670,6 @@ export interface components {
             last_seen: string;
             /** Machine Id */
             machine_id: string;
-            /** Paused Until */
-            paused_until?: string | null;
             /** Slots */
             slots: number;
         };
@@ -4536,12 +4473,6 @@ export interface components {
             /** Runs */
             runs: components["schemas"]["UpgradeRunOut"][];
         };
-        /** UsageReport */
-        UsageReport: {
-            read?: components["schemas"]["ReadOutcome"] | null;
-            /** Windows */
-            windows: components["schemas"]["WindowIn"][];
-        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -4634,47 +4565,6 @@ export interface components {
             duplicate: boolean;
             /** Event */
             event: string;
-        };
-        /** WindowIn */
-        WindowIn: {
-            /** Name */
-            name: string;
-            /**
-             * Rejected
-             * @default false
-             */
-            rejected: boolean;
-            /**
-             * Resets At
-             * Format: date-time
-             */
-            resets_at: string;
-            /** Utilization */
-            utilization: number;
-        };
-        /** WindowOut */
-        WindowOut: {
-            /** Account */
-            account: string;
-            /**
-             * Rejected
-             * @default false
-             */
-            rejected: boolean;
-            /**
-             * Resets At
-             * Format: date-time
-             */
-            resets_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Utilization */
-            utilization: number;
-            /** Window */
-            window: string;
         };
         /**
          * WorkerProcessOut
@@ -5349,6 +5239,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunnerPoolOut"][];
+                };
+            };
+        };
+    };
+    pause_pool_api_v1_pools__pool__pause_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PauseSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_pool_pause_api_v1_pools__pool__pause_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6538,68 +6492,6 @@ export interface operations {
             };
         };
     };
-    account_usage_api_v1_runner_usage__account__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                account: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountUsage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    claim_read_api_v1_runner_usage__account__claim_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                account: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadClaim"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_runs_api_v1_runs_get: {
         parameters: {
             query?: {
@@ -7759,61 +7651,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestartOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_usage_api_v1_usage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WindowOut"][];
-                };
-            };
-        };
-    };
-    report_usage_api_v1_usage__account__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                account: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UsageReport"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WindowOut"][];
                 };
             };
             /** @description Validation Error */

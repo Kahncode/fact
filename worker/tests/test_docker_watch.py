@@ -5,13 +5,11 @@ from pathlib import Path
 
 import httpx
 from fact.core.refusals import RefusalWorker
-from fact.core.settings import ClaudeSettings
 from fact.worker.capacity import Advertiser
 from fact.worker.docker_watch import HOLD, DockerWatch
 from fact.worker.refusals import Who
 from fact.worker.sandboxes import DockerUnavailableError
 from fact.worker.slots import Slots
-from fact.worker.usage_account import Account
 
 KEY = "machine_refused:runner:kryopc:docker"
 
@@ -36,13 +34,11 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
         return httpx.Response(204)
 
     docker, holds = Docker(), {}
-    slots = Slots("docker", 2, tmp_path / "slots.json", paused=lambda: "docker" in holds)
+    slots = Slots("docker", 2, tmp_path / "slots.json", on_hold=lambda: "docker" in holds)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
         watch = DockerWatch(http, "http://api.test", who, ["docker"], holds, cwd=tmp_path, check=docker)
-        advertiser = Advertiser(
-            http, "http://api.test", "kryopc", {"docker": slots}, Account(ClaudeSettings(), None), holds=holds
-        )
+        advertiser = Advertiser(http, "http://api.test", "kryopc", {"docker": slots}, holds=holds)
 
         await watch.check()
         await watch.check()  # still down: one refusal

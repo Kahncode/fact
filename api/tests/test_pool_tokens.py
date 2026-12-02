@@ -68,7 +68,7 @@ async def test_a_used_token_records_when_and_a_revoked_one_is_refused(app: FastA
     assert row.last_used_at is not None
     no_machine = {"Authorization": f"Bearer {token}"}
     assert (
-        await client.put("/api/v1/usage/claude", json={"windows": []}, headers=no_machine)
+        await client.post("/api/v1/runner/temporal-token", headers=no_machine)
     ).status_code == HTTPStatus.BAD_REQUEST
 
     revoked = await client.delete(f"/api/v1/pools/docker/tokens/{row.id}")
