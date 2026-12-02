@@ -19,7 +19,7 @@ workflows:
 # What a planning run commits straight to the default branch at each checkpoint (globs matched whole: `*` within one
 # folder, `**` across folders); a checkpoint touching anything else pushes nothing.
 planning:
-  direct_paths: ["docs/**", tasks/backlog.md, "*.md"]
+  direct_paths: ["docs/**", "*.md"]
 runner_pool: docker # one hardened container per run (Docker Desktop)
 default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workflow names its sandbox itself
 # Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
