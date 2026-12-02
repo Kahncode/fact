@@ -34,8 +34,13 @@ test("a viewer reads vault: the viewer's banner, no Inbox or Settings, New task 
   await page.goto("/projects/vault/tasks");
   const newTask = page.getByRole("button", { name: "New task" });
   await expect(newTask).toBeDisabled();
-  await newTask.locator("..").hover();
-  await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT);
+  // A hover that lands while the Tasks page still lays out opens no tooltip (the pointer never moves over the
+  // trigger again): leave and hover again until it opens.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await newTask.locator("..").hover();
+    await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT, { timeout: 1000 });
+  }).toPass();
 
   for (const closed of ["inbox", "settings"]) {
     await page.goto(`/projects/vault/${closed}`);
