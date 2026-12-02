@@ -33,9 +33,11 @@ with workflow.unsafe.imports_passed_through():
         RECORD_OUTPUT,
         RECORD_RUN_FINISHED,
         RECORD_RUN_STARTED,
+        RECORD_STEP_OUTCOME,
         RecordOutputInput,
         RunFinishedInput,
         RunStartedInput,
+        StepOutcomeInput,
         TaskEvent,
     )
     from fact.core.enums import (
@@ -134,6 +136,30 @@ class LifecycleSteps(Component):
         data = earlier.data if earlier is not None else {"created": {}, "edited": []}
         tasks = {"created": {**data["created"], **created}, "edited": sorted({*data["edited"], *edited})}
         await self.record_output(RunOutput(output_type=OutputType.TASKS, key=TASKS_KEY, data=tasks))
+
+    async def record_step_tasks(self, created: list[str], edited: list[str]) -> None:
+        """
+        Add tasks an Apply created and edited to the `tasks` output of the step that applied (`run.last_step`).
+
+        The planning view's Apply runs after the turn that proposed, and a report's after its agent step: the run's last
+        agent step is the one that produced them, and its side panel lists them. Nothing when the Apply wrote none.
+        """
+        step = self.run.last_step
+        step_id = step.outputs.get("step_id") if step is not None else None
+        if step is None or not isinstance(step_id, str) or not (created or edited):
+            return
+        earlier = step.outputs.get(TASKS_KEY)
+        earlier = earlier if isinstance(earlier, dict) else {}
+        tasks = {
+            "created": list(dict.fromkeys([*earlier.get("created", []), *created])),
+            "edited": list(dict.fromkeys([*earlier.get("edited", []), *edited])),
+        }
+        outputs = {**step.outputs, TASKS_KEY: tasks}
+        self.run.last_step = step.model_copy(update={"outputs": outputs})
+        recorded = {k: v for k, v in outputs.items() if k != "step_id"}
+        await self.run.record(
+            RECORD_STEP_OUTCOME, StepOutcomeInput(run_id=self.run.input.run_id, step_id=step_id, outputs=recorded)
+        )
 
     def change_set_state(self) -> str | None:
         """Return the state of the run's change set (`ChangeSetState`), or None before one is opened."""

@@ -100,12 +100,14 @@ class FactWorkflow:
 
         A planning workflow's Apply: `await self.plan(apply=self.apply_proposal)`. The tasks it creates are marked
         with this run, so applying again updates them instead of creating them twice. What every Apply wrote so far is
-        the run's `tasks` output, so a run that applied ends `succeeded`, not `nothing_to_do`.
+        the run's `tasks` output, so a run that applied ends `succeeded`, not `nothing_to_do`; what this one wrote is
+        also the `tasks` output of the step that proposed it (the run's last agent step), listed in its side panel.
         """
         run = self.fact_run
         spec = ApplyProposalInput(run_id=run.input.run_id, project=run.input.project, proposal=proposal)
         result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
         await run.lifecycle.record_tasks(result.created, result.edited)
+        await run.lifecycle.record_step_tasks(list(result.created.values()), result.edited)
         return result
 
     async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:

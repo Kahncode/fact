@@ -50,6 +50,7 @@ from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
+from seeded_filed import seed_filed
 from seeded_history import seed_history
 from seeded_live import seed_live
 from seeded_onboarding import move_on, record_start, seed_onboarding
@@ -216,6 +217,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         await _seed_loop(client)
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
+        await seed_filed(client, runs["seed-passed"])
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await seed_onboarding(client, app.state.sessions, app.state.settings)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})

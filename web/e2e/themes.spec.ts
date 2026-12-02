@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
 // before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
-// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log and the
-// Insights charts included.
+// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log, a step's
+// filed tasks and the Insights charts included.
 
 const THEMES = ["light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
@@ -148,6 +148,27 @@ for (const theme of THEMES) {
     await output.getByRole("tab", { name: "log" }).click();
     await expect(output).toContainText("session started");
     await test.info().attach(`run-${theme}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    expect(errors).toEqual([]);
+  });
+
+  test(`a step's filed tasks render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // `task:seed-passed` left follow-ups: its `follow_ups` step created three tasks (`scripts/seeded_filed.py`)
+    await page.goto("/projects/demo/runs");
+    await page
+      .getByRole("row")
+      .filter({ hasText: "task:seed-passed" })
+      .getByText("Succeeded")
+      .click();
+    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
+    const panel = page.getByRole("complementary", { name: "Step follow_ups" });
+    const created = panel.getByRole("group", { name: "Created" });
+    await expect(created.getByRole("link", { name: "Pick a form library" })).toBeVisible();
+    await expect(created.getByRole("link", { name: "gh:example/demo#42" })).toBeVisible();
+    await test.info().attach(`step-tasks-${theme}.png`, {
       body: await page.screenshot(),
       contentType: "image/png",
     });

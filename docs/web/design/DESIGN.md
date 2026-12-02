@@ -112,6 +112,7 @@ Each row: the component (existing one in `web/src/components/`, or **new** if it
 | `KeyValue` (`ui/key-value`; the task sidebar) | Group title (Label style), then rows: muted key left, mono value right. |
 | `Empty`, `NoMatch`, `ErrorState`, `Loading`, `Refreshing` (`states`) | One pattern for loading, empty and error. An empty state has its sketch (one per meaning, `sketches.tsx`); a list a filter emptied gets one quiet line with Clear filters, never a sketch. |
 | `TaskLink`, `PullRequestLink` (`links`) | A task always links to fact's page with a small tracker badge; a PR is a state-coloured icon and its number. |
+| `StepTasks` (`run/step-tasks`) | The tasks a step filed, in its panel: a Subsection heading with the count, then a group per Created and Edited (Label-style title, a card of rows); a row is the task's title linking to its page, its short key (mono, muted) and the tracker badge, or a `TaskLink` when the mirror has no title. |
 | `ProjectTabs`, `HandCircle` | The active tab is circled by hand; Settings sits apart. What a viewer gets comes from `useAllowed()` (`lib/access`): Settings needs `admin`, the Inbox and onboarding `write`; an anonymous visitor also gets no project switcher and no notifications. |
 | Run graph (`run/graph-*`) | A node's 2 px border is its status; dashed when not started; taken edges `graph-taken`, untaken dashed. No hand-drawn touch. |
 | Log / transcript | Mono 12 px on `card`; ANSI colours from tokens. |

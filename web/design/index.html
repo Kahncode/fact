@@ -355,6 +355,14 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-setup { list-style: none; margin: 0; padding: 0; } .fx-setup li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); } .fx-setup li:first-child { border-top: 0; padding-top: 0; } .fx-setup li:last-child { padding-bottom: 0; } .fx-setup .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; } .fx-setup .msg { font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-setup a { font-size: 14px; color: var(--sage-ink); text-decoration: none; } .fx-setup a:hover { text-decoration: underline; }
 .fx-ext { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius); color: var(--ink-muted); } .fx-ext:hover { background: var(--accent); color: var(--ink); }
 .fx-ext .fx-icon { width: 14px; height: 14px; }
+/* the tasks a step filed (step panel, `run/step-tasks`): a group title, then a card of rows: title link, key, tracker */
+.fx-filed { display: flex; flex-direction: column; gap: 4px; }
+.fx-filed h5 { margin: 0; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-filed ul { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-filed li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 14px; line-height: 20px; }
+.fx-filed li > a:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sage-ink); text-decoration: none; }
+.fx-filed li > a:first-child:hover { text-decoration: underline; }
+.fx-filed li .k { font: 12px var(--font-mono); color: var(--muted-foreground); }
 .fx-pr { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 14px; } .fx-pr span { font-family: var(--font-mono); }
 .fx-kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--card); font: 12px/18px var(--font-mono); text-align: center; }
 .fx-badge { position: relative; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; font: 700 12px/1 var(--font-mono); color: var(--ink); white-space: nowrap; }
@@ -713,12 +721,16 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="refs">
   <header>
     <h2>Task and PR links</h2>
-    <p>A task always links to fact's own page, with a small badge that opens it in the tracker. A PR is a small state-coloured icon and its number, never a heavy button.</p>
+    <p>A task always links to fact's own page, with a small badge that opens it in the tracker. A PR is a small state-coloured icon and its number, never a heavy button. The tasks a step filed list as rows in a card under a group title (Created, Edited): the title links to the task's page, then its key and the tracker badge; a task the mirror no longer has shows its key.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
       <div class="row"><span style="display:inline-flex;align-items:center;gap:2px"><a class="fx-link-mono" href="#refs">gh:Kahncode/fact#388</a><a class="fx-ext" href="#refs" aria-label="Open in the task tracker"><svg class="fx-icon"><use href="#i-ext"/></svg></a></span></div>
       <div class="row"><a class="fx-pr" href="#refs"><svg class="fx-icon" style="color:var(--pr-open)"><use href="#i-pr"/></svg><span>#412</span></a><a class="fx-pr" href="#refs"><svg class="fx-icon" style="color:var(--pr-merged)"><use href="#i-pr"/></svg><span>#409</span></a><a class="fx-pr" href="#refs"><svg class="fx-icon" style="color:var(--pr-closed)"><use href="#i-pr"/></svg><span>#401</span></a></div>
+      <div class="fx-filed" style="max-width:420px"><h5>Created</h5><ul>
+        <li><a href="#refs">Drop the unused types module</a><span class="k">#531</span><a class="fx-ext" href="#refs" aria-label="Open in the task tracker"><svg class="fx-icon"><use href="#i-ext"/></svg></a></li>
+        <li><span style="display:inline-flex;align-items:center;gap:2px"><a class="fx-link-mono" href="#refs">gh:Kahncode/fact#532</a><a class="fx-ext" href="#refs" aria-label="Open in the task tracker"><svg class="fx-icon"><use href="#i-ext"/></svg></a></span></li>
+      </ul></div>
     </div>
   </div></div>
 </section>
