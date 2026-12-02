@@ -143,7 +143,7 @@ export function Conversation({
   }, [messages, run]);
   const waiting = session?.state === "waiting";
   const last = messages.at(-1);
-  const ids = waiting && last?.author_kind === "agent" ? questionIds(last.body) : [];
+  const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
   const send = () => {
     if (draft.trim()) onSend(draft);
   };
@@ -154,13 +154,13 @@ export function Conversation({
         {items.map((item) =>
           "landing" in item ? (
             <PushNote key={`${item.landing.repo}:${item.landing.head}`} landing={item.landing} />
-          ) : item.message.author_kind === "person" ? (
+          ) : item.message.author_type === "person" ? (
             <PersonMessage
               key={item.message.id}
               author={item.message.author}
               body={item.message.body}
             />
-          ) : item.message.author_kind === "agent" ? (
+          ) : item.message.author_type === "agent" ? (
             <AgentMessage key={item.message.id} message={item.message} project={project} />
           ) : (
             <Note key={item.message.id}>{item.message.body}</Note>

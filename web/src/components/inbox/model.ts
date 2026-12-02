@@ -115,7 +115,7 @@ const ASK_AT_GATE = "Approve or reject it in the inbox.";
 /** What the item needs, in one muted line under the row's title, after its kind (`KIND_LABELS`). */
 export function askOf(item: Notification): string {
   const body = lead(item.body);
-  switch (item.kind) {
+  switch (item.notification_type) {
     case "gate_waiting":
       return body && body !== ASK_AT_GATE ? body : "waits for you";
     case "prs_ready": {
@@ -133,7 +133,7 @@ const GATE_KEY = ":gate:";
 
 /** The gate a `gate_waiting` notification asks about, from its key `<run id>:gate:<gate id>`. */
 export function gateOf(item: Notification): string | undefined {
-  if (item.kind !== "gate_waiting" || !item.run_id) {
+  if (item.notification_type !== "gate_waiting" || !item.run_id) {
     return undefined;
   }
   const at = item.dedupe_key.indexOf(GATE_KEY);
@@ -148,7 +148,9 @@ export function gateStage(gateId: string): { stage: string; attempt: number } | 
 
 /** What the item's question or message says, without the gate's fixed "approve or reject" line. */
 export function messageOf(item: Notification): string {
-  return item.kind === "gate_waiting" ? item.body.replace(ASK_AT_GATE, "").trim() : item.body;
+  return item.notification_type === "gate_waiting"
+    ? item.body.replace(ASK_AT_GATE, "").trim()
+    : item.body;
 }
 
 const REASONS_HEADING = "Why a review:";

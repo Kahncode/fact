@@ -50,7 +50,7 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     assert check.check(clone / ".fact") == []
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget", "acme/widget-api"]
-    assert config["task_source"] == {"kind": "github", "repo": "acme/widget"}
+    assert config["task_source"] == {"type": "github", "repo": "acme/widget"}
     assert (config["runner_pool"], config["defaults"]["model"]) == ("docker", "opus")
     assert config["workflows"] == {"default": "standard", "plan": "plan"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}

@@ -17,7 +17,7 @@ import json
 from collections import deque
 
 from fact.core.activity_contract import SCRIPT_STEP, ScriptStepInput
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
 from fact.worker.reporting import StepContext, StepReporter
@@ -50,7 +50,7 @@ class ScriptActivities:
     @activity.defn(name=SCRIPT_STEP)
     async def script_step(self, spec: ScriptStepInput) -> StepResult:
         name = spec.name or spec.stage_id
-        async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.SHELL, spec.attempt, name=name) as step:
+        async with self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.SHELL, spec.attempt, name=name) as step:
             before = None if spec.writes or spec.repo is None else await branch_heads(self._runner, spec.handle)
             await self._run(spec, step)
             if before is not None and (moved := moved_warning(before, await branch_heads(self._runner, spec.handle))):

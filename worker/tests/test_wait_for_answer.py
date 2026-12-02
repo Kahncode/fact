@@ -28,8 +28,8 @@ BEFORE, AFTER = "2026-11-27T11:00:00Z", "2026-11-27T13:00:00Z"
 POLLS = 3
 
 
-def _note(note_id: int, login: str, body: str, at: str = AFTER, kind: str = "User") -> dict:
-    user = {"login": login, "type": kind}
+def _note(note_id: int, login: str, body: str, at: str = AFTER, user_type: str = "User") -> dict:
+    user = {"login": login, "type": user_type}
     return {"id": note_id, "user": user, "body": body, "created_at": at, "html_url": f"https://gh/c/{note_id}"}
 
 
@@ -57,7 +57,7 @@ class FakeGitHub:
         if request.method == "POST":
             body = json.loads(request.content)["body"]
             self.writes.append((path, body))
-            self.posted.append(_note(900 + len(self.posted), "sofact-dev[bot]", body, kind="Bot"))
+            self.posted.append(_note(900 + len(self.posted), "sofact-dev[bot]", body, user_type="Bot"))
             return httpx.Response(201, json={"id": 900})
         self.reads += 1
         comments = self.polls.pop(0) if len(self.polls) > 1 else self.polls[0]
@@ -82,7 +82,7 @@ async def test_only_a_maintainers_new_mention_answers(private_key: str) -> None:
     quiet = [
         _note(1, "octo", "@sofact-dev use the old API", at=BEFORE),  # before the question
         _note(2, "octo", "let's discuss before telling fact"),  # no mention: wakes nothing
-        _note(3, "sofact-dev[bot]", "@sofact-dev asks", kind="Bot"),  # fact's own question
+        _note(3, "sofact-dev[bot]", "@sofact-dev asks", user_type="Bot"),  # fact's own question
         _note(4, "octo", "@sofact-dev handled already"),
     ]
     answered = [*quiet, _note(5, "octo", "@SoFact-Dev use the new API")]
@@ -90,7 +90,9 @@ async def test_only_a_maintainers_new_mention_answers(private_key: str) -> None:
 
     found = await _wait(fake, private_key, handled=(4,))
 
-    assert [(c.id, c.author, c.kind, c.body) for c in found] == [(5, "octo", "comment", "@SoFact-Dev use the new API")]
+    assert [(c.id, c.author, c.comment_type, c.body) for c in found] == [
+        (5, "octo", "comment", "@SoFact-Dev use the new API")
+    ]
     assert fake.reads == POLLS  # polled until the mention came
     assert fake.writes == []
 

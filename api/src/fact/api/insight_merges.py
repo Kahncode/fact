@@ -15,7 +15,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from fact.api.insight_schemas import DayMerges
-from fact.core.enums import ChangeSetState, OutputKind, StepKind, StepStatus
+from fact.core.enums import ChangeSetState, OutputType, StepExecutor, StepStatus
 from fact.core.models import Run, RunOutputRow, Step
 from sqlalchemy import or_, select
 
@@ -31,7 +31,9 @@ REVIEW_STAGE = "wait_for_review"  # `ChangeSet`'s stage waiting for a person's r
 async def _people(session: AsyncSession, runs: list[Run]) -> set[str]:
     """Return the runs a person acted on: touched, a gate answered, or a wait for review."""
     touched = {run.id for run in runs if run.human_touches > 0}
-    gated = or_(Step.stage_id == REVIEW_STAGE, (Step.kind == StepKind.GATE) & (Step.status == StepStatus.FINISHED))
+    gated = or_(
+        Step.stage_id == REVIEW_STAGE, (Step.executor == StepExecutor.GATE) & (Step.status == StepStatus.FINISHED)
+    )
     query = select(Step.run_id).where(Step.run_id.in_([run.id for run in runs]), gated).distinct()
     return touched | set((await session.scalars(query)).all())
 
@@ -44,7 +46,7 @@ async def merged_days(
         select(RunOutputRow, Run)
         .join(Run, Run.id == RunOutputRow.run_id)
         .where(
-            RunOutputRow.kind == OutputKind.CHANGE_SET,
+            RunOutputRow.output_type == OutputType.CHANGE_SET,
             RunOutputRow.state == ChangeSetState.MERGED,
             RunOutputRow.updated_at >= window.start,
             RunOutputRow.updated_at < window.end,

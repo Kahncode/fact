@@ -13,9 +13,9 @@ the 30 days to now) and their steps:
   whole known cost over the tasks done.
 - Tokens and the per harness and model breakdown count finished steps, as the stages' cost does
   (`fact.api.insight_usage`).
-- A finished run needed a person when it has a finished `gate` step (a gate answered, on the task or through the API,
-  every kind), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs
-  were labeled `fact:needs-review`.
+- A finished run needed a person when it has a finished `gate` step (any gate answered, on the task or through the
+  API), someone touched it (an instruction, a stop: `human_touches`), it ended `stopped`, or its PRs were labeled
+  `fact:needs-review`.
 """
 
 from collections import defaultdict
@@ -31,7 +31,7 @@ from fact.api.insight_stages import FAILED, per, stage_insights, utc
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_rows import classification_labels
-from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, RunStatus, StepKind, StepStatus
+from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus, StepExecutor, StepStatus
 from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import Run, Step
 from sqlalchemy import select
@@ -86,11 +86,11 @@ async def read_runs(session: AsyncSession, project_id: int | None, window: Windo
     steps = (await session.scalars(select(Step).where(Step.run_id.in_(ids)))).all() if ids else []
     outputs = await outputs_by_run(session, ids)
     change_sets = {
-        run_id: next(o.state for o in found if o.kind == OutputKind.CHANGE_SET)
+        run_id: next(o.state for o in found if o.output_type == OutputType.CHANGE_SET)
         for run_id, found in outputs.items()
-        if any(o.kind == OutputKind.CHANGE_SET for o in found)
+        if any(o.output_type == OutputType.CHANGE_SET for o in found)
     }
-    gated = frozenset(s.run_id for s in steps if s.kind == StepKind.GATE and s.status == StepStatus.FINISHED)
+    gated = frozenset(s.run_id for s in steps if s.executor == StepExecutor.GATE and s.status == StepStatus.FINISHED)
     return Seen(runs, steps, change_sets, await classification_labels(session, list(change_sets)), gated)
 
 

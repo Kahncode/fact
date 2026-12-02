@@ -2,10 +2,10 @@
 
 import ast
 
-from fact.core.enums import StepKind
+from fact.core.enums import StepExecutor
 from standard_env import WORKFLOWS_DIR, load_standard
 
-AGENT, SHELL, GATE, GITHUB = StepKind.AGENT, StepKind.SHELL, StepKind.GATE, StepKind.GITHUB
+AGENT, SHELL, GATE, GITHUB = StepExecutor.AGENT, StepExecutor.SHELL, StepExecutor.GATE, StepExecutor.GITHUB
 # the `@stages` list `Standard` declared before its stages became attributes (`address_review` is now `address`)
 WRITTEN_OUT = [
     ("prepare", "Prepare workspace", SHELL, None),
@@ -32,7 +32,7 @@ WRITTEN_OUT = [
 
 def test_standards_manifest_is_derived_from_its_stage_attributes() -> None:
     manifest = load_standard().Standard.manifest()
-    assert [(s["id"], s["label"], s["kind"], s["loops_to"]) for s in manifest] == WRITTEN_OUT
+    assert [(s["id"], s["label"], s["executor"], s["loops_to"]) for s in manifest] == WRITTEN_OUT
 
 
 def test_no_stage_id_is_written_twice_in_standard() -> None:

@@ -11,12 +11,12 @@ from pathlib import Path
 PROJECT = "acme"
 TASK_REPO = "acme/app"
 PROJECT_YAML = f"""name: acme
-fact: "~0.10"
+fact: "~0.11"
 repositories:
   - full_name: acme/home
     role: backend
 task_source:
-  kind: github
+  type: github
   repo: {TASK_REPO}
 workflows:
   default: standard

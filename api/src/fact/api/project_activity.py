@@ -22,7 +22,7 @@ from decimal import Decimal
 from fact.api.insight_stages import FAILED
 from fact.api.scheduler import preview
 from fact.core.db import byte_order
-from fact.core.enums import ChangeSetState, OutputKind
+from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.scheduler import Hold
 from pydantic import BaseModel
@@ -66,7 +66,7 @@ async def _merged(session: AsyncSession, start: datetime) -> dict[int, dict[date
         select(Run.project_id, RunOutputRow.updated_at, RunOutputRow.data)
         .join(Run, Run.id == RunOutputRow.run_id)
         .where(
-            RunOutputRow.kind == OutputKind.CHANGE_SET,
+            RunOutputRow.output_type == OutputType.CHANGE_SET,
             RunOutputRow.state == ChangeSetState.MERGED,
             RunOutputRow.updated_at >= start,
         )
@@ -82,7 +82,7 @@ async def _last_merged(session: AsyncSession) -> dict[int, datetime]:
     query = (
         select(Run.project_id, func.max(RunOutputRow.updated_at))
         .join(Run, Run.id == RunOutputRow.run_id)
-        .where(RunOutputRow.kind == OutputKind.CHANGE_SET, RunOutputRow.state == ChangeSetState.MERGED)
+        .where(RunOutputRow.output_type == OutputType.CHANGE_SET, RunOutputRow.state == ChangeSetState.MERGED)
         .group_by(Run.project_id)
     )
     return {row[0]: row[1] for row in (await session.execute(query)).all()}

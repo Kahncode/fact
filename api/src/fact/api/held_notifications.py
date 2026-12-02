@@ -13,7 +13,7 @@ resolve it: the label removed or the issue closed (`notification_resolve.task_re
 
 from datetime import datetime
 
-from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, RunStatus
+from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunStatus
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Notification, Project, Run
 from sqlalchemy import func, or_, select
@@ -36,7 +36,7 @@ async def _covered(session: AsyncSession, task_key: str) -> bool:
     """Whether the task has an unresolved `task_held` (its own or a run's), or a run whose end will say."""
     runs = select(Run.id).where(func.lower(Run.task_key) == task_key.lower())
     open_hold = select(Notification.id).where(
-        Notification.kind == NotificationKind.TASK_HELD,
+        Notification.notification_type == NotificationType.TASK_HELD,
         Notification.resolved_at.is_(None),
         or_(func.lower(Notification.task_key) == task_key.lower(), Notification.run_id.in_(runs)),
     )
@@ -56,8 +56,8 @@ async def notify_held(session: AsyncSession, row: MirroredTask, now: datetime) -
             run_id=None,
             project_id=await session.scalar(select(Project.id).where(Project.name == row.project)),
             task_key=row.key,
-            kind=NotificationKind.TASK_HELD,
-            severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
+            notification_type=NotificationType.TASK_HELD,
+            severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
             title=title[:300],
             body=BODY,
             dedupe_key=held_task_key(row.key, now)[:300],

@@ -94,7 +94,7 @@ async def test_collect_reads_peoples_comments_since_the_push_and_all_of_the_revi
     spec = CollectCommentsInput(run_id="r", repo=REPO, number=7, since=PUSHED, review_id=9)
     comments = await ActivityEnvironment().run(_activities(fake, private_key).collect_comments, spec)
 
-    assert [(c.id, c.kind) for c in comments] == [(21, "review_comment"), (9, "review"), (31, "comment")]
+    assert [(c.id, c.comment_type) for c in comments] == [(21, "review_comment"), (9, "review"), (31, "comment")]
     assert (comments[0].path, comments[0].line, comments[0].review_id) == ("w.py", 3, 9)
 
 
@@ -142,9 +142,14 @@ async def test_app_slug_reads_the_apps_slug(private_key: str) -> None:
     assert await ActivityEnvironment().run(_activities(FakeGitHub(), private_key).app_slug, spec) == "sofact-dev"
 
 
-def _comment(comment_id: int, kind: str, in_reply_to: int | None = None) -> Comment:
+def _comment(comment_id: int, comment_type: str, in_reply_to: int | None = None) -> Comment:
     return Comment(
-        id=comment_id, kind=kind, author="octo", body="Rename it", created_at=PUSHED, in_reply_to=in_reply_to
+        id=comment_id,
+        comment_type=comment_type,
+        author="octo",
+        body="Rename it",
+        created_at=PUSHED,
+        in_reply_to=in_reply_to,
     )  # type: ignore[arg-type]
 
 

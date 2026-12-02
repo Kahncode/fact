@@ -82,8 +82,8 @@ def _classify(node: ast.expr, constants: Mapping[str, Any]) -> ClassifyRules | N
         return None
 
 
-def _typed[T](value: Any, kind: type[T]) -> T | None:  # noqa: ANN401 - any literal
-    return value if isinstance(value, kind) else None
+def _typed[T](value: Any, expected: type[T]) -> T | None:  # noqa: ANN401 - any literal
+    return value if isinstance(value, expected) else None
 
 
 def _change_set(step: str, call: ast.Call, constants: Mapping[str, Any]) -> ChangeSetSettings:

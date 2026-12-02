@@ -10,19 +10,18 @@ whose marker is already on the PR or issue is not posted again, so polls, retrie
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
+from fact.core.review_inputs import CommentType
 from fact.worker.reviews import by_person, login_of
 
 log = get_logger(__name__)
 
 STEER = "only people with write access to this repository can steer fact, so it was not taken into account."
 COMMENTED = "COMMENTED"
-
-type Kind = Literal["review", "review_comment", "comment"]
 
 
 def ignored_marker(item_id: int) -> str:
@@ -34,7 +33,7 @@ class Action:
     """A person's review or comment on a PR."""
 
     id: int
-    kind: Kind
+    comment_type: CommentType
     login: str
     url: str
     thread: int | None = None  # an inline comment's thread (its first comment)
@@ -77,8 +76,8 @@ async def reply_once(client: httpx.AsyncClient, repo: str, number: int, ignored:
         marker = ignored_marker(item.id)
         if marker in posted:
             continue
-        event = "review_ignored" if item.kind == "review" else "comment_ignored"
-        log.info(event, on=where, login=item.login, id=item.id, kind=item.kind, reason="not_maintainer")
+        event = "review_ignored" if item.comment_type == "review" else "comment_ignored"
+        log.info(event, on=where, login=item.login, id=item.id, comment_type=item.comment_type, reason="not_maintainer")
         try:
             await _post(client, repo, number, item, marker)
         except (GitHubError, httpx.HTTPError) as exc:
@@ -89,11 +88,11 @@ async def reply_once(client: httpx.AsyncClient, repo: str, number: int, ignored:
 
 
 async def _post(client: httpx.AsyncClient, repo: str, number: int, item: Action, marker: str) -> None:
-    if item.kind == "review_comment":
+    if item.comment_type == "review_comment":
         path = f"/repos/{repo}/pulls/{number}/comments/{item.thread}/replies"
         await client.post(path, json={"body": f"@{item.login}, this comment: {STEER}\n\n{marker}"})
         return
-    noun = "review" if item.kind == "review" else "comment"
+    noun = "review" if item.comment_type == "review" else "comment"
     what = f"[{noun}]({item.url})" if item.url else noun
     body = f"@{item.login}, your {what}: {STEER}\n\n{marker}"
     await client.post(f"/repos/{repo}/issues/{number}/comments", json={"body": body})

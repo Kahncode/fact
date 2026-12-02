@@ -11,12 +11,12 @@ from task_repo import write
 
 PROJECT = "issues"
 PROJECT_YAML = """name: issues
-fact: "~0.10"
+fact: "~0.11"
 repositories:
   - full_name: acme/app
     role: app
 task_source:
-  kind: github
+  type: github
   repo: acme/app
 workflows:
   default: standard

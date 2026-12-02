@@ -28,7 +28,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import ACTIVATE_PROJECT, DETECT_HOME, SEED_HOME
-    from fact.core.enums import OutputKind, StepKind, StepOutcome
+    from fact.core.enums import OutputType, StepExecutor, StepOutcome
     from fact.core.onboarding import (
         Activated,
         ActivateProjectInput,
@@ -62,7 +62,7 @@ class Detect(Step):
     """Read the subject's home on GitHub: where the onboarding starts from, or why it ends (`Home`)."""
 
     def __init__(self, label: str = "Detect the repository") -> None:
-        super().__init__(label, StepKind.GITHUB)
+        super().__init__(label, StepExecutor.GITHUB)
 
     async def run_on(self, run: Run) -> Home:
         project, home = subject_home(run)
@@ -85,7 +85,7 @@ class Activate(Step):
     """Make the subject `active` from its merged `.fact/`, close the onboarding task, record the `project` output."""
 
     def __init__(self, label: str = "Activate the project") -> None:
-        super().__init__(label, StepKind.GITHUB)
+        super().__init__(label, StepExecutor.GITHUB)
 
     async def run_on(self, run: Run) -> None:
         project, _ = subject_home(run)
@@ -95,7 +95,9 @@ class Activate(Step):
         )
         activated = await run.activity(ACTIVATE_PROJECT, spec, Activated)
         run.human.note_outcome(self.id, attempt, StepOutcome.PASSED)
-        output = RunOutput(kind=OutputKind.PROJECT, key=PROJECT_KEY, state=activated.status, data={"project": project})
+        output = RunOutput(
+            output_type=OutputType.PROJECT, key=PROJECT_KEY, state=activated.status, data={"project": project}
+        )
         await run.lifecycle.record_output(output)
 
 

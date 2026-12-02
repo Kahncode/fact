@@ -54,7 +54,7 @@ function Status({ step, now }: { step: Step; now: Date }) {
           {stepState(step)}
         </span>
       </Row>
-      <Row term="Kind">{step.kind}</Row>
+      <Row term="Kind">{step.executor}</Row>
       {step.harness && (
         <Row term="Harness and model">{`${step.harness} · ${step.model ?? "default"}`}</Row>
       )}
@@ -109,7 +109,7 @@ function Outputs({ step }: { step: Step }) {
 
 /** A gate has no output, and a step not started yet has none so far. */
 function hasOutput(step: Step): boolean {
-  return step.kind !== "gate" && step.started_at !== null;
+  return step.executor !== "gate" && step.started_at !== null;
 }
 
 /** The details, folded under a summary line when the output takes the panel; open when there is no output. */
@@ -172,7 +172,7 @@ function Attempt({
   const output = hasOutput(step);
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", !output && "overflow-y-auto")}>
-      {step.kind === "gate" && <GateStep run={run} step={step} project={project} />}
+      {step.executor === "gate" && <GateStep run={run} step={step} project={project} />}
       <Warnings step={step} />
       <Details step={step} now={now} open={!output} />
       {output && <StepOutput key={step.id} step={step} />}

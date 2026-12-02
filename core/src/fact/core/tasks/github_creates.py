@@ -27,7 +27,7 @@ FINDABLE_LABELS = (PLANNED_LABEL, READY_LABEL)  # every task an Apply creates ca
 def _path(key: str) -> tuple[str, str]:
     """Return the key's repository and its issue's API path (`/repos/o/r/issues/n`)."""
     parsed = parse_key(key)
-    if parsed.kind != "gh" or parsed.repo is None:
+    if parsed.prefix != "gh" or parsed.repo is None:
         msg = f"{key} is not a GitHub issue"
         raise ValueError(msg)
     owner, name = split_full_name(parsed.repo)

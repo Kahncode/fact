@@ -42,7 +42,7 @@ def test_a_session_that_did_not_pass_is_returned_as_is() -> None:
 
 def test_one_reply_answers_the_latest_comment_read() -> None:
     at = datetime(2026, 11, 27, tzinfo=UTC)
-    comments = [Comment(id=i, kind="comment", author="octo", body="?", created_at=at) for i in (41, 42)]
+    comments = [Comment(id=i, comment_type="comment", author="octo", body="?", created_at=at) for i in (41, 42)]
     _, answer = parse_conversation(_passed(decision="ask", reply="which one?"), ("ask",))
     assert answer is not None
     assert [(r.comment_id, r.body) for r in answer.to_post(comments)] == [(42, "which one?")]

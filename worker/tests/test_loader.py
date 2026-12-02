@@ -257,7 +257,7 @@ async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.10'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.11'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config + "workflows: {default: hello}\n"})
     home.push({".fact/project.yaml": config + "workflows: {default: hello}\nrunner_pool: gpu\n"})
     refused: list[Refused] = []

@@ -52,7 +52,7 @@ PREVIEW = {
     "pools": [
         {
             "pool": "docker",
-            "kind": "docker",
+            "pool_type": "docker",
             "max_concurrent_runs": 3,
             "active": 4,
             "slots": 2,
@@ -76,7 +76,7 @@ PREVIEW = {
         },
         {
             "pool": "local",
-            "kind": "local",
+            "pool_type": "local",
             "max_concurrent_runs": 2,
             "active": 0,
             "slots": 0,

@@ -39,7 +39,7 @@ test("loads the next page on demand and sends the filters to the API", async () 
       return response(200).json(matching.slice(offset, offset + FINISHED_PAGE));
     }),
     http.get("/api/v1/projects/{project}/tracker", ({ response }) =>
-      response(200).json({ kind: "github", tasks_url: null, search_url: null }),
+      response(200).json({ task_source_type: "github", tasks_url: null, search_url: null }),
     ),
   );
 

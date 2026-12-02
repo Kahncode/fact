@@ -72,7 +72,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     await _add_run(client, 1, "gh:acme/app#6")
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
     pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}
-    change_set = {"kind": "change_set", "state": "closed", "data": {"prs": [pr]}}
+    change_set = {"output_type": "change_set", "state": "closed", "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{failed}/outputs/change_set", json=change_set)
 
     tasks = (await client.get(TASKS)).json()
@@ -170,7 +170,7 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
 
     async with app.state.sessions() as session:  # the gate the newest run waits at: what the task needs
         question = {"title": "Approve the plan?", "body": "Is it right?", "dedupe_key": f"{second}:gate:g-1"}
-        session.add(Notification(run_id=second, kind="gate_waiting", **question))
+        session.add(Notification(run_id=second, notification_type="gate_waiting", **question))
         await session.commit()
 
     detail = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
@@ -260,7 +260,7 @@ async def test_release_removes_the_hold_and_resolves_its_notification(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:
     await _mirror(app, github)  # #5 is first seen held: it gets its run-less `task_held`
-    held = {"kind": "task_held", "resolved": "false"}
+    held = {"notification_type": "task_held", "resolved": "false"}
     assert [n["task_key"] for n in (await client.get("/api/v1/notifications", params=held)).json()["items"]] == [
         "gh:acme/app#5"
     ]
@@ -304,7 +304,7 @@ async def test_a_paused_project_still_shows_each_tasks_own_hold(
 
 async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
     await _mirror(app, github)
-    steps = {  # the task's latest run's status, and its steps oldest first: (stage, kind, status, outcome, outputs)
+    steps = {  # the task's latest run's status, and its steps oldest first: (stage, executor, status, outcome, outputs)
         1: ("running", [("implement", "agent", "running", None, None)]),
         3: (
             "waiting",
@@ -317,10 +317,16 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
     async with app.state.sessions() as session:
         for n, (_, rows) in steps.items():
             run = await session.get_one(Run, ids[n])
-            run.manifest = [{"id": "implement", "label": "Implementing", "kind": "agent"}]
-            for minute, (stage, kind, status, outcome, outputs) in enumerate(rows):
+            run.manifest = [{"id": "implement", "label": "Implementing", "executor": "agent"}]
+            for minute, (stage, executor, status, outcome, outputs) in enumerate(rows):
                 at = T0 + timedelta(minutes=minute)
-                step = {"stage_id": stage, "kind": kind, "status": status, "outcome": outcome, "outputs": outputs}
+                step = {
+                    "stage_id": stage,
+                    "executor": executor,
+                    "status": status,
+                    "outcome": outcome,
+                    "outputs": outputs,
+                }
                 session.add(Step(run_id=ids[n], started_at=at, **step))
         await session.commit()
 

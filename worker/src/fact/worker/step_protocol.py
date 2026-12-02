@@ -92,7 +92,7 @@ def parse_events(text: str) -> Events:
     """
     Parse the events file: one JSON object per line, each with one of `output`, `notify` or `progress`.
 
-    An `output` is a run output (`RunOutput`; its `key` defaults to its `kind`), a `notify` a notification
+    An `output` is a run output (`RunOutput`; its `key` defaults to its `output_type`), a `notify` a notification
     (`StepNotice`: `title`, `body`, `link`), a `progress` a line of text. Blank lines are skipped.
     """
     events = Events()
@@ -110,16 +110,16 @@ def _add(events: Events, event: Any) -> None:  # noqa: ANN401 - any JSON value, 
     if not isinstance(event, dict) or len(event) != 1:
         msg = "an event is an object with one key: output, notify or progress"
         raise TypeError(msg)
-    ((kind, value),) = event.items()
-    if kind == OUTPUT_EVENT:
+    ((event_name, value),) = event.items()
+    if event_name == OUTPUT_EVENT:
         if not isinstance(value, dict):
             msg = "an output is an object"
             raise TypeError(msg)
-        events.outputs.append(RunOutput.model_validate({"key": value.get("kind"), **value}))
-    elif kind == NOTIFY_EVENT:
+        events.outputs.append(RunOutput.model_validate({"key": value.get("output_type"), **value}))
+    elif event_name == NOTIFY_EVENT:
         events.notices.append(StepNotice.model_validate(value))
-    elif kind == PROGRESS_EVENT:
+    elif event_name == PROGRESS_EVENT:
         events.progress.append(str(value))
     else:
-        msg = f"unknown event {kind!r}: output, notify or progress"
+        msg = f"unknown event {event_name!r}: output, notify or progress"
         raise TypeError(msg)

@@ -60,9 +60,9 @@ async def test_prepare_goes_to_the_pool_and_every_later_workspace_step_to_the_ha
     assert {(name, q) for name, q in fakes.queues} == {(name, queue(name)) for name in ran}
 
 
-@pytest.mark.parametrize("kind", ["local", "docker"])
-def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, kind: str) -> None:
-    pool = RunnerPoolSettings(name="p", kind=kind)  # type: ignore[arg-type]
+@pytest.mark.parametrize("pool_type", ["local", "docker"])
+def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, pool_type: str) -> None:
+    pool = RunnerPoolSettings(name="p", type=pool_type)  # type: ignore[arg-type]
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
     assert project_runner(settings, project, LocalRunner(settings), None, "m1").task_queue == "runner-p-m1"
 
@@ -71,7 +71,7 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
     settings: Settings, tmp_path: Path
 ) -> None:
     env = await time_skipping_env()
-    served = RunnerPoolSettings(name="p", kind="local")
+    served = RunnerPoolSettings(name="p", type="local")
     machine = Machine("m1", {"p": Slots("p", 1, tmp_path / "slots.json")})
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(env.client, settings, http, LocalRunner(settings), None, machine)
@@ -81,4 +81,4 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
             return sorted(w.task_queue for w in workers._workers(project))  # noqa: SLF001 - what `run` enters
 
         assert queues(served) == ["past-cap-p", "runner-p", "runner-p-m1"]  # no control queue, no workflow worker
-        assert queues(RunnerPoolSettings(name="other", kind="local")) == []  # a pool it does not serve
+        assert queues(RunnerPoolSettings(name="other", type="local")) == []  # a pool it does not serve

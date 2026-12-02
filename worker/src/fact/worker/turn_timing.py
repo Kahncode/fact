@@ -22,10 +22,10 @@ class TurnTiming:
         self.model_ms: float | None = None
 
     def on_message(self, message: dict[str, Any]) -> None:
-        kind = message.get("type")
-        if kind == "assistant" and self.first_answer is None:
+        message_type = message.get("type")
+        if message_type == "assistant" and self.first_answer is None:
             self.first_answer = self._clock()
-        elif kind == "result" and isinstance(api := message.get("duration_api_ms"), int | float):
+        elif message_type == "result" and isinstance(api := message.get("duration_api_ms"), int | float):
             self.model_ms = (self.model_ms or 0.0) + float(api)
 
     def lines(self) -> list[str]:

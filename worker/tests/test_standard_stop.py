@@ -19,7 +19,7 @@ from fact.core.activity_contract import (
     ReviewEvent,
     WaitForReviewInput,
 )
-from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import RunResult, StepResult
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.loader import sandbox_runner
@@ -102,8 +102,8 @@ async def test_stop_at_a_gate_leaves_a_handoff_naming_the_commits_pushed_before_
     assert [(s.stage_id, s.outcome) for s in note.steps] == [("implement", StepOutcome.NEEDS_HUMAN)]
     assert note.steps[0].summary == "which API?"
     assert fakes.of(OPEN_CHANGE_SET) == []
-    notified = [n.kind for n in fakes.of("notify") if n.kind != NotificationKind.GATE_WAITING]
-    assert sorted(notified) == [NotificationKind.RUN_FINISHED, NotificationKind.TASK_HELD]
+    notified = [n.notification_type for n in fakes.of("notify") if n.notification_type != NotificationType.GATE_WAITING]
+    assert sorted(notified) == [NotificationType.RUN_FINISHED, NotificationType.TASK_HELD]
     reports = [(r.event, r.detail) for r in fakes.of(REPORT_STATUS)]
     assert reports[-1] == ("stopped", "restart on the new prompts")  # the task is held, said why
     assert [e for e, _ in reports].count("gate_opened") == 1  # the gate was never answered

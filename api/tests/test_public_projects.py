@@ -83,7 +83,7 @@ async def seeded(app: FastAPI) -> FastAPI:
                 Step(
                     run_id=run_id,
                     stage_id="implement",
-                    kind="agent",
+                    executor="agent",
                     attempt=1,
                     status=StepStatus.FINISHED,
                     started_at=now,

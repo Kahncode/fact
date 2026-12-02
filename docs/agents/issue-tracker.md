@@ -1,6 +1,6 @@
 # Issue tracker: GitHub Issues on `Kahncode/fact`
 
-fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {kind: github}`). The factory's scheduler starts open issues labeled `fact:ready`, so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repo from `git remote -v`.
+fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.yaml` has `task_source: {type: github}`). The factory's scheduler starts open issues labeled `fact:ready`, so the body and labels you write are what a run reads. Use the `gh` CLI for every operation; it infers the repo from `git remote -v`.
 
 ## Writing an issue (a ticket)
 

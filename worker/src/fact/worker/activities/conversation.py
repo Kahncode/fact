@@ -167,7 +167,7 @@ class ConversationActivities:
 async def _posted_markers(client: httpx.AsyncClient, spec: PostRepliesInput) -> str:
     """Every body fact may have posted already on the PR or issue, joined, to look for reply markers in."""
     bodies = [c.get("body") or "" for c in await paged(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")]
-    if any(c.kind == "review_comment" for c in spec.comments):
+    if any(c.comment_type == "review_comment" for c in spec.comments):
         inline = await paged(client, f"/repos/{spec.repo}/pulls/{spec.number}/comments")
         bodies += [c.get("body") or "" for c in inline]
     return "\n".join(bodies)
@@ -192,7 +192,7 @@ async def _post_all(client: httpx.AsyncClient, spec: PostRepliesInput) -> int:
 
 
 async def _post(client: httpx.AsyncClient, spec: PostRepliesInput, comment: Comment, reply: Reply, marker: str) -> None:
-    if comment.kind == "review_comment":
+    if comment.comment_type == "review_comment":
         thread = comment.in_reply_to or comment.id  # GitHub takes replies on a thread's first comment only
         path = f"/repos/{spec.repo}/pulls/{spec.number}/comments/{thread}/replies"
         await client.post(path, json={"body": f"{reply.body}\n\n{marker}"})

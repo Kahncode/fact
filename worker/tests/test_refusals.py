@@ -28,7 +28,7 @@ async def test_a_refused_version_sends_one_error_notification_per_version() -> N
         await notify_refused(http, "http://api.test", [restart], runner)  # a runner's own route
 
     assert paths == ["/api/v1/notifications", "/api/v1/runner/notifications"]
-    assert (sent[0]["kind"], sent[0]["project"], sent[0]["body"]) == ("error", "acme", first.error)
+    assert (sent[0]["notification_type"], sent[0]["project"], sent[0]["body"]) == ("error", "acme", first.error)
     assert sent[0]["dedupe_key"] == sent[1]["dedupe_key"]  # the API keeps one per key: a restart repeats nothing
     assert sent[1]["refusal"] == {
         "class": "project",

@@ -22,7 +22,7 @@ RUN = {
     "home_sha": "abc123",
 }
 T0 = "2026-01-01T00:00:00+00:00"
-STEP = {"stage_id": "implement", "kind": "agent", "attempt": 1, "queued_at": T0, "started_at": T0}
+STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": T0, "started_at": T0}
 MARK = ChangeEvent(type=ChangeType.PROJECT, id="mark", project="fact")
 
 
@@ -53,8 +53,8 @@ async def _finish(client: AsyncClient, step_id: str) -> None:
     assert (await client.patch(f"/api/v1/steps/{step_id}", json=body)).status_code == HTTPStatus.OK
 
 
-def _of(seen: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
-    return [e for e in seen if e["type"] == kind]
+def _of(seen: list[dict[str, Any]], change_type: str) -> list[dict[str, Any]]:
+    return [e for e in seen if e["type"] == change_type]
 
 
 async def test_each_change_is_one_event(app: FastAPI, client: AsyncClient) -> None:
@@ -70,7 +70,7 @@ async def test_each_change_is_one_event(app: FastAPI, client: AsyncClient) -> No
         run_hint = {"type": "run", "id": run["id"], "project": "fact", "run": run["id"]}
         assert _of(await _until_mark(app, stream), "run") == [run_hint]
 
-        body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        body = {"run_id": run["id"], "notification_type": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
         notification = (await client.post("/api/v1/notifications", json=body)).json()
         seen = _of(await _until_mark(app, stream), "notification")
         assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact", "run": run["id"]}]
@@ -80,7 +80,7 @@ async def test_a_project_topic_gets_no_hint_of_another_project(app: FastAPI, cli
     async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
         theirs, their_step = await _run_and_step(client, "remote", "wf-remote")
         await _finish(client, their_step["id"])
-        body = {"run_id": theirs["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        body = {"run_id": theirs["id"], "notification_type": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
         ours, _ = await _run_and_step(client)
 
@@ -95,7 +95,7 @@ async def test_a_run_topic_gets_only_that_run_and_its_steps(app: FastAPI, client
     async with open_stream(app, f"/api/v1/stream?topic=run:{run['id']}") as stream:
         _, other_step = await _run_and_step(client, workflow_id="wf-2")  # the same project's other run
         await _finish(client, other_step["id"])
-        body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        body = {"run_id": run["id"], "notification_type": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
         await _finish(client, step["id"])
         await client.patch(f"/api/v1/runs/{run['id']}", json={"status": "running"})
@@ -113,7 +113,7 @@ async def test_the_notifications_topic_gets_every_notification_and_nothing_else(
         theirs, _ = await _run_and_step(client, "remote", "wf-remote")
         ids = []
         for about, key in ((run, "ours"), (theirs, "theirs")):
-            body = {"run_id": about["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": key}
+            body = {"run_id": about["id"], "notification_type": "gate_waiting", "title": "Gate", "dedupe_key": key}
             ids.append(str((await client.post("/api/v1/notifications", json=body)).json()["id"]))
         await _finish(client, step["id"])
 
@@ -132,7 +132,7 @@ async def test_home_gets_every_projects_hints(app: FastAPI, client: AsyncClient)
     async with open_stream(app, "/api/v1/stream?topic=home") as stream:
         run, step = await _run_and_step(client, "remote")
         await _finish(client, step["id"])  # a run row shows its current stage and cost
-        body = {"run_id": run["id"], "kind": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
+        body = {"run_id": run["id"], "notification_type": "gate_waiting", "title": "Gate", "dedupe_key": "k"}
         notification = (await client.post("/api/v1/notifications", json=body)).json()
 
         seen = await _until_mark(app, stream)

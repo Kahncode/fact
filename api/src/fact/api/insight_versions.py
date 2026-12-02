@@ -1,7 +1,7 @@
 """
 Workflow versions (`docs/spec/05-domain-model.md`, Terms; `docs/spec/16-decisions.md`).
 
-A run's version is the shape of its stage manifest (`runs.manifest`): each stage's id, kind and `loops_to`, in order,
+A run's version is the shape of its stage manifest (`runs.manifest`): each stage's id, executor and `loops_to`, in order,
 labels left out. Versions are numbered per project and workflow type, v1, v2, ..., in the order of each shape's first
 run (by `created_at`) over every run of the workflow, so a version keeps its number whatever the window. A run without
 a manifest has no version.
@@ -25,8 +25,8 @@ type Shape = tuple[tuple[Any, Any, Any], ...]
 
 
 def shape(manifest: Manifest) -> Shape:
-    """Return the stage graph's shape: each stage's id, kind and `loops_to`, in order, labels aside."""
-    return tuple((stage.get("id"), stage.get("kind"), stage.get("loops_to")) for stage in manifest)
+    """Return the stage graph's shape: each stage's id, executor and `loops_to`, in order, labels aside."""
+    return tuple((stage.get("id"), stage.get("executor"), stage.get("loops_to")) for stage in manifest)
 
 
 @dataclass

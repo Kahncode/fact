@@ -15,7 +15,8 @@ RESULT_ENV = "FACT_RESULT"  # where the script writes its JSON result, validated
 EVENTS_ENV = "FACT_EVENTS"  # an append-only JSON-lines file: outputs, notifications and progress
 PASSED_EXIT = 0
 NEEDS_HUMAN_EXIT = 2  # any other exit code: the step failed
-OUTPUT_EVENT = "output"  # `{"output": {"kind": "deployment", "url": "..."}}`: a run output, `key` defaults to `kind`
+# `{"output": {"output_type": "deployment", "url": "..."}}`: a run output, `key` defaults to `output_type`
+OUTPUT_EVENT = "output"
 NOTIFY_EVENT = "notify"  # `{"notify": {"title": "...", "body": "...", "link": "..."}}`: a notification
 PROGRESS_EVENT = "progress"  # `{"progress": "..."}`: a line for the step's log
 

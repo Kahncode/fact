@@ -37,7 +37,7 @@ from fact.core.activity_contract import (
     PushBranchInput,
     RequestReviewInput,
     ReviewEvent,
-    ReviewEventKind,
+    ReviewEventType,
     SyncBaseInput,
     WaitForCIInput,
     WaitForReviewInput,
@@ -63,8 +63,8 @@ class FakePRSteps:
     ci_pending_polls: int = 0  # polls of each wait for CI that find checks still running, before it ends
     review_pending_rounds: int = 0  # rounds of each wait for review that find nothing yet, before its event
     fix_ci_commits: bool = True  # False: a `fix_ci` session that passes but commits nothing, so the head stays
-    pr_state: ReviewEventKind = "merged"  # what `wait_for_review` sees on each PR once `review_script` is empty
-    review_script: list[ReviewEventKind] = field(default_factory=list)  # first `wait_for_review` events, on the PR
+    pr_state: ReviewEventType = "merged"  # what `wait_for_review` sees on each PR once `review_script` is empty
+    review_script: list[ReviewEventType] = field(default_factory=list)  # first `wait_for_review` events, on the PR
     comments: list[Comment] = field(default_factory=list)  # what `collect_comments` reads
     ci_failures_after_approval: int = 0  # `wait_for_ci` failures once `wait_for_review` returned an approval
     ci_conflicts_after_approval: int = 0  # likewise, `wait_for_ci` steps that find the PR conflicting
@@ -144,16 +144,21 @@ class FakePRSteps:
             msg = "nothing yet"
             raise ApplicationError(msg, type=NOTHING_YET, category=ApplicationErrorCategory.BENIGN)
         merged = any(n == MERGE_CHANGE_SET and r == "merged" for n, r in self.merge_results)
-        kind: ReviewEventKind = (
+        review_event_type: ReviewEventType = (
             "merged" if merged else self.review_script.pop(0) if self.review_script else self.pr_state
         )
-        review_id = 100 + len(self.of(WAIT_FOR_REVIEW)) if kind in {"approved", "changes_requested"} else None
-        if kind == "approved":
+        review_id = (
+            100 + len(self.of(WAIT_FOR_REVIEW)) if review_event_type in {"approved", "changes_requested"} else None
+        )
+        if review_event_type == "approved":
             self.ci_failures += self.ci_failures_after_approval
             self.ci_conflicts += self.ci_conflicts_after_approval
         prs = [pr.model_copy(update={"head_sha": "theirs"}) if self.foreign_head else pr for pr in spec.prs]
         return [
-            ReviewEvent(pr=pr, kind=kind, review_id=review_id, reviewer="octo", commit_id=pr.head_sha) for pr in prs
+            ReviewEvent(
+                pr=pr, review_event_type=review_event_type, review_id=review_id, reviewer="octo", commit_id=pr.head_sha
+            )
+            for pr in prs
         ]
 
     @activity.defn(name=COLLECT_COMMENTS)

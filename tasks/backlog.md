@@ -207,7 +207,7 @@ The factory never stores a Claude subscription credential or offers a sign-in wi
 
 ## Pools page
 
-A page for the factory's runner pools and their connected runners (`GET /api/v1/pools` has the data: kind, cap, slots, runners with machine id, last seen, paused until, `PoolLoad.hold`). It becomes the link of a `machine` refusal's card (`11-ui-and-notifications.md`, Refusals), which links nowhere until it exists. Pool tokens (`POST /api/v1/pools/{pool}/tokens`) could be managed there too.
+A page for the factory's runner pools and their connected runners (`GET /api/v1/pools` has the data: pool type, cap, slots, runners with machine id, last seen, paused until, `PoolLoad.hold`). It becomes the link of a `machine` refusal's card (`11-ui-and-notifications.md`, Refusals), which links nowhere until it exists. Pool tokens (`POST /api/v1/pools/{pool}/tokens`) could be managed there too.
 
 ## Public showcase: listing and search
 

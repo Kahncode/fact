@@ -46,19 +46,32 @@ test("a row says what its item needs", () => {
   ).toBe("Is the plan right?");
   expect(askOf(notification({ body: "Approve or reject it in the inbox." }))).toBe("waits for you");
   expect(
-    askOf(notification({ kind: "prs_ready", link: "https://github.com/o/r/pull/230", body: "" })),
+    askOf(
+      notification({
+        notification_type: "prs_ready",
+        link: "https://github.com/o/r/pull/230",
+        body: "",
+      }),
+    ),
   ).toBe("PR #230 waits for your review");
-  expect(askOf(notification({ kind: "run_failed", body: "checks failed\nmore" }))).toBe(
-    "checks failed",
-  );
   expect(
-    askOf(notification({ kind: "task_held", title: "gh:o/r#1 is held: 3 failed runs in a row" })),
+    askOf(notification({ notification_type: "run_failed", body: "checks failed\nmore" })),
+  ).toBe("checks failed");
+  expect(
+    askOf(
+      notification({
+        notification_type: "task_held",
+        title: "gh:o/r#1 is held: 3 failed runs in a row",
+      }),
+    ),
   ).toBe("3 failed runs in a row");
 });
 
 test("a gate notification names its gate; a review's reasons are read from its body", () => {
   expect(gateOf(notification({ dedupe_key: "r1:gate:checks-2" }))).toBe("checks-2");
-  expect(gateOf(notification({ kind: "run_failed", dedupe_key: "r1:run_failed" }))).toBeUndefined();
+  expect(
+    gateOf(notification({ notification_type: "run_failed", dedupe_key: "r1:run_failed" })),
+  ).toBeUndefined();
   const body = "https://github.com/o/r/pull/1\n\nWhy a review:\n- touches the API\n- large diff";
   expect(reviewReasons(body)).toEqual(["touches the API", "large diff"]);
 });

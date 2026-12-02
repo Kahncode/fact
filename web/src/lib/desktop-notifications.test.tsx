@@ -94,7 +94,11 @@ test("more new notifications than one page all show, paged back to the last one 
 test("a notification created while the app is open shows on the desktop, and clicking it opens it", async () => {
   vi.stubGlobal("Notification", FakeNotification);
   const before = notification({ id: 1, title: "already there" });
-  const created = notification({ id: 2, title: "gh:Kahncode/fact#30 failed", kind: "run_failed" });
+  const created = notification({
+    id: 2,
+    title: "gh:Kahncode/fact#30 failed",
+    notification_type: "run_failed",
+  });
   let items = [before];
   let lists = 0;
   let send: (() => void) | undefined;

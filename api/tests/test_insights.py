@@ -13,27 +13,27 @@ from sqlalchemy import select
 
 DAY1 = datetime(2026, 1, 1, 9, tzinfo=UTC)
 WINDOW = {"from": "2026-01-01T00:00:00Z", "to": "2026-01-04T00:00:00Z"}
-IMPLEMENT = {"id": "implement", "label": "Implement", "kind": "agent"}
-MANIFEST_NEW = [IMPLEMENT, {"id": "checks", "label": "Checks", "kind": "shell"}]
-MANIFEST_OLD = [IMPLEMENT, {"id": "open_pr", "label": "Open PR", "kind": "github"}]
+IMPLEMENT = {"id": "implement", "label": "Implement", "executor": "agent"}
+MANIFEST_NEW = [IMPLEMENT, {"id": "checks", "label": "Checks", "executor": "shell"}]
+MANIFEST_OLD = [IMPLEMENT, {"id": "open_pr", "label": "Open PR", "executor": "github"}]
 
 
 def _step(run: str, stage: str, seconds: float, cost: str | None = None, **fields: Any) -> Step:  # noqa: ANN401
     start = DAY1 + timedelta(hours=fields.pop("hour", 0))
-    values = {"kind": "agent", "status": "finished", "outcome": "passed", "harness": "claude" if cost else None}
+    values = {"executor": "agent", "status": "finished", "outcome": "passed", "harness": "claude" if cost else None}
     values |= {"started_at": start, "ended_at": start + timedelta(seconds=seconds)} | fields
     return Step(run_id=run, stage_id=stage, cost_usd=Decimal(cost) if cost else None, **values)
 
 
 def _classified(run: str, route: str) -> Step:
-    return _step(run, "open_pr", 0, kind="github", outputs={"classification": {"route": route}})
+    return _step(run, "open_pr", 0, executor="github", outputs={"classification": {"route": route}})
 
 
 def _merged(run: str, day: int = 1, prs: int = 1) -> RunOutputRow:
     data = {"prs": [{"repo": "example/fact", "number": n} for n in range(prs)]}
     merged_at = DAY1 + timedelta(days=day - 1, hours=5)
     return RunOutputRow(
-        run_id=run, key="change_set", kind="change_set", state="merged", data=data, updated_at=merged_at
+        run_id=run, key="change_set", output_type="change_set", state="merged", data=data, updated_at=merged_at
     )
 
 
@@ -90,7 +90,7 @@ async def seeded(app: FastAPI) -> None:
                 _classified("r2", "human_review"),
                 _merged("r2", day=3),
                 _step("r3", "implement", 50, "1"),
-                _step("r3", "checks", 30, kind="shell", outcome="failed_checks", hour=1),
+                _step("r3", "checks", 30, executor="shell", outcome="failed_checks", hour=1),
                 _step("r5", "plan", 10, harness="claude", tokens_in=50, tokens_out=5),
                 _step(
                     "r5",
@@ -103,7 +103,7 @@ async def seeded(app: FastAPI) -> None:
                     hour=1,
                     tokens_in=999,  # not finished: not counted
                 ),
-                _step("r6", "needs_human", 600, kind="gate", wait_seconds=600),
+                _step("r6", "needs_human", 600, executor="gate", wait_seconds=600),
             ]
         )
         await session.commit()
@@ -183,10 +183,10 @@ async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app:
         await session.flush()
         session.add_all(
             [
-                _step("early", "wait_for_review", 60, kind="gate", status="running", outcome=None),
+                _step("early", "wait_for_review", 60, executor="gate", status="running", outcome=None),
                 _merged("early", day=2),
                 _merged("late", day=4),
-                _step("gate", "needs_human", 60, kind="gate"),
+                _step("gate", "needs_human", 60, executor="gate"),
                 _merged("gate", day=1),
             ]
         )

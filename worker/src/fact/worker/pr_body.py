@@ -41,7 +41,7 @@ class PRTemplateError(ValueError):
 def _issue(task: Task) -> str | None:
     """`owner/repo#12` for a GitHub issue task, the form GitHub autolinks from any repository; else None."""
     parsed = parse_key(task.key)
-    return f"{parsed.repo}#{parsed.id}" if parsed.kind == "gh" else None
+    return f"{parsed.repo}#{parsed.id}" if parsed.prefix == "gh" else None
 
 
 def task_link(task: Task) -> str:

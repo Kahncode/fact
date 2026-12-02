@@ -14,7 +14,7 @@ import boto3
 import httpx
 import pytest
 from fact.api.auth import pool_tokens
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
 from fact.worker.reporting import StepReporter
 from fastapi import FastAPI
@@ -58,7 +58,7 @@ async def test_a_runner_uploads_its_transcript_to_s3_with_a_presigned_url_and_no
     transcript = tmp_path / "transcript.jsonl"
     transcript.write_bytes(TRANSCRIPT)
     reporter = StepReporter(BASE, http, log_dir=tmp_path / "logs", live_interval=3600)
-    async with reporter.step(run_id, "implement", StepKind.AGENT, 1) as s:
+    async with reporter.step(run_id, "implement", StepExecutor.AGENT, 1) as s:
         s.log("working")
         ref = await s.attach_transcript(transcript)
         s.finish(StepOutcome.PASSED)

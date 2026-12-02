@@ -11,7 +11,7 @@ import CASE from "@/test/usage-case.json";
 
 const STEPS = CASE.steps.map((fields, at) => step({ ...fields, id: `s${String(at)}` }));
 const MANIFEST: Schemas["ManifestStage"][] = [
-  { id: "implement", label: "Implement", kind: "agent" },
+  { id: "implement", label: "Implement", executor: "agent" },
 ];
 
 function texts(name: string): string[] {

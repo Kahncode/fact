@@ -16,7 +16,7 @@ MESSAGE_MAX_CHARS = 16000  # of a person's message; an agent's reply is kept who
 AUTHOR_MAX_CHARS = 200
 
 
-class AuthorKind(StrEnum):
+class AuthorType(StrEnum):
     PERSON = "person"  # a person, named by their sign-in (`author`)
     AGENT = "agent"  # the agent of a step, named by its stage's label
     FACT = "fact"  # fact itself, such as what an Apply did
@@ -35,7 +35,7 @@ class RecordMessageInput(BaseModel):
 
     run_id: str
     key: str = Field(max_length=100)  # unique within the run, such as `m3`
-    author_kind: AuthorKind
+    author_type: AuthorType
     author: str = Field(max_length=AUTHOR_MAX_CHARS)
     source: MessageSource
     body: str

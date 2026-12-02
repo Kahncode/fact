@@ -204,7 +204,7 @@ async def test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name(
     async with app.state.sessions() as session:
         session.add(
             RunOutputRow(
-                run_id=created["run_id"], key="change_set", kind="change_set", state="open", data={"prs": [pr]}
+                run_id=created["run_id"], key="change_set", output_type="change_set", state="open", data={"prs": [pr]}
             )
         )
         await session.commit()

@@ -17,7 +17,7 @@ from fact.api.projects import registered_ref
 from fact.api.run_counts import run_histories
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
-from fact.core.enums import DEFAULT_SEVERITY, NotificationKind
+from fact.core.enums import DEFAULT_SEVERITY, NotificationType
 from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
@@ -78,8 +78,8 @@ async def _hold_one(  # noqa: PLR0913, PLR0917 - one caller
             run_id=last,
             project_id=await session.scalar(select(Run.project_id).where(Run.id == last)),
             task_key=task_key,
-            kind=NotificationKind.TASK_HELD,
-            severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
+            notification_type=NotificationType.TASK_HELD,
+            severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
             title=held_title(task_key, reason)[:300],
             body=held_text(task_key, reason),
             dedupe_key=held_key(last),

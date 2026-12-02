@@ -16,15 +16,15 @@ WINDOW = {"from": "2026-01-10T00:00:00Z", "to": "2026-01-13T00:00:00Z"}
 HOUR = 3600.0
 
 
-def _stage(stage_id: str, label: str, kind: str, loops_to: str | None = None) -> dict[str, Any]:
-    return {"id": stage_id, "label": label, "kind": kind, "loops_to": loops_to}
+def _stage(stage_id: str, label: str, executor: str, loops_to: str | None = None) -> dict[str, Any]:
+    return {"id": stage_id, "label": label, "executor": executor, "loops_to": loops_to}
 
 
 V1 = [_stage("implement", "Implement", "agent"), _stage("checks", "Checks", "shell", "implement")]
 V1_RELABELLED = [_stage("implement", "Write code", "agent"), _stage("checks", "Test", "shell", "implement")]
 V2 = [*V1, _stage("review", "Review", "agent")]
 V3 = [V2[0], _stage("checks", "Checks", "shell"), V2[2]]  # checks no longer loops
-V4 = [*V3[:2], _stage("review", "Review", "gate")]  # review re-kinded
+V4 = [*V3[:2], _stage("review", "Review", "gate")]  # review now a gate
 
 
 def _at(day: int, hour: float = 9) -> datetime:
@@ -62,7 +62,7 @@ def _steps(run: str, day: int, stage: str, *seconds: float) -> list[Step]:
         Step(
             run_id=run,
             stage_id=stage,
-            kind="agent",
+            executor="agent",
             attempt=n,
             status="finished",
             outcome="passed",
@@ -125,7 +125,7 @@ def _ids(stages: list[dict[str, str]]) -> list[tuple[str, str]]:
 async def test_versions_are_stage_graph_shapes_numbered_over_the_whole_history(client: AsyncClient) -> None:
     versions = (await _get(client))["versions"]
 
-    # labels alone keep v1; an added stage, a changed `loops_to` and a re-kinded stage each make a new one
+    # labels alone keep v1; an added stage, a changed `loops_to` and a stage with another executor each make a new one
     rows = [(v["number"], v["current"], v["runs"], v["success_rate"]) for v in versions]
     assert rows == [(4, True, 1, 1.0), (3, False, 1, None), (2, False, 2, 0.5), (1, False, 1, 1.0)]
     v2, v1 = versions[2], versions[3]

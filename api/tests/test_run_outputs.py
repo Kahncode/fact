@@ -11,13 +11,13 @@ PRS = [{"repo": "o/r", "number": 3, "url": "https://github.com/o/r/pull/3", "hea
 async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(client: AsyncClient) -> None:
     run = (await client.post("/api/v1/run-records", json=RUN)).json()
     url = f"/api/v1/runs/{run['id']}/outputs/change_set"
-    body = {"kind": "change_set", "state": "open", "url": PRS[0]["url"], "data": {"prs": PRS}}
+    body = {"output_type": "change_set", "state": "open", "url": PRS[0]["url"], "data": {"prs": PRS}}
     assert (await client.put(url, json=body)).status_code == HTTPStatus.OK
     merged = await client.put(url, json={**body, "state": "merged"})
 
     assert merged.json()["state"] == "merged"
     (listed,) = (await client.get(f"/api/v1/runs/{run['id']}/outputs")).json()
-    assert (listed["key"], listed["kind"], listed["state"], listed["pushed"]) == (
+    assert (listed["key"], listed["output_type"], listed["state"], listed["pushed"]) == (
         "change_set",
         "change_set",
         "merged",
@@ -28,9 +28,9 @@ async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(
     assert [o["state"] for o in (await client.get("/api/v1/runs")).json()[0]["outputs"]] == ["merged"]
 
 
-async def test_an_output_of_an_unknown_run_or_kind_is_refused(client: AsyncClient) -> None:
-    missing = await client.put("/api/v1/runs/nope/outputs/change_set", json={"kind": "change_set"})
+async def test_an_output_of_an_unknown_run_or_output_type_is_refused(client: AsyncClient) -> None:
+    missing = await client.put("/api/v1/runs/nope/outputs/change_set", json={"output_type": "change_set"})
     assert missing.status_code == HTTPStatus.NOT_FOUND
     run = (await client.post("/api/v1/run-records", json=RUN)).json()
-    unknown = await client.put(f"/api/v1/runs/{run['id']}/outputs/x", json={"kind": "nope"})
+    unknown = await client.put(f"/api/v1/runs/{run['id']}/outputs/x", json={"output_type": "nope"})
     assert unknown.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

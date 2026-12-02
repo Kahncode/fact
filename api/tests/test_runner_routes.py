@@ -20,7 +20,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-STEP = {"stage_id": "implement", "kind": "agent", "attempt": 1, "queued_at": T0.isoformat()}
+STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": T0.isoformat()}
 REFUSAL = {
     "project": "fact",
     "title": "refused",
@@ -114,5 +114,5 @@ async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_
     assert (await client.post(url, json=REFUSAL, headers=own)).status_code == HTTPStatus.NO_CONTENT  # once per key
     foreign_key = {**REFUSAL, "dedupe_key": "gate_waiting:x"}
     assert (await client.post(url, json=foreign_key, headers=own)).status_code == HTTPStatus.BAD_REQUEST
-    errors = (await client.get("/api/v1/notifications", params={"kind": "error"})).json()["items"]
+    errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()["items"]
     assert [(n["dedupe_key"], n["body"]) for n in errors] == [(REFUSAL["dedupe_key"], REFUSAL["body"])]

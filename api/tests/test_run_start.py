@@ -60,7 +60,7 @@ def test_routing_and_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.10",
+            "fact": "~0.11",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "defaults": {"harness": "claude-code", "model": "haiku"},
@@ -78,7 +78,7 @@ def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.10",
+            "fact": "~0.11",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
@@ -245,7 +245,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.10",
+            "fact": "~0.11",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},
@@ -288,10 +288,15 @@ async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure_and_hol
     first = (await start(client, task_key="gh:acme/app#6")).json()["run_id"]
     other = (await start(client, task_key="gh:acme/app#7", override_deps=True)).json()["run_id"]
     for run_id in (first, other):
-        body = {"run_id": run_id, "kind": "run_failed", "title": "failed", "dedupe_key": f"{run_id}:run_failed"}
+        body = {
+            "run_id": run_id,
+            "notification_type": "run_failed",
+            "title": "failed",
+            "dedupe_key": f"{run_id}:run_failed",
+        }
         await client.post("/api/v1/notifications", json=body)
         await finish(client, run_id, "failed")
-    held = {"run_id": first, "kind": "task_held", "title": "held", "dedupe_key": f"{first}:held"}
+    held = {"run_id": first, "notification_type": "task_held", "title": "held", "dedupe_key": f"{first}:held"}
     await client.post("/api/v1/notifications", json=held)
 
     assert (await start(client, task_key="gh:acme/app#6")).status_code == HTTPStatus.CREATED

@@ -50,7 +50,7 @@ from fact.sdk import (
     ScaffoldResult,
     Script,
     Stage,
-    StepKind,
+    StepExecutor,
     Workflow,
     seed_home,
     workflow,
@@ -85,7 +85,7 @@ class Onboard(Workflow):
     shallow_clone = True  # the repository cache is filled blobless: only the files read are fetched
 
     detect = Detect("Detect the repository")
-    configure = Stage("Configure the project", StepKind.GATE)
+    configure = Stage("Configure the project", StepExecutor.GATE)
     scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
     write = Agent("Fill in the config", tools=AGENT_TOOLS, pr_text=False)
     check = Checks(
@@ -95,8 +95,8 @@ class Onboard(Workflow):
         fix_prompt="repair",
         script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),
     )
-    setup = Stage("Repository setup", StepKind.GITHUB)  # the setup checklist (issue 230): nothing yet
-    review = Stage("Review .fact/", StepKind.GATE)
+    setup = Stage("Repository setup", StepExecutor.GITHUB)  # the setup checklist (issue 230): nothing yet
+    review = Stage("Review .fact/", StepExecutor.GATE)
     ship = ChangeSet("Onboarding PR", ci_fix=no_ci_fix, max_ci_fixes=0, on_green="wait", describe=describe)
     activate = Activate("Activate the project")
 

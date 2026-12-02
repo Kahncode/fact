@@ -47,21 +47,25 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
         await session.flush()
         session.add_all(
             [
-                Step(run_id=run.id, stage_id="implement", kind="agent"),
-                RunOutputRow(run_id=run.id, key="change_set", kind="change_set"),
+                Step(run_id=run.id, stage_id="implement", executor="agent"),
+                RunOutputRow(run_id=run.id, key="change_set", output_type="change_set"),
                 TaskMessage(
                     project_id=project_id,
                     task_key=key,
                     run_id=run.id,
                     key="m1",
-                    author_kind="person",
+                    author_type="person",
                     author="ada",
                     source="session",
                     body="hello",
                     at=datetime.now(UTC),
                 ),
-                Notification(run_id=run.id, project_id=project_id, kind="run_failed", title="t", dedupe_key=run.id),
-                Notification(project_id=project_id, kind="task_held", title="t", dedupe_key=f"{project}:held"),
+                Notification(
+                    run_id=run.id, project_id=project_id, notification_type="run_failed", title="t", dedupe_key=run.id
+                ),
+                Notification(
+                    project_id=project_id, notification_type="task_held", title="t", dedupe_key=f"{project}:held"
+                ),
                 MirroredTask(key=key, project=project, repo=f"acme/{project}", labels=["fact:ready"]),
                 TaskCursor(repo=f"acme/{project}", budgets={}),
                 AuditEntry(actor=user.id, project_id=project_id, action="run.stop", subject=run.id),

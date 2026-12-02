@@ -39,7 +39,7 @@ TWICE = 2
 
 
 def _mention(comment_id: int, body: str) -> Comment:
-    return Comment(id=comment_id, kind="comment", author="octo", body=f"@sofact-dev {body}", created_at=AT)
+    return Comment(id=comment_id, comment_type="comment", author="octo", body=f"@sofact-dev {body}", created_at=AT)
 
 
 def _sessions(fakes: FakeActivities, prompt: str) -> list:

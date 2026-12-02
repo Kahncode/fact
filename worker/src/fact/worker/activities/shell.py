@@ -11,7 +11,7 @@ import time
 from collections import deque
 
 from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP, FactDirChangedInput, ShellStepInput
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_CHECK, FACTORY_ROLE, check_command
 from fact.core.project_config import (
     FACT_DIR,
@@ -64,7 +64,7 @@ class ShellActivities:
     @activity.defn(name=SHELL_STEP)
     async def shell_step(self, spec: ShellStepInput) -> StepResult:
         name = spec.check if len(spec.handle.repos) <= 1 else f"{spec.check} ({spec.repo})"
-        async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.SHELL, spec.attempt, name=name) as step:
+        async with self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.SHELL, spec.attempt, name=name) as step:
             await self._run_check(spec, step)
         if step.result is None:
             msg = "step ended without a result"

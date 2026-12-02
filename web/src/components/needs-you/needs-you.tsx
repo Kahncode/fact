@@ -130,7 +130,7 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
 
 export function NeedsYou(props: NeedsYouProps) {
   return (
-    <NeedKind.Provider value={props.need.kind}>
+    <NeedKind.Provider value={props.need.notification_type}>
       <NeedCard {...props} />
     </NeedKind.Provider>
   );
@@ -143,16 +143,16 @@ function NeedCard(props: NeedsYouProps) {
     enabled: Boolean(need.run_id) && props.run?.id !== need.run_id,
   });
   const run = props.run?.id === need.run_id ? props.run : fetched.data;
-  if (need.kind === "error") {
+  if (need.notification_type === "error") {
     return need.refusal ? (
       <RefusalCard refusal={need.refusal} refusalKey={need.dedupe_key} project={project} />
     ) : (
       <ErrorFix need={need} project={project} />
     );
   }
-  if (need.kind === "gate_waiting") return <Gate need={need} gate={gate} />;
+  if (need.notification_type === "gate_waiting") return <Gate need={need} gate={gate} />;
   if (!project) return null;
-  if (need.kind === "task_held") {
+  if (need.notification_type === "task_held") {
     const taskKey = need.task_key ?? run?.task_key;
     return taskKey ? (
       <HeldCard
@@ -164,7 +164,7 @@ function NeedCard(props: NeedsYouProps) {
       />
     ) : null;
   }
-  return need.kind === "prs_ready" && need.run_id ? (
+  return need.notification_type === "prs_ready" && need.run_id ? (
     <ReviewCard {...props} project={project} run={run} />
   ) : null;
 }

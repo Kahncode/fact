@@ -119,7 +119,7 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
 
     async def _ancestors(self, key: str) -> list[str]:
         """Keys of issue `key`'s ancestors, nearest first (each one's issue remembered); none for another key."""
-        if parse_key(key).kind != "gh":
+        if parse_key(key).prefix != "gh":
             return []
         chain: list[str] = []
         seen = {key.lower()}
@@ -216,7 +216,7 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
             parsed = parse_key(key)
         except ValueError:
             return False
-        return parsed.kind == "gh" and (parsed.repo or "").lower() == self.repo.lower()
+        return parsed.prefix == "gh" and (parsed.repo or "").lower() == self.repo.lower()
 
     async def get(self, key: str) -> Task | None:
         """Read issue `key` of this repository, open or closed; None for a PR or another source's key."""

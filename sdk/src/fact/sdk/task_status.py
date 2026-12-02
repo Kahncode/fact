@@ -15,7 +15,7 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import REPORT_STATUS, ReportStatusInput, TaskEvent
-    from fact.core.enums import NotificationKind
+    from fact.core.enums import NotificationType
     from fact.core.holds import HELD_ENDS, held_text, held_title
     from fact.core.types import PRRef
     from fact.sdk.component import Component
@@ -46,5 +46,5 @@ class TaskStatusSteps(Component):
         if (reason := HELD_ENDS.get(event)) is not None:
             key = self.run.input.task.key
             await self.run.human.notify(
-                NotificationKind.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held"
+                NotificationType.TASK_HELD, held_title(key, reason), held_text(key, reason), key="held"
             )

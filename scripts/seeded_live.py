@@ -15,9 +15,9 @@ import httpx
 LIVE_RUN = {"workflow_id": "seed-live", "task_key": "task:seed-live"}
 # the current version of `standard`, as the loop run's and the history's v2 (`seeded_history.py`)
 LIVE_MANIFEST = [
-    {"id": "implement", "label": "Implement", "kind": "agent"},
-    {"id": "checks", "label": "Checks", "kind": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "kind": "github"},
+    {"id": "implement", "label": "Implement", "executor": "agent"},
+    {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
 SESSION = "seed-live-session"
 TRANSCRIPT = [
@@ -46,7 +46,7 @@ async def seed_live(client: httpx.AsyncClient, project: str) -> None:
     now = datetime.now(UTC).isoformat()
     update = {"status": "running", "manifest": LIVE_MANIFEST, "started_at": now}
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json=update))
-    step = {"stage_id": "implement", "kind": "agent", "started_at": now, "harness": "claude-code", "model": "opus"}
+    step = {"stage_id": "implement", "executor": "agent", "started_at": now, "harness": "claude-code", "model": "opus"}
     _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=step))
     folder = f"/api/v1/artifacts/runs/{run['id']}/implement/1"
     transcript = "".join(json.dumps(message) + "\n" for message in TRANSCRIPT)

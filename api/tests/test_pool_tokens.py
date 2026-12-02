@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 MACHINE = {"X-Fact-Machine-Id": "machine-1"}
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-STEP = {"stage_id": "implement", "kind": "agent", "attempt": 1, "queued_at": T0.isoformat()}
+STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": T0.isoformat()}
 
 
 def _as_runner(token: str) -> dict[str, str]:

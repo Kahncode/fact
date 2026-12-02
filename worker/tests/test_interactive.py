@@ -19,9 +19,9 @@ from fact.core.activity_contract import (
     AgentStepInput,
     RecordMessageInput,
 )
-from fact.core.conversation import AuthorKind, MessageSource
+from fact.core.conversation import AuthorType, MessageSource
 from fact.core.enums import StepOutcome
-from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionKind, SessionState, SessionStatus
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
 from interactive_workflows import LightPlanning, Planning
@@ -67,7 +67,7 @@ async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:
     return status.session
 
 
-async def _act(handle: WorkflowHandle, action: SessionActionKind, text: str = "") -> None:
+async def _act(handle: WorkflowHandle, action: SessionActionType, text: str = "") -> None:
     await handle.execute_update(SEND_MESSAGE, SessionAction(action=action, text=text, author="Ada"))
 
 
@@ -82,17 +82,17 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
             opened = await _waiting(handle, 1)
             assert (opened.reply, opened.output, opened.can_apply) == ("What should it do?", None, False)
             with pytest.raises(WorkflowUpdateFailedError):  # nothing to apply yet
-                await _act(handle, SessionActionKind.APPLY)
-            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+                await _act(handle, SessionActionType.APPLY)
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionKind.SEND, "Split it")
+            await _act(handle, SessionActionType.SEND, "Split it")
             split = await _waiting(handle, 3)
             assert (split.output, split.can_apply, split.session_id) == ({"tasks": ["a", "b"]}, True, "s-1")
-            await _act(handle, SessionActionKind.APPLY)
+            await _act(handle, SessionActionType.APPLY)
             await _waiting(handle, 3)
-            await _act(handle, SessionActionKind.SEND, "One more")
+            await _act(handle, SessionActionType.SEND, "One more")
             await _waiting(handle, 4)
-            await _act(handle, SessionActionKind.FINISH)
+            await _act(handle, SessionActionType.FINISH)
             result = await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -106,16 +106,16 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
     assert [t.context for t in replies[:2]] == ["Plan the widget", "Split it"]
     assert "created a, b" in replies[2].context  # the agent hears of the Apply with the next message
     assert replies[2].context.endswith("One more")
-    said = [(m.author_kind, m.author, m.body) for m in turns.messages]
+    said = [(m.author_type, m.author, m.body) for m in turns.messages]
     assert said == [
-        (AuthorKind.AGENT, "Plan", "What should it do?"),
-        (AuthorKind.PERSON, "Ada", "Plan the widget"),
-        (AuthorKind.AGENT, "Plan", "One task, then."),
-        (AuthorKind.PERSON, "Ada", "Split it"),
-        (AuthorKind.AGENT, "Plan", "Two tasks."),
-        (AuthorKind.FACT, "fact", "created a, b"),
-        (AuthorKind.PERSON, "Ada", "One more"),
-        (AuthorKind.AGENT, "Plan", "Three tasks."),
+        (AuthorType.AGENT, "Plan", "What should it do?"),
+        (AuthorType.PERSON, "Ada", "Plan the widget"),
+        (AuthorType.AGENT, "Plan", "One task, then."),
+        (AuthorType.PERSON, "Ada", "Split it"),
+        (AuthorType.AGENT, "Plan", "Two tasks."),
+        (AuthorType.FACT, "fact", "created a, b"),
+        (AuthorType.PERSON, "Ada", "One more"),
+        (AuthorType.AGENT, "Plan", "Three tasks."),
     ]
     assert {m.source for m in turns.messages} == {MessageSource.SESSION}
     assert len({m.key for m in turns.messages}) == len(turns.messages)
@@ -130,7 +130,7 @@ class HeldMessage(Turns):
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:
-        if spec.author_kind == AuthorKind.PERSON:
+        if spec.author_type == AuthorType.PERSON:
             self.held.set()
             await self.release.wait()
         self.messages.append(spec)
@@ -145,13 +145,13 @@ async def test_a_second_send_is_refused_while_the_first_is_being_recorded() -> N
         )
         try:
             await _waiting(handle, 1)
-            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
             await asyncio.wait_for(turns.held.wait(), timeout=10)
             with pytest.raises(WorkflowUpdateFailedError):
-                await _act(handle, SessionActionKind.SEND, "Plan the widget")
+                await _act(handle, SessionActionType.SEND, "Plan the widget")
             turns.release.set()
             await _waiting(handle, 2)
-            await _act(handle, SessionActionKind.FINISH)
+            await _act(handle, SessionActionType.FINISH)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -175,9 +175,9 @@ async def test_an_idle_session_releases_its_slot_and_workspace_and_a_message_res
             await env.sleep(timedelta(minutes=2))
             await until_status(handle, lambda _: bool(fakes.of(TEARDOWN_WORKSPACE)), idle=True)
             released = len(fakes.calls)
-            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionKind.FINISH)
+            await _act(handle, SessionActionType.FINISH)
             await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -203,22 +203,22 @@ async def test_an_edit_replaces_the_output_and_the_agent_hears_of_it_with_the_ne
         )
         try:
             await _waiting(handle, 1)
-            await _act(handle, SessionActionKind.SEND, "Plan the widget")
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
             await _waiting(handle, 2)
             with pytest.raises(WorkflowUpdateFailedError):  # not a Proposal
                 await handle.execute_update(
-                    SEND_MESSAGE, SessionAction(action=SessionActionKind.EDIT, output={"tasks": "a"})
+                    SEND_MESSAGE, SessionAction(action=SessionActionType.EDIT, output={"tasks": "a"})
                 )
-            edit = SessionAction(action=SessionActionKind.EDIT, output={"tasks": ["a", "z"]}, author="Ada")
+            edit = SessionAction(action=SessionActionType.EDIT, output={"tasks": ["a", "z"]}, author="Ada")
             await handle.execute_update(SEND_MESSAGE, edit)
             edited = await until_status(
                 handle, lambda s: s.session is not None and s.session.output == {"tasks": ["a", "z"]}
             )
             assert edited.session is not None
             assert (edited.session.state, edited.session.can_apply) == (SessionState.WAITING, True)
-            await _act(handle, SessionActionKind.SEND, "Looks right?")
+            await _act(handle, SessionActionType.SEND, "Looks right?")
             await _waiting(handle, 3)
-            await _act(handle, SessionActionKind.FINISH)
+            await _act(handle, SessionActionType.FINISH)
             result = await handle.result()
         finally:
             await terminate_if_running(handle)

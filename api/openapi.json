@@ -176,13 +176,13 @@
         "title": "AuthClass",
         "type": "string"
       },
-      "AuthorKind": {
+      "AuthorType": {
         "enum": [
           "person",
           "agent",
           "fact"
         ],
-        "title": "AuthorKind",
+        "title": "AuthorType",
         "type": "string"
       },
       "ChangeEvent": {
@@ -374,7 +374,7 @@
         "type": "object"
       },
       "DayActions": {
-        "description": "The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day.",
+        "description": "The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day.",
         "properties": {
           "day": {
             "format": "date",
@@ -1243,12 +1243,12 @@
       "ManifestStage": {
         "description": "One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.",
         "properties": {
+          "executor": {
+            "$ref": "#/components/schemas/StepExecutor"
+          },
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/StepKind"
           },
           "label": {
             "title": "Label",
@@ -1269,7 +1269,7 @@
         "required": [
           "id",
           "label",
-          "kind"
+          "executor"
         ],
         "title": "ManifestStage",
         "type": "object"
@@ -1301,8 +1301,8 @@
             "title": "Author",
             "type": "string"
           },
-          "author_kind": {
-            "$ref": "#/components/schemas/AuthorKind"
+          "author_type": {
+            "$ref": "#/components/schemas/AuthorType"
           },
           "body": {
             "title": "Body",
@@ -1335,7 +1335,7 @@
           "id",
           "run_id",
           "stage_id",
-          "author_kind",
+          "author_type",
           "author",
           "source",
           "body",
@@ -1639,9 +1639,6 @@
             "title": "Dedupe Key",
             "type": "string"
           },
-          "kind": {
-            "$ref": "#/components/schemas/NotificationKind"
-          },
           "link": {
             "anyOf": [
               {
@@ -1652,6 +1649,9 @@
               }
             ],
             "title": "Link"
+          },
+          "notification_type": {
+            "$ref": "#/components/schemas/NotificationType"
           },
           "project": {
             "anyOf": [
@@ -1703,25 +1703,12 @@
           }
         },
         "required": [
-          "kind",
+          "notification_type",
           "title",
           "dedupe_key"
         ],
         "title": "NotificationCreate",
         "type": "object"
-      },
-      "NotificationKind": {
-        "enum": [
-          "gate_waiting",
-          "prs_ready",
-          "run_failed",
-          "run_finished",
-          "task_held",
-          "step_notice",
-          "error"
-        ],
-        "title": "NotificationKind",
-        "type": "string"
       },
       "NotificationList": {
         "description": "A page of the list, and how many match its filters over every page (the badge's number).",
@@ -1764,10 +1751,6 @@
             "title": "Id",
             "type": "integer"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
           "link": {
             "anyOf": [
               {
@@ -1778,6 +1761,10 @@
               }
             ],
             "title": "Link"
+          },
+          "notification_type": {
+            "title": "Notification Type",
+            "type": "string"
           },
           "project_id": {
             "anyOf": [
@@ -1859,7 +1846,7 @@
           "id",
           "run_id",
           "project_id",
-          "kind",
+          "notification_type",
           "severity",
           "title",
           "body",
@@ -1879,6 +1866,19 @@
           "error"
         ],
         "title": "NotificationSeverity",
+        "type": "string"
+      },
+      "NotificationType": {
+        "enum": [
+          "gate_waiting",
+          "prs_ready",
+          "run_failed",
+          "run_finished",
+          "task_held",
+          "step_notice",
+          "error"
+        ],
+        "title": "NotificationType",
         "type": "string"
       },
       "Onboarding": {
@@ -1977,13 +1977,13 @@
             "title": "Gate Id",
             "type": "string"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
           "opened_at": {
             "format": "date-time",
             "title": "Opened At",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
             "type": "string"
           },
           "stage_id": {
@@ -1993,7 +1993,7 @@
         },
         "required": [
           "gate_id",
-          "kind",
+          "stage",
           "stage_id",
           "attempt",
           "opened_at"
@@ -2053,17 +2053,6 @@
         "title": "OpenVersionOut",
         "type": "object"
       },
-      "OutputKind": {
-        "description": "What a run's step recorded the run produced (`fact.core.types.RunOutput`).",
-        "enum": [
-          "change_set",
-          "deployment",
-          "tasks",
-          "project"
-        ],
-        "title": "OutputKind",
-        "type": "string"
-      },
       "OutputName": {
         "description": "A step's output files: its log, and an agent step's transcript.",
         "enum": [
@@ -2089,8 +2078,8 @@
             "title": "Key",
             "type": "string"
           },
-          "kind": {
-            "title": "Kind",
+          "output_type": {
+            "title": "Output Type",
             "type": "string"
           },
           "pushed": {
@@ -2127,7 +2116,7 @@
         },
         "required": [
           "key",
-          "kind",
+          "output_type",
           "state",
           "pushed",
           "url",
@@ -2137,6 +2126,17 @@
         ],
         "title": "OutputOut",
         "type": "object"
+      },
+      "OutputType": {
+        "description": "What a run's step recorded the run produced (`fact.core.types.RunOutput`).",
+        "enum": [
+          "change_set",
+          "deployment",
+          "tasks",
+          "project"
+        ],
+        "title": "OutputType",
+        "type": "string"
       },
       "PauseIn": {
         "properties": {
@@ -2315,10 +2315,6 @@
             "title": "Hold",
             "type": "string"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
           "max_concurrent_runs": {
             "title": "Max Concurrent Runs",
             "type": "integer"
@@ -2335,6 +2331,10 @@
           },
           "pool": {
             "title": "Pool",
+            "type": "string"
+          },
+          "pool_type": {
+            "title": "Pool Type",
             "type": "string"
           },
           "projects": {
@@ -2359,7 +2359,7 @@
         },
         "required": [
           "pool",
-          "kind",
+          "pool_type",
           "max_concurrent_runs",
           "active"
         ],
@@ -3358,8 +3358,8 @@
             "title": "Author",
             "type": "string"
           },
-          "author_kind": {
-            "$ref": "#/components/schemas/AuthorKind"
+          "author_type": {
+            "$ref": "#/components/schemas/AuthorType"
           },
           "body": {
             "title": "Body",
@@ -3382,7 +3382,7 @@
           }
         },
         "required": [
-          "author_kind",
+          "author_type",
           "author",
           "source",
           "body",
@@ -4279,7 +4279,7 @@
         "type": "object"
       },
       "RunOutcome": {
-        "description": "How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`).",
+        "description": "How a run ended, whatever its workflow; what it produced is in its outputs (`OutputType`).",
         "enum": [
           "succeeded",
           "nothing_to_do",
@@ -4874,17 +4874,6 @@
             "title": "Hold",
             "type": "string"
           },
-          "kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -4898,6 +4887,17 @@
                 "type": "null"
               }
             ]
+          },
+          "pool_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Type"
           },
           "runners": {
             "items": {
@@ -4916,7 +4916,7 @@
         },
         "required": [
           "name",
-          "kind",
+          "pool_type",
           "tokens"
         ],
         "title": "RunnerPoolOut",
@@ -5708,6 +5708,9 @@
             "title": "Attempt",
             "type": "integer"
           },
+          "executor": {
+            "$ref": "#/components/schemas/StepExecutor"
+          },
           "harness": {
             "anyOf": [
               {
@@ -5718,9 +5721,6 @@
               }
             ],
             "title": "Harness"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/StepKind"
           },
           "model": {
             "anyOf": [
@@ -5776,12 +5776,12 @@
         },
         "required": [
           "stage_id",
-          "kind"
+          "executor"
         ],
         "title": "StepCreate",
         "type": "object"
       },
-      "StepKind": {
+      "StepExecutor": {
         "enum": [
           "agent",
           "shell",
@@ -5789,7 +5789,7 @@
           "gate",
           "notify"
         ],
-        "title": "StepKind",
+        "title": "StepExecutor",
         "type": "string"
       },
       "StepOut": {
@@ -5829,6 +5829,10 @@
             ],
             "title": "Ended At"
           },
+          "executor": {
+            "title": "Executor",
+            "type": "string"
+          },
           "harness": {
             "anyOf": [
               {
@@ -5855,10 +5859,6 @@
               }
             ],
             "title": "Inputs"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
           },
           "log_ref": {
             "anyOf": [
@@ -6007,7 +6007,7 @@
           "run_id",
           "stage_id",
           "name",
-          "kind",
+          "executor",
           "attempt",
           "status",
           "outcome",
@@ -6650,7 +6650,7 @@
         "type": "object"
       },
       "TaskNeeds": {
-        "description": "What a task or run needs from a person: its newest open inbox item asking for something.\n\nEvery kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's\npage, the step's panel and in the inbox.",
+        "description": "What a task or run needs from a person: its newest open inbox item asking for something.\n\nEvery notification type but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's\npage, the step's panel and in the inbox.",
         "properties": {
           "body": {
             "title": "Body",
@@ -6667,10 +6667,6 @@
             ],
             "title": "Gate Id"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
           "link": {
             "anyOf": [
               {
@@ -6685,6 +6681,10 @@
           "notification_id": {
             "title": "Notification Id",
             "type": "integer"
+          },
+          "notification_type": {
+            "title": "Notification Type",
+            "type": "string"
           },
           "run_id": {
             "anyOf": [
@@ -6716,7 +6716,7 @@
         "required": [
           "notification_id",
           "run_id",
-          "kind",
+          "notification_type",
           "title",
           "body"
         ],
@@ -7272,17 +7272,6 @@
       },
       "TrackerLinks": {
         "properties": {
-          "kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
           "search_url": {
             "anyOf": [
               {
@@ -7293,6 +7282,17 @@
               }
             ],
             "title": "Search Url"
+          },
+          "task_source_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Source Type"
           },
           "tasks_url": {
             "anyOf": [
@@ -7307,7 +7307,7 @@
           }
         },
         "required": [
-          "kind",
+          "task_source_type",
           "tasks_url",
           "search_url"
         ],
@@ -7456,7 +7456,7 @@
         "type": "object"
       },
       "VersionInsight": {
-        "description": "One workflow version: the shape of its stage manifest (ids, kinds and `loops_to`, labels aside).\n\nIts first and last run are over all its runs; the numbers over its runs in the window.",
+        "description": "One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).\n\nIts first and last run are over all its runs; the numbers over its runs in the window.",
         "properties": {
           "added": {
             "items": {
@@ -8037,8 +8037,8 @@
             "title": "Data",
             "type": "object"
           },
-          "kind": {
-            "$ref": "#/components/schemas/OutputKind"
+          "output_type": {
+            "$ref": "#/components/schemas/OutputType"
           },
           "pushed": {
             "default": true,
@@ -8070,7 +8070,7 @@
           }
         },
         "required": [
-          "kind"
+          "output_type"
         ],
         "title": "OutputIn",
         "type": "object"
@@ -8480,7 +8480,7 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`\nand `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone\n(the badge).",
+        "description": "Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.\n\n`resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `notification_type`, `severity`\nand `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone\n(the badge).",
         "operationId": "list_notifications_api_v1_notifications_get",
         "parameters": [
           {
@@ -8520,18 +8520,18 @@
           },
           {
             "in": "query",
-            "name": "kind",
+            "name": "notification_type",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/NotificationKind"
+                  "$ref": "#/components/schemas/NotificationType"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Kind"
+              "title": "Notification Type"
             }
           },
           {
@@ -12288,13 +12288,13 @@
             }
           },
           {
-            "description": "At most this many of each kind",
+            "description": "At most this many of each sort of result",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 5,
-              "description": "At most this many of each kind",
+              "description": "At most this many of each sort of result",
               "maximum": 20,
               "minimum": 1,
               "title": "Limit",

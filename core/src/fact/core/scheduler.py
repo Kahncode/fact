@@ -85,7 +85,7 @@ class PoolLoad(_Model):
     """A runner pool of the factory settings: its cap and the active runs of every project on it."""
 
     pool: str
-    kind: str
+    pool_type: str
     max_concurrent_runs: int
     active: int  # runs queued, running or waiting, of every project naming the pool
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts

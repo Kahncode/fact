@@ -22,7 +22,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
 from fact.api.project_home import HomeAccessError, project_settings
 from fact.api.projects import ref_of, set_repositories
-from fact.core.enums import ChangeSetState, OutputKind, ProjectStatus
+from fact.core.enums import ChangeSetState, OutputType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import GitHubAppConfigError, GitHubError, GitHubNotFoundError, split_full_name
 from fact.core.github import app as github_app
@@ -119,7 +119,7 @@ async def open_prs(session: AsyncSession, key: str) -> list[OpenPR]:
         select(RunOutputRow.data)
         .join(Run, Run.id == RunOutputRow.run_id)
         .where(func.lower(Run.task_key) == key.lower())
-        .where(RunOutputRow.key == CHANGE_SET_KEY, RunOutputRow.kind == OutputKind.CHANGE_SET)
+        .where(RunOutputRow.key == CHANGE_SET_KEY, RunOutputRow.output_type == OutputType.CHANGE_SET)
         .where(RunOutputRow.state == ChangeSetState.OPEN)
     )
     found: dict[tuple[str, int], OpenPR] = {}

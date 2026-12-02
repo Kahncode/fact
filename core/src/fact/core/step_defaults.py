@@ -31,7 +31,7 @@ class ShellStepDefaults(StepDefaults):
 
 
 class StepDefaultsConfig(_Section):
-    """Limits per step kind. Typed fields, not a dict, so setting one value keeps the others' defaults."""
+    """Limits per step executor. Typed fields, not a dict, so setting one value keeps the others' defaults."""
 
     agent: AgentStepDefaults = Field(default_factory=AgentStepDefaults)
     shell: ShellStepDefaults = Field(default_factory=ShellStepDefaults)

@@ -8,12 +8,12 @@ export function waitReason(run: Run, live: Live | undefined): string | null {
   if (run.status === "finished") return null;
   if (live?.gate) {
     const summary = live.gate.details?.summary;
-    return `Waiting for you: ${typeof summary === "string" && summary ? summary : live.gate.kind}`;
+    return `Waiting for you: ${typeof summary === "string" && summary ? summary : live.gate.stage}`;
   }
   if (live?.waiting) return `Waiting: ${live.waiting}`;
   if (run.status !== "waiting") return null;
   const latest = run.steps.findLast((step) => step.status !== "finished");
   if (latest?.stage_id === "wait_for_review") return "Waiting for a review of its PRs";
-  if (latest?.kind === "gate") return "Waiting for you at a gate";
+  if (latest?.executor === "gate") return "Waiting for you at a gate";
   return "Waiting";
 }

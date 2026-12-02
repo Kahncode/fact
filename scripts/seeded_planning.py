@@ -16,13 +16,13 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
-from fact.core.gates import SessionAction, SessionActionKind, SessionState, SessionStatus
+from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunInput
 from fastapi import HTTPException
 
 WORKFLOW = "plan"
 STAGE = "plan"
-MANIFEST = [{"id": STAGE, "label": "Plan", "kind": "agent"}]
+MANIFEST = [{"id": STAGE, "label": "Plan", "executor": "agent"}]
 OPENING = (
     "I read the task against the code.\n\n**Round 1**\n\n"
     "1.1 Should the export cover archived items too? Recommended: no, they are rarely needed.\n"
@@ -107,17 +107,17 @@ async def _started(client: Callable[[], httpx.AsyncClient], session: _Session) -
         now = datetime.now(UTC).isoformat()
         update = {"status": "running", "manifest": MANIFEST, "started_at": now}
         _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json=update))
-        step = {"stage_id": STAGE, "kind": "agent", "started_at": now}
+        step = {"stage_id": STAGE, "executor": "agent", "started_at": now}
         step_id = _ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
         _ok(await api.patch(f"/api/v1/steps/{step_id}", json={"status": "finished", "outcome": "passed"}))
         await _say(api, session, "agent", "Plan", OPENING)
 
 
-async def _say(api: httpx.AsyncClient, session: _Session, kind: str, author: str, body: str) -> None:
+async def _say(api: httpx.AsyncClient, session: _Session, author_type: str, author: str, body: str) -> None:
     """Record a message in the task's conversation, as the workflow's `record_message` would."""
     session.messages += 1
     message = {
-        "author_kind": kind,
+        "author_type": author_type,
         "author": author,
         "source": "session",
         "body": body,
@@ -137,13 +137,13 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     session = SESSIONS.get(workflow_id)
     if session is None:
         raise HTTPException(HTTPStatus.CONFLICT, "no interactive step is waiting for you")
-    if action.action == SessionActionKind.SEND:
+    if action.action == SessionActionType.SEND:
         await _say(api, session, "person", action.author or "you", action.text)
         session.turns, session.reply, session.output = session.turns + 1, REPLY, session.output or PROPOSAL
         await _say(api, session, "agent", "Plan", REPLY)
-    elif action.action == SessionActionKind.EDIT:
+    elif action.action == SessionActionType.EDIT:
         session.output = action.output
-    elif action.action == SessionActionKind.APPLY:
+    elif action.action == SessionActionType.APPLY:
         await _apply(api, session)
     else:
         SESSIONS.pop(workflow_id)

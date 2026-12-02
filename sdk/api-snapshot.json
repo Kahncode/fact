@@ -144,16 +144,16 @@
       "TaskSourceConfig": {
         "additionalProperties": false,
         "properties": {
-          "kind": {
-            "const": "github",
+          "repo": {
             "type": "string"
           },
-          "repo": {
+          "type": {
+            "const": "github",
             "type": "string"
           }
         },
         "required": [
-          "kind",
+          "type",
           "repo"
         ],
         "type": "object"
@@ -386,7 +386,7 @@
   },
   "sdk": {
     "Activate": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -399,7 +399,7 @@
       "signature": "(label: str = 'Activate the project') -> None"
     },
     "Agent": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -415,7 +415,7 @@
       "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, tools: Sequence[str] | None = None) -> None"
     },
     "AgentResult": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "answer": "attribute: A | None",
         "outcome": "property -> StepOutcome",
@@ -425,7 +425,7 @@
       "signature": "(step: StepResult, answer: A | None = None) -> None"
     },
     "ApplyResult": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -459,7 +459,7 @@
       "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>) -> None"
     },
     "ChangeSet": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -473,7 +473,7 @@
       "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
     },
     "ChangeSetFacts": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -507,7 +507,7 @@
       "signature": "(*, repo: <class 'fact.core.types.RepoCheckout'>, task: <class 'fact.core.types.Task'>, title: <class 'str'>, summary: <class 'str'>, check_results: list[fact.core.activity_inputs.CheckResult] = <factory>, criteria: list[fact.core.activity_inputs.CriterionResult] = <factory>, assumptions: list[str] = <factory>, spec_ambiguous: <class 'bool'> = False) -> None"
     },
     "Checks": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -522,7 +522,7 @@
       "signature": "(label: str, checks: Sequence[Check], *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None) -> None"
     },
     "ClassifyRules": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -556,7 +556,7 @@
       "signature": "(*, schema_paths: list[str] = <factory>, api_paths: list[str] = <factory>, always_review_paths: list[str] = <factory>, review_spec_ambiguous: <class 'bool'> = True) -> None"
     },
     "Detect": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -569,14 +569,14 @@
       "signature": "(label: str = 'Detect the repository') -> None"
     },
     "GateDecision": {
-      "kind": "enum",
+      "entry_type": "enum",
       "values": {
         "APPROVE": "approve",
         "REJECT": "reject"
       }
     },
     "Home": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -611,7 +611,7 @@
       "signature": "(*, state: <enum 'HomeState'>, reason: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', pr: fact.core.types.PRRef | None = None, registered: str | None = None, range_ok: <class 'bool'> = True, choices: <class 'fact.core.onboarding.OnboardingChoices'> = <factory>) -> None"
     },
     "HomeState": {
-      "kind": "enum",
+      "entry_type": "enum",
       "values": {
         "ARCHIVED": "archived",
         "EMPTY": "empty",
@@ -624,7 +624,7 @@
       }
     },
     "Interactive": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -638,7 +638,7 @@
       "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True) -> None"
     },
     "OnboardingChoices": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -672,7 +672,7 @@
       "signature": "(*, repositories: list[fact.core.onboarding.RepoChoice] = <factory>, home_role: typing.Annotated[str, MaxLen(max_length=50)] = 'app', task_source: str | None = None, runner_pool: <class 'str'> = 'local', harness: <class 'str'> = 'claude-code', model: <class 'str'> = 'sonnet') -> None"
     },
     "PRDescription": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -706,7 +706,7 @@
       "signature": "(*, title: <class 'str'>, body: <class 'str'>) -> None"
     },
     "Proposal": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -741,7 +741,7 @@
       "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>) -> None"
     },
     "Review": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "blocking": "property -> list[Finding]",
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
@@ -778,7 +778,7 @@
       "signature": "(*, criteria: list[fact.core.activity_inputs.CriterionResult] = <factory>, findings: list[fact.sdk.review.Finding] = <factory>) -> None"
     },
     "RunOutcome": {
-      "kind": "enum",
+      "entry_type": "enum",
       "values": {
         "FAILED": "failed",
         "NEEDS_HUMAN": "needs_human",
@@ -788,7 +788,7 @@
       }
     },
     "RunResult": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -822,7 +822,7 @@
       "signature": "(*, outcome: <enum 'RunOutcome'>, prs: list[fact.core.types.PRRef] = <factory>, summary: <class 'str'> = '', outputs: list[fact.core.types.RunOutput] = <factory>) -> None"
     },
     "ScaffoldInput": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
         "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
@@ -856,7 +856,7 @@
       "signature": "(*, project: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', choices: <class 'fact.core.onboarding.OnboardingChoices'> = <factory>, fact_range: str | None = None, diff_only: <class 'bool'> = False) -> None"
     },
     "ScaffoldResult": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "changed": "property -> bool",
         "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
@@ -891,7 +891,7 @@
       "signature": "(*, written: list[str] = <factory>, diff: <class 'str'> = '') -> None"
     },
     "Script": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -906,7 +906,7 @@
       "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True) -> None"
     },
     "Stage": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
@@ -915,17 +915,17 @@
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool"
       },
-      "signature": "(label: str, kind: StepKind, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"
+      "signature": "(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"
     },
     "StageGroup": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "entries": "def (self) -> list[ManifestStage]"
       },
       "signature": "(stages: Sequence[Stage], *, needs_workspace: bool = True) -> None"
     },
-    "StepKind": {
-      "kind": "enum",
+    "StepExecutor": {
+      "entry_type": "enum",
       "values": {
         "AGENT": "agent",
         "GATE": "gate",
@@ -935,7 +935,7 @@
       }
     },
     "Workflow": {
-      "kind": "class",
+      "entry_type": "class",
       "members": {
         "answer_gate": "def (self, answer: GateAnswer) -> None",
         "apply_proposal": "async def (self, proposal: Proposal) -> ApplyResult",
@@ -962,15 +962,15 @@
       "signature": "()"
     },
     "review_context": {
-      "kind": "function",
+      "entry_type": "function",
       "signature": "(review: Review) -> str"
     },
     "seed_home": {
-      "kind": "function",
+      "entry_type": "function",
       "signature": "(owner: FactWorkflow, home: Home) -> None"
     },
     "workflow": {
-      "kind": "function",
+      "entry_type": "function",
       "signature": "(name: str) -> Callable[[type[W]], type[W]]"
     }
   },
@@ -1011,7 +1011,7 @@
       },
       "output": {
         "$defs": {
-          "OutputKind": {
+          "OutputType": {
             "enum": [
               "change_set",
               "deployment",
@@ -1030,8 +1030,8 @@
             "maxLength": 100,
             "type": "string"
           },
-          "kind": {
-            "$ref": "#/$defs/OutputKind"
+          "output_type": {
+            "$ref": "#/$defs/OutputType"
           },
           "pushed": {
             "default": true,
@@ -1062,7 +1062,7 @@
           }
         },
         "required": [
-          "kind",
+          "output_type",
           "key"
         ],
         "type": "object"
@@ -1076,5 +1076,5 @@
       "passed": 0
     }
   },
-  "version": "0.10.1"
+  "version": "0.11.0"
 }

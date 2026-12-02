@@ -4,7 +4,16 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from fact.core.enums import OutputKind, RunOutcome, RunStatus, RunTrigger, StartedBy, StepKind, StepOutcome, StepStatus
+from fact.core.enums import (
+    OutputType,
+    RunOutcome,
+    RunStatus,
+    RunTrigger,
+    StartedBy,
+    StepExecutor,
+    StepOutcome,
+    StepStatus,
+)
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -13,7 +22,7 @@ class ManifestStage(BaseModel):
 
     id: str
     label: str
-    kind: StepKind
+    executor: StepExecutor
     loops_to: str | None = None
 
 
@@ -45,7 +54,7 @@ class RunUpdate(BaseModel):
 class StepCreate(BaseModel):
     stage_id: str
     name: str | None = Field(default=None, max_length=100)
-    kind: StepKind
+    executor: StepExecutor
     attempt: int = Field(default=1, ge=1)
     queued_at: datetime | None = None
     started_at: datetime | None = None
@@ -80,7 +89,7 @@ class StepOut(BaseModel):
     run_id: str
     stage_id: str
     name: str | None
-    kind: str
+    executor: str
     attempt: int
     status: str
     outcome: str | None
@@ -107,7 +116,7 @@ class StepOut(BaseModel):
 class OutputIn(BaseModel):
     """What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path."""
 
-    kind: OutputKind
+    output_type: OutputType
     state: str | None = Field(default=None, max_length=20)
     pushed: bool = True
     url: str | None = None
@@ -118,7 +127,7 @@ class OutputOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     key: str
-    kind: str
+    output_type: str
     state: str | None
     pushed: bool
     url: str | None
@@ -190,13 +199,13 @@ class TaskNeeds(BaseModel):
     """
     What a task or run needs from a person: its newest open inbox item asking for something.
 
-    Every kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's
+    Every notification type but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's
     page, the step's panel and in the inbox.
     """
 
     notification_id: int  # the inbox item it is
     run_id: str | None
-    kind: str  # `gate_waiting`, `prs_ready`, `task_held`, `run_failed` or `error`
+    notification_type: str  # `gate_waiting`, `prs_ready`, `task_held`, `run_failed` or `error`
     title: str
     body: str
     task_key: str | None = None

@@ -51,7 +51,7 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config: dict[str, object] = {"name": spec.project, "fact": spec.fact_range or fact_range()}
     config["repositories"] = repositories
     if choices.task_source:
-        config["task_source"] = {"kind": "github", "repo": choices.task_source}
+        config["task_source"] = {"type": "github", "repo": choices.task_source}
     config["workflows"] = {"default": "standard", "plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     config["runner_pool"] = choices.runner_pool

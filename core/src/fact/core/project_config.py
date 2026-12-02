@@ -22,7 +22,7 @@ Command = list[str]  # an argv list, never a shell string
 # a folder under `.fact/sandboxes/`, and a path component of its Docker image tag: Docker's own pattern for one
 SANDBOX_NAME = r"^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
 MOVED_TO_POOL = (
-    "runner_pool names a runner pool of the factory settings (`runner_pool: <name>`): kind, max_concurrent_runs and "
+    "runner_pool names a runner pool of the factory settings (`runner_pool: <name>`): type, max_concurrent_runs and "
     "the docker limits are the pool's, under `pools` in fact.yaml, and default_sandbox is the project's own "
     "top-level `default_sandbox`"
 )
@@ -50,7 +50,7 @@ class RepositoryConfig(_Model):
 class TaskSourceConfig(_Model):
     """Where the project's tracker tasks live: the issues of one GitHub repository."""
 
-    kind: Literal["github"]
+    type: Literal["github"]
     repo: str  # the repository whose issues are the tasks, "owner/repo"
 
 

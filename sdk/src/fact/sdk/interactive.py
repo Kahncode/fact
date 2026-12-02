@@ -49,9 +49,9 @@ from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
-    from fact.core.conversation import AuthorKind, MessageSource
-    from fact.core.enums import StepKind, StepOutcome
-    from fact.core.gates import SessionAction, SessionActionKind, SessionState, SessionStatus
+    from fact.core.conversation import AuthorType, MessageSource
+    from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
     from fact.core.types import StepResult
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
@@ -72,7 +72,7 @@ class Interactive[O: BaseModel](Step):
     def __init__(
         self, label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True
     ) -> None:
-        super().__init__(label, StepKind.AGENT)
+        super().__init__(label, StepExecutor.AGENT)
         self._prompt = prompt
         self.output = output
         self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
@@ -130,17 +130,17 @@ class InteractiveSteps(Component):
                 session.state = SessionState.WAITING
                 await self._wait(session)
                 action = self._actions.pop(0)
-                if action.action == SessionActionKind.FINISH:
+                if action.action == SessionActionType.FINISH:
                     return session.output  # type: ignore[return-value] - always validated as `step.output`
-                if action.action == SessionActionKind.APPLY:
+                if action.action == SessionActionType.APPLY:
                     await self._apply(session)
                     continue
-                if action.action == SessionActionKind.EDIT:
+                if action.action == SessionActionType.EDIT:
                     self._edit(session, action)
                     continue
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
                 taken_at = workflow.now()
-                await self._message(session, AuthorKind.PERSON, action.author or "person", action.text)
+                await self._message(session, AuthorType.PERSON, action.author or "person", action.text)
                 await self._turn(session, "\n\n".join([*session.notes, action.text]), taken_at)
         finally:
             self._session = None
@@ -187,11 +187,11 @@ class InteractiveSteps(Component):
             return "no interactive step is waiting for you"
         if session.state != SessionState.WAITING or self._actions:
             return f"the step is {session.state}: wait for it to finish"
-        if action.action == SessionActionKind.SEND and not action.text.strip():
+        if action.action == SessionActionType.SEND and not action.text.strip():
             return "the message is blank"
-        if action.action == SessionActionKind.APPLY:
+        if action.action == SessionActionType.APPLY:
             return _apply_refusal(session)
-        if action.action == SessionActionKind.EDIT:
+        if action.action == SessionActionType.EDIT:
             return _edit_refusal(session.step, action.output)
         return None
 
@@ -238,17 +238,17 @@ class InteractiveSteps(Component):
         else:
             return
         session.notes.append(note)
-        await self._message(session, AuthorKind.FACT, "fact", note)
+        await self._message(session, AuthorType.FACT, "fact", note)
 
     async def _take(self, session: _Session, result: StepResult) -> None:
         """Record a turn's reply and keep its output if it is valid; a failed turn is said in the conversation."""
         if result.outcome not in {StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN}:
-            await self._message(session, AuthorKind.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
+            await self._message(session, AuthorType.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
             return
         outputs = result.outputs
         reply = str(outputs.get("reply") or outputs.get("question") or result.summary)
         session.reply = reply
-        await self._message(session, AuthorKind.AGENT, session.step.label, reply)
+        await self._message(session, AuthorType.AGENT, session.step.label, reply)
         model = session.step.output
         if model is None or outputs.get("output") is None:
             return
@@ -257,7 +257,7 @@ class InteractiveSteps(Component):
         except ValidationError as exc:
             note = f"Your last output did not match {model.__name__}, so the one before stands: {exc}"
             session.notes.append(note)
-            await self._message(session, AuthorKind.FACT, "fact", note)
+            await self._message(session, AuthorType.FACT, "fact", note)
 
     async def _apply(self, session: _Session) -> None:
         """Run the apply callable on the current output; say what it did, to the person and to the agent."""
@@ -273,14 +273,14 @@ class InteractiveSteps(Component):
             self.run.raise_if_stopped()
             text = f"Apply failed: {exc.cause or exc}"
         session.notes.append(f"## The person applied your output\n\n{text}")
-        await self._message(session, AuthorKind.FACT, "fact", text)
+        await self._message(session, AuthorType.FACT, "fact", text)
 
-    async def _message(self, session: _Session, kind: AuthorKind, author: str, body: str) -> None:
+    async def _message(self, session: _Session, author_type: AuthorType, author: str, body: str) -> None:
         self._messages += 1
         message = RecordMessageInput(
             run_id=self.run.input.run_id,
             key=f"m{self._messages}",
-            author_kind=kind,
+            author_type=author_type,
             author=author,
             source=MessageSource.SESSION,
             body=body,

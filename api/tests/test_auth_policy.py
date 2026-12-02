@@ -7,7 +7,17 @@ import pytest
 from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.auth.access import Action, Principal, Viewer, access_of, can, listed
-from fact.api.auth.policy import Kind, Policy, factory_admin, project, public, route_policies, runner, service, webhook
+from fact.api.auth.policy import (
+    Policy,
+    PolicyType,
+    factory_admin,
+    project,
+    public,
+    route_policies,
+    runner,
+    service,
+    webhook,
+)
 from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run, by_task
 from fact.api.auth.session import COOKIE
 from fact.core.enums import AccessRole
@@ -85,12 +95,12 @@ def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal()
 def test_a_route_s_policy_is_read_from_its_dependant() -> None:
     router = APIRouter()
     declared = {
-        "/a": (public(), Policy(Kind.PUBLIC)),
-        "/b": (webhook(), Policy(Kind.WEBHOOK)),
-        "/c": (runner(), Policy(Kind.RUNNER)),
-        "/d": (service(), Policy(Kind.SERVICE)),
-        "/e": (factory_admin(), Policy(Kind.FACTORY_ADMIN)),
-        "/runs/{run_id}": (project("write", by_run()), Policy(Kind.PROJECT, Action.WRITE, by_run())),
+        "/a": (public(), Policy(PolicyType.PUBLIC)),
+        "/b": (webhook(), Policy(PolicyType.WEBHOOK)),
+        "/c": (runner(), Policy(PolicyType.RUNNER)),
+        "/d": (service(), Policy(PolicyType.SERVICE)),
+        "/e": (factory_admin(), Policy(PolicyType.FACTORY_ADMIN)),
+        "/runs/{run_id}": (project("write", by_run()), Policy(PolicyType.PROJECT, Action.WRITE, by_run())),
     }
     for path, (dependency, _) in declared.items():
         router.get(path, dependencies=[dependency])(lambda: None)

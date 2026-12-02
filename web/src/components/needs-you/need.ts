@@ -21,7 +21,7 @@ export function needOf(item: Notification): Need {
   return {
     notification_id: item.id,
     run_id: item.run_id ?? null,
-    kind: item.kind,
+    notification_type: item.notification_type,
     title: item.title,
     body: item.body,
     task_key: item.task_key ?? null,
@@ -37,7 +37,7 @@ export function heldNeed(taskKey: string): Need {
   return {
     notification_id: 0,
     run_id: null,
-    kind: "task_held",
+    notification_type: "task_held",
     title: "",
     body: "",
     task_key: taskKey,
@@ -56,8 +56,10 @@ export function questionOf(need: Need): string {
 /** Whether `step` waits on what the run needs: its own gate, or a wait no one answers in fact (a review). */
 export function waitsOnNeed(run: Schemas["RunDetail"], step: Schemas["StepOut"]): boolean {
   const { needs } = run;
-  if (!needs || step.kind !== "gate" || step.status !== "waiting") return false;
-  return needs.kind === "gate_waiting" ? needs.gate_id === step.outputs?.gate_id : true;
+  if (!needs || step.executor !== "gate" || step.status !== "waiting") return false;
+  return needs.notification_type === "gate_waiting"
+    ? needs.gate_id === step.outputs?.gate_id
+    : true;
 }
 
 /** The attempt a run failed at: its last finished step that did not pass. */

@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 import httpx
 from fact.core.artifacts import step_key
-from fact.core.enums import StepKind, StepOutcome, StepStatus
+from fact.core.enums import StepExecutor, StepOutcome, StepStatus
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
@@ -143,7 +143,7 @@ class StepReporter:
         self,
         run_id: str,
         stage_id: str,
-        kind: StepKind,
+        executor: StepExecutor,
         attempt: int,
         harness: str | None = None,
         model: str | None = None,
@@ -167,7 +167,7 @@ class StepReporter:
         log_path.with_name(TRANSCRIPT_NAME).unlink(missing_ok=True)
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
-        ctx.step_id = await self._create_step(run_id, stage_id, kind, attempt, harness, model, started, name=name)
+        ctx.step_id = await self._create_step(run_id, stage_id, executor, attempt, harness, model, started, name=name)
         if inputs is not None:
             await ctx.record_inputs(inputs)
         if ctx.step_id is not None:
@@ -186,9 +186,11 @@ class StepReporter:
         finally:
             ctx.close_log()
 
-    async def open_step(self, run_id: str, stage_id: str, kind: StepKind, attempt: int, started_at: datetime) -> None:
+    async def open_step(
+        self, run_id: str, stage_id: str, executor: StepExecutor, attempt: int, started_at: datetime
+    ) -> None:
         """Show a step running before the activity that ends it (a wait's first poll); `step(...)` takes it over."""
-        await self._create_step(run_id, stage_id, kind, attempt, None, None, started_at)
+        await self._create_step(run_id, stage_id, executor, attempt, None, None, started_at)
 
     def _live(self, ctx: StepContext) -> LiveOutput:
         names = (LOG_NAME, TRANSCRIPT_NAME)
@@ -216,7 +218,7 @@ class StepReporter:
         self,
         run_id: str,
         stage_id: str,
-        kind: StepKind,
+        executor: StepExecutor,
         attempt: int,
         harness: str | None,
         model: str | None,
@@ -227,7 +229,7 @@ class StepReporter:
         body = {
             "stage_id": stage_id,
             "name": name,
-            "kind": kind,
+            "executor": executor,
             "attempt": attempt,
             "queued_at": started.isoformat(),
             "started_at": started.isoformat(),

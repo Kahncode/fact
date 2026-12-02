@@ -1,5 +1,5 @@
 """
-The route matrix: every route, sent by every principal about each kind of project, against `route_matrix_oracle`.
+The route matrix: every route, sent by every principal about each sort of project, against `route_matrix_oracle`.
 
 A route about a project (a path naming one of its resources, or the stream's topic) is sent once per project; any
 other once. A few routes get the request their handler needs to reach its own pool check (`REQUESTS`); every other
@@ -11,12 +11,12 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 from route_matrix_client import Reply, Who, send
-from route_matrix_oracle import TABLE, Kind, expect
-from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, fill, kinds
+from route_matrix_oracle import TABLE, ProjectCase, expect
+from route_matrix_seed import INTERNAL, PRIVATE, PUBLIC, Seeded, fill, fixture_names
 
-KIND_OF = {PUBLIC: Kind.PUBLIC, PRIVATE: Kind.PRIVATE, INTERNAL: Kind.INTERNAL}
+CASE_OF = {PUBLIC: ProjectCase.PUBLIC, PRIVATE: ProjectCase.PRIVATE, INTERNAL: ProjectCase.INTERNAL}
 OWNED = {"project", "run_id", "step_id", "task_key", "gate_id", "artifact_key"}  # a project's own resources
-STEP = '{"stage_id": "implement", "kind": "agent", "attempt": 2, "queued_at": "2026-01-01T00:00:00Z"}'
+STEP = '{"stage_id": "implement", "executor": "agent", "attempt": 2, "queued_at": "2026-01-01T00:00:00Z"}'
 # (method, path) -> (query, body), `{project}` replaced by the project's name
 REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("GET", "/api/v1/stream"): ("topic=project:{project}", ""),
@@ -57,8 +57,8 @@ def app_routes(app: FastAPI) -> list[tuple[str, str]]:
 
 def projects_of(method: str, path: str) -> list[str]:
     """Return the projects a route is sent about: all three when it names one, else the public one's values."""
-    about_one = bool(set(kinds(path)) & OWNED) or "{project}" in REQUESTS.get((method, path), ("", ""))[0]
-    return list(KIND_OF) if about_one else [PUBLIC]
+    about_one = bool(set(fixture_names(path)) & OWNED) or "{project}" in REQUESTS.get((method, path), ("", ""))[0]
+    return list(CASE_OF) if about_one else [PUBLIC]
 
 
 async def request(  # noqa: PLR0913 - a request of the matrix
@@ -82,5 +82,5 @@ async def _cells(seeded: Seeded, method: str, path: str) -> AsyncIterator[Cell]:
     for project in projects_of(method, path):
         for who in Who:  # the refused ones first: an allowed write may change what the next one finds
             reply = await request(seeded, who, method, path, project)
-            expected = expect(rule, who, KIND_OF[project])
+            expected = expect(rule, who, CASE_OF[project])
             yield Cell(method, path, project, who, expected, reply.outcome, reply.status)

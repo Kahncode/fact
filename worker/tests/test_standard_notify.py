@@ -2,7 +2,7 @@
 
 import pytest
 from fact.core.activity_contract import NOTIFY, PREPARE_WORKSPACE, NotifyInput
-from fact.core.enums import NotificationKind, RunOutcome, StartedBy, StepOutcome
+from fact.core.enums import NotificationType, RunOutcome, StartedBy, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, finished, run_standard
@@ -13,23 +13,31 @@ from temporalio.client import WorkflowFailureError
 APPROVE = GateDecision.APPROVE
 
 
-def _sent(fakes: FakeActivities) -> list[tuple[NotificationKind, str]]:
-    return [(n.kind, n.dedupe_key) for n in fakes.of(NOTIFY)]
+def _sent(fakes: FakeActivities) -> list[tuple[NotificationType, str]]:
+    return [(n.notification_type, n.dedupe_key) for n in fakes.of(NOTIFY)]
 
 
 async def test_a_change_set_fact_cannot_merge_notifies_its_prs_are_ready_then_merged() -> None:
     fakes = FakeActivities(merges=False)
     await run_standard(fakes, "run-notify-green")
     ready, ended = fakes.of(NOTIFY)
-    assert (ready.kind, ready.dedupe_key, ready.link) == (NotificationKind.PRS_READY, "run-1:prs_ready", PR.url)
-    assert (ended.kind, ended.link, ended.severity) == (NotificationKind.RUN_FINISHED, PR.url, None)  # its default
+    assert (ready.notification_type, ready.dedupe_key, ready.link) == (
+        NotificationType.PRS_READY,
+        "run-1:prs_ready",
+        PR.url,
+    )
+    assert (ended.notification_type, ended.link, ended.severity) == (
+        NotificationType.RUN_FINISHED,
+        PR.url,
+        None,
+    )  # its default
 
 
 async def test_a_scheduler_run_whose_change_set_merged_does_not_notify_its_end() -> None:
     fakes = FakeActivities(merges=False)
     scheduled = run_input().model_copy(update={"started_by": StartedBy.SCHEDULER})
     await run_standard(fakes, "run-notify-scheduled", scheduled)
-    assert _sent(fakes) == [(NotificationKind.PRS_READY, "run-1:prs_ready")]
+    assert _sent(fakes) == [(NotificationType.PRS_READY, "run-1:prs_ready")]
 
 
 async def test_each_gate_notifies_once_then_the_end() -> None:
@@ -38,10 +46,10 @@ async def test_each_gate_notifies_once_then_the_end() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN  # the second gate is rejected
     assert _sent(fakes) == [
-        (NotificationKind.GATE_WAITING, "run-1:gate:needs_human-1"),
-        (NotificationKind.GATE_WAITING, "run-1:gate:needs_human-2"),
-        (NotificationKind.TASK_HELD, "run-1:held"),  # needs_human holds the task
-        (NotificationKind.RUN_FAILED, "run-1:run_failed"),
+        (NotificationType.GATE_WAITING, "run-1:gate:needs_human-1"),
+        (NotificationType.GATE_WAITING, "run-1:gate:needs_human-2"),
+        (NotificationType.TASK_HELD, "run-1:held"),  # needs_human holds the task
+        (NotificationType.RUN_FAILED, "run-1:run_failed"),
     ]
     gate: NotifyInput = fakes.of(NOTIFY)[0]
     assert gate.link == RUN_URL
@@ -55,8 +63,8 @@ async def test_blocked_agent_notifies_the_run_failed_and_its_task_held() -> None
     fakes = FakeActivities(implement_script=[blocked])
     await run_standard(fakes, "run-notify-blocked")
     assert _sent(fakes) == [
-        (NotificationKind.TASK_HELD, "run-1:held"),
-        (NotificationKind.RUN_FAILED, "run-1:run_failed"),
+        (NotificationType.TASK_HELD, "run-1:held"),
+        (NotificationType.RUN_FAILED, "run-1:run_failed"),
     ]
     held: NotifyInput = fakes.of(NOTIFY)[0]
     assert "needs you" in held.title
@@ -69,5 +77,5 @@ async def test_failed_run_notifies_before_failing() -> None:
         await run_standard(fakes, "run-notify-broken")
     assert finished(fakes) == RunOutcome.FAILED
     (failed,) = fakes.of(NOTIFY)
-    assert failed.kind == NotificationKind.RUN_FAILED
+    assert failed.notification_type == NotificationType.RUN_FAILED
     assert "prepare_workspace is broken" in failed.body

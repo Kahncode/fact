@@ -5,7 +5,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from fact.core.db import Base, create_engine, session_factory
-from fact.core.enums import RunStatus, StepKind, StepOutcome, StepStatus
+from fact.core.enums import RunStatus, StepExecutor, StepOutcome, StepStatus
 from fact.core.migrate import upgrade
 from fact.core.models import Project, Run, Step
 from sqlalchemy import JSON, URL, Boolean, Connection, DateTime, Float, Integer, Numeric, String, Text, TypeDecorator
@@ -35,8 +35,8 @@ async def test_insert_project_run_steps(url: URL) -> None:
             run = _run(project.id)
             session.add(run)
             await session.flush()
-            first = Step(run_id=run.id, stage_id="plan", kind=StepKind.AGENT, cost_usd=Decimal("0.123456"))
-            second = Step(run_id=run.id, stage_id="plan", kind=StepKind.AGENT, attempt=2)
+            first = Step(run_id=run.id, stage_id="plan", executor=StepExecutor.AGENT, cost_usd=Decimal("0.123456"))
+            second = Step(run_id=run.id, stage_id="plan", executor=StepExecutor.AGENT, attempt=2)
             session.add_all([first, second])
             await session.flush()
             await session.commit()
@@ -64,9 +64,9 @@ async def test_step_attempt_is_unique_per_run_and_stage(url: URL) -> None:
             run = _run(project.id)
             session.add(run)
             await session.flush()
-            session.add(Step(run_id=run.id, stage_id="plan", kind=StepKind.AGENT, outcome=StepOutcome.PASSED))
+            session.add(Step(run_id=run.id, stage_id="plan", executor=StepExecutor.AGENT, outcome=StepOutcome.PASSED))
             await session.flush()
-            session.add(Step(run_id=run.id, stage_id="plan", kind=StepKind.AGENT))
+            session.add(Step(run_id=run.id, stage_id="plan", executor=StepExecutor.AGENT))
             with pytest.raises(IntegrityError):
                 await session.flush()
     finally:
@@ -108,8 +108,8 @@ def test_only_portable_column_types() -> None:
     allowed = (String, Text, Integer, Float, Numeric, DateTime, JSON, Boolean)
     for table in Base.metadata.tables.values():
         for column in table.columns:
-            kind = column.type.impl if isinstance(column.type, TypeDecorator) else column.type
-            assert type(kind) in allowed, (table.name, column.name, column.type)
+            column_type = column.type.impl if isinstance(column.type, TypeDecorator) else column.type
+            assert type(column_type) in allowed, (table.name, column.name, column.type)
 
 
 async def test_foreign_keys_are_enforced(url: URL) -> None:

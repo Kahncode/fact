@@ -13,7 +13,7 @@ from fact.api.app import create_app
 from fact.api.auth import AuthClass
 from fact.api.auth.access import Action
 from fact.api.auth.guard import route_classes
-from fact.api.auth.policy import Kind, route_policies
+from fact.api.auth.policy import PolicyType, route_policies
 from fact.core.models import MirroredTask
 from fact.core.settings import Settings
 from fastapi import FastAPI
@@ -55,7 +55,7 @@ def test_each_user_route_naming_a_project_resource_reads_on_a_get_and_writes_oth
     routes = _scoped(settings)
     assert routes, "no project-scoped route found"
     for route in routes:
-        policies = [p for p in route_policies(route.dependant) if p.kind is Kind.PROJECT]
+        policies = [p for p in route_policies(route.dependant) if p.policy_type is PolicyType.PROJECT]
         expected = {Action.READ} if route.method == "GET" else {Action.WRITE, Action.ADMIN}
         assert len(policies) == 1, f"{route.method} {route.path}"
         assert policies[0].action in expected, f"{route.method} {route.path}"

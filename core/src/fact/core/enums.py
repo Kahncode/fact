@@ -39,7 +39,7 @@ class ProjectVisibility(StrEnum):
 
 
 class RunOutcome(StrEnum):
-    """How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`)."""
+    """How a run ended, whatever its workflow; what it produced is in its outputs (`OutputType`)."""
 
     SUCCEEDED = "succeeded"  # the run did its work: its outputs say what (a change set and its state, ...)
     NOTHING_TO_DO = "nothing_to_do"  # it succeeded with nothing to do: no output
@@ -48,7 +48,7 @@ class RunOutcome(StrEnum):
     STOPPED = "stopped"  # a person stopped the run (Stop on its page)
 
 
-class OutputKind(StrEnum):
+class OutputType(StrEnum):
     """What a run's step recorded the run produced (`fact.core.types.RunOutput`)."""
 
     CHANGE_SET = "change_set"  # the run's PRs, one per repository
@@ -82,7 +82,7 @@ class StartedBy(StrEnum):
     SCHEDULER = "scheduler"  # `start_next`
 
 
-class StepKind(StrEnum):
+class StepExecutor(StrEnum):
     AGENT = "agent"
     SHELL = "shell"
     GITHUB = "github"
@@ -107,7 +107,7 @@ class StepOutcome(StrEnum):
     STOPPED = "stopped"
 
 
-class NotificationKind(StrEnum):
+class NotificationType(StrEnum):
     GATE_WAITING = "gate_waiting"  # a run waits at a gate for a person's answer
     PRS_READY = "prs_ready"  # a run's PRs are open and green, ready for review
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
@@ -117,15 +117,15 @@ class NotificationKind(StrEnum):
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
 
 
-# Kinds that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
-# hold (`task_held`) asks for what a person must do. Every other kind asks a
+# Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
+# hold (`task_held`) asks for what a person must do. Every other type asks a
 # person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`); none is ever
 # dismissed by hand.
-INFORMATIONAL_KINDS: frozenset[str] = frozenset(
+INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
     {
-        NotificationKind.RUN_FINISHED,
-        NotificationKind.STEP_NOTICE,
-        NotificationKind.RUN_FAILED,
+        NotificationType.RUN_FINISHED,
+        NotificationType.STEP_NOTICE,
+        NotificationType.RUN_FAILED,
     }
 )
 
@@ -137,12 +137,12 @@ class NotificationSeverity(StrEnum):
 
 
 # a notification's severity unless its sender says otherwise (`docs/spec/11-ui-and-notifications.md`)
-DEFAULT_SEVERITY: dict[NotificationKind, NotificationSeverity] = {
-    NotificationKind.GATE_WAITING: NotificationSeverity.WARNING,
-    NotificationKind.PRS_READY: NotificationSeverity.INFO,
-    NotificationKind.RUN_FAILED: NotificationSeverity.ERROR,
-    NotificationKind.RUN_FINISHED: NotificationSeverity.INFO,
-    NotificationKind.TASK_HELD: NotificationSeverity.WARNING,
-    NotificationKind.STEP_NOTICE: NotificationSeverity.INFO,
-    NotificationKind.ERROR: NotificationSeverity.ERROR,
+DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
+    NotificationType.GATE_WAITING: NotificationSeverity.WARNING,
+    NotificationType.PRS_READY: NotificationSeverity.INFO,
+    NotificationType.RUN_FAILED: NotificationSeverity.ERROR,
+    NotificationType.RUN_FINISHED: NotificationSeverity.INFO,
+    NotificationType.TASK_HELD: NotificationSeverity.WARNING,
+    NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
+    NotificationType.ERROR: NotificationSeverity.ERROR,
 }

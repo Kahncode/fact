@@ -20,7 +20,7 @@ from fact.core.settings import Settings
 from route_matrix import OWNED, app_routes, projects_of, request
 from route_matrix_client import Outcome, Who, send
 from route_matrix_oracle import TABLE, Rule
-from route_matrix_seed import HIDDEN, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, fill, kinds, seeded_app
+from route_matrix_seed import HIDDEN, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, fill, fixture_names, seeded_app
 from sqlalchemy import select
 from sse_stream import open_stream
 
@@ -39,7 +39,7 @@ async def seeded(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 def _nested(path: str) -> bool:
     """Whether the path names a project and one of its resources (a task) beside it."""
-    return "project" in kinds(path) and bool(set(kinds(path)) & (OWNED - {"project"}))
+    return "project" in fixture_names(path) and bool(set(fixture_names(path)) & (OWNED - {"project"}))
 
 
 async def test_a_resource_through_another_projects_path_is_not_found(seeded: Seeded) -> None:

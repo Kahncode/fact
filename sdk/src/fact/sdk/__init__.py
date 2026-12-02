@@ -21,7 +21,7 @@ class Standard(Workflow):
 
 from fact.core.activity_contract import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifyRules
-from fact.core.enums import RunOutcome, StepKind
+from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.gates import GateDecision
 from fact.core.onboarding import Home, HomeState, OnboardingChoices, ScaffoldInput, ScaffoldResult
 from fact.core.proposal import ApplyResult, Proposal
@@ -62,7 +62,7 @@ __all__ = [
     "Script",
     "Stage",
     "StageGroup",
-    "StepKind",
+    "StepExecutor",
     "Workflow",
     "review_context",
     "seed_home",

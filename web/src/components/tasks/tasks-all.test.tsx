@@ -68,7 +68,7 @@ function serve(scopes: (string | null)[]) {
     }),
     http.get("/api/v1/projects/{project}/tracker", ({ query, response }) =>
       response(200).json({
-        kind: "github",
+        task_source_type: "github",
         tasks_url: "https://github.com/acme/app/issues",
         search_url: `https://github.com/acme/app/issues?q=${query.get("text") ?? ""}`,
       }),

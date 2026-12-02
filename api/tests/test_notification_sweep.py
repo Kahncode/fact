@@ -27,8 +27,13 @@ async def _run(client: AsyncClient, task_key: str, *, outcome: str | None = "fai
     return run_id
 
 
-async def _notify(client: AsyncClient, run_id: str, kind: str) -> None:
-    body = {"run_id": run_id, "kind": kind, "title": kind, "dedupe_key": f"{run_id}:{kind}"}
+async def _notify(client: AsyncClient, run_id: str, notification_type: str) -> None:
+    body = {
+        "run_id": run_id,
+        "notification_type": notification_type,
+        "title": notification_type,
+        "dedupe_key": f"{run_id}:{notification_type}",
+    }
     assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
 
@@ -37,21 +42,25 @@ def _task(key: str, state: str, *labels: str) -> MirroredTask:
 
 
 async def _inbox(client: AsyncClient) -> set[tuple[str | None, str]]:
-    return {(n["task_key"], n["kind"]) for n in (await client.get("/api/v1/notifications")).json()["items"]}
+    return {
+        (n["task_key"], n["notification_type"]) for n in (await client.get("/api/v1/notifications")).json()["items"]
+    }
 
 
 async def test_the_sweep_resolves_what_no_longer_applies(client: AsyncClient, app: FastAPI) -> None:
     released, closed, held, live = "gh:o/r#1", "gh:o/r#2", "gh:o/r#3", "gh:o/r#4"
     for key in (released, closed, held):
         run_id = await _run(client, key)
-        for kind in ("task_held", "run_failed"):
-            await _notify(client, run_id, kind)
+        for notification_type in ("task_held", "run_failed"):
+            await _notify(client, run_id, notification_type)
     merged = await _run(client, "gh:o/r#9", outcome="succeeded")
-    output = {"kind": "change_set", "state": "merged", "data": {"prs": []}}
+    output = {"output_type": "change_set", "state": "merged", "data": {"prs": []}}
     await client.put(f"/api/v1/runs/{merged}/outputs/change_set", json=output)
     async with app.state.sessions() as session:
         session.add_all([_task(released, "open"), _task(closed, "closed"), _task(held, "open", "fact:needs-human")])
-        ready = Notification(run_id=merged, kind="prs_ready", title="ready", dedupe_key=f"{merged}:prs_ready")
+        ready = Notification(
+            run_id=merged, notification_type="prs_ready", title="ready", dedupe_key=f"{merged}:prs_ready"
+        )
         session.add(ready)  # recorded before the change set's resolve rule existed
         await session.commit()
     running = await _run(client, live, outcome=None)
@@ -74,10 +83,14 @@ async def test_the_sweep_resolves_a_prs_ready_a_finished_review_wait_answered(
 ) -> None:
     run_id = await _run(client, "gh:o/r#8", outcome=None)
     async with app.state.sessions() as session:  # the step finished before its event resolved anything
-        wait = Step(run_id=run_id, stage_id="wait_for_review", kind="gate", attempt=1, status="finished")
+        wait = Step(run_id=run_id, stage_id="wait_for_review", executor="gate", attempt=1, status="finished")
         wait.ended_at = NOW
-        answered = Notification(run_id=run_id, kind="prs_ready", title="1", dedupe_key=f"{run_id}:prs_ready")
-        asked_again = Notification(run_id=run_id, kind="prs_ready", title="2", dedupe_key=f"{run_id}:prs_ready:2")
+        answered = Notification(
+            run_id=run_id, notification_type="prs_ready", title="1", dedupe_key=f"{run_id}:prs_ready"
+        )
+        asked_again = Notification(
+            run_id=run_id, notification_type="prs_ready", title="2", dedupe_key=f"{run_id}:prs_ready:2"
+        )
         answered.created_at, asked_again.created_at = NOW - timedelta(hours=1), NOW + timedelta(hours=1)
         session.add_all([wait, answered, asked_again])
         await session.commit()
@@ -109,5 +122,5 @@ async def test_every_held_task_without_one_gets_its_task_held(client: AsyncClien
         needs_of_planned = await task_needs(session, planned, [])
 
     assert needs_of_planned is not None
-    assert (needs_of_planned.run_id, needs_of_planned.kind) == (None, "task_held")
+    assert (needs_of_planned.run_id, needs_of_planned.notification_type) == (None, "task_held")
     assert needs_of_planned.body == "Do what the task says, then mark it Done."

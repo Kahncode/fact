@@ -16,7 +16,7 @@ import { http, server } from "@/test/server";
 // admin also has Settings.
 
 const SETTINGS = {
-  task_source: { kind: "github", repo: "example/demo" },
+  task_source: { type: "github", repo: "example/demo" },
   repositories: [{ full_name: "example/demo", role: "app", default_branch: "main" }],
   defaults: { harness: "claude-code", model: "sonnet" },
 };

@@ -7,6 +7,7 @@ from alembic import command
 from fact.core.db import database_url, render
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
+from renamed_columns import NOTIFICATION_TYPE
 
 BEFORE = "a4781e504925"  # pragma: allowlist secret
 RULES = "e8b3c5d27f19"  # pragma: allowlist secret
@@ -30,8 +31,15 @@ RUN = {
 }
 
 
-def _notification(key: str, kind: str, run_id: str | None = "r1") -> dict[str, object]:
-    return {"run_id": run_id, "kind": kind, "title": key, "body": "", "created_at": "2026-11-28", "dedupe_key": key}
+def _notification(key: str, notification_type: str, run_id: str | None = "r1") -> dict[str, object]:
+    return {
+        "run_id": run_id,
+        NOTIFICATION_TYPE: notification_type,
+        "title": key,
+        "body": "",
+        "created_at": "2026-11-28",
+        "dedupe_key": key,
+    }
 
 
 NOTIFICATIONS = [

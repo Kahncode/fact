@@ -86,7 +86,7 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
         slots = Slots("docker", 1, tmp_path / "slots.json")
-        pools = [*app.state.settings.pools, RunnerPoolSettings(name="docker", kind="docker")]
+        pools = [*app.state.settings.pools, RunnerPoolSettings(name="docker", type="docker")]
         app.state.settings = app.state.settings.model_copy(update={"pools": pools})  # the pool it pauses is defined
         watch = UsageWatch(http, API, MACHINE, ["docker"], ClaudeSettings())
         await Advertiser(http, API, MACHINE, {"docker": slots}, watch).after_step(FULL)  # pauses its pool, then beats

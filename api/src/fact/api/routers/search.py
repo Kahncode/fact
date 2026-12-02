@@ -3,7 +3,7 @@ The header's search box over HTTP: `GET /search?q=` finds projects, tasks and ru
 
 Keyboard and search there says what it is for.
 
-One database read per kind, plain SQL that SQLite and Postgres both run, fast enough for each key press; never a live
+One database read per sort of result, plain SQL that SQLite and Postgres both run, fast enough for each key press; never a live
 tracker read, and no transcript, body or comment is searched.
 
 - Projects by name, anywhere in it.
@@ -220,7 +220,9 @@ async def search(
     q: Annotated[
         str, Query(max_length=200, description="Case-insensitive: a key, an issue number (`123`, `#123`), title words")
     ] = "",
-    limit: Annotated[int, Query(ge=1, le=SEARCH_MAX, description="At most this many of each kind")] = SEARCH_DEFAULT,
+    limit: Annotated[
+        int, Query(ge=1, le=SEARCH_MAX, description="At most this many of each sort of result")
+    ] = SEARCH_DEFAULT,
 ) -> SearchResults:
     """
     Find projects, tasks and runs; nothing for no text.

@@ -24,10 +24,10 @@ const ENDED = runDetail({
   cost_usd: "1.25",
   prs: [PR],
   manifest: [
-    { id: "detect", label: "Detect", kind: "github" },
-    { id: "configure", label: "Configure", kind: "gate" },
+    { id: "detect", label: "Detect", executor: "github" },
+    { id: "configure", label: "Configure", executor: "gate" },
   ],
-  steps: [step({ stage_id: "detect", kind: "github", outcome: "stopped" })],
+  steps: [step({ stage_id: "detect", executor: "github", outcome: "stopped" })],
 });
 
 function serve() {

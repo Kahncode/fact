@@ -85,11 +85,11 @@ export function stageRows(
   const rows: Row[] = (manifest ?? []).map((stage) => ({
     stage: stage.id,
     label: stage.label,
-    kind: stage.kind,
+    kind: stage.executor,
   }));
   for (const step of steps) {
     if (!rows.some((row) => row.stage === step.stage_id)) {
-      rows.push({ stage: step.stage_id, label: step.name ?? step.stage_id, kind: step.kind });
+      rows.push({ stage: step.stage_id, label: step.name ?? step.stage_id, kind: step.executor });
     }
   }
   return rows;

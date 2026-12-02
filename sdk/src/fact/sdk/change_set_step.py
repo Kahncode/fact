@@ -55,7 +55,7 @@ with workflow.unsafe.imports_passed_through():
         PRDescription,
     )
     from fact.core.classification import ClassifyRules
-    from fact.core.enums import StepKind
+    from fact.core.enums import StepExecutor
     from fact.core.types import MergeMethod, PRRef, RunOutput
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
     from fact.sdk.change_set import first_repo
@@ -159,7 +159,7 @@ class ChangeSet(Step):
         open: OpenSlot | None = None,  # noqa: A002 - the slot's name
         merge: MergeSlot | None = None,
     ) -> None:
-        super().__init__(label, StepKind.GITHUB)
+        super().__init__(label, StepExecutor.GITHUB)
         self.ci_fix: Agent[Any] | CIFixSlot = ci_fix or Agent("Fix CI", prompt=FIX_CI_STAGE)
         self.max_ci_fixes = max_ci_fixes
         self.on_green = on_green
@@ -187,7 +187,7 @@ class ChangeSet(Step):
         """Return the change set's stages, the `ci_fix` agent's among them unless the workflow declares it itself."""
         fix = self.ci_fix if isinstance(self.ci_fix, Agent) else None
         own_fix = fix is not None and fix.name_if_unnamed(FIX_CI_STAGE)  # an inline agent takes the stage `fix_ci`
-        github, agent = StepKind.GITHUB, StepKind.AGENT
+        github, agent = StepExecutor.GITHUB, StepExecutor.AGENT
         script = self.describe_script
         own_script = script is not None and script.name_if_unnamed(DESCRIBE_STAGE)  # an inline one: `describe`
         entries = [*script.entries()] if own_script and script is not None else []
@@ -205,9 +205,9 @@ class ChangeSet(Step):
         rework = self.rework.id if self.rework is not None else None
         return [
             *entries,
-            ManifestStage(SYNC_STAGE, "Merge base branch", StepKind.SHELL),
+            ManifestStage(SYNC_STAGE, "Merge base branch", StepExecutor.SHELL),
             ManifestStage(RESOLVE_STAGE, "Resolve conflicts", agent, SYNC_STAGE),
-            ManifestStage(REVIEW_STAGE, "Wait for review", StepKind.GATE),
+            ManifestStage(REVIEW_STAGE, "Wait for review", StepExecutor.GATE),
             ManifestStage(REVIEW_REPLY_STAGE, "Reply to review", agent, rework),
         ]
 

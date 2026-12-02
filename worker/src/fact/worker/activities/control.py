@@ -97,14 +97,14 @@ class ControlActivities:
         body = output.model_dump(mode="json", exclude={"key"})
         await self._send(spec.run_id, "put", f"{self._base}/runs/{spec.run_id}/outputs/{output.key}", body)
         with bind_run(spec.run_id):
-            log.info("output_recorded", key=output.key, kind=output.kind, state=output.state)
+            log.info("output_recorded", key=output.key, output_type=output.output_type, state=output.state)
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:
         body = spec.model_dump(mode="json", exclude={"run_id", "key"})
         await self._send(spec.run_id, "put", f"{self._base}/runs/{spec.run_id}/messages/{spec.key}", body)
         with bind_run(spec.run_id):
-            log.info("message_recorded", key=spec.key, author_kind=spec.author_kind, source=spec.source)
+            log.info("message_recorded", key=spec.key, author_type=spec.author_type, source=spec.source)
 
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:

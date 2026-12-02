@@ -13,9 +13,9 @@ from fact.core.activity_contract import (
     CheckpointResult,
     RecordMessageInput,
 )
-from fact.core.conversation import AuthorKind
+from fact.core.conversation import AuthorType
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionKind, SessionState, WorkflowStatus
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, WorkflowStatus
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
@@ -66,7 +66,7 @@ async def _waiting(handle: WorkflowHandle, turns: int) -> WorkflowStatus:
     return await until_status(handle, ready, idle=True, timer=True)  # the idle window's timer runs
 
 
-async def _act(handle: WorkflowHandle, action: SessionActionKind, text: str = "") -> None:
+async def _act(handle: WorkflowHandle, action: SessionActionType, text: str = "") -> None:
     await handle.execute_update(SEND_MESSAGE, SessionAction(action=action, text=text, author="Ada"))
 
 
@@ -80,11 +80,11 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
         )
         try:
             await _waiting(handle, 1)
-            await _act(handle, SessionActionKind.SEND, "1.1 yes")
+            await _act(handle, SessionActionType.SEND, "1.1 yes")
             await _waiting(handle, 2)
-            await _act(handle, SessionActionKind.APPLY)
+            await _act(handle, SessionActionType.APPLY)
             after_apply = await _waiting(handle, 2)
-            await _act(handle, SessionActionKind.FINISH)
+            await _act(handle, SessionActionType.FINISH)
             result = await handle.result()
         finally:
             await terminate_if_running(handle)
@@ -99,7 +99,7 @@ async def test_plan_converses_applies_the_proposal_and_finishes_on_a_light_works
     [applied] = planner.applied
     assert (applied.run_id, applied.project) == ("run-1", "acme")
     assert [t.ref for t in applied.proposal.create] == ["api"]
-    assert any("gh:acme/widget#9" in m.body for m in planner.messages if m.author_kind == AuthorKind.FACT)
+    assert any("gh:acme/widget#9" in m.body for m in planner.messages if m.author_type == AuthorType.FACT)
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not [s for s in fakes.of(SHELL_STEP) if s.check == "setup"]  # light: no setup
     assert [c.planning for c in fakes.of(CHECKPOINT)] == [True, True]  # one per turn, to the default branch

@@ -8,10 +8,10 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fact.core.enums import (
-    NotificationKind,
     NotificationSeverity,
+    NotificationType,
     RunOutcome,
-    StepKind,
+    StepExecutor,
     StepOutcome,
 )
 from fact.core.gates import GateDecision
@@ -240,7 +240,7 @@ class ManifestEntry(_Input):
 
     id: str
     label: str
-    kind: StepKind
+    executor: StepExecutor
     loops_to: str | None = None  # the stage a failure here loops back to
 
 
@@ -278,13 +278,13 @@ class RunSlotInput(_Input):
 
 
 class GateOpenedInput(_Input):
-    """A gate opened: its step (kind `gate`) starts waiting, and so does the run."""
+    """A gate opened: its step (executor `gate`) starts waiting, and so does the run."""
 
     run_id: str
     stage_id: str
     attempt: int
     gate_id: str
-    kind: str
+    stage: str  # the gate's stage id, such as `needs_human`
     details: dict[str, Any] = Field(default_factory=dict)
     opened_at: datetime  # workflow time, so the step's wall time is the wait
 
@@ -297,7 +297,7 @@ class GateAnsweredInput(_Input):
     stage_id: str
     attempt: int
     gate_id: str
-    kind: str
+    stage: str  # the gate's stage id, such as `needs_human`
     details: dict[str, Any] = Field(default_factory=dict)
     decision: GateDecision
     note: str = ""
@@ -311,8 +311,8 @@ class NotifyInput(_Input):
     """A notification for a person; a second one with the same `dedupe_key` is the same notification."""
 
     run_id: str
-    kind: NotificationKind
-    severity: NotificationSeverity | None = None  # None: the kind's default (`DEFAULT_SEVERITY`)
+    notification_type: NotificationType
+    severity: NotificationSeverity | None = None  # None: the notification type's default (`DEFAULT_SEVERITY`)
     title: str = Field(max_length=300)
     body: str = ""
     link: str | None = None

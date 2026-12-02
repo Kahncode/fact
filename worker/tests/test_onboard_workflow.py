@@ -18,7 +18,7 @@ from fact.core.activity_contract import (
     GateOpenedInput,
     ScriptStepInput,
 )
-from fact.core.enums import OutputKind, RunOutcome, StepOutcome
+from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
 from fact.core.onboarding import (
@@ -59,7 +59,7 @@ def _input() -> RunInput:
 
 @dataclass
 class Onboarding:
-    """The onboarding's own activities, and the person answering its gates (`decisions`, by gate kind)."""
+    """The onboarding's own activities, and the person answering its gates (`decisions`, by gate stage)."""
 
     home: Home
     diff: str = DIFF
@@ -110,11 +110,11 @@ class Onboarding:
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:
         self.gates.append(spec)
-        decision, note = self.decisions.get(spec.kind), ""
-        if spec.kind == "review" and self.review_notes:
+        decision, note = self.decisions.get(spec.stage), ""
+        if spec.stage == "review" and self.review_notes:
             decision, note = GateDecision.REJECT, self.review_notes.pop(0)
         if decision is not None and self.client is not None:
-            data = CHOICES if spec.kind == "configure" else {}
+            data = CHOICES if spec.stage == "configure" else {}
             answer = GateAnswer(gate_id=spec.gate_id, decision=decision, note=note, data=data)
             await self.client.get_workflow_handle(activity.info().workflow_id).execute_update(ANSWER_GATE, answer)
         return f"step-{spec.gate_id}"
@@ -145,7 +145,7 @@ async def _run(onboarding: Onboarding, fakes: FakeActivities | None = None) -> t
 
 def _asked(onboarding: Onboarding) -> list[str]:
     """Return the gates a person answers in fact, without the change set's wait for review on GitHub."""
-    return [g.kind for g in onboarding.gates if g.kind != "wait_for_review"]
+    return [g.stage for g in onboarding.gates if g.stage != "wait_for_review"]
 
 
 def _home(state: HomeState, **update: object) -> Home:
@@ -177,7 +177,7 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
     [activated] = onboarding.of(ACTIVATE_PROJECT)
     assert (activated.project, activated.task_key) == ("widget", "fact:_factory/onboard-widget")
-    assert {o.kind for o in result.outputs} == {OutputKind.CHANGE_SET, OutputKind.PROJECT}
+    assert {o.output_type for o in result.outputs} == {OutputType.CHANGE_SET, OutputType.PROJECT}
 
 
 async def test_a_home_whose_fact_is_valid_is_activated_on_approval_without_a_pr() -> None:

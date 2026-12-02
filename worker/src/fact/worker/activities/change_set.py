@@ -10,7 +10,7 @@ It reads the branch's head from GitHub, never from the run's clone: this is the 
 """
 
 from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET, LabelChangeSetInput, OpenChangeSetInput
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubApp, GitHubError
 from fact.core.types import PRRef, WorkspaceHandle
 from fact.worker.pr_body import full_body
@@ -61,7 +61,7 @@ class ChangeSetActivities:
 
     @activity.defn(name=OPEN_CHANGE_SET)
     async def open_change_set(self, spec: OpenChangeSetInput) -> list[PRRef]:
-        async with self._reporter.step(spec.run_id, OPEN_PR_STAGE, StepKind.GITHUB, spec.attempt) as step:
+        async with self._reporter.step(spec.run_id, OPEN_PR_STAGE, StepExecutor.GITHUB, spec.attempt) as step:
             try:
                 pr = await self._open(spec, step)
             except GitHubError as exc:
@@ -80,7 +80,7 @@ class ChangeSetActivities:
         add, remove = (AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL)
         if classification.route == "human_review":
             add, remove = remove, add
-        async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt) as step:
+        async with self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt) as step:
             github = self._app()
             try:
                 for pr in spec.prs:

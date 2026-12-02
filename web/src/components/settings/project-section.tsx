@@ -10,7 +10,7 @@ import { spanOf } from "@/lib/github";
 // every default filled in, and the lines each top-level setting spans in the file (`settings_lines`).
 
 interface ProjectSettings {
-  task_source: { kind: "github"; repo: string } | null; // null: internal tasks only
+  task_source: { type: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
   defaults: { harness: string; model: string };
   runner_pool: string; // a runner pool of the factory settings, by name
@@ -123,7 +123,7 @@ export function RunnerPoolSection({ project }: { project: Project }) {
           <>
             <Field term="Pool">
               <code>{pool.pool}</code>{" "}
-              <span className="text-sm text-muted-foreground">{pool.kind}</span>
+              <span className="text-sm text-muted-foreground">{pool.pool_type}</span>
             </Field>
             <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
             <Field term="Active runs">

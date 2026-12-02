@@ -50,7 +50,7 @@ async def test_green_path() -> None:
     assert result.outcome == RunOutcome.SUCCEEDED
     assert result.prs == [PR]
     (change_set,) = result.outputs  # opened, then merged by fact
-    assert (change_set.kind, change_set.state, change_set.change_set_prs()) == ("change_set", "merged", [PR])
+    assert (change_set.output_type, change_set.state, change_set.change_set_prs()) == ("change_set", "merged", [PR])
     assert change_set_states(fakes) == ["open", "merged"]
     order = [n for n, _ in fakes.calls]
     assert order[0] == RECORD_RUN_STARTED
@@ -126,7 +126,7 @@ async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
     result, _ = await run_standard(fakes, "run-exhausted")
 
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
-    assert (gate.kind, gate.details["stage"]) == ("needs_human", "checks")
+    assert (gate.stage, gate.details["stage"]) == ("needs_human", "checks")
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert result.prs == []
     assert "test" in result.summary
@@ -144,7 +144,7 @@ async def test_a_person_approving_exhausted_checks_sends_them_round_again() -> N
     result, _ = await run_standard(fakes, "run-exhausted-again")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert [g.kind for g in fakes.gates(RECORD_GATE_OPENED)] == ["needs_human"]
+    assert [g.stage for g in fakes.gates(RECORD_GATE_OPENED)] == ["needs_human"]
     fixes = [p for _, _, p in agent_sessions(fakes) if p == "fix_checks"]
     assert len(fixes) == MAX_FIX_ATTEMPTS + 1  # the second loop's first fix made them green
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
@@ -155,7 +155,7 @@ async def test_a_fix_that_does_not_pass_asks_saying_how_many_fixes_ran() -> None
     result, _ = await run_standard(fakes, "run-fix-blocked")
 
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
-    assert (gate.kind, gate.details["stage"]) == ("needs_human", "checks")
+    assert (gate.stage, gate.details["stage"]) == ("needs_human", "checks")
     assert "after 1 fix session:" in gate.details["summary"]
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert "after 1 fix session:" in result.summary

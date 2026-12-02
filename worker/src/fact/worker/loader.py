@@ -284,7 +284,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         default_sandbox = config.default_sandbox if config is not None else None
         workflows = checked_workflows(project, checkout, sha, config)
         images: Mapping[str, str] = {}
-        if pool.kind == "docker":
+        if pool.type == "docker":
             names = sandbox_names(project, checkout, default_sandbox, workflows)
             images = await sandbox_images(project, checkout, names) if build_sandboxes else {}
     except WorkflowLoadError as exc:

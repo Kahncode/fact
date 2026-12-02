@@ -34,7 +34,7 @@ function manifestOf(insights: WorkflowInsights): Stage[] {
   return insights.stages.map((stage) => ({
     id: stage.stage_id,
     label: stage.label,
-    kind: "agent",
+    executor: "agent",
   }));
 }
 

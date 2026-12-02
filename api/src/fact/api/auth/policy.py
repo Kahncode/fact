@@ -7,7 +7,7 @@ A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `
 notifications, Home's aggregates), `home_admin()` (registering a project: the route checks the person's `admin` on
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
 `pool_writer()` (a runner of the path's `{pool}`, or a factory admin: a pool's pause) or
-`project(read|write|admin, resolver)`. Each is a `Policy` (kind, action, resolver) a test reads from the
+`project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`), answering 404
 when the viewer may not read it, as for a project that does not exist, and 403 when they read it but their role does not
@@ -46,7 +46,7 @@ from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 
 
-class Kind(StrEnum):
+class PolicyType(StrEnum):
     PUBLIC = "public"
     WEBHOOK = "webhook"
     PRESIGNED = "presigned"
@@ -62,14 +62,14 @@ class Kind(StrEnum):
 
 
 # Who passes a policy that is about no project: the credential, not a project, decides it.
-PASSES: dict[Kind, frozenset[Principal]] = {
-    Kind.WEBHOOK: frozenset({Principal.WEBHOOK}),
-    Kind.RUNNER: frozenset({Principal.RUNNER, Principal.SERVICE}),
-    Kind.SERVICE: frozenset({Principal.SERVICE}),
-    Kind.SIGNED_IN: frozenset({Principal.USER, Principal.SERVICE}),
-    Kind.STREAM: frozenset({Principal.USER, Principal.SERVICE}),
-    Kind.LISTED: frozenset({Principal.USER, Principal.SERVICE}),
-    Kind.HOME_ADMIN: frozenset({Principal.USER, Principal.SERVICE}),
+PASSES: dict[PolicyType, frozenset[Principal]] = {
+    PolicyType.WEBHOOK: frozenset({Principal.WEBHOOK}),
+    PolicyType.RUNNER: frozenset({Principal.RUNNER, Principal.SERVICE}),
+    PolicyType.SERVICE: frozenset({Principal.SERVICE}),
+    PolicyType.SIGNED_IN: frozenset({Principal.USER, Principal.SERVICE}),
+    PolicyType.STREAM: frozenset({Principal.USER, Principal.SERVICE}),
+    PolicyType.LISTED: frozenset({Principal.USER, Principal.SERVICE}),
+    PolicyType.HOME_ADMIN: frozenset({Principal.USER, Principal.SERVICE}),
 }
 NO_STORE = "no_store"  # `request.state` flag: the response is about a public project (`NoStoreMiddleware`)
 STREAM_TOPIC = "topic"  # the change stream's query parameter, `project:<name>` for an anonymous visitor
@@ -86,44 +86,44 @@ def mark_no_store(request: Request, project: Project) -> None:
 class Policy:
     """A route's policy as data, and the dependency that enforces it; it returns the request's viewer."""
 
-    kind: Kind
+    policy_type: PolicyType
     action: Action | None = None  # a project policy's
     resolver: Resolver | None = None  # a project policy's
     anonymous: bool = False  # a project read an anonymous visitor may make, on a public project
 
     def __str__(self) -> str:
         """Write the policy as the route snapshot does: `runner`, `project(read, by_run(run_id), anonymous)`."""
-        if self.kind is not Kind.PROJECT:
-            return str(self.kind)
+        if self.policy_type is not PolicyType.PROJECT:
+            return str(self.policy_type)
         suffix = ", anonymous" if self.anonymous else ""
-        return f"{self.kind}({self.action}, {self.resolver}{suffix})"
+        return f"{self.policy_type}({self.action}, {self.resolver}{suffix})"
 
     @property
     def admits_anonymous(self) -> bool:
         """Whether a request without a credential reaches this policy (the class guard reads it)."""
-        return self.kind is Kind.STREAM or (self.kind is Kind.PROJECT and self.anonymous)
+        return self.policy_type is PolicyType.STREAM or (self.policy_type is PolicyType.PROJECT and self.anonymous)
 
     async def __call__(self, request: Request) -> Viewer:
-        if self.kind is Kind.PRESIGNED:  # the URL's signature is the credential: it names no one
+        if self.policy_type is PolicyType.PRESIGNED:  # the URL's signature is the credential: it names no one
             if not presigned_url(request):
                 raise unauthorized(INVALID)
             viewer = ANONYMOUS
-        elif self.kind is Kind.PUBLIC:
+        elif self.policy_type is PolicyType.PUBLIC:
             viewer = await lenient_viewer(request)
         else:
-            viewer = await resolve_viewer(request, webhook=self.kind is Kind.WEBHOOK)
+            viewer = await resolve_viewer(request, webhook=self.policy_type is PolicyType.WEBHOOK)
         viewer = await with_access(request, viewer)
         anonymous = viewer.principal is Principal.ANONYMOUS
         if anonymous and self.admits_anonymous and request.method not in READ_METHODS:
             raise unauthorized(SIGNED_OUT)  # `mount` refuses such a route; this keeps it so
-        if self.kind is Kind.PROJECT:
+        if self.policy_type is PolicyType.PROJECT:
             await self._project(request, viewer)
-        elif self.kind is Kind.STREAM and anonymous:
+        elif self.policy_type is PolicyType.STREAM and anonymous:
             await self._stream_project(request, viewer)
-        elif self.kind is Kind.POOL_WRITER:
+        elif self.policy_type is PolicyType.POOL_WRITER:
             _pool_writer(viewer, str(request.path_params.get("pool", "")))
-        elif self.kind not in {Kind.PUBLIC, Kind.PRESIGNED}:
-            _require(self.kind, viewer)
+        elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED}:
+            _require(self.policy_type, viewer)
         request.state.viewer = viewer
         return viewer
 
@@ -159,13 +159,15 @@ class Policy:
         mark_no_store(request, found)
 
 
-def _require(kind: Kind, viewer: Viewer) -> None:
-    allowed = is_factory_admin(viewer) if kind is Kind.FACTORY_ADMIN else viewer.principal in PASSES[kind]
+def _require(policy_type: PolicyType, viewer: Viewer) -> None:
+    allowed = (
+        is_factory_admin(viewer) if policy_type is PolicyType.FACTORY_ADMIN else viewer.principal in PASSES[policy_type]
+    )
     if allowed:
         return
     if viewer.principal is Principal.ANONYMOUS:
         raise unauthorized(SIGNED_OUT)
-    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} cannot call a {kind} route")
+    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} cannot call a {policy_type} route")
 
 
 def _pool_writer(viewer: Viewer, pool: str) -> None:
@@ -180,50 +182,50 @@ def _pool_writer(viewer: Viewer, pool: str) -> None:
 
 
 def public() -> DependsParam:
-    return Depends(Policy(Kind.PUBLIC))
+    return Depends(Policy(PolicyType.PUBLIC))
 
 
 def webhook() -> DependsParam:
-    return Depends(Policy(Kind.WEBHOOK))
+    return Depends(Policy(PolicyType.WEBHOOK))
 
 
 def presigned() -> DependsParam:
-    return Depends(Policy(Kind.PRESIGNED))
+    return Depends(Policy(PolicyType.PRESIGNED))
 
 
 def runner() -> DependsParam:
-    return Depends(Policy(Kind.RUNNER))
+    return Depends(Policy(PolicyType.RUNNER))
 
 
 def service() -> DependsParam:
-    return Depends(Policy(Kind.SERVICE))
+    return Depends(Policy(PolicyType.SERVICE))
 
 
 def signed_in() -> DependsParam:
-    return Depends(Policy(Kind.SIGNED_IN))
+    return Depends(Policy(PolicyType.SIGNED_IN))
 
 
 def stream() -> DependsParam:
     """Declare the change stream's: a person or the service, or an anonymous visitor following one public project."""
-    return Depends(Policy(Kind.STREAM))
+    return Depends(Policy(PolicyType.STREAM))
 
 
 def listed() -> DependsParam:
     """Declare a list across projects: a person or the service; the route keeps only what `access.listed` lets through."""
-    return Depends(Policy(Kind.LISTED))
+    return Depends(Policy(PolicyType.LISTED))
 
 
 def home_admin() -> DependsParam:
     """Declare registering a project: a person or the service; the route checks `admin` on the home repository."""
-    return Depends(Policy(Kind.HOME_ADMIN))
+    return Depends(Policy(PolicyType.HOME_ADMIN))
 
 
 def factory_admin() -> DependsParam:
-    return Depends(Policy(Kind.FACTORY_ADMIN))
+    return Depends(Policy(PolicyType.FACTORY_ADMIN))
 
 
 def pool_writer() -> DependsParam:
-    return Depends(Policy(Kind.POOL_WRITER))
+    return Depends(Policy(PolicyType.POOL_WRITER))
 
 
 def project(action: Action | str, resolver: Resolver, *, anonymous: bool = False) -> DependsParam:
@@ -235,7 +237,7 @@ def project(action: Action | str, resolver: Resolver, *, anonymous: bool = False
     if anonymous and Action(action) is not Action.READ:
         msg = "only a read admits an anonymous visitor"
         raise TypeError(msg)
-    return Depends(Policy(Kind.PROJECT, Action(action), resolver, anonymous=anonymous))
+    return Depends(Policy(PolicyType.PROJECT, Action(action), resolver, anonymous=anonymous))
 
 
 def route_policies(dependant: Dependant) -> list[Policy]:

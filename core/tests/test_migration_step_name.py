@@ -6,6 +6,7 @@ import sqlalchemy as sa
 from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
+from renamed_columns import STEP_EXECUTOR
 
 BEFORE = "c5e1a7d93f20"  # pragma: allowlist secret
 STEP_NAME = "d6f2b8a04e31"  # pragma: allowlist secret
@@ -31,7 +32,7 @@ ROWS = {
         "id": "s1",
         "run_id": "r1",
         "stage_id": "checks",
-        "kind": "shell",
+        STEP_EXECUTOR: "shell",
         "attempt": 1,
         "status": "finished",
         "wait_seconds": 0,

@@ -26,7 +26,7 @@ class OneGate:
     def __init__(self) -> None:
         # Open before any handler runs: an update can arrive in the same activation as the start.
         self._gate: OpenGate | None = OpenGate(
-            gate_id=GATE_ID, kind="needs_human", stage_id="needs_human", attempt=1, opened_at=workflow.now()
+            gate_id=GATE_ID, stage="needs_human", stage_id="needs_human", attempt=1, opened_at=workflow.now()
         )
         self._answer: GateAnswer | None = None
         self._steering: list[str] = []

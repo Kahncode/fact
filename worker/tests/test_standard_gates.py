@@ -40,7 +40,7 @@ async def test_approve_resumes_the_blocked_session_with_the_note() -> None:
     fakes = FakeActivities(implement_script=[blocked(QUESTION)], gate_decisions=None)
     async with started_standard(fakes, "run-question-approve") as (_, handle):
         gate = await open_gate(handle)
-        assert (gate.gate_id, gate.kind, gate.stage_id, gate.attempt) == (
+        assert (gate.gate_id, gate.stage, gate.stage_id, gate.attempt) == (
             "needs_human-1",
             "needs_human",
             "needs_human",
@@ -96,7 +96,7 @@ async def test_blocked_with_a_blocker_and_no_question_asks_the_blocker_at_the_sa
     fakes = FakeActivities(implement_script=[blocked(blocker="the sandbox has no Docker")], gate_decisions=None)
     async with started_standard(fakes, "run-blocker-asked") as (_, handle):
         gate = await open_gate(handle)
-        assert gate.kind == "needs_human"
+        assert gate.stage == "needs_human"
         assert "the sandbox has no Docker" in gate.details["question"]
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "Skip the measurement.")
         result: RunResult = await handle.result()

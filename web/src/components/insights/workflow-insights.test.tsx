@@ -123,8 +123,8 @@ const WORKFLOW: Schemas["WorkflowInsights"] = {
   })),
   versions: VERSIONS,
   manifest: [
-    { id: "implement", label: "Implement", kind: "agent" },
-    { id: "checks", label: "Checks", kind: "shell", loops_to: "implement" },
+    { id: "implement", label: "Implement", executor: "agent" },
+    { id: "checks", label: "Checks", executor: "shell", loops_to: "implement" },
   ],
 };
 

@@ -36,7 +36,7 @@ NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_
 def _comment(item: dict) -> Comment:
     return Comment(
         id=item["id"],
-        kind="comment",
+        comment_type="comment",
         author=login_of(item),
         body=str(item.get("body") or ""),
         created_at=datetime.fromisoformat(str(item["created_at"])),

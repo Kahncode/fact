@@ -62,9 +62,14 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
     app.state.temporal = _Connection(env.client)
     run_id = await _run(client, "run-force-1")
     handle = await env.client.start_workflow("waits", id="run-force-1", task_queue="no-worker-serves-this")
-    step = {"stage_id": "implement", "kind": "agent", "attempt": 1, "started_at": "2026-01-01T00:00:00Z"}
+    step = {"stage_id": "implement", "executor": "agent", "attempt": 1, "started_at": "2026-01-01T00:00:00Z"}
     step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
-    failed = {"run_id": run_id, "kind": "run_failed", "title": "failed", "dedupe_key": f"{run_id}:run_failed"}
+    failed = {
+        "run_id": run_id,
+        "notification_type": "run_failed",
+        "title": "failed",
+        "dedupe_key": f"{run_id}:run_failed",
+    }
     assert (await client.post("/api/v1/notifications", json=failed)).status_code == HTTPStatus.CREATED
 
     stopped = await client.post(f"/api/v1/runs/{run_id}/stop", json={"reason": "old version", "force": True})

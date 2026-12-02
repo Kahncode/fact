@@ -78,7 +78,7 @@ async def test_a_branch_containing_the_base_is_up_to_date(
     assert result.outcome == StepOutcome.PASSED
     assert result.outputs == {"merged": [], "conflicts": {}}
     (step,) = (await client.get(f"/api/v1/runs/{workspace.run_id}")).json()["steps"]
-    assert (step["stage_id"], step["kind"], step["outcome"]) == ("sync_base", "shell", "passed")
+    assert (step["stage_id"], step["executor"], step["outcome"]) == ("sync_base", "shell", "passed")
 
 
 async def test_a_base_that_moved_on_is_merged_with_a_merge_commit(

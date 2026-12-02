@@ -272,7 +272,7 @@ class RunOutputRow(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
     key: Mapped[str] = mapped_column(String(100))
-    kind: Mapped[str] = mapped_column(String(30))
+    output_type: Mapped[str] = mapped_column(String(30))
     state: Mapped[str | None] = mapped_column(String(20))
     pushed: Mapped[bool] = mapped_column(Boolean, default=True)
     url: Mapped[str | None] = mapped_column(Text)
@@ -289,7 +289,7 @@ class Step(Base):
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
     stage_id: Mapped[str] = mapped_column(String(100))
     name: Mapped[str | None] = mapped_column(String(100))  # tells steps of one stage apart: `lint`, `fix_checks`
-    kind: Mapped[str] = mapped_column(String(20))
+    executor: Mapped[str] = mapped_column(String(20))
     attempt: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(20), default=StepStatus.QUEUED)
     outcome: Mapped[str | None] = mapped_column(String(30))
@@ -329,7 +329,7 @@ class Notification(Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
     task_key: Mapped[str | None] = mapped_column(String(300), index=True)  # its task: its run's, or the one held
-    kind: Mapped[str] = mapped_column(String(30))
+    notification_type: Mapped[str] = mapped_column(String(30))
     severity: Mapped[str] = mapped_column(
         String(10), default=NotificationSeverity.INFO, server_default=NotificationSeverity.INFO.value
     )

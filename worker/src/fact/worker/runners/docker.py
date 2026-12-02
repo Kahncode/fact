@@ -49,7 +49,7 @@ _WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 class DockerRunner:
     """
-    Implements `Runner` for a project version whose runner pool's `kind` is `docker`; its handles name the pool's queue.
+    Implements `Runner` for a project version whose runner pool's `type` is `docker`; its handles name the pool's queue.
 
     `images` maps each sandbox name of that version to its image tag (`sandboxes.py`); `WorkspaceSpec.sandbox` picks
     one. `remote_url` maps `owner/repo` to the URL cloned inside the container; tests point it at a bare repository

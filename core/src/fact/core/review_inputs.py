@@ -11,9 +11,9 @@ from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
 # what `wait_for_review` saw on a PR: a person merged or closed it, approved it, or requested changes
-ReviewEventKind = Literal["merged", "closed", "approved", "changes_requested"]
+ReviewEventType = Literal["merged", "closed", "approved", "changes_requested"]
 # a review's own body, an inline comment on the diff (`review_comment`), or a conversation comment (`comment`)
-CommentKind = Literal["review", "review_comment", "comment"]
+CommentType = Literal["review", "review_comment", "comment"]
 
 
 class _Input(BaseModel):
@@ -32,7 +32,7 @@ class ReviewEvent(_Input):
     """The first thing that happened on one PR; `pr.head_sha` is the PR's head on GitHub when it was read."""
 
     pr: PRRef
-    kind: ReviewEventKind
+    review_event_type: ReviewEventType
     review_id: int | None = None  # for `approved` and `changes_requested`
     reviewer: str = ""  # the review's author's login
     commit_id: str = ""  # the commit the review was submitted on, which may be older than `pr.head_sha`
@@ -43,7 +43,7 @@ class Comment(_Input):
     """A person's comment on a PR or an issue, as `collect_comments` read it."""
 
     id: int
-    kind: CommentKind
+    comment_type: CommentType
     author: str
     body: str
     created_at: datetime

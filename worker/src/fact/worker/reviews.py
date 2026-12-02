@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import Comment, CommentKind, ReviewEvent
+from fact.core.activity_contract import Comment, CommentType, ReviewEvent
 from fact.core.github import GitHubNotFoundError
 from fact.core.types import PRRef
 
@@ -111,22 +111,24 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
     head = str((body.get("head") or {}).get("sha") or pr.head_sha)
     current = pr.model_copy(update={"head_sha": head})
     if body.get("merged"):
-        return ReviewEvent(pr=current, kind="merged")
+        return ReviewEvent(pr=current, review_event_type="merged")
     if body.get("state") == "closed":
-        return ReviewEvent(pr=current, kind="closed")
+        return ReviewEvent(pr=current, review_event_type="closed")
     last_changes = -1
     for i, review in enumerate(reviews):
         if review.get("state") != CHANGES_REQUESTED:
             continue
         last_changes = i
         if review["id"] not in handled:
-            return ReviewEvent(pr=current, kind="changes_requested", review_id=review["id"], reviewer=login_of(review))
+            return ReviewEvent(
+                pr=current, review_event_type="changes_requested", review_id=review["id"], reviewer=login_of(review)
+            )
     approvals = [r for r in reviews[last_changes + 1 :] if r.get("state") == APPROVED and r["id"] not in handled]
     if approvals:
         *older, latest = approvals
         return ReviewEvent(
             pr=current,
-            kind="approved",
+            review_event_type="approved",
             review_id=latest["id"],
             reviewer=login_of(latest),
             commit_id=str(latest.get("commit_id") or ""),
@@ -143,11 +145,11 @@ def _time(value: object) -> datetime:
     return datetime.fromisoformat(str(value))
 
 
-def _comment(item: dict[str, Any], kind: CommentKind, created: str = "created_at") -> Comment:
-    review_id = item.get("id") if kind == "review" else item.get("pull_request_review_id")
+def _comment(item: dict[str, Any], comment_type: CommentType, created: str = "created_at") -> Comment:
+    review_id = item.get("id") if comment_type == "review" else item.get("pull_request_review_id")
     return Comment(
         id=item["id"],
-        kind=kind,
+        comment_type=comment_type,
         author=login_of(item),
         body=str(item.get("body") or ""),
         created_at=_time(item[created]),

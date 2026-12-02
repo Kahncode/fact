@@ -38,7 +38,7 @@ function serveProjects() {
 
 function refused(refusal: Schemas["Refusal"], fields: Partial<Schemas["NotificationOut"]> = {}) {
   return notification({
-    kind: "error",
+    notification_type: "error",
     run_id: null,
     task_key: null,
     title: "refused",

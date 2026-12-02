@@ -17,7 +17,7 @@ from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
 from fact.core.activity_contract import ReportStatusInput
-from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, RunOutcome, RunStatus
+from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus
 from fact.core.holds import HELD_ENDS, held_text, held_title
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Project, Run
@@ -61,8 +61,8 @@ async def _notify_held(session: AsyncSession, run: Run, link: str) -> None:
             run_id=run.id,
             project_id=run.project_id,
             task_key=run.task_key,
-            kind=NotificationKind.TASK_HELD,
-            severity=DEFAULT_SEVERITY[NotificationKind.TASK_HELD],
+            notification_type=NotificationType.TASK_HELD,
+            severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
             title=held_title(run.task_key, reason)[:300],
             body=held_text(run.task_key, reason),
             link=link,

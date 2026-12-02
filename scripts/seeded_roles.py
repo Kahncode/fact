@@ -28,7 +28,7 @@ repositories:
   - full_name: {HOME}
     role: app
 task_source:
-  kind: github
+  type: github
   repo: {HOME}
 workflows:
   default: standard

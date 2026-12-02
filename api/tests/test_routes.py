@@ -132,7 +132,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
-        "test_run_outputs.test_an_output_of_an_unknown_run_or_kind_is_refused",
+        "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
     ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"

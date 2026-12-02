@@ -52,21 +52,21 @@ class Topic(BaseModel, frozen=True):
     A person hears only of their own projects whatever the topic (`Scope`, from `listed`).
     """
 
-    kind: str
+    topic_type: str
     value: str = ""
 
     @classmethod
     def parse(cls, text: str) -> Self | None:
         """Return the topic `text` names, or None for an unknown one."""
         if text in {HOME, NOTIFICATIONS}:
-            return cls(kind=text)
-        kind, sep, value = text.partition(":")
-        if sep and value and kind in {"project", "run"}:
-            return cls(kind=kind, value=value)
+            return cls(topic_type=text)
+        topic_type, sep, value = text.partition(":")
+        if sep and value and topic_type in {"project", "run"}:
+            return cls(topic_type=topic_type, value=value)
         return None
 
     def matches(self, change: ChangeEvent) -> bool:
-        match self.kind:
+        match self.topic_type:
             case "project":
                 return change.project == self.value
             case "run":

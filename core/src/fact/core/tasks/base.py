@@ -29,7 +29,7 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 DRAFT_PREFIX = "draft-"  # a draft's name: `draft-<n>`
 _DRAFT_RE = re.compile(r"^fact:[^/]+/draft-([1-9]\d*)$")
 
-SourceKind = Literal["gh", "fact"]
+TaskKeyPrefix = Literal["gh", "fact"]
 
 
 class TaskStatus(StrEnum):
@@ -56,24 +56,24 @@ class TaskStatus(StrEnum):
 
 @dataclass(frozen=True)
 class TaskKey:
-    """A parsed task key: `kind` is its prefix, `id` the issue number (`12`) or internal name."""
+    """A parsed task key: `prefix` is its source (`gh` or `fact`), `id` the issue number (`12`) or internal name."""
 
-    kind: SourceKind
+    prefix: TaskKeyPrefix
     id: str
     repo: str | None = None  # for `gh`: the repository holding the issue, "owner/repo"
     project: str | None = None  # for `fact`: the project the internal task belongs to
 
     @property
     def number(self) -> int | None:
-        return int(self.id) if self.kind == "gh" else None
+        return int(self.id) if self.prefix == "gh" else None
 
 
 def parse_key(key: str) -> TaskKey:
     """Parse `gh:owner/repo#12` or `fact:<project>/<name>`; anything else raises ValueError."""
     if m := _GITHUB_KEY_RE.fullmatch(key):
-        return TaskKey(kind="gh", id=m.group(2), repo=m.group(1))
+        return TaskKey(prefix="gh", id=m.group(2), repo=m.group(1))
     if m := _INTERNAL_KEY_RE.fullmatch(key):
-        return TaskKey(kind="fact", id=m.group(2), project=m.group(1))
+        return TaskKey(prefix="fact", id=m.group(2), project=m.group(1))
     msg = f"invalid task key {key!r}: use gh:<owner>/<repo>#<number> or fact:<project>/<name>"
     raise ValueError(msg)
 
@@ -122,10 +122,10 @@ def branch_name(key: str, run_number: int | None = None) -> str:
     fact created shares the task's branch, `fact/<safe key>`, as an issue's runs do: `run_number` is None for it.
     """
     parsed = parse_key(key)
-    if parsed.kind == "fact":
+    if parsed.prefix == "fact":
         suffix = "" if run_number is None else f"-{run_number}"
         return f"fact/{safe_key(key).lower()}{suffix}"
-    return f"fact/{parsed.kind}-{parsed.id.lower()}"
+    return f"fact/{parsed.prefix}-{parsed.id.lower()}"
 
 
 def dependency_key(task: Task, dep: str) -> str:

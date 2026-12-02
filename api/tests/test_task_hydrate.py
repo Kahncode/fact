@@ -117,7 +117,7 @@ async def test_removing_the_hold_on_the_task_resolves_its_task_held(client: Asyn
     await client.post(HYDRATE)
     body = {"workflow_id": "wf-1", "project": PROJECT, "task_key": TASK, "workflow_type": "standard"}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
-    held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
+    held = {"run_id": run_id, "notification_type": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
     await client.post("/api/v1/notifications", json=held)
 
     github.issues[1].labels.remove(NEEDS_HUMAN)  # a person released it on GitHub
@@ -135,7 +135,7 @@ async def test_a_task_held_outside_fact_gets_one_task_held_until_released(
     await client.post(HYDRATE)  # still held: no second one
 
     inbox = (await client.get("/api/v1/notifications")).json()["items"]
-    assert [(n["kind"], n["run_id"], n["task_key"], n["body"]) for n in inbox] == [
+    assert [(n["notification_type"], n["run_id"], n["task_key"], n["body"]) for n in inbox] == [
         ("task_held", None, TASK, "Do what the task says, then mark it Done.")
     ]
     github.issues[1].labels.remove(NEEDS_HUMAN)
@@ -153,7 +153,7 @@ async def test_a_task_its_running_run_holds_waits_for_the_runs_own_task_held(
     await client.post(HYDRATE)
     assert (await client.get("/api/v1/notifications")).json()["items"] == []
 
-    held = {"run_id": run_id, "kind": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
+    held = {"run_id": run_id, "notification_type": "task_held", "title": "held", "dedupe_key": f"{run_id}:held"}
     created = (await client.post("/api/v1/notifications", json=held)).json()
     assert created["task_key"] == TASK  # the run's task, stored on the notification
 

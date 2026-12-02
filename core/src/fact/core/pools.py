@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 DEFAULT_POOL = "local"  # the pool a project naming none runs on, and the only one when `fact.yaml` defines none
 POOL_NAME = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"  # it names the runner queue `runner-<pool>`
+PoolType = Literal["local", "docker"]  # where its runs execute: on this machine, or each in its own container
 DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})
 
 
@@ -26,7 +27,7 @@ class RunnerPoolSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(pattern=POOL_NAME)
-    kind: Literal["local", "docker"] = "local"
+    type: PoolType = "local"
     max_concurrent_runs: int = Field(default=2, ge=1)  # runs queued, running or waiting, of every project on it
     memory: str = Field(default="8g", pattern=r"^[0-9]+[bkmgBKMG]?$")  # `docker run --memory`
     cpus: float = Field(default=4, gt=0)
@@ -37,8 +38,8 @@ class RunnerPoolSettings(BaseModel):
 
     @model_validator(mode="after")
     def _docker_fields_only_on_docker(self) -> Self:
-        if self.kind != "docker" and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
-            msg = f"{', '.join(misplaced)}: only for kind docker, not {self.kind}"
+        if self.type != "docker" and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
+            msg = f"{', '.join(misplaced)}: only for type docker, not {self.type}"
             raise ValueError(msg)
         return self
 

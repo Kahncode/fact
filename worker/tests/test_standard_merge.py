@@ -18,7 +18,7 @@ from fact.core.activity_contract import (
     NotifyInput,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
-from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.change_set_flow import MERGE_REFUSED
@@ -46,7 +46,7 @@ async def test_run_succeeds_with_its_change_set_as_its_pr_ended_and_tears_down(
     assert (result.outcome, result.prs, result.summary) == (RunOutcome.SUCCEEDED, [PR], PR.url)
     assert finished(fakes) == RunOutcome.SUCCEEDED
     (change_set,) = result.outputs
-    assert (change_set.kind, change_set.state, change_set.change_set_prs()) == ("change_set", state, [PR])
+    assert (change_set.output_type, change_set.state, change_set.change_set_prs()) == ("change_set", state, [PR])
     assert change_set_states(fakes) == ["open", state]
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
     (waited,) = fakes.of(WAIT_FOR_REVIEW)
@@ -54,7 +54,7 @@ async def test_run_succeeds_with_its_change_set_as_its_pr_ended_and_tears_down(
 
     opened: GateOpenedInput = fakes.of(RECORD_GATE_OPENED)[-1]
     answered: GateAnsweredInput = fakes.of(RECORD_GATE_ANSWERED)[-1]
-    assert (opened.stage_id, opened.kind, opened.attempt) == (REVIEW_STAGE, REVIEW_STAGE, 1)
+    assert (opened.stage_id, opened.stage, opened.attempt) == (REVIEW_STAGE, REVIEW_STAGE, 1)
     assert opened.details["prs"] == [PR.url]
     assert (answered.step_id, answered.decision, answered.outcome) == (
         f"step-{opened.gate_id}",
@@ -72,7 +72,9 @@ async def test_prs_ready_comes_before_the_wait_and_the_cost_comment_once_at_the_
     names = [n for n, _ in fakes.calls]
     wait = names.index(WAIT_FOR_REVIEW)
     ready = next(
-        i for i, (n, spec) in enumerate(fakes.calls) if n == NOTIFY and spec.kind == NotificationKind.PRS_READY
+        i
+        for i, (n, spec) in enumerate(fakes.calls)
+        if n == NOTIFY and spec.notification_type == NotificationType.PRS_READY
     )
     assert names.index(RECORD_GATE_OPENED) < wait
     assert ready < wait
@@ -101,7 +103,9 @@ async def test_a_failed_wait_ends_its_step_and_fails_the_run() -> None:
 
 
 def _prs_ready(fakes: FakeActivities) -> list[NotifyInput]:
-    return [spec for name, spec in fakes.calls if name == NOTIFY and spec.kind == NotificationKind.PRS_READY]
+    return [
+        spec for name, spec in fakes.calls if name == NOTIFY and spec.notification_type == NotificationType.PRS_READY
+    ]
 
 
 async def test_an_auto_merge_change_set_is_merged_with_the_steps_method_and_no_one_is_asked() -> None:
