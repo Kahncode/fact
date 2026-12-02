@@ -1,0 +1,7 @@
+# A project's Inbox tab puts its controls in `SideNav`, as button and switch items
+
+**What:** #545. `Inbox` (`web/src/components/inbox/inbox.tsx`) takes `controls` (`"above"`, the default, or `"sidebar"`); the project's Inbox tab (`web/src/routes/inbox.tsx`) passes `"sidebar"`, Home keeps `"above"`. With `"sidebar"`, `InboxSideNav` (`inbox-filters.tsx`) renders groups Show (All and the notification type filters, each with its icon and mono count), Sort by (Priority, Newest) and Include (Resolved) in a grid `13rem | clamp(min(16rem,40%),30%,23.75rem) | 1fr` beside the list and the item pane, the sidebar sticky as the pane is. `SideNavItem` (`web/src/components/ui/side-nav.tsx`) is now a union: a link (`SideNavLink`, as before), a button (`SideNavButton`, `onSelect`, `aria-pressed` when current, styled as a current link) or a switch row (`SideNavSwitch`, its label and a `Switch` at its right); a count may be a string.
+
+**Why:** the spec's Left sidebar (`docs/spec/11-ui-and-notifications.md`, Insights navigation) and the mockup approved on 2 Dec 2026 (`docs/mockups/inbox-sidebar/`, deleted once built).
+
+**Choices:** the Inbox's filter, sort and Resolved stay in component state, not the URL, as before, so `SideNav` gained button and switch items rather than the Inbox moving them into search parameters; state, counts, keys and behaviour are unchanged. Home has no sidebar until one is designed there; narrow screens are #536.
