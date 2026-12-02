@@ -25,7 +25,7 @@ const NO_DELETE = () => undefined;
 
 test("the factory project has no Make public row, any other project has", () => {
   const { unmount } = renderWithQuery(
-    <DangerZone project={project("factory")} onDeleted={NO_DELETE} />,
+    <DangerZone project={project("_factory")} onDeleted={NO_DELETE} />,
   );
   expect(screen.getByRole("button", { name: "Pause project" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Make public" })).not.toBeInTheDocument();

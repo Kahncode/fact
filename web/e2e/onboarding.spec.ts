@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The onboarding view against the seeded API (`scripts/seeded_api.py`): `widgets` is onboarding, its run in `factory`
+// The onboarding view against the seeded API (`scripts/seeded_api.py`): `widgets` is onboarding, its run in `_factory`
 // waiting at `configure`. The stand-in for Temporal answers the gate as the workflow would and starts the next stage.
 
 test("the configure gate is answered in the onboarding view, and the run moves on", async ({
@@ -16,7 +16,7 @@ test("the configure gate is answered in the onboarding view, and the run moves o
   await expect(stages.getByRole("listitem", { name: /^Detect: Done/ })).toBeVisible();
   await expect(stages.getByRole("listitem", { name: /^Configure: Current/ })).toBeVisible();
   await expect(page.getByText("paid by the factory")).toBeVisible();
-  await expect(page.getByRole("link", { name: /its page in factory/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /its page in _factory/ })).toBeVisible();
 
   const card = page.getByRole("region", { name: "Needs you" });
   await expect(card).toContainText("Configure widgets");

@@ -1,5 +1,5 @@
 # Settings of the `onboard` workflow (onboard.py): it serves the onboarding tasks fact opens for a new project
-# (`fact:factory/onboard-<name>`, work type `onboard`). No stage sets a harness or model: its agent, `write` (whose
+# (`fact:_factory/onboard-<name>`, work type `onboard`). No stage sets a harness or model: its agent, `write` (whose
 # stage also runs the check's fix, on the prompt `repair`), and the change set's own sessions take the defaults.
 serves:
   types: [onboard]

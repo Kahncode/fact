@@ -28,7 +28,7 @@ from pathlib import Path
 from types import ModuleType
 
 from fact.core.activity_contract import workflow_queue
-from fact.core.factory_project import is_factory
+from fact.core.factory_project import PROJECT_NAME, is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
@@ -50,7 +50,7 @@ from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxR
 log = get_logger(__name__)
 
 UNKNOWN_FACTORY = "unknown"  # the factory is not a git checkout
-_PROJECT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_PROJECT = re.compile(PROJECT_NAME)
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _TREE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")  # SHA-1, or SHA-256 in a repository using it
 # Imported outside the sandbox and shared with it: the SDK (and the core types it uses), pydantic, rich (logging).

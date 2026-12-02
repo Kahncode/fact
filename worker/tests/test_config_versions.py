@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from config_world import BROKEN_SHA, FACTORY, NEW_SHA, OLD_SHA, World, _started, version
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.refusals import RefusalClass
 from fact.sdk.base import FactWorkflow
 from fact.worker.config_versions import ConfigVersions
@@ -167,10 +168,12 @@ async def test_the_factory_project_is_never_polled() -> None:
         heads.append(home)
         return NEW_SHA
 
-    factory = ProjectWorkflows("factory", "o/fact", FACTORY, Path(), version_id(FACTORY, "t" * 40), (FactWorkflow,))
+    factory = ProjectWorkflows(
+        FACTORY_PROJECT, "o/fact", FACTORY, Path(), version_id(FACTORY, "t" * 40), (FactWorkflow,)
+    )
     versions = ConfigVersions(replace(ops, head=head), watch=lambda: True)
-    await versions.start([factory], [], {"factory": "o/fact"})
-    world.registry = {"factory": "o/fact"}
+    await versions.start([factory], [], {FACTORY_PROJECT: "o/fact"})
+    world.registry = {FACTORY_PROJECT: "o/fact"}
 
     await versions.check()
 

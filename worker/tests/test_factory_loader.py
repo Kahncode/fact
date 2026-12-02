@@ -49,7 +49,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_onboard_w
     loaded = await load_factory_project(sha, _settings("local"), root)
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
-    assert (loaded.project, loaded.task_queue) == ("factory", "wf-factory")
+    assert (loaded.project, loaded.task_queue) == (FACTORY_PROJECT, "wf-_factory")
     assert [cls.__name__ for cls in loaded.workflows] == ["Onboard"]
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
     assert loaded.checkout == root / "factory"

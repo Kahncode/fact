@@ -2,7 +2,7 @@
 The seeded API's onboarding project, for the Playwright scenario that answers its `configure` gate.
 
 `widgets` (home `example/widgets`, which has no `.fact/` yet) is `onboarding`: registered and its task
-`fact:factory/onboard-widgets` opened as New project does, with its run in the factory project waiting at `configure`
+`fact:_factory/onboard-widgets` opened as New project does, with its run in the factory project waiting at `configure`
 once `detect` passed, the gate's inbox item open. Answering the gate moves the run on to its next stage (`move_on`),
 as the `onboard` workflow would, and a project New project creates has its run recorded started at `detect`
 (`record_start`).

@@ -1,5 +1,8 @@
 """
-The factory project: `factory`, a reserved project for the work the factory does for itself (`06-workflow-authoring.md`).
+The factory project: `_factory`, the project for the work the factory does for itself (`06-workflow-authoring.md`).
+
+System names start with `_` (`docs/spec/16-decisions.md`): a name a person chooses may not, which `check_chosen_name`
+decides for every entry point, so the factory project's name can never be taken and no list of reserved names exists.
 
 Its `.fact/` ships in the factory repository (`factory/.fact/`), so it changes only with the factory: the API
 registers it at start, pointing at the checkout it runs from, and the worker loads it from its own pin, never from a
@@ -12,8 +15,22 @@ from urllib.parse import urlparse
 
 from fact.core.settings import REPO_ROOT, ProjectRef, Settings
 
-FACTORY_PROJECT = "factory"  # reserved: `POST /api/v1/projects` refuses it
+SYSTEM_PREFIX = "_"  # what starts the name of each of the system's own entities, and no name a person chooses
+FACTORY_PROJECT = f"{SYSTEM_PREFIX}factory"
 FACTORY_DIR = "factory"  # the factory project's home inside the factory repository: it holds `.fact/`
+# a project's name: it names a Temporal queue (`wf-<name>`), a folder and a task key; a leading `_` is the system's
+PROJECT_NAME = r"^[A-Za-z0-9_][A-Za-z0-9._-]*$"
+SYSTEM_NAME_RULE = (
+    f"a name may not start with `{SYSTEM_PREFIX}`: names starting with `{SYSTEM_PREFIX}` are the system's"
+)
+
+
+def check_chosen_name(name: str) -> str:
+    """Return `name`, a name a person chooses (a project); `ValueError` when it starts with `_`, the system's mark."""
+    if name.startswith(SYSTEM_PREFIX):
+        msg = f"{SYSTEM_NAME_RULE} ({name!r})"
+        raise ValueError(msg)
+    return name
 
 
 def factory_root(root: Path = REPO_ROOT) -> Path:
