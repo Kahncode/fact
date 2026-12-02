@@ -113,7 +113,7 @@ export function PlanPage({ project, taskKey }: { project: string; taskKey: strin
   const task = useTask(project, taskKey);
   return (
     <main className={cn("flex flex-col gap-4 py-6 sm:py-8", PAGE_CLASSES.wide)}>
-      {task.isPending && <Loading label="Loading the planning…" />}
+      {task.isPending && <Loading label="Loading the planning…" size="page" />}
       {task.isError && (
         <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
       )}

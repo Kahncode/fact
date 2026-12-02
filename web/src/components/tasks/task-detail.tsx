@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
+import { Loading } from "@/components/states";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
@@ -95,7 +96,7 @@ function OpenPullRequests({ task }: { task: Detail }) {
 
 /** Only the task tracker holds it: shown while fact's copy of the task is, before the live read arrives. */
 function FromTracker({ what }: { what: string }) {
-  return <p className="animate-pulse p-4 text-sm text-muted-foreground">Reading {what}…</p>;
+  return <Loading label={`Reading ${what}…`} />;
 }
 
 /**
@@ -162,7 +163,7 @@ export function TaskDetail({
               {!placeholder && <HeadingCount value={task.runs.length} />}
             </Heading>
             {placeholder ? (
-              <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
+              <Loading label="Reading its runs…" />
             ) : (
               <TaskRuns project={project} runs={task.runs} now={now} />
             )}

@@ -49,11 +49,15 @@ Principle: shrink the prompt-injection surface to people with write rights. Noth
 - Revisit #496 (maintainers' comments in the agent's context) under this rule: only trusted authors, assembled by fact, never fetched by the agent
 - #273 (classify input hardening) becomes the second layer, not the first
 
+#### Secret redaction (first in the next security batch)
+
+A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs and transcripts anonymous visitors get, exact values of the API's own secrets plus vendor-prefixed patterns. Harden it, surface by surface, and file each as an issue: artifacts and diffs, comments and PR text fact posts (scrub before posting: a GitHub comment cannot be scrubbed later), notification text, run outputs, what a signed-in viewer without write rights sees. Check the run's own tokens (per-run GitHub token, harness credential in the sandbox) are in the exact-value list, since an agent can print them. Details in `docs/research/2026-12-software-factory-feature-gaps.md`, item 8.
+
 #### Edge protection (Cloudflare) and release gate
 
 - Rate-limit anonymous traffic and detect bots and crawlers at the edge: Cloudflare rate limiting rules, bot management (Bot Fight Mode or Super Bot Fight Mode, per plan), WAF managed rules, Turnstile on the signup form, caching for anonymous reads of public projects. Best practices to research, then spec. Pair it with an app-level limit on anonymous reads that reach GitHub (#525)
 - Before the public release, run the Cloudflare security skills over the site and the deployment (Access, WAF, Turnstile, Workers best practices) and fix what they find. Make it a checklist item of the go-live issue #423
-- Order: #516 first (production token), then trusted inputs, then the anonymous read fixes (#520, #521, #524, #525), then edge protection, then the release scan
+- Order: #516 first (production token), then secret redaction and trusted inputs, then the anonymous read fixes (#520, #521, #524, #525), then edge protection, then the release scan
 
 ### Follow-ups and agent context (just shipped, loose ends)
 
@@ -124,6 +128,13 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 - Incremental review and merge #486
 - Planner follow-ups: talk a gate through, onboarding's `configure` on the interactive step, the MCP server, unattended planning, a ruleset for the direct push, the spec out of the repository
 - Run queue limit, so open PRs and gates do not outgrow reviewers
+- From the feature research (`docs/research/2026-12-software-factory-feature-gaps.md`; numbers are its items):
+  - 1 Event-triggered automations (a GitHub event starts a workflow) with stock templates (dependency bumps, flaky tests, stale PRs, CI auto-fix on `main`); needs the trusted-inputs rule. Long term, same item: an inbound webhook that answers a gate, with a signed per-gate credential, the caller in the audit log, and an outbound webhook when a gate opens
+  - 2 A `verify` tool the implementing agent calls inside its session, with trimmed output; try it as an experiment on `standard`
+  - 3 Curated tool and MCP lists per step (with the security epic)
+  - 4 Warm sandboxes, snapshots and start latency: questions for the Daytona pool spec
+  - 6 Review of PRs fact did not write, and fixing its own findings before posting
+  - 7 Start work from Slack
 
 ### Runners and recovery
 
@@ -135,6 +146,11 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 
 ### Product
 
+- Visual proof of the work: screenshots of affected screens and previews attached to the PR (research item 5; dogfood on `web/` first)
+- Fleet-wide changes: one parent task fans out one run per repository, with a results table (research item 9)
+- Event sources beyond GitHub, such as Sentry errors becoming idea tasks from a trusted source (research item 10; ties to `type:incident`)
+- Playbook from a good run: an agent drafts a `.fact/` PR from a run's transcript, a person reviews it; the small first step of self-improvement (research item 11)
+- Health view per scheduled task: success rate, last runs, automatic pause with a reason (research item 12)
 - Suspend a project: hide it, load and schedule nothing, keep history (delete is a hard delete today)
 - Experimental-use waiver at sign-in: where it shows, per-account acceptance, re-acceptance on change, a legal read
 - Notifications addressed to a person (starter or assignee); preferences, reminders, quiet hours, Slack, Discord
@@ -166,6 +182,7 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 | **v0.2** | Scoring and benchmarks: LLM-judge scorers on every run; past issues replayed against a new fact version. Self-improvement runs that open PRs on fact's own workflows and prompts |
 | Linear task source | In the spec, not scheduled |
 | Workflow routing | Works today, small (below). A real design waits until projects run several workflows whose outputs differ (`17-future-ideas.md`) |
+| Holdout checks and simulated dependencies | Checks the implementing agent cannot read; behavioural clones of third-party services (research item 13) |
 | Temporal's Claude Agent SDK plugin | Evaluate against the subprocess harness |
 
 ---
