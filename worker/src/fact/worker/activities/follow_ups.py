@@ -3,8 +3,9 @@
 
 It writes the run's follow-ups, planned tasks or ideas and never a ready task (`FileFollowUpsInput` refuses one),
 through the project's task source as `apply_proposal` does (`fact.core.tasks.proposals.apply`), idempotent by the
-proposal's marker, then hydrates each created task. It is reported as the `follow_ups` step with what it created, the
-follow-ups past the limit (`not_created`) and the answers that were not valid follow-ups (`rejected`) in its outputs.
+proposal's marker, then hydrates each created task. It is reported as the `follow_ups` step with what it created (by
+ref, and their keys as `tasks.created`, which the step panel lists), the follow-ups past the limit (`not_created`)
+and the answers that were not valid follow-ups (`rejected`) in its outputs.
 Filing is bookkeeping: a failure to create is the step's `warning`, never an error, so it never fails the run.
 """
 
@@ -61,6 +62,8 @@ class FollowUpActivities(ApplyProposalActivities):
                     "not_created": spec.not_created,
                     "rejected": spec.rejected,
                 }
+                if created:  # as an Apply records them on its step: the step panel's Tasks
+                    outputs["tasks"] = {"created": list(created.values()), "edited": []}
                 if warning is not None:
                     outputs["warning"] = warning
                 step.finish(StepOutcome.PASSED, _summary(created), outputs=outputs)

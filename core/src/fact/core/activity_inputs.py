@@ -118,14 +118,15 @@ class ScriptStepInput(_Input):
 
 class StepOutcomeInput(_Input):
     """
-    The workflow corrects the outcome a step activity reported: a `Script` whose result does not match its output.
+    The workflow corrects what a step activity reported, after the step ended.
 
-    `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
+    A `Script` whose result does not match its output, or the tasks an Apply filed (`outputs.tasks`). `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
+    Without `outcome` the row keeps its own.
     """
 
     run_id: str
     step_id: str
-    outcome: StepOutcome
+    outcome: StepOutcome | None = None
     outputs: dict[str, Any] = Field(default_factory=dict)
 
 
