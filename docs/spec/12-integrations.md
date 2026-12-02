@@ -130,14 +130,14 @@ After creating it: generate a private key (kept outside any repository), note th
 
 **Repository setup (advice only)**
 
-fact never holds administrative rights on a repository: the App has no `Administration` permission and never asks for one, so it never changes a repository setting, ruleset or branch protection. Setup is a checklist per repository that fact reads and a person acts on by hand in GitHub. The checklist runs in the project's Settings tab, one **Repository setup** section per repository (replacing the separate Check access and Sync labels buttons), and as the onboarding run's `setup` stage. `GET /api/v1/projects/{project}/repository-setup` returns it (class `user`, policy `project(read)`); it reads GitHub with the App's existing permissions and writes nothing.
+fact never holds administrative rights on a repository: the App has no `Administration` permission and never asks for one, so it never changes a repository setting, ruleset or branch protection. Setup is a checklist per repository that fact reads and a person acts on by hand in GitHub. The checklist runs in the project's Settings tab, one **Repository setup** section per repository (it replaced the separate Check access and Sync labels buttons), and as the onboarding run's `setup` stage. `GET /api/v1/projects/{project}/repository-setup` returns it (class `user`, policy `project(read)`); it reads GitHub with the App's existing permissions and writes nothing.
 
 Each check is `passed`, `advice` (what to change, with the link to the GitHub settings page) or `unknown` (the App could not read it: say so, and link the same page); none is `failed`, and none blocks a run. The spice flows: a run that cannot go on because of a GitHub rule ends `needs_human` as today, saying which rule; the checklist only helps a person avoid it. Checks:
 
-- The App reaches the repository with the permissions fact needs (today's Check access).
+- The App reaches the repository with the permissions fact needs (what Check access verified; `POST /api/v1/projects/{project}/github/check` stays in the API).
 - The project's `merge_method` is allowed on the repository, and auto-merge is allowed when a workflow's `ChangeSet` has `auto_merge` on.
 - Head branches are deleted on merge (hygiene).
-- On the task repository, fact's labels exist. This is the one fix fact makes itself, since the App already writes issues: **Sync labels**, as today, stays an action on that check's row.
+- On the task repository, fact's labels exist. This is the one fix fact makes itself, since the App already writes issues: **Sync labels** is an action on that check's row.
 - On the home repository, CI runs fact's `.fact/` check (`.github/actions/check`): read from the workflow files.
 - The default branch's rules (ruleset or branch protection), as information only: a required approval or a rule `fact[bot]` cannot satisfy is `advice` when `auto_merge` is on, since the merge would wait for a person; having no required checks or no ruleset at all is `passed`, never advice.
 
