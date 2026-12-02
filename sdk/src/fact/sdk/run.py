@@ -33,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
         RunStartedInput,
         StepOutcomeInput,
     )
-    from fact.core.enums import RunOutcome, StepOutcome
+    from fact.core.enums import StepOutcome
     from fact.core.experiments import RunExperiments
     from fact.core.follow_ups import FollowUp
     from fact.core.sandboxes import LIGHT_SANDBOX
@@ -41,7 +41,6 @@ with workflow.unsafe.imports_passed_through():
         PRRef,
         RunInput,
         RunOutput,
-        RunResult,
         StageSettings,
         StepResult,
         WorkspaceHandle,
@@ -61,7 +60,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
-    from fact.sdk.outcomes import RunEnded
+    from fact.sdk.outcomes import needs_human
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
     from fact.sdk.slots import SlotSteps, needs_slot
@@ -187,28 +186,33 @@ class Run:
 
         Its branches and PR never change. It lasts until the run ends or enters a long wait, which tears it down
         (`fact.sdk.long_waits`): the next call prepares a fresh one from the pushed task branches, puts back the agent
-        sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `failed`.
+        sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `needs_human`.
 
-        Before setup, a resumed branch the base moved past takes the base (`BaseSyncSteps.catch_up`), so setup and
-        every later step run on top of the current base.
+        Setup runs right after the workspace is prepared, before anything else touches it. Then a resumed branch the
+        base moved past takes the base (`BaseSyncSteps.catch_up`), its conflicts resolved in the set up workspace, and
+        setup runs once more only when that merge changed a file setup reads.
         """
-        if self.handle is not None and (self.set_up or self.base_sync.catching_up):
+        if self.handle is not None and self.set_up:
             return self.handle
         if not self.checked_out:
             self.handle = await self._prepare(checkout=True)
             self.checked_out = True
             await self.long_waits.restore()
-        if type(self.workflow).light_workspace:
-            self.set_up = True
-            return self.handle
-        await self.base_sync.catch_up()
         self.set_up = True
-        for repo in self.handle.repos:
-            step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
+        if type(self.workflow).light_workspace:
+            return self.handle
+        await self._set_up(self.handle)
+        if await self.base_sync.catch_up():
+            await self._set_up(self.handle)
+        return self.handle
+
+    async def _set_up(self, handle: WorkspaceHandle) -> None:
+        """Run each repository's `setup`; one that does not pass ends the run `needs_human`."""
+        for repo in handle.repos:
+            step = await shell_step(self, handle, SETUP_STAGE, repo, "setup")
             if step.outcome != StepOutcome.PASSED:
                 summary = f"setup ended {step.outcome}: {step.summary}"
-                raise RunEnded(RunResult(outcome=RunOutcome.FAILED, summary=summary))
-        return self.handle
+                raise needs_human(summary)
 
     async def runner(self) -> WorkspaceHandle:
         """

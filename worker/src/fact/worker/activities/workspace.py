@@ -9,20 +9,23 @@ past-cap queue and holds a slot past the runner's size. Its handle names the run
 later steps go there.
 
 `sync_base`: fetch, then merge each repository's default branch into the run's branch, all through `Runner.exec`,
-reported as a `shell` step.
+reported as a `shell` step; it names what the merge changed of what `setup` reads, so the run sets up again only then.
 
 `teardown_workspace`: remove it once the run's work is pushed, and free its slot; bookkeeping, not reported as a step.
 """
 
 from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE, SyncBaseInput
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.project_config import FACT_DIR, REPO_FILE, Command, ConfigError, parse_repo_config
 from fact.core.types import StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner
 from fact.worker.runners.base import RunnerError
+from fact.worker.setup_inputs import setup_inputs
 from fact.worker.slots import SLOTS_FULL, Slots, SlotsFullError
 from fact.worker.workspace_git import WorkspaceGit
+from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -79,7 +82,7 @@ class WorkspaceActivities:
 
     async def _behind_base(self, spec: WorkspaceSpec, handle: WorkspaceHandle, step: StepContext) -> WorkspaceHandle:
         """
-        Name the repositories whose branch lacks `origin/<default_branch>`, for the run to merge it before setup.
+        Name the repositories whose branch lacks `origin/<default_branch>`, for the run to merge it once set up.
 
         Only a resumed branch can be: a new one starts at the default branch. A failed check counts as behind, so the
         merge step runs and reports what is wrong.
@@ -98,7 +101,8 @@ class WorkspaceActivities:
         Fetch, then merge `origin/<default_branch>` into each worktree: `passed`, or `failed_checks` on a conflict.
 
         `outputs.merged` lists the repositories that got a merge commit, `outputs.conflicts` the unmerged paths per
-        repository; a conflicting merge stays in progress for an agent to resolve. A failed fetch is retried; the merge
+        repository, `outputs.setup_inputs` the paths a merge (this step's, or one a resolve session concluded) changed
+        that the repository's `setup` reads (`fact.worker.setup_inputs`); a conflicting merge stays in progress for an agent to resolve. A failed fetch is retried; the merge
         failing another way (a dirty worktree, a missing branch) is not: it needs a person. It heartbeats (the worker's
         wrapper), so an attempt
         is only abandoned when its worker is gone or stuck, and Temporal then cancels it at its next heartbeat; no
@@ -114,6 +118,7 @@ class WorkspaceActivities:
     async def _sync(self, spec: SyncBaseInput, step: StepContext) -> None:
         merged: list[str] = []
         conflicts: dict[str, list[str]] = {}
+        inputs: dict[str, list[str]] = {}
         for repo in spec.repos:
             worktree = spec.handle.repos.get(repo.full_name)
             if not worktree:
@@ -130,12 +135,25 @@ class WorkspaceActivities:
                 merged.append(repo.full_name)
             elif result.state == "conflicted":
                 conflicts[repo.full_name] = list(result.conflicts)
-        outputs = {"merged": merged, "conflicts": conflicts}
+            if result.changed and (found := setup_inputs(result.changed, await self._setup(spec, worktree))):
+                step.log(f"{repo.full_name}: the merge changed what setup reads: {', '.join(found)}")
+                inputs[repo.full_name] = found
+        outputs = {"merged": merged, "conflicts": conflicts, "setup_inputs": inputs}
         if conflicts:
             files = sum(len(paths) for paths in conflicts.values())
             step.finish(StepOutcome.FAILED_CHECKS, f"{files} files conflict with the base branch", outputs)
         else:
             step.finish(StepOutcome.PASSED, "merged the base branch" if merged else "up to date", outputs)
+
+    async def _setup(self, spec: SyncBaseInput, worktree: str) -> list[Command]:
+        """Return the merged clone's `setup` commands; none when its `.fact/repo.yaml` cannot be read (setup says why)."""
+        relative = f"{FACT_DIR}/{REPO_FILE}"
+        try:
+            text = await read_text(self._runner, spec.handle, worktree, relative)
+            config = None if text is None else parse_repo_config(text, relative)
+        except ConfigError, RunnerError, UnicodeDecodeError:
+            return []
+        return [] if config is None else config.setup
 
     async def _fetch(self, handle: WorkspaceHandle, worktree: str) -> None:
         """`git fetch` with the read token the runner gives every command; a `RunnerError` is retried (the network)."""

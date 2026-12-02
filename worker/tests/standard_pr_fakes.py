@@ -75,6 +75,7 @@ class FakePRSteps:
     merges: bool = True  # whether `merge_change_set` merges; False: GitHub refuses, so the run waits for a person
     merge_script: list[MergeResult] = field(default_factory=list)  # first `merge_change_set` results, before `merges`
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
+    merge_changes_setup: bool = False  # whether a merge `sync_base` made or verified changed what setup reads
     signals: list[ClassifySignal] = field(default_factory=list)  # what `classify_signals` raises
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
     calls: list[tuple[str, object]] = field(default_factory=list)
@@ -206,7 +207,9 @@ class FakePRSteps:
         if state == "conflicted":
             outputs = {"merged": [], "conflicts": {REPO: ["docs/ARCHITECTURE.md"]}}
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 files conflict", outputs=outputs)
-        outputs = {"merged": [REPO] if state == "merged" else [], "conflicts": {}}
+        merged = state == "merged" or spec.verify_only  # a verified merge: one a resolve session concluded
+        inputs = {REPO: ["uv.lock"]} if merged and self.merge_changes_setup else {}
+        outputs = {"merged": [REPO] if state == "merged" else [], "conflicts": {}, "setup_inputs": inputs}
         return StepResult(outcome=StepOutcome.PASSED, summary=state, outputs=outputs)
 
     @activity.defn(name=CLASSIFY_SIGNALS)
