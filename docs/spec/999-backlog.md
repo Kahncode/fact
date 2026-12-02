@@ -1,71 +1,186 @@
 # Backlog
 
-What survived from the old `tasks/backlog.md`. Done work lives in the code and the spec; anything tracked by a GitHub issue was dropped. Items under **Verify** may already be done: check the code, then delete or file them.
+The map of what is not done yet. Work that is specced and tracked is a GitHub issue: this file links it and never repeats it. An item with no issue is here only until someone files it (`fact:idea` if unplanned).
 
-## Untrusted input (public repos)
+**Organized by horizon, then by theme.** Last checked against `main`: 2026-12-02.
 
-Safe today because only the owner sets `fact:ready`. Close these before outsiders can reach a project:
+**The three big tickets:** security (open to outsiders), finishing the website, and a cloud runner pool on Daytona. Security and the site gate going public; the pool gates the hosted factory not needing a PC.
 
-- **Issue edits after ready.** `GitHubIssuesSource` reads the body (and `Depends on #n`) at every sync and start, so an outsider's `fact:ready` issue can be rewritten into a prompt injection. Start only issues by a trusted author (`author_association` `OWNER`/`MEMBER`/`COLLABORATOR`, or a permission check) and freeze the body at first start (hash or `updated_at`); an edit by someone without triage access holds it with `fact:needs-human`. (#273 is related: classify input.)
-- **Auto-merge of sensitive paths.** `.fact/workflows/standard.py` relaxes the classify globs until 1.0. Restore the globs forcing `human_review` for `worker/`, `sdk/`, `core/`, `.fact/workflows/`, `.claude/hooks/`, `.github/`, and the classify rule in `.fact/prompts/classify.md`, at 1.0.
-- Never add an issue template whose `labels:` applies `fact:ready`. Require approval for outside contributors' workflow runs; keep CI off `pull_request_target`.
+| Tag | Meaning |
+|---|---|
+| `#123` | Open GitHub issue; the issue is the truth |
+| `confirmed` | Checked in the code on the date above: still true |
+| `unverified` | From the old backlog, not checked: verify, then file or delete |
+| `needs you` | Blocked on a person's decision or action |
 
-## Bugs and gaps
+---
 
-- **Duplicate comments.** A retried `report_status` or resumed run can post the same comment twice (PR links after a restart). Tag each with a hidden `<!-- fact:run:<id>:<event> -->` marker and skip when the issue already has it.
-- **`report_status` and 403.** Every 4xx but 429 is treated as permanent, so a 403 secondary rate limit loses the event. Detect it (`retry-after`, `x-ratelimit-remaining: 0`) and retry.
-- **`write_context`** is called by nothing: decide what context the factory writes into the issue body, and whether the reader strips it from `Task.body` and the acceptance criteria.
-- **`type:incident`** is aliased to `bug` (`core/tasks/github_fields.py`). Add the task type if incidents need their own workflow.
-- **`worker/tests/test_agent_step.py` is 541 lines** (limit 300): split it.
-- **Orphaned test processes on Windows.** pytest-timeout uses its `thread` method (no SIGALRM): it `os._exit`s, so the Temporal test servers and pytest's python child survive. Fix with a Job Object (`KILL_ON_JOB_CLOSE`) or a conftest guard that kills the servers at exit. Keep `timeout_method` unset (Linux/macOS use `signal`, which is fine).
-- **Foreign pushes during a review wait.** A PR head none of the run's pushes left ends the run `needs_human` only when fact acts on a review (`ChangeSetFlow.own_head`). Report it as the wait's own event so the run ends at once.
+## Now (the next weeks)
 
-## Verify (may be done)
+### Security: open to outsiders
 
-- Handoff note on `failed` and `needs_human` ends, not only `stopped` (`worker/handoff.py`).
-- `fact workspaces prune` for workspaces of runs that never opened a PR; maybe `fact cleanup` covers it.
-- Docker build cache from sandbox builds is not pruned by `fact cleanup`: use a fact-only `buildx` builder (`worker/sandboxes.py`), prune it in `cleanup`, remove it in `reset`.
-- Agent or shell processes outliving a hard-killed worker can start a second `claude --resume` in the same worktree. `cli/job_object.py` exists; does the worker use it?
-- Workspace recovery and `refs/fact/<run>/wip` pushes (distributed runs); several named workspaces in one run.
-- Hosted control worker staying on the old version after a deploy (`fact control` should follow the API's version; check `docs/deploy.md` step 11 is gone).
+Goal: a public project can take issues and PRs from strangers, and the public site and API survive bots. Safe today only because the owner alone sets `fact:ready`. Candidate epic (ask before creating: `fact:planned` or `fact:ready`).
 
-## Ideas
+| Item | Issue | Priority |
+|---|---|---|
+| railway-plan runs PR-branch code with the production Railway token | #516 | urgent |
+| Pin the issue text a maintainer approved; stop runs when an outsider changed it | #517 | high |
+| Shared `/repos` cache volume carries a sandbox's changes into later runs | #519 | high |
+| Confine step log and transcript refs to the step's own run | #520 | high |
+| Keep gates, instructions, session state out of anonymous run and task reads | #521 | medium |
+| Planning sandbox can reach the default branch and the worker: record or close | #522 | medium |
+| Trust fact comment markers only when written by the App | #523 | medium |
+| Stop exposing signed-in people's email to anonymous viewers | #524 | medium |
+| repository-setup admin only; cap anonymous reads that reach GitHub | #525 | medium |
+| Check a project's listed repositories are ones its maintainers may write | #526 | low |
+| Rendered markdown: no remote images, add a CSP | #527 | low |
+| Classify input: cheap triage, prompt-injection hardening (spike) | #273 | |
+| A public project's page names its pool's hidden projects | #456 | |
+| Protect `main` with a ruleset requiring `ci-ok` | #470 | needs you |
+| Auto-merge of sensitive paths: classify globs relaxed until 1.0 (`.fact/workflows/standard.py`); restore for `worker/`, `sdk/`, `core/`, `.fact/workflows/`, `.claude/hooks/`, `.github/` and the classify rule | confirmed, no issue | at 1.0 |
+| Never add an issue template that applies `fact:ready`; approve outsiders' workflow runs; no `pull_request_target` | standing rule | |
 
-- **Suspend a project:** hide it and load or schedule nothing, keeping runs, costs and history; resume later. (Delete is a hard delete today.)
-- **Experimental-use waiver at sign-in:** "I understand that this is experimental, that this can create irreparable damages, and that sofact.dev or the maintainers of the fact project cannot be held liable for any damages resulting from the use of this." Needs: where it shows, how acceptance is recorded per account, re-acceptance when the text changes, a legal read.
-- **Notifications:** address them to a person (starter or assignee); per-user preferences, reminders, quiet hours, Slack and Discord.
-- **Evaluate Temporal's Claude Agent SDK plugin** against the subprocess harness.
-- **`gh event listen`:** event subscriptions without webhooks, to wake runs and the mirror in local dev. Unknowns: which resources and events, App token or user login only, an API behind it, rate cost.
-- **`fact runner` as an OS service** (Windows service, launchd, systemd) for enrolled personal machines.
-- **Public showcase listing and search:** an anonymous landing listing public projects, a `visible(viewer)` helper every listing goes through; who curates the list, what `/` shows signed out.
-- **Claude subscriptions:** how a person enrolls and re-authenticates their own runner from the UI without the factory touching the credential.
-- **Several Claude accounts with fallback** (evaluate a proxy like dario) and the harness account store: see M8.5.
-- **Run queue:** a limit on waiting runs, so open PRs and gates do not outgrow reviewers.
-- **Planner follow-ups:** talking a gate through, onboarding's `configure` on the interactive step, the MCP server, unattended planning, a ruleset for the direct push, the spec out of the repository.
-- **Workflow routing:** parked until projects run several workflows with different outputs (`17-future-ideas.md`).
+#### Trusted inputs only (design, to spec as an epic)
 
-## Insights ideas
+Principle: shrink the prompt-injection surface to people with write rights. Nothing an outsider wrote reaches an agent.
 
-- Autonomy: share of merged PRs with no human code push; autonomy ratio avg/p50/p90.
-- PR cycle time, median per stage (kickoff to PR, first review, merge).
-- Cost per PR: median, by size (S/M/L/XL at 100/500/1,000 changed lines), most expensive PRs, by cost source.
-- Opened vs merged PRs over time; runs by workflow, status, trigger and model; spend by who triggered; tokens and cost per model per day.
-- Tool, skill, MCP and hook usage per session; user turns per session; files by language; commits and PRs per day.
-- Scorer cards (LLM judge per run) and benchmark suites replaying past tasks against new factory versions.
-- Self-improvement: follow-up runs that open PRs on fact's own workflows and prompts, listing the regressions they address.
-- Usage windows over time, alerts at 80% and 100%; insights per organization.
-- Release ticks on workflow duration charts (a release or a `.fact/` commit, named on hover); revisit splitting stats by minor release once releases slow down.
-- Split a workflow's insights by experiment variant (`runs.experiments`).
+- Everything an agent reads from people (issue body and edits, comments, review comments, gate and question answers) comes only from users with `write`, `maintain` or `admin`. Anyone else's text is not filtered inside the prompt, it is never passed at all. Review waits already ignore outsiders' reviews and comments (`fact.worker.reviews.Maintainers`, `fact.worker.outsiders`); extend the same rule to every input path, the issue body and `Depends on` lines first (#517)
+- The agent cannot read GitHub: no issues, no PRs, no comments. Spec 09 says the docker pool gives a session a read token: remove it (or scope it to git clone of the run's repositories only), and hand the agent what it needs through the prompt, which fact assembles from trusted sources. Check what `gh` and the token allow today before specifying
+- Revisit #496 (maintainers' comments in the agent's context) under this rule: only trusted authors, assembled by fact, never fetched by the agent
+- #273 (classify input hardening) becomes the second layer, not the first
 
-## Later milestones
+#### Edge protection (Cloudflare) and release gate
 
-- **M8.5** Harness accounts and organization config: pools, accounts and defaults as files in an organization config repository; the account store (API keys and cloud credentials, never a Claude subscription) encrypted in the database, handed to a runner only for its own active runs, with budgets per account (`16-decisions.md`).
-- **M10** Billing for third-party users, and for clients' projects run inside sofact.
-- **M11** `@fact` comment trigger, multi-repo change sets.
-- **M12** Hardening: Codex harness, budgets that pause runs.
-- **Linear task source:** in the spec, not scheduled.
-- **v0.1** a second runner pool. **v0.2** scoring and benchmarks: LLM-judge scorers on every run, and past issues replayed against a new fact version (prompts, workflows, models).
+- Rate-limit anonymous traffic and detect bots and crawlers at the edge: Cloudflare rate limiting rules, bot management (Bot Fight Mode or Super Bot Fight Mode, per plan), WAF managed rules, Turnstile on the signup form, caching for anonymous reads of public projects. Best practices to research, then spec. Pair it with an app-level limit on anonymous reads that reach GitHub (#525)
+- Before the public release, run the Cloudflare security skills over the site and the deployment (Access, WAF, Turnstile, Workers best practices) and fix what they find. Make it a checklist item of the go-live issue #423
+- Order: #516 first (production token), then trusted inputs, then the anonymous read fixes (#520, #521, #524, #525), then edge protection, then the release scan
 
-## Tracked in GitHub issues (not repeated here)
+### Follow-ups and agent context (just shipped, loose ends)
 
-Runners and slots page and Pools page #444; Fix with AI and AI edit #366; site copy #473; landing page, site and domain #413, #422, #392; run recovery #374; sandbox registry #355; merge queue #128; generated logos #72.
+| Item | Issue |
+|---|---|
+| A run with no changes skips every change step and still files follow-ups | #539 (running) |
+| Applying a proposal drops labels fact does not define | #531 (running) |
+| Follow-ups cap: constant or setting | #532 needs you, #537 duplicate: close one |
+| Standard's follow-ups send `task_filed` | #534 |
+| Filed filter in the inbox | #535 |
+| `$task_labels` in the other agent prompts | #528 |
+| Set the workspace up before merging the base | #546 |
+
+### Insights and Runs UI (in flight)
+
+#540 Runs filters for Insights links (running) · #541 Insights sidebar · #542 compact numbers · #543 rename merge buckets · #544 links from tiles and charts · #545 Inbox filters in sidebar · #536 Insights sidebar on narrow screens (decide).
+
+### Reliability and bugs
+
+| Item | Issue |
+|---|---|
+| Duplicate comments after a retry or resume: tag each with a hidden `<!-- fact:run:<id>:<event> -->` marker (no marker exists in code) | confirmed, no issue |
+| `report_status` loses the event on a 403 secondary rate limit: `permanent()` treats every 4xx but 429 as final (`worker/activities/task_status.py:39`) | confirmed, no issue |
+| Foreign push during a review wait ends the run only when fact acts on a review (`ChangeSetFlow.own_head`): report it as the wait's own event | confirmed, no issue |
+| Tests must not download Temporal's test server at run time | #490 |
+| Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
+| `worker/tests/test_agent_step.py` is 541 lines (limit 300): split | confirmed, no issue |
+| `write_context` is defined (`core/tasks/base.py:177`) and called by nothing: decide or delete | confirmed, no issue |
+| `type:incident` is aliased to `bug` (`github_fields.py:16`): own type only if incidents need their own workflow | confirmed, decide |
+| Detect and recover runs no worker serves | #374 |
+
+### Runners and operations
+
+Runners and slots page with pause and resume #444 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
+
+### Site and launch (big ticket)
+
+Finish and ship sofact.dev: copy and illustrations are waiting on you, go-live waits on the security release gate above.
+
+Landing page v1 #413 (epic) · rewrites itself per minor release #422 · go live: Cloudflare Pages, Resend, Discord, privacy #423 · plan final copy #426 needs you · illustrations in Gemini #425 needs you · app illustrations #409 · "fact is never an admin" copy #473 · generated logos #72.
+
+---
+
+## Next (milestones)
+
+Order between 1 and 2 is open: harnesses are mostly adapter work, the pool is a bigger spec. Both come after security and the site.
+
+### 1. Harnesses: OpenCode / Pi with OpenRouter or any API key
+
+Today only Claude Code runs (`ClaudeCodeHarness`, arguments fixed in the adapter). The selection layer already exists: harness and model resolve per stage from the step override, the workflow's `stages`, then the project's `defaults` (`fact.worker.routing.choose`), so a second harness is mostly an adapter plus credentials. Specced in `09-runners-and-harnesses.md`; nothing filed yet.
+
+- Adapter for OpenCode and for Pi (subprocess, same contract: transcript lines, structured answer, usage, session resume)
+- Provider credentials: OpenRouter and other API-key providers. Per-project harness accounts, stored by fact and chosen in project config (decided 1 Dec 2026), handed to a runner only for its own active runs, never a Claude subscription. This is the first slice of M8.5's account store
+- Required-inputs check per harness (CLI present, credential present): refuse the version at load, fail a step as a factory error and notify (planned, 28 Nov)
+- Per-step harness arguments (`step_defaults`, planned)
+- Cost: usage stays what the harness reported; OpenRouter reports cost, others may not (NULL, never estimated)
+- Compare models per stage with the existing step-level harness/model records; the benchmark side is v0.2
+
+### 2. A cloud runner pool on Daytona (big ticket)
+
+A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if it falls short) beside `local`, `docker` and `github`: sandboxes on demand instead of a PC. Needs a pool type behind the `Runner` interface (prepare, exec, teardown), image delivery without a local Docker build (links to #355, sandbox images from a registry), and a cost model (compute next to inference in cost per PR). Evaluate first, then spec; nothing filed.
+
+### 3. Agent quality and planning
+
+- Maintainers' issue comments in the agent's context #496
+- Meta prompts the factory injects into every agent step #497
+- Keep the project template in step with fact's own prompts #499
+- Incremental review and merge #486
+- Planner follow-ups: talk a gate through, onboarding's `configure` on the interactive step, the MCP server, unattended planning, a ruleset for the direct push, the spec out of the repository
+- Run queue limit, so open PRs and gates do not outgrow reviewers
+
+### Runners and recovery
+
+- `fact runner` as an OS service (Windows service, launchd, systemd) for personal machines
+- Orphan control: agent or shell processes outliving a hard-killed worker can start a second `claude --resume` in one worktree. `cli/job_object.py` is used by `web_dev.py` only, not the worker: confirmed open
+- Docker build cache from sandbox builds is not pruned by `fact cleanup`: use a fact-only `buildx` builder, prune in `cleanup`, remove in `reset` (no match in cleanup code: likely open)
+- Workspace recovery and `refs/fact/<run>/wip` pushes for distributed runs (no match in code: open); several named workspaces in one run
+- `gh event listen` to wake runs and the mirror in local dev without webhooks: unknowns are resources, token type, API behind it, rate cost
+
+### Product
+
+- Suspend a project: hide it, load and schedule nothing, keep history (delete is a hard delete today)
+- Experimental-use waiver at sign-in: where it shows, per-account acceptance, re-acceptance on change, a legal read
+- Notifications addressed to a person (starter or assignee); preferences, reminders, quiet hours, Slack, Discord
+- Public showcase listing and search: a `visible(viewer)` helper, who curates, what `/` shows signed out
+
+### Insights, phase 2
+
+- Autonomy: share of merged PRs with no human code push; ratio avg, p50, p90
+- PR cycle time per stage (kickoff to PR, first review, merge)
+- Cost per PR: median, by size (S/M/L/XL at 100/500/1,000 changed lines), most expensive, by cost source
+- Opened vs merged over time; runs by workflow, status, trigger, model; spend by who triggered; tokens and cost per model per day
+- Tool, skill, MCP and hook usage per session; user turns; files by language; commits and PRs per day
+- Release ticks on duration charts; split by experiment variant (`runs.experiments`); usage windows and alerts at 80% and 100%; insights per organization
+
+---
+
+## Later (long term)
+
+| Milestone | What |
+|---|---|
+| **M8.5** | Organization config: pools, accounts, defaults as files in an org config repo; the account store grown from the harness milestone to cloud credentials; budgets per account (`16-decisions.md`). Includes several Claude accounts with fallback (evaluate a proxy such as dario) and how a person enrolls their own runner without the factory touching the credential |
+| **M10** | Billing for third-party users and for clients' projects run inside sofact |
+| **M11** | `@fact` comment trigger; multi-repo change sets |
+| **M12** | Hardening: budgets that pause runs |
+| **Codex harness** | After the OpenCode / Pi milestone proves the adapter contract; its own milestone |
+| **v0.2** | Scoring and benchmarks: LLM-judge scorers on every run; past issues replayed against a new fact version. Self-improvement runs that open PRs on fact's own workflows and prompts |
+| Linear task source | In the spec, not scheduled |
+| Workflow routing | Works today, small (below). A real design waits until projects run several workflows whose outputs differ (`17-future-ideas.md`) |
+| Temporal's Claude Agent SDK plugin | Evaluate against the subprocess harness |
+
+---
+
+## Workflow routing today (not a priority)
+
+Which workflow a task runs is picked once, when the run starts (`fact.core.workflow_config`):
+
+1. Each `.fact/workflows/<name>.yaml` declares `serves: {types, complexities}`. The file that matches the task most closely wins: type and complexity 3 points, type alone 2, complexity alone 1.
+2. A task no file serves gets the project's `workflows.default`.
+3. Planning (`workflows.plan`) and scheduled tasks name their workflow directly and never route.
+
+fact's own project has `standard` (serves every type and complexity), `plan` and `report`, so in practice everything runs `standard`. Routing becomes relevant once harnesses differ: a `complex` task could run a workflow whose `implement` uses a stronger model or a different harness, with no new mechanism. Open design questions (when it matters): match on labels or tracker fields, one ordered rule list vs per-file `serves`, and showing a person which workflow a task will get.
+
+---
+
+## Resolved from the old "Verify" list
+
+- Handoff note on `failed` and `needs_human` ends: **still open.** The note is written only by the stop path (`sdk/stop.py`) and its text says "was stopped". Candidate issue under Reliability.
+- `fact workspaces prune`: **not needed.** `fact cleanup` already removes ended runs' workspaces, containers and volumes. Dropped.
+- Hosted control worker following the API's version: **done.** Dropped.
