@@ -17,6 +17,20 @@ class ProjectStatus(StrEnum):
     ACTIVE = "active"
 
 
+class AccessRole(StrEnum):
+    """A person's role on a project, read from GitHub (`16-decisions.md`, Access comes from GitHub, one way)."""
+
+    VIEWER = "viewer"  # `read` on a private home
+    MEMBER = "member"  # `write` or `maintain`
+    ADMIN = "admin"  # `admin`
+
+
+class AccessSource(StrEnum):
+    """Where a `project_access` row comes from: GitHub alone today."""
+
+    GITHUB = "github"
+
+
 class ProjectVisibility(StrEnum):
     """Who reads a project (`16-decisions.md`, Public projects): set by an admin, never in `.fact/project.yaml`."""
 
