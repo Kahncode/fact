@@ -108,12 +108,10 @@ function text(value: unknown): string | undefined {
  */
 function homeSearch(search: Record<string, unknown>): {
   item?: number;
-  project?: string;
   deleted?: string;
 } {
-  const project = text(search.project);
   const deleted = text(search.deleted);
-  return { ...inboxSearch(search), ...(project && { project }), ...(deleted && { deleted }) };
+  return { ...inboxSearch(search), ...(deleted && { deleted }) };
 }
 
 const homeRoute = createRoute({
