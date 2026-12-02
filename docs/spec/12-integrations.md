@@ -126,7 +126,7 @@ Adding a project is a run of the factory project (`06-workflow-authoring.md`), n
 | Events | Subscribed now, delivered once the webhook is on: Issues (including deleted and transferred), Issue comment, Label, Sub issues, Issue dependencies, Pull request, Pull request review, Pull request review comment, Pull request review thread, Check run, Check suite, Status, Workflow run, Push |
 | Installable by | Only this account |
 
-After creating it: generate a private key (kept outside any repository), note the App ID, and install it on selected repositories only (Kahncode/fact first). The worker reads `FACT_GITHUB_APP_ID` (the App ID or the Client ID; GitHub accepts either as the JWT issuer) and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` (a relative path resolves from the folder holding `fact.yaml`) from `.env`. Installation tokens are minted per repository and can reach only that repository. **Check GitHub access** on a project's Settings tab verifies the setup.
+After creating it: generate a private key (kept outside any repository), note the App ID, and install it on selected repositories only (Kahncode/fact first). The worker reads `FACT_GITHUB_APP_ID` (the App ID or the Client ID; GitHub accepts either as the JWT issuer) and `FACT_GITHUB_APP_PRIVATE_KEY_PATH` (a relative path resolves from the folder holding `fact.yaml`) from `.env`. Installation tokens are minted per repository and can reach only that repository. The **Repository setup** sections of a project's Settings tab verify the setup (below).
 
 **Repository setup (advice only)**
 

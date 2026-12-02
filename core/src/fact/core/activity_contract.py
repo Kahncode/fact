@@ -117,6 +117,7 @@ __all__ = [
     "RECORD_RUN_STARTED",
     "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
+    "REPOSITORY_SETUP",
     "REQUEST_REVIEW",
     "RESTORE_SESSION",
     "REVIEW_POLL",
@@ -252,6 +253,7 @@ FIRE_SCHEDULED_TASK = "fire_scheduled_task"  # `fire_schedule`'s one activity: t
 DETECT_HOME = "detect_home"
 SEED_HOME = "seed_home"
 ACTIVATE_PROJECT = "activate_project"
+REPOSITORY_SETUP = "repository_setup"  # the setup checklist of each repository, read from GitHub: advice only
 
 # `agent_step` fails with this ApplicationError type when the worker stops during the session; `details[0]` is the
 # session id to resume. A worker that dies outright surfaces as a heartbeat timeout whose last heartbeat details carry
@@ -361,6 +363,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     DETECT_HOME: _CONTROL,  # reads only
     SEED_HOME: _CONTROL,  # idempotent: a home with a commit is left as it is
     ACTIVATE_PROJECT: _CONTROL,  # idempotent: activating again records the repositories again
+    REPOSITORY_SETUP: _CONTROL,  # reads only
 }
 
 

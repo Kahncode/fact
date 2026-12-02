@@ -168,6 +168,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         onboarding.detect_home,
         onboarding.seed_home,
         onboarding.activate_project,
+        onboarding.repository_setup,
     ]
 
 

@@ -228,6 +228,12 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/repository-setup",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/resume",
     "class": "user",
