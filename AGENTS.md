@@ -233,7 +233,7 @@ fact works on its own tasks, so the running factory is never the code an agent e
 
 ### Issue tracker
 
-Tickets are GitHub issues on `Kahncode/fact`, specced in the issue body: leaf issues are created `fact:ready`, parent issues `fact:planned` (the parent's label gates its sub-issues). See `docs/agents/issue-tracker.md`.
+Tickets are GitHub issues on `Kahncode/fact`, specced in the issue body: leaf issues are created `fact:ready`; never create an epic or parent issue without asking first, and ask whether it goes out `fact:planned` or `fact:ready` (the parent's label gates its sub-issues). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
