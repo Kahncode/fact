@@ -1,0 +1,230 @@
+"""
+The route matrix's world: three projects, and a value for every path parameter (`19-cloud.md`, Auth, Tests).
+
+A public, a private and an internal project, each with a run, a step, a task, a gate and an artifact (its step's log).
+
+Every hidden name holds `hush`, so a body that mentions one is easy to find (`test_route_leaks`). The internal project
+is public on paper: being the factory's own wins. All three name pool `local` in their `.fact/project.yaml`, so the
+runner of `local` is the projects' and the runner of `docker` is another pool's.
+"""
+
+import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import quote
+
+from fact.api import organizations
+from fact.api.app import create_app
+from fact.api.auth import pool_tokens
+from fact.core.artifacts import step_key
+from fact.core.enums import StepStatus
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
+from fact.core.gates import WorkflowStatus
+from fact.core.github import GitHubError
+from fact.core.models import MirroredTask, Notification, Project, Run, Step
+from fact.core.settings import Settings
+from fastapi import FastAPI
+from pydantic import SecretStr
+from sqlalchemy import select
+from task_repo import write
+
+PUBLIC, PRIVATE, INTERNAL = "showcase", "hush-private", "hush-internal"
+PROJECTS = {PUBLIC: ("public", False), PRIVATE: ("private", False), INTERNAL: ("public", True)}
+HIDDEN = "hush"  # in every name, title, body and log line of the private and internal projects
+POOL, OTHER_POOL = "local", "docker"
+GATE = "needs_human-1"
+WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105  # pragma: allowlist secret
+PARAM = re.compile(r"{([^}]+)}")
+PROJECT_YAML = """name: {name}
+fact: ">=0.0.0"
+repositories:
+  - full_name: o/{name}
+    role: app
+task_source:
+  kind: github
+  repo: o/{name}
+workflows:
+  default: standard
+runner_pool: local
+"""
+
+
+class MissingFixtureError(AssertionError):
+    """A route's path parameter is of a kind the matrix has no value for: seed one (`_seed_project`, `_seed_shared`)."""
+
+
+@dataclass
+class Seeded:
+    """The app and what fills its paths: per project (`owned`), and the same for all (`shared`)."""
+
+    app: FastAPI
+    owned: dict[str, dict[str, str]] = field(default_factory=dict)
+    shared: dict[str, str] = field(default_factory=dict)
+    tokens: dict[str, str] = field(default_factory=dict)  # pool -> a pool token of it
+
+    def value(self, kind: str, project: str) -> str:
+        if kind in self.owned[project]:
+            return self.owned[project][kind]
+        if kind in self.shared:
+            return self.shared[kind]
+        msg = f"no fixture for path parameter kind {kind!r}"
+        raise MissingFixtureError(msg)
+
+
+def param_kind(path: str, param: str) -> str:
+    """Return the kind of a path parameter: `key:path` is an artifact key under the stores, else a task key."""
+    if param == "key:path":
+        return "artifact_key" if path.startswith(("/api/v1/artifacts/", "/api/v1/presigned/")) else "task_key"
+    return param
+
+
+def kinds(path: str) -> list[str]:
+    return [param_kind(path, p) for p in PARAM.findall(path)]
+
+
+def fill(seeded: Seeded, path: str, project: str, nested: str | None = None) -> str:
+    """Return `path` with `project`'s values; with `nested`, its resources are `nested`'s (the wrong project's)."""
+
+    def one(match: re.Match[str]) -> str:
+        kind = param_kind(path, match.group(1))
+        owner = project if nested is None or kind == "project" else nested
+        return quote(seeded.value(kind, owner), safe="/:")
+
+    return PARAM.sub(one, path)
+
+
+def task_key(name: str) -> str:
+    return f"gh:o/{name}#1"
+
+
+async def _accepted(*_args: object, **_kwargs: object) -> None:
+    return None
+
+
+class _Handle:
+    """A workflow that answers the status query and accepts every other call (an update, a signal, a cancel)."""
+
+    async def query(self, *_args: object, **_kwargs: object) -> WorkflowStatus:
+        return WorkflowStatus(stage="implement", attempt=1)
+
+    def __getattr__(self, _name: str) -> object:
+        return _accepted
+
+
+class _Client:
+    def get_workflow_handle(self, _workflow_id: str) -> _Handle:
+        return _Handle()
+
+    def __getattr__(self, _name: str) -> object:
+        return _accepted
+
+
+async def _unreachable(*_args: object, **_kwargs: object) -> None:
+    msg = "GitHub is out of reach in the route matrix"
+    raise GitHubError(msg, 503)
+
+
+class UnreachableGitHub:
+    """A GitHub App every call of which fails as GitHub does: a route answers it, never with a 500's traceback."""
+
+    def __getattr__(self, _name: str) -> object:
+        """Return any method of the App: each fails."""
+        return _unreachable
+
+
+class FakeTemporal:
+    """A Temporal that accepts whatever a route asks of it: an allowed request is answered, not a 500."""
+
+    async def client(self) -> _Client:
+        return _Client()
+
+
+def matrix_settings(settings: Settings) -> Settings:
+    """Return `settings` with webhooks on, so a signed delivery is the webhook principal."""
+    update = {"github_webhooks": True, "github_webhook_secret": SecretStr(WEBHOOK_SECRET)}
+    return settings.model_copy(update=update)
+
+
+@asynccontextmanager
+async def seeded_app(settings: Settings, homes: Path) -> AsyncIterator[Seeded]:
+    """Start the API on `settings`' database and seed the three projects, their homes under `homes`."""
+    app = create_app(matrix_settings(settings))
+    async with app.router.lifespan_context(app):
+        app.state.temporal = FakeTemporal()
+        seeded = Seeded(app)
+        now = datetime.now(UTC)
+        for name, (visibility, internal) in PROJECTS.items():
+            write(homes / name, {".fact/project.yaml": PROJECT_YAML.format(name=name)})
+            seeded.owned[name] = await _seed_project(app, name, visibility, internal=internal, home=homes / name)
+            app.state.artifacts.put_bytes(seeded.owned[name]["artifact_key"], f"{name} log line\n".encode())
+        await _seed_shared(seeded, now)
+        yield seeded
+
+
+async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: bool, home: Path) -> dict[str, str]:
+    now, run_id = datetime.now(UTC), f"r-{name}"
+    async with app.state.sessions() as session, session.begin():
+        organization = (await organizations.ensure(session))[FACTORY_ORGANIZATION if internal else DEFAULT_ORGANIZATION]
+        row = Project(
+            name=name, home_repo=f"o/{name}", visibility=visibility, organization=organization, path=str(home)
+        )
+        session.add(row)
+        await session.flush()
+        session.add(
+            Run(
+                id=run_id,
+                workflow_id=f"wf-{name}",
+                project_id=row.id,
+                task_key=task_key(name),
+                workflow_type="standard",
+            )
+        )
+        step = Step(run_id=run_id, stage_id="implement", kind="agent", attempt=1, status=StepStatus.FINISHED)
+        step.started_at = step.ended_at = now
+        session.add(step)
+        title = f"{name} task title"
+        session.add(MirroredTask(key=task_key(name), project=name, title=title, state="open", body=f"{name} body"))
+        await session.flush()
+        session.add(_notification(row.id, run_id, name))
+        step_id = step.id
+    return {
+        "project": name,
+        "run_id": run_id,
+        "step_id": str(step_id),
+        "task_key": task_key(name),
+        "gate_id": GATE,
+        "artifact_key": step_key(run_id, "implement", 1, "output.log"),
+    }
+
+
+def _notification(project_id: int, run_id: str, name: str) -> Notification:
+    return Notification(
+        project_id=project_id,
+        run_id=run_id,
+        task_key=task_key(name),
+        kind="gate_waiting",
+        title=f"{name} waits at {GATE}",
+        dedupe_key=f"gate_waiting:{run_id}:{GATE}",
+    )
+
+
+async def _seed_shared(seeded: Seeded, now: datetime) -> None:
+    """Fill the kinds no project owns: the public project's notification, pool `local` and a token of it to revoke."""
+    async with seeded.app.state.sessions() as session:
+        for pool in [POOL, OTHER_POOL]:
+            seeded.tokens[pool] = (await pool_tokens.create(session, pool, "matrix", now=now)).token
+        spare = await pool_tokens.create(session, POOL, "spare", now=now)
+        notification = await session.scalar(select(Notification.id).where(Notification.run_id == f"r-{PUBLIC}"))
+    seeded.shared = {
+        "notification_id": str(notification),
+        "pool": POOL,
+        "token_id": str(spare.row.id),
+        "key": "k",  # an output's or a message's key
+        "workflow_type": "standard",
+        "stage_id": "implement",
+        "attempt": "1",
+        "name": "log",
+    }
