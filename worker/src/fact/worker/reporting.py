@@ -168,6 +168,7 @@ class StepReporter:
         log_path.with_name(TRANSCRIPT_NAME).unlink(missing_ok=True)
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
+        log.info("step_started", run_id=run_id, stage_id=stage_id, kind=kind, attempt=attempt)
         ctx.step_id = await self._create_step(run_id, stage_id, kind, attempt, harness, model, started, name=name)
         if inputs is not None:
             await ctx.record_inputs(inputs)

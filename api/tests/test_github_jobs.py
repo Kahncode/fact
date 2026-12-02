@@ -112,7 +112,7 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
 
     assert issued.status_code == HTTPStatus.OK, issued.text
     body = issued.json()
-    assert body["run_id"] == run_id
+    assert (body["run_id"], body["project"]) == (run_id, "fact")
     assert body["harness"] == {"CLAUDE_CODE_OAUTH_TOKEN": CLAUDE}
     claims = jwt.decode(body["temporal"]["token"], key.public_key(), algorithms=["RS256"])
     assert (claims["sub"], claims["permissions"]) == (f"run:{run_id}", ["default:worker"])
@@ -130,13 +130,33 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
         url = {"key": f"runs/{run}/implement-1/output.log", "method": "PUT"}
         return (await client.post("/api/v1/artifact-urls", json=url, headers=run_token)).status_code
 
+    async def record_step(run: str) -> int:
+        step = {"stage_id": "implement", "kind": "agent", "attempt": 1, "started_at": datetime.now(UTC).isoformat()}
+        created = await client.post(f"/api/v1/runs/{run}/steps", json=step, headers=run_token)
+        if created.status_code != HTTPStatus.CREATED:
+            return created.status_code
+        done = {"status": "finished", "outcome": "passed"}
+        return (await client.patch(f"/api/v1/steps/{created.json()['id']}", json=done, headers=run_token)).status_code
+
+    async def status(run: str) -> httpx.Response:
+        return await client.get(f"/api/v1/runner/runs/{run}/status", headers=run_token)
+
     assert (await push_token(run_id), await upload_url(run_id)) == (HTTPStatus.OK, HTTPStatus.OK)
-    assert (await push_token(other), await upload_url(other)) == (HTTPStatus.FORBIDDEN, HTTPStatus.FORBIDDEN)
+    assert (await record_step(run_id), (await status(run_id)).json()["status"]) == (HTTPStatus.OK, "queued")
+    for refused in (await push_token(other), await upload_url(other), await record_step(other)):
+        assert refused == HTTPStatus.FORBIDDEN
+    assert (await status(other)).status_code == HTTPStatus.FORBIDDEN
+    # the step of another run, patched by its id, is refused too
+    other_step = {"stage_id": "implement", "kind": "agent", "attempt": 1}
+    other_id = (await client.post(f"/api/v1/runs/{other}/steps", json=other_step)).json()["id"]
+    patched = await client.patch(f"/api/v1/steps/{other_id}", json={"status": "finished"}, headers=run_token)
+    assert patched.status_code == HTTPStatus.FORBIDDEN
     assert fake.minted == [([REPO], {"contents": "write", "workflows": "write"})]
     for method, path in [("POST", "/api/v1/runner/temporal-token"), ("GET", "/api/v1/runner/projects")]:
         assert (await client.request(method, path, headers=run_token)).status_code == HTTPStatus.FORBIDDEN
     await _end(client, run_id)
-    assert await upload_url(run_id) == HTTPStatus.UNAUTHORIZED  # an ended run's token is no credential
+    # an ended run's token is no credential: the job's watch reads the run's end from it
+    assert (await upload_url(run_id), (await status(run_id)).status_code) == (HTTPStatus.UNAUTHORIZED,) * 2
 
 
 @pytest.mark.usefixtures("github")

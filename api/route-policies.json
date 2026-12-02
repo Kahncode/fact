@@ -327,7 +327,7 @@
     "method": "GET",
     "path": "/api/v1/runner/github-identity",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -362,6 +362,12 @@
   {
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-token",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/status",
     "class": "runner",
     "policy": "runner(run)"
   },
@@ -489,7 +495,7 @@
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/steps",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -543,7 +549,7 @@
     "method": "PATCH",
     "path": "/api/v1/steps/{step_id}",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "GET",

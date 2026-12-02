@@ -26,7 +26,7 @@ A runner pool decides where a run's sandbox lives and a harness decides which co
 - **Network.** Containers use Docker's default bridge with open egress for now (`14-dogfooding-and-safety.md`, Known gaps).
 - **Tests.** The runner's real-Docker tests skip when Docker is not installed; CI on Linux always runs them.
 
-**Planned pools: designed now, not built in v0.** GitHub runners and Daytona plug in behind the same runner interface. Of GitHub runners, the pool, its dispatch, the job's credentials and the cancel at the run's end are built; the runner workflow and what the job runs are not.
+**Planned pools: designed now, not built in v0.** GitHub runners and Daytona plug in behind the same runner interface. Of GitHub runners, the pool, its dispatch, the job's credentials, the cancel at the run's end, the runner workflow and what the job runs are built; the time limit is not.
 
 **The worker never runs where the agent runs (decided 28 Nov 2026).** Every pool takes one of two shapes, and the `Runner` interface (`prepare`, `exec`, `teardown`) is the boundary between them and the agent:
 

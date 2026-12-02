@@ -10,7 +10,10 @@ Both follow the API's version (`fact.cli.api_follow`): each version is its own w
 (`fact.cli.worker_pins`), the API's version newest and each older one with open runs until Temporal reports it
 drained (`fact.cli.generations`); the control worker also stops the runs an older version keeps in a long wait, and
 those past the drain limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
-`fact runner --no-follow` runs this checkout's runner instead, as one process. A
+`fact runner --no-follow` runs this checkout's runner instead, as one process. `fact runner --github-run <run id>` is a
+GitHub runners job (`templates/fact-runner.yaml` of `fact.worker`): this checkout's runner serving that run alone until
+it ends, with the credentials the job's OIDC token gets and nothing but the run id, step names and exit codes on its
+output (`fact.worker.github_job_role`). A
 runner's slots (`--slots`) default to the pool's `max_concurrent_runs`, its machine id (`--machine-id`) to the host name.
 
 A runner on a machine outside the cloud joins with its pool token alone: `--api <url> --token <pool token>` (or
@@ -45,7 +48,7 @@ from fact.cli.worker_pins import factory_repo, prepare_version
 from fact.core.factory_sha import FACTORY_SHA_VAR
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
-from fact.core.runner_auth import runner_env, runner_headers
+from fact.core.runner_auth import API_URL_VAR, runner_env, runner_headers
 from fact.core.settings import Settings, get_settings
 from pydantic import SecretStr
 
@@ -73,8 +76,17 @@ def runner(  # noqa: PLR0913 - its command-line options
             help="The pool's token, the runner's only credential (default: `FACT_POOL_TOKEN`).", show_default=False
         ),
     ] = None,
+    github_run: Annotated[
+        str | None, typer.Option(help="A GitHub runners job: serve this run alone, until it ends.")
+    ] = None,
+    job: Annotated[
+        tuple[str, str] | None,
+        typer.Option(help="With --github-run: the run's factory SHA and home SHA.", show_default=False),
+    ] = None,
 ) -> None:
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
+    if github_run is not None:
+        raise typer.Exit(github_job(api, github_run, job))
     settings = with_credential(get_settings(), api, token)
     if settings.pool_token is not None and pool is None:
         typer.echo("error: a runner joining with a pool token serves that token's pool: name it with --pool", err=True)
@@ -88,6 +100,18 @@ def runner(  # noqa: PLR0913 - its command-line options
         argv = [sys.executable, "-m", "fact.worker", "--role", "runner", *options]
         raise typer.Exit(run_until_drained(argv, {**os.environ, **runner_env(settings)}))
     raise typer.Exit(_exit_code(follow_api(settings, "runner", options, machine_id=machine_id)))
+
+
+def github_job(api: str | None, run_id: str, shas: tuple[str, str] | None) -> int:
+    """Run the GitHub runners job of `run_id` from this checkout, in the home checked out here; return its exit code."""
+    if shas is None:
+        typer.echo("error: --github-run needs --job <factory SHA> <home SHA>", err=True)
+        return 2
+    typer.echo(f"fact runner: GitHub job of run {run_id}")
+    argv = [sys.executable, "-m", "fact.worker", "--role", "github-job", "--run-id", run_id]
+    argv += ["--factory-sha", shas[0], "--home-sha", shas[1], "--checkout", str(Path.cwd())]
+    env = {**os.environ, **({API_URL_VAR: api} if api is not None else {})}
+    return run_until_drained(argv, env)
 
 
 def with_credential(settings: Settings, api: str | None, token: str | None) -> Settings:

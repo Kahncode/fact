@@ -100,10 +100,10 @@ def sandbox_names(
     return names
 
 
-async def sandbox_images(project: str, checkout: Path, names: set[str]) -> Mapping[str, str]:
+async def sandbox_images(project: str, checkout: Path, names: set[str], cache: str | None = None) -> Mapping[str, str]:
     """Build (or find) each named sandbox's image and return its tag; refuse the version if one fails."""
     try:
-        return await build_sandboxes(project, checkout, names)
+        return await build_sandboxes(project, checkout, names, cache)
     except SandboxError as exc:  # a folder missing, a Dockerfile that does not build: the project's to fix
         file = f"{SANDBOXES_SUBDIR.as_posix()}/{exc.sandbox}/Dockerfile"
         raise IncompatibleProjectError(str(exc), sandbox=exc.sandbox, file=file) from exc

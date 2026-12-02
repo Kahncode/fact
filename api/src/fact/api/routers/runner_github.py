@@ -7,7 +7,8 @@ subject: the subject project's, which its workspace holds), with `read` or `writ
 permissions (`fact.core.github.run_access`). It is granted only for an active run (409 once it has ended) of the
 caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token
 (a GitHub runners job's, `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity`
-(`runner`) is the App's bot user, which the runner's clones commit as. 503 while the API has no GitHub App.
+(`runner`) is the App's bot user, which the runner's clones commit as: no run's data, so a run token gets it too.
+503 while the API has no GitHub App.
 """
 
 from datetime import datetime
@@ -109,7 +110,7 @@ async def github_token(run_id: str, body: GitHubTokenIn, request: Request, sessi
     )
 
 
-@router.get("/runner/github-identity", dependencies=[RUNNER, runner()])
+@router.get("/runner/github-identity", dependencies=[RUNNER, runner(run=True)])
 async def github_identity(request: Request) -> GitHubIdentityOut:
     """Return the App's bot user, the author of the runner's commits."""
     try:

@@ -1075,6 +1075,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/runs/{run_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Run Status
+         * @description Return the run's status, for a runner of its pool or its own job; 404 for a run that does not exist.
+         */
+        get: operations["runner_run_status_api_v1_runner_runs__run_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/temporal-token": {
         parameters: {
             query?: never;
@@ -2370,6 +2390,8 @@ export interface components {
             harness: {
                 [key: string]: string;
             };
+            /** Project */
+            project: string;
             /** Run Id */
             run_id: string;
             session: components["schemas"]["IssuedToken"];
@@ -3896,6 +3918,12 @@ export interface components {
         RunnerResolve: {
             /** Dedupe Key */
             dedupe_key: string;
+        };
+        /** RunnerRunStatus */
+        RunnerRunStatus: {
+            /** Run Id */
+            run_id: string;
+            status: components["schemas"]["RunStatus"];
         };
         /**
          * RunnerSeen
@@ -6814,6 +6842,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_run_status_api_v1_runner_runs__run_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerRunStatus"];
                 };
             };
             /** @description Validation Error */

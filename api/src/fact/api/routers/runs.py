@@ -175,7 +175,7 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     )
 
 
-@router.post("/runs/{run_id}/steps", dependencies=[RUNNER, runner()], status_code=status.HTTP_201_CREATED)
+@router.post("/runs/{run_id}/steps", dependencies=[RUNNER, runner(run=True)], status_code=status.HTTP_201_CREATED)
 async def create_step(run_id: str, body: StepCreate, session: Session, response: Response, request: Request) -> StepOut:
     """
     Create the step (201), or restart the row the same stage and attempt already has (200).
@@ -217,7 +217,7 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
     return await session.scalar(query)
 
 
-@router.patch("/steps/{step_id}", dependencies=[RUNNER, runner()])
+@router.patch("/steps/{step_id}", dependencies=[RUNNER, runner(run=True)])
 async def update_step(step_id: str, body: StepUpdate, session: Session, request: Request) -> StepOut:
     step = await _step_or_404(session, step_id)
     await require_run_pool(request, session, await _run_or_404(session, step.run_id))
