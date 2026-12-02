@@ -22,7 +22,7 @@ from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import home_admin, project, service
 from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
-from fact.api.home_admin import require_home_admin
+from fact.api.home_admin import grant_registrant, require_home_admin
 from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import of_task, resolve
@@ -113,7 +113,8 @@ class Abandoned(BaseModel):
 @router.post("/projects", dependencies=[USER, home_admin()], status_code=status.HTTP_201_CREATED)
 async def create_project(body: ProjectCreate, request: Request, session: Session) -> ProjectCreated:
     """Register the project `onboarding`, open its onboarding task and start it, past the pool's cap."""
-    await require_home_admin(session, request.app.state.settings, request.state.viewer, body.home)
+    viewer = request.state.viewer
+    confirmed = await require_home_admin(session, request.app.state.settings, viewer, body.home)
     if await session.scalar(select(Project).where(func.lower(Project.name) == body.name.lower())) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already")
     try:
@@ -122,13 +123,15 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     try:
         project = await register(session, request.app.state.settings, body.name, body.home, branch)
+        if confirmed:  # the registrant's role: no refresh reads an onboarding project
+            viewer = await grant_registrant(session, viewer, project)
         await session.commit()
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
     key = (await open_task(session, body.name, body.home)).key
     await audit.record(session, request, "project.create", body.name, project=project, detail={"home": body.home})
     await session.commit()
-    out = await project_out(session, project, request.state.viewer)
+    out = await project_out(session, project, viewer)
     run_id, error = await _start(request, session, key)
     return ProjectCreated(**out.model_dump(), task_key=key, run_id=run_id, start_error=error)
 

@@ -9,11 +9,12 @@ from http import HTTPStatus
 
 import httpx
 import pytest
+from fact.api import organizations
 from fact.api.mirror.store import find
 from fact.api.pools import members
 from fact.api.projects import registry
 from fact.core.activity_contract import workflow_queue
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.models import Project, Run, RunOutputRow
@@ -251,6 +252,25 @@ async def test_registering_needs_admin_on_the_home(
     async with await _as(app, await person(app, "ada", login="ada")) as ada:
         created = await ada.post("/api/v1/projects", json={"name": NAME, "home": HOME})
     assert created.status_code == status, created.text
+
+
+@pytest.mark.usefixtures("temporal")
+async def test_the_registrant_reads_lists_and_abandons_their_private_onboarding_project(
+    app: FastAPI, github: FakeHome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(organizations, "new_project_organization", lambda _s, _p: DEFAULT_ORGANIZATION)  # hosted
+    github.permissions["ada"] = "admin"
+    async with await _as(app, await person(app, "ada", login="ada")) as ada:
+        created = await ada.post("/api/v1/projects", json={"name": NAME, "home": HOME})
+        read = await ada.get(f"/api/v1/projects/{NAME}")
+        onboarding = await ada.get(f"/api/v1/projects/{NAME}/onboarding")
+        listed = await ada.get("/api/v1/projects")
+        abandoned = await ada.post(f"/api/v1/projects/{NAME}/abandon", json={})
+    assert created.json()["access"] == "admin"
+    assert read.status_code == HTTPStatus.OK, read.text
+    assert onboarding.status_code == HTTPStatus.OK, onboarding.text
+    assert NAME in [p["name"] for p in listed.json()]
+    assert abandoned.status_code == HTTPStatus.OK, abandoned.text
 
 
 @pytest.mark.usefixtures("temporal")

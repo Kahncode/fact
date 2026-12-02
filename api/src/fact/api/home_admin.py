@@ -2,19 +2,27 @@
 Registering a project needs `admin` on its home repository (`16-decisions.md`, Access comes from GitHub, one way).
 
 There is no `project_access` row before the project exists, so the person's permission is read from GitHub at that
-moment with their GitHub login (`project_access.github.is_repository_admin`), never stored. A factory admin and the
-factory's own service skip it. GitHub not answering is a refusal too: fail closed.
+moment with their GitHub login (`project_access.github.is_repository_admin`). A factory admin and the factory's own
+service skip it. GitHub not answering is a refusal too: fail closed. Once the project exists, the `admin` GitHub
+confirmed is recorded as the registrant's role on it (`grant_registrant`), so they read, list and abandon the
+onboarding they started: role resolution covers active projects only, and the sync refreshes the row like any other.
 """
 
 import asyncio
+from dataclasses import replace
+from datetime import UTC, datetime
 from http import HTTPStatus
+from types import MappingProxyType
 
 from fact.api.auth.access import Viewer, is_factory_admin
 from fact.api.project_access.github import AccessUnresolvedError, is_repository_admin
+from fact.api.project_access.rows import record
 from fact.core.access_models import User
+from fact.core.enums import AccessRole
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
+from fact.core.models import Project
 from fact.core.settings import Settings
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -30,10 +38,10 @@ async def github_login(session: AsyncSession, viewer: Viewer) -> str | None:
     return await session.scalar(select(User.github_login).where(User.id == viewer.user_id))
 
 
-async def require_home_admin(session: AsyncSession, settings: Settings, viewer: Viewer, home: str) -> None:
-    """Refuse (403) a person who is not `admin` on `home` now, by GitHub; a factory admin passes."""
+async def require_home_admin(session: AsyncSession, settings: Settings, viewer: Viewer, home: str) -> bool:
+    """Refuse (403) a person who is not `admin` on `home` now, by GitHub; True once GitHub confirmed it (not skipped)."""
     if is_factory_admin(viewer):
-        return
+        return False
     login = await github_login(session, viewer)
     refused = f"Registering a project needs admin on {home} on GitHub"
     if login is None:
@@ -44,6 +52,15 @@ async def require_home_admin(session: AsyncSession, settings: Settings, viewer: 
         raise HTTPException(HTTPStatus.FORBIDDEN, f"{refused}, and GitHub could not confirm it now") from None
     if not admin:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"{refused}, which {login} does not have")
+    return True
+
+
+async def grant_registrant(session: AsyncSession, viewer: Viewer, project: Project) -> Viewer:
+    """Record the `admin` GitHub just confirmed as the person's role on their new project; the viewer with it."""
+    if viewer.user_id is None:
+        return viewer
+    await record(session, viewer.user_id, project.id, AccessRole.ADMIN, datetime.now(UTC))
+    return replace(viewer, roles=MappingProxyType({**viewer.roles, project.id: AccessRole.ADMIN}))
 
 
 async def admin_homes(session: AsyncSession, app: GitHubApp, viewer: Viewer, names: list[str]) -> list[str]:
