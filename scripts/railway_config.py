@@ -25,7 +25,7 @@ import sys
 import sysconfig
 import urllib.request
 
-VERSION_URL = "https://app.sofact.dev/api/v1/version"
+VERSION_URL = "https://api.sofact.dev/api/v1/version"
 DEPLOY_SHA_VAR = "FACT_DEPLOY_SHA"
 SHA = re.compile(r"[0-9a-f]{40}")
 
