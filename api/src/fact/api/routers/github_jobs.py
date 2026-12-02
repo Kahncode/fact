@@ -18,7 +18,7 @@ from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import github_job
 from fact.api.deps import get_session
-from fact.api.github_jobs import JobRefusedError, job_run
+from fact.api.github_jobs import JobRefusedError, job_run, runner_workflows
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.logging import get_logger
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -58,7 +58,7 @@ async def github_job_credentials(request: Request, session: Session) -> GitHubJo
     if job is None:  # `github_job()` refused it already
         raise HTTPException(HTTPStatus.FORBIDDEN, "not a GitHub runners job")
     try:
-        run = await job_run(session, job)
+        run = await job_run(session, job, runner_workflows(request.app.state.settings))
     except JobRefusedError as exc:
         log.warning("github_job_refused", actions_run_id=job.run_id, repository=job.repository, reason=str(exc))
         raise HTTPException(HTTPStatus.FORBIDDEN, str(exc)) from exc

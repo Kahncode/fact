@@ -53,6 +53,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.checks import shell_step
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
+    from fact.sdk.github_runner import GitHubRunnerSteps
     from fact.sdk.human import HumanSteps
     from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
@@ -123,6 +124,7 @@ class Run:
         self.checkpoints.planning = type(owner).planning
         self.long_waits = LongWaitSteps(self)
         self.wakes = Wakes(self)
+        self.github_runner = GitHubRunnerSteps(self)
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input
@@ -226,6 +228,7 @@ class Run:
             shallow=cls.shallow_clone,
             light=cls.light_workspace,
         )
+        await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         return await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
 
     def forget_workspace(self) -> None:
@@ -264,6 +267,7 @@ class Run:
             pool=self.input.runner_pool,
             max_duration=max_duration,
             retry=retry,
+            run_queue=self.github_runner.queue,
         )
 
     async def record(self, name: str, arg: BookkeepingInput) -> None:

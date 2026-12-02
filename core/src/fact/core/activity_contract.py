@@ -53,6 +53,7 @@ from fact.core.change_set_inputs import (
     WaitForCIInput,
 )
 from fact.core.conversation import RecordMessageInput
+from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
     AppSlugInput,
@@ -79,6 +80,7 @@ __all__ = [
     "ANSWER_TIMEOUT",
     "APPLY_PROPOSAL",
     "APP_SLUG",
+    "CANCEL_GITHUB_RUNNER",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
     "COLLECT_COMMENTS",
@@ -86,6 +88,7 @@ __all__ = [
     "CONTROL_QUEUE",
     "DESCRIBE_CHANGE_SET",
     "DETECT_HOME",
+    "DISPATCH_GITHUB_RUNNER",
     "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
     "FALLBACK_POLL",
@@ -139,6 +142,7 @@ __all__ = [
     "ApplyProposalInput",
     "ApplyResult",
     "CIPoll",
+    "CancelGitHubRunnerInput",
     "Cancellation",
     "ChangeSetFacts",
     "Check",
@@ -151,6 +155,7 @@ __all__ = [
     "CommentKind",
     "CriterionResult",
     "DescribeChangeSetInput",
+    "DispatchGitHubRunnerInput",
     "FactDirChangedInput",
     "GateAnsweredInput",
     "GateOpenedInput",
@@ -191,6 +196,7 @@ __all__ = [
     "WaitForCIInput",
     "WaitForReviewInput",
     "Zone",
+    "github_runner_queue",
     "machine_queue",
     "past_cap_queue",
     "runner_queue",
@@ -254,6 +260,9 @@ DETECT_HOME = "detect_home"
 SEED_HOME = "seed_home"
 ACTIVATE_PROJECT = "activate_project"
 REPOSITORY_SETUP = "repository_setup"  # the setup checklist of each repository, read from GitHub: advice only
+# a `github` pool's run: dispatch the project's runner workflow once and record its Actions run; cancel it at the end
+DISPATCH_GITHUB_RUNNER = "dispatch_github_runner"
+CANCEL_GITHUB_RUNNER = "cancel_github_runner"
 
 # `agent_step` fails with this ApplicationError type when the worker stops during the session; `details[0]` is the
 # session id to resume. A worker that dies outright surfaces as a heartbeat timeout whose last heartbeat details carry
@@ -364,6 +373,8 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     SEED_HOME: _CONTROL,  # idempotent: a home with a commit is left as it is
     ACTIVATE_PROJECT: _CONTROL,  # idempotent: activating again records the repositories again
     REPOSITORY_SETUP: _CONTROL,  # reads only
+    DISPATCH_GITHUB_RUNNER: _CONTROL,  # idempotent: an attempt finds the Actions run an earlier one dispatched
+    CANCEL_GITHUB_RUNNER: _CONTROL,  # an Actions run already completed is left as it is
 }
 
 
@@ -397,6 +408,11 @@ def past_cap_queue(pool: str) -> str:
     Every runner serving the pool polls it without waiting for a free slot (`fact.worker.slots`).
     """
     return f"{PAST_CAP_QUEUE_PREFIX}{pool}"
+
+
+def github_runner_queue(run_id: str) -> str:
+    """Task queue of one run on a `github` pool: its GitHub Actions job is the only runner polling it."""
+    return f"{RUNNER_QUEUE_PREFIX}github-{run_id}"
 
 
 def machine_queue(pool: str, machine: str) -> str:

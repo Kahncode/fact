@@ -4,8 +4,8 @@ GitHub runners jobs (`docs/spec/09-runners-and-harnesses.md`, GitHub runners): w
 fact records each Actions run it dispatches the runner workflow as (`record_dispatch`, table `github_dispatches`). A
 job's verified OIDC token (`fact.core.github.oidc.GitHubJob`) is for a run only when its `run_id` is such a record,
 the run is still active, its `repository` is the record's and a repository of the run's project, and its
-`job_workflow_ref` is the runner workflow (`WORKFLOW`) on that repository's default branch: a workflow file pushed to
-a branch, or another workflow of the repository, gets nothing.
+`job_workflow_ref` is a runner workflow (`WORKFLOW`, or the one a `github` pool names) on that repository's default
+branch: a workflow file pushed to a branch, or another workflow of the repository, gets nothing.
 """
 
 from datetime import UTC, datetime
@@ -13,21 +13,38 @@ from datetime import UTC, datetime
 from fact.core.enums import RunStatus
 from fact.core.github.oidc import GitHubJob
 from fact.core.models import Repository, Run
+from fact.core.pools import RUNNER_WORKFLOW
 from fact.core.runner_models import GitHubDispatch
+from fact.core.settings import Settings
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-WORKFLOW = ".github/workflows/fact-runner.yaml"  # the runner workflow a project commits
+WORKFLOWS_DIR = ".github/workflows"
+WORKFLOW = f"{WORKFLOWS_DIR}/{RUNNER_WORKFLOW}"  # the runner workflow a project commits, unless its pool names another
 
 
 class JobRefusedError(Exception):
     """The token is GitHub's, but not of a job fact dispatched for an active run from the runner workflow."""
 
 
+class DispatchConflictError(Exception):
+    """The Actions run is recorded already, as another run's job."""
+
+
 async def record_dispatch(
     session: AsyncSession, run_id: str, repository: str, actions_run_id: int, now: datetime | None = None
 ) -> GitHubDispatch:
-    """Record that the run's job is Actions run `actions_run_id` of `repository`."""
+    """
+    Record that the run's job is Actions run `actions_run_id` of `repository`; recording it again changes nothing.
+
+    `DispatchConflictError` when that Actions run is recorded as another run's job.
+    """
+    found = await session.scalar(select(GitHubDispatch).where(GitHubDispatch.actions_run_id == str(actions_run_id)))
+    if found is not None:
+        if found.run_id != run_id or found.repository.lower() != repository.lower():
+            msg = f"Actions run {actions_run_id} is recorded as run {found.run_id}'s job in {found.repository}"
+            raise DispatchConflictError(msg)
+        return found
     row = GitHubDispatch(
         run_id=run_id, repository=repository, actions_run_id=str(actions_run_id), dispatched_at=now or datetime.now(UTC)
     )
@@ -36,8 +53,17 @@ async def record_dispatch(
     return row
 
 
-async def job_run(session: AsyncSession, job: GitHubJob) -> Run:
-    """Return the active run the job was dispatched for; raise `JobRefusedError` for any other job."""
+def runner_workflows(settings: Settings) -> frozenset[str]:
+    """Return the runner workflows of the factory's `github` pools (`.github/workflows/<file>`), always the default."""
+    return frozenset({WORKFLOW, *(f"{WORKFLOWS_DIR}/{p.workflow}" for p in settings.pools if p.runner_workflow)})
+
+
+async def job_run(session: AsyncSession, job: GitHubJob, workflows: frozenset[str] = frozenset({WORKFLOW})) -> Run:
+    """
+    Return the active run the job was dispatched for; raise `JobRefusedError` for any other job.
+
+    `workflows`: the runner workflows a job may run (`runner_workflows`).
+    """
     dispatch = await session.scalar(select(GitHubDispatch).where(GitHubDispatch.actions_run_id == str(job.run_id)))
     if dispatch is None:
         msg = f"fact dispatched no job as Actions run {job.run_id}"
@@ -57,8 +83,9 @@ async def job_run(session: AsyncSession, job: GitHubJob) -> Run:
     if repo is None:
         msg = f"{job.repository} is not a repository of run {run.id}'s project"
         raise JobRefusedError(msg)
-    expected = f"{job.repository}/{WORKFLOW}@refs/heads/{repo.default_branch}"
-    if job.job_workflow_ref != expected:
+    allowed = sorted(f"{job.repository}/{w}@refs/heads/{repo.default_branch}" for w in workflows)
+    if job.job_workflow_ref not in allowed:
+        expected = ", ".join(allowed)
         msg = f"the job runs {job.job_workflow_ref}, not the runner workflow on the default branch ({expected})"
         raise JobRefusedError(msg)
     return run

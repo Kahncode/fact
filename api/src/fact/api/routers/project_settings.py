@@ -7,7 +7,8 @@ Each workflow also carries its `ChangeSet` steps' merge and classify settings, r
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
 it is listed too, with its code's path and no stages.
 `POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says
-what the App reached (never the token); `POST /projects/{project}/labels/sync` creates fact's labels on its task
+what the App reached (never the token), and on a `github` pool whether it can dispatch the runner workflow
+(`fact.api.github_runner_check`); `POST /projects/{project}/labels/sync` creates fact's labels on its task
 repository and fixes the color and description of existing ones, never deleting a label.
 `PUT /projects/{project}/visibility` makes the project public or private (the Danger zone's Make public): public only
 while every repository of the project reads as public on GitHub through the App at that moment, else 409 naming the
@@ -26,6 +27,7 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import whole_file
 from fact.api.deps import get_session
+from fact.api.github_runner_check import GitHubRunnerCheck, runner_check
 from fact.api.organizations import is_internal
 from fact.api.project_home import HomeError, parse_workflows, project_settings, workflow_files
 from fact.api.projects import ref_of
@@ -87,6 +89,7 @@ class GitHubAccess(BaseModel):
     app_id: int | None = None
     repositories: list[RepositoryAccess] = []
     error: str | None = None  # the App itself cannot be used (not configured, GitHub unreachable)
+    runner: GitHubRunnerCheck | None = None  # on a `github` pool: whether the App can dispatch its runner workflow
 
 
 class LabelOut(BaseModel):
@@ -210,7 +213,11 @@ async def _repository_access(app: github_app.GitHubApp, full_name: str) -> Repos
 
 @router.post("/projects/{project}/github/check", dependencies=[project("admin", by_project())])
 async def check_github_access(project: str, request: Request, session: Session) -> GitHubAccess:
-    """Mint a token for the home and each repository of the project; say what the App reached (never the token)."""
+    """
+    Mint a token for the home and each repository of the project; say what the App reached (never the token).
+
+    On a `github` pool, also whether the App can dispatch the runner workflow (`runner`).
+    """
     row = await _project(session, project)
     names = await _repositories(session, row)
     app = github_app.shared_app(request.app.state.settings)
@@ -221,7 +228,10 @@ async def check_github_access(project: str, request: Request, session: Session) 
     except (GitHubError, httpx.HTTPError) as exc:
         return GitHubAccess(error=f"cannot reach GitHub: {exc}")
     return GitHubAccess(
-        app_slug=info.slug, app_id=info.id, repositories=[await _repository_access(app, n) for n in names]
+        app_slug=info.slug,
+        app_id=info.id,
+        repositories=[await _repository_access(app, n) for n in names],
+        runner=await runner_check(request.app.state.settings, session, row, app),
     )
 
 

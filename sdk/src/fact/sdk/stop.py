@@ -62,7 +62,8 @@ class StopSteps(Component):
             await run.activity(WRITE_HANDOFF, note, str)
         except ActivityError as exc:
             workflow.logger.warning("handoff note failed for run %s: %s", run_id, exc.cause or exc)
-        await run.teardown()
+        if not run.github_runner.enabled:  # a `github` pool's job is cancelled at the end instead (`end_run`)
+            await run.teardown()
         summary = f"stopped: {reason}" if reason else "stopped"
         result = RunResult(outcome=RunOutcome.STOPPED, prs=run.prs, summary=summary, outputs=list(run.outputs.values()))
         return await run.lifecycle.end_run(result, detail=reason)  # and the cost comment, if a PR was opened

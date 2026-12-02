@@ -73,8 +73,15 @@ def _held(holds: dict[str, str], pool: str) -> Callable[[], bool]:
 
 
 def machine(settings: Settings, client: Client | None, options: RunnerOptions, generation: str | None) -> Machine:
-    """Return the runner's machine: its id and its slots on each pool it serves."""
-    pools = settings.pools if options.pool is None else [p for p in settings.pools if p.name == options.pool]
+    """
+    Return the runner's machine: its id and its slots on each pool it serves.
+
+    Without `--pool`, every pool but the `github` ones, whose runs each dispatch their own job.
+    """
+    if options.pool is None:
+        pools = [p for p in settings.pools if p.runner_workflow is None]
+    else:
+        pools = [p for p in settings.pools if p.name == options.pool]
     if not pools:
         msg = f"runner pool {options.pool!r} is not in the factory settings (`pools` in fact.yaml)"
         raise ValueError(msg)

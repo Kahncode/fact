@@ -14,6 +14,7 @@ from fact.core.github import FACT_LABELS, GitHubAppConfigError, GitHubNotFoundEr
 from fact.core.github import app as github_app
 from fact.core.github.app import AppInfo, Installation, InstallationToken
 from fact.core.models import Project, Repository
+from fact.core.pools import RunnerPoolSettings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import update
@@ -72,6 +73,7 @@ class FakeGitHub:
     )
     created: list[str] = field(default_factory=list)
     public: set[str] = field(default_factory=set)  # the installed repositories that are public on GitHub
+    permissions: dict[str, str] = field(default_factory=dict)  # what the installation grants its tokens
 
     async def app_info(self) -> AppInfo:
         return AppInfo(id=12, slug="fact-factory", name="fact")
@@ -80,7 +82,7 @@ class FakeGitHub:
         if full_name not in self.installed:
             msg = f"the App is not installed on {full_name}"
             raise GitHubNotFoundError(msg, 404)
-        return InstallationToken("ghs_secret", EXPIRES, Installation(34, "Kahncode"))
+        return InstallationToken("ghs_secret", EXPIRES, Installation(34, "Kahncode"), self.permissions)
 
     async def is_public(self, full_name: str) -> bool:
         await self.installation_token(full_name)
@@ -210,8 +212,46 @@ async def test_the_access_check_reports_each_repository_never_the_token(
                 "error": None,
             }
         ],
+        "runner": None,  # not on a `github` pool
     }
     assert "ghs_secret" not in allowed.text
+
+
+@pytest.mark.parametrize(
+    ("permissions", "files", "problems"),
+    [
+        ({"actions": "write"}, [".github/workflows/fact-runner.yaml"], []),
+        (
+            {"actions": "read"},
+            [],
+            [
+                f"the GitHub App lacks the actions: write permission on {HOME}, needed to dispatch runs",
+                f"the runner workflow .github/workflows/fact-runner.yaml is not on {HOME}'s default branch main",
+            ],
+        ),
+    ],
+)
+async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(  # noqa: PLR0913, PLR0917 - the cases' fields
+    app: FastAPI,
+    client: AsyncClient,
+    github: FakeGitHub,
+    permissions: dict[str, str],
+    files: list[str],
+    problems: list[str],
+) -> None:
+    settings = app.state.settings
+    app.state.settings = settings.model_copy(
+        update={"pools": [*settings.pools, RunnerPoolSettings(name="actions", kind="github")]}
+    )
+    github.files[".fact/project.yaml"] = PROJECT_YAML + "runner_pool: actions\n"
+    github.files |= dict.fromkeys(files, "on: workflow_dispatch\n")
+    github.permissions = permissions
+
+    runner = (await client.post("/api/v1/projects/remote/github/check")).json()["runner"]
+
+    assert runner["problems"] == problems
+    assert (runner["actions_write"], runner["workflow_found"]) == (not problems, not problems)
+    assert (runner["pool"], runner["repository"], runner["branch"]) == ("actions", HOME, "main")
 
 
 async def test_labels_are_synced_on_the_task_repository(client: AsyncClient, github: FakeGitHub) -> None:
