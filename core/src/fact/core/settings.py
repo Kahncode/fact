@@ -148,6 +148,13 @@ class UpgradeSettings(_Section):
     stop_limit: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
 
 
+class GitHubRunnersSettings(_Section):
+    """The GitHub runners pool (`docs/spec/09-runners-and-harnesses.md`, GitHub runners): what the API checks."""
+
+    # the `aud` a job's GitHub OIDC token must carry: the job asks GitHub for a token with it
+    audience: str = "fact"
+
+
 class SupabaseSettings(_Section):
     """Supabase Auth, the hosted UI's sign-in (`docs/deploy.md`); None: no Supabase sessions (local dev needs none)."""
 
@@ -285,6 +292,7 @@ class Settings(BaseSettings):
     # (`GET /api/v1/temporal/jwks`); a secret, `FACT_TEMPORAL_JWT_KEY`. None: the API issues none
     temporal_jwt_key: SecretStr | None = None
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
+    github_runners: GitHubRunnersSettings = Field(default_factory=GitHubRunnersSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)

@@ -5,7 +5,8 @@ GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong)
 runner names, each one of the run's project (`repositories` in its `.fact/project.yaml`; an internal task with a
 subject: the subject project's, which its workspace holds), with `read` or `write`
 permissions (`fact.core.github.run_access`). It is granted only for an active run (409 once it has ended) of the
-caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`). `GET /api/v1/runner/github-identity`
+caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token
+(a GitHub runners job's, `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity`
 (`runner`) is the App's bot user, which the runner's clones commit as. 503 while the API has no GitHub App.
 """
 
@@ -33,7 +34,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner()])
+router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 MAX_REPOSITORIES = 50
@@ -90,7 +91,7 @@ async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:
     return await session.get(Project, run.project_id)
 
 
-@router.post("/runner/runs/{run_id}/github-token")
+@router.post("/runner/runs/{run_id}/github-token", dependencies=[RUNNER, runner(run=True)])
 async def github_token(run_id: str, body: GitHubTokenIn, request: Request, session: Session) -> GitHubTokenOut:
     """Mint a token reaching only the named repositories of the run, with `read` or `write` permissions."""
     allowed = await _run_repositories(request, session, run_id)
@@ -108,7 +109,7 @@ async def github_token(run_id: str, body: GitHubTokenIn, request: Request, sessi
     )
 
 
-@router.get("/runner/github-identity")
+@router.get("/runner/github-identity", dependencies=[RUNNER, runner()])
 async def github_identity(request: Request) -> GitHubIdentityOut:
     """Return the App's bot user, the author of the runner's commits."""
     try:

@@ -3,17 +3,21 @@ Who a request is: the class of its credential, from its Bearer token or, without
 
 `app.state.auth` holds it. Tokens map to their class (locally `fact dev`'s token is `service`, accepted only in
 `local`, `test` and `dev`); a pool token (`pool_tokens`, stored hashed) is a `runner` credential limited to its pool,
-and its runner names its machine in `X-Fact-Machine-Id` on every call. A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
+and its runner names its machine in `X-Fact-Machine-Id` on every call. A GitHub runners job's OIDC token
+(`fact.core.github.oidc`, verified against GitHub's JWKS with fact's audience) is a `runner` credential that only the
+exchange route takes (`Caller.github_job`), and the run token it gets there one limited to its run (`Caller.run_id`,
+`run_tokens`). A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
 """
 
 import hmac
 import secrets
 from dataclasses import dataclass, field
 
-from fact.api.auth import pool_tokens
+from fact.api.auth import pool_tokens, run_tokens
 from fact.api.auth.classes import AuthClass
 from fact.api.auth.session import COOKIE, Identity, SessionSigner
 from fact.api.auth.supabase import SupabaseVerifier, supabase_verifier
+from fact.core.github.oidc import GitHubJob, GitHubOidcVerifier, InvalidOidcTokenError, is_github_oidc
 from fact.core.local_auth import ensure_local_token
 from fact.core.presign import URLSigner
 from fact.core.settings import Settings
@@ -34,6 +38,8 @@ class Caller:
     pool: str | None = None  # a pool token's pool: the only pool whose runs it reaches (None: any)
     machine_id: str | None = None  # the runner's machine, with a pool token
     identity: Identity | None = None  # who signed in, with the session cookie (all None for a local sign-in)
+    run_id: str | None = None  # a run token's run: the only run it reaches, on `runner(run=True)` routes only
+    github_job: GitHubJob | None = None  # a GitHub runners job's verified OIDC token: the exchange route only
 
 
 class BadCredentialError(Exception):
@@ -49,7 +55,8 @@ class Authenticator:
     tokens: dict[str, AuthClass] = field(default_factory=dict)
     sessions: SessionSigner | None = None
     supabase: SupabaseVerifier | None = None
-    pool_sessions: async_sessionmaker[AsyncSession] | None = None  # where pool tokens are looked up
+    pool_sessions: async_sessionmaker[AsyncSession] | None = None  # where pool and run tokens are looked up
+    github_oidc: GitHubOidcVerifier | None = None  # GitHub runners jobs' OIDC tokens
 
     def add_token(self, token: str, auth_class: AuthClass) -> None:
         self.tokens[token] = auth_class
@@ -62,6 +69,16 @@ class Authenticator:
         cls = self._token_class(token)
         if cls is not None:
             return Caller(cls)
+        if token.startswith(run_tokens.PREFIX) and self.pool_sessions is not None:
+            run_id = await run_tokens.run_of(self.pool_sessions, token)
+            if run_id is None:
+                raise BadCredentialError
+            return Caller(AuthClass.RUNNER, run_id=run_id)
+        if self.github_oidc is not None and is_github_oidc(token):
+            try:
+                return Caller(AuthClass.RUNNER, github_job=await self.github_oidc.verify(token))
+            except InvalidOidcTokenError:
+                raise BadCredentialError from None
         if not token.startswith(pool_tokens.PREFIX) or self.pool_sessions is None:
             raise BadCredentialError
         pool = await pool_tokens.pool_of(self.pool_sessions, token)
@@ -106,7 +123,11 @@ def authenticator(settings: Settings, sessions: async_sessionmaker[AsyncSession]
     `session_secret` signs them. `service_token`, when set, is a `service` credential in every environment. With `supabase.url`, a Supabase JWT can be exchanged for one. Pool tokens are
     looked up in `sessions`' database.
     """
-    auth = Authenticator(supabase=supabase_verifier(settings.supabase), pool_sessions=sessions)
+    auth = Authenticator(
+        supabase=supabase_verifier(settings.supabase),
+        pool_sessions=sessions,
+        github_oidc=GitHubOidcVerifier(settings.github_runners.audience),
+    )
     if settings.is_dev_environment():
         token = ensure_local_token(settings)
         auth.add_token(token, AuthClass.SERVICE)

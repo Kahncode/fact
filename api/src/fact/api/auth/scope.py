@@ -4,7 +4,8 @@ A pool token reaches only its own pool's runs (`docs/spec/19-cloud.md`, Auth).
 A `runner` route about a run calls `require_run_pool` once it has the run: a caller with a pool token
 (`Caller.pool`) whose pool is not the one the run's project names in `runner_pool` (`fact.api.pools`) gets 403.
 A route about a project calls `require_project_pool`, and the runner's project list keeps only `pool_projects`.
-Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
+A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
+other. Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
 """
 
 import asyncio
@@ -26,6 +27,16 @@ def caller_pool(request: Request) -> str | None:
     """Return the pool a pool token limits the caller to; None for any other credential."""
     caller: Caller | None = getattr(request.state, "caller", None)
     return caller.pool if caller is not None else None
+
+
+def caller_run(request: Request) -> str | None:
+    """Return the run a run token limits the caller to; None for any other credential."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    return caller.run_id if caller is not None else None
+
+
+def _other_run(run_id: str) -> HTTPException:
+    return HTTPException(HTTPStatus.FORBIDDEN, f"a token of run {run_id} reaches only that run")
 
 
 def _refused(pool: str) -> HTTPException:
@@ -56,7 +67,9 @@ async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[Projec
 
 
 async def require_run_pool(request: Request, session: AsyncSession, run: Run) -> None:
-    """Refuse (403) a pool token on a run of another pool."""
+    """Refuse (403) a pool token on a run of another pool, and a run token on another run."""
+    if (own := caller_run(request)) is not None and own != run.id:
+        raise _other_run(own)
     pool = caller_pool(request)
     if pool is None:
         return
@@ -69,11 +82,13 @@ async def require_run_pool(request: Request, session: AsyncSession, run: Run) ->
 
 
 async def require_artifact_pool(request: Request, session: AsyncSession, key: str) -> None:
-    """Refuse (403) a pool token on an artifact outside `runs/<run id>/` of its pool's runs."""
+    """Refuse (403) a pool token on an artifact outside `runs/<run id>/` of its pool's runs, a run token outside its run's."""
+    run_id = key.removeprefix(RUNS_PREFIX).partition("/")[0] if key.startswith(RUNS_PREFIX) else ""
+    if (own := caller_run(request)) is not None and own != run_id:
+        raise _other_run(own)
     pool = caller_pool(request)
     if pool is None:
         return
-    run_id = key.removeprefix(RUNS_PREFIX).partition("/")[0] if key.startswith(RUNS_PREFIX) else ""
     run = await session.scalar(select(Run).where(Run.id == run_id)) if run_id else None
     if run is None:
         raise _refused(pool)
