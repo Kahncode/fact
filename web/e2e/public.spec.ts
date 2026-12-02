@@ -23,6 +23,7 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
   await page.goto("/projects/demo/tasks");
   await expect(page.getByRole("button", { name: "New task" })).toBeDisabled();
+  await page.goto("/projects/demo/runs");
 
   // a run going: its actions are there, and off (its gate may be answered by now: `inbox.spec.ts` approves it)
   const row = page
