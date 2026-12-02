@@ -356,9 +356,9 @@ to **Full (strict)**: Railway serves its own certificates.
 Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the GitHub App's webhook (step 5) and the
 runners (`FACT_API__URL`, step 12), CI (`scripts/railway_config.py`'s `VERSION_URL`, `railway-plan.yaml`), the pool
 token command (step 10) and the health check (step 11) use `api.sofact.dev`. `app.sofact.dev` keeps answering every
-client, so a runner still set to it, or a webhook not yet moved, keeps working: move each one by setting the new address and restarting it (for the webhook, redeliver a recent
-delivery from the App's **Advanced** tab and check it answers 2xx; for a runner, check its heartbeat in the UI's runner
-list). The secret and the pool tokens stay.
+client, so a runner still set to it, or a webhook not yet moved, keeps working: move each one by setting the new address
+and restarting it (for the webhook, redeliver a recent delivery from the App's **Advanced** tab and check it answers
+2xx; for a runner, check its heartbeat in the UI's runner list). The secret and the pool tokens stay.
 
 Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both
 answer `403` (error 1010) to clients that are not browsers, and every client of the API but the UI is one: the PC's
