@@ -130,6 +130,11 @@ function Relations({
           }
         />
       </Section>
+      {task.state !== "needs_human" && task.blocked_by.length > 0 && (
+        <Section term="Waiting on">
+          <KeyList project={project} keys={task.blocked_by} />
+        </Section>
+      )}
       <Section term="Sub-issues">
         <KeyList project={project} keys={task.sub_issues} />
       </Section>
