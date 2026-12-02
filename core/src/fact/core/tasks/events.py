@@ -4,6 +4,8 @@ What each run event does to the task in its source: labels, comments, PR links, 
 The `report_status` activity calls `report`; a source without a place for a write only logs it.
 A run end the scheduler does not retry (`HELD_ENDS`) holds the task: `hold` adds `fact:needs-human`, keeps
 `fact:ready`, and comments why and how to release it. No event removes `fact:needs-human` but a gate's answer.
+A run that succeeded with no change set, only the tasks it filed (`completed`: a design or an investigation whose
+deliverable is its follow-ups), closes the task as completed and comments what it filed (`detail`), as `merged` does.
 Only `run_started` (to in progress) and `prs_opened` (to in review) move the status, after the event's other writes.
 """
 
@@ -43,6 +45,11 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
             await source.link_prs(key, spec.prs)
             await source.advance_status(key, TaskStatus.in_review)
         case "merged":
+            await source.close(key)
+            await source.set_labels(key, add=[], remove=[RUNNING, NEEDS_HUMAN])
+        case "completed":
+            filed = spec.detail or "no task"
+            await source.comment(key, f"Run {_run_link(spec)} succeeded with no change set; it filed {filed}.")
             await source.close(key)
             await source.set_labels(key, add=[], remove=[RUNNING, NEEDS_HUMAN])
         case "stopped" | "needs_human" | "pr_opened" | "closed" | "nothing_to_do":
