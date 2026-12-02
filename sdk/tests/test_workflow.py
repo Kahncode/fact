@@ -26,6 +26,7 @@ def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
         ("ship", "github", None),
         ("needs_human", "gate", None),  # an agent may ask a person
         ("answer", "agent", None),
+        ("follow_ups", "github", None),  # and leave follow-ups, filed at the run's end
     ]
     assert FactWorkflow.manifest() == []  # the base class keeps its own empty manifest
 
@@ -34,7 +35,7 @@ def test_a_subclass_inherits_its_bases_stages() -> None:
     class More(Declared):
         extra = Stage("Extra", StepExecutor.GATE)
 
-    assert [s["id"] for s in More.manifest()][-3:] == ["extra", "needs_human", "answer"]
+    assert [s["id"] for s in More.manifest()][-4:] == ["extra", "needs_human", "answer", "follow_ups"]
 
 
 async def _fix(*_: object) -> bool:
@@ -54,7 +55,7 @@ def test_checks_asking_at_the_gate_bring_the_asking_stages() -> None:
         build = Agent("Build", ask=False)
         check = Checks("Check", ["test"], fix=_fix, on_exhausted=_give_up)
 
-    assert [s["id"] for s in Quiet.manifest()][-2:] == ["needs_human", "answer"]
+    assert [s["id"] for s in Quiet.manifest()][-3:] == ["needs_human", "answer", "follow_ups"]
     assert "needs_human" not in [s["id"] for s in Silent.manifest()]
 
 

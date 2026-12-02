@@ -3,7 +3,7 @@ Applying a planning proposal (`fact.core.proposal`) through the task source: wha
 
 Tasks to create go in dependency order (`Proposal.ordered`): each one after its parent and its blockers, so it is
 created with its labels, then made its parent's sub-issue, linked to its blockers and given its status (Backlog for
-`fact:planned`, Todo for `fact:ready`); then the edits to existing tasks. It is idempotent: each created task's body
+`fact:planned`, Todo for `fact:ready`; an idea, `fact:idea` alone, gets none); then the edits to existing tasks. It is idempotent: each created task's body
 ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
 same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
 and writes each link and status only if still missing.
@@ -16,12 +16,12 @@ from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
 from fact.core.tasks.base import TaskStatus
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START, with_context
 from fact.core.types import PRIORITIES, Priority
 
-# labels only the factory sets, or that `ready` and `priority` decide: dropped from a proposal's own labels
-_RESERVED = {READY_LABEL, PLANNED_LABEL, NEEDS_HUMAN, "fact:running", AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL}
+# labels only the factory sets, or that `ready`, `idea` and `priority` decide: dropped from a proposal's own labels
+_RESERVED = {READY_LABEL, PLANNED_LABEL, IDEA_LABEL, NEEDS_HUMAN, "fact:running", AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL}
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 CRITERIA_HEADING = "## Acceptance criteria"
 
@@ -86,6 +86,14 @@ def _status(ready: bool) -> TaskStatus:  # noqa: FBT001 - the proposal's flag
     return TaskStatus.todo if ready else TaskStatus.backlog
 
 
+def _created_labels(task: ProposedTask) -> tuple[list[str], list[str]]:
+    """Return the labels a task to create carries for its state, and those it must not: an idea is `fact:idea` alone."""
+    if task.idea:
+        return [IDEA_LABEL], [READY_LABEL, PLANNED_LABEL]
+    add, remove = _status_labels(task.ready)
+    return add, [*remove, IDEA_LABEL]
+
+
 def _own_labels(labels: list[str]) -> list[str]:
     reserved = {name.lower() for name in _RESERVED}
     return [name for name in labels if name.lower() not in reserved and not name.lower().startswith("priority:")]
@@ -114,7 +122,7 @@ async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id
     if (context := _context(current)) is not None:
         body = with_context(body, context)
     await writer.edit(key, title=task.title, body=body if body != current else None)
-    add, remove = _status_labels(task.ready)
+    add, remove = _created_labels(task)
     if task.priority is not None:
         priority_add, priority_remove = _priority_labels(task.priority)
     else:
@@ -130,7 +138,7 @@ async def _create(
     """Create the task (or update the one an earlier try created), then its parent link, blockers and status."""
     key = found.get(marker(run_id, task.ref))
     if key is None:
-        labels = [*_own_labels(task.labels), _status_labels(task.ready)[0][0]]
+        labels = [*_own_labels(task.labels), *_created_labels(task)[0]]
         if task.priority is not None:
             labels.append(f"priority:{task.priority}")
         key = await writer.create(task.title, _created_body(task, run_id), labels)
@@ -140,7 +148,8 @@ async def _create(
         await writer.set_parent(key, keys.get(task.parent, task.parent))
     for dep in task.depends_on:
         await writer.add_blocker(key, keys.get(dep, dep))
-    await writer.advance_status(key, _status(task.ready))
+    if not task.idea:  # an idea is outside the backlog: no status
+        await writer.advance_status(key, _status(task.ready))
     return key
 
 
@@ -162,7 +171,7 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> Non
     add, remove = _own_labels(edit.add_labels), _own_labels(edit.remove_labels)
     if edit.ready is not None:
         ready_add, ready_remove = _status_labels(edit.ready)
-        add, remove = [*add, *ready_add], [*remove, *ready_remove]
+        add, remove = [*add, *ready_add], [*remove, *ready_remove, IDEA_LABEL]  # planned now: no longer an idea
     if edit.priority is not None:
         priority_add, priority_remove = _priority_labels(edit.priority)
         add, remove = [*add, *priority_add], [*remove, *priority_remove]
