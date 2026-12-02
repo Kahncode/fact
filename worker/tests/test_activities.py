@@ -6,10 +6,11 @@ from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import FactDirChangedInput
+from fact.core.activity_contract import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.fact_check import check_command
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
+from fact.worker.activities.push import PushActivities
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
@@ -205,7 +206,7 @@ async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PL
     extra: str,
     command: list[str],
 ) -> None:
-    project = f"name: acme\nfact: '~0.11'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
+    project = f"name: acme\nfact: '~0.12'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
     project += extra
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     runner = _RecordingRunner(settings)
@@ -239,3 +240,22 @@ async def test_fact_dir_changed_sees_any_change_to_fact_since_the_base(
     _git("add", ".fact", cwd=clone)
     _git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "wf", cwd=clone)
     assert await changed()  # committed on the branch
+
+
+async def test_workspace_changed_sees_a_commit_off_the_base_or_a_dirty_tree(
+    settings: Settings, reporter: StepReporter, handle: WorkspaceHandle
+) -> None:
+    clone = Path(handle.repos[FULL_NAME])
+    push = PushActivities(LocalRunner(settings), None, reporter)
+    repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch="fact/t")
+
+    async def changed() -> bool:
+        spec = WorkspaceChangedInput(handle=handle, repos=[repo])
+        return await ActivityEnvironment().run(push.workspace_changed, spec)
+
+    assert not await changed()  # the fresh branch, at its base
+    (clone / "notes.md").write_text("a design\n", encoding="utf-8")
+    assert await changed()  # an untracked file
+    _git("add", ".", cwd=clone)
+    _git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "notes", cwd=clone)
+    assert await changed()  # a commit ahead of `origin/main`, the PR's base, as a resumed branch's

@@ -97,6 +97,7 @@ class Onboard(Workflow):
         fix=write,  # a session at `write`'s stage, with its tools, on the prompt `repair`
         fix_prompt="repair",
         script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),
+        needs_change=False,  # a home's `.fact/` is checked even when the template changed nothing in it
     )
     setup = SetupChecklist("Repository setup")  # advice only: never fails the run, never waits
     review = Stage("Review .fact/", StepExecutor.GATE)

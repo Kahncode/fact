@@ -123,6 +123,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
         query={task}
         source={internal ? "fact" : "the task tracker"}
         quiet
+        size="page"
         loading="Loading the task…"
         failed={`Could not load ${taskKey}.`}
       >

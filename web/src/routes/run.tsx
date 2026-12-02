@@ -176,7 +176,7 @@ export function RunPage({
   onStepChange: (step: string | undefined) => void;
 }) {
   const run = useQuery(runQuery(runId));
-  if (run.isPending) return <Loading label="Loading the run…" />;
+  if (run.isPending) return <Loading label="Loading the run…" size="page" />;
   if (run.isError) {
     return (
       <main className={cn("py-6", PAGE_CLASSES.wide)}>

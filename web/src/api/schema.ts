@@ -2239,6 +2239,11 @@ export interface components {
          */
         DayRuns: {
             /**
+             * Auto Merged
+             * @default 0
+             */
+            auto_merged: number;
+            /**
              * Day
              * Format: date
              */
@@ -2249,15 +2254,10 @@ export interface components {
              */
             failed: number;
             /**
-             * Merged After Review
+             * Human Review
              * @default 0
              */
-            merged_after_review: number;
-            /**
-             * Merged By Fact
-             * @default 0
-             */
-            merged_by_fact: number;
+            human_review: number;
             /**
              * Other
              * @default 0

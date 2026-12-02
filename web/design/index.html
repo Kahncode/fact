@@ -31,8 +31,8 @@
   --pr-open: oklch(0.52 0.12 150);
   --pr-merged: oklch(0.5 0.15 300);
   --pr-closed: oklch(0.5 0.16 28);
-  --chart-merged-by-fact: oklch(0.56 0.12 150);
-  --chart-merged-after-review: oklch(0.74 0.13 120);
+  --chart-auto-merged: oklch(0.56 0.12 150);
+  --chart-human-review: oklch(0.74 0.13 120);
   --chart-other: oklch(0.65 0.11 240);
   --chart-failed: oklch(0.46 0.16 28);
   --chart-opened: oklch(0.647 0.119 57);
@@ -100,8 +100,8 @@
   --pr-open: oklch(0.72 0.12 150);
   --pr-merged: oklch(0.74 0.13 300);
   --pr-closed: oklch(0.68 0.15 28);
-  --chart-merged-by-fact: oklch(0.68 0.12 150);
-  --chart-merged-after-review: oklch(0.82 0.13 120);
+  --chart-auto-merged: oklch(0.68 0.12 150);
+  --chart-human-review: oklch(0.82 0.13 120);
   --chart-other: oklch(0.72 0.1 240);
   --chart-failed: oklch(0.64 0.16 28);
   --chart-opened: oklch(0.76 0.12 57);
@@ -356,7 +356,10 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-sketch .acc { color: var(--sage); stroke: var(--sage); }
 .fx-nomatch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); }
 .fx-nomatch button { border: 0; background: none; padding: 0; font: 500 14px var(--font-sans); color: var(--sage-ink); cursor: pointer; }
-.fx-pulse { animation: fx-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; } @keyframes fx-pulse { 50% { opacity: .5; } }
+.fx-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; min-height: 128px; padding: 24px 0; font-size: 14px; color: var(--muted-foreground); }
+.fx-loading .ring { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--sage-soft); border-top-color: var(--primary); animation: fx-spin 1s linear infinite; }
+.fx-loading.page { min-height: 220px; gap: 14px; padding: 0 0 6%; color: var(--foreground); font: 400 18px var(--font-heading); }
+.fx-loading.page .ring { width: 36px; height: 36px; border-width: 3px; }
 .fx-section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .fx-section-h h4 { font-size: 18px; line-height: 28px; } .fx-section-h h4 b { font: 700 16px var(--font-mono); }
 .fx-link-mono { font: 14px var(--font-mono); color: var(--sage-ink); text-decoration: none; } .fx-link-mono:hover { text-decoration: underline; }
@@ -715,7 +718,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
         <span class="fx-tip">Total cost of every step the run took, including retries and the steps whose cost the harness did not report.</span>
       </div>
       <div class="row" style="align-items:flex-start;gap:20px">
-        <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-merged-by-fact)"></i>Merged by fact<b>6</b></div><div class="r"><i style="--c:var(--chart-merged-after-review)"></i>Merged after review<b>2</b></div><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>1</b></div></div>
+        <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-auto-merged)"></i>Auto merged<b>6</b></div><div class="r"><i style="--c:var(--chart-human-review)"></i>Human review<b>2</b></div><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>1</b></div></div>
         <div class="fx-popover" style="width:260px;padding:12px;display:flex;flex-direction:column;gap:6px"><b style="font-family:var(--font-heading);font-size:16px;line-height:24px">Classification</b><span class="cap" style="font-size:14px;line-height:20px">Auto-merge: no API change and every path matches the safe globs.</span><a href="#tips" style="font-size:12px">Open the PR</a></div>
       </div>
     </div>
@@ -725,7 +728,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="feedback">
   <header>
     <h2>Feedback and states</h2>
-    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page; an empty state has a sketch, a filter that matched nothing gets one quiet line.</p>
+    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -736,7 +739,8 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="fx-callout success"><svg class="fx-icon"><use href="#i-check"/></svg><span>Labels created on the task repository.</span></div>
       <div class="fx-error" role="alert"><span>The API did not answer.</span><button class="fx-btn secondary sm"><svg class="fx-icon"><use href="#i-retry"/></svg>Try again</button></div>
       <div class="fx-nomatch"><svg class="fx-icon"><use href="#i-search"/></svg>No task matches these filters. <button>Clear filters</button></div>
-      <p class="fx-pulse cap" role="status" style="font-size:14px">Loading…</p>
+      <div class="fx-surface"><div class="fx-loading" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the tasks…</span></div></div>
+      <div class="fx-surface"><div class="fx-loading page" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the run…</span></div></div>
       <div class="fx-surface"><div class="fx-empty">
         <svg class="fx-sketch" viewBox="0 0 120 80" aria-hidden="true"><path d="M38 38 C 52 39, 68 39, 82 38 L 78 66 C 77 70, 74 72, 70 72 L 50 72 C 46 72, 43 70, 42 66 Z"/><path d="M81 44 C 93 42, 94 57, 79 58"/><path d="M26 74 C 42 78, 78 78, 94 74"/><path class="acc" d="M52 32 C 47 26, 57 22, 52 14"/><path class="acc" d="M60 30 C 55 24, 65 20, 60 8"/><path class="acc" d="M68 32 C 63 26, 73 22, 68 15"/></svg>
         <p class="t">Nothing needs you</p><p class="d">When a run asks a question or waits for a review, it lands here.</p>
@@ -804,11 +808,11 @@ uv run pytest core/tests</pre></div>
   <div class="pair"><div class="specimen">
     <div class="stack">
       <div class="fx-bars" role="img" aria-label="Runs per day by outcome">
-        <i style="height:60%;background:var(--chart-merged-by-fact)"></i><i style="height:30%;background:var(--chart-merged-after-review)"></i><i style="height:16%;background:var(--chart-other)"></i><i style="height:10%;background:var(--chart-failed)"></i><i style="height:76%;background:var(--chart-merged-by-fact)"></i><i style="height:44%;background:var(--chart-merged-after-review)"></i><i style="height:22%;background:var(--chart-other)"></i><i style="height:34%;background:var(--chart-failed)"></i><i style="height:52%;background:var(--chart-opened)"></i><i style="height:64%;background:var(--chart-resolved)"></i>
+        <i style="height:60%;background:var(--chart-auto-merged)"></i><i style="height:30%;background:var(--chart-human-review)"></i><i style="height:16%;background:var(--chart-other)"></i><i style="height:10%;background:var(--chart-failed)"></i><i style="height:76%;background:var(--chart-auto-merged)"></i><i style="height:44%;background:var(--chart-human-review)"></i><i style="height:22%;background:var(--chart-other)"></i><i style="height:34%;background:var(--chart-failed)"></i><i style="height:52%;background:var(--chart-opened)"></i><i style="height:64%;background:var(--chart-resolved)"></i>
       </div>
-      <div class="fx-legend"><span style="--c:var(--chart-merged-by-fact)">Merged by fact 24</span><span style="--c:var(--chart-merged-after-review)">Merged after review 11</span><span style="--c:var(--chart-other)">Other 5</span><span style="--c:var(--chart-failed)">Failed 3</span><span style="--c:var(--chart-opened)">Opened</span><span style="--c:var(--chart-resolved)">Resolved</span></div>
+      <div class="fx-legend"><span style="--c:var(--chart-auto-merged)">Auto merged 24</span><span style="--c:var(--chart-human-review)">Human review 11</span><span style="--c:var(--chart-other)">Other 5</span><span style="--c:var(--chart-failed)">Failed 3</span><span style="--c:var(--chart-opened)">Opened</span><span style="--c:var(--chart-resolved)">Resolved</span></div>
       <div class="row" style="align-items:flex-end;gap:20px">
-        <div class="fx-bars" style="width:120px" aria-label="A focused segment"><i style="height:60%;background:var(--chart-merged-by-fact)"></i><i class="fx-bar-focus" style="height:40%;background:var(--chart-failed)"></i><i style="height:50%;background:var(--chart-other)"></i></div>
+        <div class="fx-bars" style="width:120px" aria-label="A focused segment"><i style="height:60%;background:var(--chart-auto-merged)"></i><i class="fx-bar-focus" style="height:40%;background:var(--chart-failed)"></i><i style="height:50%;background:var(--chart-other)"></i></div>
         <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>3</b></div><span class="cap">Click: open these runs</span></div>
       </div>
     </div>
@@ -866,7 +870,7 @@ uv run pytest core/tests</pre></div>
   var swatches = {
     brand: [["paper","Page"],["paper-raised","Card, table, input"],["paper-sunken","Track, well, hover"],["sage","Accent fill"],["sage-ink","Accent text"],["sage-soft","Selected row"],["ink","Text"],["ink-muted","Secondary text"],["line","Borders"]],
     status: [["status-queued","Queued, stopped"],["status-waiting","Waiting, needs you"],["status-running","Running"],["status-passed","Passed"],["status-failed","Failed, error"]],
-    other: [["pr-open","PR open"],["pr-merged","PR merged"],["pr-closed","PR closed"],["chart-merged-by-fact","Merged by fact"],["chart-merged-after-review","Merged after review"],["chart-other","Other"],["chart-failed","Failed"],["chart-opened","Opened"],["chart-resolved","Resolved"],["graph-untaken","Untaken edge"]]
+    other: [["pr-open","PR open"],["pr-merged","PR merged"],["pr-closed","PR closed"],["chart-auto-merged","Auto merged"],["chart-human-review","Human review"],["chart-other","Other"],["chart-failed","Failed"],["chart-opened","Opened"],["chart-resolved","Resolved"],["graph-untaken","Untaken edge"]]
   };
   var pairs = [["ink","paper","Text on page"],["ink","paper-raised","Text on card"],["ink-muted","paper-raised","Muted text on card"],["ink-muted","paper-sunken","Muted text on track"],["sage-ink","paper-raised","Link on card"],["primary-foreground","sage","Primary button text"],["destructive-foreground","status-failed","Destructive button text"],["status-failed","paper-raised","Error text on card"],["ink","badge-fill","Inbox badge number"],["ink-muted","field","Placeholder on field"],["sage","paper-raised","Sage mark on card (3:1)"],["line","paper","Border on page (decorative)"]];
   var logLines = [["0","$ uv run pytest core/tests"],["32","collected 412 items"],["31","FAILED core/tests/test_runs.py::test_finish"],["33","warning: slow test (3.2s)"],["34;1","info:"],["0"," 411 passed, 1 failed"],["90","(output truncated by the harness)"]];

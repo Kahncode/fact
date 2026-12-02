@@ -65,7 +65,7 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
     day: "2026-11-28",
     bucket: "other",
   });
-  expect(drillOf(perDay.getByRole("link", { name: /^Merged by fact/ }))).toEqual({
+  expect(drillOf(perDay.getByRole("link", { name: /^Auto merged/ }))).toEqual({
     ...SCOPE,
     bucket: "auto_merged",
   });
@@ -106,7 +106,7 @@ test("a bar's segment is a link the keyboard reaches, and its focus shows the da
   open();
 
   const segment = (await screen.findByRole("region", { name: "Runs per day" })).querySelector(
-    'a[aria-label="Nov 27, Merged by fact: 1 runs"]',
+    'a[aria-label="Nov 27, Auto merged: 1 runs"]',
   );
   if (!(segment instanceof HTMLElement)) throw new Error("no segment link");
   segment.focus();

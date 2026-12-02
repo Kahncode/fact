@@ -163,8 +163,8 @@ function DayChart<K extends string>({
 
 /** The Runs page's name of each bucket of runs per day. */
 const RUN_BUCKET = {
-  merged_by_fact: "auto_merged",
-  merged_after_review: "human_review",
+  auto_merged: "auto_merged",
+  human_review: "human_review",
   other: "other",
   failed: "failed",
 } as const;

@@ -66,9 +66,9 @@ export const PROJECT: Schemas["ProjectInsights"] = {
   project: "acme",
   runs: 7,
   days: [
-    { day: "2026-11-27", merged_by_fact: 2, merged_after_review: 0, failed: 1, other: 0 },
-    { day: "2026-11-28", merged_by_fact: 0, merged_after_review: 1, failed: 2, other: 0 },
-    { day: "2026-11-29", merged_by_fact: 0, merged_after_review: 0, failed: 0, other: 1 },
+    { day: "2026-11-27", auto_merged: 2, human_review: 0, failed: 1, other: 0 },
+    { day: "2026-11-28", auto_merged: 0, human_review: 1, failed: 2, other: 0 },
+    { day: "2026-11-29", auto_merged: 0, human_review: 0, failed: 0, other: 1 },
   ],
   merged_days: [
     { day: "2026-11-27", no_person: 2, needed_person: 0 },

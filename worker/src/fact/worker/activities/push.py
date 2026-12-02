@@ -11,6 +11,9 @@ failure is retried by the activity's policy; the last attempt reports it as a `w
 Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
 wait keeps a workspace whose teardown would lose them.
 
+`workspace_changed`: whether the run has a change at all, a commit ahead of the PR's base or an uncommitted or
+untracked file in any clone; without one, the steps that check, review or ship a change do nothing (`fact.sdk.changes`).
+
 `checkpoint` with `allowed_paths` is the checkpoint of a step limited to those paths (`Agent(paths=...)`): before
 anything else, a path the step touched outside them restores every clone to its start and pushes nothing
 (`fact.worker.path_limit`); with every path allowed it goes on as above.
@@ -36,10 +39,12 @@ from fact.core.activity_contract import (
     BRANCH_HEADS,
     CHECKPOINT,
     PUSH_BRANCH,
+    WORKSPACE_CHANGED,
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
     PushBranchInput,
+    WorkspaceChangedInput,
 )
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.project_config import planning_path_allowed
@@ -123,6 +128,24 @@ class PushActivities:
     async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
         """Return the commit each clone has checked out (full name -> SHA): a step's start, for its checkpoint."""
         return await branch_heads(self._runner, spec.handle)
+
+    @activity.defn(name=WORKSPACE_CHANGED)
+    async def workspace_changed(self, spec: WorkspaceChangedInput) -> bool:
+        """
+        Whether the run has a change in any clone: a commit off its base, or an uncommitted or untracked file.
+
+        The base is `origin/<default branch>`, the PR's (a resumed branch's own commits count). A clone git cannot
+        read counts as changed, so a step is never skipped on a doubt.
+        """
+        for repo in spec.repos:
+            worktree = spec.handle.repos.get(repo.full_name)
+            if worktree is None:
+                continue
+            git = WorkspaceGit(self._runner, spec.handle, worktree)
+            code, lines = await git("status", "--porcelain")
+            if code != 0 or any(line.strip() for line in lines) or await ahead_of_default(git, repo.default_branch):
+                return True
+        return False
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Land each clone's work on its default branch (module docstring); record a step if there is any."""

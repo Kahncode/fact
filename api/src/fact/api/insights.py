@@ -62,8 +62,8 @@ class Window:
 
 # `DayRuns`' field of each bucket
 DAY_FIELDS = {
-    Bucket.AUTO_MERGED: "merged_by_fact",
-    Bucket.HUMAN_REVIEW: "merged_after_review",
+    Bucket.AUTO_MERGED: "auto_merged",
+    Bucket.HUMAN_REVIEW: "human_review",
     Bucket.FAILED: "failed",
     Bucket.OTHER: "other",
 }

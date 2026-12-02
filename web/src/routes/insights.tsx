@@ -84,7 +84,7 @@ function Ranges({
 
 function ProjectBody({ project, range }: { project: string; range: Range }) {
   const insights = useQuery(projectInsightsQuery(project, range));
-  if (insights.isPending) return <Loading label="Loading the insights…" />;
+  if (insights.isPending) return <Loading label="Loading the insights…" size="page" />;
   if (insights.isError) {
     return (
       <ErrorState message="Could not load the insights." onRetry={() => void insights.refetch()} />
@@ -122,7 +122,7 @@ function WorkflowBody({
     return (
       <Page title="Insights" subtitle={subtitle} actions={ranges} sidebar={sidebar}>
         {insights.isPending ? (
-          <Loading label="Loading the insights…" />
+          <Loading label="Loading the insights…" size="page" />
         ) : (
           <ErrorState
             message={`Could not load the insights of ${workflow}.`}

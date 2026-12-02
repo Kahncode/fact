@@ -46,7 +46,7 @@ function tiles(insights: Schemas["Insights"], scope: DrillScope | undefined): Ti
       drill: drillTo(scope, { needed_person: true }),
     },
     {
-      label: "Merged by fact",
+      label: "Auto merged",
       value: formatShare(insights.auto_merged_share),
       note: "of merged PRs",
       drill: drillTo(scope, { merge: "auto_merged" }),

@@ -41,7 +41,7 @@ test("Runs, Needed a human and the auto merged share link to their runs; Tasks d
     ...WINDOW,
     needed_person: true,
   });
-  expect(drillOf(tile("Merged by fact").getByRole("link", { name: "67%" }))).toEqual({
+  expect(drillOf(tile("Auto merged").getByRole("link", { name: "67%" }))).toEqual({
     ...WINDOW,
     merge: "auto_merged",
   });
@@ -60,7 +60,7 @@ test("a day's segment opens that day's runs of its bucket, a legend entry the wi
     day: "2026-11-28",
     bucket: "failed",
   });
-  expect(drillOf(runs.getByRole("link", { name: /^Merged after human review/ }))).toEqual({
+  expect(drillOf(runs.getByRole("link", { name: /^Human review/ }))).toEqual({
     ...WINDOW,
     bucket: "human_review",
   });

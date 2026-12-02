@@ -3,8 +3,9 @@ The framework's `follow_ups` step, a component of the run: file what its agents 
 
 A passed session's `follow_ups` answer is kept on the run (`remember`, called by `PullRequestSteps.remember`, as its
 `assumptions` are), deduplicated by title; an answer that is not a valid follow-up (a `ready` status, a label other
-than `type:*` or `complexity:*`) is refused, never downgraded, and listed on the step. Once the project's `steps()`
-returned, the lifecycle runs `file` once: at most `MAX_FOLLOW_UPS` become one `Proposal` of planned tasks or ideas,
+than `type:*` or `complexity:*`) is refused, never downgraded, and listed on the step. At the run's end, however it
+ended but a stop (a failed or `needs_human` end and a Temporal failure escaping `steps()` included), the lifecycle runs
+`file` once: at most `MAX_FOLLOW_UPS` become one `Proposal` of planned tasks or ideas,
 each body naming the run and linking its PRs, written by the `file_follow_ups` control activity (idempotent by the
 proposal's marker, so a retry creates nothing twice); the rest are listed on the step as not created. What it created
 joins the run's `tasks` output, so a run that only left follow-ups ends `succeeded`. Filing never fails the run: a

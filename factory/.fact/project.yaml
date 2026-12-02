@@ -3,6 +3,6 @@
 # (docs/spec/06-workflow-authoring.md, The factory project). Its name starts with `_`, which no name a person chooses may.
 name: _factory
 # The fact versions this config and its workflows work with: it ships with fact, so always this one.
-fact: "~0.11"
+fact: "~0.12"
 # No repositories: each run works on its subject, the project its task names. No tracker: its tasks are internal.
 # Its runner pool is the factory setting `factory.runner_pool` (fact.yaml), not a key here.
