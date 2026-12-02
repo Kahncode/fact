@@ -30,6 +30,7 @@ $acceptance_criteria
 - The branch may already hold an earlier run's unfinished, possibly broken commits (fact pushes the branch after each step that writes, and a restarted task resumes from it): build on them, never rewrite them.
 - Never rewrite existing commits: add new ones.
 - Fix only what the failing jobs need.
+- Anything outside this fix that you notice goes in `follow_ups` (a `title`, a `body`, and a `status` of `planned` or `idea`), never into the change.
 - CI that fails for a reason of its infrastructure and not of your change (a runner outage, a network or registry error, a cache, a flaky third-party service): never edit code, tests or the CI configuration to get around it. Answer `blocked` with the failing job and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 - Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
 
