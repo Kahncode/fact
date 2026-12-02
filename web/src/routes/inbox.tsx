@@ -16,14 +16,14 @@ function useSelect(navigate: ReturnType<typeof projectRoute.useNavigate>) {
   };
 }
 
-/** A project's Inbox tab. */
+/** A project's Inbox tab: the inbox with its controls in the left sidebar. */
 export function InboxPage() {
   const { project } = projectRoute.useParams();
   const { item } = projectRoute.useSearch();
   const select = useSelect(projectRoute.useNavigate());
   return (
     <Page title="Inbox">
-      <Inbox project={project} selected={item} onSelect={select} />
+      <Inbox project={project} selected={item} onSelect={select} controls="sidebar" />
     </Page>
   );
 }

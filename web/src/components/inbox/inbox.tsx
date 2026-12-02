@@ -8,6 +8,7 @@ import {
   type NotificationQuery,
 } from "@/api/queries";
 import {
+  InboxSideNav,
   NotificationTypeChips,
   ResolvedSwitch,
   SortControl,
@@ -31,12 +32,14 @@ import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
+import { cn } from "@/lib/utils";
 
 // The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item, filtered
 // by scope, a project's or every one. One list of everything open, each row its notification type's icon (a question, a
 // review, a failure, a held task; muted when it only informs), one row per task, sorted by the task's priority or by
 // time. The notification type chips narrow it; Resolved adds the resolved items, dimmed, below the open ones, so
-// nothing open moves.
+// nothing open moves. In a project's Inbox tab these controls sit in the tab's left sidebar (`SideNav`), so the list
+// column holds only the list; on Home (no project tabs) they stay above the list.
 
 export interface InboxProps {
   /** The project whose notifications to show; every project's when omitted. */
@@ -46,6 +49,8 @@ export interface InboxProps {
   /** The opened item's id. */
   selected: number | undefined;
   onSelect: (id: number | undefined) => void;
+  /** Where the filters, the sort and the Resolved switch go: above the list (Home), or in a left sidebar (a project's tab). */
+  controls?: "above" | "sidebar" | undefined;
 }
 
 /** Whether the row is addressed to the factory, not a project: shown only in Home's inbox, under Factory. */
@@ -136,7 +141,13 @@ function emptyText(notificationType: NotificationTypeChoice): string {
     : `No ${NOTIFICATION_TYPE_FILTERS[notificationType].label.toLowerCase()}`;
 }
 
-export function Inbox({ project, showProject = false, selected, onSelect }: InboxProps) {
+export function Inbox({
+  project,
+  showProject = false,
+  selected,
+  onSelect,
+  controls = "above",
+}: InboxProps) {
   const [notificationType, setNotificationType] = useState<NotificationTypeChoice>("all");
   const [resolved, setResolved] = useState(false);
   const [sort, setSort] = useState<InboxSort>("priority");
@@ -173,23 +184,46 @@ export function Inbox({ project, showProject = false, selected, onSelect }: Inbo
     );
   }
 
+  const sidebar = controls === "sidebar";
   return (
     // The list and the opened item side by side at every width, in columns whose widths never follow what they hold:
-    // switching filters, loading or an empty list moves nothing.
-    <div className="grid w-full grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6">
+    // switching filters, loading or an empty list moves nothing. In a project's tab the controls' sidebar comes first.
+    <div
+      className={cn(
+        "grid w-full items-start gap-4 sm:gap-6",
+        sidebar
+          ? "grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)]"
+          : "grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)]",
+      )}
+    >
+      {sidebar && (
+        <InboxSideNav
+          value={notificationType}
+          counts={counts ?? NO_COUNTS}
+          total={total}
+          onChange={setNotificationType}
+          sort={sort}
+          onSort={setSort}
+          resolved={resolved}
+          onResolved={setResolved}
+          className="sticky top-4 lg:top-4 lg:w-auto"
+        />
+      )}
       <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-col gap-2">
-          <NotificationTypeChips
-            value={notificationType}
-            counts={counts ?? NO_COUNTS}
-            total={total}
-            onChange={setNotificationType}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <ResolvedSwitch on={resolved} onChange={setResolved} />
-            <SortControl sort={sort} onSort={setSort} />
+        {!sidebar && (
+          <div className="flex flex-col gap-2">
+            <NotificationTypeChips
+              value={notificationType}
+              counts={counts ?? NO_COUNTS}
+              total={total}
+              onChange={setNotificationType}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <ResolvedSwitch on={resolved} onChange={setResolved} />
+              <SortControl sort={sort} onSort={setSort} />
+            </div>
           </div>
-        </div>
+        )}
         <IdleProjectRows projects={idle} showProject={showProject} />
         <InboxList
           list={list}
