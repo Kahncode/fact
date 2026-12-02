@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { DayCharts } from "@/components/insights/day-charts";
 import { HeadlineNumbers } from "@/components/insights/headline";
 import { RunTimeChart } from "@/components/insights/run-time-chart";
+import { WithSidebar } from "@/components/page";
 import { StagePanel } from "@/components/insights/stage-panel";
 import { StagesTable, type StageContext } from "@/components/insights/stages";
 import { TokensSection } from "@/components/insights/tokens";
@@ -87,13 +88,16 @@ export function WorkflowInsightsView({
   now,
   range,
   header,
+  sidebar,
   pick,
 }: {
   insights: WorkflowInsights;
   now: Date;
   range: Range;
-  /** The page's title and toolbar, above the version bar. */
+  /** The page's title and range switch, above the version bar. */
   header: ReactNode;
+  /** The tab's left sidebar (`SideNav`), beside the dashboard. */
+  sidebar?: ReactNode;
   pick: VersionPick;
 }) {
   const table = useRef<HTMLElement>(null);
@@ -133,7 +137,7 @@ export function WorkflowInsightsView({
       panelType={STAGE_PANEL}
       open={open}
       main={
-        <>
+        <WithSidebar sidebar={sidebar}>
           {header}
           <VersionBar
             versions={insights.versions}
@@ -178,7 +182,7 @@ export function WorkflowInsightsView({
             <VersionsTable versions={insights.versions} picked={version} onPick={fromLine} />
           </section>
           <TokensSection insights={insights} />
-        </>
+        </WithSidebar>
       }
       panel={
         shown && (

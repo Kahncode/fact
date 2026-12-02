@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
 import type { InsightsSearch } from "@/lib/insights";
-import { renderWithQuery } from "@/test/render";
+import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // A workflow's dashboard against seeded numbers: two versions in the window, v2 adding Checks and removing Review.
@@ -162,7 +162,7 @@ function serve(): (string | null)[] {
 
 function open(search: InsightsSearch = { workflow: "standard" }) {
   const changes: InsightsSearch[] = [];
-  renderWithQuery(
+  renderWithRouter(
     <InsightsPage
       project="acme"
       search={search}
