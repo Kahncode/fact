@@ -7,7 +7,7 @@ import { Header } from "@/components/shell/header";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
 import { VersionLine } from "@/components/shell/version-line";
-import { AccessContext, useProjectAccess } from "@/lib/access";
+import { AccessContext, allowed, useProjectAccess } from "@/lib/access";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
 import { usePageLiveUpdates } from "@/lib/live-updates";
 import { LOGIN_PATH } from "@/lib/session";
@@ -21,7 +21,7 @@ const LOGOMARK_SRCSET = [64, 96, 128, 192, 288]
  * page, under the banner of a paused project. Live updates, desktop notifications and the shortcuts that work on every
  * page are wired once; the stream follows the page's topics. The login page has no frame: signed out, there is nothing
  * to show around it. What the viewer may do to the open project is decided here, once, for every component under it
- * (`@/lib/access`): a public view has no notifications, no Inbox or Settings tab and no project switcher.
+ * (`@/lib/access`): what the viewer's role, or a public view, does not allow is absent or disabled.
  */
 export function AppShell() {
   const { pathname } = useLocation();
@@ -30,16 +30,17 @@ export function AppShell() {
 
 function SignedInShell() {
   const { project } = useParams({ strict: false });
-  const access = useProjectAccess(project);
-  const readOnly = access === "read";
-  usePageLiveUpdates(readOnly);
-  useDesktopNotifications(!readOnly);
+  const viewing = useProjectAccess(project);
+  // signed out, the stream names the project's topic alone and nothing notifies
+  const { signedIn } = allowed(viewing);
+  usePageLiveUpdates(!signedIn);
+  useDesktopNotifications(signedIn);
   const [help, setHelp] = useState(false);
   // an onboarding project has no tabs: its one page is the onboarding view
   const known = useQuery({ ...projectQuery(project ?? ""), enabled: project !== undefined });
   const onboarding = known.data?.status === "onboarding";
   return (
-    <AccessContext value={access}>
+    <AccessContext value={viewing}>
       <div className="flex min-h-screen flex-col">
         <header className="flex min-h-24 items-stretch border-b bg-paper-raised">
           {/* The logomark spans both rows: the breadcrumb, search and notifications, then a project's tabs. The header is

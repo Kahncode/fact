@@ -3,7 +3,7 @@ GitHub as the seeded API's GitHub App sees it (`scripts/seeded_api.py`): a few r
 
 The App is a real `GitHubApp` with a throwaway key over an `httpx.MockTransport`, so onboarding runs the API's own
 code: `example/demo` is the seeded project's home, `example/shop` can be registered, `example/no-config` has no
-`.fact/project.yaml` and `example/broken` an invalid one.
+`.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home.
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned; their reads are the REST
 ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). The fake has no
@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import unquote
 
 import httpx
+import seeded_roles
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.mirror.compute import refresh
@@ -126,6 +127,7 @@ def _project_files(demo_yaml: str) -> dict[str, str | None]:
         f"{OWNER}/no-config": None,
         f"{OWNER}/broken": "name: [broken\n",
         f"{OWNER}/widgets": None,  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        seeded_roles.HOME: seeded_roles.PROJECT_YAML,  # the home of `vault`, private (`seeded_roles.py`)
     }
 
 

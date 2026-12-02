@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
-import { READ_ONLY_HINT, useReadOnly } from "@/lib/access";
+import { useAllowed, useReadOnly } from "@/lib/access";
 
-// A call to action seen by a `read` viewer (`@/lib/access`): visible, disabled, and saying why in its tooltip.
+// A call to action seen by a `read` viewer (`@/lib/access`): visible, disabled, and saying why in its tooltip (the public
+// view's to an anonymous visitor, the viewer's to a signed-in one).
 
-/** `children`, disabled, with the public view's tooltip on a focusable wrapper (a disabled control takes no pointer). */
+/** `children`, disabled, with the viewer's tooltip on a focusable wrapper (a disabled control takes no pointer). */
 export function ReadOnlyHint({
   children,
   className,
@@ -13,8 +14,9 @@ export function ReadOnlyHint({
   children: ReactNode;
   className?: string | undefined;
 }) {
+  const { hint } = useAllowed();
   return (
-    <Tooltip content={READ_ONLY_HINT}>
+    <Tooltip content={hint}>
       <TooltipTarget className={className}>{children}</TooltipTarget>
     </Tooltip>
   );

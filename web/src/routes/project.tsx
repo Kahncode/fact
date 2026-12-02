@@ -2,25 +2,36 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
 
 import { projectQuery } from "@/api/queries";
-import { PausedBanner, PublicViewBanner } from "@/components/home/banners";
+import { PausedBanner, PublicViewBanner, ViewerBanner } from "@/components/home/banners";
 import { Page } from "@/components/page";
 import { Empty } from "@/components/states";
-import { useReadOnly } from "@/lib/access";
+import { useAllowed, type Allowed } from "@/lib/access";
 import { isOnboardingPath } from "@/lib/onboarding";
 
 // A project's pages; their tabs are in the header (`AppShell`), and the banners of a paused project and of a public
 // view top each of them. Until the project is active, every page of it opens its onboarding view, and once it is, the
-// view opens its Home. A viewer who only reads it (`@/lib/access`) has no Inbox, Settings or onboarding: those open its
-// Home.
+// view opens its Home. A page the viewer is not allowed (`@/lib/access`: a viewer's Inbox and onboarding, a member's
+// Settings) opens its Home.
 
-/** The pages a `read` viewer has not: its Inbox, its Settings, its onboarding view. */
-const NOT_PUBLIC = /^\/projects\/[^/]+\/(inbox|settings|onboarding)\/?$/;
+/** The pages not every viewer has, with what the viewer must be allowed to open each. */
+const GUARDED = new Map<string, keyof Pick<Allowed, "inbox" | "admin" | "onboarding">>([
+  ["inbox", "inbox"],
+  ["settings", "admin"],
+  ["onboarding", "onboarding"],
+]);
+
+/** Whether the viewer may open `pathname`, a page of the project. */
+function mayOpen(pathname: string, allowed: Allowed): boolean {
+  const page = /^\/projects\/[^/]+\/([^/]+)\/?$/.exec(pathname)?.[1];
+  const needs = page === undefined ? undefined : GUARDED.get(page);
+  return needs === undefined || allowed[needs];
+}
 
 export function ProjectLayout() {
   const { project } = useParams({ from: "/projects/$project" });
   const { pathname } = useLocation();
   const known = useQuery(projectQuery(project));
-  const readOnly = useReadOnly();
+  const allowed = useAllowed();
   if (known.isError) {
     return (
       <Page title="Not found" width="narrow">
@@ -29,11 +40,10 @@ export function ProjectLayout() {
     );
   }
   const data = known.data;
-  if (data && readOnly) {
-    if (NOT_PUBLIC.test(pathname)) {
-      return <Navigate to="/projects/$project" params={{ project }} replace />;
-    }
-  } else if (data) {
+  if (data && !mayOpen(pathname, allowed)) {
+    return <Navigate to="/projects/$project" params={{ project }} replace />;
+  }
+  if (data && allowed.write) {
     const onboarding = data.status === "onboarding";
     if (onboarding !== isOnboardingPath(pathname)) {
       return onboarding ? (
@@ -45,7 +55,8 @@ export function ProjectLayout() {
   }
   return (
     <>
-      {data && readOnly && <PublicViewBanner />}
+      {data && allowed.banner === "public" && <PublicViewBanner />}
+      {data && allowed.banner === "reader" && <ViewerBanner />}
       {data?.paused && <PausedBanner project={project} />}
       <Outlet />
     </>

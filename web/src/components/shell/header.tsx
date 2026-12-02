@@ -6,7 +6,7 @@ import { CommandBox } from "@/components/shell/command-box";
 import { NewTask } from "@/components/shell/new-task";
 import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
-import { useReadOnly } from "@/lib/access";
+import { useAllowed } from "@/lib/access";
 import { FACTORY_PROJECT } from "@/lib/factory";
 
 /**
@@ -16,15 +16,15 @@ import { FACTORY_PROJECT } from "@/lib/factory";
  */
 export function Header({ onHelp }: { onHelp: () => void }) {
   const { project } = useParams({ strict: false });
-  // a public view has no project switcher and no notifications: neither is public
-  const readOnly = useReadOnly();
+  // an anonymous visitor has no project switcher and no notifications: neither is public
+  const { signedIn } = useAllowed();
   return (
     <div className="flex items-center gap-2 py-2 sm:gap-4">
       <nav aria-label="Breadcrumb" className="flex min-w-0 shrink items-center gap-1">
-        {readOnly ? (
-          <span className="truncate px-2 font-heading text-lg font-semibold">{project}</span>
-        ) : (
+        {signedIn ? (
           <ProjectSwitcher current={project} />
+        ) : (
+          <span className="truncate px-2 font-heading text-lg font-semibold">{project}</span>
         )}
       </nav>
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
@@ -40,7 +40,7 @@ export function Header({ onHelp }: { onHelp: () => void }) {
         >
           ?
         </Button>
-        {!readOnly && <NotificationsLink />}
+        {signedIn && <NotificationsLink />}
         <UserMenu />
       </div>
     </div>

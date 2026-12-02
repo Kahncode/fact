@@ -6,12 +6,20 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { routeTree } from "@/router";
+import { VIEWER_HINT } from "@/lib/access";
 import { expectReadOnly } from "@/test/read-only";
 import { http, server } from "@/test/server";
 
-// The public view through the app's own routes and shell (docs/spec/11-ui-and-notifications.md, Public view): signed
-// out, a public project's pages open read only; `/` and a private or unknown project go to the login page. What the
-// viewer may do comes from the project's `access` alone, so a signed-in admin sees the whole shell.
+// The public view and each role through the app's own routes and shell (docs/spec/11-ui-and-notifications.md, Public
+// view): signed out, a public project's pages open read only; `/` and a private or unknown project go to the login
+// page. Signed in, what the viewer may do comes from the project's `access` alone: a viewer reads, a member acts, an
+// admin also has Settings.
+
+const SETTINGS = {
+  task_source: { kind: "github", repo: "example/demo" },
+  repositories: [{ full_name: "example/demo", role: "app", default_branch: "main" }],
+  defaults: { harness: "claude-code", model: "sonnet" },
+};
 
 const DEMO: Schemas["ProjectDetail"] = {
   id: 1,
@@ -25,9 +33,14 @@ const DEMO: Schemas["ProjectDetail"] = {
   open_runs: 0,
 };
 
-/** The API for a visitor signed out (`signedIn` false) or an admin, `demo` public and every other project unknown. */
-function serve(signedIn: boolean) {
-  const access = signedIn ? "write" : "read";
+type Role = "anonymous" | "viewer" | "member" | "admin";
+
+const ACCESS = { anonymous: "read", viewer: "read", member: "write", admin: "admin" } as const;
+
+/** The API for a visitor signed out or a person of `role` on `demo`, every other project unknown. */
+function serve(role: Role) {
+  const signedIn = role !== "anonymous";
+  const access = ACCESS[role];
   server.use(
     http.untyped.get("/api/v1/auth/session", () =>
       signedIn
@@ -36,7 +49,7 @@ function serve(signedIn: boolean) {
     ),
     http.untyped.get("/api/v1/projects/:project", ({ params }) =>
       params.project === "demo"
-        ? HttpResponse.json({ ...DEMO, access })
+        ? HttpResponse.json({ ...DEMO, access, settings: SETTINGS, settings_error: null })
         : new HttpResponse(null, { status: 404 }),
     ),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
@@ -68,7 +81,7 @@ function renderAt(path: string) {
 test.each(["/", "/projects/secret/runs", "/projects"])(
   "signed out, %s goes to the login page",
   async (path) => {
-    serve(false);
+    serve("anonymous");
     const router = renderAt(path);
     await expect.poll(() => router.state.location.pathname).toBe("/login");
     expect(router.state.location.search).toEqual({ redirect: path });
@@ -76,7 +89,7 @@ test.each(["/", "/projects/secret/runs", "/projects"])(
 );
 
 test("signed out, a public project's page shows read only: the banner, no Inbox, Settings or switcher", async () => {
-  serve(false);
+  serve("anonymous");
   const router = renderAt("/projects/demo/runs");
 
   const banner = await screen.findByText("Public view, read only.");
@@ -95,20 +108,64 @@ test("signed out, a public project's page shows read only: the banner, no Inbox,
 });
 
 test("signed out, a public project's Settings opens its Home", async () => {
-  serve(false);
+  serve("anonymous");
   const router = renderAt("/projects/demo/settings");
   await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
 });
 
-test("an admin of the project sees none of it: every tab, the switcher, New task", async () => {
-  serve(true);
-  renderAt("/projects/demo/runs");
-
+/** The project's tabs, once the shell shows them. */
+async function tabsShown(expected: string[]) {
   const tabs = within(await screen.findByRole("navigation", { name: "Project" }));
   await expect
     .poll(() => tabs.getAllByRole("link").map((link) => link.textContent))
-    .toEqual(["Home", "Inbox", "Tasks", "Runs", "Insights", "Settings"]);
+    .toEqual(expected);
+}
+
+test("a signed-in viewer reads: the viewer's banner, no Inbox or Settings, every call to action off", async () => {
+  serve("viewer");
+  renderAt("/projects/demo/runs");
+
+  const banner = await screen.findByText("Read only.");
+  expect(banner.closest("[role=status]")).toHaveTextContent(
+    "You can view this project. Your access comes from GitHub: write access to its repository lets you act here.",
+  );
+  expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
+  await tabsShown(["Home", "Tasks", "Runs", "Insights"]);
+  expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
+  await expectReadOnly(screen.getByRole("button", { name: "New task" }), VIEWER_HINT);
+});
+
+test.each(["inbox", "settings"])(
+  "a signed-in viewer's %s opens the project's Home",
+  async (page) => {
+    serve("viewer");
+    const router = renderAt(`/projects/demo/${page}`);
+    await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
+  },
+);
+
+test("a member acts: the Inbox, no Settings, New task on, no banner", async () => {
+  serve("member");
+  const router = renderAt("/projects/demo/runs");
+
+  await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
+  expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+  expect(screen.queryByText("Read only.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
+
+  await router.navigate({ to: "/projects/$project/settings", params: { project: "demo" } });
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
+});
+
+test("an admin has every tab, the switcher, and Settings with its Danger zone", async () => {
+  serve("admin");
+  renderAt("/projects/demo/settings");
+
+  await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights", "Settings"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+  expect(await screen.findByText("Danger zone")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Pause project" })).toBeEnabled();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
 });

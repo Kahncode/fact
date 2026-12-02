@@ -1,0 +1,64 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { roleCookie, type Role } from "./auth";
+
+// Each role on the private project `vault` against the seeded API (`scripts/seeded_roles.py`): a viewer reads it, with
+// every call to action off and the viewer's banner; a member acts but has no Settings; an admin has Settings and its
+// Danger zone. What each sees comes from the project's `access` alone (`web/src/lib/access.ts`).
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const VIEWER_HINT =
+  "You can view this project, not change it: that needs write access to its repository on GitHub.";
+
+async function signInAs(page: Page, role: Role, baseURL: string | undefined) {
+  await page.context().addCookies([roleCookie(role, baseURL ?? "")]);
+}
+
+function tabs(page: Page) {
+  return page.getByRole("navigation", { name: "Project" }).getByRole("link");
+}
+
+test("a viewer reads vault: the viewer's banner, no Inbox or Settings, New task off", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAs(page, "viewer", baseURL);
+  await page.goto("/projects/vault");
+  await expect(page).toHaveURL(/\/projects\/vault$/);
+  await expect(page.getByRole("status").filter({ hasText: "Read only." })).toContainText(
+    "Your access comes from GitHub: write access to its repository lets you act here.",
+  );
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await expect(tabs(page)).toHaveText(["Home", "Tasks", "Runs", "Insights"]);
+  const newTask = page.getByRole("button", { name: "New task" });
+  await expect(newTask).toBeDisabled();
+  await newTask.locator("..").hover();
+  await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT);
+
+  for (const closed of ["inbox", "settings"]) {
+    await page.goto(`/projects/vault/${closed}`);
+    await expect(page).toHaveURL(/\/projects\/vault$/);
+  }
+});
+
+test("a member acts on vault: the Inbox, New task on, no Settings", async ({ page, baseURL }) => {
+  await signInAs(page, "member", baseURL);
+  await page.goto("/projects/vault");
+  await expect(tabs(page)).toHaveText(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
+  await expect(page.getByRole("button", { name: "New task" })).toBeEnabled();
+  await expect(page.getByRole("status").filter({ hasText: "Read only." })).toHaveCount(0);
+
+  await page.goto("/projects/vault/settings");
+  await expect(page).toHaveURL(/\/projects\/vault$/);
+});
+
+test("an admin of vault has Settings and its Danger zone", async ({ page, baseURL }) => {
+  await signInAs(page, "admin", baseURL);
+  await page.goto("/projects/vault");
+  await expect(tabs(page)).toHaveText(["Home", "Inbox", "Tasks", "Runs", "Insights", "Settings"]);
+  await tabs(page).filter({ hasText: "Settings" }).click();
+  await expect(page).toHaveURL(/\/projects\/vault\/settings$/);
+  await expect(page.getByText("Danger zone")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause project" })).toBeEnabled();
+});

@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import type { Allowed } from "@/lib/access";
 import type { PageAction } from "@/lib/page-actions";
 import type { Recent } from "@/lib/recent";
 import { syncItem } from "@/lib/command-sync";
@@ -48,8 +49,8 @@ export interface CommandItem {
 export interface CommandContext {
   /** The project whose page is open. */
   project: string | undefined;
-  /** Every project, for their tabs outside a project. */
-  projects: readonly string[];
+  /** Every project, for their tabs outside a project, with what the viewer may open in each (`@/lib/access`). */
+  projects: readonly { name: string; allowed: PageRights }[];
   recent: readonly Recent[];
   actions: readonly PageAction[];
   found: Schemas["SearchResults"] | undefined;
@@ -58,19 +59,24 @@ export interface CommandContext {
   /** Sync an issue from its tracker now: the box's one action on what it found (it only reads the tracker). */
   sync?: ((project: string, key: string) => void) | undefined;
   /**
-   * A public view (`@/lib/access`): no action at all (not even Sync from GitHub, which writes the mirror) and none of
-   * the pages it has not (Inbox, Settings).
+   * What the viewer may do on the open project (`@/lib/access`; all outside a project): without `write`, no action at
+   * all (not even Sync from GitHub, which writes the mirror); a page only with what it `needs` (the Inbox, Settings).
    */
-  readOnly?: boolean | undefined;
+  allowed?: PageRights | undefined;
 }
+
+/** What the box asks of `Allowed`: whether to offer actions, and the pages a project's tabs need. */
+export type PageRights = Pick<Allowed, "write" | "inbox" | "admin">;
+
+const EVERY_RIGHT: PageRights = { write: true, inbox: true, admin: true };
 
 /** A project's pages: its tabs, the Tasks tab's views and its settings, with the words that find them. */
 const PROJECT_PAGES: readonly {
   label: string;
   words: string;
   target: (project: string) => Target;
-  /** Not in a public view: its Inbox and Settings. */
-  signedIn?: true;
+  /** What the viewer must be allowed to go there: the Inbox, Settings. */
+  needs?: "inbox" | "admin";
 }[] = [
   {
     label: "Home",
@@ -81,7 +87,7 @@ const PROJECT_PAGES: readonly {
     label: "Inbox",
     words: "notifications",
     target: (project) => ({ to: "/projects/$project/inbox", params: { project } }),
-    signedIn: true,
+    needs: "inbox",
   },
   {
     label: "Tasks",
@@ -120,7 +126,7 @@ const PROJECT_PAGES: readonly {
     label: "Settings",
     words: "config workflows repositories pause",
     target: (project) => ({ to: "/projects/$project/settings", params: { project } }),
-    signedIn: true,
+    needs: "admin",
   },
 ];
 
@@ -143,11 +149,11 @@ function projectPages(
   text: string,
   project: string,
   current: boolean,
-  readOnly = false,
+  allowed: PageRights,
 ): CommandItem[] {
   return PROJECT_PAGES.filter(
-    ({ label, words, signedIn }) =>
-      !(readOnly && signedIn) &&
+    ({ label, words, needs }) =>
+      (needs === undefined || allowed[needs]) &&
       (!text || matches(text, label, words, current ? undefined : project)),
   ).map(({ label, target }) => ({
     id: `go:${project}:${label}`,
@@ -174,11 +180,11 @@ function pages(text: string, context: CommandContext): CommandItem[] {
     command: { kind: "go", target },
   }));
   const current = context.project
-    ? projectPages(text, context.project, true, context.readOnly)
+    ? projectPages(text, context.project, true, context.allowed ?? EVERY_RIGHT)
     : [];
   const others =
     text && !context.project
-      ? context.projects.flatMap((project) => projectPages(text, project, false))
+      ? context.projects.flatMap(({ name, allowed }) => projectPages(text, name, false, allowed))
       : [];
   return [...current, ...others, ...global];
 }
@@ -281,7 +287,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
  */
 export function commandItems(text: string, context: CommandContext): CommandItem[] {
   const query = text.trim();
-  if (context.readOnly) {
+  if (context.allowed?.write === false) {
     return query
       ? [...pages(query, context), ...(context.found ? foundItems(context.found) : [])]
       : [...recentItems(context.recent), ...pages("", context)];
