@@ -12,6 +12,7 @@ list:
   button: Keep me posted
   sending: Sending…
   success: Check your inbox to confirm.
+  confirmed: You're on the list. Every mail has a link to leave it.
   error: "That didn't go through. Check the address and try again; if it keeps failing, tell us on Discord."
   privacy: We keep your email for this and nothing else.
   privacy_link: Privacy

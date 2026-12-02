@@ -1,0 +1,25 @@
+---
+// The signup's answers to a refused confirmation link (/api/confirm serves them with their 4xx or 5xx status,
+// src/signup/signup.ts): changed, expired, used already, or the list out of reach. The copy is src/content/subscribe/.
+import type { GetStaticPaths } from "astro";
+import { getEntry, render } from "astro:content";
+import { z } from "astro/zod";
+import TextPage from "../../components/TextPage.astro";
+
+export const getStaticPaths = (() =>
+  ["invalid", "expired", "used", "failed"].map((state) => ({
+    params: { state },
+  }))) satisfies GetStaticPaths;
+
+const { state } = Astro.params;
+const entry = await getEntry("copy", `subscribe/${state}`);
+if (!entry) throw new Error(`src/content/subscribe/${state}.md is missing`);
+const data = z
+  .object({ title: z.string(), description: z.string(), back: z.string() })
+  .parse(entry.data);
+const { Content } = await render(entry);
+---
+
+<TextPage {...data}>
+  <Content />
+</TextPage>
