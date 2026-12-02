@@ -33,7 +33,7 @@ The framework (`fact.sdk` and the worker) runs every workflow the same way. The 
 
 | Framework | Project |
 | --- | --- |
-| The run lifecycle (lifecycle steps): recording the run's start and end, task reporting, stop and handoff, workspace teardown, the cost comment, run-end notifications | The graph: which steps run, their order, branches, loops and the conditions between them |
+| The run lifecycle (lifecycle steps): recording the run's start and end, task reporting, stop and handoff, workspace teardown, the cost comment, run-end notifications, filing the follow-ups agents left (`08-planning.md`, Follow-ups) | The graph: which steps run, their order, branches, loops and the conditions between them |
 | Activity mechanics: queues and routing, timeouts, heartbeats, retries, cancellation | Prompts, check commands, the schemas of agent answers |
 | Step records: stage ids, attempt numbers, logs and transcripts in the artifact store, tokens, cost, wall and wait time | Fix and retry counts, `max_duration` per step |
 | Payload size limits and trimming text | Where gates go and what they ask |
@@ -197,11 +197,11 @@ An experiment tries an alternative path on a share of a project's runs, so its e
 
   ```yaml
   experiments:
-    claude_entrypoint:
+    shorter_prompt:
       variants:
-        labeled:
-          probability: 0.5
-          payload: {entrypoint: fact}
+        trimmed:
+          probability: 0.1
+          payload: {max_words: 400}
   ```
 
 - **Assigned once per run, when it starts**, by hashing the experiment's name with the run's id into a number between 0 and 1 and taking the variant whose share of that range it falls in (as GrowthBook does): random across runs, independent between experiments running at the same time, and the same answer if the start is retried. Every run of the project takes part, scheduled or manual; a variant cannot be forced. The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh.

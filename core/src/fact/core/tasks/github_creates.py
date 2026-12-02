@@ -16,12 +16,12 @@ from fact.core.github.app import split_full_name
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.tasks.base import parse_key
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL, issue_key
+from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, issue_key
 
 log = get_logger(__name__)
 
 PER_PAGE = 100
-FINDABLE_LABELS = (PLANNED_LABEL, READY_LABEL)  # every task an Apply creates carries one of them
+FINDABLE_LABELS = (PLANNED_LABEL, READY_LABEL, IDEA_LABEL)  # every task an Apply creates carries one of them
 
 
 def _path(key: str) -> tuple[str, str]:
@@ -44,7 +44,7 @@ class GitHubIssueCreates:
         """
         Key of the issue of this repository whose body holds each marker, open or closed; a marker none holds is left out.
 
-        Reads every issue labeled `fact:planned` or `fact:ready` once (the listing, never the search, which lags behind).
+        Reads every issue labeled `fact:planned`, `fact:ready` or `fact:idea` once (the listing, never the search, which lags behind).
         """
         owner, name = split_full_name(self.repo)
         found: dict[str, str] = {}

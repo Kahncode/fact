@@ -1,0 +1,5 @@
+# Remove the claude_entrypoint experiment
+
+**What:** The `claude_entrypoint` experiment is gone (f7fafd4): no `experiments` block in `.fact/project.yaml`, and `ClaudeCodeHarness` no longer sets `CLAUDE_CODE_ENTRYPOINT` (`ENTRYPOINT_ENV`, `ENTRYPOINT_EXPERIMENT` and `_entrypoint_env` deleted). `runners/process.NOT_INHERITED` still drops the worker's own `CLAUDE_CODE_ENTRYPOINT` (`cli` when the worker was started from a Claude Code session), so a session reports Claude Code's own entrypoint and never inherits the machine's. The experiments framework stays (`fact.core.experiments`, the Temporal header interceptors, `runs.experiments`, `FactWorkflow.experiments`, `run_experiments()`); its tests use a test-local experiment, and the spec's example is now `shorter_prompt`.
+
+**Why:** The experiment labelled half the sessions `CLAUDE_CODE_ENTRYPOINT=fact` to see whether the label changes how fast the 5-hour usage window drains, which relies on undocumented behaviour of the Claude Code CLI. The data could not answer it: the factory stores no usage windows, and the sample was a few dozen runs. Its introduction is in `docs/decisions-3.md`, left as history.
