@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Planning session: mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:wght@600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* tokens copied from web/src/styles/index.css (the design system's generated block) */
+:root,[data-theme="light"]{color-scheme:light;--paper:#f0ece1;--paper-raised:#f8f6ef;--paper-sunken:#e6e1d3;--sage:#5a7560;--sage-ink:#4f6553;--sage-soft:#dfe7dc;--ink:#2f2e2b;--ink-muted:#66625b;--line:#d5cebf;--status-queued:oklch(0.8 0.02 85);--status-waiting:oklch(0.72 0.14 70);--status-running:oklch(0.6 0.09 235);--status-passed:oklch(0.5 0.08 150);--status-failed:oklch(0.42 0.14 28);--shadow-sm:0 1px 2px rgb(47 46 43/.08);--shadow-popover:0 8px 24px rgb(47 46 43/.12);--shadow-modal:0 16px 48px rgb(47 46 43/.2);--primary-foreground:var(--paper-raised)}
+[data-theme="dark"]{color-scheme:dark;--paper:#1d1c19;--paper-raised:#272622;--paper-sunken:#161512;--sage:#86a28b;--sage-ink:#a9c5ae;--sage-soft:#2b372e;--ink:#ece7da;--ink-muted:#a49e91;--line:#3c3a34;--status-queued:oklch(0.5 0.02 85);--status-waiting:oklch(0.86 0.14 80);--status-running:oklch(0.78 0.09 235);--status-passed:oklch(0.72 0.11 150);--status-failed:oklch(0.68 0.15 28);--shadow-sm:0 1px 2px rgb(0 0 0/.4);--shadow-popover:0 8px 24px rgb(0 0 0/.5);--shadow-modal:0 16px 48px rgb(0 0 0/.6);--primary-foreground:var(--paper)}
+:root{--font-heading:"Fraunces",Georgia,serif;--font-sans:"DM Sans",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;--r:6px;--rm:4px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/20px var(--font-sans)}
+h1,h2,h3{font-family:var(--font-heading);font-weight:600;margin:0}
+h1{font-size:30px;line-height:36px}h2{font-size:18px;line-height:28px}h3{font-size:16px;line-height:24px}
+.mono{font-family:var(--font-mono)}.muted{color:var(--ink-muted)}.small{font-size:12px;line-height:16px}
+.label{font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
+a,.link{color:var(--sage-ink);cursor:pointer;text-decoration:none}a:hover,.link:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,var(--status-queued))}
+.dot.pulse{animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot.pulse{animation:none}}
+
+/* mockup controls (not part of the design) */
+.ctl{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:8px 24px;background:var(--paper-sunken);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:2px;gap:2px}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:var(--rm);height:28px}
+.seg button[aria-pressed=true]{background:var(--paper-raised);box-shadow:var(--shadow-sm);font-weight:500}
+.ctl .note{flex-basis:100%;max-width:980px}
+
+/* components */
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--paper-raised);font-weight:500}
+.btn:hover{background:var(--paper-sunken)}
+.btn.primary{background:var(--sage);border-color:var(--sage);color:var(--primary-foreground)}.btn.primary:hover{opacity:.9;background:var(--sage)}
+.btn.tertiary{background:var(--paper-sunken)}
+.btn.destructive{background:var(--status-failed);border-color:var(--status-failed);color:var(--primary-foreground)}
+.btn.sm{height:28px;padding:0 12px}
+.btn[disabled]{opacity:.5;border-color:transparent;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-raised);font-size:12px}
+.chip.tag{font-family:var(--font-mono);color:var(--ink-muted)}
+.surf{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r)}
+.field{width:100%;resize:none;background:var(--paper-sunken);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;color:var(--ink);font:inherit}
+.callout{display:flex;gap:12px;align-items:center;padding:8px 12px;border:1px solid color-mix(in oklab,var(--c) 45%,transparent);background:color-mix(in oklab,var(--c) 13%,var(--paper-raised));border-radius:var(--r)}
+.callout.attention{--c:var(--status-waiting)}.callout.success{--c:var(--status-passed)}.callout.neutral{--c:var(--status-queued)}
+.kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--rm);padding:0 4px}
+.seg2{display:inline-flex;background:var(--paper-sunken);border-radius:var(--r);padding:2px;gap:2px}
+.seg2 button{border:0;background:none;padding:4px 12px;border-radius:var(--rm);height:28px}
+.seg2 button[aria-pressed=true]{background:var(--paper-raised);box-shadow:var(--shadow-sm);font-weight:500}
+.n{font-family:var(--font-mono);font-weight:700;margin-left:6px}
+
+/* app shell */
+.hdr{display:flex;align-items:center;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line)}
+.logo{font-family:var(--font-heading);font-weight:600;font-size:20px}
+.proj{padding:4px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper-raised)}
+.tabs{display:flex;gap:4px;padding:4px 24px 0;border-bottom:1px solid var(--line)}
+.tabs a{padding:6px 12px;color:var(--ink-muted);margin-bottom:-1px}
+.tabs a.on{color:var(--ink);font-weight:500;border-bottom:2px solid var(--sage)}
+.page{max-width:1280px;margin:0 auto;padding:24px}
+
+/* planning page: the viewport minus chrome, conversation scrolls, composer docked at the bottom */
+.plan{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;height:calc(100vh - 250px);min-height:560px}
+.col{display:flex;flex-direction:column;min-height:0}
+.scroll{flex:1;overflow:auto;padding:4px 4px 16px;display:flex;flex-direction:column;gap:16px}
+.msg{max-width:72ch}.msg .who{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
+.msg.user{align-self:flex-end;background:var(--sage-soft);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.disc{font:12px/16px var(--font-mono);color:var(--ink-muted);padding:4px 0}
+.disc b{color:var(--ink)}
+.dock{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;gap:8px;align-items:center}.bar .sp{flex:1}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.side .body{overflow:auto;display:flex;flex-direction:column;gap:12px;flex:1;padding-bottom:12px}
+.sidehead{display:flex;align-items:center;gap:12px}
+.live{display:flex;align-items:center;gap:6px;color:var(--ink-muted);font-size:12px}
+.file{padding:0;overflow:hidden}.file .fh{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--paper-sunken)}
+.diff{font:12px/18px var(--font-mono);padding:8px 0}.diff div{padding:0 12px;white-space:pre-wrap}
+.diff .add{background:color-mix(in oklab,var(--status-passed) 14%,transparent)}.diff .del{background:color-mix(in oklab,var(--status-failed) 12%,transparent);text-decoration:line-through;color:var(--ink-muted)}
+.card{padding:12px;display:flex;flex-direction:column;gap:8px}
+.card .top{display:flex;gap:8px;align-items:center}.card .top .t{flex:1;font-weight:500}
+.card .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card s{color:var(--ink-muted)}
+.scrim{position:fixed;inset:0;background:rgb(0 0 0/.35);z-index:70;display:grid;place-items:center}
+.dlg{width:560px;max-width:92vw;background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-modal);padding:24px;display:flex;flex-direction:column;gap:16px}
+.dlg ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.dlg li{display:flex;gap:12px}.dlg li .num{font:700 12px var(--font-mono);color:var(--sage-ink);width:16px;padding-top:2px}
+.ann{max-width:1280px;margin:0 auto;padding:0 24px 32px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ann .surf{padding:12px 16px}.ann h3{font-size:14px;margin-bottom:4px}
+table{width:100%;border-collapse:collapse}th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}td{padding:8px 12px;border-bottom:1px solid var(--line)}
+tr.sel td{background:var(--sage-soft)}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <span class="label">View</span><div class="seg" id="view"></div>
+  <span class="label">State</span><div class="seg" id="state"></div>
+  <span class="label">Theme</span><div class="seg" id="theme"></div>
+  <div class="note small muted" id="note"></div>
+</div>
+
+<div class="hdr"><span class="logo">fact</span><span class="proj">fact ▾</span><span class="muted">Home · Insights</span></div>
+<div class="tabs"><a>Runs</a><a class="on">Tasks</a><a>Workflows</a><a>Inbox</a><a>Insights</a></div>
+<div class="page" id="app"></div>
+<div class="ann" id="ann"></div>
+<div id="overlay"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const S = { view: "plan", variant: "a", state: 2, theme: "light", tab: "spec" };
+const VIEWS = [["plan", "Planning session"], ["tasks", "Tasks list"]];
+const STATES = [[1, "1 · Planner asking"], [2, "2 · Plan ready"], [3, "3 · Commit dialog"]];
+const THEMES = [["light", "Light"], ["dark", "Dark"]];
+const dot = (c, p) => `<span class="dot${p ? " pulse" : ""}" style="--c:var(--status-${c})"></span>`;
+const chip = (c, w, p) => `<span class="chip">${dot(c, p)}${w}</span>`;
+
+const NOTES = {
+  plan: {
+    a: "The conversation is the page. The plan (Spec, Tasks) sits in a live side panel and changes while you talk. The composer is docked at the bottom and carries every action: Abandon, Pause, Send, and once the planner says the plan is complete, Commit plan. Nothing on top.",
+  },
+  tasks: { a: "A task has one state: Idea, Planning (a planning run is open), Planned, Ready, Running, Needs you, In review, Done, Closed. One Status filter replaces Drafts, Ideas and the Planning phase dropdown." },
+};
+
+const header = () => `
+  <div style="display:flex;gap:16px;align-items:flex-start;padding-bottom:16px">
+    <div style="flex:1"><div class="small muted"><a>Tasks</a> / <span class="mono">fact:fact/plan-7</span></div>
+      <h1>Retry budget for webhook deliveries</h1>
+      <div class="small muted" style="margin-top:4px">Planning session · from the idea <a class="mono">gh:Kahncode/fact#412</a> · 6 turns · $0.84</div></div>
+    ${S.state === 1 ? chip("running", "Planner is thinking", true) : chip("waiting", "Waiting for you")}
+  </div>`;
+
+const chat = () => `
+  <div class="scroll">
+    <div class="msg user"><div class="label">You</div>Webhook deliveries that fail should retry, but not forever. Plan it.</div>
+    <div class="msg"><div class="who"><b>Planner</b><span class="small muted">read 4 files</span></div>
+      Two things decide the shape. How should a delivery that keeps failing end?
+      <div class="choices"><button class="btn sm">Drop after N tries</button><button class="btn sm">Park for a person</button><button class="btn sm tertiary">Something else…</button></div></div>
+    <div class="msg user"><div class="label">You</div>Park for a person, after 5 tries.</div>
+    <div class="disc">▸ <b>Edited</b> docs/spec/12-integrations.md <b>+14 −2</b> · <b>Drafted</b> 3 tasks</div>
+    ${S.state === 1 ? `<div class="msg"><div class="who"><b>Planner</b>${dot("running", true)}</div>One more question: should the 5-try limit be a setting or a constant?
+      <div class="choices"><button class="btn sm">A setting</button><button class="btn sm">A constant</button></div></div>`
+    : `<div class="msg"><div class="who"><b>Planner</b></div>That covers it. The plan: one spec change, three tasks (the delivery table first, then the retry loop and the parked-delivery card on Needs you). Edit anything on the right, or tell me what to change.</div>`}
+  </div>`;
+
+const planPanel = () => `
+  <div class="side">
+    <div class="sidehead"><div class="seg2" role="group">
+      <button aria-pressed="${S.tab === "spec"}" data-tab="spec">Spec<span class="n">1</span></button>
+      <button aria-pressed="${S.tab === "tasks"}" data-tab="tasks">Tasks<span class="n">3</span></button></div>
+      <span class="live" style="margin-left:auto">${S.state === 1 ? dot("running", true) + " editing live" : dot("passed") + " up to date"}</span></div>
+    <div class="body">${S.tab === "spec" ? specBody() : tasksBody()}</div>
+  </div>`;
+
+const specBody = () => `
+  <div class="surf file"><div class="fh"><span class="mono small">docs/spec/12-integrations.md</span><span class="chip tag" style="margin-left:auto">+14 −2</span></div>
+  <div class="diff"><div class="small muted">@@ Webhooks</div><div class="del">- A failed delivery is recorded and dropped.</div>
+  <div class="add">+ A failed delivery retries up to <b>5</b> times with backoff,</div><div class="add">+ then is parked: a task_held card asks a person.</div><div class="add">+ The limit is the setting webhooks.max_tries.</div></div></div>
+  <div class="small muted">Nothing is pushed until you commit the plan.</div>`;
+
+const card = (t, tag, extra) => `<div class="surf card"><div class="top"><span class="t">${t}</span>${tag}</div><div class="meta">${extra}</div></div>`;
+const tasksBody = () =>
+  card("Store delivery attempts", chip("passed", "new"), `<span class="chip tag">type:feature</span><span class="chip tag">complexity:small</span><span class="chip">Ready ▾</span>`) +
+  card("Retry failed deliveries with backoff", chip("passed", "new"), `<span class="chip tag">type:feature</span><span class="chip">depends on #1</span><span class="chip">Planned ▾</span>`) +
+  card("Park a delivery after the last try", chip("passed", "new"), `<span class="chip tag">type:feature</span><span class="chip">depends on #2</span><span class="chip">Planned ▾</span>`) +
+  card(`<s>Webhook retries</s> Retry budget for webhook deliveries`, chip("waiting", "edited · idea #412 becomes this"), `<span class="chip">the idea's body is replaced by the spec</span>`);
+
+const composer = () => {
+  const ready = S.state >= 2;
+  const guide = ready
+    ? `<div class="callout success"><span style="flex:1"><b>The plan is complete:</b> 1 spec file, 3 new tasks, #412 updated. Look it over on the right, ask for changes, or commit.</span></div>`
+    : `<div class="callout neutral"><span style="flex:1">The planner is still asking questions. Answer it, or Pause to come back later: the session keeps everything.</span></div>`;
+  return `<div class="dock" data-approved="layout and behaviour: Abandon, Pause, Send, Commit plan beside the composer; copy not final">
+    ${guide}
+    <textarea class="field" rows="2" placeholder="${ready ? "Ask for a change to the plan…" : "Answer the planner…"}"></textarea>
+    <div class="bar"><button class="btn" title="Throw the session away">Abandon</button><button class="btn" title="Leave it as it is; reopen it to resume">Pause</button>
+      <span class="sp small muted" style="text-align:right"><span class="kbd">Enter</span> send · <span class="kbd">Shift</span>+<span class="kbd">Enter</span> new line</span>
+      <button class="btn ${ready ? "" : "primary"}">Send</button>
+      ${ready ? `<button class="btn primary" data-commit>Commit plan <span class="mono">1 + 3</span></button>` : `<button class="btn" disabled title="The planner has not finished its plan">Commit plan</button>`}
+    </div></div>`;
+};
+
+const planView = () => {
+  return header() + `<div class="plan" data-approved="layout: a full-page conversation with a live Spec and Tasks side panel, the composer docked at the bottom; behaviour: Commit plan enabled only when the planner says the plan is complete"><div class="col" style="min-height:0">${chat()}${composer()}</div>${planPanel()}</div>`;
+};
+
+const tasksView = () => {
+  const rows = [
+    ["Retry budget for webhook deliveries", "fact:fact/plan-7", chip("waiting", "Planning", true), "now"],
+    ["Cache invalidation on project delete", "gh:Kahncode/fact#431", chip("queued", "Idea"), "2 d"],
+    ["Show cost per workflow on Insights", "gh:Kahncode/fact#418", chip("queued", "Planned"), "5 d"],
+    ["Pool token rotation", "gh:Kahncode/fact#402", chip("passed", "Ready · #2 in queue"), "6 d"],
+    ["Fix flaky temporal test", "gh:Kahncode/fact#399", chip("running", "Running", true), "7 d"],
+    ["Rename Insights merge buckets", "gh:Kahncode/fact#392", chip("passed", "Done"), "9 d"],
+  ];
+  return `<div style="display:flex;align-items:center;gap:16px;padding-bottom:16px"><h1 style="flex:1">Tasks</h1><button class="btn primary">New task</button></div>
+  <div style="display:flex;gap:8px;padding-bottom:12px;align-items:center"><span class="label">Status</span>
+    ${["All", "Idea", "Planning", "Planned", "Ready", "Running", "Done"].map((s, i) => `<span class="chip" style="height:32px;${i === 2 ? "background:var(--sage-soft);border-color:var(--sage-ink)" : ""}">${s}</span>`).join("")}</div>
+  <div class="surf" data-approved="layout: the Status filter with the task states, Planning as a state, one status chip per row"><table><thead><tr><th>Task</th><th>Key</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+  ${rows.map((r, i) => `<tr class="${i === 0 ? "sel" : ""}"><td>${r[0]}</td><td class="mono small muted">${r[1]}</td><td>${r[2]}</td><td class="small muted">${r[3]}</td></tr>`).join("")}</tbody></table></div>
+  <div class="small muted" style="padding-top:8px">The filter shows <b>Planning</b>: sessions in progress. <b>Idea</b> means needs planning and no session is open.</div>`;
+};
+
+const dialog = () => `<div class="scrim"><div class="dlg" role="dialog" aria-label="Commit plan" data-approved="behaviour: the commit dialog lists the writes in order; copy not final">
+  <div style="display:flex"><h2 style="flex:1">Commit plan</h2><button class="btn sm" data-close>Close</button></div>
+  <div class="small muted">Nothing has reached the repository or GitHub until now. Commit does these in order and ends the session.</div>
+  <ol><li><span class="num">1</span><span><b>Push the spec</b> to main: <span class="mono small">docs/spec/12-integrations.md</span> (+14 −2)</span></li>
+  <li><span class="num">2</span><span><b>Create 3 tasks</b> in Kahncode/fact: two <span class="chip">Planned</span> and one <span class="chip">Ready</span>, linked by their dependencies</span></li>
+  <li><span class="num">3</span><span><b>Turn idea #412 into the spec</b> of the first task (its title and body are replaced)</span></li></ol>
+  <div class="callout attention"><span>A step that fails stops there and can be retried: creating tasks is safe to repeat.</span></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-close>Back to the plan</button><button class="btn primary">Commit plan</button></div></div></div>`;
+
+const ANN = {
+  a: [["Footer carries every action", "Abandon (confirm; the session ends, its conversation and proposal are kept), Pause (release the workspace and leave; the next message resumes), Send, Commit plan. The top of the page has only the title and the state."],
+      ["Commit waits for the planner", "Disabled with a tooltip while the planner is still asking. It enables when the planner's answer says the plan is complete, and any new message disables it again."],
+      ["Live plan", "Spec and Tasks refresh while the planner works (the dot pulses). A person's edit to a card reaches the planner on its next turn and is stored in the proposal."]],
+};
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  const seg = (id, items, key) => ($(id).innerHTML = items.map(([v, l]) => `<button aria-pressed="${S[key] === v}" data-k="${key}" data-v="${v}">${l}</button>`).join(""));
+  seg("#view", VIEWS, "view"); seg("#state", STATES, "state"); seg("#theme", THEMES, "theme");
+  $("#note").textContent = NOTES[S.view][S.variant];
+  const planState = S.state === 3 ? 2 : S.state;
+  const keep = S.state; S.state = planState;
+  $("#app").innerHTML = S.view === "plan" ? planView() : tasksView();
+  S.state = keep;
+  $("#overlay").innerHTML = S.view === "plan" && S.state === 3 ? dialog() : "";
+  $("#ann").innerHTML = S.view === "plan" ? ANN[S.variant].map(([t, b]) => `<div class="surf"><h3>${t}</h3><span class="muted">${b}</span></div>`).join("") : "";
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button,[data-commit]"); if (!t) return;
+  if (t.dataset.k) { S[t.dataset.k] = t.dataset.k === "state" ? Number(t.dataset.v) : t.dataset.v; render(); }
+  else if (t.dataset.tab) { S.tab = t.dataset.tab; render(); }
+  else if (t.dataset.commit !== undefined) { S.state = 3; render(); }
+  else if (t.dataset.close !== undefined) { S.state = 2; render(); }
+});
+render();
+</script>
+</body>
+</html>
