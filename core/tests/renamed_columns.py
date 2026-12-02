@@ -8,7 +8,7 @@ import importlib.util
 from pathlib import Path
 
 VERSIONS = Path(__file__).resolve().parents[1] / "migrations" / "versions"
-MIGRATION = VERSIONS / "20261202_1100_e9a1c3d5f7b0_owner_qualified_names.py"
+MIGRATION = VERSIONS / "20261202_1200_f0b2d4e6a8c1_owner_qualified_names.py"
 
 
 def _before() -> dict[tuple[str, str], str]:

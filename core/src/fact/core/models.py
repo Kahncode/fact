@@ -4,9 +4,8 @@ ORM models: runs and their records, notifications, the scheduler switch and the 
 Projects, repositories, runs, run outputs, steps, notifications, the audit log, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
 `fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in
-`fact.core.webhook_models`, the runners' heartbeats and the pools' pauses in `fact.core.runner_models`, the factory
-versions the API ran in
-`fact.core.version_models`.
+`fact.core.webhook_models`, the runners' heartbeats, the pools' pauses, the GitHub runners' dispatches and the run
+tokens in `fact.core.runner_models`, the factory versions the API ran in `fact.core.version_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
@@ -29,7 +28,12 @@ from fact.core.enums import (
     StartedBy,
     StepStatus,
 )
-from fact.core.runner_models import PoolPause, RunnerHeartbeat  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
+    GitHubDispatch,
+    PoolPause,
+    RunnerHeartbeat,
+    RunToken,
+)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (

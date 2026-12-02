@@ -6,9 +6,9 @@ owner qualified names: rename `steps.kind`, `notifications.kind`, `run_outputs.k
 
 Breaking (it renames columns): an older generation's worker and API read the old names; `API_COMPAT` moves with it.
 
-Revision ID: e9a1c3d5f7b0
-Revises: d8f0b2c4e6a9
-Create Date: 2026-12-02 11:00:00.000000
+Revision ID: f0b2d4e6a8c1
+Revises: e9a1c3d5f7b0
+Create Date: 2026-12-02 12:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -16,8 +16,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "e9a1c3d5f7b0"  # pragma: allowlist secret
-down_revision: str | None = "d8f0b2c4e6a9"  # pragma: allowlist secret
+revision: str = "f0b2d4e6a8c1"  # pragma: allowlist secret
+down_revision: str | None = "e9a1c3d5f7b0"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True

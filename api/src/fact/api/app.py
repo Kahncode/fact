@@ -13,6 +13,7 @@ from fact.api.projects import sync_projects
 from fact.api.routers import (
     artifacts,
     auth,
+    github_jobs,
     github_webhook,
     health,
     human,
@@ -135,6 +136,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, pool_pauses.router)
     mount(app, runner_heartbeat.router)
     mount(app, runner_github.router)
+    mount(app, github_jobs.router)
     mount(app, runner_projects.router)
     mount(app, temporal_tokens.router)
     mount(app, version.router)

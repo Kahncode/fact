@@ -26,6 +26,7 @@ from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
 from fact.worker import presigned
+from fact.worker.cancellation import cancellation
 from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
 
 log = get_logger(__name__)
@@ -176,6 +177,13 @@ class StepReporter:
             with bind_run(run_id, ctx.step_id):
                 try:
                     yield ctx
+                except asyncio.CancelledError as exc:
+                    cancelled = cancellation(exc)
+                    ctx.log(f"step {cancelled.message}")
+                    ctx.log(cancelled.detail)
+                    log.warning("step_cancelled", outcome=cancelled.outcome, detail=cancelled.detail)
+                    ctx.finish(cancelled.outcome, cancelled.message, usage=ctx.reported_usage)
+                    raise
                 except BaseException as exc:
                     error = limit_text(f"{type(exc).__name__}: {exc}", SUMMARY_MAX_BYTES)
                     ctx.log(f"step failed: {error}")

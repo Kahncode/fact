@@ -950,6 +950,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/github-job/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Job Credentials
+         * @description Exchange the job's OIDC token for its run's credentials.
+         */
+        post: operations["github_job_credentials_api_v1_runner_github_job_credentials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/heartbeat": {
         parameters: {
             query?: never;
@@ -2299,6 +2319,20 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * GitHubJobCredentials
+         * @description What a GitHub runners job runs its run with; never logged, never in a Temporal payload.
+         */
+        GitHubJobCredentials: {
+            /** Harness */
+            harness: {
+                [key: string]: string;
+            };
+            /** Run Id */
+            run_id: string;
+            session: components["schemas"]["IssuedToken"];
+            temporal: components["schemas"]["IssuedToken"];
+        };
         /** GitHubTokenIn */
         GitHubTokenIn: {
             access: components["schemas"]["Access"];
@@ -2406,6 +2440,16 @@ export interface components {
         InstructionIn: {
             /** Text */
             text: string;
+        };
+        /** IssuedToken */
+        IssuedToken: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
         };
         /**
          * LabelAction
@@ -6482,6 +6526,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubIdentityOut"];
+                };
+            };
+        };
+    };
+    github_job_credentials_api_v1_runner_github_job_credentials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJobCredentials"];
                 };
             };
         };
