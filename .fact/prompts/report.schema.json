@@ -1,0 +1,238 @@
+{
+  "$defs": {
+    "ProposedTask": {
+      "description": "A task to create. `labels` are its other labels (type, complexity); `ready` and `priority` add theirs.",
+      "properties": {
+        "ref": {
+          "description": "Names the task within the proposal.",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "title": {
+          "description": "A conventional commit subject.",
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "body": {
+          "default": "",
+          "description": "Markdown, the plan: every section but the acceptance criteria.",
+          "title": "Body",
+          "type": "string"
+        },
+        "acceptance_criteria": {
+          "description": "Each one checkable, one per item.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Acceptance Criteria",
+          "type": "array"
+        },
+        "labels": {
+          "description": "Its type:* and complexity:* (type:epic on a parent).",
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "enum": [
+                "urgent",
+                "high",
+                "medium",
+                "low"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Left out: medium.",
+          "title": "Priority"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The ref of its parent in the proposal, or an existing key.",
+          "title": "Parent"
+        },
+        "depends_on": {
+          "description": "Refs or keys of the tasks it cannot be done before: only true needs.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "ready": {
+          "default": false,
+          "description": "True when its plan is complete (fact:ready), else planned.",
+          "title": "Ready",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref",
+        "title"
+      ],
+      "title": "ProposedTask",
+      "type": "object"
+    },
+    "TaskEdit": {
+      "description": "Changes to an existing task: only the fields set change.\n\n`body` replaces the person's text (the factory's context section stays); `acceptance_criteria` replaces the body's\n`Acceptance criteria` section; `parent` and `depends_on` add a parent link and blocked-by links, never remove one.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "acceptance_criteria": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Acceptance Criteria"
+        },
+        "add_labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Add Labels",
+          "type": "array"
+        },
+        "remove_labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Remove Labels",
+          "type": "array"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "enum": [
+                "urgent",
+                "high",
+                "medium",
+                "low"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent"
+        },
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "ready": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ready"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "TaskEdit",
+      "type": "object"
+    }
+  },
+  "description": "The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle.",
+  "properties": {
+    "create": {
+      "items": {
+        "$ref": "#/$defs/ProposedTask"
+      },
+      "title": "Create",
+      "type": "array"
+    },
+    "edit": {
+      "items": {
+        "$ref": "#/$defs/TaskEdit"
+      },
+      "title": "Edit",
+      "type": "array"
+    }
+  },
+  "title": "Proposal",
+  "type": "object",
+  "required": [
+    "create",
+    "edit"
+  ]
+}
