@@ -3,6 +3,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
 import type * as React from "react";
 
+import { ReadOnlyHint } from "@/components/read-only";
+import { useReadOnly } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -41,7 +43,9 @@ const buttonVariants = cva(
 
 /**
  * A button. `pending` is its action in flight: the button is disabled, busy, and shows a spinner before its label
- * until the action settles, so a click always answers at once. Every button that calls the API passes it.
+ * until the action settles, so a click always answers at once. Every button that calls the API passes it. `writes`
+ * marks a call to action that changes the project (or opens the form that does): a `read` viewer sees it disabled,
+ * with the public view's tooltip (`@/lib/access`).
  */
 function Button({
   className,
@@ -49,6 +53,7 @@ function Button({
   size,
   asChild = false,
   pending = false,
+  writes = false,
   disabled,
   children,
   ...props
@@ -56,7 +61,9 @@ function Button({
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
     pending?: boolean;
+    writes?: boolean;
   }) {
+  const readOnly = useReadOnly() && writes;
   if (asChild) {
     return (
       <Slot className={cn(buttonVariants({ variant, size, className }))} {...props}>
@@ -64,10 +71,10 @@ function Button({
       </Slot>
     );
   }
-  return (
+  const button = (
     <button
       className={cn(buttonVariants({ variant, size, className }))}
-      disabled={disabled === true || pending}
+      disabled={disabled === true || pending || readOnly}
       aria-busy={pending || undefined}
       {...props}
     >
@@ -75,6 +82,7 @@ function Button({
       {children}
     </button>
   );
+  return readOnly ? <ReadOnlyHint>{button}</ReadOnlyHint> : button;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- shadcn/ui exports the variants with the component

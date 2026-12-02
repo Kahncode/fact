@@ -2566,7 +2566,7 @@ export interface components {
          * NotificationKind
          * @enum {string}
          */
-        NotificationKind: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "step_notice" | "error" | "usage_wait";
+        NotificationKind: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "step_notice" | "error";
         /**
          * NotificationList
          * @description A page of the list, and how many match its filters over every page (the badge's number).
@@ -3662,7 +3662,7 @@ export interface components {
          * @description What a run going on waits for.
          * @enum {string}
          */
-        RunWait: "gate" | "review" | "ci" | "usage_limit";
+        RunWait: "gate" | "review" | "ci";
         /** RunnerHeartbeatIn */
         RunnerHeartbeatIn: {
             /** Machine Id */
@@ -4087,7 +4087,7 @@ export interface components {
          * StepOutcome
          * @enum {string}
          */
-        StepOutcome: "passed" | "failed_checks" | "failed_error" | "needs_human" | "over_budget" | "stopped_by_monitor" | "stopped" | "rate_limited";
+        StepOutcome: "passed" | "failed_checks" | "failed_error" | "needs_human" | "over_budget" | "stopped_by_monitor" | "stopped";
         /**
          * StepStatus
          * @enum {string}
@@ -4365,8 +4365,6 @@ export interface components {
             outcome: string | null;
             /** Prs */
             prs?: components["schemas"]["RunPR"][];
-            /** Resume At */
-            resume_at?: string | null;
             stage?: components["schemas"]["CurrentStage"] | null;
             /** Status */
             status: string;

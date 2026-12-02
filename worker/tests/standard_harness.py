@@ -17,7 +17,6 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
-    RECORD_RUN_WAITING,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
     RESTORE_SESSION,
@@ -36,7 +35,6 @@ from fact.core.activity_contract import (
     RunFinishedInput,
     RunSlotInput,
     RunStartedInput,
-    RunWaitingInput,
     SessionFileInput,
     ShellStepInput,
     StepOutcomeInput,
@@ -110,10 +108,6 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
         self._call(RECORD_STEP_OUTCOME, spec)
-
-    @activity.defn(name=RECORD_RUN_WAITING)
-    async def record_run_waiting(self, spec: RunWaitingInput) -> None:
-        self._call(RECORD_RUN_WAITING, spec)
 
     @activity.defn(name=RECORD_RUN_SLOT)
     async def record_run_slot(self, spec: RunSlotInput) -> bool:
@@ -255,7 +249,6 @@ async def workers(
         fakes.record_run_finished,
         fakes.record_output,
         fakes.record_step_outcome,
-        fakes.record_run_waiting,
         fakes.record_run_slot,
         fakes.prepare_workspace,
         fakes.teardown_workspace,

@@ -85,7 +85,7 @@ class _Collector:
         result = self._build(exit_code, stderr)
         # only a run that failed was cut short: Claude Code may go on after a rejected event (extra usage)
         limited = result.is_error and (self.rejected or bool(LIMIT_TEXT_RE.search(result.final_message)))
-        return result.model_copy(update={"usage_windows": self.windows, "rate_limited": limited})
+        return result.model_copy(update={"usage_windows": self.windows, "limit_refused": limited})
 
     def _build(self, exit_code: int, stderr: str) -> HarnessResult:
         if not self.results:

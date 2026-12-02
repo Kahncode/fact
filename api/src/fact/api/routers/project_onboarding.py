@@ -16,6 +16,7 @@ whose name is free again. The run and the task belong to the factory project, so
 from datetime import UTC, datetime
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import factory_admin, project, service
 from fact.api.auth.resolvers import by_project
@@ -117,11 +118,13 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     try:
-        project = await register(session, body.name, body.home, branch)
+        project = await register(session, request.app.state.settings, body.name, body.home, branch)
         await session.commit()
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
     key = (await open_task(session, body.name, body.home)).key
+    await audit.record(session, request, "project.create", body.name, project=project, detail={"home": body.home})
+    await session.commit()
     out = await project_out(session, project, request.state.viewer)
     run_id, error = await _start(request, session, key)
     return ProjectCreated(**out.model_dump(), task_key=key, run_id=run_id, start_error=error)
@@ -130,7 +133,8 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
 async def _start(request: Request, session: AsyncSession, key: str) -> tuple[str | None, str | None]:
     """Start the onboarding task as Run now does; the run's id, or why it did not start."""
     try:
-        started = await start_task(request.app.state, RunStart(task_key=key, project=FACTORY_PROJECT), session)
+        body = RunStart(task_key=key, project=FACTORY_PROJECT)
+        started = await start_task(request.app.state, body, session, user=request.state.viewer.user_id)
     except HTTPException as exc:
         log.warning("onboarding_start_failed", task_key=key, error=str(exc.detail))
         return None, str(exc.detail)
@@ -193,8 +197,10 @@ async def abandon(
     row = await session.scalar(select(Project).where(Project.id == row.id).with_for_update())
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    actor = await audit.actor_of(session, request.state.viewer, row)  # before its roles go with it
     try:
         deleted = await delete_rows(session, row)
+        await audit.record(session, actor, "project.abandon", project, detail={"stopped_run": answer.stopped_run})
         await session.commit()
     except ProjectBusyError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

@@ -34,8 +34,8 @@ def test_steering_is_capped_to_the_newest_text() -> None:
 
 def test_status_says_why_the_run_waits() -> None:
     flow = FactWorkflow()
-    flow.fact_run.human.note_waiting("usage limit until 2030-01-02 15:01 UTC")
-    assert flow.status().waiting == "usage limit until 2030-01-02 15:01 UTC"
+    flow.fact_run.human.note_waiting("waiting for a free slot of its runner pool")
+    assert flow.status().waiting == "waiting for a free slot of its runner pool"
     flow.fact_run.human.note_waiting(None)
     assert flow.status().waiting is None
 

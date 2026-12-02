@@ -69,6 +69,12 @@ class RunTrigger(StrEnum):
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
 
 
+class AuditVia(StrEnum):
+    """How a person reached what they acted on, when not by a role on its project (`audit_log.via`)."""
+
+    FACTORY_ADMIN = "factory_admin"  # a factory admin, on a project they have no role on
+
+
 class StartedBy(StrEnum):
     """Who started a run (`runs.started_by`): a person decides whether its end notifies (`run_finished`)."""
 
@@ -99,7 +105,6 @@ class StepOutcome(StrEnum):
     OVER_BUDGET = "over_budget"
     STOPPED_BY_MONITOR = "stopped_by_monitor"
     STOPPED = "stopped"
-    RATE_LIMITED = "rate_limited"  # the agent hit the subscription usage limit; the workflow waits and resumes it
 
 
 class NotificationKind(StrEnum):
@@ -110,11 +115,10 @@ class NotificationKind(StrEnum):
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
-    USAGE_WAIT = "usage_wait"  # a run paused on the Claude usage limit until its reset
 
 
-# Kinds that only inform: reading one resolves it. A failed run and a usage pause ask nothing: the scheduler retries a
-# failure, a hold (`task_held`) asks for what a person must do, and a pause resumes by itself. Every other kind asks a
+# Kinds that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
+# hold (`task_held`) asks for what a person must do. Every other kind asks a
 # person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`); none is ever
 # dismissed by hand.
 INFORMATIONAL_KINDS: frozenset[str] = frozenset(
@@ -122,7 +126,6 @@ INFORMATIONAL_KINDS: frozenset[str] = frozenset(
         NotificationKind.RUN_FINISHED,
         NotificationKind.STEP_NOTICE,
         NotificationKind.RUN_FAILED,
-        NotificationKind.USAGE_WAIT,
     }
 )
 
@@ -142,5 +145,4 @@ DEFAULT_SEVERITY: dict[NotificationKind, NotificationSeverity] = {
     NotificationKind.TASK_HELD: NotificationSeverity.WARNING,
     NotificationKind.STEP_NOTICE: NotificationSeverity.INFO,
     NotificationKind.ERROR: NotificationSeverity.ERROR,
-    NotificationKind.USAGE_WAIT: NotificationSeverity.INFO,
 }

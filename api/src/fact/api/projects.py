@@ -7,6 +7,10 @@ from `fact.yaml`. At start, in a dev environment only, the API imports the proje
 (a project already registered under that name is left as it is), with a deprecation warning: a deleted project it
 still lists comes back there at the next start.
 
+Each start also ensures the organizations `_factory` and `default` and gives every project without one its organization
+(`fact.api.organizations`): `_factory`, internal, for the factory project and for every project of a dev environment,
+`default` otherwise; a project registered later gets its organization the same way.
+
 The factory project (`_factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
 pointing at the `factory/` folder of the checkout the API runs from; each start points it there again, so a pinned
 API names its own pin. No name a person chooses starts with `_` (`check_chosen_name`): `POST /api/v1/projects` refuses
@@ -19,6 +23,7 @@ starts and the runners' project list read, give the active projects only; `regis
 
 from pathlib import Path
 
+from fact.api import organizations
 from fact.core.db import byte_order
 from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT, check_chosen_name, factory_ref, is_factory
@@ -105,7 +110,9 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
         except ValueError as exc:
             log.warning("fact_yaml_project_refused", project=ref.name, error=str(exc))
             continue
-        session.add(Project(name=ref.name, home_repo=ref.home, path=ref.path.as_posix() if ref.path else None))
+        path = ref.path.as_posix() if ref.path else None
+        organization = await organizations.for_new_project(session, settings, ref.name)
+        session.add(Project(name=ref.name, home_repo=ref.home, path=path, organization=organization))
         known.add(ref.name)
         added.append(ref.name)
     log.warning(
@@ -119,14 +126,15 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
 
 
 async def _register_factory(session: AsyncSession, settings: Settings) -> bool:
-    """Register the factory project when missing, else point it at this checkout; mark it internal; True when added."""
+    """Register the factory project when missing, else point it at this checkout; in `_factory`; True when added."""
     ref = factory_ref(settings)
     path = ref.path.as_posix() if ref.path else None
+    organization = await organizations.for_new_project(session, settings, FACTORY_PROJECT)
     project = await session.scalar(select(Project).where(Project.name == FACTORY_PROJECT))
     if project is None:
-        session.add(Project(name=ref.name, home_repo=ref.home, path=path, internal=True))
+        session.add(Project(name=ref.name, home_repo=ref.home, path=path, organization=organization))
         return True
-    project.home_repo, project.path, project.internal = ref.home, path, True
+    project.home_repo, project.path, project.organization = ref.home, path, organization
     return False
 
 
@@ -148,6 +156,9 @@ async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSe
     """
     At start: import the projects `fact.yaml` still lists (once each, dev only), then refresh their repositories.
 
+    Before refreshing, it registers the factory project and gives every project without an organization one,
+    ensuring the organizations `_factory` and `default`.
+
     Outside a dev environment the deprecated list is ignored: the registry is the database's alone.
     """
     async with sessions() as session, session.begin():
@@ -155,5 +166,6 @@ async def sync_projects(settings: Settings, sessions: async_sessionmaker[AsyncSe
         if await _register_factory(session, settings) and FACTORY_PROJECT not in added:
             added.append(FACTORY_PROJECT)
         await session.flush()
+        assigned = await organizations.assign_missing(session, settings)
         await _refresh_repositories(session)
-    log.info("projects_synced", imported=added)
+    log.info("projects_synced", imported=added, organization_assigned=assigned)

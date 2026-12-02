@@ -1,12 +1,11 @@
 import type { Schemas } from "@/api/client";
-import { apiDate, formatUntil } from "@/lib/format";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import { shortKey, taskRepo } from "@/lib/task-key";
 import type { Status } from "@/lib/status";
 
 // A task's status on the Tasks page, in a few words the UI writes from the API's structured fields (never a hold
 // sentence from the API): while a run goes, the run's own words (Starting, its stage, Waiting for you, for review or
-// CI, Paused on usage limit); else its place in the queue (Ready, #n in queue), what holds it, Planned, or Done and
+// CI); else its place in the queue (Ready, #n in queue), what holds it, Planned, or Done and
 // Closed. An optional detail line holds only links or a number: a PR, the tasks it waits on, its place in the queue.
 // Things that hold the whole project (paused, an incompatible fact, a factory problem) read in one word: the page's banner says why.
 
@@ -65,11 +64,6 @@ export function runStatus(run: TaskRun): TaskStatus {
       return { label: "Waiting for review", tone: TONES.waiting, detail: openPR(run), runId };
     case "ci":
       return { label: "Waiting for CI", tone: TONES.running, detail: openPR(run), runId };
-    case "usage_limit": {
-      const until = run.resume_at && formatUntil(apiDate(run.resume_at));
-      const detail = until ? { kind: "text" as const, text: `until ${until}` } : undefined;
-      return { label: "Paused on usage limit", tone: TONES.waiting, detail, runId };
-    }
     default:
       break;
   }

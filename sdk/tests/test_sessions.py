@@ -1,18 +1,10 @@
 """When an agent session is resumed: `interrupted_session`, `retry_reason` and `error_retry_context`."""
 
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fact.core.activity_contract import AGENT_INTERRUPTED
-from fact.sdk.sessions import (
-    LIMIT_FALLBACK,
-    error_retry_context,
-    interrupted_session,
-    limit_resume_at,
-    limit_session,
-    retry_reason,
-)
+from fact.sdk.sessions import error_retry_context, interrupted_session, retry_reason
 from fact.sdk.types import StepOutcome, StepResult
 from temporalio.exceptions import (
     ActivityError,
@@ -78,30 +70,6 @@ def test_retry_reason(result: StepResult, expected: str | None) -> None:
     assert retry_reason(result) == expected
 
 
-@pytest.mark.parametrize("outcome", [StepOutcome.PASSED, BLOCKED, StepOutcome.RATE_LIMITED, StepOutcome.FAILED_CHECKS])
+@pytest.mark.parametrize("outcome", [StepOutcome.PASSED, BLOCKED, StepOutcome.FAILED_CHECKS])
 def test_only_failed_error_is_tried_again(outcome: StepOutcome) -> None:
     assert error_retry_context(StepResult(outcome=outcome, session_id="s")) is None
-
-
-NOW = datetime(2030, 1, 2, 12, 0, tzinfo=UTC)
-
-
-def _limited(**outputs: Any) -> StepResult:  # noqa: ANN401
-    return StepResult(outcome=StepOutcome.RATE_LIMITED, outputs=outputs, session_id="s-step")
-
-
-def test_limit_resume_at_reads_the_output() -> None:
-    at = datetime(2030, 1, 5, 9, 30, tzinfo=UTC)
-    assert limit_resume_at(_limited(resume_at=at.isoformat()), NOW) == at
-    assert limit_resume_at(_limited(resume_at="2030-01-05T09:30:00"), NOW) == at  # no offset: UTC
-
-
-@pytest.mark.parametrize("outputs", [{}, {"resume_at": "soon"}, {"resume_at": None}])
-def test_limit_resume_at_falls_back_to_now_plus_30_minutes(outputs: dict[str, Any]) -> None:
-    assert limit_resume_at(_limited(**outputs), NOW) == NOW + LIMIT_FALLBACK
-
-
-def test_limit_session_prefers_the_output_then_the_step() -> None:
-    assert limit_session(_limited(session_id="s-out")) == "s-out"
-    assert limit_session(_limited()) == "s-step"
-    assert limit_session(StepResult(outcome=StepOutcome.RATE_LIMITED)) is None

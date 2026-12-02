@@ -19,7 +19,6 @@ const STEP_OUTCOME_LABELS: Record<string, string> = {
   over_budget: "Over budget",
   stopped_by_monitor: "Stopped by a monitor",
   stopped: "Stopped",
-  rate_limited: "Usage limit",
 };
 
 interface Stated {
@@ -53,9 +52,7 @@ export function runStatus({ status, outcome }: Stated): Status {
 export function stepStatus({ status, outcome }: Stated): Status {
   if (status === "queued") return "queued";
   if (status === "running") return "running";
-  if (status === "waiting" || outcome === "needs_human" || outcome === "rate_limited") {
-    return "waiting";
-  }
+  if (status === "waiting" || outcome === "needs_human") return "waiting";
   if (outcome === "passed") return "passed";
   if (outcome === "stopped") return "queued";
   return "failed";

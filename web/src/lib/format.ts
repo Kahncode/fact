@@ -46,17 +46,6 @@ export function formatExact(date: Date): string {
   return exact.format(date);
 }
 
-const untilFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-/** "Sun 3:00 PM" in the local time zone: when a wait (the usage limit's) ends, within the week. */
-export function formatUntil(date: Date): string {
-  return untilFormat.format(date);
-}
-
 const ZONED = /(Z|[+-]\d\d:?\d\d)$/;
 
 /** A time from the API. The API's times are UTC; one stored without its zone (SQLite drops it) is UTC too. */

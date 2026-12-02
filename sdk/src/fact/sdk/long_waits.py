@@ -1,15 +1,15 @@
 """
-Long waits, a component of the run: a run waiting on a person or a usage reset holds no slot and no workspace.
+Long waits, a component of the run: a run waiting on a person holds no slot and no workspace.
 
-A long wait (a gate, an agent's question, a review, a usage pause) may last weeks, so before it the run gives its slot
+A long wait (a gate, an agent's question, a review) may last weeks, so before it the run gives its slot
 back (`fact.sdk.slots`), then checkpoints its branch and tears its sandbox and workspace down (`enter`;
-`10-observability.md`, Run queue). When the wait is inside an agent session (a question, a usage pause), the session's
+`10-observability.md`, Run queue). When the wait is inside an agent session (a question), the session's
 file goes to the artifact store first (`save_session`). The next step that needs a workspace prepares a fresh one from
 the remote task branch and runs setup again (`Run.workspace`), and the sessions saved are put back in it (`restore`),
 so `--resume` keeps the agent's context. Waiting for CI is not a long wait: it keeps both.
 
 Nothing is lost to the teardown: a workspace whose commits a checkpoint could not push, whose clones hold changes no
-commit has (a session that asked or hit the usage limit before committing), or whose session could not be saved, is
+commit has (a session that asked before committing), or whose session could not be saved, is
 kept through the wait (a warning in the workflow's log), so the session resumes on the files it left. A stop during the wait
 needs no workspace: the handoff note names the commits pushed.
 

@@ -37,6 +37,35 @@ export async function signedIn(): Promise<boolean> {
   }
 }
 
+/** The project a page of it names (`/projects/<project>/...`), else nothing. */
+export function projectOfPath(pathname: string): string | undefined {
+  const match = /^\/projects\/([^/]+)/.exec(pathname);
+  if (!match?.[1]) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether a signed-out browser may open `pathname` (docs/spec/11-ui-and-notifications.md, Public view): a page of a
+ * project the API lets it read, a public one; a private or unknown one answers 404, and every other page is signed in.
+ * An API out of reach lets the page show its own offline state, as `signedIn` does.
+ */
+export async function openSignedOut(pathname: string): Promise<boolean> {
+  const project = projectOfPath(pathname);
+  if (project === undefined) return false;
+  try {
+    const { response } = await api.GET("/api/v1/projects/{project}", {
+      params: { path: { project } },
+    });
+    return response.ok;
+  } catch {
+    return true;
+  }
+}
+
 /** Exchange a Supabase access token for the session cookie; false when the API refuses it. */
 export async function startSession(accessToken: string): Promise<boolean> {
   const { response } = await api.POST("/api/v1/auth/session", {

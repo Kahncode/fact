@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { RunPage } from "@/routes/run";
+import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { serveOutput } from "@/test/output";
 import { http, server } from "@/test/server";
@@ -109,7 +110,7 @@ function serve(queued: string[] = []) {
     http.get("/api/v1/runs/{run_id}/status", ({ response }) =>
       response(200).json({ stage: "implement", attempt: 2, instructions: [...queued] }),
     ),
-    http.get("/api/v1/runs", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
     serveOutput("transcript", []).handler,
     serveOutput("log", []).handler,
     http.untyped.get("/api/v1/artifacts/*", () => new HttpResponse(null, { status: 404 })), // no inputs
@@ -337,4 +338,27 @@ test("the task's newest run, failed, starts the task again with Run now", async 
   fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
 
   await expect.poll(() => started).toMatchObject({ task_key: "gh:o/r#12", project: "demo" });
+});
+
+test("a public view shows the run's actions and its gate's answer, each off with why", async () => {
+  serve();
+  const needs = {
+    notification_id: 3,
+    run_id: "r1",
+    kind: "gate_waiting",
+    title: "gh:o/r#12 waits for you at gate needs_human-1",
+    body: "Ship the plan?",
+    task_key: "gh:o/r#12",
+    link: null,
+    gate_id: "needs_human-1",
+  };
+  server.use(
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json({ ...RUN, needs })),
+  );
+  renderWithRouter(asReader(<Harness />));
+
+  for (const name of ["Add instruction", "Stop", "Approve", "Reject"]) {
+    await expectReadOnly(await screen.findByRole("button", { name }));
+  }
+  await expectReadOnly(screen.getByLabelText("Reply"));
 });

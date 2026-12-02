@@ -153,7 +153,6 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         AnswerWaitActivities(github).wait_for_answer,
         MergeActivities(github).merge_change_set,
         control.record_run_started,
-        control.record_run_waiting,
         control.record_run_slot,
         control.record_run_finished,
         control.record_output,

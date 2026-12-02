@@ -14,7 +14,7 @@ The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.paus
 from datetime import datetime
 from typing import Annotated
 
-from fact.api import pool_pauses
+from fact.api import audit, pool_pauses
 from fact.api.auth import POOL, USER
 from fact.api.auth.authenticator import MACHINE_HEADER, Caller
 from fact.api.auth.classes import AuthClass
@@ -62,6 +62,9 @@ async def pause_pool(pool: str, body: PauseIn, request: Request, session: Sessio
     _defined(request, pool)
     set_by, only_later = _setter(request)
     pause, changed = await pool_pauses.set_pause(session, pool, body.until, body.reason, set_by, only_later=only_later)
+    if changed:  # a person's (a runner is no actor: nothing recorded)
+        await audit.record(session, request, "pool.pause", pool, detail={"until": pause.paused_until.isoformat()})
+        await session.commit()
     return PauseSet(pause=pause, changed=changed)
 
 
@@ -70,6 +73,8 @@ async def clear_pool_pause(pool: str, request: Request, session: Session, backgr
     """Clear the pool's pause, then fill it and the pools it blocks."""
     _defined(request, pool)
     if await pool_pauses.clear(session, pool):
+        await audit.record(session, request, "pool.resume", pool)
+        await session.commit()
         for name in blocked_by(pool, request.app.state.settings.pools):
             background.add_task(start_ready, request.app.state, name)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

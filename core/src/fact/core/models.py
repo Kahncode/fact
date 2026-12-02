@@ -1,7 +1,7 @@
 """
 ORM models: runs and their records, notifications, the scheduler switch and the task mirror.
 
-Projects, repositories, runs, run outputs, steps, notifications, the scheduler switch, the pool locks,
+Projects, repositories, runs, run outputs, steps, notifications, the audit log, the scheduler switch, the pool locks,
 and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
 `fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in
 `fact.core.webhook_models`, the runners' heartbeats and the pools' pauses in `fact.core.runner_models`, the factory
@@ -47,7 +47,7 @@ from sqlalchemy import (
     false,
 )
 from sqlalchemy.engine import Dialect
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 USD = Numeric(12, 6)
 
@@ -86,6 +86,19 @@ def _ts(*, nullable: bool = True, default_now: bool = False) -> Mapped[Any]:
     return mapped_column(UTCDateTime(), nullable=nullable, default=utcnow if default_now else None)
 
 
+class Organization(Base):
+    """
+    The owner of projects: `_factory` (the factory's own) or `default` (every other), rows the API ensures at start.
+
+    No UI or API of its own yet (`docs/spec/16-decisions.md`, Organizations are rows, not a UI).
+    """
+
+    __tablename__ = "organizations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+
+
 class Project(Base):
     """The project registry: a project exists when it has a row (`fact.api.projects`), not when `fact.yaml` names it."""
 
@@ -101,8 +114,14 @@ class Project(Base):
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # `onboarding` (`fact.core.enums.ProjectStatus`): nothing of it is loaded or scheduled until it is activated
     status: Mapped[str] = mapped_column(String(20), default=ProjectStatus.ACTIVE, server_default=ProjectStatus.ACTIVE)
-    # the factory's own (`_factory`, set by the API at every start): only a factory admin reaches it (`fact.api.auth.access`)
+    # unused since `organization_id` replaced it (a project of the `_factory` organization is internal); dropped later
     internal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # its owner (`fact.api.organizations`, set at registration and at every API start for a project without one); a
+    # project of `_factory` is internal: only a factory admin reaches it (`fact.api.auth.access`)
+    organization_id: Mapped[int | None] = mapped_column(
+        ForeignKey("organizations.id", name="fk_projects_organization_id_organizations")
+    )
+    organization: Mapped[Organization | None] = relationship(lazy="selectin")
     # `private` or `public` (`fact.core.enums.ProjectVisibility`): set through `PUT /projects/{project}/visibility`
     visibility: Mapped[str] = mapped_column(
         String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
@@ -136,6 +155,8 @@ class Run(Base):
     trigger: Mapped[str] = mapped_column(String(20), default=RunTrigger.MANUAL, server_default=RunTrigger.MANUAL.value)
     # `person` or `scheduler` (`StartedBy`): only a person's run notifies `run_finished`
     started_by: Mapped[str] = mapped_column(String(20), default=StartedBy.PERSON, server_default=StartedBy.PERSON.value)
+    # the person who started it (`users.id`), when one did: Run now, Plan, New task, a new project's onboarding
+    started_by_user: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     worker_version: Mapped[str | None] = mapped_column(String(64))  # the build id: `<factory SHA[:12]>+<config>`
     home_sha: Mapped[str | None] = mapped_column(String(64))
     fact_version: Mapped[str | None] = mapped_column(String(32))  # `fact.core.version.VERSION` of its worker
@@ -159,7 +180,7 @@ class Run(Base):
     # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
     # whether the run holds one of its pool's slots (`max_concurrent_runs` counts these): from its start until a long
-    # wait (a gate, a question, a review, a usage pause) gives it back, and again from a grant (`fact.api.slots`)
+    # wait (a gate, a question, a review) gives it back, and again from a grant (`fact.api.slots`)
     holds_slot: Mapped[bool] = mapped_column(Boolean, default=True, server_default=false(), index=True)
     # when the run, its long wait over with work to do, asked for a slot again: `start_next` grants the oldest first
     wants_slot_at: Mapped[datetime | None] = _ts()
@@ -313,6 +334,27 @@ class Notification(Base):
     resolved_at: Mapped[datetime | None] = _ts()  # what it asked for no longer applies; NULL while in the inbox
     dedupe_key: Mapped[str] = mapped_column(String(300), unique=True)  # one notification per run state
     refusal: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # a refused version's `fact.core.refusals.Refusal`
+
+
+class AuditEntry(Base):
+    """
+    One action a person took, appended by `fact.api.audit.record` and never updated: the audit log.
+
+    `actor` is the person's `users.id`, never anonymized; `via` is `factory_admin` when a factory admin acted on a
+    project they have no role on. `project_id` is the project acted on (None for a factory-wide action, and for a
+    project's own deletion, whose name is in `subject`); a project's rows go with it (`fact.api.project_delete`).
+    """
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+    actor: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    via: Mapped[str | None] = mapped_column(String(20))  # `factory_admin` (`fact.core.enums.AuditVia`)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
+    action: Mapped[str] = mapped_column(String(50))  # `run.stop`, `gate.answer`, ... (`fact.api.audit`)
+    subject: Mapped[str] = mapped_column(String(300))  # what it was done to: a run id, a task key, a project name
+    detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
 
 
 class SchedulerSwitch(Base):

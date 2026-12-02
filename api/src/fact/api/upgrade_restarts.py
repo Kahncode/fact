@@ -3,7 +3,7 @@ What a cloud upgrade reads and records (`docs/spec/19-cloud.md`, Upgrades, items
 
 `upgrade_runs` lists every open run pinned to a version other than the API's, with when its version stopped being
 current (the drain limit counts from it) and whether it is in a long wait (it holds no slot and asks for none: a gate,
-a question, a review wait, a usage pause, `fact.sdk.slots`), and every run the upgrade stopped whose task has not
+a question, a review wait, `fact.sdk.slots`), and every run the upgrade stopped whose task has not
 started again yet. The upgrade's progress is a row per run it stopped (`UpgradeRestart`), so a control worker
 restarted part way finds it here. Every time is the API's (`now` with them), so the worker compares no clock of its own.
 """

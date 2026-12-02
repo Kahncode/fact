@@ -12,6 +12,7 @@ while it is due.
 from dataclasses import replace
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import factory_admin
 from fact.api.deps import get_session
@@ -183,7 +184,9 @@ def _planning(found: FoundTask) -> FoundTask:
     return replace(found, workflow=workflow)
 
 
-async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool, plan: bool) -> Run:
+async def _reserve(  # noqa: PLR0913 - the run's fields
+    session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool, plan: bool, user: int | None
+) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
 
@@ -207,6 +210,7 @@ async def _reserve(session: AsyncSession, found: FoundTask, wf_type: str, *, sch
             complexity=task.complexity,
             trigger=_trigger(scheduled=scheduled, plan=plan),
             started_by=StartedBy.SCHEDULER if scheduled else StartedBy.PERSON,
+            started_by_user=user,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
         )
@@ -240,14 +244,21 @@ async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) 
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
     """Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`)."""
-    return await start_task(request.app.state, body, session)
+    started = await start_task(request.app.state, body, session, user=request.state.viewer.user_id)
+    project = await session.scalar(select(Project).where(Project.name == started.project))
+    await audit.record(session, request, "run.start", started.run_id, project=project)
+    await session.commit()
+    return started
 
 
-async def start_task(state: State, body: RunStart, session: AsyncSession, *, plan: bool = False) -> RunStarted:
+async def start_task(
+    state: State, body: RunStart, session: AsyncSession, *, plan: bool = False, user: int | None = None
+) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
 
-    With `plan`, the project's planning workflow runs on the task, a draft's only workflow.
+    With `plan`, the project's planning workflow runs on the task, a draft's only workflow. `user` is the person who
+    starts it (`runs.started_by_user`), None for the scheduler or the factory itself.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
@@ -267,7 +278,7 @@ async def start_task(state: State, body: RunStart, session: AsyncSession, *, pla
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, session, found)
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan)
+        run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user)
         wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)

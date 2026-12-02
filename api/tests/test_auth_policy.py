@@ -4,19 +4,22 @@ from collections.abc import AsyncIterator
 from http import HTTPStatus
 
 import pytest
+from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.auth.access import Action, Principal, Viewer, can
 from fact.api.auth.policy import Kind, Policy, factory_admin, project, public, route_policies, runner, service, webhook
 from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run, by_task
 from fact.api.auth.session import COOKIE
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import MirroredTask, Organization, Project, Run
 from fact.core.settings import Settings
 from fastapi import APIRouter, FastAPI
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
+
+FACTORY, DEFAULT = Organization(name=FACTORY_ORGANIZATION), Organization(name=DEFAULT_ORGANIZATION)
 
 
 @pytest.mark.parametrize("action", list(Action))
@@ -32,17 +35,17 @@ from httpx import ASGITransport, AsyncClient
 )
 def test_can(principal: Principal, action: Action, *, normal: bool, internal: bool) -> None:
     viewer = Viewer(principal, pool="local" if principal is Principal.RUNNER else None)
-    assert can(viewer, Project(name="acme", internal=False), action) is normal
-    assert can(viewer, Project(name=FACTORY_PROJECT, internal=True), action) is internal
+    assert can(viewer, Project(name="acme", organization=DEFAULT), action) is normal
+    assert can(viewer, Project(name=FACTORY_PROJECT, organization=FACTORY), action) is internal
 
 
 def test_an_anonymous_visitor_only_reads_a_public_project_that_is_not_internal() -> None:
     anonymous = Viewer(Principal.ANONYMOUS)
-    public = Project(name="acme", internal=False, visibility="public")
+    public = Project(name="acme", organization=DEFAULT, visibility="public")
     assert can(anonymous, public, Action.READ)
     assert not can(anonymous, public, Action.WRITE)
-    assert not can(anonymous, Project(name="acme", internal=False, visibility="private"), Action.READ)
-    assert not can(anonymous, Project(name="_factory", internal=True, visibility="public"), Action.READ)
+    assert not can(anonymous, Project(name="acme", organization=DEFAULT, visibility="private"), Action.READ)
+    assert not can(anonymous, Project(name="_factory", organization=FACTORY, visibility="public"), Action.READ)
 
 
 def test_a_route_s_policy_is_read_from_its_dependant() -> None:
@@ -86,7 +89,8 @@ def _app(app: FastAPI) -> FastAPI:
 async def seeded(app: FastAPI) -> FastAPI:
     async with app.state.sessions() as session, session.begin():
         acme, other = Project(name="acme", home_repo="o/acme"), Project(name="other", home_repo="o/other")
-        hidden = Project(name="hidden", home_repo="o/hidden", internal=True)
+        factory = (await organizations.ensure(session))[FACTORY_ORGANIZATION]
+        hidden = Project(name="hidden", home_repo="o/hidden", organization=factory)
         session.add_all([acme, other, hidden])
         await session.flush()
         for run_id, owner in [("r-acme", acme), ("r-other", other), ("r-hidden", hidden)]:

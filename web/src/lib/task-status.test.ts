@@ -185,23 +185,11 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
   expect([status.label, status.detail]).toEqual([label, detail]);
 });
 
-test("a run going on links its status to the run, and a usage pause says until when", () => {
-  const paused = taskStatus(
-    task({
-      queue: "running",
-      last_run: run({
-        id: "r9",
-        status: "waiting",
-        waiting_for: "usage_limit",
-        resume_at: "2026-11-30T14:00:00Z",
-      }),
-    }),
+test("a run going on links its status to the run", () => {
+  const waiting = taskStatus(
+    task({ queue: "running", last_run: run({ id: "r9", status: "waiting", waiting_for: "gate" }) }),
   );
-  expect(paused).toMatchObject({ label: "Paused on usage limit", runId: "r9" });
-  expect(paused.detail).toMatchObject({
-    kind: "text",
-    text: expect.stringMatching(/^until /) as string,
-  });
+  expect(waiting).toMatchObject({ label: "Waiting for you", runId: "r9" });
 });
 
 test("a held task joining Next up reads Ready after the tasks it waits on", () => {

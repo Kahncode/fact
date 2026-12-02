@@ -304,7 +304,6 @@ async def test_a_paused_project_still_shows_each_tasks_own_hold(
 
 async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: AsyncClient, github: MirrorGitHub) -> None:
     await _mirror(app, github)
-    resume = "2026-01-01T14:00:00+00:00"
     steps = {  # the task's latest run's status, and its steps oldest first: (stage, kind, status, outcome, outputs)
         1: ("running", [("implement", "agent", "running", None, None)]),
         3: (
@@ -312,7 +311,7 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
             [("implement", "agent", "finished", "passed", None), ("wait_for_review", "github", "waiting", None, None)],
         ),
         5: ("waiting", [("needs_human", "gate", "waiting", None, None)]),
-        6: ("waiting", [("implement", "agent", "finished", "rate_limited", {"resume_at": resume})]),
+        6: ("waiting", [("implement", "agent", "finished", "failed_error", None)]),  # between steps: no wait
     }
     ids = {n: await _add_run(client, n, f"gh:acme/app#{n}", status=status) for n, (status, _) in steps.items()}
     async with app.state.sessions() as session:
@@ -327,10 +326,10 @@ async def test_each_latest_run_says_what_it_waits_for(app: FastAPI, client: Asyn
 
     runs = {t["id"]: t["last_run"] for t in (await client.get(TASKS)).json() if t["last_run"]}
 
-    where = {i: (r["stage"]["label"], r["waiting_for"], r["resume_at"]) for i, r in runs.items()}
+    where = {i: (r["stage"]["label"], r["waiting_for"]) for i, r in runs.items()}
     assert where == {
-        "1": ("Implementing", None, None),
-        "3": ("wait_for_review", "review", None),
-        "5": ("needs_human", "gate", None),
-        "6": ("Implementing", "usage_limit", "2026-01-01T14:00:00Z"),
+        "1": ("Implementing", None),
+        "3": ("wait_for_review", "review"),
+        "5": ("needs_human", "gate"),
+        "6": ("Implementing", None),
     }

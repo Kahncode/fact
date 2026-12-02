@@ -18,8 +18,9 @@ from fact.api.project_access.github import AccessUnresolvedError, ResponseHook, 
 from fact.api.project_access.rows import aware, record
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import ProjectStatus
+from fact.core.factory_project import FACTORY_ORGANIZATION
 from fact.core.github.app import GitHubApp
-from fact.core.models import Project
+from fact.core.models import Organization, Project
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,8 +52,9 @@ class Limits:
 
 
 async def accessible_projects(session: AsyncSession) -> list[Project]:
-    """Return the projects a person can have a role on: active, and not the factory's own (internal)."""
-    query = select(Project).where(Project.status == ProjectStatus.ACTIVE, Project.internal.is_(False))
+    """Return the projects a person can have a role on: active, and not the factory's own (internal: of the `_factory` organization)."""
+    internal = Project.organization.has(Organization.name == FACTORY_ORGANIZATION)
+    query = select(Project).where(Project.status == ProjectStatus.ACTIVE, ~internal)
     return list(await session.scalars(query.order_by(Project.id)))
 
 

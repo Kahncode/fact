@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import httpx
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.access import Principal
 from fact.api.auth.policy import project
@@ -313,6 +314,8 @@ async def mark_ready(
         view = await _open_issue(source, project, key, running)
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
     await _write_through(request, session, background, view.task.key)
+    await audit.record(session, request, "task.ready", view.task.key)
+    await session.commit()
     return TaskOut.of(_marked_ready(view, running))
 
 
@@ -330,6 +333,8 @@ async def release_task(
     running = await _running(session, project)
     if is_internal(key):  # its row is its truth: written there, no hydrate
         await release_internal(session, project, key)
+        await audit.record(session, request, "task.release", key)
+        await session.commit()
         background.add_task(start_project_pool, request.app.state, project)
         return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
     async with _source(request.app.state.settings, session, project) as source:
@@ -337,6 +342,8 @@ async def release_task(
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await _write_through(request, session, background, view.task.key)
     log.info("task_released", task_key=view.task.key)
+    await audit.record(session, request, "task.release", view.task.key)
+    await session.commit()
     return TaskOut.of(_released(view, running))
 
 

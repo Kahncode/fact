@@ -8,6 +8,7 @@ then the issue is hydrated into the mirror (best effort), whose change fills the
 An internal task keeps these fields in its schedule's file (422); a closed issue is 409.
 """
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
@@ -85,4 +86,6 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
     if add or remove:
         await _write_through(request, session, background, view.task.key)
         log.info("task_labels_set", task_key=view.task.key, add=add, remove=remove)
+        await audit.record(session, request, "task.labels", view.task.key, detail={"add": add, "remove": remove})
+        await session.commit()
     return TaskOut.of(await _view(request, session, project, view.task.key))

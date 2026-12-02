@@ -16,10 +16,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
+from fact.api import organizations
 from fact.api.app import create_app
 from fact.api.auth import pool_tokens
 from fact.core.artifacts import step_key
 from fact.core.enums import StepStatus
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
 from fact.core.github import GitHubError
 from fact.core.models import MirroredTask, Notification, Project, Run, Step
@@ -165,7 +167,10 @@ async def seeded_app(settings: Settings, homes: Path) -> AsyncIterator[Seeded]:
 async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: bool, home: Path) -> dict[str, str]:
     now, run_id = datetime.now(UTC), f"r-{name}"
     async with app.state.sessions() as session, session.begin():
-        row = Project(name=name, home_repo=f"o/{name}", visibility=visibility, internal=internal, path=str(home))
+        organization = (await organizations.ensure(session))[FACTORY_ORGANIZATION if internal else DEFAULT_ORGANIZATION]
+        row = Project(
+            name=name, home_repo=f"o/{name}", visibility=visibility, organization=organization, path=str(home)
+        )
         session.add(row)
         await session.flush()
         session.add(

@@ -43,10 +43,10 @@ function desktop(): typeof Notification | undefined {
   return "Notification" in window ? window.Notification : undefined;
 }
 
-function useAskOnce() {
+function useAskOnce(enabled: boolean) {
   useEffect(() => {
     const api = desktop();
-    if (api?.permission !== "default" || localStorage.getItem(ASKED_KEY)) {
+    if (!enabled || api?.permission !== "default" || localStorage.getItem(ASKED_KEY)) {
       return;
     }
     const ask = () => {
@@ -61,16 +61,19 @@ function useAskOnce() {
     document.addEventListener("pointerdown", ask);
     document.addEventListener("keydown", ask);
     return remove;
-  }, []);
+  }, [enabled]);
 }
 
-/** Show a desktop notification for each notification created while the app is open. */
-export function useDesktopNotifications() {
-  useAskOnce();
+/**
+ * Show a desktop notification for each notification created while the app is open; none for a public view
+ * (`enabled` false), whose viewer has no notifications.
+ */
+export function useDesktopNotifications(enabled = true) {
+  useAskOnce(enabled);
   const navigate = useNavigate();
   const client = useQueryClient();
-  const recent = useQuery(notificationsQuery({ resolved: "all", limit: RECENT }));
-  const projects = useQuery(projectsQuery);
+  const recent = useQuery({ ...notificationsQuery({ resolved: "all", limit: RECENT }), enabled });
+  const projects = useQuery({ ...projectsQuery, enabled });
   const seen = useRef<number | undefined>(undefined); // the newest id when the app opened, then the newest shown
 
   useEffect(() => {

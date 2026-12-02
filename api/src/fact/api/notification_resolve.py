@@ -8,12 +8,12 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   task sync's pull requests phase (`fact.api.sync.pull_requests`); or a review answered it: a `wait_for_review` gate
   step of the run finished (approved, changes requested, a PR merged or closed). A round asking for review again sends
   its own (`fact.sdk.change_set_flow`, one ask per review round).
-- `usage_wait`: its run runs again (resumed), or ended `stopped`.
-- `run_failed`, `usage_wait` and `task_held`: a later run of the same task was created (Run now releases a hold).
+- `run_failed`: its run ended `stopped`.
+- `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
-- `run_finished`, `step_notice`, `run_failed` and `usage_wait` (`INFORMATIONAL_KINDS`): read
+- `run_finished`, `step_notice` and `run_failed` (`INFORMATIONAL_KINDS`): read
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
   once a version of it loads (`fact.worker.refusals`, those without a project included), and a newer refusal of the
@@ -47,8 +47,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ENDED_CHANGE_SET = (ChangeSetState.MERGED, ChangeSetState.CLOSED)
-TASK_RUN_KINDS = (NotificationKind.RUN_FAILED, NotificationKind.USAGE_WAIT)
-RELEASED_BY_A_NEW_RUN = (*TASK_RUN_KINDS, NotificationKind.TASK_HELD)
+RELEASED_BY_A_NEW_RUN = (NotificationKind.RUN_FAILED, NotificationKind.TASK_HELD)
 REFUSAL_PREFIX = "version_refused:"
 
 
@@ -115,19 +114,17 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
 
 
 async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
-    """Resolve a resumed run's `usage_wait`; an ended run's gates; a stopped run's waits and failures."""
-    if run.status == RunStatus.RUNNING and was == RunStatus.WAITING:
-        await resolve(session, Notification.run_id == run.id, Notification.kind == NotificationKind.USAGE_WAIT)
+    """Resolve an ended run's gates; a stopped run's failure."""
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
     kinds: tuple[str, ...] = (NotificationKind.GATE_WAITING,)
     if run.outcome == RunOutcome.STOPPED:
-        kinds += TASK_RUN_KINDS
+        kinds += (NotificationKind.RUN_FAILED,)
     await resolve(session, Notification.run_id == run.id, Notification.kind.in_(kinds))
 
 
 async def run_created(session: AsyncSession, run: Run) -> None:
-    """Resolve the failures, usage waits and holds of the task's earlier runs, and its run-less hold: a run started."""
+    """Resolve the failures and holds of the task's earlier runs, and its run-less hold: a run started."""
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)

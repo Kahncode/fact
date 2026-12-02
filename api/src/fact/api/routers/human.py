@@ -10,6 +10,7 @@ Handlers are called by name from `fact.core.gates`; the API never imports `fact.
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
@@ -113,6 +114,8 @@ async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Re
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("gate_answered", run_id=run.id, gate_id=gate_id, decision=body.decision)
+    detail = {"gate_id": gate_id, "decision": body.decision, "note": body.note}
+    await audit.record(session, request, "gate.answer", run.id, detail=detail)
     return await touch(session, run)
 
 
@@ -127,6 +130,7 @@ async def steer(run_id: str, body: InstructionIn, request: Request, session: Ses
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("run_steered", run_id=run.id, chars=len(body.text))
+    await audit.record(session, request, "run.instruct", run.id, detail={"text": body.text})
     return await touch(session, run)
 
 
@@ -156,6 +160,7 @@ async def stop(run_id: str, body: StopIn, request: Request, session: Session, ba
     run, handle = await run_handle(request, session, run_id)
     if run.status == RunStatus.FINISHED:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} already ended {run.outcome}")
+    await audit.record(session, request, "run.stop", run.id, detail={"reason": body.reason, "force": body.force})
     if body.force:
         stopped = await _force_stop(request.app.state.settings, session, run, handle, body.reason)
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))

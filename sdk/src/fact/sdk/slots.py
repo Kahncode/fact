@@ -2,7 +2,7 @@
 The run's slot in its runner pool, a component of the run: given back for a long wait, asked for again after it.
 
 A slot covers compute, not the whole run (`10-observability.md`, Run queue). A run holds one from its start until a
-long wait (a gate, a question, a review, a usage pause), which gives it back first (`release`, through the
+long wait (a gate, a question, a review), which gives it back first (`release`, through the
 `record_run_slot` control activity, so the pool's next task may start). The next step that needs compute (an activity
 of the run's runner, or preparing its workspace) asks for one (`acquire`): its run row is marked `wants_slot`, and the
 run waits for the `slot_granted` signal, which `start_next` sends to the oldest such run before it starts any new

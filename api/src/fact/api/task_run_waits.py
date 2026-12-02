@@ -5,9 +5,7 @@ Read in bulk from the runs' steps, never from Temporal (the run page's live `sta
 
 - `gate`: its current step is a gate waiting for an answer (a plan to approve, a question to answer);
 - `review`: its current step is `ChangeSet`'s `wait_for_review`;
-- `ci`: its current step is `wait_for_ci`;
-- `usage_limit`: the run is `waiting` after an agent step the Claude usage limit refused, until that step's
-  `resume_at`.
+- `ci`: its current step is `wait_for_ci`.
 
 The current step is the latest not finished, else the latest, as the Runs page's `current_stage` reads it.
 """
@@ -19,7 +17,7 @@ from typing import Any
 
 from fact.api.run_schemas import CurrentStage
 from fact.core.activity_contract import WAIT_FOR_CI, WAIT_FOR_REVIEW
-from fact.core.enums import RunStatus, StepKind, StepOutcome, StepStatus
+from fact.core.enums import RunStatus, StepKind, StepStatus
 from fact.core.models import Run, Step
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -32,40 +30,27 @@ class RunWait(StrEnum):
     gate = "gate"
     review = "review"
     ci = "ci"
-    usage_limit = "usage_limit"
 
 
 class RunWhere(BaseModel):
     stage: CurrentStage | None = None
     waiting_for: RunWait | None = None
-    resume_at: datetime | None = None
 
 
 _STAGE_WAITS = {WAIT_FOR_REVIEW: RunWait.review, WAIT_FOR_CI: RunWait.ci}
 
 
-def _resume_at(outputs: Any) -> datetime | None:  # noqa: ANN401 - a step's JSON outputs
-    value = outputs.get("resume_at") if isinstance(outputs, dict) else None
-    try:
-        moment = datetime.fromisoformat(str(value)) if value else None
-    except ValueError:
+def _wait(step: Any) -> RunWait | None:  # noqa: ANN401 - a row of `_latest`
+    if step.status == StepStatus.FINISHED:
         return None
-    return moment.replace(tzinfo=UTC) if moment and moment.tzinfo is None else moment
-
-
-def _wait(run: Run, step: Any) -> tuple[RunWait | None, datetime | None]:  # noqa: ANN401 - a row of `_latest`
-    if step.status != StepStatus.FINISHED:
-        if step.kind == StepKind.GATE and step.status == StepStatus.WAITING:
-            return RunWait.gate, None
-        return _STAGE_WAITS.get(step.stage_id), None
-    if run.status == RunStatus.WAITING and step.outcome == StepOutcome.RATE_LIMITED:
-        return RunWait.usage_limit, _resume_at(step.outputs)
-    return None, None
+    if step.kind == StepKind.GATE and step.status == StepStatus.WAITING:
+        return RunWait.gate
+    return _STAGE_WAITS.get(step.stage_id)
 
 
 async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     """Each run's latest step not finished, else its latest step."""
-    columns = (Step.run_id, Step.stage_id, Step.kind, Step.status, Step.outcome, Step.outputs)
+    columns = (Step.run_id, Step.stage_id, Step.kind, Step.status)
     times = (Step.queued_at, Step.started_at)
     rows = (await session.execute(select(*columns, *times).where(Step.run_id.in_(run_ids)))).all()
     floor = datetime.min.replace(tzinfo=UTC)
@@ -92,6 +77,5 @@ async def run_waits(session: AsyncSession, runs: Sequence[Run]) -> dict[str, Run
             continue
         label = next((s.get("label") for s in run.manifest or [] if s.get("id") == step.stage_id), None)
         stage = CurrentStage(id=step.stage_id, label=label or step.stage_id, status=step.status)
-        waiting_for, resume_at = _wait(run, step)
-        found[run.id] = RunWhere(stage=stage, waiting_for=waiting_for, resume_at=resume_at)
+        found[run.id] = RunWhere(stage=stage, waiting_for=_wait(step))
     return found

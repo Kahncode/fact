@@ -19,17 +19,18 @@ import { TaskPage, TasksPage } from "@/routes/tasks";
 import { parseInsightsSearch } from "@/lib/insights";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
-import { LOGIN_PATH, signedIn } from "@/lib/session";
+import { LOGIN_PATH, openSignedOut, signedIn } from "@/lib/session";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/projects`,
 // `/new/project`, and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
-// A signed-out browser sees no page but `/login` (outside the app shell): any other goes there, and back to the page it
-// asked for once signed in.
+// A signed-out browser sees `/login` (outside the app shell) and the pages of a public project, read only (Public view);
+// any other page goes to `/login`, and back to the page it asked for once signed in.
 
 const rootRoute = createRootRoute({
   beforeLoad: async ({ location }) => {
-    if (location.pathname !== LOGIN_PATH && !(await signedIn())) {
+    if (location.pathname === LOGIN_PATH || (await signedIn())) return;
+    if (!(await openSignedOut(location.pathname))) {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
       throw redirect({ to: LOGIN_PATH, search: { redirect: location.href } });
     }
@@ -252,7 +253,7 @@ const projectOnboardingRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([
+export const routeTree = rootRoute.addChildren([
   loginRoute,
   homeRoute,
   projectsRoute,
