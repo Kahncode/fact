@@ -1,5 +1,8 @@
 import type { Schemas } from "@/api/client";
 import { LinkifiedText } from "@/components/linkified-text";
+import { Heading } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 
@@ -96,15 +99,17 @@ export function ClassificationSection({ run }: { run: Run }) {
   const assumed = assumptions(run);
   if (!classification && assumed.length === 0) return null;
   return (
-    <details aria-label="Classification" className="group rounded-md border bg-card p-3">
-      <summary className="cursor-pointer font-heading text-lg font-semibold">
-        Classification and assumptions
+    <details aria-label="Classification" className={cn(CARD, "group p-3")}>
+      <summary className="cursor-pointer">
+        <Heading level="section" className="inline">
+          Classification and assumptions
+        </Heading>
       </summary>
       <div className="mt-2 flex flex-col gap-2">
         {classification && <Verdict classification={classification} />}
         {assumed.length > 0 && (
           <div className="text-sm">
-            <h3 className="font-semibold">Assumptions</h3>
+            <Heading level="subsection">Assumptions</Heading>
             <ul className="list-disc pl-5">
               {assumed.map((item) => (
                 <li key={item}>

@@ -769,6 +769,18 @@ Continuation of `docs/decisions-2.md`, which reached the 300-line limit; earlier
 **Why:** `docs/spec/19-cloud.md` (Auth) and `docs/spec/16-decisions.md` (Every route declares a policy): access to a resource is decided by its own project through one `can`, so memberships, roles and public projects later change one function. The class guard stays on each route because `auth.mount` counts classes and the guard carries the session writes' `Origin` check.
 **Limits:** global, runner, service and webhook routes still have their class only (next issue); `mount` does not yet refuse a route without a policy; no anonymous access; `can` does not read `action` yet, so `read` and `write` decide alike today.
 
+### [2026-12-02 09:00] tokens.json generates the app's token CSS, both themes
+
+**Commit:** 505f3c8 feat(web): design tokens for both themes and the shared components
+**What:** #410. `scripts/design_system.py` writes the token block (light on `:root`, dark on `[data-theme="dark"]`, between `tokens:begin` and `tokens:end`) into `web/src/styles/index.css` as well as `docs/web/design/index.html`; `--check` fails when either is stale. The app's colour, field, badge, graph, ANSI and shadow tokens are no longer hand-written in `index.css`.
+**Why:** before, `--check` only compared the light tokens of the preview with the app's, so the dark theme would have been typed twice and could drift. One generated source keeps the preview and the app identical in both themes; hand edits to the block are overwritten and caught by CI.
+
+### [2026-12-02 09:10] Dark theme as a browser preference, applied before first paint
+
+**Commit:** 7bfa9f9 wip(web): migrate pages to the shared components, theme switch, both-theme e2e
+**What:** #410. The user menu chooses Light, Dark or System (default). `web/src/lib/theme.ts` saves Light or Dark in `localStorage` (`fact-theme`; System saves nothing and follows `prefers-color-scheme` live) and sets `data-theme` on `<html>`; an inline script in `web/index.html` applies the same rule before the bundle loads. Third-party palettes follow the tokens: `lib/ansi.ts` paints with `var(--ansi-0..15)`, React Flow inherits `color-scheme` and its `--xy-*` variables come from the tokens. `web/e2e/themes.spec.ts` renders every scenario page in both themes. This supersedes the M4 decision that dark mode waits for user accounts (`docs/spec/16-decisions.md`).
+**Why:** a per-browser choice needs no account or API, and the system default suits most people. Applying it from the module bundle would flash the light theme on every load, hence the inline script (its storage key kept in step with `theme.ts`). CSS variables for ANSI and the graph let one palette per theme switch without re-rendering.
+
 ### [2026-12-02 09:00] Project visibility: checked against GitHub once, when made public
 
 **Commit:** 486229f feat(api): projects.visibility and the visibility route; 530fb1f fix(api): refuse making a project public with 409 when the GitHub App is not configured

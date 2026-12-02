@@ -1,11 +1,14 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { CloseButton } from "@/components/ui/close-button";
+import { Dialog } from "@/components/ui/dialog";
+import { Heading } from "@/components/ui/heading";
+import { Input } from "@/components/ui/input";
+import { Surface } from "@/components/ui/surface";
 import { detailOf } from "@/lib/api-errors";
 import { formatCost } from "@/lib/insights";
 
@@ -16,7 +19,7 @@ import { formatCost } from "@/lib/insights";
 const FACTORY_PROJECT = "factory";
 
 const DANGER_OUTLINE =
-  "w-full shrink-0 border-status-failed/60 text-status-failed hover:bg-status-failed hover:text-white sm:w-44";
+  "w-full shrink-0 border-status-failed/60 text-status-failed hover:bg-destructive hover:text-destructive-foreground sm:w-44";
 
 /** A row: its words take the room left, its button keeps its place at the right (under them on a phone). */
 const ROW = "flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4";
@@ -54,7 +57,7 @@ function PauseRow({ project }: { project: Schemas["ProjectOut"] }) {
           </span>
         </div>
         <Button
-          variant="outline"
+          variant="secondary"
           pending={toggle.isPending}
           onClick={() => {
             toggle.mutate(!paused);
@@ -127,7 +130,8 @@ function useDelete(project: string, onDeleted: (project: string) => void) {
 
 /**
  * The dialog that deletes the project: what goes, that GitHub keeps everything, and a button enabled once the
- * project's name is typed. Escape, the close button or Cancel closes it.
+ * project's name is typed, which takes the focus on opening. Escape, the close button, a click beside it or Cancel
+ * closes it.
  */
 function DeleteDialog({
   project,
@@ -138,99 +142,63 @@ function DeleteDialog({
   onClose: () => void;
   onDeleted: (project: string) => void;
 }) {
-  const id = useId();
   const [typed, setTyped] = useState("");
   const summary = useQuery(deletionSummaryQuery(project));
   const remove = useDelete(project, onDeleted);
   const input = useRef<HTMLInputElement>(null);
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  });
-  useEffect(() => {
-    input.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
 
   const goes = summary.data
     ? `its ${count(summary.data.runs, "run", "runs")} (with their steps, logs and outputs) and ${count(summary.data.tasks, "task", "tasks")}, its costs (${summary.data.cost}) and its notifications`
     : "its runs (with their steps, logs and outputs) and tasks, its costs and its notifications";
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-ink/30 px-4 pt-[10vh]"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        className="flex w-full max-w-md flex-col gap-4 rounded-md border bg-popover p-5 shadow-lg"
+    <Dialog title={`Delete ${project}`} onClose={onClose} initialFocus={input}>
+      <p className="text-sm">
+        This deletes {project} from fact at once, with {goes}. It cannot be undone.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        Nothing on GitHub changes: issues, labels, pull requests, branches and the App installation
+        stay as they are, so adding the repository again picks them up.
+      </p>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed === project) remove.mutate();
+        }}
       >
-        <div className="flex items-center justify-between">
-          <h2 id={`${id}-title`} className="font-heading text-lg">
-            Delete {project}
-          </h2>
-          <CloseButton label="Close" onClick={onClose} className="-mr-2" />
+        <label className="flex flex-col gap-1 text-sm">
+          <span>
+            Type <span className="font-mono font-medium">{project}</span> to confirm
+          </span>
+          <Input
+            ref={input}
+            mono
+            value={typed}
+            onChange={(event) => {
+              setTyped(event.target.value);
+            }}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        {remove.isError && (
+          <ErrorState message={`Could not delete the project: ${remove.error.message}`} />
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={typed !== project}
+            pending={remove.isPending}
+          >
+            Delete project
+          </Button>
         </div>
-        <p className="text-sm">
-          This deletes {project} from fact at once, with {goes}. It cannot be undone.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Nothing on GitHub changes: issues, labels, pull requests, branches and the App
-          installation stay as they are, so adding the repository again picks them up.
-        </p>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (typed === project) remove.mutate();
-          }}
-        >
-          <label className="flex flex-col gap-1 text-sm">
-            <span>
-              Type <span className="font-mono font-medium">{project}</span> to confirm
-            </span>
-            <input
-              ref={input}
-              value={typed}
-              onChange={(event) => {
-                setTyped(event.target.value);
-              }}
-              autoComplete="off"
-              spellCheck={false}
-              className="h-9 rounded-md border bg-card px-3 font-mono"
-            />
-          </label>
-          {remove.isError && (
-            <ErrorState message={`Could not delete the project: ${remove.error.message}`} />
-          )}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={typed !== project}
-              pending={remove.isPending}
-            >
-              Delete project
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -268,7 +236,7 @@ function DeleteRow({
         </div>
         {busy && !project.paused ? (
           <Button
-            variant="outline"
+            variant="secondary"
             pending={pause.isPending}
             onClick={() => {
               pause.mutate(true);
@@ -280,7 +248,7 @@ function DeleteRow({
           </Button>
         ) : (
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={busy}
             onClick={() => {
               setOpen(true);
@@ -318,13 +286,13 @@ export function DangerZone({
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-xl text-status-failed">
+      <Heading level="section" id={id} className="text-status-failed">
         Danger zone
-      </h2>
-      <div className="flex flex-col gap-4 rounded-md border border-status-failed/60 bg-card px-4 py-4">
+      </Heading>
+      <Surface className="flex flex-col gap-4 border-status-failed/60">
         <PauseRow project={project} />
         {project.name !== FACTORY_PROJECT && <DeleteRow project={project} onDeleted={onDeleted} />}
-      </div>
+      </Surface>
     </section>
   );
 }

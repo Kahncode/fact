@@ -1,5 +1,6 @@
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
+import { Heading } from "@/components/ui/heading";
 import { formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import { USAGE_HINTS } from "@/lib/usage";
@@ -101,9 +102,9 @@ export function TokensSection({
 }) {
   return (
     <section aria-labelledby="insights-tokens" className="flex flex-col gap-2">
-      <h2 id="insights-tokens" className="text-lg font-semibold">
+      <Heading id="insights-tokens" level="section">
         Tokens
-      </h2>
+      </Heading>
       <TokensTable tokens={insights.tokens} models={insights.models} />
     </section>
   );

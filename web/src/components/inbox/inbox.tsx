@@ -28,6 +28,7 @@ import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
 import { Empty, ErrorState, Loading } from "@/components/states";
+import { Heading } from "@/components/ui/heading";
 
 // The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item, filtered
 // by scope, a project's or every one. One list of everything open, each row its kind's icon (a question, a review, a
@@ -261,9 +262,9 @@ function InboxList({
   return (
     <div className="flex flex-col gap-3">
       <section aria-labelledby="inbox-factory" className="flex flex-col gap-1">
-        <h3 id="inbox-factory" className="px-3 text-xs font-medium text-muted-foreground">
+        <Heading id="inbox-factory" level="label" className="px-3">
           Factory
-        </h3>
+        </Heading>
         {itemList("Factory items", factory)}
       </section>
       {others.length > 0 && itemList("Items", others)}

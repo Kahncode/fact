@@ -190,7 +190,7 @@ export function FinishedView({
       <div ref={end} className="flex justify-center">
         {pages.isFetchingNextPage && <Loading label="Loading more…" />}
         {pages.hasNextPage && !pages.isFetchingNextPage && (
-          <Button variant="ghost" size="sm" onClick={more}>
+          <Button variant="secondary" size="sm" onClick={more}>
             Load more
           </Button>
         )}

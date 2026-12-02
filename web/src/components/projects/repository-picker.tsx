@@ -2,7 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { reachableRepositoriesQuery } from "@/api/queries";
+import { Icon } from "@/components/icons";
 import { ErrorState, Loading } from "@/components/states";
+import { Radio } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { CARD } from "@/components/ui/surface";
 import { GITHUB_APP_DOCS } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 
@@ -44,43 +48,40 @@ export function RepositoryPicker({
   const matching = repositories.filter((repo) => repo.full_name.toLowerCase().includes(needle));
   return (
     <div className="flex flex-col gap-3">
-      <input
+      <Input
         type="search"
         aria-label="Filter repositories"
         placeholder="Filter repositories"
+        icon={<Icon name="search" />}
         value={filter}
         onChange={(event) => {
           setFilter(event.target.value);
         }}
-        className="h-9 rounded-md border bg-card px-3 text-sm"
       />
-      <fieldset className="flex flex-col divide-y rounded-md border bg-card">
+      <fieldset className={cn(CARD, "flex flex-col divide-y")}>
         <legend className="sr-only">Home repository</legend>
         {matching.length === 0 && (
           <p className="px-4 py-3 text-sm text-muted-foreground">No repository matches.</p>
         )}
         {matching.slice(0, SHOWN).map((repo) => (
-          <label
+          <Radio
             key={repo.full_name}
+            name="home"
+            value={repo.full_name}
+            aria-label={repo.full_name}
+            checked={selected === repo.full_name}
+            disabled={Boolean(repo.project)}
+            onChange={() => {
+              onSelect(repo.full_name);
+            }}
             className={cn(
-              "flex items-center gap-3 px-4 py-2",
-              repo.project ? "text-muted-foreground" : "cursor-pointer hover:bg-accent",
+              "flex gap-3 px-4 py-2",
+              repo.project ? "cursor-default text-muted-foreground" : "hover:bg-accent",
             )}
           >
-            <input
-              type="radio"
-              name="home"
-              value={repo.full_name}
-              aria-label={repo.full_name}
-              checked={selected === repo.full_name}
-              disabled={Boolean(repo.project)}
-              onChange={() => {
-                onSelect(repo.full_name);
-              }}
-            />
             <code>{repo.full_name}</code>
-            {repo.project && <span className="text-sm">home of {repo.project}</span>}
-          </label>
+            {repo.project && <span>home of {repo.project}</span>}
+          </Radio>
         ))}
       </fieldset>
       {installUrl && (

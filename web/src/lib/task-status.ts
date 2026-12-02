@@ -2,6 +2,7 @@ import type { Schemas } from "@/api/client";
 import { apiDate, formatUntil } from "@/lib/format";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import { shortKey, taskRepo } from "@/lib/task-key";
+import type { Status } from "@/lib/status";
 
 // A task's status on the Tasks page, in a few words the UI writes from the API's structured fields (never a hold
 // sentence from the API): while a run goes, the run's own words (Starting, its stage, Waiting for you, for review or
@@ -24,20 +25,20 @@ export type StatusDetail =
 
 export interface TaskStatus {
   label: string;
-  /** The background class of its dot. */
-  tone: string;
+  /** The status its dot shows. */
+  tone: Status;
   detail?: StatusDetail | undefined;
   /** The run the status is about, while one goes: the status links to it. */
   runId?: string | undefined;
 }
 
 const TONES = {
-  queued: "bg-status-queued",
-  running: "bg-status-running",
-  waiting: "bg-status-waiting",
-  passed: "bg-status-passed",
-  failed: "bg-status-failed",
-} as const;
+  queued: "queued",
+  running: "running",
+  waiting: "waiting",
+  passed: "passed",
+  failed: "failed",
+} as const satisfies Record<Status, Status>;
 
 function openPR(run: TaskRun | null | undefined): StatusDetail | undefined {
   const pr = run?.prs?.find((each) => each.state !== "merged" && each.state !== "closed");

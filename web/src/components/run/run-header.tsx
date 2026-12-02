@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DetailHeader, Figure } from "@/components/detail-header";
+import { Callout } from "@/components/ui/callout";
 import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { StatusChip } from "@/components/ui/chip";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
-import { runState, runTone } from "@/lib/run-status";
+import { runState, runStatus } from "@/lib/run-status";
 import { waitReason } from "@/lib/run-wait";
+import { CARD } from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
 type Live = Schemas["WorkflowStatus"];
@@ -42,11 +45,11 @@ function Outcome({ run, live }: { run: Run; live: Live | undefined }) {
   const reason = waitReason(run, live);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <StatusChip tone={runTone(run)}>{runState(run)}</StatusChip>
+      <StatusChip status={runStatus(run)}>{runState(run)}</StatusChip>
       {reason && (
-        <span role="status" className="rounded-md bg-status-waiting/20 px-2 py-1 text-sm">
+        <Callout tone="attention" role="status" className="py-1">
           {reason}
-        </span>
+        </Callout>
       )}
     </div>
   );
@@ -91,7 +94,7 @@ export function RunHeader({
           {prs.length > 0 && (
             <ul aria-label="Pull requests" className="flex flex-wrap items-center gap-3">
               {prs.map((pr) => (
-                <li key={pr.url} className="rounded-md border bg-card px-2 py-1">
+                <li key={pr.url} className={cn(CARD, "px-2 py-1")}>
                   <PullRequestLink pr={pr} withRepo={repos.size > 1} />
                 </li>
               ))}

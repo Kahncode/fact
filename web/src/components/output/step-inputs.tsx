@@ -8,6 +8,7 @@ import {
 } from "@/components/output/fields-view";
 import { CopyBox } from "@/components/ui/copy-button";
 import type { StepInputs } from "@/lib/step-input";
+import { Surface } from "@/components/ui/surface";
 
 // The Inputs tab of a step's output: the structured inputs on its row, whole (Fields or JSON, as the Answer card shows
 // its answer), then a Script step's input file when too large for the row (`useStepInputs`). An agent step's prompt
@@ -45,19 +46,19 @@ function File({ text }: { text: string }) {
 /** The Prompt tab: the rendered prompt, whole, with its copy button. */
 export function PromptView({ text }: { text: string }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-md border bg-paper-raised p-3">
+    <Surface padding="compact" className="min-h-0 flex-1 overflow-auto">
       <CopyBox text={text} label="Copy prompt" className="rounded-md bg-paper-sunken">
         <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>
       </CopyBox>
-    </div>
+    </Surface>
   );
 }
 
 export function InputsView({ inputs }: { inputs: StepInputs }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto rounded-md border bg-paper-raised p-3">
+    <Surface padding="compact" className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto">
       {inputs.fields && <Fields fields={inputs.fields} />}
       {inputs.file !== undefined && <File text={inputs.file} />}
-    </div>
+    </Surface>
   );
 }

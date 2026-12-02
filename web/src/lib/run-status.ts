@@ -1,6 +1,7 @@
 import type { Schemas } from "@/api/client";
+import type { Status } from "@/lib/status";
 
-// How runs and steps read and which color they take (the status tokens of `src/styles/index.css`).
+// How runs and steps read and which status (colour) they take.
 
 export const OUTCOME_LABELS: Record<string, string> = {
   succeeded: "Succeeded",
@@ -38,26 +39,26 @@ export function runState({ status, outcome }: Stated): string {
   return outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "Ended";
 }
 
-/** The background class of a run's status dot. */
-export function runTone({ status, outcome }: Stated): string {
-  if (status === "queued") return "bg-status-queued";
-  if (status === "running") return "bg-status-running";
-  if (status === "waiting" || outcome === "needs_human") return "bg-status-waiting";
-  if (outcome === "failed") return "bg-status-failed";
-  if (outcome === "stopped") return "bg-status-queued";
-  return "bg-status-passed";
+/** The status a run's dot shows. */
+export function runStatus({ status, outcome }: Stated): Status {
+  if (status === "queued") return "queued";
+  if (status === "running") return "running";
+  if (status === "waiting" || outcome === "needs_human") return "waiting";
+  if (outcome === "failed") return "failed";
+  if (outcome === "stopped") return "queued";
+  return "passed";
 }
 
-/** The background class of a step's bar or dot. */
-export function stepTone({ status, outcome }: Stated): string {
-  if (status === "queued") return "bg-status-queued";
-  if (status === "running") return "bg-status-running";
+/** The status a step's bar or dot shows. */
+export function stepStatus({ status, outcome }: Stated): Status {
+  if (status === "queued") return "queued";
+  if (status === "running") return "running";
   if (status === "waiting" || outcome === "needs_human" || outcome === "rate_limited") {
-    return "bg-status-waiting";
+    return "waiting";
   }
-  if (outcome === "passed") return "bg-status-passed";
-  if (outcome === "stopped") return "bg-status-queued";
-  return "bg-status-failed";
+  if (outcome === "passed") return "passed";
+  if (outcome === "stopped") return "queued";
+  return "failed";
 }
 
 /** "Passed", "Checks failed", or the status while it is not finished. */

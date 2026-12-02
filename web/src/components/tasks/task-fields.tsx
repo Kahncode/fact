@@ -1,10 +1,10 @@
-import { Select } from "@/components/ui/select";
 import type { Schemas } from "@/api/client";
 import { useSetTaskLabels, type LabelsChange } from "@/api/task-label-queries";
 import { None, Section } from "@/components/tasks/sidebar-section";
 import { Priority } from "@/components/tasks/task-bits";
 import { Tag } from "@/components/ui/chip";
-import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
 type Detail = Schemas["TaskDetail"];
 
@@ -70,16 +70,14 @@ function ReadySwitch({
   disabled: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={ready}
+    <Switch
+      checked={ready}
       aria-label="Ready"
       disabled={disabled}
-      onClick={() => {
+      onChange={() => {
         onChange(!ready);
       }}
-      className="flex w-full items-center justify-between gap-2 rounded-md text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default"
+      className="w-full gap-2"
     >
       <span>
         {ready ? "Ready" : "Planned"}
@@ -87,21 +85,7 @@ function ReadySwitch({
           {ready ? " · the scheduler may start it" : " · not approved yet"}
         </span>
       </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative h-4 w-7 shrink-0 rounded-full transition-colors",
-          ready ? "bg-sage" : "bg-line",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute top-0.5 size-3 rounded-full bg-white transition-[left]",
-            ready ? "left-3.5" : "left-0.5",
-          )}
-        />
-      </span>
-    </button>
+    </Switch>
   );
 }
 

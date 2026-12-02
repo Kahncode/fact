@@ -16,8 +16,11 @@ import { KindIcon } from "@/components/inbox/kind-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
+import { Heading } from "@/components/ui/heading";
+import { CARD } from "@/components/ui/surface";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
+import { cn } from "@/lib/utils";
 
 export interface PaneProps {
   item: Notification;
@@ -65,9 +68,9 @@ function Asked(props: PaneProps) {
           · <RelativeTime value={item.created_at} />
         </span>
       </p>
-      <h2 className="reading text-lg leading-snug wrap-anywhere">
+      <Heading level="section" className="reading wrap-anywhere">
         <LinkifiedText text={item.title} />
-      </h2>
+      </Heading>
       {message && (
         <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">
           <LinkifiedText text={message} />
@@ -126,10 +129,10 @@ export function ItemPane(props: PaneProps) {
       ref={fillRef}
       aria-label="Inbox item"
       style={{ height }}
-      className="flex min-h-60 flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
+      className={cn(CARD, "flex min-h-60 flex-col overflow-hidden")}
     >
       <TaskTextScopeContext value={scopeOf(project, taskKey)}>
-        <div className="flex min-w-0 flex-col gap-6 overflow-y-auto p-5 wrap-anywhere">
+        <div className="flex min-w-0 flex-col gap-6 overflow-y-auto px-4 py-3 wrap-anywhere">
           <Asked {...props} />
           {project && taskKey && <TaskContext project={project} taskKey={taskKey} />}
         </div>

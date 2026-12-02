@@ -37,7 +37,7 @@ export function LiveTurn({ run, stageId }: { run: Run; stageId: string }) {
   return (
     <li
       aria-live="polite"
-      className="flex flex-col gap-1 rounded-lg border border-dashed px-3 py-2"
+      className="flex flex-col gap-1 rounded-md border border-dashed px-3 py-2"
     >
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
         <Icon name="agent" />
