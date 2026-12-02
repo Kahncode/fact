@@ -31,6 +31,7 @@ from fact.worker.activities.conversation import ConversationActivities
 from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.gates import GateActivities
+from fact.worker.activities.github_runner import GitHubRunnerActivities
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
@@ -127,6 +128,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     push = PushActivities(runner, run_github, reporter)
     registry = ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner reads its pool's projects
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
+    github_runner = GitHubRunnerActivities(github, settings.api_url, http, project.home_sha if project else None)
     return [
         workspace.prepare_workspace,
         workspace.teardown_workspace,
@@ -169,6 +171,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         onboarding.seed_home,
         onboarding.activate_project,
         onboarding.repository_setup,
+        github_runner.dispatch_github_runner,
+        github_runner.cancel_github_runner,
     ]
 
 

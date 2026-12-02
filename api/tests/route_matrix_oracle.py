@@ -166,6 +166,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("PATCH", "/api/v1/runs/{run_id}"): Rule.SERVICE,
     ("GET", "/api/v1/runs/{run_id}/conversation"): Rule.ANON_READ,
     ("POST", "/api/v1/runs/{run_id}/gates/{gate_id}"): Rule.WRITE,
+    ("PUT", "/api/v1/runs/{run_id}/github-dispatch"): Rule.SERVICE,
     ("POST", "/api/v1/runs/{run_id}/instructions"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/messages/{key}"): Rule.SERVICE,
     ("GET", "/api/v1/runs/{run_id}/outputs"): Rule.ANON_READ,

@@ -166,3 +166,26 @@ async def test_a_token_of_another_job_is_refused(
 async def test_the_job_of_an_ended_run_is_refused(app: FastAPI, client: AsyncClient, key: rsa.RSAPrivateKey) -> None:
     await _end(client, await _run(app, client, "wf-1", ACTIONS_RUN))
     assert (await client.post(URL, headers=_oidc(key))).status_code == HTTPStatus.FORBIDDEN
+
+
+@pytest.mark.usefixtures("github", "fake")
+async def test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once(
+    app: FastAPI, client: AsyncClient, key: rsa.RSAPrivateKey
+) -> None:
+    run_id = await _run(app, client, "wf-1")
+    other = await _run(app, client, "wf-2")
+    dispatch = {"repository": REPO, "actions_run_id": ACTIONS_RUN}
+    assert (await client.post(URL, headers=_oidc(key))).status_code == HTTPStatus.FORBIDDEN
+
+    first = await client.put(f"/api/v1/runs/{run_id}/github-dispatch", json=dispatch)
+    again = await client.put(f"/api/v1/runs/{run_id}/github-dispatch", json=dispatch)  # a retried activity
+    taken = await client.put(f"/api/v1/runs/{other}/github-dispatch", json=dispatch)
+
+    assert (first.status_code, again.status_code, taken.status_code) == (
+        HTTPStatus.OK,
+        HTTPStatus.OK,
+        HTTPStatus.CONFLICT,
+    )
+    issued = await client.post(URL, headers=_oidc(key))
+    assert issued.status_code == HTTPStatus.OK, issued.text
+    assert issued.json()["run_id"] == run_id

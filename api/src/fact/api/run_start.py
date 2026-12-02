@@ -260,11 +260,13 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     webhooks: bool = False,
     number: int | None = None,
     idle_release: timedelta | None = None,
+    runner_workflow: str | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
 
-    The repositories are the task's subject's when it has one, else its project's.
+    The repositories are the task's subject's when it has one, else its project's. `runner_workflow`: the runner
+    workflow of the project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`).
     """
     task = found.check.task
     branch = branch_name(task.key, number if found.scheduled else None)
@@ -290,6 +292,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         experiments=run_experiments(found, run_id),
         started_by=started_by,
         runner_pool=found.config.runner_pool,
+        runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
         webhooks=webhooks,
         **({} if idle_release is None else {"idle_release": idle_release}),

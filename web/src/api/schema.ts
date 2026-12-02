@@ -511,6 +511,8 @@ export interface paths {
         /**
          * Check Github Access
          * @description Mint a token for the home and each repository of the project; say what the App reached (never the token).
+         *
+         *     On a `github` pool, also whether the App can dispatch the runner workflow (`runner`).
          */
         post: operations["check_github_access_api_v1_projects__project__github_check_post"];
         delete?: never;
@@ -1198,6 +1200,26 @@ export interface paths {
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/github-dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Github Dispatch
+         * @description Record the Actions run of the run's GitHub runners job (idempotent).
+         */
+        put: operations["record_github_dispatch_api_v1_runs__run_id__github_dispatch_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2331,6 +2353,23 @@ export interface components {
              * @default []
              */
             repositories: components["schemas"]["RepositoryAccess"][];
+            runner?: components["schemas"]["GitHubRunnerCheck"] | null;
+        };
+        /** GitHubDispatchIn */
+        GitHubDispatchIn: {
+            /** Actions Run Id */
+            actions_run_id: number;
+            /** Repository */
+            repository: string;
+        };
+        /** GitHubDispatchOut */
+        GitHubDispatchOut: {
+            /** Actions Run Id */
+            actions_run_id: number;
+            /** Repository */
+            repository: string;
+            /** Run Id */
+            run_id: string;
         };
         /** GitHubIdentityOut */
         GitHubIdentityOut: {
@@ -2352,6 +2391,32 @@ export interface components {
             run_id: string;
             session: components["schemas"]["IssuedToken"];
             temporal: components["schemas"]["IssuedToken"];
+        };
+        /** GitHubRunnerCheck */
+        GitHubRunnerCheck: {
+            /**
+             * Actions Write
+             * @default false
+             */
+            actions_write: boolean;
+            /** Branch */
+            branch: string;
+            /** Pool */
+            pool: string;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /** Repository */
+            repository: string;
+            /** Workflow */
+            workflow: string;
+            /**
+             * Workflow Found
+             * @default false
+             */
+            workflow_found: boolean;
         };
         /** GitHubTokenIn */
         GitHubTokenIn: {
@@ -7014,6 +7079,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_github_dispatch_api_v1_runs__run_id__github_dispatch_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubDispatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubDispatchOut"];
                 };
             };
             /** @description Validation Error */

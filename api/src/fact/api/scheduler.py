@@ -145,7 +145,7 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
     if reason := await _no_new_task(state, on, ignore_switch=ignore_switch):
         return NextStart(pool=pool.name, skipped=skipped, reason=reason)
     async with state.sessions() as session:
-        if held_by := await _pool_held(settings, session, pool.name):
+        if held_by := await _pool_held(settings, session, pool):
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:
@@ -157,13 +157,21 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
 
 
-async def _pool_held(settings: Settings, session: AsyncSession, pool: str) -> tuple[str, Hold | None] | None:
-    """Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity."""
-    pause = (await pool_pauses.effective_pauses(settings, session)).get(pool)
+async def _pool_held(
+    settings: Settings, session: AsyncSession, pool: RunnerPoolSettings
+) -> tuple[str, Hold | None] | None:
+    """
+    Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity.
+
+    A `github` pool has no runners waiting for work: each run dispatches its own job, so only its cap holds it.
+    """
+    pause = (await pool_pauses.effective_pauses(settings, session)).get(pool.name)
     if pause is not None:
-        return pause.detail(pool), Hold.POOL_PAUSED
-    runners = (await capacity.connected(session, datetime.now(UTC))).get(pool, [])
-    if hold := capacity_hold(pool, runners):
+        return pause.detail(pool.name), Hold.POOL_PAUSED
+    if pool.runner_workflow is not None:
+        return None
+    runners = (await capacity.connected(session, datetime.now(UTC))).get(pool.name, [])
+    if hold := capacity_hold(pool.name, runners):
         return hold, None
     return None
 

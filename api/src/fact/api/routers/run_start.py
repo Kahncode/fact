@@ -292,6 +292,7 @@ async def start_task(
             webhooks=settings.github_webhooks,
             number=number,
             idle_release=settings.interactive.idle_release,
+            runner_workflow=pool.runner_workflow if (pool := settings.pool(found.config.runner_pool)) else None,
         )
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))

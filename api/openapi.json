@@ -781,9 +781,66 @@
             },
             "title": "Repositories",
             "type": "array"
+          },
+          "runner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GitHubRunnerCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "GitHubAccess",
+        "type": "object"
+      },
+      "GitHubDispatchIn": {
+        "properties": {
+          "actions_run_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Actions Run Id",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "actions_run_id"
+        ],
+        "title": "GitHubDispatchIn",
+        "type": "object"
+      },
+      "GitHubDispatchOut": {
+        "properties": {
+          "actions_run_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Actions Run Id",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "actions_run_id",
+          "run_id"
+        ],
+        "title": "GitHubDispatchOut",
         "type": "object"
       },
       "GitHubIdentityOut": {
@@ -832,6 +889,52 @@
           "session"
         ],
         "title": "GitHubJobCredentials",
+        "type": "object"
+      },
+      "GitHubRunnerCheck": {
+        "properties": {
+          "actions_write": {
+            "default": false,
+            "title": "Actions Write",
+            "type": "boolean"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "string"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          },
+          "workflow_found": {
+            "default": false,
+            "title": "Workflow Found",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pool",
+          "repository",
+          "workflow",
+          "branch"
+        ],
+        "title": "GitHubRunnerCheck",
         "type": "object"
       },
       "GitHubTokenIn": {
@@ -9508,7 +9611,7 @@
     },
     "/api/v1/projects/{project}/github/check": {
       "post": {
-        "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).",
+        "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).\n\nOn a `github` pool, also whether the App can dispatch the runner workflow (`runner`).",
         "operationId": "check_github_access_api_v1_projects__project__github_check_post",
         "parameters": [
           {
@@ -11643,6 +11746,56 @@
           }
         },
         "summary": "Answer Gate"
+      }
+    },
+    "/api/v1/runs/{run_id}/github-dispatch": {
+      "put": {
+        "description": "Record the Actions run of the run's GitHub runners job (idempotent).",
+        "operationId": "record_github_dispatch_api_v1_runs__run_id__github_dispatch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubDispatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubDispatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Github Dispatch"
       }
     },
     "/api/v1/runs/{run_id}/instructions": {
