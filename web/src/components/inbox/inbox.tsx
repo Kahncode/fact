@@ -13,6 +13,7 @@ import {
   SortControl,
   type NotificationTypeChoice,
 } from "@/components/inbox/inbox-filters";
+import { IdleProjectRows } from "@/components/inbox/idle-projects";
 import { InboxRowView } from "@/components/inbox/inbox-row";
 import { ItemPane } from "@/components/inbox/item-pane";
 import {
@@ -24,6 +25,7 @@ import {
   type NotificationTypeFilter,
   type Notification,
 } from "@/components/inbox/model";
+import { useIdleProjects } from "@/components/inbox/use-idle-projects";
 import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
@@ -39,6 +41,8 @@ import { Heading } from "@/components/ui/heading";
 export interface InboxProps {
   /** The project whose notifications to show; every project's when omitted. */
   project?: string | undefined;
+  /** Show each row's project as a chip: the inbox across projects. */
+  showProject?: boolean;
   /** The opened item's id. */
   selected: number | undefined;
   onSelect: (id: number | undefined) => void;
@@ -132,7 +136,7 @@ function emptyText(notificationType: NotificationTypeChoice): string {
     : `No ${NOTIFICATION_TYPE_FILTERS[notificationType].label.toLowerCase()}`;
 }
 
-export function Inbox({ project, selected, onSelect }: InboxProps) {
+export function Inbox({ project, showProject = false, selected, onSelect }: InboxProps) {
   const [notificationType, setNotificationType] = useState<NotificationTypeChoice>("all");
   const [resolved, setResolved] = useState(false);
   const [sort, setSort] = useState<InboxSort>("priority");
@@ -153,8 +157,21 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
   useOpenFirst(order, selected, onSelect);
   const projects = useQuery(projectsQuery);
-  const projectName =
-    project ?? projects.data?.find((known) => known.id === item.opened?.project_id)?.name;
+  const nameOf = (id: number | null | undefined) =>
+    projects.data?.find((known) => known.id === id)?.name;
+  const projectName = project ?? nameOf(item.opened?.project_id);
+
+  const idle = useIdleProjects(project);
+  // Nothing open at all: no controls, no list and no pane, only the sketch, across the whole width.
+  if (list.data?.length === 0 && !item.opened && idle.length === 0) {
+    return (
+      <div className="flex min-h-[60vh] w-full items-center justify-center">
+        <Empty title="Nothing in your inbox" sketch="coffee" large>
+          Nothing waits on you.
+        </Empty>
+      </div>
+    );
+  }
 
   return (
     // The list and the opened item side by side at every width, in columns whose widths never follow what they hold:
@@ -173,11 +190,14 @@ export function Inbox({ project, selected, onSelect }: InboxProps) {
             <SortControl sort={sort} onSort={setSort} />
           </div>
         </div>
+        <IdleProjectRows projects={idle} showProject={showProject} />
         <InboxList
           list={list}
           rows={rows}
           taskOf={taskOf}
           empty={emptyText(notificationType)}
+          hideEmpty={idle.length > 0 && notificationType === "all"}
+          projectOf={showProject ? nameOf : undefined}
           cursor={cursor}
           selected={selected}
           onOpen={open}
@@ -233,6 +253,8 @@ function InboxList({
   rows,
   taskOf,
   empty,
+  hideEmpty,
+  projectOf,
   cursor,
   selected,
   onOpen,
@@ -241,6 +263,9 @@ function InboxList({
   rows: readonly InboxRow[];
   taskOf: ReturnType<typeof useInboxTasks>;
   empty: string;
+  /** Another row already fills the list (an idle project): no sketch under it. */
+  hideEmpty: boolean;
+  projectOf: ((id: number | null | undefined) => string | undefined) | undefined;
   cursor: number | undefined;
   selected: number | undefined;
   onOpen: (item: Notification) => void;
@@ -252,7 +277,7 @@ function InboxList({
     return <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />;
   }
   if (rows.length === 0) {
-    return <Empty title={empty} sketch="coffee" />;
+    return hideEmpty ? null : <Empty title={empty} sketch="coffee" />;
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
     <ul aria-label={label} className="flex flex-col gap-0.5">
@@ -265,6 +290,7 @@ function InboxList({
             key={row.key}
             row={row}
             task={taskOf(row)}
+            project={projectOf?.(newest.project_id)}
             active={cursor !== undefined && ids.has(cursor)}
             opened={selected !== undefined && ids.has(selected)}
             onOpen={() => {

@@ -3,7 +3,8 @@ The run lifecycle, a component of the run: the framework runs it around the proj
 
 The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temporal run method, which calls
 `run_lifecycle`: record the start (with the worker version the run is pinned to and the stage manifest the UI draws) and report it to the task, run
-`steps()`, then end the run, whatever happened:
+`steps()`, file the follow-ups its agents left (`fact.sdk.follow_ups`, unless a person stopped it), then end the run,
+whatever happened:
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
   `succeeded`, or `nothing_to_do` when no step recorded an output;
@@ -18,7 +19,7 @@ every output is pushed (any other end leaves it on disk for a person; a `github`
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
 `LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`,
-`tasks.report_end`, `human` (notifications), `pull_requests.post_cost_comment`, `teardown` and `record`, and the
+`tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `pull_requests.post_cost_comment`, `teardown` and `record`, and the
 workflow's `steps`.
 """
 
@@ -37,8 +38,15 @@ with workflow.unsafe.imports_passed_through():
         RunStartedInput,
         TaskEvent,
     )
-    from fact.core.enums import ChangeSetState, NotificationSeverity, NotificationType, RunOutcome, StartedBy
-    from fact.core.types import CHANGE_SET_KEY, RunInput, RunOutput, RunResult
+    from fact.core.enums import (
+        ChangeSetState,
+        NotificationSeverity,
+        NotificationType,
+        OutputType,
+        RunOutcome,
+        StartedBy,
+    )
+    from fact.core.types import CHANGE_SET_KEY, TASKS_KEY, RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
 
@@ -78,6 +86,8 @@ class LifecycleSteps(Component):
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
             ended = await self._steps()
+            if not run.stop_requested():
+                await run.follow_up_steps.file()
         except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
             if run.stop_requested():
                 return await run.stops.stop()
@@ -117,6 +127,13 @@ class LifecycleSteps(Component):
             return
         outputs[output.key] = output
         await self.run.record(RECORD_OUTPUT, RecordOutputInput(run_id=self.run.input.run_id, output=output))
+
+    async def record_tasks(self, created: dict[str, str], edited: list[str]) -> None:
+        """Add tasks the run created (key by ref) and edited to its `tasks` output, so it ends `succeeded`."""
+        earlier = self.run.outputs.get(TASKS_KEY)
+        data = earlier.data if earlier is not None else {"created": {}, "edited": []}
+        tasks = {"created": {**data["created"], **created}, "edited": sorted({*data["edited"], *edited})}
+        await self.record_output(RunOutput(output_type=OutputType.TASKS, key=TASKS_KEY, data=tasks))
 
     def change_set_state(self) -> str | None:
         """Return the state of the run's change set (`ChangeSetState`), or None before one is opened."""

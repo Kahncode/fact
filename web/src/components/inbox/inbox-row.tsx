@@ -5,6 +5,7 @@ import {
 } from "@/components/inbox/notification-type-icon";
 import { askOf, INFORMS, type InboxRow } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
+import { Tag } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 
 // One row of the inbox (direction A, a quiet list): its newest item's notification type icon, the task's title (bold
@@ -14,12 +15,15 @@ import { cn } from "@/lib/utils";
 export function InboxRowView({
   row,
   task,
+  project,
   active,
   opened,
   onOpen,
 }: {
   row: InboxRow;
   task: Task | undefined;
+  /** The project's name, shown as a chip when the list spans projects. */
+  project?: string | undefined;
   /** Where `j`/`k` stand. */
   active: boolean;
   opened: boolean;
@@ -59,6 +63,11 @@ export function InboxRowView({
             {title}
           </span>
           <NotificationTypeLine notificationType={item.notification_type} ask={askOf(item)} />
+          {project && (
+            <span className="mt-1 flex">
+              <Tag muted>{project}</Tag>
+            </span>
+          )}
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
           {priority && (

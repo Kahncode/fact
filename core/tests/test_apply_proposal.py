@@ -139,3 +139,24 @@ async def test_a_criteria_only_edit_keeps_the_context_section_and_the_marker() -
     await apply(source(tracker), Proposal(edit=[TaskEdit(key=_key(n), acceptance_criteria=["new"])]), RUN)
 
     assert tracker.issues[n]["body"] == f"Text.\n\n## Acceptance criteria\n\n- [ ] new\n\n{tail}"
+
+
+async def test_an_idea_gets_fact_idea_alone_and_no_status_and_a_retry_creates_it_once() -> None:
+    tracker = FakeTracker()
+    idea = ProposedTask(ref="i", title="Idea", idea=True, labels=["type:chore", "fact:ready", "fact:planned"])
+    proposal = Proposal(create=[idea, ProposedTask(ref="p", title="Planned")])
+
+    await apply(source(tracker), proposal, RUN)
+    await apply(source(tracker), proposal, RUN)  # a retry
+
+    assert tracker.creates == len(proposal.create)
+    n = _by_title(tracker)
+    assert tracker.labels(n["Idea"]) == {"type:chore", "fact:idea"}
+    assert tracker.status(n["Idea"]) is None
+    assert tracker.labels(n["Planned"]) == {"fact:planned"}
+    assert tracker.status(n["Planned"]) == "Backlog"
+
+
+def test_a_task_cannot_be_both_ready_and_an_idea() -> None:
+    with pytest.raises(ValidationError, match="both ready and an idea"):
+        ProposedTask(ref="t", title="T", ready=True, idea=True)

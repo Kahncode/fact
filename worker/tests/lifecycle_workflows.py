@@ -38,3 +38,13 @@ class WritesOnly(Workflow):
 
     async def steps(self) -> None:
         await self.implement()
+
+
+@workflow("leaves_follow_ups")
+class LeavesFollowUps(Workflow):
+    """An agent step that commits nothing and leaves follow-ups, and no change set."""
+
+    implement = Agent("Implement", writes=False)
+
+    async def steps(self) -> None:
+        await self.implement()

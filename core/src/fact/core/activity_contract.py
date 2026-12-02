@@ -53,6 +53,7 @@ from fact.core.change_set_inputs import (
     WaitForCIInput,
 )
 from fact.core.conversation import RecordMessageInput
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
@@ -93,6 +94,7 @@ __all__ = [
     "FACT_DIR_CHANGED",
     "FALLBACK_POLL",
     "FALLBACK_POLL_RETRY",
+    "FILE_FOLLOW_UPS",
     "FIRE_SCHEDULE",
     "FIRE_SCHEDULED_TASK",
     "HEARTBEAT_INTERVAL",
@@ -157,6 +159,8 @@ __all__ = [
     "DescribeChangeSetInput",
     "DispatchGitHubRunnerInput",
     "FactDirChangedInput",
+    "FileFollowUpsInput",
+    "FileFollowUpsResult",
     "GateAnsweredInput",
     "GateOpenedInput",
     "HandoffInput",
@@ -245,6 +249,8 @@ WRITE_HANDOFF = "write_handoff"
 REPORT_STATUS = "report_status"
 # write a planning proposal through the task source (`fact.core.tasks.proposals`), after a person applied it
 APPLY_PROPOSAL = "apply_proposal"
+# file the follow-ups a run's agents left as planned or idea tasks, at its end (`fact.core.follow_ups`)
+FILE_FOLLOW_UPS = "file_follow_ups"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"
@@ -362,6 +368,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     WRITE_HANDOFF: _CONTROL,
     REPORT_STATUS: _CONTROL,
     APPLY_PROPOSAL: _CONTROL,  # idempotent: a retry finds what an earlier attempt created
+    FILE_FOLLOW_UPS: _CONTROL,  # idempotent, like `apply_proposal`
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _CONTROL,
     POST_COMMENT: _CONTROL,

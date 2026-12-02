@@ -23,7 +23,7 @@ _IS_WINDOWS = sys.platform == "win32"
 
 
 # Set by a Claude Code session the worker was started from (`CLAUDE_CODE_ENTRYPOINT=cli`): passed on, it would label
-# every session the worker runs, so only a caller that means it (the `claude_entrypoint` experiment) sets it.
+# every session the worker runs, so a session reports Claude Code's own entrypoint unless a caller sets it.
 NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT"})
 
 

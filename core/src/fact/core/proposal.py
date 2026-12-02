@@ -5,7 +5,8 @@ The planning agent answers it as structured output; a person reviews it in the p
 through the task source (the `apply_proposal` control activity, `fact.core.tasks.proposals`), so the agent never holds
 a tracker write token. A task to create is named within the proposal by its `ref`, which its sub-issues' `parent` and
 its dependents' `depends_on` use; they may name an existing task by its key instead. `ready` marks a task whose plan is
-complete (`fact:ready`, status Todo), else it is planned (`fact:planned`, status Backlog).
+complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` alone, no status set), else it is planned
+(`fact:planned`, status Backlog); a task is never both ready and an idea.
 """
 
 import graphlib
@@ -18,7 +19,7 @@ REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
 
 class ProposedTask(BaseModel):
-    """A task to create. `labels` are its other labels (type, complexity); `ready` and `priority` add theirs."""
+    """A task to create. `labels` are its other labels (type, complexity); `ready`, `idea` and `priority` add theirs."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -33,6 +34,16 @@ class ProposedTask(BaseModel):
         default_factory=list, description="Refs or keys of the tasks it cannot be done before: only true needs."
     )
     ready: bool = Field(default=False, description="True when its plan is complete (fact:ready), else planned.")
+    idea: bool = Field(
+        default=False, description="True for an idea not planned yet (fact:idea, no status); never with ready."
+    )
+
+    @model_validator(mode="after")
+    def _ready_or_idea(self) -> ProposedTask:
+        if self.ready and self.idea:
+            msg = f"task {self.ref!r} cannot be both ready and an idea"
+            raise ValueError(msg)
+        return self
 
 
 class TaskEdit(BaseModel):

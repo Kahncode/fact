@@ -35,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import RunOutcome, StepOutcome
     from fact.core.experiments import RunExperiments
+    from fact.core.follow_ups import FollowUp
     from fact.core.sandboxes import LIGHT_SANDBOX
     from fact.core.types import (
         PRRef,
@@ -53,6 +54,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.checks import shell_step
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
+    from fact.sdk.follow_ups import FollowUpSteps
     from fact.sdk.github_runner import GitHubRunnerSteps
     from fact.sdk.human import HumanSteps
     from fact.sdk.interactive import InteractiveSteps
@@ -98,6 +100,8 @@ class Run:
         self.criteria: list[CriterionResult] = []  # the review's verdict per criterion, for the PR description
         self.assumptions: list[str] = []  # every passed agent session's `assumptions`, for the PR description
         self.spec_ambiguous = False  # an agent session found the spec ambiguous
+        self.follow_ups: list[FollowUp] = []  # every passed agent session's `follow_ups`, filed at the run's end
+        self.rejected_follow_ups: list[str] = []  # answers that were not valid follow-ups (a `ready` one), listed
         self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed
         self.pushed_heads: set[str] = (
             set()
@@ -125,6 +129,7 @@ class Run:
         self.long_waits = LongWaitSteps(self)
         self.wakes = Wakes(self)
         self.github_runner = GitHubRunnerSteps(self)
+        self.follow_up_steps = FollowUpSteps(self)
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input

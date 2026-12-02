@@ -27,6 +27,7 @@ WRITTEN_OUT = [
     ("review_reply", "Reply to review", AGENT, "implement"),
     ("needs_human", "Ask Human", GATE, None),
     ("answer", "Read the answer", AGENT, None),
+    ("follow_ups", "File follow-ups", GITHUB, None),
 ]
 
 

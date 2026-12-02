@@ -1,4 +1,4 @@
-This is a report task, not a planning conversation. Investigate first, then report, then wait for the person. Do not run the usual rounds of questions, change no code, and write nothing to the spec unless the person asks you to record a decision once you have reported.
+This is an unattended report task. Investigate, report and file what you found; change no code and write nothing to the spec.
 
 ## What you are checking
 
@@ -13,13 +13,13 @@ Run one subagent per axis below, all in parallel, each told to read the code (no
 
 ## Before you report
 
-- Read what is already known: the Known gaps above, `docs/decisions*.md` and `docs/spec/16-decisions.md` for decisions that cover a finding, and the open issues labeled `fact:idea` or `fact:planned` that you are given or can read. Drop a finding a decision covers or an issue already tracks, and say so in one line.
+- Read what is already known: the Known gaps above, `docs/decisions*.md` and `docs/spec/16-decisions.md` for decisions that cover a finding. You cannot read the tracker, so a finding may already be filed; a person merges the duplicates. Drop a finding a decision covers, and say so in one line.
 - Verify each finding you keep yourself, in the code, before reporting it. A claim from a subagent you have not confirmed is dropped. Say how sure you are.
 
-## Your first reply is the report
+## The report (your `summary`)
 
 A short summary, then the findings from most to least serious, each with: where (file and line), what is wrong and the evidence, who could exploit it and what they would gain (an outsider, a maintainer, a compromised sandbox), and a suggested fix. Then one line per axis on what was checked and found sound. When an axis finds nothing, say what you checked.
 
-## Then propose
+## Then file the findings (`create`)
 
-Put each finding worth acting on in your proposal as one task: a title, the evidence in its body, the acceptance criteria that show it fixed (with the tests that apply), a priority by severity. Label it `planned`, or `idea` when it needs a design decision or you are not sure it is a real problem. Never `ready`: a person decides what runs. Group findings that share one fix. Then wait: the person discusses the findings with you, and Apply files the tasks.
+Put each finding worth acting on in `create` as one task: a title, the evidence in its body, the acceptance criteria that show it fixed (with the tests that apply), a priority by severity. Every task is filed `planned`; when one needs a design decision or you are not sure it is a real problem, begin its body with `Needs a decision:` and say what. Group findings that share one fix.

@@ -4,7 +4,8 @@ The stages of the framework's own steps, which a workflow's manifest gets withou
 - `RUNNER_STAGES`: preparing the default workspace, before the first stage that needs it or the runner;
 - `WORKSPACE_STAGES`: setting it up, before the first stage that needs the workspace, and the checkpoints that push
   its task branches after each step that writes;
-- `ASKING_STAGES`: asking a person and reading the answer, which any agent session may do.
+- `ASKING_STAGES`: asking a person and reading the answer, which any agent session may do, and filing the follow-ups
+  such a session may leave, at the run's end (`fact.sdk.follow_ups`).
 
 The change set's stages are `ChangeSet`'s (`fact.sdk.change_set_step`).
 """
@@ -15,6 +16,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor
     from fact.sdk.asking import ANSWER_STAGE, QUESTION_STAGE
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
+    from fact.sdk.follow_ups import FOLLOW_UPS_STAGE
     from fact.sdk.run import SETUP_STAGE
     from fact.sdk.stages import Stage
 
@@ -30,4 +32,5 @@ WORKSPACE_STAGES = (
 ASKING_STAGES = (
     Stage("Ask Human", StepExecutor.GATE, id=QUESTION_STAGE),
     Stage("Read the answer", StepExecutor.AGENT, id=ANSWER_STAGE),
+    Stage("File follow-ups", StepExecutor.GITHUB, id=FOLLOW_UPS_STAGE),  # recorded by `file_follow_ups`
 )
