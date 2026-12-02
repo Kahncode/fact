@@ -78,9 +78,14 @@ class PlanningConfig(_Model):
     direct_paths: list[str] = []
 
 
+def path_allowed(path: str, globs: list[str]) -> bool:
+    """Whether `path` (repository-relative, `/`-separated) matches one of `globs` whole (`PurePosixPath.full_match`)."""
+    return any(PurePosixPath(path).full_match(glob) for glob in globs)
+
+
 def planning_path_allowed(path: str, globs: list[str]) -> bool:
     """Whether a planning run may push a commit touching `path` (repository-relative, `/`-separated)."""
-    return any(PurePosixPath(path).full_match(glob) for glob in globs)
+    return path_allowed(path, globs)
 
 
 class ProjectConfig(_Model):

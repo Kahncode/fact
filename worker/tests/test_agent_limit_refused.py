@@ -20,7 +20,7 @@ async def test_a_rejected_stream_ends_the_step_failed_naming_the_limit_and_its_r
         "the Claude usage limit (five_hour) refused the session until 2026-11-25 05:30 UTC:"
         " Claude usage limit reached. Your limit will reset at 3pm."
     )
-    assert result.outputs == {}  # no `resume_at`: nothing waits for the reset
+    assert result.outputs.keys() == {"step_id"}  # no `resume_at`: nothing waits for the reset
     step = await env.step()
     assert (step["outcome"], step["outputs"]) == ("failed_error", {})
 

@@ -11,6 +11,10 @@ failure is retried by the activity's policy; the last attempt reports it as a `w
 Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
 wait keeps a workspace whose teardown would lose them.
 
+`checkpoint` with `allowed_paths` is the checkpoint of a step limited to those paths (`Agent(paths=...)`): before
+anything else, a path the step touched outside them restores every clone to its start and pushes nothing
+(`fact.worker.path_limit`); with every path allowed it goes on as above.
+
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/08-planning.md`, The planner): it lands the
 clones' work on each repository's default branch instead of a task branch. With nothing uncommitted, no rebase stopped
 and no commit off `origin/<default branch>` it records no step. Otherwise, as a `checkpoint` step: it commits what each
@@ -29,8 +33,10 @@ repositories, asked of the API for the run (`fact.worker.run_github`), in its en
 from dataclasses import dataclass
 
 from fact.core.activity_contract import (
+    BRANCH_HEADS,
     CHECKPOINT,
     PUSH_BRANCH,
+    BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
     PushBranchInput,
@@ -50,10 +56,11 @@ from fact.worker.git_push import (
     rebase_conflict,
     touched_paths,
 )
+from fact.worker.path_limit import refuse_outside
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
-from fact.worker.workspace_git import WorkspaceGit
+from fact.worker.workspace_git import WorkspaceGit, branch_heads
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -99,6 +106,8 @@ class PushActivities:
         """Push every task branch with commits the run has not pushed (module docstring); record a step if any."""
         if spec.planning:
             return await self._planning(spec)
+        if spec.allowed_paths and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+            return refused
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
         dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
@@ -109,6 +118,11 @@ class PushActivities:
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt) as step:
             result = await self._push_all(spec, unpushed, step)
         return result.model_copy(update={"dirty": dirty})
+
+    @activity.defn(name=BRANCH_HEADS)
+    async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
+        """Return the commit each clone has checked out (full name -> SHA): a step's start, for its checkpoint."""
+        return await branch_heads(self._runner, spec.handle)
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Land each clone's work on its default branch (module docstring); record a step if there is any."""

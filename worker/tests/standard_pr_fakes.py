@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from fact.core.activity_contract import (
+    BRANCH_HEADS,
     CHECKPOINT,
     CLASSIFY_SIGNALS,
     COLLECT_COMMENTS,
@@ -19,6 +20,7 @@ from fact.core.activity_contract import (
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
+    BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
     CIPoll,
@@ -186,6 +188,11 @@ class FakePRSteps:
         result: MergeResult = self.merge_script.pop(0) if self.merge_script else "merged" if self.merges else "refused"
         self.merge_results.append((MERGE_CHANGE_SET, result))
         return result
+
+    @activity.defn(name=BRANCH_HEADS)
+    async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
+        self._call(BRANCH_HEADS, spec)
+        return dict.fromkeys(spec.handle.repos, "start")
 
     @activity.defn(name=CHECKPOINT)
     async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:

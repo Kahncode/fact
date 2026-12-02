@@ -137,6 +137,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         workspace.sync_base,
         push.push_branch,
         push.checkpoint,
+        push.branch_heads,
         shell.shell_step,
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,

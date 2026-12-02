@@ -197,7 +197,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 
     assert result.outcome == StepOutcome.PASSED
     assert result.summary == "Added the thing."
-    assert result.outputs == DONE
+    assert result.outputs == {**DONE, "step_id": (await env.step())["id"]}  # the row, for the workflow to correct
     assert result.usage == USAGE
 
     (request,) = harness.requests
@@ -307,7 +307,7 @@ async def test_oversized_answer_fails_the_step(env: Env, monkeypatch: pytest.Mon
     result = await env.run(FakeHarness())
     assert result.outcome == StepOutcome.FAILED_ERROR
     assert "byte limit" in result.summary
-    assert result.outputs == {}
+    assert result.outputs.keys() == {"step_id"}
 
 
 async def test_prompt_schema_adds_fields_to_the_answer(env: Env) -> None:
