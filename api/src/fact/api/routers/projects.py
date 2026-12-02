@@ -15,6 +15,7 @@ held and why (`held`: paused), for the Home banners.
 
 from typing import Annotated
 
+from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.access import Viewer, access_of
 from fact.api.auth.policy import factory_admin, project
@@ -111,8 +112,10 @@ async def delete_project(
     row = await session.scalar(select(Project).where(Project.name == project).with_for_update())
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    actor = await audit.actor_of(session, request.state.viewer, row)  # before its roles go with it
     try:
         deleted = await delete_rows(session, row)
+        await audit.record(session, actor, "project.delete", project)
         await session.commit()
     except ProjectBusyError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
@@ -129,6 +132,7 @@ async def pause_project(project: str, request: Request, session: Session) -> Pro
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     row = await find_project(session, project)
     row.paused = True
+    await audit.record(session, request, "project.pause", project, project=row)
     await session.commit()
     return await project_out(session, row, request.state.viewer)
 
@@ -138,6 +142,7 @@ async def resume_project(project: str, request: Request, session: Session, backg
     """Let the scheduler start the project's tasks again, filling its pool's free slots after the response."""
     row = await find_project(session, project)
     row.paused = False
+    await audit.record(session, request, "project.resume", project, project=row)
     await session.commit()
     background.add_task(start_project_pool, request.app.state, project)
     return await project_out(session, row, request.state.viewer)

@@ -15,6 +15,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
+from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import factory_admin, service
 from fact.api.deps import get_session
@@ -22,7 +23,7 @@ from fact.api.notification_resolve import notification_created, read_resolves
 from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
 from fact.core.models import Notification, Project, Run, utcnow
 from fact.core.refusals import Refusal, RefusalClass, is_factory_problem
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -237,20 +238,24 @@ async def mark_read(notification_id: int, session: Session) -> NotificationOut:
 
 
 @router.post("/notifications/{notification_id}/resolve", dependencies=[USER, factory_admin()])
-async def resolve(notification_id: int, session: Session) -> NotificationOut:
+async def resolve(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """Resolve a notification by hand, out of the inbox; resolving it again keeps the first time."""
     notification = await _notification_or_404(session, notification_id)
     if notification.resolved_at is None:
         notification.resolved_at = utcnow()
+        project = await session.get(Project, notification.project_id) if notification.project_id else None
+        await audit.record(session, request, "notification.resolve", str(notification_id), project=project)
         await session.commit()
     return (await _out(session, notification))[0]
 
 
 @router.post("/notifications/{notification_id}/unresolve", dependencies=[USER, factory_admin()])
-async def unresolve(notification_id: int, session: Session) -> NotificationOut:
+async def unresolve(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """Undo a resolution, by hand or automatic: the notification is back in the inbox until resolved again."""
     notification = await _notification_or_404(session, notification_id)
     if notification.resolved_at is not None:
         notification.resolved_at = None
+        project = await session.get(Project, notification.project_id) if notification.project_id else None
+        await audit.record(session, request, "notification.unresolve", str(notification_id), project=project)
         await session.commit()
     return (await _out(session, notification))[0]

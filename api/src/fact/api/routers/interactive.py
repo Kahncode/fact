@@ -10,6 +10,7 @@ workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, the 
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
+from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import project, service
@@ -78,7 +79,13 @@ def author_of(request: Request) -> str:
     return (name or LOCAL_AUTHOR)[:AUTHOR_MAX_CHARS]
 
 
-async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> Touched:
+async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> Run:
+    """
+    Take `action` on the run's session and return the run; the caller records it, then counts the touch.
+
+    The caller records once the workflow took the action: the workflow may write through the API while it acts (the
+    seeded API does), which an audit row flushed before would block on a single-writer database such as SQLite.
+    """
     run, handle = await run_handle(request, session, run_id)
     try:
         await handle.execute_update(SEND_MESSAGE, action, rpc_timeout=WORKER_TIMEOUT)
@@ -88,7 +95,7 @@ async def _act(request: Request, session: AsyncSession, run_id: str, action: Ses
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("session_action", run_id=run.id, action=action.action, chars=len(action.text))
-    return await touch(session, run)
+    return run
 
 
 @router.post("/runs/{run_id}/session/messages", dependencies=[USER, project("write", by_run())])
@@ -97,7 +104,9 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     action = SessionAction(action=SessionActionKind.SEND, text=body.text, author=author_of(request))
-    return await _act(request, session, run_id, action)
+    run = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.message", run.id, detail={"text": body.text})
+    return await touch(session, run)
 
 
 @router.put("/runs/{run_id}/session/output", dependencies=[USER, project("write", by_run())])
@@ -109,22 +118,27 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
     action = SessionAction(action=SessionActionKind.EDIT, output=body.output, author=author_of(request))
-    return await _act(request, session, run_id, action)
+    run = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.edit", run.id)
+    return await touch(session, run)
 
 
 @router.post("/runs/{run_id}/session/apply", dependencies=[USER, project("write", by_run())])
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
-    return await _act(
-        request, session, run_id, SessionAction(action=SessionActionKind.APPLY, author=author_of(request))
-    )
+    action = SessionAction(action=SessionActionKind.APPLY, author=author_of(request))
+    run = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.apply", run.id)
+    return await touch(session, run)
 
 
 @router.post("/runs/{run_id}/session/finish", dependencies=[USER, project("write", by_run())])
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionKind.FINISH, author=author_of(request))
-    return await _act(request, session, run_id, action)
+    run = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.finish", run.id)
+    return await touch(session, run)
 
 
 @router.get("/runs/{run_id}/session", dependencies=[USER, project("read", by_run())])
