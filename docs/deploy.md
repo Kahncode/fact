@@ -354,11 +354,11 @@ Add the `TXT` records Railway asks for to verify each custom domain, `app` and `
 to **Full (strict)**: Railway serves its own certificates.
 
 Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the GitHub App's webhook (step 5) and the
-runners (`FACT_API__URL`, step 12) use `api.sofact.dev`. CI (`scripts/railway_config.py`'s `VERSION_URL`) moves to it
-in its own issue. `app.sofact.dev` keeps answering every client, so a runner still set to it, or a webhook not yet
-moved, keeps working: move each one by setting the new address and restarting it (for the webhook, redeliver a recent
-delivery from the App's **Advanced** tab and check it answers 2xx; for a runner, check its heartbeat in the UI's runner
-list). The secret and the pool tokens stay.
+runners (`FACT_API__URL`, step 12), CI (`scripts/railway_config.py`'s `VERSION_URL`, `railway-plan.yaml`), the pool
+token command (step 10) and the health check (step 11) use `api.sofact.dev`. `app.sofact.dev` keeps answering every
+client, so a runner still set to it, or a webhook not yet moved, keeps working: move each one by setting the new address
+and restarting it (for the webhook, redeliver a recent delivery from the App's **Advanced** tab and check it answers
+2xx; for a runner, check its heartbeat in the UI's runner list). The secret and the pool tokens stay.
 
 Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both
 answer `403` (error 1010) to clients that are not browsers, and every client of the API but the UI is one: the PC's
@@ -404,7 +404,7 @@ manager) in the shell for this one command, never in the runner's `.env`. For th
 after the machine (`pc`):
 
 ```
-uv run python -c "import httpx, os; print(httpx.post('https://app.sofact.dev/api/v1/pools/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
+uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api/v1/pools/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
 ```
 
 The answer's `token` is shown only this once: keep it in your password manager. `GET /api/v1/pools` lists each pool's
@@ -412,7 +412,7 @@ tokens; if one leaks, `DELETE /api/v1/pools/<pool>/tokens/<id>` revokes it.
 
 ## 11. Check the control plane
 
-- `https://app.sofact.dev/health` answers `{"status":"ok"}`, and the UI loads signed in.
+- `https://api.sofact.dev/health` answers `{"status":"ok"}`, and the UI loads signed in.
 - The `temporal` log ends with the `default` namespace registered.
 - The `control-worker` log shows `worker_started`, and no `workflow_load_failed` for the project.
 - The `sync` cron's last run ended `task_sync_done` (or start it with **Run now**).

@@ -31,7 +31,7 @@ jobs:
       # `api` and `sync` stay at the commit the API runs: only a version bump's deploy moves it
       - name: The commit the API runs
         run: |
-          sha="$(curl -fsS https://app.sofact.dev/api/v1/version | jq -er '.factory_sha | select(test("^[0-9a-f]{40}$"))')"
+          sha="$(curl -fsS https://api.sofact.dev/api/v1/version | jq -er '.factory_sha | select(test("^[0-9a-f]{40}$"))')"
           echo "FACT_DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
       - uses: railwayapp/config@v1
         with:
