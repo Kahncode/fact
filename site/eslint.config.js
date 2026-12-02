@@ -27,5 +27,22 @@ export default defineConfig([
     files: ["**/*.{js,mjs}"],
     languageOptions: { globals: globals.node },
   },
+  {
+    // docs/ is inert (AGENTS.md): nothing imports it. Path strings that name it are scripts/docs_inert.py's.
+    files: ["**/*.{ts,tsx,js,mjs,cjs,astro}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/docs/**"],
+              message: "The docs folder is inert: move the file next to the code that uses it.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ]);
