@@ -6,7 +6,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 """
 
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
@@ -17,6 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 ArtifactRef = str  # key in the artifact store
 TaskType = Literal["feature", "chore", "bug", "onboard"]  # `onboard`: a project's onboarding (the factory's)
 Complexity = Literal["trivial", "standard", "complex"]
+COMPLEXITIES: tuple[Complexity, ...] = get_args(Complexity)
+# the work types a `type:*` label may name (an `incident` runs as a bug: `github_fields.TYPE_ALIASES`)
+WorkType = Literal["feature", "bug", "chore", "incident"]
+WORK_TYPES: tuple[WorkType, ...] = get_args(WorkType)
+EPIC_TYPE = "epic"  # `type:epic`: a parent, for people; never a work type, never read
 Priority = Literal["urgent", "high", "medium", "low"]  # highest first
 PRIORITIES: tuple[Priority, ...] = ("urgent", "high", "medium", "low")
 

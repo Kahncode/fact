@@ -12,7 +12,7 @@ complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` al
 import graphlib
 
 from fact.core.tasks.base import parse_key
-from fact.core.types import Priority
+from fact.core.types import COMPLEXITIES, EPIC_TYPE, WORK_TYPES, Priority
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
@@ -140,9 +140,27 @@ class ApplyProposalInput(BaseModel):
 
 
 class ApplyResult(BaseModel):
-    """What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited."""
+    """
+    What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited.
+
+    `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
+    a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
+    fields (`ready`, `idea`, `priority`) or the factory itself set.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     created: dict[str, str] = Field(default_factory=dict)
     edited: list[str] = Field(default_factory=list)
+    dropped_labels: dict[str, list[str]] = Field(default_factory=dict)
+
+    def dropped_text(self) -> str | None:
+        """Say which labels were not written and why, for a person and the agent; None when none was dropped."""
+        if not self.dropped_labels:
+            return None
+        tasks = "; ".join(f"{key}: {', '.join(labels)}" for key, labels in self.dropped_labels.items())
+        return (
+            f"Labels not written, since fact does not define them or sets them itself: {tasks}. "
+            f"A task's type is one of {', '.join(f'type:{t}' for t in (*WORK_TYPES, EPIC_TYPE))}, its complexity one "
+            f"of {', '.join(f'complexity:{c}' for c in COMPLEXITIES)}."
+        )
