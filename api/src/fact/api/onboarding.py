@@ -3,7 +3,7 @@ Onboarding a project (`docs/spec/12-integrations.md`, Onboarding a project): its
 
 New project (`POST /api/v1/projects`, `fact.api.routers.project_onboarding`) registers the project `onboarding` with
 its home as its one repository (its default branch read from GitHub, nothing of its `.fact/` read), opens the factory
-project's internal task `fact:factory/onboard-<name>` (`open_task`: work type `onboard`, the new project its subject)
+project's internal task `fact:_factory/onboard-<name>` (`open_task`: work type `onboard`, the new project its subject)
 and starts it as Run now does. A task left closed by an earlier onboarding of the same name (abandoned) is opened
 again, so the name can be onboarded again; its runs keep counting from the earlier ones.
 
@@ -40,7 +40,7 @@ HOME_ROLE = "home"  # the role of an onboarding project's one repository until i
 
 
 def task_key(project: str) -> str:
-    """Return the key of the project's onboarding task, `fact:factory/onboard-<project>`."""
+    """Return the key of the project's onboarding task, `fact:_factory/onboard-<project>`."""
     return internal_key(FACTORY_PROJECT, f"{ONBOARD}-{project}")
 
 

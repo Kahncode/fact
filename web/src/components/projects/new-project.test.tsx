@@ -13,6 +13,7 @@ const REACHABLE: Schemas["ReachableRepositories"] = {
   repositories: [
     { full_name: "acme/home", project: null },
     { full_name: "acme/web", project: "web" },
+    { full_name: "acme/_tools", project: null },
   ],
 };
 
@@ -53,4 +54,12 @@ test("creating shows the API's refusal", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Could not create the project: name: String should match pattern",
   );
+});
+
+test("the suggested name drops the leading underscores system names keep", async () => {
+  serve();
+  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  fireEvent.click(await screen.findByRole("radio", { name: "acme/_tools" }));
+
+  expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("tools");
 });

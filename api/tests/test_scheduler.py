@@ -8,6 +8,7 @@ from fact.api.candidates import ready_tasks
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core import generations
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.generations import Generation
 from fact.core.scheduler import ReadyTasks
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -46,7 +47,7 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
     # #1 is done, #7 waits on #6 (listed, held)
     assert [(t.task_id, t.hold) for t in got.tasks] == [("4", None), ("5", None), ("6", None), ("7", "dependency")]
     # remote's home is not served, and broken's config is invalid: neither is on the pool; factory is, by default
-    want = [("local", 0, 3, ["acme", "factory"])]
+    want = [("local", 0, 3, [FACTORY_PROJECT, "acme"])]
     assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == want
 
 

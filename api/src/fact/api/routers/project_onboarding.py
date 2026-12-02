@@ -3,7 +3,7 @@ New project's onboarding over HTTP (`docs/spec/12-integrations.md`, Onboarding a
 
 `POST /projects` takes a name and a home and, in one request, registers the project `onboarding` (its home read from
 GitHub for its default branch, nothing of its `.fact/` read), opens the factory project's task
-`fact:factory/onboard-<name>` and starts it as Run now does (past the pool's cap). A start that fails leaves the
+`fact:_factory/onboard-<name>` and starts it as Run now does (past the pool's cap). A start that fails leaves the
 project and its task: the answer says why (`start_error`), and Restart (Run now on the task) starts it again.
 
 `GET /projects/{project}/onboarding` returns the onboarding task and its latest run. `POST /projects/{project}/activate`
@@ -36,7 +36,7 @@ from fact.api.scheduler import run_ended
 from fact.api.schemas import ProjectOut
 from fact.api.stopped_run import record_stopped
 from fact.api.temporal import temporal_client
-from fact.core.factory_project import FACTORY_PROJECT, is_factory
+from fact.core.factory_project import FACTORY_PROJECT, PROJECT_NAME, check_chosen_name
 from fact.core.github import split_full_name
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -52,7 +52,6 @@ router = APIRouter(prefix="/api/v1")  # each route declares its class: `activate
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
-PROJECT_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"  # it names a Temporal queue (`wf-<name>`), a folder and a task key
 ABANDONED = "abandoned"
 
 
@@ -66,11 +65,16 @@ class ProjectCreate(BaseModel):
         split_full_name(value)
         return value
 
+    @field_validator("name")
+    @classmethod
+    def _chosen(cls, value: str) -> str:
+        return check_chosen_name(value)
+
 
 class ProjectCreated(ProjectOut):
     """The project, `onboarding`, with its onboarding task and the run started for it."""
 
-    task_key: str  # `fact:factory/onboard-<name>`
+    task_key: str  # `fact:_factory/onboard-<name>`
     run_id: str | None = None  # None: the start failed, `start_error` says why
     start_error: str | None = None
 
@@ -106,8 +110,6 @@ class Abandoned(BaseModel):
 @router.post("/projects", dependencies=[USER, factory_admin()], status_code=status.HTTP_201_CREATED)
 async def create_project(body: ProjectCreate, request: Request, session: Session) -> ProjectCreated:
     """Register the project `onboarding`, open its onboarding task and start it, past the pool's cap."""
-    if is_factory(body.name):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{body.name} is the factory project's name, reserved")
     if await session.scalar(select(Project).where(func.lower(Project.name) == body.name.lower())) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already")
     try:

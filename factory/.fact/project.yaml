@@ -1,7 +1,7 @@
 # The factory project: the work fact does for itself rather than for a product (onboarding a project first). It ships
 # with fact and is loaded from the factory's pin, never from a home clone, so it changes only with an upgrade
-# (docs/spec/06-workflow-authoring.md, The factory project). Reserved name: no other project may take it.
-name: factory
+# (docs/spec/06-workflow-authoring.md, The factory project). Its name starts with `_`, which no name a person chooses may.
+name: _factory
 # The fact versions this config and its workflows work with: it ships with fact, so always this one.
 fact: "~0.10"
 # No repositories: each run works on its subject, the project its task names. No tracker: its tasks are internal.

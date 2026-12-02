@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from fact.api.auth import pool_tokens
 from fact.core.auth_models import PoolToken
+from fact.core.factory_project import FACTORY_PROJECT
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -83,7 +84,9 @@ async def test_another_pools_token_is_refused_on_each_route_about_a_run_or_proje
     answered = {(c[0], c[1]): await _send(client, c, other) for c in _scoped(*run_and_step)}
     assert answered == dict.fromkeys(answered, HTTPStatus.FORBIDDEN)
     listed = await client.get("/api/v1/runner/projects", headers=other)
-    assert [p["name"] for p in listed.json()] == ["factory"]  # none of its pool's but factory, on `local` by default
+    assert [p["name"] for p in listed.json()] == [
+        FACTORY_PROJECT
+    ]  # none of its pool's but the factory project, on `local` by default
     assert (await client.get("/api/v1/runner/active-runs", headers=other)).json() == {"active": 0}
 
 

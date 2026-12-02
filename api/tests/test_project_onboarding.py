@@ -193,7 +193,7 @@ async def test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name(
         "closed_prs": [pr["url"]],
         "pr_errors": [],
     }
-    assert (temporal.terminated, github.closed) == ([f"run-fact-factory-onboard-{NAME}-1"], ["3"])
+    assert (temporal.terminated, github.closed) == ([f"run-fact-_factory-onboard-{NAME}-1"], ["3"])
     async with app.state.sessions() as session:
         run = await session.get(Run, created["run_id"])
         assert run is not None

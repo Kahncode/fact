@@ -6,7 +6,7 @@ import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-const KEY = "fact:factory/onboard-widgets";
+const KEY = "fact:_factory/onboard-widgets";
 const PR = {
   repo: "example/widgets",
   number: 3,
@@ -54,9 +54,9 @@ test("the view shows the run's stages, its cost as the factory's and its links",
   );
   expect(screen.getByRole("listitem", { name: /^Configure: To come/ })).toBeInTheDocument();
   expect(screen.getByText(/\$1\.25/).parentElement).toHaveTextContent("paid by the factory");
-  expect(screen.getByRole("link", { name: /its page in factory/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /its page in _factory/ })).toHaveAttribute(
     "href",
-    "/projects/factory/runs/r1",
+    "/projects/_factory/runs/r1",
   );
   expect(screen.getByRole("link", { name: /example\/widgets#3/ })).toHaveAttribute("href", PR.url);
   expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
@@ -72,7 +72,7 @@ test("once the run ended, Restart starts a new run of the same task in the facto
         run_id: "r2",
         workflow_id: "run-2",
         workflow_type: "onboard",
-        project: "factory",
+        project: "_factory",
         temporal_url: "",
       });
     }),
@@ -83,7 +83,7 @@ test("once the run ended, Restart starts a new run of the same task in the facto
 
   await vi.waitFor(() => {
     expect(started).toHaveBeenCalledWith(
-      expect.objectContaining({ project: "factory", task_key: KEY }),
+      expect.objectContaining({ project: "_factory", task_key: KEY }),
     );
   });
 });

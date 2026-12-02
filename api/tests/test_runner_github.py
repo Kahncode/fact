@@ -10,6 +10,7 @@ from http import HTTPStatus
 import pytest
 from fact.api.auth import pool_tokens
 from fact.api.internal_tasks import create_internal_task
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import BotIdentity, GitHubAppConfigError, Installation, InstallationToken
 from fact.core.github import app as github_app
 from fastapi import FastAPI
@@ -102,12 +103,12 @@ async def test_an_internal_task_with_a_subject_gets_the_subjects_repositories(
     app: FastAPI, client: AsyncClient, fake: FakeApp
 ) -> None:
     """The factory project has no repositories: its onboarding run's workspace is its subject's."""
-    key = "fact:factory/onboard-fact"
+    key = "fact:_factory/onboard-fact"
     async with app.state.sessions() as session:
         await create_internal_task(
-            session, "factory", "onboard-fact", title="t", body="", work_type="chore", subject="fact"
+            session, FACTORY_PROJECT, "onboard-fact", title="t", body="", work_type="chore", subject="fact"
         )
-    body = {"workflow_id": "wf-2", "project": "factory", "task_key": key, "workflow_type": "onboard"}
+    body = {"workflow_id": "wf-2", "project": FACTORY_PROJECT, "task_key": key, "workflow_type": "onboard"}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
 
     read = {"access": "read", "repositories": [REPO]}

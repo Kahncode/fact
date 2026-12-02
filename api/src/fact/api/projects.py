@@ -7,9 +7,10 @@ from `fact.yaml`. At start, in a dev environment only, the API imports the proje
 (a project already registered under that name is left as it is), with a deprecation warning: a deleted project it
 still lists comes back there at the next start.
 
-The factory project (`factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
+The factory project (`_factory`, `fact.core.factory_project`) is registered by the API itself at start, when missing,
 pointing at the `factory/` folder of the checkout the API runs from; each start points it there again, so a pinned
-API names its own pin. `POST /api/v1/projects` refuses the name.
+API names its own pin. No name a person chooses starts with `_` (`check_chosen_name`): `POST /api/v1/projects` refuses
+one, and the import skips a `fact.yaml` entry so named.
 
 A project created by New project is `onboarding` (`fact.core.enums.ProjectStatus`) until its onboarding run activates
 it: a name and a home, nothing of it read. `registered` and `lookup`, which the scheduler, the task sync, the runs'
@@ -19,7 +20,7 @@ starts and the runners' project list read, give the active projects only; `regis
 from pathlib import Path
 
 from fact.core.enums import ProjectStatus
-from fact.core.factory_project import FACTORY_PROJECT, factory_ref, is_factory
+from fact.core.factory_project import FACTORY_PROJECT, check_chosen_name, factory_ref, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.project_config import ConfigError, RepositoryConfig, load_project_config
@@ -97,6 +98,11 @@ async def _import_listed(session: AsyncSession, settings: Settings) -> list[str]
     added = []
     for ref in settings.projects:
         if ref.name in known:
+            continue
+        try:
+            check_chosen_name(ref.name)
+        except ValueError as exc:
+            log.warning("fact_yaml_project_refused", project=ref.name, error=str(exc))
             continue
         session.add(Project(name=ref.name, home_repo=ref.home, path=ref.path.as_posix() if ref.path else None))
         known.add(ref.name)
