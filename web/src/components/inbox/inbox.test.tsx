@@ -19,9 +19,9 @@ const TASK = task({
   effective_priority: "high",
 });
 
-function OpenInbox({ item }: { item?: number }) {
+function OpenInbox({ item, controls }: { item?: number; controls?: "sidebar" }) {
   const [selected, setSelected] = useState<number | undefined>(item);
-  return <Inbox project="demo" selected={selected} onSelect={setSelected} />;
+  return <Inbox project="demo" selected={selected} onSelect={setSelected} controls={controls} />;
 }
 
 // An API holding `items`: lists and counts them by the filters the inbox sends, and records what is posted.
@@ -205,7 +205,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
   expect(await within(about).findByText("The plan.")).toBeInTheDocument();
 });
 
-test("one list holds every item, the notification type chips narrow it, and Resolved adds the resolved items below", async () => {
+test("on Home one list holds every item, the notification type chips above it narrow it, and Resolved adds the resolved items below", async () => {
   serve([
     notification({
       id: 5,
@@ -247,6 +247,68 @@ test("one list holds every item, the notification type chips narrow it, and Reso
     .toEqual([
       expect.stringContaining("Held · "),
       expect.stringContaining("Run failed · "),
+      expect.stringContaining("Review · "),
+    ]);
+});
+
+test("in a project's tab the filters, the sort and Resolved are in the sidebar, and each still changes the list", async () => {
+  serve([
+    notification({
+      id: 5,
+      notification_type: "task_held",
+      title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
+      created_at: new Date(Date.now() - 120_000).toISOString(),
+    }),
+    notification({
+      id: 6,
+      notification_type: "run_failed",
+      task_key: "gh:Kahncode/fact#31",
+      title: "gh:Kahncode/fact#31 failed",
+      created_at: new Date().toISOString(),
+    }),
+    notification({
+      id: 7,
+      notification_type: "prs_ready",
+      task_key: "gh:Kahncode/fact#32",
+      title: "gh:Kahncode/fact#32: PR ready",
+      resolved_at: "2026-11-29T09:00:00Z",
+      created_at: new Date(Date.now() - 240_000).toISOString(),
+    }),
+  ]);
+  renderWithRouter(<OpenInbox controls="sidebar" />);
+  const rows = async () =>
+    (await within(await unresolvedList()).findAllByRole("button")).map((row) => row.textContent);
+  const sidebar = await screen.findByRole("navigation", { name: "Inbox" });
+  const show = within(sidebar).getByRole("group", { name: "Show" });
+
+  // nothing above the list: it holds only the list
+  const items = screen.getByRole("region", { name: "Inbox items" });
+  expect(within(items).queryByRole("switch")).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Notification type" })).not.toBeInTheDocument();
+
+  expect(await within(show).findByRole("button", { name: "All 2" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // the task with a priority (high) leads, then the newest
+  expect(await rows()).toEqual([
+    expect.stringContaining("Held · "),
+    expect.stringContaining("Run failed · "),
+  ]);
+  fireEvent.click(within(sidebar).getByRole("button", { name: "Newest" }));
+  expect(await rows()).toEqual([
+    expect.stringContaining("Run failed · "),
+    expect.stringContaining("Held · "),
+  ]);
+  fireEvent.click(within(show).getByRole("button", { name: "Held 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Held · ")]);
+  fireEvent.click(within(show).getByRole("button", { name: "All 2" }));
+  fireEvent.click(within(sidebar).getByRole("switch", { name: "Resolved" }));
+  await expect
+    .poll(rows)
+    .toEqual([
+      expect.stringContaining("Run failed · "),
+      expect.stringContaining("Held · "),
       expect.stringContaining("Review · "),
     ]);
 });

@@ -11,4 +11,3 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 | Mockup | What | Approved |
 | --- | --- | --- |
 | [`insights-sidebar/`](insights-sidebar/index.html) | Insights with a left sidebar (Overview, Workflows), compact numbers, the stage panel's Failed runs section and the filtered Runs page drill-down | Layout of the sidebar, the stage panel's Failed runs section |
-| [`inbox-sidebar/`](inbox-sidebar/index.html) | Inbox with its filters, Resolved switch and sort in the same sidebar | Layout of the sidebar (a project's Inbox tab; Home's inbox is undecided) |

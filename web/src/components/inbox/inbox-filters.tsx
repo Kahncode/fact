@@ -7,11 +7,12 @@ import {
 } from "@/components/inbox/model";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { Select } from "@/components/ui/select";
+import { SideNav } from "@/components/ui/side-nav";
 import { Switch } from "@/components/ui/switch";
 
 // The inbox's controls (docs/spec/11-ui-and-notifications.md, Inbox): its notification type chips (All, then one per
 // notification type of what asks you something, each with how many rows it holds), the Resolved switch that adds the
-// resolved items below the open ones, and the sort.
+// resolved items below the open ones, and the sort: above the list on Home, in the left sidebar in a project's Inbox tab.
 
 export type NotificationTypeChoice = NotificationTypeFilter | "all";
 
@@ -95,5 +96,83 @@ export function SortControl({
       <option value="priority">Priority</option>
       <option value="newest">Newest</option>
     </Select>
+  );
+}
+
+/**
+ * The same controls in a project's Inbox tab, in its left sidebar (docs/spec/11-ui-and-notifications.md, Insights
+ * navigation: Left sidebar): Show (All, then each notification type filter, its icon and count), Sort by and Include
+ * (the Resolved switch).
+ */
+export function InboxSideNav({
+  value,
+  counts,
+  total,
+  onChange,
+  sort,
+  onSort,
+  resolved,
+  onResolved,
+  className,
+}: {
+  value: NotificationTypeChoice;
+  counts: Record<NotificationTypeFilter, number | undefined>;
+  total: number | undefined;
+  onChange: (value: NotificationTypeChoice) => void;
+  sort: InboxSort;
+  onSort: (sort: InboxSort) => void;
+  resolved: boolean;
+  onResolved: (on: boolean) => void;
+  className?: string;
+}) {
+  const shown = (count: number | undefined) => (count === undefined ? "–" : String(count));
+  const sorts: { id: InboxSort; label: string }[] = [
+    { id: "priority", label: "Priority" },
+    { id: "newest", label: "Newest" },
+  ];
+  return (
+    <SideNav
+      label="Inbox"
+      className={className}
+      groups={[
+        {
+          title: "Show",
+          items: [
+            {
+              label: "All",
+              icon: "inbox",
+              count: shown(total),
+              current: value === "all",
+              onSelect: () => {
+                onChange("all");
+              },
+            },
+            ...(Object.keys(NOTIFICATION_TYPE_FILTERS) as NotificationTypeFilter[]).map((id) => ({
+              label: NOTIFICATION_TYPE_FILTERS[id].label,
+              icon: NOTIFICATION_TYPE_ICONS[id]?.icon ?? "info",
+              count: shown(counts[id]),
+              current: value === id,
+              onSelect: () => {
+                onChange(id);
+              },
+            })),
+          ],
+        },
+        {
+          title: "Sort by",
+          items: sorts.map(({ id, label }) => ({
+            label,
+            current: sort === id,
+            onSelect: () => {
+              onSort(id);
+            },
+          })),
+        },
+        {
+          title: "Include",
+          items: [{ label: "Resolved", checked: resolved, onCheckedChange: onResolved }],
+        },
+      ]}
+    />
   );
 }
