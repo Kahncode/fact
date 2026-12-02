@@ -10,6 +10,8 @@ tasks and the same search in the tracker; all None for a project that names no t
 from typing import Annotated
 
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import registered_ref
@@ -29,7 +31,7 @@ class TrackerLinks(BaseModel):
     search_url: str | None  # the tracker's search for the page's text and filters
 
 
-@router.get("/projects/{project}/tracker")
+@router.get("/projects/{project}/tracker", dependencies=[project("read", by_project())])
 async def project_tracker(
     project: str, request: Request, session: Session, query: Annotated[TrackerQuery, Query()]
 ) -> TrackerLinks:

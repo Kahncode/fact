@@ -11,6 +11,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.scheduler import run_ended
@@ -98,7 +100,7 @@ async def touch(session: AsyncSession, run: Run) -> Touched:
     return Touched(run_id=run.id, human_touches=run.human_touches)
 
 
-@router.post("/runs/{run_id}/gates/{gate_id}")
+@router.post("/runs/{run_id}/gates/{gate_id}", dependencies=[project("write", by_gate())])
 async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
     """Answer an open gate; 409 with the workflow's message when that gate is not open."""
     run, handle = await run_handle(request, session, run_id)
@@ -114,7 +116,7 @@ async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Re
     return await touch(session, run)
 
 
-@router.post("/runs/{run_id}/instructions")
+@router.post("/runs/{run_id}/instructions", dependencies=[project("write", by_run())])
 async def steer(run_id: str, body: InstructionIn, request: Request, session: Session) -> Touched:
     """Queue instructions for the run's next agent session."""
     run, handle = await run_handle(request, session, run_id)
@@ -128,7 +130,7 @@ async def steer(run_id: str, body: InstructionIn, request: Request, session: Ses
     return await touch(session, run)
 
 
-@router.get("/runs/{run_id}/status")
+@router.get("/runs/{run_id}/status", dependencies=[project("read", by_run())])
 async def live_status(run_id: str, request: Request, session: Session) -> WorkflowStatus:
     """Query the workflow's own view: current stage and attempt, the open gate, why it waits, outcomes so far."""
     run, handle = await run_handle(request, session, run_id)
@@ -140,7 +142,7 @@ async def live_status(run_id: str, request: Request, session: Session) -> Workfl
         raise rpc_error(run, exc) from exc
 
 
-@router.post("/runs/{run_id}/stop", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/runs/{run_id}/stop", dependencies=[project("write", by_run())], status_code=status.HTTP_202_ACCEPTED)
 async def stop(run_id: str, body: StopIn, request: Request, session: Session, background: BackgroundTasks) -> Stopped:
     """
     Cancel the run's workflow with a reason; it ends `stopped`, leaving a handoff note, its branch and its PRs.

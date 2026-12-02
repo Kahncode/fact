@@ -9,6 +9,8 @@ An internal task keeps these fields in its schedule's file (422); a closed issue
 """
 
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_task
 from fact.api.routers.project_tasks import (
     Session,
     _check_key,
@@ -68,7 +70,7 @@ def label_changes(labels: tuple[str, ...], change: TaskLabelsIn) -> tuple[list[s
     return add, remove
 
 
-@router.patch("/projects/{project}/tasks/{key:path}/labels")
+@router.patch("/projects/{project}/tasks/{key:path}/labels", dependencies=[project("write", by_task())])
 async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependencies
     project: str, key: str, body: TaskLabelsIn, *, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:

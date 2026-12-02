@@ -17,6 +17,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.api.auth import SERVICE, USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
@@ -136,7 +138,7 @@ async def _start(request: Request, session: AsyncSession, key: str) -> tuple[str
     return started.run_id, None
 
 
-@router.get("/projects/{project}/onboarding", dependencies=[USER])
+@router.get("/projects/{project}/onboarding", dependencies=[USER, project("read", by_project())])
 async def get_onboarding(project: str, session: Session) -> Onboarding:
     """Return the project's onboarding task and its latest run; 404 when the project or the task is unknown."""
     row = await find_project(session, project)
@@ -171,7 +173,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
     return await project_out(session, row)
 
 
-@router.post("/projects/{project}/abandon", dependencies=[USER])
+@router.post("/projects/{project}/abandon", dependencies=[USER, project("write", by_project())])
 async def abandon(
     project: str, body: AbandonIn, request: Request, session: Session, background: BackgroundTasks
 ) -> Abandoned:

@@ -21,6 +21,8 @@ from typing import Annotated
 
 import httpx
 from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project, by_task
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal, release_internal
@@ -179,7 +181,7 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
     return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
 
 
-@router.get("/projects/{project}/tasks")
+@router.get("/projects/{project}/tasks", dependencies=[project("read", by_project())])
 async def list_tasks(
     project: str, request: Request, session: Session, filters: Annotated[TaskFilter, Query()]
 ) -> list[TaskOut]:
@@ -243,7 +245,7 @@ async def _mirrored(session: AsyncSession, project: str, key: str) -> MirroredTa
     return row
 
 
-@router.get("/projects/{project}/tasks/{key:path}")
+@router.get("/projects/{project}/tasks/{key:path}", dependencies=[project("read", by_task())])
 async def get_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskDetail:
@@ -291,7 +293,7 @@ async def get_task(
     return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs)
 
 
-@router.post("/projects/{project}/tasks/{key:path}/ready")
+@router.post("/projects/{project}/tasks/{key:path}/ready", dependencies=[project("write", by_task())])
 async def mark_ready(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
@@ -309,7 +311,7 @@ async def mark_ready(
     return TaskOut.of(_marked_ready(view, running))
 
 
-@router.post("/projects/{project}/tasks/{key:path}/release")
+@router.post("/projects/{project}/tasks/{key:path}/release", dependencies=[project("write", by_task())])
 async def release_task(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
