@@ -7,7 +7,7 @@ seen held, or becoming held, gets a `task_held` unless it has one or a run in pr
 An issue is a full row when it carries a `fact:*` label and its repository is a project's task repository (`project`
 given), its body kept as GitHub has it; otherwise it is kept as a minimal row, without a body, while a full row references it (`compute.prune` drops it after). An
 upsert from a read without relations (a REST listing) keeps the row's relations and clears `relations_synced_at` when
-the issue changed, so the relations phase reads it first. Keys are matched case-insensitively.
+the issue changed, so the hydrate phase reads it first. Keys are matched case-insensitively.
 """
 
 from collections.abc import Iterable
@@ -37,7 +37,9 @@ async def find_many(session: AsyncSession, keys: Iterable[str]) -> dict[str, Mir
 
 async def delete(session: AsyncSession, row: MirroredTask) -> None:
     """
-    Remove the row; the database refuses (`IntegrityError`, `runs.task_id` is a foreign key) while a run references it.
+    Remove the row; the database refuses while a run references it.
+
+    `runs.task_id` is a foreign key (`IntegrityError`), enforced: `core/db.py` turns SQLite's `foreign_keys` on.
 
     For a row the mirror alone has no use for. Work that was done is kept: nothing sets `runs.task_id` to NULL to get
     a row out of the way.
@@ -59,6 +61,7 @@ async def remove(session: AsyncSession, row: MirroredTask, reason: str = "delete
     if (row.state, row.close_reason) != ("closed", reason):
         row.state, row.close_reason, row.closed_at = "closed", reason, now
     row.synced_at = row.relations_synced_at = now  # read: the hydrate phase asks again only once it is due
+    row.due_since = None  # a scheduled task's fire is not owed once its file is gone
     return False
 
 

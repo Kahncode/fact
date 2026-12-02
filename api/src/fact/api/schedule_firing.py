@@ -20,7 +20,7 @@ from fact.core.models import MirroredTask
 from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX, temporal_schedule_id
 from fact.core.tasks.base import INTERNAL_PREFIX
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.client import (
     Client,
@@ -76,6 +76,7 @@ async def wanted_schedules(session: AsyncSession) -> dict[str, Wanted]:
             MirroredTask.key.startswith(INTERNAL_PREFIX),
             MirroredTask.cron.is_not(None),
             MirroredTask.project.is_not(None),
+            or_(MirroredTask.state.is_(None), MirroredTask.state != "closed"),  # a row kept closed has no Schedule
         )
         .order_by(MirroredTask.key)
     )  # a collision always keeps the same one

@@ -2,10 +2,13 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fact.api.mirror.compute import load
+from fact.api.project_home import HomeError
 from fact.api.sync import crawl
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport, sync_pass
@@ -154,3 +157,34 @@ async def test_an_admin_starts_a_lap_now(app: FastAPI, client: AsyncClient, gith
     assert response.status_code == 200, response.text  # noqa: PLR2004
     assert response.json() == {"repo": REPO}
     assert (await _cursor(app)).crawl_page == 1
+
+
+@pytest.mark.parametrize(
+    ("config", "code"),
+    [
+        (HomeError("cannot read .fact/project.yaml"), HTTPStatus.BAD_GATEWAY),
+        (SimpleNamespace(task_source=None), HTTPStatus.UNPROCESSABLE_ENTITY),
+    ],
+    ids=["unreadable-config", "no-task-repository"],
+)
+async def test_a_lap_is_refused_when_the_project_has_no_task_repository_to_crawl(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch, config: object, code: HTTPStatus
+) -> None:
+    async def project_settings(*_args: object, **_kwargs: object) -> object:
+        if isinstance(config, Exception):
+            raise config
+        return config
+
+    monkeypatch.setattr("fact.api.routers.project_task_sync.project_settings", project_settings)
+
+    response = await client.post(f"/api/v1/projects/{PROJECT}/task-crawl")
+
+    assert response.status_code == code, response.text
+    async with app.state.sessions() as session:
+        assert await session.get(TaskCursor, REPO) is None  # nothing was marked
+
+
+async def test_a_lap_of_an_unknown_project_is_not_found(client: AsyncClient) -> None:
+    response = await client.post("/api/v1/projects/nobody/task-crawl")
+
+    assert response.status_code == HTTPStatus.NOT_FOUND

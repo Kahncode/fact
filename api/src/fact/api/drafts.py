@@ -35,8 +35,8 @@ async def next_draft_name(session: AsyncSession, project: str) -> str:
     """
     Return `draft-<n>`, one past the project's highest draft number, so numbers are never reused.
 
-    Runs count too: a draft whose start failed is deleted (`draft_not_started`) but its failed run stays, and a new
-    draft under that number would take the run as its own.
+    Runs count too: a draft whose start failed keeps its failed run (and, with it, its row, closed: `draft_not_started`),
+    and a new draft under that number would take the run as its own.
     """
     prefix = internal_key(project, DRAFT_PREFIX)
     rows = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(prefix, autoescape=True)))

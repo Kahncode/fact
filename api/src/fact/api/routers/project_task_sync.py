@@ -8,7 +8,7 @@ is safe for the box. An internal task's row is its own truth, so there is nothin
 
 `POST /projects/{project}/task-crawl` (an admin's) starts the crawl's lap over the project's task repository at once
 (`fact.api.sync.crawl`): it marks the lap going on, and the next task sync pass reads it, finding every task the
-mirror lacks. It reads nothing itself and deletes nothing.
+mirror lacks. It reads the project's config to name the repository, and nothing else, and deletes nothing.
 """
 
 from fact.api import audit

@@ -8,6 +8,7 @@ import pytest
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror import store
 from fact.api.project_schedules import read_schedules
+from fact.api.schedule_firing import wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.enums import NotificationKind
@@ -117,6 +118,8 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
         held = await session.scalar(select(Notification).where(Notification.dedupe_key == "held"))
         assert held is not None
         assert held.resolved_at is not None
+        assert await wanted_schedules(session) == {}  # a kept row has no Temporal Schedule: it never fires again
+    assert gone.due_since is None
 
 
 async def test_an_invalid_file_keeps_its_row(app: FastAPI, checkout: Path) -> None:
