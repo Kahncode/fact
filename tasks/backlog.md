@@ -171,8 +171,27 @@ A worker started from inside a Claude Code session (a person or an agent running
 
 Decided 29 Nov 2026 (`docs/spec/16-decisions.md`, Organization config as code, Harness accounts):
 - An organization's pools, harness accounts and defaults as files in its config repository (the project's home when there is one project in one repository), loaded and versioned like `.fact/`; pools leave the factory settings.
-- Several accounts with fallback: a session moves to another account's credentials when one hits its limit; evaluate a proxy like [dario](https://github.com/askalf/dario) before designing the pool ourselves.
-- The harness account store: credentials encrypted in the factory database, set on the organization's Settings page, handed to a runner only for its own active runs; usage windows and budgets per account; a step names an account or takes the default.
+- Several accounts with fallback: a session moves to another account's credentials when one hits its limit; evaluate a proxy like [dario](https://github.com/askalf/dario) before designing the pool ourselves. Subscription credentials stay on runners the person owns (`docs/spec/16-decisions.md`, No Claude subscription credentials in the factory), so this applies to API keys and providers.
+- The harness account store: API keys and cloud-provider credentials (never a Claude subscription) encrypted in the factory database, set on the organization's Settings page, handed to a runner only for its own active runs; budgets per account; a step names an account or takes the default.
+
+## Usage reserve and Claude credentials (incident, 1 Dec 2026)
+
+Runs were scheduled while the account's five-hour window read about 100% (about 18:15 to 18:40 UTC; two runs, `1b09c8c0` and `0ea3f02c`, started at 18:38 and 18:39 and a person stopped them within a minute). What was found, from the API log, the worker logs and a copy of the database:
+
+- The current runner paused correctly (`free: 0`, `paused_until` set, from the stream's windows). A runner of generation 46, still draining and built before #362, heartbeated as the same machine (`kryopc`) with `free: 2 / 1`, `paused_until: None`, from its own stale in-memory windows (account `claude`, its reads refused with 429). The two heartbeats alternated every 30 s on the one `runner_heartbeats` row of (pool, machine), and each one that reopened the pool woke `start_ready`. Generation 46 ended at 20:32; only generation 50 runs now.
+- A heartbeat row is per (pool, machine), so every generation of a machine overwrites the others', slots included (the `docker` pool alternated `free: 1` and `free: 2`). Not checked: whether the pool's cap is exceeded while two generations overlap.
+- The runner's token is a `claude setup-token` token: it cannot read the usage endpoint (`account_usage_unreadable`, `can_read=False`), so nothing in the factory reads usage. Windows arrive only when an agent step ends, and use of the same account outside fact (interactive Claude Code sessions) is invisible until then.
+- Unexplained: the account `claude` rows hold exactly `five_hour 0.5` and `seven_day 0.25`, rewritten every 5 minutes.
+
+Decided 2 Dec 2026: no patch to the heartbeats. Usage becomes a pause stored per runner pool, written by the runner that holds the credential (`docs/spec/19-cloud.md`, A runner pool can be paused; `docs/spec/16-decisions.md`), and the change is a breaking upgrade on purpose, so no older generation overlaps.
+
+## Runners and slots page (planning, 3 Dec 2026)
+
+A page that shows how many runners and slots there are and the state of each (connected, free, held by which run, paused and why), with the elements that can be paused or resumed from it. Not designed yet: plan it with the person first (issue "Runners and slots page"). It builds on the pool pause (`docs/spec/19-cloud.md`) and shows each pool's pause and who set it. Not in v0: a UI to pause polling.
+
+## Claude subscriptions (decided 2 Dec 2026)
+
+The factory never stores a Claude subscription credential or offers a sign-in with a Claude account (Anthropic's terms, `docs/spec/16-decisions.md`). A subscription runs on a runner the person owns, signed in by them; fact-hosted pools use API keys or a cloud provider through the account store. Open: how a person enrolls and re-authenticates their own runner from the UI without the factory touching the credential.
 
 ## Cloud deploy
 
