@@ -79,27 +79,33 @@ export async function subscribe(request: Request, deps: SignupDeps): Promise<Res
   if (!email) return answer(request, "invalid");
   const key = await recentKey(email, deps.secret);
   if (await deps.recent.seen(key)) return answer(request, "sent");
+  // marked before the send, so a repeat that arrives while the mail is on its way gets none; cleared if it fails
+  await deps.recent.mark(key);
   const token = await signToken(email, deps.secret, deps.now());
   const link = new URL(`/api/confirm?token=${token}`, request.url).toString();
   try {
     await deps.mailer.send(confirmationMail(email, link));
   } catch (error) {
     console.error(error instanceof Error ? error.message : "sending the confirmation failed");
+    await deps.recent.clear(key);
     return answer(request, "failed");
   }
-  await deps.recent.mark(key);
   return answer(request, "sent");
 }
 
-/** GET /api/confirm: a valid, unused link adds the address and goes back to the page; any other is refused. */
+/** GET /api/confirm: a valid, unused link adds the address (or puts back one that left) and goes back to the page;
+ * any other is refused. */
 export async function confirm(request: Request, deps: SignupDeps): Promise<Response> {
   const token = new URL(request.url).searchParams.get("token") ?? "";
   const verified = await verifyToken(token, deps.secret, deps.now());
   if (!verified.ok) return deps.page(verified.reason, 400, request);
   try {
-    // a link is used once: an address already on the list means it was (or the person had joined before)
-    if (await deps.contacts.has(verified.email)) return await deps.page("used", 409, request);
-    await deps.contacts.add(verified.email);
+    // a link is used once: an address already on the list means it was (or the person had joined before); someone
+    // who left the list and signed up again is put back on it
+    const contact = await deps.contacts.find(verified.email);
+    if (!contact) await deps.contacts.add(verified.email);
+    else if (contact.unsubscribed) await deps.contacts.resubscribe(verified.email);
+    else return await deps.page("used", 409, request);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "adding the contact failed");
     return deps.page("failed", 502, request);

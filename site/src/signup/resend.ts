@@ -1,4 +1,5 @@
-// The Resend calls the signup makes: send the confirmation mail, look a contact up in the audience, add it. The
+// The Resend calls the signup makes: send the confirmation mail, look a contact up in the audience, add it, put back
+// one that left. The
 // `fetch` is injected, so tests run without the network (docs/deploy.md: the domain sofact.dev is verified there).
 
 /** One mail to one address. */
@@ -13,10 +14,17 @@ export interface Mailer {
   send(mail: Mail): Promise<void>;
 }
 
-/** The list: whether an address is on it, and adding one (with the time it was confirmed). */
+/** An address the list knows: on it, or kept after leaving it (`unsubscribed`). */
+export interface Contact {
+  unsubscribed: boolean;
+}
+
+/** The list: looking an address up, adding one (with the time it was confirmed), putting back one that left. */
 export interface Contacts {
-  has(email: string): Promise<boolean>;
+  /** The contact, or undefined when the list has never had the address. */
+  find(email: string): Promise<Contact | undefined>;
   add(email: string): Promise<void>;
+  resubscribe(email: string): Promise<void>;
 }
 
 export const SENDER = "fact <no-reply@sofact.dev>";
@@ -46,11 +54,19 @@ export function resendClient(
       });
       if (!response.ok) throw fail("send", response);
     },
-    async has(email) {
+    async find(email) {
       const response = await call(`${contacts}/${encodeURIComponent(email)}`);
-      if (response.status === 404) return false;
+      if (response.status === 404) return undefined;
       if (!response.ok) throw fail("contact lookup", response);
-      return true;
+      const body = (await response.json().catch(() => ({}))) as { unsubscribed?: unknown };
+      return { unsubscribed: body.unsubscribed === true };
+    },
+    async resubscribe(email) {
+      const response = await call(`${contacts}/${encodeURIComponent(email)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ unsubscribed: false }),
+      });
+      if (!response.ok) throw fail("resubscribe contact", response);
     },
     async add(email) {
       const response = await call(contacts, {

@@ -13,11 +13,11 @@ This page covers sofact.dev and its "Keep me posted" list. The app at app.sofact
 
 Only if you sign up for "Keep me posted": your email address, and when you confirmed it. Nothing else: no name, no profile, no tracking of what you open or click.
 
-If you sign up and never click the confirmation link, nothing is kept. The link works for 48 hours.
+If you sign up and never click the confirmation link, your address is not added to the list. The link works for 48 hours. Resend, which sends the confirmation mail, keeps a record of each mail it sends (the address and the mail) for a limited time, as every mail service does, and then deletes it.
 
 ## Who holds it
 
-- **Resend** sends the confirmation mail and the news, and holds the list: your address and when you confirmed.
+- **Resend** sends the confirmation mail and the news, and holds the list: your address and when you confirmed. It also keeps a record of each mail it sends, for a limited time.
 - **Cloudflare** serves this site and runs the small function that handles the signup. Your address passes through it on its way to Resend; it is not stored there.
 
 Both are service providers acting on our behalf, and may process your address outside your country.

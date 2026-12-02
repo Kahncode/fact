@@ -6,6 +6,7 @@ import type { Contacts, Mail, Mailer } from "../src/signup/resend.ts";
 interface Contact {
   email: string;
   confirmed_at: string;
+  unsubscribed?: boolean;
 }
 
 /** Prints each mail's link instead of sending it. */
@@ -19,20 +20,30 @@ export const consoleMailer: Mailer = {
   },
 };
 
-/** The list as a JSON file: `{ "contacts": [{ "email", "confirmed_at" }] }`. */
+/** The list as a JSON file: `{ "contacts": [{ "email", "confirmed_at", "unsubscribed"? }] }`. */
 export function fileContacts(path: string, now: () => number = Date.now): Contacts {
   const read = (): Contact[] =>
     existsSync(path)
       ? (JSON.parse(readFileSync(path, "utf8")) as { contacts: Contact[] }).contacts
       : [];
+  const write = (contacts: Contact[]) => {
+    writeFileSync(path, `${JSON.stringify({ contacts }, null, 2)}\n`);
+  };
   return {
-    has(email) {
-      return Promise.resolve(read().some((contact) => contact.email === email));
+    find(email) {
+      const contact = read().find((entry) => entry.email === email);
+      return Promise.resolve(contact && { unsubscribed: contact.unsubscribed === true });
     },
     add(email) {
       const contacts = [...read(), { email, confirmed_at: new Date(now()).toISOString() }];
-      writeFileSync(path, `${JSON.stringify({ contacts }, null, 2)}\n`);
+      write(contacts);
       console.log(`[signup] ${email} confirmed, kept in ${path}`);
+      return Promise.resolve();
+    },
+    resubscribe(email) {
+      const confirmed_at = new Date(now()).toISOString();
+      write(read().map((entry) => (entry.email === email ? { email, confirmed_at } : entry)));
+      console.log(`[signup] ${email} confirmed again, kept in ${path}`);
       return Promise.resolve();
     },
   };

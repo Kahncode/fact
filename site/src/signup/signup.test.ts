@@ -14,16 +14,29 @@ function setup() {
   let now = Date.UTC(2026, 11, 2, 12);
   const sent: Mail[] = [];
   const list = new Set<string>();
+  const left = new Set<string>();
   const contacts: Contacts = {
-    has: (email) => Promise.resolve(list.has(email)),
+    find: (email) =>
+      Promise.resolve(
+        list.has(email) || left.has(email) ? { unsubscribed: left.has(email) } : undefined,
+      ),
     add: (email) => {
       list.add(email);
       return Promise.resolve();
     },
+    resubscribe: (email) => {
+      left.delete(email);
+      list.add(email);
+      return Promise.resolve();
+    },
   };
+  const mailer = { fail: false };
   const deps: SignupDeps = {
     secret: SECRET,
-    mailer: { send: (mail) => Promise.resolve(void sent.push(mail)) },
+    mailer: {
+      send: (mail) =>
+        mailer.fail ? Promise.reject(new Error("down")) : Promise.resolve(void sent.push(mail)),
+    },
     contacts,
     recent: memoryRecentSends(() => now),
     page: (state, status) => Promise.resolve(new Response(`page:${state}`, { status })),
@@ -46,7 +59,7 @@ function setup() {
     return match[1];
   };
   const advance = (seconds: number) => (now += seconds * 1000);
-  return { sent, list, post, click, tokenOf, advance };
+  return { sent, list, left, mailer, post, click, tokenOf, advance };
 }
 
 describe("subscribe", () => {
@@ -96,6 +109,15 @@ describe("subscribe", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it("lets a repeat mail once a failed send is over", async () => {
+    const { sent, mailer, post } = setup();
+    mailer.fail = true;
+    expect((await post({ email: "ada@example.com" })).status).toBe(502);
+    mailer.fail = false;
+    await post({ email: "ada@example.com" });
+    expect(sent.map((mail) => mail.to)).toEqual(["ada@example.com"]);
+  });
+
   it("never puts the secret in a mail or a response", async () => {
     const { sent, post } = setup();
     const response = await post({ email: "ada@example.com" });
@@ -119,6 +141,17 @@ describe("confirm", () => {
     expect(again.status).toBe(409);
     expect(await again.text()).toBe("page:used");
     expect(list.size).toBe(1);
+  });
+
+  it("puts back on the list an address that left it and signed up again", async () => {
+    const { sent, list, left, post, click, tokenOf } = setup();
+    left.add("ada@example.com");
+    await post({ email: "ada@example.com" });
+    const response = await click(tokenOf(sent[0]));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe(`${SITE}/?subscribe=confirmed#community`);
+    expect([...list, ...left]).toEqual(["ada@example.com"]);
+    expect((await click(tokenOf(sent[0]))).status).toBe(409);
   });
 
   it("refuses an expired link", async () => {
