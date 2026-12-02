@@ -181,6 +181,21 @@ async def test_only_the_labels_fact_defines_are_written_and_the_others_are_named
     assert "type:security" in (result.dropped_text() or "")
 
 
+async def test_no_fact_label_is_written_by_name_and_each_is_named() -> None:
+    tracker = FakeTracker()
+    old = tracker.add("Old", ("fact:ready", "fact:running", "fact:foo", "type:bug"))
+    own = ["fact:running", "fact:ready", "fact:foo"]
+    edit = TaskEdit(key=_key(old), add_labels=own, remove_labels=[*own, "type:bug"])
+    proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=own)], edit=[edit])
+
+    result = await apply(source(tracker), proposal, RUN)
+
+    new = _by_title(tracker)["T"]
+    assert tracker.labels(new) == {"fact:planned"}  # its `ready` field decides, not its labels
+    assert tracker.labels(old) == {"fact:ready", "fact:running", "fact:foo"}  # none removed, the type is
+    assert result.dropped_labels == {_key(new): own, _key(old): own}  # each named once
+
+
 def test_a_task_cannot_be_both_ready_and_an_idea() -> None:
     with pytest.raises(ValidationError, match="both ready and an idea"):
         ProposedTask(ref="t", title="T", ready=True, idea=True)

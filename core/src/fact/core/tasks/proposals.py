@@ -17,16 +17,15 @@ result's `dropped_labels`, never silently.
 import re
 from typing import Protocol, runtime_checkable
 
-from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
-from fact.core.holds import NEEDS_HUMAN
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
 from fact.core.tasks.base import TaskStatus
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START, with_context
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
 
-# labels only the factory sets, or that `ready`, `idea` and `priority` decide: never removed by a proposal's edit
-_RESERVED = {READY_LABEL, PLANNED_LABEL, IDEA_LABEL, NEEDS_HUMAN, "fact:running", AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL}
+# the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:running`):
+# a proposal's edit never adds or removes one of their labels by name
+_OWN_NAMESPACES = ("fact:", "priority:")
 # the labels of fact's namespaces a proposal may give a task; any other `fact:*`, `type:*`, `complexity:*` or
 # `priority:*` is dropped
 _ALLOWED = {f"type:{t}" for t in (*WORK_TYPES, EPIC_TYPE)} | {f"complexity:{c}" for c in COMPLEXITIES}
@@ -114,10 +113,13 @@ def _own_labels(labels: list[str]) -> tuple[list[str], list[str]]:
     return kept, dropped
 
 
-def _removable(labels: list[str]) -> list[str]:
-    """Return the labels an edit may remove: any but those the factory sets or `ready`, `idea` and `priority` decide."""
-    reserved = {name.lower() for name in _RESERVED}
-    return [name for name in labels if name.lower() not in reserved and not name.lower().startswith("priority:")]
+def _removable(labels: list[str]) -> tuple[list[str], list[str]]:
+    """Split the labels an edit removes into those fact removes and those it refuses: any `fact:*` or `priority:*`."""
+    kept: list[str] = []
+    refused: list[str] = []
+    for name in labels:
+        (refused if name.strip().lower().startswith(_OWN_NAMESPACES) else kept).append(name)
+    return kept, refused
 
 
 def _priority_labels(priority: Priority) -> tuple[list[str], list[str]]:
@@ -193,9 +195,10 @@ async def _edited_body(writer: TaskWriter, edit: TaskEdit) -> str | None:
 
 
 async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> list[str]:
-    """Write the edit; return the labels it adds that fact did not write."""
+    """Write the edit; return the labels it adds or removes that fact did not write."""
     await writer.edit(edit.key, title=edit.title, body=await _edited_body(writer, edit))
-    (add, dropped), remove = _own_labels(edit.add_labels), _removable(edit.remove_labels)
+    (add, dropped), (remove, refused) = _own_labels(edit.add_labels), _removable(edit.remove_labels)
+    dropped = list(dict.fromkeys([*dropped, *refused]))
     if edit.ready is not None:
         ready_add, ready_remove = _status_labels(edit.ready)
         add, remove = [*add, *ready_add], [*remove, *ready_remove, IDEA_LABEL]  # planned now: no longer an idea
@@ -225,5 +228,5 @@ async def apply(writer: TaskWriter, proposal: Proposal, run_id: str) -> ApplyRes
             dropped[keys[task.ref]] = labels
     for edit in proposal.edit:
         if labels := await _edit(writer, edit, keys):
-            dropped[edit.key] = [*dropped.get(edit.key, []), *labels]
+            dropped[edit.key] = list(dict.fromkeys([*dropped.get(edit.key, []), *labels]))
     return ApplyResult(created=keys, edited=[edit.key for edit in proposal.edit], dropped_labels=dropped)

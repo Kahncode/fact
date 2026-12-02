@@ -143,8 +143,9 @@ class ApplyResult(BaseModel):
     """
     What an Apply wrote: each proposed task's key by ref (created now or found from an earlier try), the keys edited.
 
-    `dropped_labels` are, by task key, the labels the proposal gave a task that fact did not write: a `type:*` or
-    `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`) that its fields decide.
+    `dropped_labels` are, by task key, the labels the proposal gave a task, or an edit removed, that fact did not write:
+    a `type:*` or `complexity:*` fact does not define, or one of fact's own (`fact:*`, `priority:*`), which only its
+    fields (`ready`, `idea`, `priority`) or the factory itself set.
     """
 
     model_config = ConfigDict(frozen=True)
