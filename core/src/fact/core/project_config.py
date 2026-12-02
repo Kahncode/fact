@@ -302,6 +302,24 @@ def parse_project_config(text: str, path: str, *, factory: bool = False) -> Proj
     return _parse(text, path, FactoryProjectConfig if factory else ProjectConfig)
 
 
+class _RepositoriesOnly(BaseModel):
+    """The `repositories` of a `.fact/project.yaml`, every other key ignored (`parse_project_repositories`)."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    repositories: list[RepositoryConfig] = []
+
+
+def parse_project_repositories(text: str, path: str) -> list[RepositoryConfig]:
+    """
+    Parse only the `repositories` of a `.fact/project.yaml`, so a file written for another fact version still names them.
+
+    The `fact_check` check asks it whether a clone is fact's own repository: a branch that renames or adds a key of its
+    `project.yaml` (a breaking SDK change) is still checked by its own SDK, not by fact `main`'s, which rejects the key.
+    """
+    return _parse(text, path, _RepositoriesOnly).repositories
+
+
 def parse_repo_config(text: str, path: str) -> RepoConfig:
     """Parse the text of a `.fact/repo.yaml` read elsewhere (a run's container); `path` names it in errors."""
     return _parse(text, path, RepoConfig)

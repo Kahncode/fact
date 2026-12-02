@@ -19,7 +19,7 @@ from fact.core.project_config import (
     REPO_FILE,
     ConfigError,
     RepoConfig,
-    parse_project_config,
+    parse_project_repositories,
     parse_repo_config,
 )
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
@@ -102,10 +102,10 @@ class ShellActivities:
         relative = f"{FACT_DIR}/{PROJECT_FILE}"
         try:
             text = await read_text(self._runner, spec.handle, worktree, relative)
-            config = None if text is None else parse_project_config(text, f"{spec.repo}:{relative}")
+            # only `repositories`: a branch that changes another key of its project.yaml stays checked by its own SDK
+            repos = [] if text is None else parse_project_repositories(text, f"{spec.repo}:{relative}")
         except ConfigError, RunnerError, UnicodeDecodeError:
             return False  # the check itself reports a project.yaml it cannot read
-        repos = config.repositories if config is not None else []
         return any(r.full_name == spec.repo and r.role == FACTORY_ROLE for r in repos)
 
     async def _run_check(self, spec: ShellStepInput, step: StepContext) -> None:
