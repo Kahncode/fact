@@ -1,0 +1,51 @@
+---
+// A run graph in a row (the app's run graph, DESIGN.md: Run graph): nodes joined by edges on the dotted raised-paper
+// canvas. An edge is taken (solid `graph-taken`) when the run has reached the node it leads to, else dashed
+// `graph-untaken`. No hand-drawn touch: the pencil never draws on it.
+import type { NodeStatus } from "../lib/status";
+import RunNode from "./RunNode.astro";
+
+interface Props {
+  nodes: { label: string; status: NodeStatus; line?: string | undefined }[];
+  /** A node's width (`132px`). */
+  nodeWidth?: string;
+  label: string;
+  class?: string;
+}
+
+const { nodes, nodeWidth = "132px", label, class: className } = Astro.props;
+const reached = (status: NodeStatus) => status !== "not_started" && status !== "skipped";
+---
+
+<div
+  role="group"
+  aria-label={label}
+  data-graph
+  class:list={[
+    "graph-canvas flex items-center overflow-x-auto rounded-md border bg-card p-4 shadow-popover",
+    className,
+  ]}
+  style={`--nw:${nodeWidth}`}
+>
+  {nodes.map((node, i) => (
+    <>
+      {i > 0 && (
+        <i
+          aria-hidden="true"
+          class:list={[
+            "h-0 w-6 flex-none border-t-2",
+            reached(node.status) ? "border-graph-taken" : "border-dashed border-graph-untaken",
+          ]}
+        />
+      )}
+      <RunNode {...node} />
+    </>
+  ))}
+</div>
+
+<style>
+  .graph-canvas {
+    background-image: radial-gradient(var(--graph-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+</style>

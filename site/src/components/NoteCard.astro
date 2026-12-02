@@ -1,0 +1,31 @@
+---
+// A UI re-render taped to the page (site/DESIGN.md, Note card): the app's surface (card fill, border, one radius)
+// lifted with the popover shadow, slightly rotated, held by washi tape. `tilt` is the angle in degrees; `tapes` are
+// the strips' places (`left:40px;top:-12px;transform:rotate(-3deg)`). `tone="attention"` is the Needs-you callout.
+import type { HTMLAttributes } from "astro/types";
+import Tape from "./Tape.astro";
+
+type Props = HTMLAttributes<"div"> & {
+  tilt?: number;
+  tapes?: string[];
+  tone?: "plain" | "attention";
+};
+
+const { tilt = 0, tapes = [], tone = "plain", class: className, style, ...rest } = Astro.props;
+const rotate = tilt ? `transform:rotate(${String(tilt)}deg);` : "";
+---
+
+<div
+  class:list={[
+    "note-card relative rounded-md border text-sm leading-normal shadow-popover",
+    tone === "attention" ? "border-status-waiting/45 bg-attention" : "bg-card",
+    className,
+  ]}
+  style={rotate + (typeof style === "string" ? style : "")}
+  {...rest}
+>
+  {tapes.map((place) => (
+    <Tape style={place} />
+  ))}
+  <slot />
+</div>

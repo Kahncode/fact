@@ -1,0 +1,46 @@
+---
+// "What we do about it": the copy and the shepherd illustration; three taped cards, one per practice.
+import { z } from "astro/zod";
+import { IllustrationSlot, landing } from "../../lib/copy";
+import Illustration from "../Illustration.astro";
+import NoteCard from "../NoteCard.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+
+const Practice = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  cards: z.array(z.object({ title: z.string(), body: z.string() })),
+  illustration: IllustrationSlot,
+});
+const { data, Content } = await landing("practice", Practice);
+// each card's angle and tape, in turn
+const looks = [
+  { tilt: -1.2, tape: "left:20px;top:-12px;transform:rotate(-4deg)" },
+  { tilt: 1, tape: "right:24px;top:-12px;transform:rotate(4deg)" },
+  { tilt: -1.2, tape: "left:60px;top:-12px;transform:rotate(2deg)" },
+];
+---
+
+<Section id="practice" alt>
+  <div class="split">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      <Illustration {...data.illustration} width={250} height={180} />
+    </div>
+    <div class="grid gap-6">
+      {data.cards.map((card, i) => {
+        const look = looks[i % looks.length] ?? looks[0];
+        return (
+          <NoteCard tilt={look?.tilt ?? 0} tapes={look ? [look.tape] : []} class="p-4">
+            <b class="mb-1 block font-heading text-base font-semibold">{card.title}</b>
+            <p class="text-sm leading-5 text-ink/90">{card.body}</p>
+          </NoteCard>
+        );
+      })}
+    </div>
+  </div>
+</Section>

@@ -1,0 +1,138 @@
+import rough from "roughjs";
+import type { Options } from "roughjs/bin/core";
+
+// The pencil's annotations (site/DESIGN.md, The pencil): rough.js loops around the words marked
+// `data-pencil="circle"` and arrows from an element marked `data-pencil-arrow="<id>"` to that element. Each section
+// (`data-pencil-section`) gets its own overlay; its strokes draw themselves (stroke-dashoffset) when it scrolls into
+// view. They go beside or around text, never on data, tables, charts or the run graph (DESIGN.md, principle 2).
+
+const NS = "http://www.w3.org/2000/svg";
+const DRAWN = "pencil-drawn";
+const STACKED = 900;
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A token's value, read from the page so the strokes take the design's colours. */
+export function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "currentColor";
+}
+
+function style(): Options {
+  return { stroke: token("--graphite"), strokeWidth: 2.2, roughness: 2, bowing: 0.8 };
+}
+
+/** Prepare a stroke to draw itself: hidden behind its own dash, uncovered when its section is drawn. */
+function prepare(node: SVGElement, delay: number, reduced: boolean, drawn: boolean) {
+  for (const path of node.querySelectorAll("path")) {
+    const length = path.getTotalLength();
+    path.style.strokeDasharray = String(length);
+    path.style.strokeDashoffset = reduced || drawn ? "0" : String(length);
+    if (!reduced) {
+      const seconds = Math.min(1.6, 0.4 + length / 500);
+      path.style.transition = `stroke-dashoffset ${String(seconds)}s ${String(delay)}s ease-out`;
+    }
+  }
+}
+
+/** A curved arrow from `from` to `to`, with its head: up from the top of `from` when `to` is above it, else across. */
+function arrowPath(from: Box, to: Box, bend: number): [string, string] {
+  let x0: number, y0: number, x1: number, y1: number, cx: number, cy: number;
+  if (to.y + to.h < from.y) {
+    [x0, y0] = [from.x + from.w * 0.35, from.y - 4];
+    [x1, y1] = [to.x + to.w * 0.3, to.y + to.h + 6];
+    [cx, cy] = [(x0 + x1) / 2 - 30, (y0 + y1) / 2];
+  } else {
+    [x0, y0] = [from.x + from.w + 4, from.y + from.h / 2];
+    [x1, y1] = [to.x - 8, to.y + to.h / 2];
+    [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2 + bend];
+  }
+  const angle = Math.atan2(y1 - cy, x1 - cx);
+  const head = (turn: number) =>
+    `${String(x1 - 16 * Math.cos(angle + turn))} ${String(y1 - 16 * Math.sin(angle + turn))}`;
+  return [
+    `M${String(x0)} ${String(y0)}Q${String(cx)} ${String(cy)} ${String(x1)} ${String(y1)}`,
+    `M${head(0.5)}L${String(x1)} ${String(y1)}L${head(-0.5)}`,
+  ];
+}
+
+/** An element's box in its section's coordinates; `null` when it is not shown (the hero's right side on a phone). */
+function boxIn(element: Element, section: DOMRect): Box | null {
+  const r = element.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return null;
+  return { x: r.left - section.left, y: r.top - section.top, w: r.width, h: r.height };
+}
+
+function annotate(section: HTMLElement, reduced: boolean) {
+  const bounds = section.getBoundingClientRect();
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "pencil-overlay");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", `0 0 ${String(bounds.width)} ${String(bounds.height)}`);
+  const group = document.createElementNS(NS, "g");
+  group.setAttribute("filter", "url(#pencil-grain)");
+  svg.append(group);
+  section.append(svg);
+  const pen = rough.svg(svg);
+  const base = style();
+  const drawn = section.classList.contains(DRAWN);
+  const add = (node: SVGElement, delay: number) => {
+    group.append(node);
+    prepare(node, delay, reduced, drawn);
+  };
+
+  for (const word of section.querySelectorAll("[data-pencil=circle]")) {
+    const r = boxIn(word, bounds);
+    if (!r) continue;
+    const loop = { ...base, fill: "none", stroke: token("--sage"), strokeWidth: 2.6 };
+    add(pen.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w + 48, r.h + 16, loop), 0.2);
+  }
+  // the arrows join things side by side; stacked in one column (below 900 px) they would cross the cards
+  if (innerWidth <= STACKED) return;
+  section.querySelectorAll<HTMLElement>("[data-pencil-arrow]").forEach((source, i) => {
+    const target = document.getElementById(source.dataset.pencilArrow ?? "");
+    const from = boxIn(source, bounds);
+    const to = target && boxIn(target, bounds);
+    if (!from || !to) return;
+    const [line, head] = arrowPath(from, to, Number(source.dataset.pencilBend ?? -30));
+    const delay = 0.8 + i * 0.5;
+    add(pen.path(line, { ...base, roughness: 1.6 }), delay);
+    add(pen.path(head, { ...base, roughness: 1.2 }), delay + 0.5);
+  });
+}
+
+/** Draw (or redraw, after a resize) every section's annotations. */
+export function drawAnnotations(reduced: boolean) {
+  for (const old of document.querySelectorAll(".pencil-overlay")) old.remove();
+  for (const section of document.querySelectorAll<HTMLElement>("[data-pencil-section]")) {
+    annotate(section, reduced);
+  }
+}
+
+/** Uncover a section's strokes once a fifth of it is in view. */
+export function watchSections(reduced: boolean) {
+  const sections = document.querySelectorAll<HTMLElement>("[data-pencil-section]");
+  if (reduced) {
+    for (const section of sections) section.classList.add(DRAWN);
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const section = entry.target as HTMLElement;
+        section.classList.add(DRAWN);
+        for (const path of section.querySelectorAll<SVGPathElement>(".pencil-overlay path")) {
+          path.style.strokeDashoffset = "0";
+        }
+        observer.unobserve(section);
+      }
+    },
+    { threshold: 0.2 },
+  );
+  for (const section of sections) observer.observe(section);
+}

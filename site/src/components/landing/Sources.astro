@@ -1,0 +1,70 @@
+---
+// "Every signal becomes work": the sources (GitHub Issues today, Linear next, the rest yours to add) flowing into an
+// issue and a merged change, the pencil's arrows between them, and the hand note under them.
+import { z } from "astro/zod";
+import { landing } from "../../lib/copy";
+import Chip from "../Chip.astro";
+import HandNote from "../HandNote.astro";
+import NoteCard from "../NoteCard.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+
+const Card = z.object({ chip: z.string(), title: z.string(), note: z.string() });
+const Sources = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  small: z.string(),
+  sources: z.array(z.object({ name: z.string(), tag: z.string() })),
+  issue: Card,
+  change: Card,
+  note: z.string(),
+});
+const { data, Content } = await landing("sources", Sources);
+---
+
+<Section id="sources" alt>
+  <div class="split">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      <p class="max-w-[33em] text-[15px] text-ink/90">{data.small}</p>
+    </div>
+    <div class="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
+      <div class="grid gap-3" id="srcs" data-pencil-arrow="iss" data-pencil-bend="-18">
+        {data.sources.map((source) => (
+          <NoteCard class="flex items-center justify-between gap-2.5 px-3.5 py-3">
+            <span>{source.name}</span>
+            <Chip tag>{source.tag}</Chip>
+          </NoteCard>
+        ))}
+      </div>
+      <NoteCard
+        id="iss"
+        tilt={-1.2}
+        tapes={["left:20px;top:-12px;transform:rotate(-4deg)"]}
+        class="p-4"
+        data-pencil-arrow="prc"
+        data-pencil-bend="22"
+      >
+        <Chip status="passed">{data.issue.chip}</Chip>
+        <b class="mt-2 mb-1 block font-heading text-base font-semibold">{data.issue.title}</b>
+        <p class="font-mono text-xs text-ink-muted">{data.issue.note}</p>
+      </NoteCard>
+      <NoteCard
+        id="prc"
+        tilt={1}
+        tapes={["right:14px;top:-12px;transform:rotate(5deg)"]}
+        class="p-4"
+      >
+        <Chip pr="merged">{data.change.chip}</Chip>
+        <b class="mt-2 mb-1 block font-heading text-base font-semibold">{data.change.title}</b>
+        <p class="font-mono text-xs text-ink-muted">{data.change.note}</p>
+      </NoteCard>
+      <HandNote tilt={-2} place="left:30px;bottom:-56px">
+        {data.note}
+      </HandNote>
+    </div>
+  </div>
+</Section>

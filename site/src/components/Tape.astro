@@ -1,0 +1,21 @@
+---
+// Washi tape holding a card to the page (site/DESIGN.md, Tape): a strip of translucent yellow-beige, slightly
+// rotated, over the card's edge. Its place and angle are the caller's.
+interface Props {
+  style?: string;
+}
+const { style } = Astro.props;
+---
+
+<i class="tape" aria-hidden="true" style={style}></i>
+
+<style>
+  .tape {
+    position: absolute;
+    z-index: 3;
+    width: 84px;
+    height: 24px;
+    background: var(--tape);
+    box-shadow: var(--shadow-sm);
+  }
+</style>

@@ -1,0 +1,13 @@
+# Every link on the landing page reads this file (docs/spec/20-site.md); a component never types a URL.
+github: https://github.com/Kahncode/fact
+# The public instance, once it exists. Until then "See it for yourself" opens the repository, where fact builds itself.
+see_it: https://github.com/Kahncode/fact
+# The Discord invite, set by a person; while it is empty the Discord button shows disabled.
+discord: ""
+docs: /docs/
+privacy: /privacy
+# the footer's credit line
+credit: https://kahncode.com
+# For the privacy page (the signup task): who controls the list, and how to reach them.
+controller_name: ""
+privacy_contact: ""
