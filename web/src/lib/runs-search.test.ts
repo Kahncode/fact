@@ -15,7 +15,7 @@ test("a hand-edited URL keeps only valid filters", () => {
 });
 
 test("the days run from local midnight to the end of the last day; a page asks one row more", () => {
-  const query = runsQuery({ from: "2026-11-01", to: "2026-11-30", page: 3 }, undefined);
+  const query = runsQuery({ from: "2026-11-01", to: "2026-11-30", page: 3 });
   expect(query).toEqual({
     limit: 51,
     offset: 100,

@@ -57,6 +57,11 @@ export interface CommandContext {
   projectOfRepo?: ((repo: string) => string | undefined) | undefined;
   /** Sync an issue from its tracker now: the box's one action on what it found (it only reads the tracker). */
   sync?: ((project: string, key: string) => void) | undefined;
+  /**
+   * A public view (`@/lib/access`): no action at all (not even Sync from GitHub, which writes the mirror) and none of
+   * the pages it has not (Inbox, Settings).
+   */
+  readOnly?: boolean | undefined;
 }
 
 /** A project's pages: its tabs, the Tasks tab's views and its settings, with the words that find them. */
@@ -64,6 +69,8 @@ const PROJECT_PAGES: readonly {
   label: string;
   words: string;
   target: (project: string) => Target;
+  /** Not in a public view: its Inbox and Settings. */
+  signedIn?: true;
 }[] = [
   {
     label: "Home",
@@ -74,6 +81,7 @@ const PROJECT_PAGES: readonly {
     label: "Inbox",
     words: "notifications",
     target: (project) => ({ to: "/projects/$project/inbox", params: { project } }),
+    signedIn: true,
   },
   {
     label: "Tasks",
@@ -112,6 +120,7 @@ const PROJECT_PAGES: readonly {
     label: "Settings",
     words: "config workflows repositories pause",
     target: (project) => ({ to: "/projects/$project/settings", params: { project } }),
+    signedIn: true,
   },
 ];
 
@@ -130,9 +139,16 @@ function matches(text: string, ...fields: (string | undefined)[]): boolean {
 }
 
 /** A project's pages matching `text` (all for none); the open project's by their words, another's by its name too. */
-function projectPages(text: string, project: string, current: boolean): CommandItem[] {
+function projectPages(
+  text: string,
+  project: string,
+  current: boolean,
+  readOnly = false,
+): CommandItem[] {
   return PROJECT_PAGES.filter(
-    ({ label, words }) => !text || matches(text, label, words, current ? undefined : project),
+    ({ label, words, signedIn }) =>
+      !(readOnly && signedIn) &&
+      (!text || matches(text, label, words, current ? undefined : project)),
   ).map(({ label, target }) => ({
     id: `go:${project}:${label}`,
     group: "Pages",
@@ -157,7 +173,9 @@ function pages(text: string, context: CommandContext): CommandItem[] {
     detail,
     command: { kind: "go", target },
   }));
-  const current = context.project ? projectPages(text, context.project, true) : [];
+  const current = context.project
+    ? projectPages(text, context.project, true, context.readOnly)
+    : [];
   const others =
     text && !context.project
       ? context.projects.flatMap((project) => projectPages(text, project, false))
@@ -263,6 +281,11 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
  */
 export function commandItems(text: string, context: CommandContext): CommandItem[] {
   const query = text.trim();
+  if (context.readOnly) {
+    return query
+      ? [...pages(query, context), ...(context.found ? foundItems(context.found) : [])]
+      : [...recentItems(context.recent), ...pages("", context)];
+  }
   if (!query) {
     return [
       ...recentItems(context.recent),

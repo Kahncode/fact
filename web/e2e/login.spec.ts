@@ -1,19 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-// Signed out, the UI shows nothing but its login page: every page sends you there, and back once signed in.
+// Signed out, the UI shows nothing but its login page and a public project's pages (`demo`, `public.spec.ts`): every
+// other page sends you there, and back once signed in. `widgets` is private, `factory` the factory's own.
 
 const PAGES = [
   "/",
   "/projects",
   "/new/project",
-  "/projects/demo",
-  "/projects/demo/inbox",
-  "/projects/demo/tasks",
-  "/projects/demo/tasks/task%3AM1-02",
-  "/projects/demo/runs",
-  "/projects/demo/runs/1",
-  "/projects/demo/insights",
-  "/projects/demo/settings",
+  "/projects/widgets",
+  "/projects/widgets/onboarding",
+  "/projects/factory/tasks",
+  "/projects/factory/runs/1",
+  "/projects/no-such-project/insights",
   "/no-such-page/at-all",
 ];
 
@@ -38,6 +36,6 @@ test("signing out ends the session", async ({ page }) => {
   await page.getByRole("button", { name: /^Account menu/ }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.goto("/projects/demo/runs");
-  await expect(page).toHaveURL(/\/login\?redirect=%2Fprojects%2Fdemo%2Fruns$/);
+  await page.goto("/projects/factory/runs");
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fprojects%2Ffactory%2Fruns$/);
 });

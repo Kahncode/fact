@@ -6,6 +6,7 @@ import type { Schemas } from "@/api/client";
 import { ProjectHomeView } from "@/components/home/home";
 import { UserHome, type HomeSearch } from "@/components/home/user-home";
 import { notification, runRow, task } from "@/test/fixtures";
+import { asReader } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -99,6 +100,18 @@ function activity(name: string, fields: Partial<Schemas["ProjectActivity"]>) {
   return { ...ACTIVITY, project: name, merged_days: days, ...fields };
 }
 
+/** The runs in progress: `acme`'s (project 1) and `shop`'s. */
+const RUNS = [
+  runRow({
+    id: "a",
+    task_key: "gh:acme/app#2",
+    task_title: "Paused task",
+    status: "waiting",
+  }),
+  runRow({ id: "b", project_id: 2, task_key: "gh:shop/web#3", task_title: "Shop task" }),
+  runRow({ id: "q", task_key: "gh:acme/app#1", task_title: "Asks", status: "waiting" }),
+];
+
 /** Seed the API; return the query of every Finished request and the project of every inbox list, in order. */
 function seed(): { finished: string[]; inbox: (string | null)[] } {
   const finished: string[] = [];
@@ -128,19 +141,9 @@ function seed(): { finished: string[]; inbox: (string | null)[] } {
     http.get("/api/v1/projects/{project}/insights", ({ response }) =>
       response(200).json({ ...WEEK, project: "acme" }),
     ),
-    http.get("/api/v1/runs", ({ query, response }) =>
-      response(200).json(
-        [
-          runRow({
-            id: "a",
-            task_key: "gh:acme/app#2",
-            task_title: "Paused task",
-            status: "waiting",
-          }),
-          runRow({ id: "b", project_id: 2, task_key: "gh:shop/web#3", task_title: "Shop task" }),
-          runRow({ id: "q", task_key: "gh:acme/app#1", task_title: "Asks", status: "waiting" }),
-        ].filter((run) => query.get("project") !== "acme" || run.project_id === 1),
-      ),
+    http.get("/api/v1/runs", ({ response }) => response(200).json(RUNS)),
+    http.get("/api/v1/projects/{project}/runs", ({ params, response }) =>
+      response(200).json(RUNS.filter((run) => params.project !== "acme" || run.project_id === 1)),
     ),
     http.get("/api/v1/projects/{project}/tasks", ({ params, query, response }) => {
       if (query.get("scope") !== "closed") return response(200).json(OPEN);
@@ -232,4 +235,15 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
     "href",
     "/projects/acme/insights?range=7d",
   );
+});
+
+test("a public view of a project's home has its Queue but no Inbox, and reads no notifications", async () => {
+  const { inbox } = seed();
+
+  renderWithRouter(asReader(<ProjectHomeView project="acme" />));
+
+  expect(await screen.findByRole("list", { name: "Next up" })).toBeInTheDocument();
+  expect(await screen.findByRole("list", { name: "Running" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /^Inbox/ })).not.toBeInTheDocument();
+  expect(inbox).toEqual([]);
 });

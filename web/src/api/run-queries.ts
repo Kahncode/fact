@@ -70,14 +70,17 @@ export function liveStatusQuery(runId: string, active: boolean) {
   });
 }
 
-/** Every run of the run's task, newest first. */
+/** Every run of the run's task, newest first; through its project's own list (public with it) once that is known. */
 export function taskRunsQuery(taskKey: string, project: string | undefined) {
   return queryOptions({
     queryKey: ["runs", "task", project, taskKey],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/runs", {
-        params: { query: project ? { task_key: taskKey, project } : { task_key: taskKey } },
-      });
+      const query = { task_key: taskKey };
+      const { data, error } = project
+        ? await api.GET("/api/v1/projects/{project}/runs", {
+            params: { path: { project }, query },
+          })
+        : await api.GET("/api/v1/runs", { params: { query } });
       if (error) {
         throw new Error("could not load the task's runs", { cause: error });
       }
