@@ -76,7 +76,7 @@ async def test_a_branch_containing_the_base_is_up_to_date(
     result = await _sync(activities, workspace)
 
     assert result.outcome == StepOutcome.PASSED
-    assert result.outputs == {"merged": [], "conflicts": {}}
+    assert result.outputs == {"merged": [], "conflicts": {}, "setup_inputs": {}}
     (step,) = (await client.get(f"/api/v1/runs/{workspace.run_id}")).json()["steps"]
     assert (step["stage_id"], step["executor"], step["outcome"]) == ("sync_base", "shell", "passed")
 
@@ -92,7 +92,7 @@ async def test_a_base_that_moved_on_is_merged_with_a_merge_commit(
     result = await _sync(activities, workspace)
 
     assert result.outcome == StepOutcome.PASSED
-    assert result.outputs == {"merged": [FULL_NAME], "conflicts": {}}
+    assert result.outputs == {"merged": [FULL_NAME], "conflicts": {}, "setup_inputs": {}}
     assert (worktree / "other.py").exists()
     assert len(_git("rev-list", "--parents", "-n", "1", "HEAD", cwd=worktree).split()) == 3  # noqa: PLR2004 - a merge
     assert _git("symbolic-ref", "--short", "HEAD", cwd=worktree) == REPO.branch
@@ -109,7 +109,7 @@ async def test_a_conflict_is_left_in_progress_then_concluded_once_resolved(
     conflicted = await _sync(activities, workspace)
 
     assert conflicted.outcome == StepOutcome.FAILED_CHECKS
-    assert conflicted.outputs == {"merged": [], "conflicts": {FULL_NAME: ["README.md"]}}
+    assert conflicted.outputs == {"merged": [], "conflicts": {FULL_NAME: ["README.md"]}, "setup_inputs": {}}
     assert "<<<<<<<" in (worktree / "README.md").read_text(encoding="utf-8")
 
     still = await _sync(activities, workspace, attempt=2)  # nothing resolved yet: the same conflict
@@ -120,7 +120,7 @@ async def test_a_conflict_is_left_in_progress_then_concluded_once_resolved(
     concluded = await _sync(activities, workspace, attempt=3)
 
     assert concluded.outcome == StepOutcome.PASSED
-    assert concluded.outputs == {"merged": [FULL_NAME], "conflicts": {}}
+    assert concluded.outputs == {"merged": [FULL_NAME], "conflicts": {}, "setup_inputs": {}}
     assert _git("status", "--porcelain", cwd=worktree) == ""
     assert (await _sync(activities, workspace, attempt=4)).outputs["merged"] == []  # now up to date
 
@@ -153,7 +153,7 @@ async def test_concluding_a_merge_does_not_chase_a_base_that_moved_on_meanwhile(
 
     result = await _sync(activities, workspace, attempt=2)
 
-    assert result.outputs == {"merged": [FULL_NAME], "conflicts": {}}
+    assert result.outputs == {"merged": [FULL_NAME], "conflicts": {}, "setup_inputs": {}}
     assert not (worktree / "later.py").exists()  # a clean addition squashes fine: GitHub would say otherwise
 
 
@@ -183,5 +183,43 @@ async def test_verifying_a_merge_the_agent_committed_does_not_merge_a_base_that_
     result = await _sync(activities, workspace, attempt=2, verify_only=True)
 
     assert result.outcome == StepOutcome.PASSED
-    assert result.outputs == {"merged": [], "conflicts": {}}
+    assert result.outputs == {"merged": [], "conflicts": {}, "setup_inputs": {}}
     assert not (worktree / "later.py").exists()
+
+
+async def test_a_merge_names_the_files_it_changed_that_setup_reads(
+    activities: WorkspaceActivities, workspace: WorkspaceHandle, seed: Path
+) -> None:
+    worktree = _worktree(workspace)
+    _commit(worktree, "widget.py", "x = 1\n", "feat: widget")
+    (seed / ".fact").mkdir()
+    _commit(seed, ".fact/repo.yaml", "setup:\n  - [python, scripts/setup.py]\n", "chore: setup")
+    (seed / "scripts").mkdir()
+    _commit(seed, "scripts/setup.py", "print(1)\n", "chore: setup script")
+    (seed / "web").mkdir()
+    _commit(seed, "web/package.json", "{}\n", "chore: web")
+    _commit(seed, "other.py", "y = 2\n", "feat: other")
+    _git("push", "origin", "HEAD:main", cwd=seed)
+
+    result = await _sync(activities, workspace)
+
+    inputs = sorted(result.outputs["setup_inputs"][FULL_NAME])
+    assert inputs == [".fact/repo.yaml", "scripts/setup.py", "web/package.json"]  # never `other.py`
+
+
+async def test_verifying_a_merge_the_agent_committed_names_what_it_changed_for_setup(
+    activities: WorkspaceActivities, workspace: WorkspaceHandle, seed: Path
+) -> None:
+    worktree = _worktree(workspace)
+    _commit(worktree, "README.md", "hello from the task\n", "docs: task")
+    _commit(seed, "README.md", "hello from main\n", "docs: main")
+    _commit(seed, "uv.lock", "lock\n", "chore: lock")
+    _git("push", "origin", "HEAD:main", cwd=seed)
+    await _sync(activities, workspace)
+    (worktree / "README.md").write_text("hello from main and the task\n", encoding="utf-8", newline="\n")
+    _git("add", "README.md", cwd=worktree)
+    _git("commit", "--no-edit", cwd=worktree)  # the resolve session concludes the merge itself
+
+    result = await _sync(activities, workspace, attempt=2, verify_only=True)
+
+    assert result.outputs["setup_inputs"] == {FULL_NAME: ["uv.lock"]}
