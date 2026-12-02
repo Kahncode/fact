@@ -20,7 +20,9 @@ it, and one who stops it ends the run `needs_human`, like an agent blocked witho
 that does not pass leaves the docs as they were. The PR title and summary come from `implement`, then from an `address`
 whose change alters what the PR does (one that answers none keeps the earlier text); `learn` only updates the docs,
 limited to `docs/**` and `**/*.md` (`Agent(paths=...)`): one that changes any other path is restored, pushes nothing and
-fails. The framework runs the lifecycle around `steps()`: the start and end,
+fails. A run whose implement changed nothing (a design or an investigation, delivered as a follow-up) runs no check,
+`review`, `address`, `learn` or `ship` (`needs_change`, `fact.sdk.changes`): it pushes nothing, opens no PR and ends
+once its follow-ups are filed. The framework runs the lifecycle around `steps()`: the start and end,
 task reporting, stop, teardown, the run-end notifications and the cost comment (`fact.sdk.lifecycle`).
 """
 
@@ -46,10 +48,14 @@ class Standard(Workflow):
 
     implement = Agent("Implement")
     checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
-    review = Agent("Review", answer=Review, pr_text=False, writes=False)  # reads only: no checkpoint
-    address = Agent("Address review", prompt="address_review", then=checks)  # its title and summary, if any, replace
+    # the agent steps that read the change declare it: in a run without one (a design) they are skipped, as are the
+    # checks and `ship`, and the run only files its follow-ups
+    review = Agent("Review", answer=Review, pr_text=False, writes=False, needs_change=True)  # reads only: no checkpoint
+    address = Agent(
+        "Address review", prompt="address_review", then=checks, needs_change=True
+    )  # its title and summary, if any, replace
     # the docs only: a change to another path is undone and fails the step, and one that does not pass ends no run
-    learn = Agent("Learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"])
+    learn = Agent("Learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"], needs_change=True)
     ship = ChangeSet(
         ci_fix=Agent("Fix CI", prompt="fix_ci"),
         max_ci_fixes=MAX_CI_FIX_ATTEMPTS,

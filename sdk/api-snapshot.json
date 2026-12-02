@@ -412,7 +412,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
         "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True) -> AgentResult[A]"
       },
-      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, tools: Sequence[str] | None = None, paths: Sequence[str] | None = None) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, tools: Sequence[str] | None = None, paths: Sequence[str] | None = None, needs_change: bool = False) -> None"
     },
     "AgentResult": {
       "entry_type": "class",
@@ -420,9 +420,10 @@
         "answer": "attribute: A | None",
         "outcome": "property -> StepOutcome",
         "passed": "property -> bool",
+        "skipped": "attribute: bool",
         "summary": "property -> str"
       },
-      "signature": "(step: StepResult, answer: A | None = None) -> None"
+      "signature": "(step: StepResult, answer: A | None = None, skipped: bool = False) -> None"
     },
     "ApplyResult": {
       "entry_type": "class",
@@ -468,7 +469,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput"
+        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput | None"
       },
       "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
     },
@@ -519,7 +520,7 @@
         "needs_workspace": "attribute: bool",
         "run_on": "async def (self, run: Run) -> list[CheckResult]"
       },
-      "signature": "(label: str, checks: Sequence[Check], *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None) -> None"
+      "signature": "(label: str, checks: Sequence[Check], *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True) -> None"
     },
     "ClassifyRules": {
       "entry_type": "class",
@@ -1089,5 +1090,5 @@
       "passed": 0
     }
   },
-  "version": "0.11.2"
+  "version": "0.12.0"
 }

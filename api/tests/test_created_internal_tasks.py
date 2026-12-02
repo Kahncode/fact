@@ -24,7 +24,7 @@ KEY = f"fact:{PROJECT}/onboard-widget"
 BODY = "Onboard widget.\n\n## Acceptance criteria\n\n- [ ] its config is merged\n"
 BRANCH = "fact/fact-acme-onboard-widget"
 WIDGET_YAML = """name: widget
-fact: "~0.11"
+fact: "~0.12"
 repositories:
   - full_name: acme/widget
     role: app

@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
 # 0.11 only: no earlier version reads `task_source.type`, the key 0.11 named.
-fact: "~0.11"
+fact: "~0.12"
 repositories:
   - full_name: Kahncode/fact
     role: factory

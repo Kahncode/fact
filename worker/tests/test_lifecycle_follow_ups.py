@@ -1,14 +1,16 @@
 """The framework's `follow_ups` step: what a run's agents left for later, filed once at its end, never ready."""
 
+import pytest
 from fact.core.activity_contract import FILE_FOLLOW_UPS, FileFollowUpsInput, FileFollowUpsResult
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import RunResult, StepResult
-from lifecycle_workflows import LeavesFollowUps
+from lifecycle_workflows import LeavesFollowUps, LeavesFollowUpsThenFails
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_harness import FakeActivities, finished, workers
 from standard_inputs import RUN_URL, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity
+from temporalio.client import WorkflowFailureError
 from temporalio.exceptions import ApplicationError
 
 FOLLOW_UPS = [
@@ -70,3 +72,35 @@ async def test_a_failure_to_file_leaves_the_outcome_as_it_was() -> None:
     result = await _run(Filer(fail=ApplicationError("GitHub is down", non_retryable=True)))
 
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        StepResult(outcome=StepOutcome.FAILED_ERROR, summary="broke"),  # a step ends the run `failed`
+        ApplicationError("the session crashed", non_retryable=True),  # a Temporal failure escapes `steps()`
+    ],
+    ids=["failed_step", "temporal_failure"],
+)
+async def test_a_failed_run_still_files_its_follow_ups(failure: StepResult | Exception) -> None:
+    answer = {"status": "done", "summary": "designed", "follow_ups": FOLLOW_UPS[:1]}
+    fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer), failure])
+    filer = Filer()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, LeavesFollowUpsThenFails, real=[filer.file_follow_ups]):
+        handle = await env.client.start_workflow(
+            LeavesFollowUpsThenFails.run,
+            run_input(),
+            id=f"run-fails-{type(failure).__name__}",
+            task_queue=WORKFLOW_QUEUE,
+            result_type=RunResult,
+        )
+        if isinstance(failure, Exception):
+            with pytest.raises(WorkflowFailureError):
+                await handle.result()
+        else:
+            assert (await handle.result()).outcome == RunOutcome.FAILED
+
+    [spec] = filer.calls
+    assert [t.title for t in spec.proposal.create] == ["refactor(sdk): the proper fix"]
+    assert finished(fakes) == RunOutcome.FAILED

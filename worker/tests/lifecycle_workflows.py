@@ -48,3 +48,15 @@ class LeavesFollowUps(Workflow):
 
     async def steps(self) -> None:
         await self.implement()
+
+
+@workflow("leaves_follow_ups_then_fails")
+class LeavesFollowUpsThenFails(Workflow):
+    """An agent step that leaves follow-ups, then one that fails (its result or its activity) and ends the run."""
+
+    implement = Agent("Implement", writes=False)
+    again = Agent("Again", prompt="implement", writes=False)  # the fakes' scripted prompt
+
+    async def steps(self) -> None:
+        await self.implement()
+        await self.again()

@@ -23,6 +23,7 @@ from fact.core.activity_contract import (
     SAVE_SESSION,
     SHELL_STEP,
     TEARDOWN_WORKSPACE,
+    WORKSPACE_CHANGED,
     WRITE_HANDOFF,
     AgentStepInput,
     FactDirChangedInput,
@@ -38,6 +39,7 @@ from fact.core.activity_contract import (
     SessionFileInput,
     ShellStepInput,
     StepOutcomeInput,
+    WorkspaceChangedInput,
 )
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
@@ -91,6 +93,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     client: Client | None = None  # set by `started_standard`, to answer gates
     workspaces: str = "/ws"  # where `prepare_workspace` puts the run's folder: a real one for activities that use it
     fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
+    changed: bool = True  # whether the run has a change (`workspace_changed`); False: a design run's empty diff
     slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
     sessions: dict[str, str] = field(default_factory=dict)  # the artifact store's saved sessions: key -> session id
 
@@ -225,6 +228,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         self._call(FACT_DIR_CHANGED, spec)
         return self.fact_changed
 
+    @activity.defn(name=WORKSPACE_CHANGED)
+    async def workspace_changed(self, spec: WorkspaceChangedInput) -> bool:
+        self._call(WORKSPACE_CHANGED, spec)
+        return self.changed
+
     def gates(self, name: str) -> list:
         """Return the calls of a gate activity for gates a person answers, without the review wait."""
         return [g for g in self.of(name) if g.stage != REVIEW_STAGE]
@@ -281,6 +289,7 @@ async def workers(
         fakes.agent_step,
         fakes.shell_step,
         fakes.fact_dir_changed,
+        fakes.workspace_changed,
     ]
     replaced = {activity_name(fn) for fn in real}
     activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)

@@ -3,8 +3,9 @@ The run lifecycle, a component of the run: the framework runs it around the proj
 
 The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temporal run method, which calls
 `run_lifecycle`: record the start (with the worker version the run is pinned to and the stage manifest the UI draws) and report it to the task, run
-`steps()`, file the follow-ups its agents left (`fact.sdk.follow_ups`, unless a person stopped it), then end the run,
-whatever happened:
+`steps()`, file the follow-ups its agents left (`fact.sdk.follow_ups`) on every end but a stop (a failed or
+`needs_human` end and a Temporal failure included, so what an agent delivered is not lost with the run), then end the
+run, whatever happened:
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
   `succeeded`, or `nothing_to_do` when no step recorded an output;
@@ -86,12 +87,13 @@ class LifecycleSteps(Component):
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
             ended = await self._steps()
-            if not run.stop_requested():
+            if not run.stop_requested() and (ended is None or ended.outcome != RunOutcome.STOPPED):
                 await run.follow_up_steps.file()
         except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
             if run.stop_requested():
                 return await run.stops.stop()
             if isinstance(exc, FailureError):
+                await run.follow_up_steps.file()  # what the agents delivered is not lost with the failure
                 await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=_failure(exc))))
             raise
         result = self._result(ended)

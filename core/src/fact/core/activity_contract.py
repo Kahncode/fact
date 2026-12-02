@@ -43,6 +43,7 @@ from fact.core.activity_inputs import (
     StepOutcomeInput,
     SyncBaseInput,
     TaskEvent,
+    WorkspaceChangedInput,
 )
 from fact.core.change_set_inputs import (
     ChangeSetFacts,
@@ -139,6 +140,7 @@ __all__ = [
     "WAIT_FOR_CI",
     "WAIT_FOR_REVIEW",
     "WORKFLOW_QUEUE_PREFIX",
+    "WORKSPACE_CHANGED",
     "WRITE_HANDOFF",
     "ActivitySpec",
     "AgentStepInput",
@@ -202,6 +204,7 @@ __all__ = [
     "WaitForAnswerInput",
     "WaitForCIInput",
     "WaitForReviewInput",
+    "WorkspaceChangedInput",
     "Zone",
     "github_runner_queue",
     "machine_queue",
@@ -230,6 +233,8 @@ FACT_DIR_CHANGED = "fact_dir_changed"  # whether a run's change touches `.fact/`
 SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
 PUSH_BRANCH = "push_branch"
 CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not pushed, at the end of a writing step
+# whether the run has a change at all: without one, the steps that check, review or ship it do nothing
+WORKSPACE_CHANGED = "workspace_changed"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
@@ -352,6 +357,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
     CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
     BRANCH_HEADS: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's HEAD only
+    WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
     CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _CONTROL,
