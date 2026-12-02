@@ -36,6 +36,10 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
+      # GitHub's 6 h job limit counts from here: the run starts no step from 30 minutes (the pool's
+      # `job_deadline_margin`) before it
+      - name: Record the job's start
+        run: echo "FACT_JOB_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Check out the home at the run's home SHA
         uses: actions/checkout@v4
         with:

@@ -283,6 +283,7 @@ async def start_task(
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
+        pool = settings.pool(found.config.runner_pool)
         spec = run_input(
             found,
             run.id,
@@ -292,7 +293,8 @@ async def start_task(
             webhooks=settings.github_webhooks,
             number=number,
             idle_release=settings.interactive.idle_release,
-            runner_workflow=pool.runner_workflow if (pool := settings.pool(found.config.runner_pool)) else None,
+            runner_workflow=pool.runner_workflow if pool else None,
+            job_deadline_margin=pool.job_deadline_margin if pool else None,
         )
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))

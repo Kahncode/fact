@@ -57,6 +57,8 @@ class CheckpointSteps(Component):
         if self.run.handle is None or not self.run.checked_out:
             self.dirty = []
             return True
+        if self.run.github_runner.past_limit():  # the job is gone: its branch keeps what was pushed before
+            return False
         pushing = asyncio.create_task(self._push())
         try:
             return await asyncio.shield(pushing)

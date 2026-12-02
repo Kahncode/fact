@@ -151,6 +151,8 @@ class Run:
     def next_attempt(self, stage_id: str) -> int:
         """Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt."""
         self.raise_if_stopped()
+        if not self.stopping:
+            self.github_runner.check_deadline()
         self._attempts[stage_id] = self._attempts.get(stage_id, 0) + 1
         self.human.note_stage(stage_id, self._attempts[stage_id])
         return self._attempts[stage_id]
@@ -229,7 +231,9 @@ class Run:
             light=cls.light_workspace,
         )
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
-        return await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
+        handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
+        self.github_runner.note_workspace(handle)  # its job's start, from which its time limit counts
+        return handle
 
     def forget_workspace(self) -> None:
         """Forget the workspace a long wait tore down: the next step that needs one prepares and sets it up again."""
@@ -255,11 +259,16 @@ class Run:
         max_duration: timedelta | None = None,
         retry: Retry | None = None,
     ) -> T:
-        """Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped; compute needs a slot."""
+        """
+        Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped; compute needs a slot.
+
+        On a `github` pool, a workspace activity is bound by the job's time limit (`GitHubRunnerSteps.within_limit`).
+        """
         self.raise_if_stopped()
+        self.github_runner.refuse_past_limit(name)
         if needs_slot(name):
             await self.slots.acquire()
-        return await call_activity(
+        call = call_activity(
             name,
             arg,
             result_type,
@@ -269,6 +278,7 @@ class Run:
             retry=retry,
             run_queue=self.github_runner.queue,
         )
+        return await self.github_runner.within_limit(name, call)
 
     async def record(self, name: str, arg: BookkeepingInput) -> None:
         """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""
