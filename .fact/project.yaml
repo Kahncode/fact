@@ -26,12 +26,3 @@ default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workfl
 # built-in `defaults` (claude-code, sonnet), left unset so fact `main`'s check, which runs on this file, accepts it.
 # Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults
 # (fact.sdk.step_defaults); set `step_defaults.<executor>.<field>` here to override one.
-# Experiments: each run gets a variant of each (by its probability) or the default, fixed at its start and stored in
-# `runs.experiments`. `claude_entrypoint` labels half the Claude Code sessions `CLAUDE_CODE_ENTRYPOINT=fact`, to measure
-# whether the label changes how fast the 5-hour usage window drains for headless sessions (anthropics/claude-code#111890).
-experiments:
-  claude_entrypoint:
-    variants:
-      labeled:
-        probability: 0.5
-        payload: {entrypoint: fact}

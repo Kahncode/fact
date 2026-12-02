@@ -196,11 +196,11 @@ An experiment tries an alternative path on a share of a project's runs, so its e
 
   ```yaml
   experiments:
-    claude_entrypoint:
+    shorter_prompt:
       variants:
-        labeled:
-          probability: 0.5
-          payload: {entrypoint: fact}
+        trimmed:
+          probability: 0.1
+          payload: {max_words: 400}
   ```
 
 - **Assigned once per run, when it starts**, by hashing the experiment's name with the run's id into a number between 0 and 1 and taking the variant whose share of that range it falls in (as GrowthBook does): random across runs, independent between experiments running at the same time, and the same answer if the start is retried. Every run of the project takes part, scheduled or manual; a variant cannot be forced. The assignments are fixed for the run's whole life, restarts and resumes included. A later run of the same task is assigned afresh.
