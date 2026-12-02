@@ -15,7 +15,7 @@ import httpx
 from fact.api.notification_resolve import output_recorded
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
-from fact.core.enums import ChangeSetState, NotificationKind, OutputKind, RunStatus
+from fact.core.enums import ChangeSetState, NotificationType, OutputType, RunStatus
 from fact.core.github import GitHubError
 from fact.core.github.app import split_full_name
 from fact.core.logging import get_logger
@@ -35,7 +35,7 @@ class PullRequests:
 
 async def _open_change_sets(ctx: SyncContext) -> list[RunOutputRow]:
     waiting = select(Notification.run_id).where(
-        Notification.kind == NotificationKind.PRS_READY, Notification.resolved_at.is_(None)
+        Notification.notification_type == NotificationType.PRS_READY, Notification.resolved_at.is_(None)
     )
     query = (
         select(RunOutputRow)
@@ -43,7 +43,7 @@ async def _open_change_sets(ctx: SyncContext) -> list[RunOutputRow]:
         .where(
             Run.status == RunStatus.FINISHED,
             RunOutputRow.key == CHANGE_SET_KEY,
-            RunOutputRow.kind == OutputKind.CHANGE_SET,
+            RunOutputRow.output_type == OutputType.CHANGE_SET,
             RunOutputRow.state == ChangeSetState.OPEN,
             RunOutputRow.run_id.in_(waiting),
         )
@@ -93,7 +93,7 @@ async def read_pull_requests(ctx: SyncContext) -> PullRequests:
         if state is None:
             continue
         row.state, row.updated_at = state, utcnow()
-        await output_recorded(ctx.session, row.run_id, row.kind, state)
+        await output_recorded(ctx.session, row.run_id, row.output_type, state)
         await ctx.session.commit()
         found.ended.append(row.run_id)
     return found

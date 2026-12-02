@@ -25,7 +25,7 @@ export function InboxRowView({
   const [item] = row.items;
   if (!item) return null;
   const unread = row.items.some((each) => each.read_at === null);
-  const quiet = INFORMS.has(item.kind);
+  const quiet = INFORMS.has(item.notification_type);
   const resolved = item.resolved_at !== null;
   const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
   const priority = task && (task.effective_priority ?? task.priority);
@@ -44,7 +44,7 @@ export function InboxRowView({
           resolved && "opacity-60",
         )}
       >
-        <KindIcon kind={item.kind} />
+        <KindIcon kind={item.notification_type} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn(
@@ -55,7 +55,7 @@ export function InboxRowView({
           >
             {title}
           </span>
-          <KindLine kind={item.kind} ask={askOf(item)} />
+          <KindLine kind={item.notification_type} ask={askOf(item)} />
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
           {priority && (

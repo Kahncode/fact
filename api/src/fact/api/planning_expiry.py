@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import TemporalConnection, connect_temporal
-from fact.core.conversation import AuthorKind
+from fact.core.conversation import AuthorType
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunTrigger
 from fact.core.logging import get_logger
@@ -37,7 +37,7 @@ async def stale_planning_runs(session: AsyncSession, expire_after: timedelta, no
     """Return the open planning runs with no message from a person (else since creation) for `expire_after`."""
     spoken = (
         select(TaskMessage.run_id, func.max(TaskMessage.at).label("at"))
-        .where(TaskMessage.author_kind == AuthorKind.PERSON)
+        .where(TaskMessage.author_type == AuthorType.PERSON)
         .group_by(TaskMessage.run_id)
         .subquery()
     )

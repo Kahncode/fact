@@ -44,7 +44,11 @@ class GitHubReviews:
         if not self.approved:
             msg = "nothing yet"
             raise ApplicationError(msg, type=NOTHING_YET, category=ApplicationErrorCategory.BENIGN)
-        return [ReviewEvent(pr=spec.prs[0], kind="approved", review_id=9, reviewer="octo", commit_id=PR.head_sha)]
+        return [
+            ReviewEvent(
+                pr=spec.prs[0], review_event_type="approved", review_id=9, reviewer="octo", commit_id=PR.head_sha
+            )
+        ]
 
 
 BACKOFF_SEEN_WITHIN_S = 5  # real seconds for the first poll to fail and its retry to be pending

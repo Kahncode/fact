@@ -13,7 +13,7 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
-- `run_finished`, `step_notice` and `run_failed` (`INFORMATIONAL_KINDS`): read
+- `run_finished`, `step_notice` and `run_failed` (`INFORMATIONAL_NOTIFICATION_TYPES`): read
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
   once a version of it loads (`fact.worker.refusals` through `POST /refusals/resolve`, those without a project
@@ -36,13 +36,13 @@ only; `POST /runner/notifications/resolve` for a runner, its own machine's only)
 from fact.api.events import ChangeType, changed
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
-    INFORMATIONAL_KINDS,
+    INFORMATIONAL_NOTIFICATION_TYPES,
     ChangeSetState,
-    NotificationKind,
-    OutputKind,
+    NotificationType,
+    OutputType,
     RunOutcome,
     RunStatus,
-    StepKind,
+    StepExecutor,
     StepStatus,
 )
 from fact.core.models import Notification, Run, Step, utcnow
@@ -50,7 +50,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ENDED_CHANGE_SET = (ChangeSetState.MERGED, ChangeSetState.CLOSED)
-RELEASED_BY_A_NEW_RUN = (NotificationKind.RUN_FAILED, NotificationKind.TASK_HELD)
+RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD)
 REFUSAL_PREFIX = "version_refused:"
 
 
@@ -82,15 +82,17 @@ async def notification_created(session: AsyncSession, notification: Notification
     A project's newer refusal resolves its older ones (`version_refused:<project>:`); a run's `task_held` resolves its
     task's run-less one.
     """
-    key, kind = notification.dedupe_key, notification.kind
-    if kind == NotificationKind.ERROR and key.startswith(REFUSAL_PREFIX):
+    key, notification_type = notification.dedupe_key, notification.notification_type
+    if notification_type == NotificationType.ERROR and key.startswith(REFUSAL_PREFIX):
         project = key.removeprefix(REFUSAL_PREFIX).split(":", 1)[0]
         older = key_prefix(f"{REFUSAL_PREFIX}{project}:")
-        await resolve(session, Notification.kind == NotificationKind.ERROR, older, Notification.dedupe_key != key)
-    elif kind == NotificationKind.TASK_HELD and notification.run_id is not None and notification.task_key:
+        await resolve(
+            session, Notification.notification_type == NotificationType.ERROR, older, Notification.dedupe_key != key
+        )
+    elif notification_type == NotificationType.TASK_HELD and notification.run_id is not None and notification.task_key:
         await resolve(
             session,
-            Notification.kind == NotificationKind.TASK_HELD,
+            Notification.notification_type == NotificationType.TASK_HELD,
             Notification.run_id.is_(None),
             func.lower(Notification.task_key) == notification.task_key.lower(),
         )
@@ -102,16 +104,18 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
 
     Its `gate_waiting` (key `<run id>:gate:<gate id>`), and for a `wait_for_review` step the run's `prs_ready`.
     """
-    if step.kind != StepKind.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
+    if step.executor != StepExecutor.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
         return
     if step.stage_id == WAIT_FOR_REVIEW:
-        await resolve(session, Notification.run_id == step.run_id, Notification.kind == NotificationKind.PRS_READY)
+        await resolve(
+            session, Notification.run_id == step.run_id, Notification.notification_type == NotificationType.PRS_READY
+        )
     gate_id = (step.outputs or {}).get("gate_id")
     if not gate_id:
         return
     await resolve(
         session,
-        Notification.kind == NotificationKind.GATE_WAITING,
+        Notification.notification_type == NotificationType.GATE_WAITING,
         Notification.dedupe_key == f"{step.run_id}:gate:{gate_id}",
     )
 
@@ -120,10 +124,10 @@ async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
     """Resolve an ended run's gates; a stopped run's failure."""
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED:  # recorded again: nothing new happened
         return
-    kinds: tuple[str, ...] = (NotificationKind.GATE_WAITING,)
+    notification_types: tuple[str, ...] = (NotificationType.GATE_WAITING,)
     if run.outcome == RunOutcome.STOPPED:
-        kinds += (NotificationKind.RUN_FAILED,)
-    await resolve(session, Notification.run_id == run.id, Notification.kind.in_(kinds))
+        notification_types += (NotificationType.RUN_FAILED,)
+    await resolve(session, Notification.run_id == run.id, Notification.notification_type.in_(notification_types))
 
 
 async def run_created(session: AsyncSession, run: Run) -> None:
@@ -131,20 +135,22 @@ async def run_created(session: AsyncSession, run: Run) -> None:
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
-    await resolve(session, about, Notification.kind.in_(RELEASED_BY_A_NEW_RUN))
+    await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
 
 
 async def task_released(session: AsyncSession, task_key: str) -> None:
     """Resolve the task's `task_held`, its runs' and its own: the hold was released on the task."""
-    await resolve(session, of_task(task_key), Notification.kind == NotificationKind.TASK_HELD)
+    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.TASK_HELD)
 
 
 def read_resolves(notification: Notification) -> bool:
-    """Whether reading the notification resolves it: it only informs (`INFORMATIONAL_KINDS`)."""
-    return notification.kind in INFORMATIONAL_KINDS
+    """Whether reading the notification resolves it: it only informs (`INFORMATIONAL_NOTIFICATION_TYPES`)."""
+    return notification.notification_type in INFORMATIONAL_NOTIFICATION_TYPES
 
 
-async def output_recorded(session: AsyncSession, run_id: str, kind: str, state: str | None) -> None:
+async def output_recorded(session: AsyncSession, run_id: str, output_type: str, state: str | None) -> None:
     """Resolve the run's `prs_ready` once its change set's PRs all merged or closed."""
-    if kind == OutputKind.CHANGE_SET and state in ENDED_CHANGE_SET:
-        await resolve(session, Notification.run_id == run_id, Notification.kind == NotificationKind.PRS_READY)
+    if output_type == OutputType.CHANGE_SET and state in ENDED_CHANGE_SET:
+        await resolve(
+            session, Notification.run_id == run_id, Notification.notification_type == NotificationType.PRS_READY
+        )

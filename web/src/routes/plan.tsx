@@ -94,7 +94,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
               // once the run ended, the last session read keeps its proposal and what it created in view
               session={session.data}
               finished={!going}
-              result={run.data?.outputs?.find((output) => output.kind === "tasks")?.data}
+              result={run.data?.outputs?.find((output) => output.output_type === "tasks")?.data}
               onAsk={(about) => {
                 setDraft(draft.trim() ? `${draft.trimEnd()}\n${about}` : about);
                 composer.current?.focus();

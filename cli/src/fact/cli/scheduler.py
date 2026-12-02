@@ -58,7 +58,7 @@ def _show_preview(preview: dict[str, Any]) -> None:
     for pool in preview.get("pools", []):
         projects = ", ".join(pool.get("projects", [])) or "no project"
         typer.echo(
-            f"Pool:      {pool['pool']} ({pool['kind']}): {pool.get('slots', 0)} slots held of max "
+            f"Pool:      {pool['pool']} ({pool['pool_type']}): {pool.get('slots', 0)} slots held of max "
             f"{pool['max_concurrent_runs']}, {pool['active']} active ({projects})"
         )
         _show_runners(pool)

@@ -35,7 +35,7 @@ def test_a_small_project_passes_and_exits_0(tmp_path: Path, capsys: pytest.Captu
     [
         ("from temporalio import workflow\n", "imports temporalio.workflow"),
         ("import temporalio\n", "imports temporalio"),
-        ("from fact.core.enums import StepKind\n", "imports fact.core.enums"),
+        ("from fact.core.enums import StepExecutor\n", "imports fact.core.enums"),
         ("from fact.sdk.types import RunResult\n", "imports fact.sdk.types"),
         ("from fact.sdk import types\n", "imports types from fact.sdk, which does not export it"),
         ("from fact import worker\n", "imports fact.worker"),
@@ -109,9 +109,9 @@ def test_a_task_source_other_than_github_fails(tmp_path: Path) -> None:
     """Tasks are GitHub issues or fact's own: the removed `files` source is refused."""
     fact_dir = write_project(tmp_path)
     project = fact_dir / "project.yaml"
-    project.write_text(project.read_text(encoding="utf-8") + "task_source: {kind: 'files'}\n", encoding="utf-8")
+    project.write_text(project.read_text(encoding="utf-8") + "task_source: {type: 'files'}\n", encoding="utf-8")
 
-    assert "task_source.kind" in _messages(fact_dir)
+    assert "task_source.type" in _messages(fact_dir)
 
 
 def test_an_underivable_manifest_fails(tmp_path: Path) -> None:

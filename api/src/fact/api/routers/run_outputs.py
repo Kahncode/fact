@@ -58,13 +58,13 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
             if row is None:
                 raise
         else:
-            await output_recorded(session, run_id, body.kind, body.state)
+            await output_recorded(session, run_id, body.output_type, body.state)
             await session.commit()
             return row
     for field, value in body.model_dump().items():
         setattr(row, field, value)
     row.updated_at = utcnow()
-    await output_recorded(session, run_id, body.kind, body.state)
+    await output_recorded(session, run_id, body.output_type, body.state)
     await session.commit()
     return row
 

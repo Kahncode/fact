@@ -20,7 +20,7 @@ from temporalio.exceptions import ApplicationError
 KEY = "gh:acme/widget#199"
 PR = PRRef(repo="acme/widget", number=3, url="https://github.com/acme/widget/pull/3", head_sha="abc")
 PROJECT_FILE = """name: acme
-fact: "~0.10"
+fact: "~0.11"
 repositories:
   - full_name: acme/widget
     role: app
@@ -100,7 +100,7 @@ def _project(tmp_path: Path, *, github: bool = True) -> StaticRegistry:
     """Register project `acme`, its checkout in `tmp_path`; its tasks are acme/widget's issues, or it names none."""
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
-    source = "task_source:\n  kind: github\n  repo: acme/widget\n" if github else ""
+    source = "task_source:\n  type: github\n  repo: acme/widget\n" if github else ""
     (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE.format(source=source), encoding="utf-8")
     return StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
 

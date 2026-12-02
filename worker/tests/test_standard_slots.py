@@ -15,7 +15,7 @@ from standard_variants import Reviewed
 from temporal_env import terminate_if_running, time_skipping_env
 
 COMMENT = Comment(
-    id=55, kind="review_comment", author="octo", body="Rename", created_at=datetime(2026, 11, 27, tzinfo=UTC)
+    id=55, comment_type="review_comment", author="octo", body="Rename", created_at=datetime(2026, 11, 27, tzinfo=UTC)
 )
 REPLY = StepResult(
     outcome=StepOutcome.PASSED, outputs={"status": "done", "decision": "reply", "replies": [], "instructions": ""}

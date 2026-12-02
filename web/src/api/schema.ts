@@ -179,7 +179,7 @@ export interface paths {
          * List Notifications
          * @description Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.
          *
-         *     `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`
+         *     `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `notification_type`, `severity`
          *     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
          *     (the badge).
          */
@@ -889,7 +889,7 @@ export interface paths {
          * @description Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
          *
          *     Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
-         *     key is 400, and a notification of another kind under such a key stays as it is.
+         *     key is 400, and a notification of another type under such a key stays as it is.
          */
         post: operations["resolve_refusals_api_v1_refusals_resolve_post"];
         delete?: never;
@@ -2046,10 +2046,10 @@ export interface components {
          */
         AuthClass: "user" | "runner" | "service" | "webhook" | "presigned" | "public" | "pool";
         /**
-         * AuthorKind
+         * AuthorType
          * @enum {string}
          */
-        AuthorKind: "person" | "agent" | "fact";
+        AuthorType: "person" | "agent" | "fact";
         /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
@@ -2144,7 +2144,7 @@ export interface components {
         };
         /**
          * DayActions
-         * @description The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day.
+         * @description The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day.
          */
         DayActions: {
             /**
@@ -2583,9 +2583,9 @@ export interface components {
          * @description One stage of the workflow's manifest: a node of the run's graph; `loops_to` is where a failure loops back.
          */
         ManifestStage: {
+            executor: components["schemas"]["StepExecutor"];
             /** Id */
             id: string;
-            kind: components["schemas"]["StepKind"];
             /** Label */
             label: string;
             /** Loops To */
@@ -2608,7 +2608,7 @@ export interface components {
             at: string;
             /** Author */
             author: string;
-            author_kind: components["schemas"]["AuthorKind"];
+            author_type: components["schemas"]["AuthorType"];
             /** Body */
             body: string;
             /** Id */
@@ -2710,9 +2710,9 @@ export interface components {
             body: string;
             /** Dedupe Key */
             dedupe_key: string;
-            kind: components["schemas"]["NotificationKind"];
             /** Link */
             link?: string | null;
+            notification_type: components["schemas"]["NotificationType"];
             /** Project */
             project?: string | null;
             refusal?: components["schemas"]["Refusal"] | null;
@@ -2722,11 +2722,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /**
-         * NotificationKind
-         * @enum {string}
-         */
-        NotificationKind: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "step_notice" | "error";
         /**
          * NotificationList
          * @description A page of the list, and how many match its filters over every page (the badge's number).
@@ -2750,10 +2745,10 @@ export interface components {
             dedupe_key: string;
             /** Id */
             id: number;
-            /** Kind */
-            kind: string;
             /** Link */
             link: string | null;
+            /** Notification Type */
+            notification_type: string;
             /** Project Id */
             project_id: number | null;
             /** Read At */
@@ -2775,6 +2770,11 @@ export interface components {
          * @enum {string}
          */
         NotificationSeverity: "info" | "warning" | "error";
+        /**
+         * NotificationType
+         * @enum {string}
+         */
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "step_notice" | "error";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -2810,13 +2810,13 @@ export interface components {
             };
             /** Gate Id */
             gate_id: string;
-            /** Kind */
-            kind: string;
             /**
              * Opened At
              * Format: date-time
              */
             opened_at: string;
+            /** Stage */
+            stage: string;
             /** Stage Id */
             stage_id: string;
         };
@@ -2837,12 +2837,6 @@ export interface components {
             superseded_at: string | null;
         };
         /**
-         * OutputKind
-         * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
-         * @enum {string}
-         */
-        OutputKind: "change_set" | "deployment" | "tasks" | "project";
-        /**
          * OutputName
          * @description A step's output files: its log, and an agent step's transcript.
          * @enum {string}
@@ -2861,8 +2855,8 @@ export interface components {
             };
             /** Key */
             key: string;
-            /** Kind */
-            kind: string;
+            /** Output Type */
+            output_type: string;
             /** Pushed */
             pushed: boolean;
             /** State */
@@ -2875,6 +2869,12 @@ export interface components {
             /** Url */
             url: string | null;
         };
+        /**
+         * OutputType
+         * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
+         * @enum {string}
+         */
+        OutputType: "change_set" | "deployment" | "tasks" | "project";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -2946,13 +2946,13 @@ export interface components {
              * @default
              */
             hold: string;
-            /** Kind */
-            kind: string;
             /** Max Concurrent Runs */
             max_concurrent_runs: number;
             pause?: components["schemas"]["PoolPause"] | null;
             /** Pool */
             pool: string;
+            /** Pool Type */
+            pool_type: string;
             /** Projects */
             projects?: string[];
             /** Runners */
@@ -3383,7 +3383,7 @@ export interface components {
             at: string;
             /** Author */
             author: string;
-            author_kind: components["schemas"]["AuthorKind"];
+            author_type: components["schemas"]["AuthorType"];
             /** Body */
             body: string;
             source: components["schemas"]["MessageSource"];
@@ -3690,7 +3690,7 @@ export interface components {
         };
         /**
          * RunOutcome
-         * @description How a run ended, whatever its workflow; what it produced is in its outputs (`OutputKind`).
+         * @description How a run ended, whatever its workflow; what it produced is in its outputs (`OutputType`).
          * @enum {string}
          */
         RunOutcome: "succeeded" | "nothing_to_do" | "failed" | "needs_human" | "stopped";
@@ -3880,11 +3880,11 @@ export interface components {
              * @default
              */
             hold: string;
-            /** Kind */
-            kind: string | null;
             /** Name */
             name: string;
             pause?: components["schemas"]["PoolPause"] | null;
+            /** Pool Type */
+            pool_type: string | null;
             /** Runners */
             runners?: components["schemas"]["RunnerSeen"][];
             /** Tokens */
@@ -4230,9 +4230,9 @@ export interface components {
              * @default 1
              */
             attempt: number;
+            executor: components["schemas"]["StepExecutor"];
             /** Harness */
             harness?: string | null;
-            kind: components["schemas"]["StepKind"];
             /** Model */
             model?: string | null;
             /** Name */
@@ -4245,10 +4245,10 @@ export interface components {
             started_at?: string | null;
         };
         /**
-         * StepKind
+         * StepExecutor
          * @enum {string}
          */
-        StepKind: "agent" | "shell" | "github" | "gate" | "notify";
+        StepExecutor: "agent" | "shell" | "github" | "gate" | "notify";
         /** StepOut */
         StepOut: {
             /** Attempt */
@@ -4261,6 +4261,8 @@ export interface components {
             cost_usd: string | null;
             /** Ended At */
             ended_at: string | null;
+            /** Executor */
+            executor: string;
             /** Harness */
             harness: string | null;
             /** Id */
@@ -4269,8 +4271,6 @@ export interface components {
             inputs: {
                 [key: string]: unknown;
             } | null;
-            /** Kind */
-            kind: string;
             /** Log Ref */
             log_ref: string | null;
             /** Model */
@@ -4473,7 +4473,7 @@ export interface components {
          * TaskNeeds
          * @description What a task or run needs from a person: its newest open inbox item asking for something.
          *
-         *     Every kind but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's
+         *     Every notification type but the informational ones. The UI's Needs you card renders it the same on the task's page, the run's
          *     page, the step's panel and in the inbox.
          */
         TaskNeeds: {
@@ -4481,12 +4481,12 @@ export interface components {
             body: string;
             /** Gate Id */
             gate_id?: string | null;
-            /** Kind */
-            kind: string;
             /** Link */
             link?: string | null;
             /** Notification Id */
             notification_id: number;
+            /** Notification Type */
+            notification_type: string;
             /** Run Id */
             run_id: string | null;
             /** Task Key */
@@ -4724,10 +4724,10 @@ export interface components {
         };
         /** TrackerLinks */
         TrackerLinks: {
-            /** Kind */
-            kind: string | null;
             /** Search Url */
             search_url: string | null;
+            /** Task Source Type */
+            task_source_type: string | null;
             /** Tasks Url */
             tasks_url: string | null;
         };
@@ -4778,7 +4778,7 @@ export interface components {
         };
         /**
          * VersionInsight
-         * @description One workflow version: the shape of its stage manifest (ids, kinds and `loops_to`, labels aside).
+         * @description One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).
          *
          *     Its first and last run are over all its runs; the numbers over its runs in the window.
          */
@@ -4971,7 +4971,7 @@ export interface components {
             data?: {
                 [key: string]: unknown;
             };
-            kind: components["schemas"]["OutputKind"];
+            output_type: components["schemas"]["OutputType"];
             /**
              * Pushed
              * @default true
@@ -5325,7 +5325,7 @@ export interface operations {
                 project?: string | null;
                 resolved?: components["schemas"]["ResolvedFilter"];
                 unread?: boolean;
-                kind?: components["schemas"]["NotificationKind"] | null;
+                notification_type?: components["schemas"]["NotificationType"] | null;
                 severity?: components["schemas"]["NotificationSeverity"] | null;
                 limit?: number;
                 offset?: number;
@@ -7748,7 +7748,7 @@ export interface operations {
             query?: {
                 /** @description Case-insensitive: a key, an issue number (`123`, `#123`), title words */
                 q?: string;
-                /** @description At most this many of each kind */
+                /** @description At most this many of each sort of result */
                 limit?: number;
             };
             header?: never;

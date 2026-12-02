@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.activity_contract import ACTIVATE_PROJECT, DETECT_HOME, REPOSITORY_SETUP, SEED_HOME
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import GitHubApp, GitHubError, split_full_name
 from fact.core.github.setup_reads import repository_setup
 from fact.core.logging import bind_run, get_logger
@@ -70,7 +70,7 @@ class OnboardingActivities:
         with bind_run(spec.run_id):
             inputs = {"home": spec.home, "branch": spec.branch}
             async with self._reporter.step(
-                spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, inputs=inputs
+                spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, inputs=inputs
             ) as step:
                 try:
                     home = await read_home(self._app(), spec, await self._projects())
@@ -104,7 +104,7 @@ class OnboardingActivities:
     @activity.defn(name=ACTIVATE_PROJECT)
     async def activate_project(self, spec: ActivateProjectInput) -> Activated:
         with bind_run(spec.run_id):
-            reporting = self._reporter.step(spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt)
+            reporting = self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt)
             async with reporting as step:
                 response = await self._http.post(f"{self._base}/projects/{quote(spec.project, safe='')}/activate")
                 if response.status_code == UNPROCESSABLE:
@@ -124,7 +124,9 @@ class OnboardingActivities:
         with bind_run(spec.run_id):
             names = list(dict.fromkeys([spec.home, *spec.repositories]))
             inputs = {"repositories": names, "task_repository": spec.task_repository}
-            reporting = self._reporter.step(spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, inputs=inputs)
+            reporting = self._reporter.step(
+                spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, inputs=inputs
+            )
             async with reporting as step:
                 app = self._github or "this worker has no GitHub App"
                 setups = await repository_setup(

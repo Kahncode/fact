@@ -33,11 +33,16 @@ async def _runner(app: FastAPI, machine_id: str = "pc") -> dict[str, str]:
 
 
 async def test_a_refusal_is_listed_with_its_class_and_every_other_notification_with_none(client: AsyncClient) -> None:
-    refused = {"kind": "error", "project": "fact", "title": "refused", "dedupe_key": "version_refused:fact:a:"}
+    refused = {
+        "notification_type": "error",
+        "project": "fact",
+        "title": "refused",
+        "dedupe_key": "version_refused:fact:a:",
+    }
     assert (
         await client.post("/api/v1/notifications", json={**refused, "refusal": PROJECT})
     ).status_code == HTTPStatus.CREATED
-    other = {"kind": "error", "title": "something else", "dedupe_key": "other"}
+    other = {"notification_type": "error", "title": "something else", "dedupe_key": "other"}
     assert (await client.post("/api/v1/notifications", json=other)).status_code == HTTPStatus.CREATED
 
     listed = (await client.get("/api/v1/notifications")).json()["items"]
@@ -47,7 +52,7 @@ async def test_a_refusal_is_listed_with_its_class_and_every_other_notification_w
 
 async def test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox(client: AsyncClient) -> None:
     key = "machine_refused:control:git"
-    body = {"kind": "error", "title": "Worker `control`: git", "dedupe_key": key, "refusal": {**MACHINE}}
+    body = {"notification_type": "error", "title": "Worker `control`: git", "dedupe_key": key, "refusal": {**MACHINE}}
     first = (await client.post("/api/v1/notifications", json=body)).json()
     assert first["project_id"] is None
     resolved = await client.post("/api/v1/refusals/resolve", json={"dedupe_key": key})
@@ -60,7 +65,12 @@ async def test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the
 
 
 async def test_a_factory_problem_is_in_no_projects_inbox(client: AsyncClient) -> None:
-    body = {"kind": "error", "title": "Docker", "dedupe_key": "machine_refused:control:docker", "refusal": MACHINE}
+    body = {
+        "notification_type": "error",
+        "title": "Docker",
+        "dedupe_key": "machine_refused:control:docker",
+        "refusal": MACHINE,
+    }
     await client.post("/api/v1/notifications", json=body)
 
     every = (await client.get("/api/v1/notifications")).json()["items"]
@@ -96,8 +106,8 @@ async def test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machin
 
 
 async def test_the_control_worker_resolves_a_projects_refusals_and_only_refusals(client: AsyncClient) -> None:
-    async def notify(kind: str, key: str, project: str | None = "fact") -> None:
-        body = {"kind": kind, "project": project, "title": key, "dedupe_key": key}
+    async def notify(notification_type: str, key: str, project: str | None = "fact") -> None:
+        body = {"notification_type": notification_type, "project": project, "title": key, "dedupe_key": key}
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
     await notify("error", "version_refused:fact:a:")

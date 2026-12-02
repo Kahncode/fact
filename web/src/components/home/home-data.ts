@@ -25,7 +25,7 @@ export function useOpenNotifications(project: string | undefined) {
 
 /** The rows that need a person, one per task, newest first, as the inbox groups them. */
 export function needsYouRows(items: readonly Notification[]): InboxRow[] {
-  return groupRows(items.filter((item) => !INFORMS.has(item.kind)));
+  return groupRows(items.filter((item) => !INFORMS.has(item.notification_type)));
 }
 
 /** One task in flight: its newest run going, and what that run does now, in a few words. */

@@ -105,7 +105,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
     assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
     assert detail["pool"] == {
         "pool": "local",
-        "kind": "local",
+        "pool_type": "local",
         "max_concurrent_runs": 2,
         "active": 0,
         "slots": 0,
@@ -114,7 +114,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
         "hold": "no runner of pool local is connected",
         "pause": None,
     }
-    assert detail["settings"]["task_source"] == {"kind": "github", "repo": TASK_REPO}
+    assert detail["settings"]["task_source"] == {"type": "github", "repo": TASK_REPO}
     temporal = FailingClient()
     app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
     started = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})

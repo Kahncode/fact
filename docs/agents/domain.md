@@ -9,7 +9,7 @@ How the engineering skills consume fact's domain documentation. fact is single-c
 - **Implementation decisions**: `docs/decisions.md` (full, read-only) continued in `docs/decisions-2.md` (full) and `docs/decisions-3.md`, append-only, one `### [YYYY-MM-DD HH:MM] Title` entry with **What:** and **Why:**.
 - **Spec index**: `docs/spec/README.md`; read only the sections your work touches.
 - **Web UI design system**: `docs/web/design/DESIGN.md` whenever the work designs, plans or changes anything the web app shows (tokens in both themes, type, spacing, one component per meaning); `web/design/index.html` renders it.
-- **Naming**: `docs/agents/naming.md` before naming anything (never `kind`, never a bare `type`; the table lists every rename).
+- **Naming**: `docs/agents/naming.md` before naming anything (no vague classifier word, never a bare `type`; the table lists every rename).
 - **Brand and voice**: `docs/brand/voice.md` when the work decides text humans read (the landing page, public docs, UI copy, notifications, fact[bot]'s fixed comments); the brandbook behind it is `docs/brand/modules/90_SYNTHESIS.md`.
 
 ## Writing

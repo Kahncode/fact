@@ -131,7 +131,7 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
         return (await client.post("/api/v1/artifact-urls", json=url, headers=run_token)).status_code
 
     async def record_step(run: str) -> int:
-        step = {"stage_id": "implement", "kind": "agent", "attempt": 1, "started_at": datetime.now(UTC).isoformat()}
+        step = {"stage_id": "implement", "executor": "agent", "attempt": 1, "started_at": datetime.now(UTC).isoformat()}
         created = await client.post(f"/api/v1/runs/{run}/steps", json=step, headers=run_token)
         if created.status_code != HTTPStatus.CREATED:
             return created.status_code
@@ -147,7 +147,7 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
         assert refused == HTTPStatus.FORBIDDEN
     assert (await status(other)).status_code == HTTPStatus.FORBIDDEN
     # the step of another run, patched by its id, is refused too
-    other_step = {"stage_id": "implement", "kind": "agent", "attempt": 1}
+    other_step = {"stage_id": "implement", "executor": "agent", "attempt": 1}
     other_id = (await client.post(f"/api/v1/runs/{other}/steps", json=other_step)).json()["id"]
     patched = await client.patch(f"/api/v1/steps/{other_id}", json={"status": "finished"}, headers=run_token)
     assert patched.status_code == HTTPStatus.FORBIDDEN

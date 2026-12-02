@@ -57,11 +57,11 @@ def test_auto_mode_exposes_agents(root: Path, capsys: pytest.CaptureFixture[str]
 
     dst = root / ".claude" / "agents"
     assert (dst / "core" / "reviewer.md").read_text(encoding="utf-8") == "agent"
-    kind = hook.link_kind(dst)
-    if kind is not None:
+    method = hook.link_method(dst)
+    if method is not None:
         assert os.path.realpath(dst) == os.path.realpath(root / ".agents" / "agents")
     out = capsys.readouterr().out
-    assert f"PROJECTION_AGENTS={kind or 'copy'}" in out
+    assert f"PROJECTION_AGENTS={method or 'copy'}" in out
     assert "PROJECTION_SKILLS=" in out
 
 

@@ -80,7 +80,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
   const needs = {
     notification_id: 3,
     run_id: "r1",
-    kind: "gate_waiting",
+    notification_type: "gate_waiting",
     title: "gh:acme/app#1 waits for you at gate needs_human-1",
     body: "Ship the plan?\n\nApprove or reject it in the inbox.",
     task_key: "gh:acme/app#1",

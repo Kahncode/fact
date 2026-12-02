@@ -19,7 +19,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.types import SUMMARY_MAX_BYTES, PRRef, cut_text, limit_text
 from fact.worker.ci_checks import CICheck, job_log, list_checks
@@ -76,7 +76,9 @@ class CIActivities:
     async def _once(self, github: GitHubApp, spec: WaitForCIInput) -> CIPoll:
         pr = spec.pr
         if spec.poll == 1:
-            await self._reporter.open_step(spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, spec.started_at)
+            await self._reporter.open_step(
+                spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, spec.started_at
+            )
         notes: list[str] = []  # for the step's log, if this poll ends the wait
         checks = await self._poll(github, pr, notes, self._etags.get((spec.run_id, pr.repo, pr.head_sha)))
         done = spec.done_before
@@ -95,7 +97,7 @@ class CIActivities:
         pr = spec.pr
         inputs = {"pr": pr.url, "head_sha": pr.head_sha}
         reporting = self._reporter.step(
-            spec.run_id, spec.stage_id, StepKind.GITHUB, spec.attempt, started_at=spec.started_at, inputs=inputs
+            spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, started_at=spec.started_at, inputs=inputs
         )
         async with reporting as step:
             step.log(f"waited {spec.waited_s:.0f}s for CI on {pr.repo}@{pr.head_sha} ({pr.url}), {spec.poll} polls")

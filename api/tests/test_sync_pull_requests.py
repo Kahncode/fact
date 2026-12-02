@@ -30,9 +30,14 @@ async def _ended_with_prs_open(client: AsyncClient, *numbers: int) -> str:
     """Record a run that ended `succeeded` with its change set open, and its `prs_ready`."""
     run_id = (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
     prs = [{"repo": "acme/app", "number": n, "url": f"https://github.test/pr/{n}", "head_sha": "abc"} for n in numbers]
-    output = {"kind": "change_set", "state": "open", "data": {"prs": prs}}
+    output = {"output_type": "change_set", "state": "open", "data": {"prs": prs}}
     assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
-    note = {"run_id": run_id, "kind": "prs_ready", "title": "PRs ready", "dedupe_key": f"{run_id}:prs_ready"}
+    note = {
+        "run_id": run_id,
+        "notification_type": "prs_ready",
+        "title": "PRs ready",
+        "dedupe_key": f"{run_id}:prs_ready",
+    }
     assert (await client.post("/api/v1/notifications", json=note)).status_code == HTTPStatus.CREATED
     await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
     return run_id

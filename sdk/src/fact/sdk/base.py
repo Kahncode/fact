@@ -18,7 +18,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import APPLY_PROPOSAL
-    from fact.core.enums import OutputKind
+    from fact.core.enums import OutputType
     from fact.core.experiments import RunExperiments
     from fact.core.gates import (
         ANSWER_GATE,
@@ -110,7 +110,7 @@ class FactWorkflow:
         data = earlier.data if earlier is not None else {"created": {}, "edited": []}
         created = {**data["created"], **result.created}
         edited = sorted({*data["edited"], *result.edited})
-        output = RunOutput(kind=OutputKind.TASKS, key=TASKS_KEY, data={"created": created, "edited": edited})
+        output = RunOutput(output_type=OutputType.TASKS, key=TASKS_KEY, data={"created": created, "edited": edited})
         await run.lifecycle.record_output(output)
         return result
 

@@ -9,7 +9,7 @@ import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
-  task_source: { kind: "github", repo: "acme/home" },
+  task_source: { type: "github", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
   defaults: { harness: "claude-code", model: "sonnet" },
   runner_pool: "docker",
@@ -50,7 +50,7 @@ function project(
     settings_lines: { repositories: { start: 3, end: 5 }, task_source: { start: 6, end: 8 } },
     pool: {
       pool: "docker",
-      kind: "docker",
+      pool_type: "docker",
       max_concurrent_runs: 3,
       slots: 1,
       active: 2,

@@ -18,7 +18,7 @@ const RUN = runDetail({
   steps: [
     step({
       stage_id: "checkpoint",
-      kind: "shell",
+      executor: "shell",
       status: "finished",
       ended_at: "2026-11-29T08:05:00Z",
       outputs: {
@@ -82,7 +82,7 @@ const MESSAGES: Schemas["MessageOut"][] = [
     id: 1,
     run_id: "r1",
     stage_id: "plan",
-    author_kind: "agent",
+    author_type: "agent",
     author: "Plan",
     source: "session",
     body: "**Round 1**\n\n1.1 Archived items too? Recommended: no.\n1.2 Priority? Recommended: medium.",
@@ -228,7 +228,7 @@ test("once the run finished, the Tasks tab lists what its Applies wrote", async 
     status: "finished",
     outputs: [
       {
-        kind: "tasks",
+        output_type: "tasks",
         key: "tasks",
         data: { created: { route: "gh:acme/app#11" }, edited: [] },
         pushed: true,

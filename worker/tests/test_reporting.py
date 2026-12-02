@@ -3,7 +3,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core.artifacts import InvalidArtifactKeyError
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.types import Usage
 from fact.worker.live_output import LiveOutput
@@ -25,7 +25,7 @@ async def _steps(client: AsyncClient, run_id: str) -> list[dict]:
 
 
 async def test_passing_step(client: AsyncClient, run_id: str, tmp_path: Path) -> None:
-    async with _reporter(client, tmp_path).step(run_id, "implement", StepKind.SHELL, 1, harness="h") as s:
+    async with _reporter(client, tmp_path).step(run_id, "implement", StepExecutor.SHELL, 1, harness="h") as s:
         s.log("first")
         s.log("second")
         s.finish(StepOutcome.PASSED, "ok", {"k": "v"}, Usage(tokens_in=TOKENS_IN, tokens_out=TOKENS_OUT, cost_usd=COST))
@@ -50,7 +50,7 @@ async def test_passing_step(client: AsyncClient, run_id: str, tmp_path: Path) ->
 
 async def test_raising_step_is_failed_error_and_reraised(client: AsyncClient, run_id: str, tmp_path: Path) -> None:
     async def failing() -> None:
-        async with _reporter(client, tmp_path).step(run_id, "tests", StepKind.SHELL, 1) as s:
+        async with _reporter(client, tmp_path).step(run_id, "tests", StepExecutor.SHELL, 1) as s:
             s.log("before")
             msg = "boom"
             raise RuntimeError(msg)
@@ -66,7 +66,7 @@ async def test_raising_step_is_failed_error_and_reraised(client: AsyncClient, ru
 
 
 async def test_no_finish_is_failed_error(client: AsyncClient, run_id: str, tmp_path: Path) -> None:
-    async with _reporter(client, tmp_path).step(run_id, "x", StepKind.SHELL, 1):
+    async with _reporter(client, tmp_path).step(run_id, "x", StepExecutor.SHELL, 1):
         pass
     (step,) = await _steps(client, run_id)
     assert step["outcome"] == "failed_error"
@@ -76,7 +76,7 @@ async def test_no_finish_is_failed_error(client: AsyncClient, run_id: str, tmp_p
 async def test_attach_uploads_artifact(client: AsyncClient, run_id: str, tmp_path: Path) -> None:
     diff = tmp_path / "d.patch"
     diff.write_text("patch", encoding="utf-8")
-    async with _reporter(client, tmp_path).step(run_id, "implement", StepKind.SHELL, 2) as s:
+    async with _reporter(client, tmp_path).step(run_id, "implement", StepExecutor.SHELL, 2) as s:
         key = await s.attach("diff.patch", diff)
         s.finish(StepOutcome.PASSED)
     assert key == f"runs/{run_id}/implement/2/diff.patch"
@@ -90,7 +90,7 @@ async def test_api_unreachable_does_not_fail_step(tmp_path: Path) -> None:
 
     async with AsyncClient(transport=httpx.MockTransport(refuse)) as down:
         reporter = StepReporter(BASE, down, log_dir=tmp_path / "logs")
-        async with reporter.step("r1", "implement", StepKind.SHELL, 1) as s:
+        async with reporter.step("r1", "implement", StepExecutor.SHELL, 1) as s:
             s.log("kept")
             s.finish(StepOutcome.PASSED, "ok")
     assert s.step_id is None
@@ -114,7 +114,7 @@ async def test_upload_retried_once(client: AsyncClient, run_id: str, tmp_path: P
 
     async with (
         AsyncClient(transport=Flaky(), base_url=BASE, headers=client.headers) as flaky,
-        _reporter(flaky, tmp_path).step(run_id, "implement", StepKind.SHELL, 1) as s,
+        _reporter(flaky, tmp_path).step(run_id, "implement", StepExecutor.SHELL, 1) as s,
     ):
         s.log("x")
         s.finish(StepOutcome.PASSED)
@@ -149,7 +149,7 @@ async def test_a_step_reporting_while_the_api_restarts_is_recorded_once_it_is_ba
     transport = AsyncRetryTransport(WORKER_POLICY, Restarting(), sleep=sleep, clock=lambda: clock["now"])
     async with AsyncClient(transport=transport, base_url=BASE, headers=client.headers) as http:
         reporter = StepReporter(BASE, http, log_dir=tmp_path / "logs", sleep=sleep)
-        async with reporter.step(run_id, "implement", StepKind.SHELL, 1) as s:
+        async with reporter.step(run_id, "implement", StepExecutor.SHELL, 1) as s:
             s.log("x")
             s.finish(StepOutcome.PASSED)
 
@@ -164,7 +164,7 @@ async def test_a_step_reporting_while_the_api_restarts_is_recorded_once_it_is_ba
 
 async def test_unsafe_stage_id_refused_before_disk(client: AsyncClient, run_id: str, tmp_path: Path) -> None:
     async def run() -> None:
-        async with _reporter(client, tmp_path).step(run_id, "../evil", StepKind.SHELL, 1):
+        async with _reporter(client, tmp_path).step(run_id, "../evil", StepExecutor.SHELL, 1):
             pass
 
     with pytest.raises(InvalidArtifactKeyError):

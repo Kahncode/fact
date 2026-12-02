@@ -9,7 +9,7 @@ from fact.core.gates import (
     SEND_MESSAGE,
     STATUS,
     SessionAction,
-    SessionActionKind,
+    SessionActionType,
     SessionState,
     SessionStatus,
     WorkflowStatus,
@@ -34,7 +34,7 @@ class OneSession:
 
     @workflow.run
     async def run(self) -> list[str]:
-        await workflow.wait_condition(lambda: any(a.action == SessionActionKind.FINISH for a in self._actions))
+        await workflow.wait_condition(lambda: any(a.action == SessionActionType.FINISH for a in self._actions))
         return [f"{a.action}:{a.author}:{a.text or a.output or ''}" for a in self._actions]
 
     @workflow.update(name=SEND_MESSAGE)
@@ -43,7 +43,7 @@ class OneSession:
 
     @send_message.validator
     def _validate(self, action: SessionAction) -> None:
-        if action.action == SessionActionKind.APPLY and not self._actions:
+        if action.action == SessionActionType.APPLY and not self._actions:
             msg = "there is no output to apply yet"
             raise ValueError(msg)
 
@@ -140,8 +140,8 @@ async def test_messages_join_the_tasks_conversation_once_across_its_runs(client:
     other = await _run(client, "run-talk-3", task_key="task:M9-02")
     at = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
-    async def record(run_id: str, key: str, body: str, minutes: int, kind: str = "person") -> int:
-        message = {"author_kind": kind, "author": "Ada", "source": "session", "body": body, "stage_id": "plan"}
+    async def record(run_id: str, key: str, body: str, minutes: int, author_type: str = "person") -> int:
+        message = {"author_type": author_type, "author": "Ada", "source": "session", "body": body, "stage_id": "plan"}
         when = (at + timedelta(minutes=minutes)).isoformat()
         response = await client.put(f"/api/v1/runs/{run_id}/messages/{key}", json={**message, "at": when})
         assert response.status_code == HTTPStatus.OK, response.text
@@ -150,11 +150,11 @@ async def test_messages_join_the_tasks_conversation_once_across_its_runs(client:
     asked = await record(first, "m1", "plan the widget", 0)
     assert await record(first, "m1", "recorded again", 5) == asked  # a retried record adds nothing
     await record(second, "m1", "and the gadget", 10)
-    await record(first, "m2", "Two tasks.", 1, kind="agent")
+    await record(first, "m2", "Two tasks.", 1, author_type="agent")
     await record(other, "m1", "another task", 2)
 
     said = (await client.get(f"/api/v1/runs/{second}/conversation")).json()
-    assert [(m["run_id"], m["author_kind"], m["author"], m["source"], m["body"]) for m in said] == [
+    assert [(m["run_id"], m["author_type"], m["author"], m["source"], m["body"]) for m in said] == [
         (first, "person", "Ada", "session", "plan the widget"),
         (first, "agent", "Ada", "session", "Two tasks."),
         (second, "person", "Ada", "session", "and the gadget"),

@@ -1,12 +1,12 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.8 too while fact `main`'s check, which runs on this file, is 0.8 (0.9 removed the `files` task source).
-fact: "~0.9 || ~0.10"
+# 0.11 only: no earlier version reads `task_source.type`, the key 0.11 named.
+fact: "~0.11"
 repositories:
   - full_name: Kahncode/fact
     role: factory
 task_source:
-  kind: github
+  type: github
   repo: Kahncode/fact
 # `default`: the workflow of a task no workflow file serves (each file's `serves` picks the tasks it takes).
 # `plan`: the planning workflow Plan and New task start (.fact/workflows/plan.py), named here as a scheduled task names
@@ -14,7 +14,7 @@ task_source:
 workflows:
   default: standard
   plan: plan
-# The runner pool runs execute on is a pool of the factory settings (`pools` in fact.yaml): its kind, limits and
+# The runner pool runs execute on is a pool of the factory settings (`pools` in fact.yaml): its type, limits and
 # max_concurrent_runs are the pool's, shared with every project naming it.
 # What a planning run commits straight to the default branch at each checkpoint (globs matched whole: `*` within one
 # folder, `**` across folders); a checkpoint touching anything else pushes nothing.
@@ -24,8 +24,8 @@ runner_pool: docker # one hardened container per run (Docker Desktop)
 default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workflow names its sandbox itself
 # Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
 # built-in `defaults` (claude-code, sonnet), left unset so fact `main`'s check, which runs on this file, accepts it.
-# Step limits (timeout_minutes, max_turns, permission_mode per step kind) keep the SDK's defaults
-# (fact.sdk.step_defaults); set `step_defaults.<kind>.<field>` here to override one.
+# Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults
+# (fact.sdk.step_defaults); set `step_defaults.<executor>.<field>` here to override one.
 # Experiments: each run gets a variant of each (by its probability) or the default, fixed at its start and stored in
 # `runs.experiments`. `claude_entrypoint` labels half the Claude Code sessions `CLAUDE_CODE_ENTRYPOINT=fact`, to measure
 # whether the label changes how fast the 5-hour usage window drains for headless sessions (anthropics/claude-code#111890).

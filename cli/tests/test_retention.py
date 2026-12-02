@@ -42,7 +42,7 @@ async def _seed(settings: Settings) -> None:
                     cost_usd=Decimal("1.25"),
                 )
             )
-            session.add(Step(run_id=run_id, stage_id="implement", kind="agent"))
+            session.add(Step(run_id=run_id, stage_id="implement", executor="agent"))
         await session.commit()
     await engine.dispose()
 

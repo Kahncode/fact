@@ -8,6 +8,7 @@ from alembic import command
 from fact.core.db import database_url, render
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
+from renamed_columns import STEP_EXECUTOR
 
 BEFORE = "a7c3e91b2d40"  # pragma: allowlist secret
 STOPPED_OUTCOME = "b8d4f02c3e51"  # pragma: allowlist secret
@@ -36,7 +37,7 @@ STEPS = sa.table(
     sa.column("id", sa.String),
     sa.column("run_id", sa.String),
     sa.column("stage_id", sa.String),
-    sa.column("kind", sa.String),
+    sa.column(STEP_EXECUTOR, sa.String),
     sa.column("attempt", sa.Integer),
     sa.column("status", sa.String),
     sa.column("outcome", sa.String),
@@ -82,7 +83,7 @@ def _run(run_id: str, workflow_id: str, outcome: str) -> dict[str, object]:
 
 
 def _step(stage_id: str, outcome: str) -> dict[str, object]:
-    step = {"id": stage_id, "run_id": "r1", "stage_id": stage_id, "kind": "agent", "attempt": 1}
+    step = {"id": stage_id, "run_id": "r1", "stage_id": stage_id, STEP_EXECUTOR: "agent", "attempt": 1}
     return {**step, "status": "finished", "outcome": outcome, "wait_seconds": 0, "tokens_in": 0, "tokens_out": 0}
 
 

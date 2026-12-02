@@ -149,7 +149,7 @@ async def test_pending_then_success(
     assert SHA[:12] in result.summary
     assert fake.seen.count(f"gh.test{CHECK_RUNS}") == len(polls) + 1  # until all were complete twice in a row
     (step,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
-    assert (step["stage_id"], step["kind"], step["outcome"]) == ("wait_for_ci", "github", "passed")
+    assert (step["stage_id"], step["executor"], step["outcome"]) == ("wait_for_ci", "github", "passed")
 
 
 async def test_failure_downloads_the_job_log(

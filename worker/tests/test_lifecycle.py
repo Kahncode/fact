@@ -10,7 +10,7 @@ from fact.core.activity_contract import (
     REPORT_STATUS,
     TEARDOWN_WORKSPACE,
 )
-from fact.core.enums import NotificationKind, NotificationSeverity, RunOutcome, StartedBy
+from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, StartedBy
 from fact.core.types import RunInput, RunResult
 from lifecycle_workflows import Idle, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
@@ -38,7 +38,7 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
 
     assert finished(fakes) == RunOutcome.FAILED
     (ended,) = fakes.of(NOTIFY)
-    assert (ended.kind, ended.title) == (NotificationKind.RUN_FAILED, "fact:acme/widget ended failed")
+    assert (ended.notification_type, ended.title) == (NotificationType.RUN_FAILED, "fact:acme/widget ended failed")
     assert "the harness broke" in ended.body
     assert [c.prs for c in fakes.of(POST_COST_COMMENT)] == [[PR]]
     names = [n for n, _ in fakes.calls]
@@ -60,7 +60,7 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "nothing_to_do"]
     ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run
-    assert (ended.kind, ended.severity) == (NotificationKind.RUN_FINISHED, NotificationSeverity.WARNING)
+    assert (ended.notification_type, ended.severity) == (NotificationType.RUN_FINISHED, NotificationSeverity.WARNING)
 
 
 async def test_two_gates_at_the_same_stage_get_their_own_ids() -> None:

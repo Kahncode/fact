@@ -15,7 +15,7 @@ reported as a `shell` step.
 """
 
 from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE, SyncBaseInput
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.types import StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter
@@ -67,7 +67,7 @@ class WorkspaceActivities:
 
     async def _prepare(self, spec: WorkspaceSpec, attempt: int) -> WorkspaceHandle:
         inputs = {"task_key": spec.task_key, "repos": [r.full_name for r in spec.repos]}
-        async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepKind.SHELL, attempt, inputs=inputs) as step:
+        async with self._reporter.step(spec.run_id, PREPARE_STAGE, StepExecutor.SHELL, attempt, inputs=inputs) as step:
             step.log(f"preparing workspace for {spec.task_key}: {', '.join(r.full_name for r in spec.repos)}")
             handle = await self._runner.prepare(spec)  # a stale attempt is canceled at its next heartbeat
             for repo in spec.repos:
@@ -104,7 +104,7 @@ class WorkspaceActivities:
         is only abandoned when its worker is gone or stuck, and Temporal then cancels it at its next heartbeat; no
         in-process lock, which a retry on another worker or after a restart would not see.
         """
-        async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.SHELL, spec.attempt) as step:
+        async with self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.SHELL, spec.attempt) as step:
             await self._sync(spec, step)
         if step.result is None:
             msg = "step ended without a result"

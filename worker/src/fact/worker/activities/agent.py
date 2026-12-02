@@ -10,7 +10,7 @@ from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.factory_project import factory_root
 from fact.core.types import Route, StepResult, WorkspaceHandle
 from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
@@ -164,7 +164,7 @@ class AgentActivities:
         reporter = self._reporter.step(
             spec.run_id,
             spec.stage_id,
-            StepKind.AGENT,
+            StepExecutor.AGENT,
             spec.attempt,
             harness=route.harness,
             model=route.model,

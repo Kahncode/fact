@@ -35,7 +35,7 @@ repositories:
   - full_name: {OWNER}/shop
     role: app
 task_source:
-  kind: github
+  type: github
   repo: {OWNER}/shop
 workflows:
   default: standard

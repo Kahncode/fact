@@ -49,10 +49,10 @@ interactive:
 # same Claude subscription (a cloud pool on your own subscription, for a local one); neither itself nor an unknown pool.
 pools:
   - name: local # on this machine, in a plain clone
-    kind: local
+    type: local
     max_concurrent_runs: 2
   - name: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
-    kind: docker
+    type: docker
     max_concurrent_runs: 3
     memory: 8g
     cpus: 4

@@ -22,12 +22,12 @@ from sqlalchemy import update
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.10"
+fact: "~0.11"
 repositories:
   - full_name: {HOME}
     role: backend
 task_source:
-  kind: github
+  type: github
   repo: {HOME}
 workflows:
   default: standard
@@ -241,7 +241,7 @@ async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(  # n
 ) -> None:
     settings = app.state.settings
     app.state.settings = settings.model_copy(
-        update={"pools": [*settings.pools, RunnerPoolSettings(name="actions", kind="github")]}
+        update={"pools": [*settings.pools, RunnerPoolSettings(name="actions", type="github")]}
     )
     github.files[".fact/project.yaml"] = PROJECT_YAML + "runner_pool: actions\n"
     github.files |= dict.fromkeys(files, "on: workflow_dispatch\n")
@@ -263,7 +263,7 @@ async def test_labels_are_synced_on_the_task_repository(client: AsyncClient, git
 
 
 async def test_a_project_without_a_task_source_has_no_labels_to_sync(client: AsyncClient, github: FakeGitHub) -> None:
-    github.files[".fact/project.yaml"] = PROJECT_YAML.replace(f"task_source:\n  kind: github\n  repo: {HOME}\n", "")
+    github.files[".fact/project.yaml"] = PROJECT_YAML.replace(f"task_source:\n  type: github\n  repo: {HOME}\n", "")
 
     answer = await client.post("/api/v1/projects/remote/labels/sync")
 

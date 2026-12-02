@@ -14,7 +14,7 @@ from fact.core.activity_contract import (
     NotifyInput,
     SyncBaseInput,
 )
-from fact.core.enums import NotificationKind, RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import RunResult
 from standard_harness import (
     MAX_BASE_SYNCS,
@@ -104,7 +104,7 @@ async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> No
     result, _ = await run_standard(fakes, "run-sync-ci-red")
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN  # a person, asked at the `needs_human` gate, ended the loop
-    assert [g.kind for g in fakes.gates("record_gate_opened")] == ["needs_human"]
+    assert [g.stage for g in fakes.gates("record_gate_opened")] == ["needs_human"]
     assert "checks still failing" in result.summary
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
@@ -129,7 +129,7 @@ async def test_an_out_of_date_merge_merges_the_base_and_tries_again() -> None:
     assert len(fakes.of(MERGE_CHANGE_SET)) == TWICE
     assert len(fakes.of(OPEN_CHANGE_SET)) == TWICE
     assert len(fakes.of(WAIT_FOR_CI)) == TWICE
-    ready: list[NotifyInput] = [n for n in fakes.of(NOTIFY) if n.kind == NotificationKind.PRS_READY]
+    ready: list[NotifyInput] = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.PRS_READY]
     assert ready == []
 
 
@@ -149,7 +149,7 @@ async def test_a_merge_still_out_of_date_after_the_syncs_waits_for_a_person() ->
     assert result.outcome == RunOutcome.SUCCEEDED  # the person merged it
     assert len(fakes.of(MERGE_CHANGE_SET)) == MAX_BASE_SYNCS + 1
     assert [a for a, _ in _syncs(fakes)] == list(range(1, MAX_BASE_SYNCS + 1))
-    assert next(n.kind for n in fakes.of(NOTIFY)) == NotificationKind.PRS_READY
+    assert next(n.notification_type for n in fakes.of(NOTIFY)) == NotificationType.PRS_READY
 
 
 def _first(fakes: FakeActivities, name: str, check: str | None = None) -> int:

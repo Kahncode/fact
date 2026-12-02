@@ -208,7 +208,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
     assert request.prompt == f"Implement T-1: Add a thing in {env.handle.root}\nctx here"
 
     step = await env.step()
-    assert step["kind"] == "agent"
+    assert step["executor"] == "agent"
     assert step["harness"] == "fake"
     assert step["model"] == "opus"
     assert step["tokens_in"] == USAGE.tokens_in
@@ -234,7 +234,7 @@ async def test_success_records_harness_model_usage_and_transcript(env: Env) -> N
 async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
     home = Path(env.handle.repos[HOME])
     project = (
-        f"name: widget\nfact: '~0.10'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
+        f"name: widget\nfact: '~0.11'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
         "defaults:\n  harness: fake\n  model: haiku\n"
     )
     (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")

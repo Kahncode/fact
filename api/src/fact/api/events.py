@@ -130,7 +130,7 @@ type Pending = dict[tuple[ChangeType, str], tuple[int | None, str | None]]  # (t
 
 def changed(
     session: Any,  # noqa: ANN401
-    kind: ChangeType,
+    change_type: ChangeType,
     ids: Iterable[str | int],
     project_id: int | None,
     run_id: str | None = None,
@@ -143,7 +143,9 @@ def changed(
     """
     pending: Pending = session.info.setdefault(PENDING, {})
     for row_id in ids:
-        pending.setdefault((kind, str(row_id)), (project_id, str(row_id) if kind == ChangeType.RUN else run_id))
+        pending.setdefault(
+            (change_type, str(row_id)), (project_id, str(row_id) if change_type == ChangeType.RUN else run_id)
+        )
 
 
 def _tracked(obj: object) -> tuple[ChangeType, str, int | None, str | None] | None:
@@ -166,8 +168,8 @@ def _after_flush(session: Session, _context: object) -> None:
     for obj in (*session.new, *dirty, *session.deleted):
         if (tracked := _tracked(obj)) is None:
             continue
-        kind, row_id, project_id, run_id = tracked
-        pending.setdefault((kind, row_id), (project_id, run_id))
+        change_type, row_id, project_id, run_id = tracked
+        pending.setdefault((change_type, row_id), (project_id, run_id))
         if isinstance(obj, Step):
             steps[row_id] = obj.run_id
     if steps:
@@ -200,9 +202,9 @@ def session_class(broker: Publisher) -> type[Session]:
 
     def after_commit(session: Session) -> None:
         pending: Pending = session.info.pop(PENDING, {})
-        for (kind, row_id), (project_id, run_id) in pending.items():
+        for (change_type, row_id), (project_id, run_id) in pending.items():
             project = names.get(project_id) if project_id else None
-            broker.publish(ChangeEvent(type=kind, id=row_id, project=project, run=run_id))
+            broker.publish(ChangeEvent(type=change_type, id=row_id, project=project, run=run_id))
 
     def after_rollback(session: Session) -> None:
         session.info.pop(PENDING, None)

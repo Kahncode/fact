@@ -4,10 +4,10 @@ import { wizardStages } from "@/lib/onboarding";
 import { runDetail, step } from "@/test/fixtures";
 
 const MANIFEST = [
-  { id: "detect", label: "Detect", kind: "github" as const },
-  { id: "configure", label: "Configure", kind: "gate" as const },
-  { id: "scaffold", label: "Scaffold", kind: "shell" as const },
-  { id: "write", label: "Write", kind: "agent" as const },
+  { id: "detect", label: "Detect", executor: "github" as const },
+  { id: "configure", label: "Configure", executor: "gate" as const },
+  { id: "scaffold", label: "Scaffold", executor: "shell" as const },
+  { id: "write", label: "Write", executor: "agent" as const },
 ];
 
 const places = (run: Parameters<typeof wizardStages>[0]) =>
@@ -17,8 +17,8 @@ test("a run waiting at a gate: the stages before it done, the gate current, the 
   const run = runDetail({
     manifest: MANIFEST,
     steps: [
-      step({ id: "a", stage_id: "detect", kind: "github" }),
-      step({ id: "b", stage_id: "configure", kind: "gate", status: "waiting", outcome: null }),
+      step({ id: "a", stage_id: "detect", executor: "github" }),
+      step({ id: "b", stage_id: "configure", executor: "gate", status: "waiting", outcome: null }),
     ],
   });
 
@@ -36,9 +36,9 @@ test("an ended run's current stage is where it stopped", () => {
     outcome: "failed",
     manifest: MANIFEST,
     steps: [
-      step({ id: "a", stage_id: "detect", kind: "github" }),
-      step({ id: "b", stage_id: "configure", kind: "gate" }),
-      step({ id: "c", stage_id: "scaffold", kind: "shell", outcome: "failed_error" }),
+      step({ id: "a", stage_id: "detect", executor: "github" }),
+      step({ id: "b", stage_id: "configure", executor: "gate" }),
+      step({ id: "c", stage_id: "scaffold", executor: "shell", outcome: "failed_error" }),
     ],
   });
 

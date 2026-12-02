@@ -193,7 +193,7 @@ async def test_the_sweep_stops_a_planning_run_no_person_spoke_to_for_expire_afte
                 task_key=run.task_key,
                 run_id=run.id,
                 key="m1",
-                author_kind="person",
+                author_type="person",
                 author="you",
                 source="session",
                 body="Keep going",

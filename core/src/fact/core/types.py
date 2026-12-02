@@ -8,7 +8,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from fact.core.enums import ChangeSetState, OutputKind, RunOutcome, StartedBy, StepOutcome
+from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.step_defaults import StepDefaultsConfig
@@ -232,12 +232,12 @@ class RunOutput(_Model):
     off the workspace (pushed, published), so the workspace may go.
     """
 
-    kind: OutputKind
+    output_type: OutputType
     key: str = Field(max_length=100)  # such as `change_set`
     state: str | None = Field(default=None, max_length=20)  # such as a change set's `ChangeSetState`
     pushed: bool = True
     url: str | None = None  # where a person sees it, such as the first PR
-    data: dict[str, Any] = Field(default_factory=dict)  # by kind: a change set's `prs`
+    data: dict[str, Any] = Field(default_factory=dict)  # by output type: a change set's `prs`
 
     def change_set_prs(self) -> list[PRRef]:
         return [PRRef.model_validate(pr) for pr in self.data.get("prs", [])]
@@ -250,7 +250,7 @@ TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by
 def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
     """Return the run's change set as an output: its PRs, at their latest pushed head, and its state."""
     return RunOutput(
-        kind=OutputKind.CHANGE_SET,
+        output_type=OutputType.CHANGE_SET,
         key=CHANGE_SET_KEY,
         state=state,
         url=prs[0].url if prs else None,

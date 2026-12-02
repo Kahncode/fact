@@ -15,8 +15,8 @@ async def _run(client: AsyncClient) -> str:
     return (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
 
 
-async def _notify(client: AsyncClient, run_id: str, kind: str, key: str) -> int:
-    body = {"run_id": run_id, "kind": kind, "title": key, "dedupe_key": f"{run_id}:{key}"}
+async def _notify(client: AsyncClient, run_id: str, notification_type: str, key: str) -> int:
+    body = {"run_id": run_id, "notification_type": notification_type, "title": key, "dedupe_key": f"{run_id}:{key}"}
     response = await client.post("/api/v1/notifications", json=body)
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()["id"]
@@ -43,7 +43,7 @@ async def test_an_answered_gate_resolves_its_own_notification(client: AsyncClien
     run_id = await _run(client)
     await _notify(client, run_id, "gate_waiting", "gate:review-1")
     await _notify(client, run_id, "gate_waiting", "gate:review-2")
-    step = {"stage_id": "review", "kind": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
+    step = {"stage_id": "review", "executor": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
     step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
     await _patch(client, f"/steps/{step_id}", {"status": "waiting", "outputs": {"gate_id": "review-1"}})
     assert await _inbox(client) == {"gate:review-1", "gate:review-2"}  # still open
@@ -58,7 +58,7 @@ async def test_prs_ready_resolves_once_the_change_set_merged_or_closed(client: A
     run_id = await _run(client)
     await _notify(client, run_id, "prs_ready", "prs_ready")
     for state, left in (("open", {"prs_ready"}), ("closed", set())):
-        body = {"kind": "change_set", "state": state, "data": {"prs": []}}
+        body = {"output_type": "change_set", "state": state, "data": {"prs": []}}
         assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=body)).status_code == HTTPStatus.OK
         assert await _inbox(client) == left
 
@@ -68,7 +68,7 @@ async def test_a_finished_review_wait_resolves_the_rounds_prs_ready_and_a_later_
 ) -> None:
     run_id = await _run(client)
     await _notify(client, run_id, "prs_ready", "prs_ready")
-    step = {"stage_id": "wait_for_review", "kind": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
+    step = {"stage_id": "wait_for_review", "executor": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
     step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
 
     await _patch(client, f"/steps/{step_id}", {"status": "finished", "outcome": "needs_human"})  # changes requested
@@ -79,8 +79,8 @@ async def test_a_finished_review_wait_resolves_the_rounds_prs_ready_and_a_later_
 
 async def test_a_stopped_run_resolves_its_gates_and_failures(client: AsyncClient) -> None:
     run_id = await _run(client)
-    for kind, key in (("run_failed", "run_failed"), ("gate_waiting", "gate:g-1")):
-        await _notify(client, run_id, kind, key)
+    for notification_type, key in (("run_failed", "run_failed"), ("gate_waiting", "gate:g-1")):
+        await _notify(client, run_id, notification_type, key)
     await _notify(client, run_id, "task_held", "held")
 
     await _patch(client, f"/runs/{run_id}", {"status": "finished", "outcome": "stopped"})
@@ -104,7 +104,7 @@ async def test_a_run_or_gate_recorded_finished_again_leaves_a_reopened_one_alone
     run_id = await _run(client)
     gate = await _notify(client, run_id, "gate_waiting", "gate:g-1")
     failed = await _notify(client, run_id, "run_failed", "run_failed")
-    step = {"stage_id": "review", "kind": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
+    step = {"stage_id": "review", "executor": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
     step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
     answered = {"status": "finished", "outcome": "passed", "outputs": {"gate_id": "g-1"}}
     await _patch(client, f"/steps/{step_id}", answered)
@@ -119,7 +119,10 @@ async def test_a_run_or_gate_recorded_finished_again_leaves_a_reopened_one_alone
 
 async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
     run_id = await _run(client)
-    read = [await _notify(client, run_id, kind, kind) for kind in ("run_finished", "run_failed", "task_held")]
+    read = [
+        await _notify(client, run_id, notification_type, notification_type)
+        for notification_type in ("run_finished", "run_failed", "task_held")
+    ]
 
     for notification in read:
         assert (await client.post(f"/api/v1/notifications/{notification}/read")).status_code == HTTPStatus.OK
@@ -129,7 +132,7 @@ async def test_reading_resolves_only_what_informs(client: AsyncClient) -> None:
 
 async def test_a_newer_refusal_resolves_the_older_ones_of_its_project_alone(client: AsyncClient) -> None:
     for key in ("version_refused:acme:1:", "version_refused:acme-two:1:", "version_refused:acme:2:"):
-        body = {"kind": "error", "title": key, "dedupe_key": key}
+        body = {"notification_type": "error", "title": key, "dedupe_key": key}
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
     left = {n["dedupe_key"] for n in (await client.get("/api/v1/notifications")).json()["items"]}

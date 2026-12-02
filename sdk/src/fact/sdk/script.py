@@ -42,7 +42,7 @@ with workflow.unsafe.imports_passed_through():
         StepOutcomeInput,
         spec_for,
     )
-    from fact.core.enums import NotificationKind, StepKind, StepOutcome
+    from fact.core.enums import NotificationType, StepExecutor, StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult, limit_text
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.steps import Step
@@ -85,7 +85,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         workspace: bool = True,
         writes: bool = True,
     ) -> None:
-        super().__init__(label, StepKind.SHELL)
+        super().__init__(label, StepExecutor.SHELL)
         if not run or any(not isinstance(arg, str) for arg in run):
             msg = f"Script {label!r}: `run` is the command's argv, a non-empty list of strings"
             raise TypeError(msg)
@@ -136,7 +136,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         for number, notice in enumerate(reported.outputs.get("notices", []), start=1):
             note = StepNotice.model_validate(notice)
             key = f"{self.id}-{spec.attempt}-{number}"
-            await run.human.notify(NotificationKind.STEP_NOTICE, note.title, note.body, note.link, key=key)
+            await run.human.notify(NotificationType.STEP_NOTICE, note.title, note.body, note.link, key=key)
         result, step = self.parse(reported)
         if step.outcome != reported.outcome:
             await self._correct(run, step)

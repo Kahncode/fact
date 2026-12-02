@@ -18,21 +18,21 @@ from fact.core.types import Task
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.10",
+        "fact": "~0.11",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
         "workflows": {"default": "standard"},
     }
     if github:
-        fields["task_source"] = {"kind": "github", "repo": "acme/tasks"}
+        fields["task_source"] = {"type": "github", "repo": "acme/tasks"}
     return ProjectConfig.model_validate(fields)
 
 
 @pytest.mark.parametrize(
     ("key", "parsed"),
     [
-        ("gh:acme/app#12", TaskKey(kind="gh", id="12", repo="acme/app")),
-        ("gh:Kahn-code/my.repo_x#7", TaskKey(kind="gh", id="7", repo="Kahn-code/my.repo_x")),
-        ("fact:acme/nightly-deps", TaskKey(kind="fact", id="nightly-deps", project="acme")),
+        ("gh:acme/app#12", TaskKey(prefix="gh", id="12", repo="acme/app")),
+        ("gh:Kahn-code/my.repo_x#7", TaskKey(prefix="gh", id="7", repo="Kahn-code/my.repo_x")),
+        ("fact:acme/nightly-deps", TaskKey(prefix="fact", id="nightly-deps", project="acme")),
     ],
 )
 def test_parse_key(key: str, parsed: TaskKey) -> None:

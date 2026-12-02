@@ -15,7 +15,7 @@ from types import ModuleType
 from typing import Any, get_args
 
 from fact.core.activity_contract import Check
-from fact.core.enums import StepKind
+from fact.core.enums import StepExecutor
 from fact.core.fact_check import FACT_CHECK
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig
 from fact.sdk.base import FactWorkflow
@@ -90,7 +90,7 @@ def prompts_named(cls: type[FactWorkflow]) -> set[str]:
     names = {a.prompt for a in agents}
     names |= {d.fix_prompt for d in declarations(cls) if isinstance(d, Checks) and isinstance(d.fix, Agent)}
     own = {a.id for a in agents}
-    names |= {s.id for s in cls.stage_manifest if s.kind == StepKind.AGENT and s.id not in own}
+    names |= {s.id for s in cls.stage_manifest if s.executor == StepExecutor.AGENT and s.id not in own}
     return names
 
 

@@ -36,7 +36,7 @@ async def _make_step(
     body = {
         "stage_id": stage,
         "name": name,
-        "kind": "agent",
+        "executor": "agent",
         "attempt": attempt,
         "queued_at": T0.isoformat(),
         "started_at": (T0 + timedelta(seconds=1)).isoformat(),
@@ -110,7 +110,7 @@ async def test_a_retried_step_takes_over_its_row_and_ends_with_the_retry_outcome
         f"/api/v1/runs/{run['id']}/steps",
         json={
             "stage_id": "implement",
-            "kind": "agent",
+            "executor": "agent",
             "attempt": 1,
             "started_at": (T0 + timedelta(minutes=5)).isoformat(),
         },
@@ -190,7 +190,7 @@ async def test_totals_of_two_steps_finishing_at_once_count_both(app: FastAPI, cl
 async def test_unknown_ids_return_404(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/runs/nope")).status_code == HTTPStatus.NOT_FOUND
     assert (await client.patch("/api/v1/runs/nope", json={})).status_code == HTTPStatus.NOT_FOUND
-    step_body = {"stage_id": "s", "kind": "agent"}
+    step_body = {"stage_id": "s", "executor": "agent"}
     assert (await client.post("/api/v1/runs/nope/steps", json=step_body)).status_code == HTTPStatus.NOT_FOUND
     assert (await client.patch("/api/v1/steps/nope", json={})).status_code == HTTPStatus.NOT_FOUND
 
@@ -233,7 +233,7 @@ async def test_an_unreported_cost_stays_null_and_is_counted_not_guessed(client: 
 
 async def test_a_step_without_a_harness_has_no_cost(client: AsyncClient) -> None:
     run = await _make_run(client)
-    body = {"stage_id": "checks", "kind": "shell", "started_at": T0.isoformat()}
+    body = {"stage_id": "checks", "executor": "shell", "started_at": T0.isoformat()}
     step = (await client.post(f"/api/v1/runs/{run['id']}/steps", json=body)).json()
     assert step["cost_usd"] is None
     await client.patch(f"/api/v1/steps/{step['id']}", json={"status": "finished", "cost_usd": None})
@@ -251,7 +251,7 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(client: 
     assert detail["prs"] == []
 
     pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7"}
-    output = {"kind": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
+    output = {"output_type": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{run['id']}/outputs/change_set", json=output)
     note = f"runs/{run['id']}/handoff.md"
     assert (await client.put(f"/api/v1/artifacts/{note}", content=b"# Handoff")).status_code == HTTPStatus.NO_CONTENT
@@ -264,13 +264,24 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(client: 
 async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncClient) -> None:
     run = await _make_run(client)
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["needs"] is None
-    for kind, key in (("run_finished", "run_finished"), ("gate_waiting", "gate:needs_human-1")):  # one only informs
-        body = {"run_id": run["id"], "kind": kind, "title": kind, "dedupe_key": f"{run['id']}:{key}"}
+    for notification_type, key in (
+        ("run_finished", "run_finished"),
+        ("gate_waiting", "gate:needs_human-1"),
+    ):  # one only informs
+        body = {
+            "run_id": run["id"],
+            "notification_type": notification_type,
+            "title": notification_type,
+            "dedupe_key": f"{run['id']}:{key}",
+        }
         assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
 
     needs = (await client.get(f"/api/v1/runs/{run['id']}")).json()["needs"]
 
-    assert (needs["kind"], needs["gate_id"]) == ("gate_waiting", "needs_human-1")  # answered in place, by its id
+    assert (needs["notification_type"], needs["gate_id"]) == (
+        "gate_waiting",
+        "needs_human-1",
+    )  # answered in place, by its id
 
 
 async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None:

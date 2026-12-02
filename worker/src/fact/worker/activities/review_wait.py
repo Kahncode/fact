@@ -60,7 +60,12 @@ class ReviewWaitActivities:
                 if (
                     event := await self._poll(github, pr, handled, spec.reviews_since, lookup, etags=etags)
                 ) is not None:
-                    log.info("review_event", pr=event.pr.url, kind=event.kind, review=event.review_id)
+                    log.info(
+                        "review_event",
+                        pr=event.pr.url,
+                        review_event_type=event.review_event_type,
+                        review=event.review_id,
+                    )
                     events.append(event)
         if not events:
             raise ApplicationError(NOTHING_YET_MESSAGE, type=NOTHING_YET, category=ApplicationErrorCategory.BENIGN)

@@ -46,7 +46,7 @@ class GateAnswer(_Model):
 
 class OpenGate(_Model):
     gate_id: str
-    kind: str  # such as `needs_human` or `plan_approval`
+    stage: str  # the gate's stage id, such as `needs_human` or `plan_approval`
     stage_id: str  # the gate's step is this stage, at `attempt`
     attempt: int
     details: dict[str, Any] = Field(default_factory=dict)  # small and JSON-serializable, for the person deciding
@@ -59,7 +59,7 @@ class StageOutcome(_Model):
     outcome: StepOutcome
 
 
-class SessionActionKind(StrEnum):
+class SessionActionType(StrEnum):
     SEND = "send"  # a message: the agent's next turn answers it
     APPLY = "apply"  # the workflow's apply callable, on the current output; repeatable
     FINISH = "finish"  # end the step: it returns the last output
@@ -69,7 +69,7 @@ class SessionActionKind(StrEnum):
 class SessionAction(_Model):
     """What a person does in an interactive step (`send_message`)."""
 
-    action: SessionActionKind
+    action: SessionActionType
     text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
     author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)  # who, as the API knows them
     output: dict[str, Any] | None = None  # an `edit`'s whole new output, as JSON data

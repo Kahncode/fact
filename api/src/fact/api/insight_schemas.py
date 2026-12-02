@@ -59,7 +59,7 @@ class DayCost(BaseModel):
 
 
 class DayActions(BaseModel):
-    """The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_KINDS`) over one UTC day."""
+    """The notifications asking a person to act (`fact.api.insight_days.HUMAN_ACTION_NOTIFICATION_TYPES`) over one UTC day."""
 
     day: date
     opened: int = 0  # created that day
@@ -174,7 +174,7 @@ class VersionStage(BaseModel):
 
 class VersionInsight(BaseModel):
     """
-    One workflow version: the shape of its stage manifest (ids, kinds and `loops_to`, labels aside).
+    One workflow version: the shape of its stage manifest (ids, executors and `loops_to`, labels aside).
 
     Its first and last run are over all its runs; the numbers over its runs in the window.
     """

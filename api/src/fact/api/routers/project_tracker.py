@@ -26,7 +26,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class TrackerLinks(BaseModel):
-    kind: str | None  # the project's task source: `github`; None when it names none
+    task_source_type: str | None  # the project's task source: `github`; None when it names none
     tasks_url: str | None  # the tracker's list of the project's tasks
     search_url: str | None  # the tracker's search for the page's text and filters
 
@@ -44,5 +44,7 @@ async def project_tracker(
     except HomeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     return TrackerLinks(
-        kind=source.kind if source else None, tasks_url=tasks_url(source), search_url=search_url(source, query)
+        task_source_type=source.type if source else None,
+        tasks_url=tasks_url(source),
+        search_url=search_url(source, query),
     )

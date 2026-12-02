@@ -3,19 +3,19 @@ from fact.core.types import CUT_MARKER
 from fact.sdk import Agent, Checks, Stage, StageGroup, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
-from fact.sdk.types import CheckResult, PRRef, StepKind, StepOutcome, StepResult
+from fact.sdk.types import CheckResult, PRRef, StepExecutor, StepOutcome, StepResult
 
 
 class Declared(FactWorkflow):
-    approve = Stage("Approve", StepKind.GATE)
+    approve = Stage("Approve", StepExecutor.GATE)
     build = Agent("Build")
     check = Checks("Check", ["test"], fix=build)
     tidy = Agent("Tidy", then=check)
-    later = StageGroup([Stage("Ship", StepKind.GITHUB, id="ship")])
+    later = StageGroup([Stage("Ship", StepExecutor.GITHUB, id="ship")])
 
 
 def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
-    assert [(s["id"], s["kind"], s["loops_to"]) for s in Declared.manifest()] == [
+    assert [(s["id"], s["executor"], s["loops_to"]) for s in Declared.manifest()] == [
         ("approve", "gate", None),
         ("prepare", "shell", None),  # the workspace's stages come before the first stage that needs one
         ("setup", "shell", None),
@@ -32,7 +32,7 @@ def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
 
 def test_a_subclass_inherits_its_bases_stages() -> None:
     class More(Declared):
-        extra = Stage("Extra", StepKind.GATE)
+        extra = Stage("Extra", StepExecutor.GATE)
 
     assert [s["id"] for s in More.manifest()][-3:] == ["extra", "needs_human", "answer"]
 
@@ -62,15 +62,15 @@ def test_a_library_stage_id_taken_by_an_attribute_is_refused() -> None:
     with pytest.raises(ValueError, match="duplicate"):
 
         class Twice(FactWorkflow):
-            ship = Stage("Ship", StepKind.GITHUB)
-            again = StageGroup([Stage("Ship again", StepKind.GITHUB, id="ship")])
+            ship = Stage("Ship", StepExecutor.GITHUB)
+            again = StageGroup([Stage("Ship again", StepExecutor.GITHUB, id="ship")])
 
 
 def test_an_unknown_loop_target_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown stage 'nope'"):
 
         class Lost(FactWorkflow):
-            a = Stage("A", StepKind.AGENT, loops_to="nope")
+            a = Stage("A", StepExecutor.AGENT, loops_to="nope")
 
 
 def test_attempts_are_numbered_per_stage() -> None:

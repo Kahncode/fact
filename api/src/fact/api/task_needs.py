@@ -2,12 +2,12 @@
 What a task or a run needs from a person, as far as fact knows, for the task's page and the run's page.
 
 The newest open notification of the task (its own, such as the hold of a task fact did not hold, or one of its runs')
-or of the run that asks for something: every kind but the informational ones (`INFORMATIONAL_KINDS`). Both pages
+or of the run that asks for something: every notification type but the informational ones (`INFORMATIONAL_NOTIFICATION_TYPES`). Both pages
 render it with the inbox's Needs you card.
 """
 
 from fact.api.run_schemas import TaskNeeds
-from fact.core.enums import INFORMATIONAL_KINDS, NotificationKind
+from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationType
 from fact.core.models import Notification
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,19 +20,23 @@ def _needs(found: Notification) -> TaskNeeds:
     return TaskNeeds(
         notification_id=found.id,
         run_id=found.run_id,
-        kind=found.kind,
+        notification_type=found.notification_type,
         title=found.title,
         body=found.body,
         task_key=found.task_key,
         link=found.link,
-        gate_id=(gate_id or None) if gate and found.kind == NotificationKind.GATE_WAITING else None,
+        gate_id=(gate_id or None) if gate and found.notification_type == NotificationType.GATE_WAITING else None,
     )
 
 
 async def _newest(session: AsyncSession, about: ColumnElement[bool]) -> TaskNeeds | None:
     query = (
         select(Notification)
-        .where(about, Notification.resolved_at.is_(None), Notification.kind.not_in(list(INFORMATIONAL_KINDS)))
+        .where(
+            about,
+            Notification.resolved_at.is_(None),
+            Notification.notification_type.not_in(list(INFORMATIONAL_NOTIFICATION_TYPES)),
+        )
         .order_by(Notification.created_at.desc(), Notification.id.desc())
         .limit(1)
     )

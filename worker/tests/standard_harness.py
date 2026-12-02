@@ -117,7 +117,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:
         self._call(RECORD_GATE_OPENED, spec)
-        if spec.kind == REVIEW_STAGE:  # GitHub answers it, through `wait_for_review`
+        if spec.stage == REVIEW_STAGE:  # GitHub answers it, through `wait_for_review`
             return f"step-{spec.gate_id}"
         if self.gate_decisions is not None and self.client is not None:
             decision = self.gate_decisions.pop(0) if self.gate_decisions else GateDecision.REJECT
@@ -226,7 +226,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
 
     def gates(self, name: str) -> list:
         """Return the calls of a gate activity for gates a person answers, without the review wait."""
-        return [g for g in self.of(name) if g.kind != REVIEW_STAGE]
+        return [g for g in self.of(name) if g.stage != REVIEW_STAGE]
 
 
 @asynccontextmanager

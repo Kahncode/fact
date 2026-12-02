@@ -82,11 +82,11 @@ LOOP_VERSIONS = {
     "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # pragma: allowlist secret (a fake commit SHA)
 }
 LOOP_MANIFEST = [
-    {"id": "implement", "label": "Implement", "kind": "agent"},
-    {"id": "checks", "label": "Checks", "kind": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "kind": "github"},
+    {"id": "implement", "label": "Implement", "executor": "agent"},
+    {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
-# (stage, kind, attempt, start minute, end minute, outcome)
+# (stage, executor, attempt, start minute, end minute, outcome)
 LOOP_STEPS = [
     ("implement", "agent", 1, 0, 12, "passed"),
     ("checks", "shell", 1, 12, 15, "failed_checks"),
@@ -103,7 +103,7 @@ repositories:
   - full_name: example/{PROJECT}
     role: app
 task_source:
-  kind: github
+  type: github
   repo: example/{PROJECT}
 workflows:
   default: standard
@@ -161,33 +161,33 @@ async def _send(client: httpx.AsyncClient, method: str, url: str, body: dict[str
 
 
 async def _notify(client: httpx.AsyncClient, run_id: str, key: str, fields: dict[str, str]) -> None:
-    """Notify as the workflow's `notify` would: `fields` are the kind, title and body, the key is per run."""
+    """Notify as the workflow's `notify` would: `fields` are the notification type, title and body, the key is per run."""
     notification = {"run_id": run_id, "dedupe_key": f"{run_id}:{key}", **fields}
     await _send(client, "POST", "/api/v1/notifications", notification)
 
 
 async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     """Open gate `needs_human-1` as `record_gate_opened` and the workflow's notification would."""
-    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "needs_human", "kind": "gate"})
-    outputs = {"gate_id": GATE_ID, "kind": "needs_human", "details": {"summary": "Approve to go on."}}
+    step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "needs_human", "executor": "gate"})
+    outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": {"summary": "Approve to go on."}}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
     title = f"task:seed-running waits for you at gate {GATE_ID} (needs_human)"
-    fields = {"kind": "gate_waiting", "title": title, "body": "Approve to go on."}
+    fields = {"notification_type": "gate_waiting", "title": title, "body": "Approve to go on."}
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 
 async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -> None:
-    failed = {"kind": "run_failed", "title": "task:seed-failed failed", "body": "Checks failed."}
+    failed = {"notification_type": "run_failed", "title": "task:seed-failed failed", "body": "Checks failed."}
     await _notify(client, runs["seed-failed"], "run_failed", failed)
     change_set = {
-        "kind": "change_set",
+        "output_type": "change_set",
         "state": "open",
         "data": {"prs": [{"repo": f"example/{PROJECT}", "number": 7, "url": PR_URL}]},
     }
     await _send(client, "PUT", f"/api/v1/runs/{runs['seed-passed']}/outputs/change_set", change_set)
     body = f"{PR_URL}\n\nWhy a review:\n- touches the API"
-    ready = {"kind": "prs_ready", "title": "task:seed-passed: 1 PR ready for review", "body": body}
+    ready = {"notification_type": "prs_ready", "title": "task:seed-passed: 1 PR ready for review", "body": body}
     await _notify(client, runs["seed-passed"], "prs_ready", ready)
     await _open_gate(client, runs["seed-running"])
 
@@ -345,9 +345,9 @@ async def _seed_loop(client: httpx.AsyncClient) -> None:
     await _send(
         client, "PATCH", f"/api/v1/runs/{run['id']}", {"manifest": LOOP_MANIFEST, "started_at": at, **LOOP_VERSIONS}
     )
-    for stage, kind, attempt, start, end, outcome in LOOP_STEPS:
+    for stage, executor, attempt, start, end, outcome in LOOP_STEPS:
         started = (LOOP_START + timedelta(minutes=start)).isoformat()
-        body = {"stage_id": stage, "kind": kind, "attempt": attempt, "started_at": started}
+        body = {"stage_id": stage, "executor": executor, "attempt": attempt, "started_at": started}
         step = await _send(client, "POST", f"/api/v1/runs/{run['id']}/steps", body)
         ended = (LOOP_START + timedelta(minutes=end)).isoformat()
         done = {"status": "finished", "outcome": outcome, "ended_at": ended}

@@ -2,10 +2,10 @@
 Notifications: what a person should look at, such as a run waiting at a gate.
 
 Creating one is idempotent on `dedupe_key`: a repeat for the same run state (an activity retry, a replayed step)
-returns the notification that already exists, unchanged, with 200 instead of 201. Its severity is its kind's default
+returns the notification that already exists, unchanged, with 200 instead of 201. Its severity is its notification type's default
 (`DEFAULT_SEVERITY`) unless the sender gives one; it is addressed to its run's project, else to the `project` named.
 
-The inbox is one list filtered by scope (project, resolved, kind, severity, unread), paginated, carrying the count of
+The inbox is one list filtered by scope (project, resolved, notification type, severity, unread), paginated, carrying the count of
 every notification matching its filters, for its badge. Read and resolved are separate: the API resolves a
 notification once what it asked for no longer applies (`fact.api.notification_resolve`), never because someone asked
 it to. The one resolution a caller asks for is the control worker's of a refusal it sent, once what refused it passes:
@@ -24,7 +24,7 @@ from fact.api.auth.access import Viewer, listed_ids, lists_unaddressed
 from fact.api.auth.policy import listed, service
 from fact.api.deps import get_session
 from fact.api.notification_resolve import key_prefix, notification_created, read_resolves, resolve
-from fact.core.enums import DEFAULT_SEVERITY, NotificationKind, NotificationSeverity
+from fact.core.enums import DEFAULT_SEVERITY, NotificationSeverity, NotificationType
 from fact.core.models import Notification, Project, Run, utcnow
 from fact.core.refusals import REFUSAL_PREFIXES, VERSION_REFUSED, Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -42,8 +42,8 @@ LIST_MAX = 500
 
 class NotificationCreate(BaseModel):
     run_id: str | None = None
-    kind: NotificationKind
-    severity: NotificationSeverity | None = None  # None: the kind's default
+    notification_type: NotificationType
+    severity: NotificationSeverity | None = None  # None: the notification type's default
     project: str | None = None  # the project it is about when it has no run; a run's is its run's project
     title: str = Field(min_length=1, max_length=300)
     body: str = ""
@@ -58,7 +58,7 @@ class NotificationOut(BaseModel):
     id: int
     run_id: str | None
     project_id: int | None
-    kind: str
+    notification_type: str
     severity: str
     title: str
     body: str
@@ -130,7 +130,7 @@ async def create_notification(body: NotificationCreate, response: Response, sess
     notification = Notification(
         **body.model_dump(exclude={"severity", "project", "refusal"}),
         refusal=body.refusal.model_dump(mode="json") if body.refusal is not None else None,
-        severity=body.severity or DEFAULT_SEVERITY[body.kind],
+        severity=body.severity or DEFAULT_SEVERITY[body.notification_type],
         project_id=project_id,
         task_key=task_key,
     )
@@ -162,7 +162,7 @@ class NotificationFilter(BaseModel):
     project: str | None = None  # a project's name: only the notifications addressed to it
     resolved: ResolvedFilter = ResolvedFilter.UNRESOLVED
     unread: bool = False  # only those not read yet
-    kind: NotificationKind | None = None
+    notification_type: NotificationType | None = None
     severity: NotificationSeverity | None = None
 
 
@@ -197,8 +197,8 @@ def _filtered(query: Select[Any], scope: NotificationFilter, viewer: Viewer) -> 
         query = query.where(Notification.resolved_at.is_not(None))
     if scope.unread:
         query = query.where(Notification.read_at.is_(None))
-    if scope.kind is not None:
-        query = query.where(Notification.kind == scope.kind)
+    if scope.notification_type is not None:
+        query = query.where(Notification.notification_type == scope.notification_type)
     if scope.severity is not None:
         query = query.where(Notification.severity == scope.severity)
     return query
@@ -216,7 +216,7 @@ async def list_notifications(
     """
     Newest first, a page of at most `limit` after skipping `offset`; by default the inbox: the unresolved ones.
 
-    `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `kind`, `severity`
+    `resolved=true` lists the resolved ones, `resolved=all` every one (the history); `project`, `notification_type`, `severity`
     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
     (the badge).
     """
@@ -278,7 +278,7 @@ async def resolve_refusals(body: RefusalResolve, session: Session) -> Response:
     Resolve the control worker's refusals once what refused them passes: by key, or every one of a project's versions.
 
     Only `error` notifications keyed as refusals (`version_refused:`, `machine_refused:`, `factory_refused:`); any other
-    key is 400, and a notification of another kind under such a key stays as it is.
+    key is 400, and a notification of another type under such a key stays as it is.
     """
     if body.project is not None:
         match = key_prefix(f"{VERSION_REFUSED}{body.project}:")
@@ -289,6 +289,6 @@ async def resolve_refusals(body: RefusalResolve, session: Session) -> Response:
                 status.HTTP_400_BAD_REQUEST, f"only a refusal resolves here: {', '.join(REFUSAL_PREFIXES)}"
             )
         match = Notification.dedupe_key == key
-    await resolve(session, Notification.kind == NotificationKind.ERROR, match)
+    await resolve(session, Notification.notification_type == NotificationType.ERROR, match)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -2,7 +2,7 @@
 The person in the loop, a component of the run: gates, status, steering, notifications.
 
 A gate waits on workflow state only, with no timer and no activity, so it costs nothing however long it stays open
-and survives worker restarts. Its step (kind `gate`) is recorded through control activities, best effort: an API
+and survives worker restarts. Its step (executor `gate`) is recorded through control activities, best effort: an API
 outage must not lose a person's answer. Opening a gate also creates a `gate_waiting` notification, once per gate, and
 reports `gate_opened` to the task's source (`fact:needs-human`); answering it reports `gate_answered`.
 
@@ -26,7 +26,7 @@ with workflow.unsafe.imports_passed_through():
         GateOpenedInput,
         NotifyInput,
     )
-    from fact.core.enums import NotificationKind, NotificationSeverity, StepOutcome
+    from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         STEER_MAX_CHARS,
         GateAnswer,
@@ -63,20 +63,20 @@ class HumanSteps(Component):
         self._outcomes: list[StageOutcome] = []
         self._waiting: str | None = None
 
-    async def gate(self, kind: str | Stage, details: dict[str, Any] | None = None) -> GateAnswer:
+    async def gate(self, stage: str | Stage, details: dict[str, Any] | None = None) -> GateAnswer:
         """
         Open a gate and wait for a person to answer it through the `answer_gate` update; return the answer.
 
-        The gate's step is stage `kind` (a declared stage, or a library stage's id), numbered like any other stage;
+        The gate's step is stage `stage` (a declared stage, or a library stage's id), numbered like any other stage;
         its id is unique within the run (`gate_id`).
         """
-        gate, step_id = await self.open_gate(kind, details)
+        gate, step_id = await self.open_gate(stage, details)
         await self.run.long_waits.enter()  # a long wait: no slot, no workspace; the next step that needs them asks
         await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
 
     async def open_gate(
-        self, kind: str | Stage, details: dict[str, Any] | None = None, need: str = ""
+        self, stage: str | Stage, details: dict[str, Any] | None = None, need: str = ""
     ) -> tuple[OpenGate, str | None]:
         """
         Open a gate without waiting: record its step, notify, report `gate_opened`; return it and its step id.
@@ -84,18 +84,18 @@ class HumanSteps(Component):
         `need` is the task comment's text (by default the summary and where to answer: fact's inbox). Wait until
         `gate_answered(gate.gate_id)`, then call `close_gate`.
         """
-        kind = kind if isinstance(kind, str) else kind.id
-        attempt = self.run.next_attempt(kind)
+        stage_id = stage if isinstance(stage, str) else stage.id
+        attempt = self.run.next_attempt(stage_id)
         gate = OpenGate(
-            gate_id=gate_id(kind, attempt),
-            kind=kind,
-            stage_id=kind,
+            gate_id=gate_id(stage_id, attempt),
+            stage=stage_id,
+            stage_id=stage_id,
             attempt=attempt,
             details=details or {},
             opened_at=workflow.now(),
         )
         self._open_gates[gate.gate_id] = gate
-        workflow.logger.info("gate %s (%s) is open", gate.gate_id, kind)
+        workflow.logger.info("gate %s (%s) is open", gate.gate_id, stage_id)
         step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate), str)
         await self._notify_gate(gate)
         await self.run.tasks.report("gate_opened", detail=need or self._gate_need(gate))
@@ -120,7 +120,7 @@ class HumanSteps(Component):
 
     async def notify(  # noqa: PLR0913 - the notification's fields
         self,
-        kind: NotificationKind,
+        notification_type: NotificationType,
         title: str,
         body: str = "",
         link: str | None = None,
@@ -131,18 +131,18 @@ class HumanSteps(Component):
         """
         Tell a person through a notification, best effort: a failed one is logged, and the run goes on.
 
-        One notification per run and `key` (`kind` if empty): calling again with the same one changes nothing.
-        `severity` None is the kind's default.
+        One notification per run and `key` (`notification_type` if empty): calling again with the same one changes nothing.
+        `severity` None is the notification type's default.
         """
         run_id = self.run.input.run_id
         spec = NotifyInput(
             run_id=run_id,
-            kind=kind,
+            notification_type=notification_type,
             severity=severity,
             title=title[:TITLE_MAX_CHARS],
             body=body,
             link=link or self.run.input.run_url or None,
-            dedupe_key=f"{run_id}:{key or kind}"[:KEY_MAX_CHARS],
+            dedupe_key=f"{run_id}:{key or notification_type}"[:KEY_MAX_CHARS],
         )
         try:
             await self.run.activity(NOTIFY, spec, int)
@@ -159,19 +159,19 @@ class HumanSteps(Component):
         body = body or ", ".join(pr.url for pr in prs)
         if reasons:
             body += "\n\nWhy a review:\n" + "\n".join(f"- {r}" for r in reasons)
-        await self.notify(NotificationKind.PRS_READY, title, body, link, key)
+        await self.notify(NotificationType.PRS_READY, title, body, link, key)
 
     def _gate_need(self, gate: OpenGate) -> str:
         """Say what the gate needs, for the task's comment: its summary, and how to answer."""
-        need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.kind})"
+        need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
         return f"{need} (approve or reject it in fact's inbox)"
 
     async def _notify_gate(self, gate: OpenGate) -> None:
         summary = str(gate.details.get("summary", ""))
         answer = "Approve or reject it in the inbox."
         body = f"{summary}\n\n{answer}" if summary else answer
-        title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.kind})"
-        await self.notify(NotificationKind.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
+        title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.stage})"
+        await self.notify(NotificationType.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
 
     def answer(self, answer: GateAnswer) -> None:
         """Answer an open gate: approve or reject, with a note. The validator refuses any other gate id."""
@@ -233,7 +233,7 @@ class HumanSteps(Component):
             stage_id=gate.stage_id,
             attempt=gate.attempt,
             gate_id=gate.gate_id,
-            kind=gate.kind,
+            stage=gate.stage,
             details=gate.details,
             opened_at=gate.opened_at,
         )
@@ -248,7 +248,7 @@ class HumanSteps(Component):
             stage_id=gate.stage_id,
             attempt=gate.attempt,
             gate_id=gate.gate_id,
-            kind=gate.kind,
+            stage=gate.stage,
             details=gate.details,
             decision=answer.decision,
             note=answer.note,

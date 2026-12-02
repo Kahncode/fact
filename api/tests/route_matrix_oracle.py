@@ -3,7 +3,7 @@ What each route allows each caller, written from the policies (`docs/spec/19-clo
 
 `TABLE` names every route's rule by hand, never read from the app or from `can()`: a route missing here fails the
 matrix, and a route looser than its row fails it too. `expect` says what each rule lets each principal do to each
-kind of project: `pass`, or the refusal it gets (401 without a credential of the route's class, 403 with one of a class
+case of project (`ProjectCase`): `pass`, or the refusal it gets (401 without a credential of the route's class, 403 with one of a class
 the route refuses or a role too low on a project it sees, 404 for a project the caller may not see). People: a
 `viewer` reads, a `member` writes, an `admin` also does the admin actions, on the public and the private project (no
 role counts on the internal one); a person with no role reads the public project only; a factory admin does anything
@@ -18,8 +18,8 @@ from route_matrix_client import PEOPLE, Outcome, Who
 PASS, UNAUTHORIZED, FORBIDDEN, NOT_FOUND = Outcome.PASS, Outcome.UNAUTHORIZED, Outcome.FORBIDDEN, Outcome.NOT_FOUND
 
 
-class Kind(StrEnum):
-    """The kind of project a request names: the public, the private or the internal one."""
+class ProjectCase(StrEnum):
+    """The project a request names: the public, the private or the internal one."""
 
     PUBLIC = "public"
     PRIVATE = "private"
@@ -72,27 +72,27 @@ _ROLED = {Who.VIEWER: 1, Who.MEMBER: 2, Who.ADMIN: 3}  # each one's rank, on the
 _NEEDS = {Rule.STREAM: 1, Rule.READ: 1, Rule.ANON_READ: 1, Rule.WRITE: 2, Rule.PROJECT_ADMIN: 3}
 
 
-def _project(rule: Rule, who: Who, kind: Kind) -> Outcome:
-    """Return what a person, a runner or the factory gets from a project rule about a project of `kind`."""
+def _project(rule: Rule, who: Who, case: ProjectCase) -> Outcome:
+    """Return what a person, a runner or the factory gets from a project rule about a project of `case`."""
     if who in {Who.RUNNER, Who.RUNNER_OTHER}:
         return FORBIDDEN  # a pool token is not of a person's class
     if who in {Who.SERVICE, Who.FACTORY_ADMIN}:
-        return FORBIDDEN if rule is Rule.STREAM and who is Who.FACTORY_ADMIN and kind is Kind.PRIVATE else PASS
-    rank = _ROLED.get(who, 0) if kind is not Kind.INTERNAL else 0
-    if rank == 0 and kind is not Kind.PUBLIC:
+        return FORBIDDEN if rule is Rule.STREAM and who is Who.FACTORY_ADMIN and case is ProjectCase.PRIVATE else PASS
+    rank = _ROLED.get(who, 0) if case is not ProjectCase.INTERNAL else 0
+    if rank == 0 and case is not ProjectCase.PUBLIC:
         return NOT_FOUND
     reads = max(rank, 1)  # a public project reads as a viewer's
     return PASS if reads >= _NEEDS[rule] else FORBIDDEN
 
 
-def expect(rule: Rule, who: Who, kind: Kind) -> Outcome:
-    """Return what `who` gets from a route of `rule` about a project of `kind`."""
+def expect(rule: Rule, who: Who, case: ProjectCase) -> Outcome:
+    """Return what `who` gets from a route of `rule` about a project of `case`."""
     if who in {Who.ANONYMOUS, Who.WEBHOOK} and rule not in {Rule.OPEN, Rule.WEBHOOK, Rule.PRESIGNED, Rule.SIGN_IN}:
         if rule not in _ANONYMOUS_READS:
             return UNAUTHORIZED  # a delivery's signature is no credential outside its route
-        return PASS if kind is Kind.PUBLIC else NOT_FOUND
+        return PASS if case is ProjectCase.PUBLIC else NOT_FOUND
     if rule in _PROJECT_RULES:
-        return _project(rule, who, kind)
+        return _project(rule, who, case)
     return _FIXED[rule][who]
 
 

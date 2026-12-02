@@ -51,16 +51,16 @@ const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
 function Asked(props: PaneProps) {
   const { item, run, project, note, onNote, onDecide, answering, error } = props;
   const open = item.resolved_at === null;
-  const asks = open && !INFORMS.has(item.kind);
+  const asks = open && !INFORMS.has(item.notification_type);
   const at = stageOf(item, run);
   // the card shows a gate's question, a review's reasons and a hold's why itself
-  const message = SHOWN_BY_CARD.has(item.kind) ? "" : messageOf(item);
+  const message = SHOWN_BY_CARD.has(item.notification_type) ? "" : messageOf(item);
   return (
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-          <KindIcon kind={item.kind} className="size-5" />
-          {KIND_LABELS[item.kind] ?? item.kind}
+          <KindIcon kind={item.notification_type} className="size-5" />
+          {KIND_LABELS[item.notification_type] ?? item.notification_type}
         </span>
         {at && <span>· {at.label}</span>}
         {at && <span>· attempt {at.attempt}</span>}
@@ -84,7 +84,7 @@ function Asked(props: PaneProps) {
           gate={{ note, onNote, onDecide, answering, error, shortcuts: true }}
         />
       )}
-      {!open && !INFORMS.has(item.kind) && (
+      {!open && !INFORMS.has(item.notification_type) && (
         <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
       )}
       {!asks && item.run_id && project && <OpenRun item={item} run={run} project={project} />}
@@ -102,7 +102,7 @@ function OpenRun({
   run: RunDetail | undefined;
   project: string;
 }) {
-  const step = item.kind === "run_failed" ? failedStep(run) : undefined;
+  const step = item.notification_type === "run_failed" ? failedStep(run) : undefined;
   return (
     <Link
       to="/projects/$project/runs/$runId"

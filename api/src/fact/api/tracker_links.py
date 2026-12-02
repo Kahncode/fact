@@ -37,7 +37,7 @@ def task_url(task_key: str) -> str | None:
         key = parse_key(task_key)
     except ValueError:
         return None
-    return f"{GITHUB}/{key.repo}/issues/{key.id}" if key.kind == "gh" else None
+    return f"{GITHUB}/{key.repo}/issues/{key.id}" if key.prefix == "gh" else None
 
 
 def tasks_url(source: TaskSourceConfig | None) -> str | None:

@@ -114,7 +114,7 @@ async def test_pushes_every_repository_with_new_commits_in_one_step(  # noqa: PL
     assert (result.pushed, result.recorded, result.foreign, result.warning) == (heads, True, None, None)
     assert {name: _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remotes[name]) for name in REPOS} == heads
     (step,) = await _checkpoint_steps(client, handle.run_id)
-    assert (step["kind"], step["outcome"], step["outputs"]["pushed"]) == ("shell", "passed", heads)
+    assert (step["executor"], step["outcome"], step["outputs"]["pushed"]) == ("shell", "passed", heads)
     log = (await client.get(f"/api/v1/artifacts/{step['log_ref']}")).text
     assert "$ git push --no-verify" in log
 

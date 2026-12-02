@@ -40,7 +40,7 @@ with workflow.unsafe.imports_passed_through():
         ReviewEvent,
         WaitForReviewInput,
     )
-    from fact.core.enums import ChangeSetState, NotificationKind, StepOutcome
+    from fact.core.enums import ChangeSetState, NotificationType, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
     from fact.core.types import PRRef, RunResult, cut_text
     from fact.sdk.component import Component
@@ -80,8 +80,8 @@ class ReviewWaitSteps(Component):
         waiting = list(prs)
         while waiting:
             for event in await self.wait_for_review(waiting):
-                if event.kind in {"merged", "closed"}:
-                    ended[event.pr.repo, event.pr.number] = event.kind
+                if event.review_event_type in {"merged", "closed"}:
+                    ended[event.pr.repo, event.pr.number] = event.review_event_type
                 elif (end := await on_review(event)) is not None:
                     return end
             waiting = [pr for pr in self.run.prs if (pr.repo, pr.number) in keys - ended.keys()]
@@ -94,7 +94,7 @@ class ReviewWaitSteps(Component):
         """
         Wait until something happens on one of `prs` (each still open) and return what, in `prs` order.
 
-        The wait is a gate-like step (stage `stage_id`, kind `gate`), one per call: the run shows as waiting, and all
+        The wait is a gate-like step (stage `stage_id`, executor `gate`), one per call: the run shows as waiting, and all
         of the step's time is human wait time. Nobody answers it through `answer_gate`; GitHub does. If the wait fails
         (the run's 30 days pass, or GitHub refuses), its step is ended `needs_human` and the error raised.
         """
@@ -103,7 +103,7 @@ class ReviewWaitSteps(Component):
         details = {"summary": f"Review, approve, merge or close: {', '.join(urls)}", "prs": urls}
         gate = OpenGate(
             gate_id=gate_id(stage_id, attempt),
-            kind=stage_id,
+            stage=stage_id,
             stage_id=stage_id,
             attempt=attempt,
             details=details,
@@ -129,8 +129,8 @@ class ReviewWaitSteps(Component):
             raise
         self.handled_reviews += [e.review_id for e in events if e.review_id is not None]
         self.handled_reviews += [older for e in events for older in e.older_approvals]
-        passed = all(e.kind in PASSING_EVENTS for e in events)
-        note = ", ".join(f"{e.pr.url}: {e.kind}" for e in events)
+        passed = all(e.review_event_type in PASSING_EVENTS for e in events)
+        note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
         await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
         return events
 
@@ -223,7 +223,7 @@ class ReviewWaitSteps(Component):
         body = f"@{event.reviewer} approved it; `{pr.head_sha}` did not merge. Merge or close it; the run waits for it."
         workflow.logger.warning("%s is approved, but GitHub refused the merge: waiting for a person", pr.url)
         await self.run.human.notify(
-            NotificationKind.PRS_READY, title, body, pr.url, key=f"merge_refused:{event.review_id}"
+            NotificationType.PRS_READY, title, body, pr.url, key=f"merge_refused:{event.review_id}"
         )
 
     async def _end_review(self, gate: OpenGate, step_id: str | None, decision: GateDecision, note: str) -> None:

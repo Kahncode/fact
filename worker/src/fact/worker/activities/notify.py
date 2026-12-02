@@ -32,5 +32,10 @@ class NotifyActivities:
                 msg = f"notifications API refused {spec.dedupe_key}: {response.status_code} {response.text}"
                 raise ApplicationError(msg, non_retryable=True)
             notification_id = int(response.json()["id"])
-            log.info("notified", kind=spec.kind, notification_id=notification_id, dedupe_key=spec.dedupe_key)
+            log.info(
+                "notified",
+                notification_type=spec.notification_type,
+                notification_id=notification_id,
+                dedupe_key=spec.dedupe_key,
+            )
             return notification_id

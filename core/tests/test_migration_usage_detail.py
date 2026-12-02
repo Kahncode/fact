@@ -7,6 +7,7 @@ from alembic import command
 from fact.core.db import database_url, render
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
+from renamed_columns import STEP_EXECUTOR
 
 BEFORE = "b8d4f02c3e51"  # pragma: allowlist secret
 USAGE_DETAIL = "c5e1a7d93f20"  # pragma: allowlist secret
@@ -36,7 +37,7 @@ AGENT_STEP = {
     "id": "s1",
     "run_id": "r1",
     "stage_id": "implement",
-    "kind": "agent",
+    STEP_EXECUTOR: "agent",
     "attempt": 1,
     "status": "finished",
     "harness": "claude-code",
@@ -45,7 +46,7 @@ AGENT_STEP = {
     "tokens_out": 20,
     "cost_usd": 1.5,
 }
-SHELL_STEP = AGENT_STEP | {"id": "s2", "stage_id": "checks", "kind": "shell", "harness": None}
+SHELL_STEP = AGENT_STEP | {"id": "s2", "stage_id": "checks", STEP_EXECUTOR: "shell", "harness": None}
 SHELL_STEP |= {"tokens_in": 0, "tokens_out": 0, "cost_usd": 0}  # the 0 a step without a harness used to get
 
 

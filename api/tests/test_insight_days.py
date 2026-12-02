@@ -21,7 +21,7 @@ def _step(
     stage: str, ended: datetime, cost: str | None, harness: str | None = "claude", **fields: Any  # noqa: ANN401
 ) -> Step:
     usd = Decimal(cost) if cost is not None else None
-    values = {"kind": "agent", "status": "finished", "started_at": ended - timedelta(minutes=5)} | fields
+    values = {"executor": "agent", "status": "finished", "started_at": ended - timedelta(minutes=5)} | fields
     return Step(run_id="r1", stage_id=stage, ended_at=ended, cost_usd=usd, harness=harness, **values)
 
 
@@ -51,7 +51,7 @@ async def test_cost_counts_known_cost_on_the_day_each_step_ended_and_unknown_apa
                 _step("implement", _at(1, 1), "1.25"),
                 _step("implement", _at(1, 23), "0.75", attempt=2),
                 _step("review", _at(3), None),  # ran an agent, reported no cost: unknown, never 0
-                _step("checks", _at(2), None, harness=None, kind="shell"),  # no agent: no cost to know
+                _step("checks", _at(2), None, harness=None, executor="shell"),  # no agent: no cost to know
                 _step("plan", _at(2), "5", status="running"),  # not finished yet
                 _step("fix", _at(4), "9"),  # after the window
             ]
@@ -64,9 +64,16 @@ async def test_cost_counts_known_cost_on_the_day_each_step_ended_and_unknown_apa
     assert days == [("2026-01-01", Decimal(2), 0), ("2026-01-02", Decimal(0), 0), ("2026-01-03", Decimal(0), 1)]
 
 
-def _notice(key: str, kind: str, created: datetime, resolved: datetime | None, project: int | None) -> Notification:
+def _notice(
+    key: str, notification_type: str, created: datetime, resolved: datetime | None, project: int | None
+) -> Notification:
     return Notification(
-        kind=kind, title=key, dedupe_key=key, created_at=created, resolved_at=resolved, project_id=project
+        notification_type=notification_type,
+        title=key,
+        dedupe_key=key,
+        created_at=created,
+        resolved_at=resolved,
+        project_id=project,
     )
 
 

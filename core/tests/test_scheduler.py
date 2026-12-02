@@ -26,7 +26,7 @@ def _ready(tasks: list[ReadyTask], requests: tuple[SlotRequest, ...] = (), **pro
     """Each project `(slots held, cap)` on a pool of its own, named after it, its runs holding a slot each."""
     loads = [ProjectLoad(project=p, pool=p, active=a) for p, (a, _) in projects.items()]
     pools = [
-        PoolLoad(pool=p, kind="local", max_concurrent_runs=m, active=a, slots=a, runners=[RUNNER])
+        PoolLoad(pool=p, pool_type="local", max_concurrent_runs=m, active=a, slots=a, runners=[RUNNER])
         for p, (a, m) in projects.items()
     ]
     return ReadyTasks(tasks=tasks, projects=loads, pools=pools, requests=list(requests))
@@ -68,7 +68,7 @@ def test_a_full_pool_leaves_other_projects_free() -> None:
 def test_projects_on_one_pool_share_its_cap_fewest_active_first() -> None:
     tasks = [_task(str(n), project=p) for p in ("a", "b") for n in (1, 2, 3)]
     loads = [ProjectLoad(project="a", pool="p", active=1), ProjectLoad(project="b", pool="p", active=0)]
-    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=4, active=1, slots=1, runners=[RUNNER])]
+    pools = [PoolLoad(pool="p", pool_type="local", max_concurrent_runs=4, active=1, slots=1, runners=[RUNNER])]
     planned = plan(ReadyTasks(tasks=tasks, projects=loads, pools=pools))
     # b (0 active) first, then a and b tied at 1 (by name), then the pool's cap of 4 holds the rest
     assert [(p.task.project, p.task.task_id) for p in planned if p.hold is None] == [

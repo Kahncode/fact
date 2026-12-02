@@ -14,7 +14,7 @@ function isPullRequest(value: unknown): value is Pick<PR, "repo" | "number" | "u
 /** The PRs of a run's change set, with the change set's state; outputs take any data, so a malformed one has none. */
 export function runPullRequests(run: Pick<Run, "outputs">): PR[] {
   return (run.outputs ?? [])
-    .filter((output) => output.kind === "change_set")
+    .filter((output) => output.output_type === "change_set")
     .flatMap((output) => {
       const prs: unknown = output.data.prs;
       return Array.isArray(prs)

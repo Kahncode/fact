@@ -38,9 +38,9 @@ def _review(
     return {"id": review_id, "state": state, "commit_id": commit, "user": user, "submitted_at": at, "html_url": url}
 
 
-def _note(note_id: int, login: str, kind: str = "User", **extra: object) -> dict:
+def _note(note_id: int, login: str, user_type: str = "User", **extra: object) -> dict:
     url = f"https://github.com/{REPO}/pull/7#note-{note_id}"
-    user = {"login": login, "type": kind}
+    user = {"login": login, "type": user_type}
     return {
         "id": note_id,
         "user": user,
@@ -142,20 +142,20 @@ async def _wait(
     raise AssertionError(MAX_ROUNDS)
 
 
-def _kinds(events: list[ReviewEvent]) -> list[tuple[int, str]]:
-    return [(e.pr.number, e.kind) for e in events]
+def _event_types(events: list[ReviewEvent]) -> list[tuple[int, str]]:
+    return [(e.pr.number, e.review_event_type) for e in events]
 
 
 async def test_open_then_merged_on_the_current_head(private_key: str) -> None:
     fake = FakeGitHub(polls={7: [OPEN, OPEN, MERGED]})
     (event,) = await _wait(fake, private_key, [_pr(7)])
-    assert (event.kind, event.pr.head_sha) == ("merged", HEAD)
+    assert (event.review_event_type, event.pr.head_sha) == ("merged", HEAD)
     assert fake.seen == [7, 7, 7]
 
 
 async def test_a_round_returns_every_pr_it_found_an_event_on(private_key: str) -> None:
     fake = FakeGitHub(polls={7: [OPEN, MERGED], 8: [OPEN, OPEN, CLOSED]})
-    assert _kinds(await _wait(fake, private_key, [_pr(7), _pr(8)])) == [(7, "merged")]
+    assert _event_types(await _wait(fake, private_key, [_pr(7), _pr(8)])) == [(7, "merged")]
 
 
 async def test_the_latest_approval_counts_on_any_commit_and_supersedes_the_earlier_ones(private_key: str) -> None:
@@ -170,14 +170,16 @@ async def test_a_change_request_is_returned_once_and_an_approval_must_come_after
     reviews = [_review(1, "APPROVED"), _review(2, "CHANGES_REQUESTED", login="carol")]
     fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews})
     (event,) = await _wait(fake, private_key, [_pr(7)])
-    assert (event.kind, event.review_id, event.reviewer) == ("changes_requested", 2, "carol")
+    assert (event.review_event_type, event.review_id, event.reviewer) == ("changes_requested", 2, "carol")
 
     handled = FakeGitHub(polls={7: [OPEN, CLOSED]}, reviews={7: reviews})
-    assert _kinds(await _wait(handled, private_key, [_pr(7)], (2,))) == [(7, "closed")]  # approval 1 came before it
+    assert _event_types(await _wait(handled, private_key, [_pr(7)], (2,))) == [
+        (7, "closed")
+    ]  # approval 1 came before it
 
     accepted = FakeGitHub(polls={7: [OPEN]}, reviews={7: [*reviews, _review(3, "APPROVED", login="carol")]})
     (event,) = await _wait(accepted, private_key, [_pr(7)], (2,))
-    assert (event.kind, event.review_id) == ("approved", 3)
+    assert (event.review_event_type, event.review_id) == ("approved", 3)
 
 
 async def test_on_a_reused_pr_reviews_from_before_the_run_are_ignored(private_key: str) -> None:
@@ -185,35 +187,35 @@ async def test_on_a_reused_pr_reviews_from_before_the_run_are_ignored(private_ke
     reviews = [old, _review(2, "APPROVED", at="2026-10-02T10:00:00Z")]
     started = datetime(2026, 11, 1, tzinfo=UTC)
     stale = FakeGitHub(polls={7: [OPEN, CLOSED]}, reviews={7: reviews})
-    assert _kinds(await _wait(stale, private_key, [_pr(7)], since=started)) == [(7, "closed")]
+    assert _event_types(await _wait(stale, private_key, [_pr(7)], since=started)) == [(7, "closed")]
 
     fresh = FakeGitHub(polls={7: [OPEN]}, reviews={7: [*reviews, _review(3, "CHANGES_REQUESTED")]})
     (event,) = await _wait(fresh, private_key, [_pr(7)], since=started)
-    assert (event.kind, event.review_id) == ("changes_requested", 3)
+    assert (event.review_event_type, event.review_id) == ("changes_requested", 3)
 
 
 async def test_a_transient_error_only_skips_a_poll(private_key: str) -> None:
     fake = FakeGitHub(polls={7: [None, None, CLOSED]})
-    assert _kinds(await _wait(fake, private_key, [_pr(7)])) == [(7, "closed")]
+    assert _event_types(await _wait(fake, private_key, [_pr(7)])) == [(7, "closed")]
 
 
 async def test_only_a_maintainers_approval_counts(private_key: str) -> None:
     outsider = FakeGitHub(polls={7: [OPEN, CLOSED]}, reviews={7: [_review(1, "APPROVED", login="mallory")]})
-    assert _kinds(await _wait(outsider, private_key, [_pr(7)])) == [(7, "closed")]  # not merged on mallory's word
+    assert _event_types(await _wait(outsider, private_key, [_pr(7)])) == [(7, "closed")]  # not merged on mallory's word
 
     reader = FakeGitHub(polls={7: [OPEN, CLOSED]}, reviews={7: [_review(1, "APPROVED", login="mallory")]})
     reader.permissions["mallory"] = "read"  # anyone can read a public repository
-    assert _kinds(await _wait(reader, private_key, [_pr(7)])) == [(7, "closed")]
+    assert _event_types(await _wait(reader, private_key, [_pr(7)])) == [(7, "closed")]
 
 
 async def test_an_outsiders_change_request_is_skipped_as_if_it_were_not_there(private_key: str) -> None:
     alone = FakeGitHub(polls={7: [OPEN, CLOSED]}, reviews={7: [_review(1, "CHANGES_REQUESTED", login="mallory")]})
-    assert _kinds(await _wait(alone, private_key, [_pr(7)])) == [(7, "closed")]
+    assert _event_types(await _wait(alone, private_key, [_pr(7)])) == [(7, "closed")]
 
     reviews = [_review(1, "APPROVED"), _review(2, "CHANGES_REQUESTED", login="mallory")]
     after_approval = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews})
     (event,) = await _wait(after_approval, private_key, [_pr(7)])
-    assert (event.kind, event.review_id) == ("approved", 1)
+    assert (event.review_event_type, event.review_id) == ("approved", 1)
     assert after_approval.lookups == ["octo", "mallory"]
 
 
@@ -222,10 +224,10 @@ async def test_each_outsider_action_gets_one_reply_across_polls_and_retries(priv
     reviews[0]["body"] = ""  # the envelope of mallory's inline comments: they are answered themselves
     comments = {
         "/pulls/7/comments": [_note(11, "mallory"), _note(12, "mallory", in_reply_to_id=11), _note(13, "octo")],
-        "/issues/7/comments": [_note(21, "eve"), _note(22, "renovate[bot]", kind="Bot")],
+        "/issues/7/comments": [_note(21, "eve"), _note(22, "renovate[bot]", user_type="Bot")],
     }
     fake = FakeGitHub(polls={7: [OPEN, OPEN, CLOSED]}, reviews={7: reviews}, comments=comments)
-    assert _kinds(await _wait(fake, private_key, [_pr(7)], (2,))) == [(7, "closed")]
+    assert _event_types(await _wait(fake, private_key, [_pr(7)], (2,))) == [(7, "closed")]
     assert sorted(fake.lookups) == ["eve", "mallory", "octo"]  # each login once per run, not per round
     fake.polls[7] = [OPEN, CLOSED]
     await _wait(fake, private_key, [_pr(7)], (2,))  # the activity retried, or the worker restarted
@@ -243,7 +245,7 @@ async def test_each_outsider_action_gets_one_reply_across_polls_and_retries(priv
 async def test_a_failed_reply_does_not_stop_the_wait(private_key: str) -> None:
     fake = FakeGitHub(polls={7: [OPEN, OPEN, CLOSED]}, comments={"/issues/7/comments": [_note(21, "eve")]})
     fake.refuse_writes = True
-    assert _kinds(await _wait(fake, private_key, [_pr(7)])) == [(7, "closed")]
+    assert _event_types(await _wait(fake, private_key, [_pr(7)])) == [(7, "closed")]
     assert len(fake.writes) == 2  # noqa: PLR2004 - tried again on the next open poll
 
 

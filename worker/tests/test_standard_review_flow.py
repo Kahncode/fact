@@ -28,7 +28,11 @@ from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Replayer
 
 COMMENT = Comment(
-    id=55, kind="review_comment", author="octo", body="Rename this", created_at=datetime(2026, 11, 27, tzinfo=UTC)
+    id=55,
+    comment_type="review_comment",
+    author="octo",
+    body="Rename this",
+    created_at=datetime(2026, 11, 27, tzinfo=UTC),
 )
 REPLIES = [{"comment_id": 55, "body": "Will do."}]
 
@@ -81,10 +85,10 @@ async def test_an_approved_pr_still_out_of_date_after_its_base_merges_ends_the_r
     assert len(fakes.of(SYNC_BASE)) == 5  # `max_approved_syncs`  # noqa: PLR2004
 
 
-@pytest.mark.parametrize("kind", ["approved", "changes_requested"])
-async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(kind: str) -> None:
-    fakes = FakeActivities(review_script=[kind], foreign_head=True)
-    result, _ = await run_standard(fakes, f"run-foreign-{kind}", workflow_cls=Reviewed)
+@pytest.mark.parametrize("review_event_type", ["approved", "changes_requested"])
+async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(review_event_type: str) -> None:
+    fakes = FakeActivities(review_script=[review_event_type], foreign_head=True)
+    result, _ = await run_standard(fakes, f"run-foreign-{review_event_type}", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert not fakes.of(MERGE_CHANGE_SET)
@@ -124,7 +128,7 @@ async def test_changes_requested_get_one_reply_round_then_a_new_review_request()
     first, second = fakes.of(WAIT_FOR_REVIEW)
     assert (first.handled_reviews, second.handled_reviews) == ([], [101])  # the review is never handled again
     assert first.reviews_since is not None  # a reused PR's reviews from before the run are not answered again
-    asks = [n.dedupe_key for n in fakes.of(NOTIFY) if n.kind == "prs_ready"]
+    asks = [n.dedupe_key for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]
     assert asks == ["run-1:prs_ready", "run-1:prs_ready:2"]  # review asked again: a notification of its own
 
 

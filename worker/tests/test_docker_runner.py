@@ -92,7 +92,7 @@ def run_id() -> Iterator[str]:
 
 @pytest.fixture
 def runner(settings: Settings, image: str, fake_app: FakeApp) -> DockerRunner:
-    pool = RunnerPoolSettings(name="docker", kind="docker", memory="512m", cpus=1, pids=256)
+    pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
     return DockerRunner(
         settings,
         {"tiny": image},
@@ -120,7 +120,7 @@ async def _out(runner: DockerRunner, handle: WorkspaceHandle, *argv: str) -> str
 
 
 def test_run_args_order_and_no_host_mount() -> None:
-    pool = RunnerPoolSettings(name="docker", kind="docker", run_args=["--pool-arg"])
+    pool = RunnerPoolSettings(name="docker", type="docker", run_args=["--pool-arg"])
     args = run_args("r1", "img:tag", pool, ["--workflow-arg"])
 
     assert args[2:6] == ["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
@@ -221,7 +221,7 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
 
     fake = FakeGitHub(branch_sha)
     github = fake.app(private_key())
-    pool = RunnerPoolSettings(name="docker", kind="docker", memory="512m", cpus=1, pids=256)
+    pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
     runner = DockerRunner(
         settings, {"tiny": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", github=AppRunGitHub(github)
     )

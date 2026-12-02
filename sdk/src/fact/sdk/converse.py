@@ -70,12 +70,12 @@ def _comment_text(comment: Comment) -> str:
     where = f" on `{comment.path}`" + (f" line {comment.line}" if comment.line else "") if comment.path else ""
     thread = f", replying to {comment.in_reply_to}" if comment.in_reply_to else ""
     body = comment.body if len(comment.body) <= COMMENT_MAX_CHARS else comment.body[:COMMENT_MAX_CHARS] + "…"
-    head = f"#### Comment {comment.id} ({comment.kind}) by @{comment.author}{where}{thread}, {comment.created_at:%Y-%m-%d %H:%M} UTC"
+    head = f"#### Comment {comment.id} ({comment.comment_type}) by @{comment.author}{where}{thread}, {comment.created_at:%Y-%m-%d %H:%M} UTC"
     return f"{head}\n\n{body}"
 
 
 def comments_text(comments: Sequence[Comment]) -> str:
-    """Render the comments, oldest first, each under a heading with its id, kind, author and place."""
+    """Render the comments, oldest first, each under a heading with its id, comment type, author and place."""
     return "\n\n".join(_comment_text(c) for c in comments) or "No comments."
 
 

@@ -21,7 +21,7 @@ def _task(task_id: str, **extra: object) -> ReadyTask:
 
 def _ready(tasks: list[ReadyTask]) -> ReadyTasks:
     runner = RunnerSeen(machine_id="m", slots=5, free=5, last_seen=RESET)
-    pools = [PoolLoad(pool="p", kind="local", max_concurrent_runs=2, active=0, runners=[runner])]
+    pools = [PoolLoad(pool="p", pool_type="local", max_concurrent_runs=2, active=0, runners=[runner])]
     return ReadyTasks(tasks=tasks, projects=[ProjectLoad(project="a", pool="p", active=0)], pools=pools)
 
 

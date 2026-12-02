@@ -35,7 +35,7 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.enums import StepKind, StepOutcome
+    from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.stages import Stage
@@ -106,7 +106,7 @@ class Agent[A: BaseModel](Step):
         writes: bool = True,
         tools: Sequence[str] | None = None,
     ) -> None:
-        super().__init__(label, StepKind.AGENT, loops_to=then)
+        super().__init__(label, StepExecutor.AGENT, loops_to=then)
         if tools is not None and (isinstance(tools, str) or not all(isinstance(t, str) and t.strip() for t in tools)):
             msg = f"Agent {label!r}: `tools` is a list of tool names, such as ['Read', 'Edit', 'Bash(git:*)']"
             raise TypeError(msg)

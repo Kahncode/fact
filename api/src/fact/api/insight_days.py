@@ -3,9 +3,9 @@ Cost per day and human actions per day (`docs/spec/11-ui-and-notifications.md`, 
 
 - Cost per day: each finished step's reported cost on the UTC day it ended, whenever its run was created; a step that
   ran an agent without reporting a cost counts on its day as unknown, never as 0 (as `fact.api.run_totals` does).
-- Human actions: the notifications that ask a person to act (`HUMAN_ACTION_KINDS`): opened on the day created,
+- Human actions: the notifications that ask a person to act (`HUMAN_ACTION_NOTIFICATION_TYPES`): opened on the day created,
   resolved on the day resolved, and outstanding at the end of each day (at the window's end for its last day).
-  The informational kinds (`INFORMATIONAL_KINDS`: a run finished or failed, a step's notice) ask nothing.
+  The informational notification types (`INFORMATIONAL_NOTIFICATION_TYPES`: a run finished or failed, a step's notice) ask nothing.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from fact.api.insight_schemas import DayActions, DayCost
-from fact.core.enums import NotificationKind, StepStatus
+from fact.core.enums import NotificationType, StepStatus
 from fact.core.models import Notification, Run, Step
 from sqlalchemy import or_, select
 
@@ -24,11 +24,11 @@ if TYPE_CHECKING:
     from fact.api.insights import Window
     from sqlalchemy.ext.asyncio import AsyncSession
 
-HUMAN_ACTION_KINDS = (
-    NotificationKind.GATE_WAITING,
-    NotificationKind.PRS_READY,
-    NotificationKind.TASK_HELD,
-    NotificationKind.ERROR,
+HUMAN_ACTION_NOTIFICATION_TYPES = (
+    NotificationType.GATE_WAITING,
+    NotificationType.PRS_READY,
+    NotificationType.TASK_HELD,
+    NotificationType.ERROR,
 )
 
 
@@ -64,7 +64,7 @@ def _day_end(day: date, window: Window) -> datetime:
 async def action_days(session: AsyncSession, window: Window, *, project_id: int | None) -> list[DayActions]:
     """Count the human actions opened and resolved on each day, and those still open at its end."""
     query = select(Notification.created_at, Notification.resolved_at).where(
-        Notification.kind.in_(HUMAN_ACTION_KINDS),
+        Notification.notification_type.in_(HUMAN_ACTION_NOTIFICATION_TYPES),
         Notification.created_at < window.end,
         or_(Notification.resolved_at.is_(None), Notification.resolved_at >= window.start),
     )

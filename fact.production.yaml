@@ -20,10 +20,10 @@ task_sync:
 # means the same locally and hosted.
 pools:
   - name: local # a plain clone on the runner's machine
-    kind: local
+    type: local
     max_concurrent_runs: 2
   - name: docker # one hardened container per run on the runner's machine (Docker Desktop)
-    kind: docker
+    type: docker
     max_concurrent_runs: 3
     memory: 8g
     cpus: 4

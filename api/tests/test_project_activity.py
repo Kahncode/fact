@@ -18,7 +18,9 @@ def _run(name: str, created: datetime, project_id: int, **fields: Any) -> Run:  
 
 def _merged(run: str, at: datetime, prs: int) -> RunOutputRow:
     data = {"prs": [{"repo": "example/fact", "number": n} for n in range(prs)]}
-    return RunOutputRow(run_id=run, key="change_set", kind="change_set", state="merged", data=data, updated_at=at)
+    return RunOutputRow(
+        run_id=run, key="change_set", output_type="change_set", state="merged", data=data, updated_at=at
+    )
 
 
 async def test_activity_counts_each_project(app: FastAPI, client: AsyncClient) -> None:

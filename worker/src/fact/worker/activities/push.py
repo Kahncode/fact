@@ -35,7 +35,7 @@ from fact.core.activity_contract import (
     CheckpointResult,
     PushBranchInput,
 )
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.project_config import planning_path_allowed
 from fact.core.types import RepoCheckout
 from fact.worker.git_push import (
@@ -77,7 +77,9 @@ class PushActivities:
             msg = f"repository {spec.repo!r} is not in the workspace"
             raise ApplicationError(msg, non_retryable=True)
         inputs = {"repo": spec.repo, "branch": spec.branch}
-        async with self._reporter.step(spec.run_id, PUSH_STAGE, StepKind.SHELL, spec.attempt, inputs=inputs) as step:
+        async with self._reporter.step(
+            spec.run_id, PUSH_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs
+        ) as step:
             git = WorkspaceGit(self._runner, spec.handle, worktree)
             try:
                 sha = await push_branch(
@@ -104,7 +106,7 @@ class PushActivities:
         unpushed = [b for b in branches if b.head not in pushed and not b.on_default]
         if not any(retry or b.head != b.remote for b in unpushed):
             return CheckpointResult(dirty=dirty)
-        async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepKind.SHELL, spec.attempt) as step:
+        async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt) as step:
             result = await self._push_all(spec, unpushed, step)
         return result.model_copy(update={"dirty": dirty})
 
@@ -116,7 +118,7 @@ class PushActivities:
             return CheckpointResult(dirty=[repo.full_name for repo in spec.repos if await self._dirty(spec, repo)])
         inputs = {"mode": "planning", "planning_paths": spec.planning_paths}
         async with self._reporter.step(
-            spec.run_id, CHECKPOINT_STAGE, StepKind.SHELL, spec.attempt, inputs=inputs
+            spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs
         ) as step:
             try:
                 result = await self._land_all(spec, pending, step)

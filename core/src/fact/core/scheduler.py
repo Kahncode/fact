@@ -86,7 +86,7 @@ class PoolLoad(_Model):
     """A runner pool of the factory settings: its cap and the active runs of every project on it."""
 
     pool: str
-    kind: str
+    pool_type: str
     max_concurrent_runs: int
     active: int  # runs queued, running or waiting, of every project naming the pool
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
@@ -199,7 +199,7 @@ class _Slots:
         self.free = {p.pool: p.max_concurrent_runs - p.slots for p in ready.pools}
         # a `github` pool's runs each dispatch their own job: only its cap counts
         self.capacity = {
-            p.pool: p.max_concurrent_runs if p.kind == GITHUB_POOL else free_slots(p.runners) for p in ready.pools
+            p.pool: p.max_concurrent_runs if p.pool_type == GITHUB_POOL else free_slots(p.runners) for p in ready.pools
         }
         self.runners = {p.pool: p.runners for p in ready.pools}
         self.pauses = {p.pool: p.pause for p in ready.pools if p.pause is not None}

@@ -22,7 +22,7 @@ Command = list[str]  # an argv list, never a shell string
 # a folder under `.fact/sandboxes/`, and a path component of its Docker image tag: Docker's own pattern for one
 SANDBOX_NAME = r"^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
 MOVED_TO_POOL = (
-    "runner_pool names a runner pool of the factory settings (`runner_pool: <name>`): kind, max_concurrent_runs and "
+    "runner_pool names a runner pool of the factory settings (`runner_pool: <name>`): type, max_concurrent_runs and "
     "the docker limits are the pool's, under `pools` in fact.yaml, and default_sandbox is the project's own "
     "top-level `default_sandbox`"
 )
@@ -50,7 +50,7 @@ class RepositoryConfig(_Model):
 class TaskSourceConfig(_Model):
     """Where the project's tracker tasks live: the issues of one GitHub repository."""
 
-    kind: Literal["github"]
+    type: Literal["github"]
     repo: str  # the repository whose issues are the tasks, "owner/repo"
 
 
@@ -300,6 +300,24 @@ def parse_config[T: BaseModel](text: str, path: str, model: type[T]) -> T:
 def parse_project_config(text: str, path: str, *, factory: bool = False) -> ProjectConfig:
     """Parse the text of a `.fact/project.yaml` read elsewhere (a run's container); `factory` as `load_project_config`."""
     return _parse(text, path, FactoryProjectConfig if factory else ProjectConfig)
+
+
+class _RepositoriesOnly(BaseModel):
+    """The `repositories` of a `.fact/project.yaml`, every other key ignored (`parse_project_repositories`)."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    repositories: list[RepositoryConfig] = []
+
+
+def parse_project_repositories(text: str, path: str) -> list[RepositoryConfig]:
+    """
+    Parse only the `repositories` of a `.fact/project.yaml`, so a file written for another fact version still names them.
+
+    The `fact_check` check asks it whether a clone is fact's own repository: a branch that renames or adds a key of its
+    `project.yaml` (a breaking SDK change) is still checked by its own SDK, not by fact `main`'s, which rejects the key.
+    """
+    return _parse(text, path, _RepositoriesOnly).repositories
 
 
 def parse_repo_config(text: str, path: str) -> RepoConfig:

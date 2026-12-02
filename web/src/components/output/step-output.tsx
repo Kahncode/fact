@@ -169,7 +169,7 @@ function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
 /** Fills its parent's height (a flex column): the shown tab takes whatever the tab bar leaves. */
 export function StepOutput({ step }: { step: Step }) {
   const inputs = useStepInputs(step);
-  const agent = step.kind === "agent" || step.transcript_ref !== null;
+  const agent = step.executor === "agent" || step.transcript_ref !== null;
   return agent ? (
     <AgentOutput step={step} inputs={inputs} />
   ) : (

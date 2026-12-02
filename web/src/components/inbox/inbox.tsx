@@ -52,7 +52,7 @@ function isFactory(row: InboxRow): boolean {
 function ofKind(row: InboxRow, kind: KindChoice): boolean {
   if (kind === "all") return true;
   const kinds: readonly string[] = KIND_FILTERS[kind].kinds;
-  return kinds.includes(row.items[0]?.kind ?? "");
+  return kinds.includes(row.items[0]?.notification_type ?? "");
 }
 
 function countKinds(rows: readonly InboxRow[]): Record<KindFilter, number> {

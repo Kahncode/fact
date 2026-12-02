@@ -1,33 +1,22 @@
-"""The `resolve_limit_waits` migration resolves the open notifications of the removed usage-limit kind, only those."""
+"""The `resolve_limit_waits` migration resolves the open notifications of the removed usage-limit type, only those."""
 
-import importlib.util
 from pathlib import Path
 
 import sqlalchemy as sa
 from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
+from renamed_columns import NOTIFICATION_TYPE
 
 BEFORE = "c7e9a1b3d5f8"  # pragma: allowlist secret
 RESOLVE = "b7d9f1a3c5e8"  # pragma: allowlist secret
-VERSIONS = Path(__file__).resolve().parents[1] / "migrations" / "versions"
-MIGRATION = VERSIONS / "20261202_0900_b7d9f1a3c5e8_resolve_limit_waits.py"
 
 
-def _removed_kind() -> str:
-    spec = importlib.util.spec_from_file_location("resolve_limit_waits", MIGRATION)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.KIND
-
-
-REMOVED = _removed_kind()
+REMOVED = "usage_wait"  # the notification type the migration no longer has
 
 NOTIFICATIONS = sa.table(
     "notifications",
-    sa.column("kind", sa.String),
+    sa.column(NOTIFICATION_TYPE, sa.String),
     sa.column("title", sa.String),
     sa.column("body", sa.String),
     sa.column("created_at", sa.String),
@@ -36,9 +25,9 @@ NOTIFICATIONS = sa.table(
 )
 
 
-def _notification(key: str, kind: str, resolved_at: str | None = None) -> dict[str, object]:
+def _notification(key: str, notification_type: str, resolved_at: str | None = None) -> dict[str, object]:
     return {
-        "kind": kind,
+        NOTIFICATION_TYPE: notification_type,
         "title": key,
         "body": "",
         "created_at": "2026-12-01",

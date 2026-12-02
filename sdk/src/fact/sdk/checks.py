@@ -40,11 +40,11 @@ with workflow.unsafe.imports_passed_through():
         FactDirChangedInput,
         ShellStepInput,
     )
-    from fact.core.enums import StepKind, StepOutcome
+    from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult, WorkspaceHandle
-    from fact.sdk.asking import QUESTION_KIND, question_of
+    from fact.sdk.asking import QUESTION_STAGE, question_of
     from fact.sdk.failures import failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, step_ended
     from fact.sdk.script import Script
@@ -145,7 +145,7 @@ async def ask_a_person(checks: Checks, run: Run, failures: list[Failure], fixes:
     """Ask at the `needs_human` gate (the default `on_exhausted` slot): approve loops again with its note, reject ends."""
     stuck_text = stuck(checks, failures, fixes)
     details = {"summary": f"{stuck_text}. Approve to try again, reject to end the run.", "stage": checks.id}
-    answer = await run.human.gate(QUESTION_KIND, details)
+    answer = await run.human.gate(QUESTION_STAGE, details)
     if answer.decision != GateDecision.APPROVE:
         return None
     return answer.note or ""
@@ -168,7 +168,7 @@ class Checks(Step):
         on_exhausted: ExhaustedSlot | None = None,
         script: Script[Any, Any] | None = None,
     ) -> None:
-        super().__init__(label, StepKind.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
+        super().__init__(label, StepExecutor.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
         self.checks = tuple(checks)
         self.fix = fix
         self.max_fixes = max_fixes

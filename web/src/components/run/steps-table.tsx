@@ -57,9 +57,9 @@ function columns(
           }}
           className="inline-flex items-center gap-1.5 text-left font-medium hover:underline focus-visible:outline-none"
         >
-          <Tooltip content={`${KIND_NAMES[step.kind] ?? step.kind} step`}>
+          <Tooltip content={`${KIND_NAMES[step.executor] ?? step.executor} step`}>
             <span className="inline-flex">
-              <Icon name={stepKindIcon(step.kind)} className="text-ink-muted" />
+              <Icon name={stepKindIcon(step.executor)} className="text-ink-muted" />
             </span>
           </Tooltip>
           {label(step)}

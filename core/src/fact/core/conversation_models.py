@@ -23,7 +23,7 @@ class TaskMessage(Base):
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
     key: Mapped[str] = mapped_column(String(100))
     stage_id: Mapped[str | None] = mapped_column(String(100))
-    author_kind: Mapped[str] = mapped_column(String(20))  # `AuthorKind`
+    author_type: Mapped[str] = mapped_column(String(20))  # `AuthorType`
     author: Mapped[str] = mapped_column(String(200))
     source: Mapped[str] = mapped_column(String(20))  # `MessageSource`
     body: Mapped[str] = mapped_column(Text)

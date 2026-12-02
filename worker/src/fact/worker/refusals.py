@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
-from fact.core.enums import NotificationKind
+from fact.core.enums import NotificationType
 from fact.core.logging import get_logger
 from fact.core.refusals import (
     CONTROL,
@@ -143,7 +143,7 @@ async def notify_refused(
             "refusal": refusal_of(item, who).model_dump(mode="json"),
         }
         if not who.runner:
-            body["kind"] = NotificationKind.ERROR.value
+            body["notification_type"] = NotificationType.ERROR.value
         try:
             response = await http.post(api_url.rstrip("/") + path, json=body)
             response.raise_for_status()
@@ -161,7 +161,8 @@ async def _resolve(http: httpx.AsyncClient, api_url: str, body: dict[str, str]) 
 async def _resolve_matching(http: httpx.AsyncClient, api_url: str, matches: Callable[[str], bool]) -> None:
     """Resolve each open refusal whose key `matches`, listed first: the control worker's sweep."""
     response = await http.get(
-        f"{api_url.rstrip('/')}/api/v1/notifications", params={"kind": NotificationKind.ERROR.value, "limit": PAGE}
+        f"{api_url.rstrip('/')}/api/v1/notifications",
+        params={"notification_type": NotificationType.ERROR.value, "limit": PAGE},
     )
     response.raise_for_status()
     for item in response.json()["items"]:

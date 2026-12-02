@@ -199,7 +199,7 @@ class ChangeSetFlow:
     async def on_review(self, event: ReviewEvent) -> None:
         """Merge an approved PR alone (`merge_approved`); a review requesting changes gets a round."""
         self.own_head(event.pr)
-        if event.kind == "approved":
+        if event.review_event_type == "approved":
             await self.merge_approved(event)
         else:
             await self.review_round(event)

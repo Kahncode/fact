@@ -21,16 +21,16 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 V1_MANIFEST = [
-    {"id": "implement", "label": "Implement", "kind": "agent"},
-    {"id": "review", "label": "Review", "kind": "agent"},
-    {"id": "wait_for_review", "label": "Wait for review", "kind": "github"},
+    {"id": "implement", "label": "Implement", "executor": "agent"},
+    {"id": "review", "label": "Review", "executor": "agent"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
 V2_MANIFEST = [
-    {"id": "implement", "label": "Implement", "kind": "agent"},
-    {"id": "checks", "label": "Checks", "kind": "shell", "loops_to": "implement"},
-    {"id": "wait_for_review", "label": "Wait for review", "kind": "github"},
+    {"id": "implement", "label": "Implement", "executor": "agent"},
+    {"id": "checks", "label": "Checks", "executor": "shell", "loops_to": "implement"},
+    {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
-KINDS = {stage["id"]: stage["kind"] for stage in V1_MANIFEST + V2_MANIFEST}
+EXECUTORS = {stage["id"]: stage["executor"] for stage in V1_MANIFEST + V2_MANIFEST}
 
 
 @dataclass(frozen=True)
@@ -94,7 +94,7 @@ def _usage(minutes: int, *, unknown: bool) -> dict[str, Any]:
 
 def _harness(stage: str) -> dict[str, str]:
     """Return an agent step's harness and model, so a cost it did not report is unknown, never 0."""
-    return {"harness": "claude-code", "model": "opus"} if KINDS[stage] == "agent" else {}
+    return {"harness": "claude-code", "model": "opus"} if EXECUTORS[stage] == "agent" else {}
 
 
 async def _seed_run(
@@ -126,19 +126,19 @@ async def _steps(client: httpx.AsyncClient, run_id: str, start: datetime, run: H
             f"/api/v1/runs/{run_id}/steps",
             {
                 "stage_id": stage,
-                "kind": KINDS[stage],
+                "executor": EXECUTORS[stage],
                 "attempt": number,
                 "started_at": at.isoformat(),
                 **_harness(stage),
             },
         )
         at += timedelta(minutes=minutes)
-        usage = _usage(minutes, unknown=unknown) if KINDS[stage] == "agent" else {}
-        unknown = unknown and KINDS[stage] != "agent"  # only the first agent step reported no cost
+        usage = _usage(minutes, unknown=unknown) if EXECUTORS[stage] == "agent" else {}
+        unknown = unknown and EXECUTORS[stage] != "agent"  # only the first agent step reported no cost
         done = {"status": "finished", "outcome": outcome, "ended_at": at.isoformat(), **usage}
         await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", done)
     if run.wait_minutes:
-        body = {"stage_id": "wait_for_review", "kind": "github", "started_at": at.isoformat()}
+        body = {"stage_id": "wait_for_review", "executor": "github", "started_at": at.isoformat()}
         step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", body)
         at += timedelta(minutes=run.wait_minutes)
         done = {

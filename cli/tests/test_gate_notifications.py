@@ -102,7 +102,7 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
             await _until_waiting(client, run_id)
 
             (waiting,) = (await client.get("/api/v1/notifications")).json()["items"]  # the inbox
-            assert waiting["kind"] == "gate_waiting"
+            assert waiting["notification_type"] == "gate_waiting"
             assert waiting["title"] == "gh:acme/widget#902 waits for you at gate needs_human-1 (needs_human)"
             assert waiting["link"] == "http://ui.test/run"
 
@@ -113,7 +113,13 @@ async def test_a_run_waiting_at_a_gate_shows_up_once_in_the_inbox_until_answered
         assert result.outcome == RunOutcome.NEEDS_HUMAN
 
         ended, held = (await client.get("/api/v1/notifications")).json()["items"]  # the inbox, newest first
-        assert (ended["kind"], ended["dedupe_key"]) == ("run_failed", f"{run_id}:run_failed")  # the framework's
-        assert (held["kind"], held["dedupe_key"]) == ("task_held", f"{run_id}:held")  # needs_human holds the task
+        assert (ended["notification_type"], ended["dedupe_key"]) == (
+            "run_failed",
+            f"{run_id}:run_failed",
+        )  # the framework's
+        assert (held["notification_type"], held["dedupe_key"]) == (
+            "task_held",
+            f"{run_id}:held",
+        )  # needs_human holds the task
         (notification,) = (await client.get("/api/v1/notifications", params={"resolved": "true"})).json()["items"]
         assert notification["dedupe_key"] == f"{run_id}:gate:needs_human-1"  # answered: resolved

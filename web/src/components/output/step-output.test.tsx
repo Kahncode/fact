@@ -17,7 +17,7 @@ const STEP: Schemas["StepOut"] = {
   run_id: "r1",
   stage_id: "implement",
   name: null,
-  kind: "agent",
+  executor: "agent",
   attempt: 1,
   status: "finished",
   outcome: "passed",

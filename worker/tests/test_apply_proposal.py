@@ -19,7 +19,7 @@ repositories:
   - full_name: acme/widget
     role: app
 task_source:
-  kind: {kind}
+  type: {source_type}
 {extra}workflows:
   default: standard
 """
@@ -61,11 +61,13 @@ class FakeWriter:
     async def advance_status(self, key: str, status: TaskStatus) -> None: ...
 
 
-def _registry(tmp_path: Path, kind: str) -> StaticRegistry:
+def _registry(tmp_path: Path, source_type: str) -> StaticRegistry:
     repo = tmp_path / "widget"
     (repo / ".fact").mkdir(parents=True)
-    extra = "  repo: acme/widget\n" if kind == "github" else ""
-    (repo / ".fact" / "project.yaml").write_text(PROJECT_FILE.format(kind=kind, extra=extra), encoding="utf-8")
+    extra = "  repo: acme/widget\n" if source_type == "github" else ""
+    (repo / ".fact" / "project.yaml").write_text(
+        PROJECT_FILE.format(source_type=source_type, extra=extra), encoding="utf-8"
+    )
     return StaticRegistry([ProjectRef(name="acme", home="acme/widget", path=repo)])
 
 

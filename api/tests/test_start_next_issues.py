@@ -125,7 +125,9 @@ async def test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_lab
 
     assert NEEDS_HUMAN in github.issues[12].labels
     assert len(github.comments) == 1
-    held = [n for n in (await client.get("/api/v1/notifications")).json()["items"] if n["kind"] == "task_held"]
+    held = [
+        n for n in (await client.get("/api/v1/notifications")).json()["items"] if n["notification_type"] == "task_held"
+    ]
     assert [n["title"] for n in held] == ["gh:acme/app#12 is held: its last 3 runs failed in a row"]
     await client.post("/api/v1/scheduler/on")
     assert temporal.started == []

@@ -104,8 +104,8 @@ async def test_paging_walks_every_run_once_in_order(client: AsyncClient, app: Fa
 async def test_a_row_shows_its_task_title_current_stage_and_labelled_prs(client: AsyncClient, app: FastAPI) -> None:
     run_id = await _run(client, "a")
     manifest = [
-        {"id": "implement", "label": "Implement", "kind": "agent"},
-        {"id": "label_prs", "label": "Label", "kind": "github"},
+        {"id": "implement", "label": "Implement", "executor": "agent"},
+        {"id": "label_prs", "label": "Label", "executor": "github"},
     ]
     await _patch(client, run_id, status="running", manifest=manifest)
     async with app.state.sessions() as session:
@@ -116,16 +116,16 @@ async def test_a_row_shows_its_task_title_current_stage_and_labelled_prs(client:
         await session.commit()
     steps = f"/api/v1/runs/{run_id}/steps"
     label = (
-        await client.post(steps, json={"stage_id": "label_prs", "kind": "github", "started_at": T0.isoformat()})
+        await client.post(steps, json={"stage_id": "label_prs", "executor": "github", "started_at": T0.isoformat()})
     ).json()
     classification = {"classification": {"route": "human_review", "reasons": ["api change"]}}
     ended = (T0 + timedelta(seconds=5)).isoformat()
     body = {"status": "finished", "outcome": "passed", "ended_at": ended, "outputs": classification}
     await client.patch(f"/api/v1/steps/{label['id']}", json=body)
     later = (T0 + timedelta(minutes=1)).isoformat()
-    await client.post(steps, json={"stage_id": "implement", "kind": "agent", "attempt": 2, "started_at": later})
+    await client.post(steps, json={"stage_id": "implement", "executor": "agent", "attempt": 2, "started_at": later})
     pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7", "head_sha": "abc"}
-    output = {"kind": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
+    output = {"output_type": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)
 
     row = (await client.get("/api/v1/runs")).json()[0]
@@ -141,11 +141,11 @@ async def test_a_malformed_change_set_or_classification_does_not_break_the_list(
     run_id = await _run(client, "a")
     steps = f"/api/v1/runs/{run_id}/steps"
     label = (
-        await client.post(steps, json={"stage_id": "label_prs", "kind": "github", "started_at": T0.isoformat()})
+        await client.post(steps, json={"stage_id": "label_prs", "executor": "github", "started_at": T0.isoformat()})
     ).json()
     body = {"status": "finished", "outcome": "passed", "outputs": {"classification": None}}
     assert (await client.patch(f"/api/v1/steps/{label['id']}", json=body)).status_code == HTTPStatus.OK
-    output = {"kind": "change_set", "state": "open", "data": {"prs": [{"repo": "o/r"}]}}
+    output = {"output_type": "change_set", "state": "open", "data": {"prs": [{"repo": "o/r"}]}}
     assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
 
     response = await client.get("/api/v1/runs")

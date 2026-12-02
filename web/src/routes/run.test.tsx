@@ -16,7 +16,7 @@ function step(fields: Partial<Schemas["StepOut"]>): Schemas["StepOut"] {
     run_id: "r1",
     stage_id: "implement",
     name: null,
-    kind: "agent",
+    executor: "agent",
     attempt: 1,
     status: "finished",
     outcome: "passed",
@@ -76,15 +76,15 @@ const RUN: Schemas["RunDetail"] = {
   prs: [],
   handoff_ref: null,
   manifest: [
-    { id: "implement", label: "Implement", kind: "agent" },
-    { id: "checks", label: "Checks", kind: "shell", loops_to: "implement" },
+    { id: "implement", label: "Implement", executor: "agent" },
+    { id: "checks", label: "Checks", executor: "shell", loops_to: "implement" },
   ],
   steps: [
     step({ id: "s1" }),
     step({
       id: "s2",
       stage_id: "checks",
-      kind: "shell",
+      executor: "shell",
       harness: null,
       outcome: "failed_checks",
       started_at: "2026-11-01T10:10:00Z",
@@ -237,13 +237,13 @@ test("a run waiting for review asks for the review on its page and in its step's
   const review = step({
     id: "s4",
     stage_id: "wait_for_review",
-    kind: "gate",
+    executor: "gate",
     status: "waiting",
     outcome: null,
     harness: null,
     outputs: {
       gate_id: "wait_for_review-1",
-      kind: "wait_for_review",
+      stage: "wait_for_review",
       details: { summary: "Review" },
     },
   });
@@ -257,7 +257,7 @@ test("a run waiting for review asks for the review on its page and in its step's
   const needs = {
     notification_id: 9,
     run_id: "r1",
-    kind: "prs_ready",
+    notification_type: "prs_ready",
     title: "gh:o/r#12: 1 PR ready for review",
     body: pr.url,
     task_key: "gh:o/r#12",
@@ -345,7 +345,7 @@ test("a public view shows the run's actions and its gate's answer, each off with
   const needs = {
     notification_id: 3,
     run_id: "r1",
-    kind: "gate_waiting",
+    notification_type: "gate_waiting",
     title: "gh:o/r#12 waits for you at gate needs_human-1",
     body: "Ship the plan?",
     task_key: "gh:o/r#12",

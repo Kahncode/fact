@@ -130,7 +130,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     client: AsyncClient, checkout: Path
 ) -> None:
     """The range is read from the API's checkout, not the mirror."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.10"', 'fact: "~0.0"')})
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.11"', 'fact: "~0.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {p["hold"] for p in preview["tasks"]} == {"incompatible"}
@@ -142,7 +142,7 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
 
 @pytest.mark.parametrize(
     "change",
-    [("runner_pool: local", "runner_pool: gpu"), ('fact: "~0.10"', 'fact: ">=99.0"')],
+    [("runner_pool: local", "runner_pool: gpu"), ('fact: "~0.11"', 'fact: ">=99.0"')],
     ids=["a pool the factory lacks", "a range only a newer fact satisfies"],
 )
 async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(

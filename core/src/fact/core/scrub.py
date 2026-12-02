@@ -16,11 +16,11 @@ from fact.core.settings import Settings
 MARKER = "[scrubbed]"
 MIN_SECRET_LENGTH = 8  # a shorter exact value is never used: it would mangle ordinary text
 
-_PEM_BEGIN = r"-----BEGIN (?P<kind>[A-Z0-9 ]*)PRIVATE KEY-----"
+_PEM_BEGIN = r"-----BEGIN (?P<label>[A-Z0-9 ]*)PRIVATE KEY-----"
 # A whole private key block; without its END line (a cut log) everything after BEGIN goes
-_PEM_BLOCK = re.compile(_PEM_BEGIN + r".*?(?:-----END (?P=kind)PRIVATE KEY-----|\Z)", re.DOTALL)
+_PEM_BLOCK = re.compile(_PEM_BEGIN + r".*?(?:-----END (?P=label)PRIVATE KEY-----|\Z)", re.DOTALL)
 # Within one line: from BEGIN to END when both are on it (a JSON transcript line with `\n` escapes), else to its end
-_PEM_IN_LINE = re.compile(_PEM_BEGIN + r".*?(?:-----END (?P=kind)PRIVATE KEY-----|$)")
+_PEM_IN_LINE = re.compile(_PEM_BEGIN + r".*?(?:-----END (?P=label)PRIVATE KEY-----|$)")
 
 _PATTERNS = (
     # GitHub: classic, OAuth, user-to-server, server-to-server and refresh tokens, then fine-grained ones

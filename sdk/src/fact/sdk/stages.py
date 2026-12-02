@@ -6,7 +6,7 @@ A workflow declares its stages once, as class attributes; each one's id is its a
 ```python
 class Standard(Workflow):
     implement = Agent("Implement", prompt="implement")
-    wait = Stage("Wait for sign-off", StepKind.GATE)
+    wait = Stage("Wait for sign-off", StepExecutor.GATE)
 ```
 
 The manifest is derived from them (`derive_manifest`) plus the framework's lifecycle stages, so a stage id is never
@@ -20,7 +20,7 @@ from typing import Any
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.enums import StepKind
+    from fact.core.enums import StepExecutor
 
 
 @dataclass(frozen=True)
@@ -29,13 +29,13 @@ class ManifestStage:
 
     id: str
     label: str
-    kind: StepKind
+    executor: StepExecutor
     loops_to: str | None = None
 
 
 class Stage:
     """
-    A stage declaration: a label, a kind and the stage it loops back to; its id is the attribute it is assigned to.
+    A stage declaration: a label, its executor and the stage it loops back to; its id is the attribute it is assigned to.
 
     `needs_workspace`: the stage runs in the run's workspace, so the workspace's lifecycle stages come before the
     first one that does; `needs_runner`: it runs in the run's runner without a checkout, so only the stages that
@@ -47,10 +47,15 @@ class Stage:
     asks = False  # its sessions may ask a person: the asking stages join the manifest
 
     def __init__(
-        self, label: str, kind: StepKind, *, loops_to: Stage | str | None = None, id: str | None = None  # noqa: A002
+        self,
+        label: str,
+        executor: StepExecutor,
+        *,
+        loops_to: Stage | str | None = None,
+        id: str | None = None,  # noqa: A002
     ) -> None:
         self.label = label
-        self.kind = kind
+        self.executor = executor
         self.loops_to = loops_to
         self._id = id
 
@@ -78,7 +83,7 @@ class Stage:
     def entries(self) -> list[ManifestStage]:
         """Return the manifest entries this declaration adds."""
         target = self.loops_to.id if isinstance(self.loops_to, Stage) else self.loops_to
-        return [ManifestStage(self.id, self.label, self.kind, target)]
+        return [ManifestStage(self.id, self.label, self.executor, target)]
 
     def __repr__(self) -> str:
         """Show the stage's id, or its label before it has one."""
@@ -149,4 +154,4 @@ def _check(entries: Sequence[ManifestStage]) -> None:
 
 def as_data(manifest: Sequence[ManifestStage]) -> list[dict[str, Any]]:
     """Return the manifest as plain data."""
-    return [{"id": s.id, "label": s.label, "kind": s.kind, "loops_to": s.loops_to} for s in manifest]
+    return [{"id": s.id, "label": s.label, "executor": s.executor, "loops_to": s.loops_to} for s in manifest]

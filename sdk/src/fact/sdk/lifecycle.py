@@ -37,7 +37,7 @@ with workflow.unsafe.imports_passed_through():
         RunStartedInput,
         TaskEvent,
     )
-    from fact.core.enums import ChangeSetState, NotificationKind, NotificationSeverity, RunOutcome, StartedBy
+    from fact.core.enums import ChangeSetState, NotificationSeverity, NotificationType, RunOutcome, StartedBy
     from fact.core.types import CHANGE_SET_KEY, RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
@@ -140,16 +140,18 @@ class LifecycleSteps(Component):
             return
         severity = None
         if result.outcome in BAD_ENDS:
-            kind = NotificationKind.RUN_FAILED
+            notification_type = NotificationType.RUN_FAILED
         elif result.outcome == RunOutcome.NOTHING_TO_DO:
-            kind, severity = NotificationKind.RUN_FINISHED, NotificationSeverity.WARNING
+            notification_type, severity = NotificationType.RUN_FINISHED, NotificationSeverity.WARNING
         elif self.run.input.started_by == StartedBy.PERSON:
-            kind = NotificationKind.RUN_FINISHED
+            notification_type = NotificationType.RUN_FINISHED
         else:
             return  # routine progress: a scheduler run that ended well notifies no one
         ended = f"{result.outcome}, change set {state}" if state else result.outcome
         link = result.prs[0].url if result.prs else None
-        await human.notify(kind, f"{self.run.input.task.key} ended {ended}", result.summary, link, severity=severity)
+        await human.notify(
+            notification_type, f"{self.run.input.task.key} ended {ended}", result.summary, link, severity=severity
+        )
 
     def _result(self, ended: RunResult | None) -> RunResult:
         """Return the run's end with its outputs and PRs: `succeeded` unless the project said otherwise, if it made any."""

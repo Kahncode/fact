@@ -14,12 +14,12 @@ const parts = code
   .filter((part) => part !== "")
   .map((text) => ({
     text,
-    kind: text.startsWith('"') ? "s" : KEYWORD.test(text) ? "k" : "",
+    tokenClass: text.startsWith('"') ? "s" : KEYWORD.test(text) ? "k" : "",
   }));
 ---
 
 <pre class="overflow-auto px-[18px] py-3.5 font-mono text-[13px] leading-[1.65] text-ink">{
-  parts.map((part) => (part.kind ? <span class={part.kind}>{part.text}</span> : part.text))
+  parts.map((part) => (part.tokenClass ? <span class={part.tokenClass}>{part.text}</span> : part.text))
 }</pre>
 
 <style>

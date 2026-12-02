@@ -20,7 +20,9 @@ type Live = Schemas["WorkflowStatus"];
 // deployment's URL); its actions at the right, what they open under it. Its link to Temporal is in its details.
 
 function Deployments({ outputs }: { outputs: Run["outputs"] }) {
-  const deployed = (outputs ?? []).filter((output) => output.kind === "deployment" && output.url);
+  const deployed = (outputs ?? []).filter(
+    (output) => output.output_type === "deployment" && output.url,
+  );
   if (deployed.length === 0) return null;
   return (
     <ul aria-label="Deployments" className="flex flex-wrap gap-2 text-sm">

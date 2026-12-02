@@ -99,7 +99,7 @@ def _write_repo_yaml(handle: WorkspaceHandle, **sections: list[str]) -> None:
 async def test_prepare_workspace_reports_step(client: AsyncClient, run_id: str, handle: WorkspaceHandle) -> None:
     assert (Path(handle.repos[FULL_NAME]) / ".fact" / "repo.yaml").exists()
     (step,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
-    assert (step["stage_id"], step["kind"], step["outcome"]) == ("prepare", "shell", "passed")
+    assert (step["stage_id"], step["executor"], step["outcome"]) == ("prepare", "shell", "passed")
 
 
 async def test_passing_check(shell: ShellActivities, run_id: str, handle: WorkspaceHandle) -> None:
@@ -188,16 +188,25 @@ class _RecordingRunner(LocalRunner):
 
 
 @pytest.mark.parametrize(
-    ("role", "command"),
+    ("role", "extra", "command"),
     [
-        ("factory", ["uv", "run", "python", "-m", "fact.sdk.check", ".fact"]),  # the workspace's own SDK
-        ("app", check_command(factory=False)),  # fact `main` through uvx
+        ("factory", "", ["uv", "run", "python", "-m", "fact.sdk.check", ".fact"]),  # the workspace's own SDK
+        # a key this version does not know (a branch renaming one): still the workspace's own SDK
+        ("factory", "renamed_key: x\n", ["uv", "run", "python", "-m", "fact.sdk.check", ".fact"]),
+        ("app", "", check_command(factory=False)),  # fact `main` through uvx
     ],
 )
 async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PLR0917
-    settings: Settings, reporter: StepReporter, run_id: str, handle: WorkspaceHandle, role: str, command: list[str]
+    settings: Settings,
+    reporter: StepReporter,
+    run_id: str,
+    handle: WorkspaceHandle,
+    role: str,
+    extra: str,
+    command: list[str],
 ) -> None:
-    project = f"name: acme\nfact: '~0.10'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
+    project = f"name: acme\nfact: '~0.11'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
+    project += extra
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     runner = _RecordingRunner(settings)
 

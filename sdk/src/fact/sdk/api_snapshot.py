@@ -80,16 +80,16 @@ def _describe_class(cls: type) -> dict[str, Json]:
         owner = next(c for c in cls.__mro__ if name in vars(c))
         if owner is not object:
             members[name] = _member(owner, name, cls)
-    return {"kind": "class", "signature": _signature(cls), "members": members}
+    return {"entry_type": "class", "signature": _signature(cls), "members": members}
 
 
 def _describe(obj: object) -> dict[str, Json]:
     """Describe a class with its members (an enum with its values), or a function with its signature."""
     if inspect.isclass(obj) and issubclass(obj, enum.Enum):
-        return {"kind": "enum", "values": {member.name: member.value for member in obj}}
+        return {"entry_type": "enum", "values": {member.name: member.value for member in obj}}
     if inspect.isclass(obj):
         return _describe_class(obj)
-    return {"kind": "function", "signature": _signature(obj)}  # type: ignore[arg-type]
+    return {"entry_type": "function", "signature": _signature(obj)}  # type: ignore[arg-type]
 
 
 def sdk_api() -> dict[str, Json]:

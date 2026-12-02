@@ -39,7 +39,7 @@ REPARSE_POINT = 0x400
 IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003  # NTFS junction
 
 
-def link_kind(path: Path) -> str | None:
+def link_method(path: Path) -> str | None:
     """'symlink' or 'junction' if path is such a link (not followed), else None."""
     if path.is_symlink():
         return "symlink"
@@ -54,9 +54,9 @@ def link_kind(path: Path) -> str | None:
     return None
 
 
-def remove_link(path: Path, kind: str) -> None:
+def remove_link(path: Path, method: str) -> None:
     """Remove a symlink or junction without touching its target."""
-    if kind == "symlink":
+    if method == "symlink":
         path.unlink()
     else:
         path.rmdir()
@@ -133,14 +133,14 @@ def try_link(src: Path, dst: Path) -> str | None:
             shutil.rmtree(aside)
         dst.rename(aside)
     try:
-        kind = make_link(src, dst)
+        method = make_link(src, dst)
     except OSError:
         if aside is not None:
             aside.rename(dst)
         return None
     if aside is not None:
         shutil.rmtree(aside, ignore_errors=True)
-    return kind
+    return method
 
 
 def sync_copy(src: Path, dst: Path, key: str) -> None:
@@ -195,21 +195,21 @@ def project_one(root: Path, name: str, mode: str, force: bool) -> int:
         return 1
     dst.parent.mkdir(parents=True, exist_ok=True)
 
-    kind = link_kind(dst)
-    if kind:
+    method = link_method(dst)
+    if method:
         if mode != "copy" and os.path.realpath(dst) == os.path.realpath(src):
             print(f"OK: {name} already linked")
-            print(f"{key}={kind}")
+            print(f"{key}={method}")
             return 0
-        remove_link(dst, kind)  # stale link, or switching to copy mode
+        remove_link(dst, method)  # stale link, or switching to copy mode
     elif not prepare_dst(src, dst, force):
         return 1
 
     if mode in ("auto", "link"):
-        kind = try_link(src, dst)
-        if kind:
+        method = try_link(src, dst)
+        if method:
             print(f"LINKED: {dst} -> {src}")
-            print(f"{key}={kind}")
+            print(f"{key}={method}")
             return 0
         if mode == "link":
             print("ERROR: cannot link (no symlink/junction permission)", file=sys.stderr)

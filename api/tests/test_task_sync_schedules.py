@@ -11,7 +11,7 @@ from fact.api.project_schedules import read_schedules
 from fact.api.schedule_firing import wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.enums import NotificationKind
+from fact.core.enums import NotificationType
 from fact.core.models import MirroredTask, Notification, Project, Run
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fastapi import FastAPI
@@ -100,7 +100,9 @@ async def test_a_file_gone_or_disabled_closes_a_row_its_runs_reference_and_relea
                 workflow_type="standard",
             )
         )
-        session.add(Notification(task_key=KEY, kind=NotificationKind.TASK_HELD, title="held", dedupe_key="held"))
+        session.add(
+            Notification(task_key=KEY, notification_type=NotificationType.TASK_HELD, title="held", dedupe_key="held")
+        )
         await session.commit()
 
     if change == "delete":

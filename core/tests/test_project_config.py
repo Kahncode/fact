@@ -65,7 +65,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.10'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {kind: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.11'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -81,7 +81,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.10'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.11'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
 @pytest.mark.parametrize(
@@ -97,7 +97,7 @@ def test_merge_and_classify_settings_are_refused_as_the_change_set_steps(
 
 
 def test_an_old_runner_pool_mapping_says_where_its_fields_moved(tmp_path: Path) -> None:
-    _write(tmp_path, "project.yaml", BASE + "runner_pool: {kind: docker, max_concurrent_runs: 3}\n")
+    _write(tmp_path, "project.yaml", BASE + "runner_pool: {type: docker, max_concurrent_runs: 3}\n")
     with pytest.raises(ConfigError, match=r"runner_pool: .*under `pools` in fact\.yaml"):
         load_project_config(tmp_path)
 
@@ -110,13 +110,13 @@ def test_a_sandbox_name_docker_refuses_in_a_tag_is_refused(tmp_path: Path, name:
 
 
 def test_docker_only_field_refused_on_a_local_pool() -> None:
-    with pytest.raises(ValidationError, match="memory: only for kind docker"):
-        RunnerPoolSettings(name="p", kind="local", memory="4g")
+    with pytest.raises(ValidationError, match="memory: only for type docker"):
+        RunnerPoolSettings(name="p", type="local", memory="4g")
 
 
 def test_a_runner_workflow_is_refused_off_a_github_pool() -> None:
-    with pytest.raises(ValidationError, match="workflow: only for kind github"):
-        RunnerPoolSettings(name="pc", kind="docker", workflow="runner.yaml")
+    with pytest.raises(ValidationError, match="workflow: only for type github"):
+        RunnerPoolSettings(name="pc", type="docker", workflow="runner.yaml")
 
 
 def test_planning_paths_match_whole_paths() -> None:

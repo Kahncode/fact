@@ -150,7 +150,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
-        docker = [p for p in machine_.slots if (found := settings.pool(p)) is not None and found.kind == "docker"]
+        docker = [p for p in machine_.slots if (found := settings.pool(p)) is not None and found.type == "docker"]
         watch = DockerWatch(http, settings.api_url, runner_who(machine_), docker, holds, cwd=Path.cwd())
         await watch.check()  # before loading: without Docker it holds and refuses once, and the rounds load later
         registry = ApiRegistry(http, settings.api_url, runner=True)

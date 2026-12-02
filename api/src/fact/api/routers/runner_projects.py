@@ -25,7 +25,7 @@ from fact.api.projects import registered, registered_ref
 from fact.api.routers.notifications import NotificationCreate, create_notification
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
-from fact.core.enums import NotificationKind
+from fact.core.enums import NotificationType
 from fact.core.models import Notification
 from fact.core.refusals import MACHINE_REFUSED, Refusal, RefusalClass, runner_machine_prefix
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -94,7 +94,7 @@ async def runner_notification(body: RunnerRefusal, request: Request, session: Se
             raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner's key starts with {REFUSAL_PREFIX}{body.project}:")
         await require_project_pool(request, await registered_ref(session, body.project))
     notification = NotificationCreate(
-        kind=NotificationKind.ERROR, **body.model_dump(exclude={"refusal"}), refusal=body.refusal
+        notification_type=NotificationType.ERROR, **body.model_dump(exclude={"refusal"}), refusal=body.refusal
     )
     await create_notification(notification, Response(), session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

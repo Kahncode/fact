@@ -75,7 +75,7 @@ def project_runner(
 ) -> Runner:
     """Return the runner of a project version on `machine`: `local` as the process's runner, `docker` with images."""
     pool = project.pool
-    if pool.kind == "docker":
+    if pool.type == "docker":
         queue = machine_queue(pool.name, machine)
         return DockerRunner(
             settings, project.sandbox_images, pool, remote_url=local.remote_url, github=github, task_queue=queue

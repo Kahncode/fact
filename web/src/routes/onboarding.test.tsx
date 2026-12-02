@@ -24,10 +24,10 @@ const ENDED = runDetail({
   cost_usd: "1.25",
   prs: [PR],
   manifest: [
-    { id: "detect", label: "Detect", kind: "github" },
-    { id: "configure", label: "Configure", kind: "gate" },
+    { id: "detect", label: "Detect", executor: "github" },
+    { id: "configure", label: "Configure", executor: "gate" },
   ],
-  steps: [step({ stage_id: "detect", kind: "github", outcome: "stopped" })],
+  steps: [step({ stage_id: "detect", executor: "github", outcome: "stopped" })],
 });
 
 function serve() {
@@ -124,17 +124,17 @@ test("the setup stage's checklist shows as advice once recorded, and the run wen
   const run = runDetail({
     ...ENDED,
     manifest: [
-      { id: "setup", label: "Repository setup", kind: "github" },
-      { id: "review", label: "Review .fact/", kind: "gate" },
+      { id: "setup", label: "Repository setup", executor: "github" },
+      { id: "review", label: "Review .fact/", executor: "gate" },
     ],
     steps: [
       step({
         id: "s1",
         stage_id: "setup",
-        kind: "github",
+        executor: "github",
         outputs: { repositories: [{ full_name: "example/widgets", home: true, checks }] },
       }),
-      step({ id: "s2", stage_id: "review", kind: "gate", outcome: "stopped" }),
+      step({ id: "s2", stage_id: "review", executor: "gate", outcome: "stopped" }),
     ],
   });
   server.use(

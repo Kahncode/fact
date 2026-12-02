@@ -10,7 +10,7 @@ import { http, server } from "@/test/server";
 
 type Item = Schemas["NotificationOut"];
 
-const STEP = step({ run_id: "r1", stage_id: "checks", kind: "shell" });
+const STEP = step({ run_id: "r1", stage_id: "checks", executor: "shell" });
 const TASK = task({
   key: "gh:Kahncode/fact#30",
   id: "30",
@@ -32,7 +32,8 @@ function serve(items: Item[]) {
       (item) =>
         (query.get("resolved") === "all" ||
           (item.resolved_at === null) === (query.get("resolved") !== "true")) &&
-        (!query.get("kind") || item.kind === query.get("kind")),
+        (!query.get("notification_type") ||
+          item.notification_type === query.get("notification_type")),
     );
   const set = (id: number, fields: Partial<Item>) => {
     const at = items.findIndex((item) => item.id === id);
@@ -134,7 +135,7 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
 test("a failed run only informs: its failed step, no new run, no dismiss, and read it leaves", async () => {
   const failed = notification({
     id: 2,
-    kind: "run_failed",
+    notification_type: "run_failed",
     severity: "error",
     title: "gh:Kahncode/fact#30 failed",
     dedupe_key: "r1:run_failed",
@@ -174,7 +175,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
   serve([
     notification({
       id: 3,
-      kind: "prs_ready",
+      notification_type: "prs_ready",
       severity: "info",
       title: "gh:Kahncode/fact#30: 1 PR ready for review",
       link: "https://github.com/Kahncode/fact/pull/31",
@@ -184,7 +185,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
     notification({ id: 2, created_at: new Date(Date.now() - 60_000).toISOString() }),
     notification({
       id: 1,
-      kind: "error",
+      notification_type: "error",
       task_key: null,
       run_id: null,
       title: "Could not load demo's workflows",
@@ -208,20 +209,20 @@ test("one list holds every kind, the kind chips narrow it, and Resolved adds the
   serve([
     notification({
       id: 5,
-      kind: "task_held",
+      notification_type: "task_held",
       title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
       created_at: new Date().toISOString(),
     }),
     notification({
       id: 6,
-      kind: "run_failed",
+      notification_type: "run_failed",
       task_key: "gh:Kahncode/fact#31",
       title: "gh:Kahncode/fact#31 failed",
       created_at: new Date(Date.now() - 60_000).toISOString(),
     }),
     notification({
       id: 7,
-      kind: "prs_ready",
+      notification_type: "prs_ready",
       task_key: "gh:Kahncode/fact#32",
       title: "gh:Kahncode/fact#32: PR ready",
       resolved_at: "2026-11-29T09:00:00Z",
@@ -271,7 +272,7 @@ test("an item the shown filter does not hold still opens by its id", async () =>
   serve([
     notification({
       id: 4,
-      kind: "run_failed",
+      notification_type: "run_failed",
       title: "gh:Kahncode/fact#30 failed",
       resolved_at: "2026-11-29T09:00:00Z",
       created_at: new Date().toISOString(),

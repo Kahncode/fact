@@ -108,7 +108,7 @@ class GitHubIssueWrites:
         Yield None for a key that is not a GitHub issue: its state lives elsewhere, so the write is only logged.
         """
         parsed = parse_key(key)
-        if parsed.kind != "gh" or parsed.repo is None:
+        if parsed.prefix != "gh" or parsed.repo is None:
             log.info("task_write_back_skipped", source="github", action=action, task_key=key)
             yield None
             return

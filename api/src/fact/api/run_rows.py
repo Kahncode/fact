@@ -13,7 +13,7 @@ from typing import Any
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.tracker_links import task_url
-from fact.core.enums import OutputKind, RunOutcome, RunStatus, StartedBy, StepKind, StepStatus
+from fact.core.enums import OutputType, RunOutcome, RunStatus, StartedBy, StepExecutor, StepStatus
 from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import MirroredTask, Project, Run, Step
 from pydantic import BaseModel, Field, ValidationError
@@ -86,7 +86,7 @@ async def list_rows(
     runs = [run for run, _ in found]
     outputs = await outputs_by_run(session, [r.id for r in runs])
     stages = await _current_stages(session, [r for r in runs if r.status != RunStatus.FINISHED])
-    with_prs = [r.id for r in runs if any(o.kind == OutputKind.CHANGE_SET for o in outputs.get(r.id, []))]
+    with_prs = [r.id for r in runs if any(o.output_type == OutputType.CHANGE_SET for o in outputs.get(r.id, []))]
     labels = await classification_labels(session, with_prs)
     return [
         RunRow(
@@ -129,7 +129,7 @@ async def classification_labels(session: AsyncSession, run_ids: Sequence[str]) -
         return {}
     query = (
         select(Step.run_id, Step.outputs)
-        .where(Step.run_id.in_(run_ids), Step.kind == StepKind.GITHUB, Step.outputs.is_not(None))
+        .where(Step.run_id.in_(run_ids), Step.executor == StepExecutor.GITHUB, Step.outputs.is_not(None))
         .order_by(Step.ended_at, Step.attempt)
     )
     found: dict[str, str] = {}
@@ -164,6 +164,6 @@ def prs_of(outputs: Sequence[OutputOut], label: str | None) -> list[RunPR]:
     return [
         RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=out.state, label=label)
         for out in outputs
-        if out.kind == OutputKind.CHANGE_SET
+        if out.output_type == OutputType.CHANGE_SET
         for pr in _change_set_prs(out.data)
     ]

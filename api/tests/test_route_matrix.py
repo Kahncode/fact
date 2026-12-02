@@ -1,5 +1,5 @@
 """
-The route matrix: every route allows exactly what its policy says to every kind of caller (`19-cloud.md`, Auth).
+The route matrix: every route allows exactly what its policy says to every caller (`19-cloud.md`, Auth).
 
 Each route of `route_matrix_oracle.TABLE` is sent by every principal (people of each role and a factory admin
 among them) about a public, a private and an internal

@@ -2,7 +2,7 @@
 The runner pools and their pool tokens, for the factory's Settings page (`user` routes).
 
 - `GET /api/v1/pools`: each pool of the factory settings with its tokens not revoked (and any other pool that still
-  has some, `kind` null), never a token itself, its connected runners (`fact.api.capacity`) with why they take no
+  has some, `pool_type` null), never a token itself, its connected runners (`fact.api.capacity`) with why they take no
   new run, if they do not (`hold`), and the pause that holds it now, with who set it and until when (`pause`).
 - `POST /api/v1/pools/{pool}/tokens`: create one (201); the response is the only time the token is shown.
 - `DELETE /api/v1/pools/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
@@ -40,7 +40,7 @@ class PoolTokenOut(BaseModel):
 
 class RunnerPoolOut(BaseModel):
     name: str
-    kind: str | None  # null: a pool the factory settings no longer define, which still has tokens
+    pool_type: str | None  # null: a pool the factory settings no longer define, which still has tokens
     tokens: list[PoolTokenOut]
     runners: list[RunnerSeen] = Field(default_factory=list)  # connected: seen within the last two minutes
     hold: str = ""  # why its runners take no new run: none connected, none free
@@ -74,21 +74,21 @@ def _defined(request: Request, pool: str) -> None:
 @router.get("/pools")
 async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
     rows = await tokens.active(session)
-    kinds: dict[str, str | None] = {p.name: p.kind for p in request.app.state.settings.pools}
+    pool_types: dict[str, str | None] = {p.name: p.type for p in request.app.state.settings.pools}
     for row in rows:
-        kinds.setdefault(row.pool, None)
+        pool_types.setdefault(row.pool, None)
     runners = await connected(session, datetime.now(UTC))
     pauses = await effective_pauses(request.app.state.settings, session)
     return [
         RunnerPoolOut(
             name=name,
-            kind=kind,
+            pool_type=pool_type,
             tokens=[_out(r) for r in rows if r.pool == name],
             runners=runners.get(name, []),
             hold=capacity_hold(name, runners.get(name, [])),
             pause=pauses.get(name),
         )
-        for name, kind in kinds.items()
+        for name, pool_type in pool_types.items()
     ]
 
 

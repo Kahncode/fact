@@ -13,7 +13,7 @@ import pytest
 from fact.api.app import create_app
 from fact.api.auth import PUBLIC, USER, AuthClass, UnclassedRouteError, mount, pool_tokens
 from fact.api.auth.guard import route_classes
-from fact.api.auth.policy import Kind, factory_admin, public, route_policies
+from fact.api.auth.policy import PolicyType, factory_admin, public, route_policies
 from fact.api.auth.session import COOKIE
 from fact.api.auth.sign_in import CODE_LIFETIME, create_code
 from fact.api.route_policies import (
@@ -63,7 +63,7 @@ def test_every_route_declares_one_class_and_one_policy_and_only_health_version_a
         for method in ctx.methods or ()
     }
     assert [route for route, found in policies.items() if len(found) != 1] == []
-    assert {path for (_, path), found in policies.items() if found[0].kind is Kind.PUBLIC} == PUBLIC_PATHS
+    assert {path for (_, path), found in policies.items() if found[0].policy_type is PolicyType.PUBLIC} == PUBLIC_PATHS
 
 
 def test_the_route_policies_match_the_committed_snapshot(settings: Settings) -> None:
@@ -110,13 +110,13 @@ async def anonymous(app: FastAPI) -> AsyncIterator[AsyncClient]:
         yield c
 
 
-def _credentials(app: FastAPI, kind: str) -> dict[str, str]:
+def _credentials(app: FastAPI, credential: str) -> dict[str, str]:
     """Return the headers of one credential, all valid: a cookie write comes from the API's own origin."""
-    if kind == "runner":
+    if credential == "runner":
         return {"Authorization": f"Bearer {app.state.runner_token}", "X-Fact-Machine-Id": "machine-1"}
-    if kind == "cookie":
+    if credential == "cookie":
         return {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}", "Origin": "http://localhost"}
-    return {"Authorization": "Bearer not-the-token"} if kind == "wrong" else {}
+    return {"Authorization": "Bearer not-the-token"} if credential == "wrong" else {}
 
 
 def _admit_anonymous(app: FastAPI) -> set[tuple[str, str]]:
@@ -137,13 +137,13 @@ async def test_no_route_answers_without_a_valid_credential_of_its_class(app: Fas
         if path in PUBLIC_PATHS:
             continue
         url = re.sub(r"\{[^}]+\}", "x", path)
-        for kind in ["none", "wrong", *OTHER_CLASSES.get(cls, [])]:
+        for credential in ["none", "wrong", *OTHER_CLASSES.get(cls, [])]:
             refused = {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}
-            if kind == "none" and (method, path) in open_to_anonymous:
+            if credential == "none" and (method, path) in open_to_anonymous:
                 refused.add(HTTPStatus.NOT_FOUND)  # project `x` is not public: it does not exist (`test_public`)
-            response = await anonymous.request(method, url, headers=_credentials(app, kind), json={})
+            response = await anonymous.request(method, url, headers=_credentials(app, credential), json={})
             if response.status_code not in refused:
-                answered.append((method, path, kind, response.status_code))
+                answered.append((method, path, credential, response.status_code))
     assert answered == []
 
 

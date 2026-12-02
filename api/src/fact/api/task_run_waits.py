@@ -17,7 +17,7 @@ from typing import Any
 
 from fact.api.run_schemas import CurrentStage
 from fact.core.activity_contract import WAIT_FOR_CI, WAIT_FOR_REVIEW
-from fact.core.enums import RunStatus, StepKind, StepStatus
+from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.models import Run, Step
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -43,14 +43,14 @@ _STAGE_WAITS = {WAIT_FOR_REVIEW: RunWait.review, WAIT_FOR_CI: RunWait.ci}
 def _wait(step: Any) -> RunWait | None:  # noqa: ANN401 - a row of `_latest`
     if step.status == StepStatus.FINISHED:
         return None
-    if step.kind == StepKind.GATE and step.status == StepStatus.WAITING:
+    if step.executor == StepExecutor.GATE and step.status == StepStatus.WAITING:
         return RunWait.gate
     return _STAGE_WAITS.get(step.stage_id)
 
 
 async def _latest(session: AsyncSession, run_ids: list[str]) -> dict[str, Any]:
     """Each run's latest step not finished, else its latest step."""
-    columns = (Step.run_id, Step.stage_id, Step.kind, Step.status)
+    columns = (Step.run_id, Step.stage_id, Step.executor, Step.status)
     times = (Step.queued_at, Step.started_at)
     rows = (await session.execute(select(*columns, *times).where(Step.run_id.in_(run_ids)))).all()
     floor = datetime.min.replace(tzinfo=UTC)

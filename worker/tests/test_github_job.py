@@ -15,7 +15,7 @@ import httpx
 import pytest
 import yaml
 from fact.core.activity_contract import github_runner_queue
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github.actions import run_name
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
@@ -59,7 +59,7 @@ async def test_in_job_mode_command_output_and_a_logged_token_reach_only_the_jobs
         job_log = tmp_path / "job.log"
         with job_output(job_log, "production"):
             get_logger("test").info("github_job_started", run_id=RUN, token=TOKEN)
-            async with reporter.step(RUN, "implement", StepKind.SHELL, 1) as step:
+            async with reporter.step(RUN, "implement", StepExecutor.SHELL, 1) as step:
                 command = f"print('compiled {TOKEN}'); import sys; print('warning {TOKEN}', file=sys.stderr)"
                 subprocess.run([sys.executable, "-c", command], check=True, timeout=30)  # noqa: S603, ASYNC221
                 step.log(f"step output {TOKEN}")
@@ -141,7 +141,7 @@ async def test_the_job_polls_only_its_runs_queue_and_exits_once_the_run_ends(
     settings: Settings, tmp_path: Path, last: httpx.Response, ended: str
 ) -> None:
     env = await time_skipping_env()
-    pool = RunnerPoolSettings(name="actions", kind="github")
+    pool = RunnerPoolSettings(name="actions", type="github")
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, tmp_path, VERSION, (), pool=pool)
     running = httpx.Response(200, json={"run_id": RUN, "status": "running"})
     seen: list[str] = []

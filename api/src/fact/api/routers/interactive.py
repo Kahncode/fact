@@ -17,9 +17,9 @@ from fact.api.auth.policy import project, service
 from fact.api.auth.resolvers import by_run
 from fact.api.deps import get_session
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
-from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorKind, MessageSource
+from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
-from fact.core.gates import SEND_MESSAGE, STATUS, SessionAction, SessionActionKind, SessionStatus, WorkflowStatus
+from fact.core.gates import SEND_MESSAGE, STATUS, SessionAction, SessionActionType, SessionStatus, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
@@ -48,7 +48,7 @@ class OutputIn(BaseModel):
 
 
 class RecordedMessageIn(BaseModel):
-    author_kind: AuthorKind
+    author_type: AuthorType
     author: str = Field(max_length=AUTHOR_MAX_CHARS)
     source: MessageSource
     body: str
@@ -64,7 +64,7 @@ class MessageOut(BaseModel):
     id: int
     run_id: str
     stage_id: str | None
-    author_kind: AuthorKind
+    author_type: AuthorType
     author: str
     source: MessageSource
     body: str
@@ -103,7 +103,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     """Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking)."""
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
-    action = SessionAction(action=SessionActionKind.SEND, text=body.text, author=author_of(request))
+    action = SessionAction(action=SessionActionType.SEND, text=body.text, author=author_of(request))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.message", run.id, detail={"text": body.text})
     return await touch(session, run)
@@ -117,7 +117,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     Apply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
-    action = SessionAction(action=SessionActionKind.EDIT, output=body.output, author=author_of(request))
+    action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=author_of(request))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.edit", run.id)
     return await touch(session, run)
@@ -126,7 +126,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
 @router.post("/runs/{run_id}/session/apply", dependencies=[USER, project("write", by_run())])
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
-    action = SessionAction(action=SessionActionKind.APPLY, author=author_of(request))
+    action = SessionAction(action=SessionActionType.APPLY, author=author_of(request))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.apply", run.id)
     return await touch(session, run)
@@ -135,7 +135,7 @@ async def apply(run_id: str, request: Request, session: Session) -> Touched:
 @router.post("/runs/{run_id}/session/finish", dependencies=[USER, project("write", by_run())])
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
-    action = SessionAction(action=SessionActionKind.FINISH, author=author_of(request))
+    action = SessionAction(action=SessionActionType.FINISH, author=author_of(request))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.finish", run.id)
     return await touch(session, run)

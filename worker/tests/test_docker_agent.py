@@ -95,7 +95,7 @@ class Sandbox:
     """The run's container, and an agent step on it with Claude Code as the harness."""
 
     def __init__(self, settings: Settings, image: str, client: httpx.AsyncClient, tmp_path: Path) -> None:
-        pool = RunnerPoolSettings(name="docker", kind="docker", memory="512m", cpus=1, pids=256)
+        pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
         self.runner = DockerRunner(settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git")
         harness = ClaudeCodeHarness(self.runner, oauth_token=OAUTH)
         reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")

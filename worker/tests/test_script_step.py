@@ -13,7 +13,7 @@ from fact.core.activity_contract import (
     SCRIPT_STEP,
     ScriptStepInput,
 )
-from fact.core.enums import NotificationKind, OutputKind, RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, OutputType, RunOutcome, StepOutcome
 from fact.core.settings import Settings
 from fact.core.types import RunResult, StepResult, WorkspaceHandle
 from fact.sdk.script import REPORT_SLACK
@@ -36,7 +36,7 @@ data = json.load(open(os.environ["FACT_INPUT"]))
 print("greeting", data["name"])
 print("a warning", file=sys.stderr)
 with open(os.environ["FACT_EVENTS"], "a") as events:
-    events.write(json.dumps({"output": {"kind": "deployment", "url": "https://preview.example/" + data["name"]}}) + "\\n")
+    events.write(json.dumps({"output": {"output_type": "deployment", "url": "https://preview.example/" + data["name"]}}) + "\\n")
     events.write(json.dumps({"notify": {"title": "Preview is up"}}) + "\\n")
 text = "hello " + data["name"]
 json.dump({"text": text, "length": len(text)}, open(os.environ["FACT_RESULT"], "w"))
@@ -110,9 +110,12 @@ async def test_a_script_gets_its_input_returns_its_output_and_records_outputs(
     assert result.outcome == RunOutcome.SUCCEEDED
     assert result.summary == "hello widget (12)"  # the result, as the `Reply` model
     (recorded,) = fakes.of(RECORD_OUTPUT)
-    assert (recorded.output.kind, recorded.output.url) == (OutputKind.DEPLOYMENT, "https://preview.example/widget")
+    assert (recorded.output.output_type, recorded.output.url) == (
+        OutputType.DEPLOYMENT,
+        "https://preview.example/widget",
+    )
     assert [o.key for o in result.outputs] == ["deployment"]
-    notices = [n.title for n in fakes.of(NOTIFY) if n.kind == NotificationKind.STEP_NOTICE]
+    notices = [n.title for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.STEP_NOTICE]
     assert notices == ["Preview is up"]
     log = await _log(client, run_id, "greet")
     assert "greeting widget" in log

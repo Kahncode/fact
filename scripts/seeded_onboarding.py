@@ -27,14 +27,14 @@ GATE_ID = "configure-1"
 RUN = {"workflow_id": f"seed-onboard-{PROJECT}", "workflow_type": "onboard"}
 # the `onboard` workflow's stages (docs/spec/12-integrations.md, Onboarding a project)
 MANIFEST = [
-    {"id": "detect", "label": "Detect", "kind": "github"},
-    {"id": "configure", "label": "Configure", "kind": "gate"},
-    {"id": "scaffold", "label": "Scaffold", "kind": "shell"},
-    {"id": "write", "label": "Write the config", "kind": "agent"},
-    {"id": "check", "label": "Check", "kind": "shell", "loops_to": "write"},
-    {"id": "review", "label": "Review", "kind": "gate"},
-    {"id": "pr", "label": "Onboarding PR", "kind": "github"},
-    {"id": "activate", "label": "Activate", "kind": "github"},
+    {"id": "detect", "label": "Detect", "executor": "github"},
+    {"id": "configure", "label": "Configure", "executor": "gate"},
+    {"id": "scaffold", "label": "Scaffold", "executor": "shell"},
+    {"id": "write", "label": "Write the config", "executor": "agent"},
+    {"id": "check", "label": "Check", "executor": "shell", "loops_to": "write"},
+    {"id": "review", "label": "Review", "executor": "gate"},
+    {"id": "pr", "label": "Onboarding PR", "executor": "github"},
+    {"id": "activate", "label": "Activate", "executor": "github"},
 ]
 ONBOARD_TASKS = f"fact:{FACTORY_PROJECT}/onboard-"
 STARTING: set[asyncio.Task[None]] = set()  # the starts being recorded, kept from the garbage collector
@@ -66,7 +66,7 @@ async def seed_onboarding(
     started = datetime.now(UTC) - timedelta(minutes=2)
     update = {"status": "running", "manifest": MANIFEST, "started_at": started.isoformat()}
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json=update))
-    detect = {"stage_id": "detect", "kind": "github", "started_at": started.isoformat()}
+    detect = {"stage_id": "detect", "executor": "github", "started_at": started.isoformat()}
     step = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=detect))
     ended = (started + timedelta(seconds=20)).isoformat()
     _ok(
@@ -74,15 +74,15 @@ async def seed_onboarding(
             f"/api/v1/steps/{step['id']}", json={"status": "finished", "outcome": "passed", "ended_at": ended}
         )
     )
-    gate = {"stage_id": "configure", "kind": "gate", "started_at": ended}
+    gate = {"stage_id": "configure", "executor": "gate", "started_at": ended}
     step = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=gate))
-    outputs = {"gate_id": GATE_ID, "kind": "configure", "details": {"summary": QUESTION}}
+    outputs = {"gate_id": GATE_ID, "stage": "configure", "details": {"summary": QUESTION}}
     _ok(await client.patch(f"/api/v1/steps/{step['id']}", json={"status": "waiting", "outputs": outputs}))
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json={"status": "waiting"}))
     notification = {
         "run_id": run["id"],
         "dedupe_key": f"{run['id']}:gate:{GATE_ID}",
-        "kind": "gate_waiting",
+        "notification_type": "gate_waiting",
         "title": f"{key} waits for you at gate {GATE_ID} (configure)",
         "body": QUESTION,
     }
@@ -96,7 +96,7 @@ async def move_on(client: httpx.AsyncClient, run_id: str, stage: str) -> None:
     if stage not in ids or ids.index(stage) + 1 >= len(ids):
         return
     following = manifest[ids.index(stage) + 1]
-    body = {"stage_id": following["id"], "kind": following["kind"], "started_at": datetime.now(UTC).isoformat()}
+    body = {"stage_id": following["id"], "executor": following["executor"], "started_at": datetime.now(UTC).isoformat()}
     _ok(await client.post(f"/api/v1/runs/{run_id}/steps", json=body))
 
 
@@ -124,6 +124,6 @@ async def _started(client: Callable[[], httpx.AsyncClient], run_id: str) -> None
         )
         _ok(
             await api.post(
-                f"/api/v1/runs/{run_id}/steps", json={"stage_id": "detect", "kind": "github", "started_at": now}
+                f"/api/v1/runs/{run_id}/steps", json={"stage_id": "detect", "executor": "github", "started_at": now}
             )
         )

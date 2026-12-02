@@ -31,8 +31,8 @@ def _activity_error(cause: BaseException) -> ActivityError:
     return error
 
 
-def _timeout(kind: TimeoutType, details: list[Any]) -> TemporalTimeoutError:
-    return TemporalTimeoutError("timed out", type=kind, last_heartbeat_details=details)
+def _timeout(timeout_type: TimeoutType, details: list[Any]) -> TemporalTimeoutError:
+    return TemporalTimeoutError("timed out", type=timeout_type, last_heartbeat_details=details)
 
 
 @pytest.mark.parametrize(

@@ -40,7 +40,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.converse import comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES
 
-QUESTION_KIND = "needs_human"  # the gate's kind, and its stage
+QUESTION_STAGE = "needs_human"  # the stage of the gate a question opens
 ANSWER_STAGE = "answer"
 ANSWER_DECISIONS = ("continue", "ask", "stop")
 _ISSUE_KEY = re.compile(r"gh:([^/#\s]+/[^/#\s]+)#(\d+)")
@@ -115,7 +115,7 @@ class AskSteps(Component):
         how = f"Answer by mentioning @{slug} in a comment here, or approve or reject" if slug else "Approve or reject"
         need = f"the {stage_id} session asks:\n\n{_quote(question)}\n\n{how} it in fact's inbox."
         details = {"summary": f"{stage_id} asks: {question}", "question": question, "stage": stage_id}
-        gate, step_id = await self.run.human.open_gate(QUESTION_KIND, details, need)
+        gate, step_id = await self.run.human.open_gate(QUESTION_STAGE, details, need)
         thread: list[Comment] = []
         if issue and slug:
             thread = await self._watch_issue(gate, (stage_id, session), issue, question)

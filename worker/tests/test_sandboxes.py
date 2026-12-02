@@ -35,7 +35,7 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.10"
+fact: "~0.11"
 repositories: [{full_name: acme/home, role: app}]
 workflows: {default: boxed}
 runner_pool: docker
@@ -81,7 +81,7 @@ def _sandbox_files(names: tuple[str, ...] = ("tiny", "base"), dockerfile: str = 
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     """Return the factory settings with the `docker` pool the project names."""
     config = tmp_path / "fact.yaml"
-    pools = "pools: [{name: docker, kind: docker}]\n"
+    pools = "pools: [{name: docker, type: docker}]\n"
     config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n{pools}", encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()

@@ -13,7 +13,13 @@ async def _run_id(client: AsyncClient) -> str:
 
 
 def _body(run_id: str | None, key: str, **extra: object) -> dict[str, Any]:
-    return {"run_id": run_id, "kind": "gate_waiting", "title": f"waiting: {key}", "dedupe_key": key, **extra}
+    return {
+        "run_id": run_id,
+        "notification_type": "gate_waiting",
+        "title": f"waiting: {key}",
+        "dedupe_key": key,
+        **extra,
+    }
 
 
 async def test_same_dedupe_key_is_one_notification(client: AsyncClient) -> None:
@@ -62,12 +68,12 @@ async def test_notification_errors(client: AsyncClient) -> None:
     assert no_run.status_code == HTTPStatus.CREATED  # a notification need not belong to a run
 
 
-async def test_severity_defaults_by_kind_and_project_comes_from_the_run(client: AsyncClient) -> None:
+async def test_severity_defaults_by_notification_type_and_project_comes_from_the_run(client: AsyncClient) -> None:
     run_id = await _run_id(client)
     gate = (await client.post("/api/v1/notifications", json=_body(run_id, "g"))).json()
-    empty = _body(run_id, "e", kind="run_finished", severity="warning")
+    empty = _body(run_id, "e", notification_type="run_finished", severity="warning")
     nothing = (await client.post("/api/v1/notifications", json=empty)).json()
-    refused = _body(None, "r", kind="error", project="fact")
+    refused = _body(None, "r", notification_type="error", project="fact")
     error = (await client.post("/api/v1/notifications", json=refused)).json()
     run = (await client.get(f"/api/v1/runs/{run_id}")).json()
 
@@ -83,9 +89,9 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
     ids = {}
     for key, run, extra in (
         ("gate", run_id, {}),
-        ("failed", run_id, {"kind": "run_failed"}),
+        ("failed", run_id, {"notification_type": "run_failed"}),
         ("remote", None, {"project": "remote"}),
-        ("done", run_id, {"kind": "run_finished"}),
+        ("done", run_id, {"notification_type": "run_finished"}),
     ):
         ids[key] = (await client.post("/api/v1/notifications", json=_body(run, key, **extra))).json()["id"]
     await client.post(f"/api/v1/notifications/{ids['done']}/read")  # it asks nothing: read, it is resolved
@@ -101,7 +107,7 @@ async def test_the_inbox_is_one_list_filtered_by_scope_and_counted(client: Async
     assert await listed(project="remote") == [ids["remote"]]
     assert await listed(resolved="true") == [ids["done"]]
     assert len(await listed(resolved="all")) == len(ids)
-    assert await listed(kind="run_failed") == [ids["failed"]]
+    assert await listed(notification_type="run_failed") == [ids["failed"]]
     assert await listed(severity="warning") == [ids["remote"], ids["gate"]]
     page = (await client.get("/api/v1/notifications", params={"limit": 1, "offset": 1})).json()
     assert [n["id"] for n in page["items"]] == [ids["failed"]]

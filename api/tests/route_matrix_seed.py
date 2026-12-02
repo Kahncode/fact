@@ -56,7 +56,7 @@ repositories:
   - full_name: o/{name}
     role: app
 task_source:
-  kind: github
+  type: github
   repo: o/{name}
 workflows:
   default: standard
@@ -65,7 +65,7 @@ runner_pool: local
 
 
 class MissingFixtureError(AssertionError):
-    """A route's path parameter is of a kind the matrix has no value for: seed one (`_seed_project`, `_seed_shared`)."""
+    """A route's path parameter names a fixture the matrix has no value for: seed one (`_seed_project`, `_seed_shared`)."""
 
 
 @dataclass
@@ -78,33 +78,33 @@ class Seeded:
     tokens: dict[str, str] = field(default_factory=dict)  # pool -> a pool token of it
     cookies: dict[str, str] = field(default_factory=dict)  # a person's name (`PEOPLE`) -> their session cookie
 
-    def value(self, kind: str, project: str) -> str:
-        if kind in self.owned[project]:
-            return self.owned[project][kind]
-        if kind in self.shared:
-            return self.shared[kind]
-        msg = f"no fixture for path parameter kind {kind!r}"
+    def value(self, fixture: str, project: str) -> str:
+        if fixture in self.owned[project]:
+            return self.owned[project][fixture]
+        if fixture in self.shared:
+            return self.shared[fixture]
+        msg = f"no fixture for path parameter {fixture!r}"
         raise MissingFixtureError(msg)
 
 
-def param_kind(path: str, param: str) -> str:
-    """Return the kind of a path parameter: `key:path` is an artifact key under the stores, else a task key."""
+def fixture_name(path: str, param: str) -> str:
+    """Return the fixture a path parameter takes: `key:path` is an artifact key under the stores, else a task key."""
     if param == "key:path":
         return "artifact_key" if path.startswith(("/api/v1/artifacts/", "/api/v1/presigned/")) else "task_key"
     return param
 
 
-def kinds(path: str) -> list[str]:
-    return [param_kind(path, p) for p in PARAM.findall(path)]
+def fixture_names(path: str) -> list[str]:
+    return [fixture_name(path, p) for p in PARAM.findall(path)]
 
 
 def fill(seeded: Seeded, path: str, project: str, nested: str | None = None) -> str:
     """Return `path` with `project`'s values; with `nested`, its resources are `nested`'s (the wrong project's)."""
 
     def one(match: re.Match[str]) -> str:
-        kind = param_kind(path, match.group(1))
-        owner = project if nested is None or kind == "project" else nested
-        return quote(seeded.value(kind, owner), safe="/:")
+        fixture = fixture_name(path, match.group(1))
+        owner = project if nested is None or fixture == "project" else nested
+        return quote(seeded.value(fixture, owner), safe="/:")
 
     return PARAM.sub(one, path)
 
@@ -196,7 +196,7 @@ async def _seed_project(app: FastAPI, name: str, visibility: str, *, internal: b
                 workflow_type="standard",
             )
         )
-        step = Step(run_id=run_id, stage_id="implement", kind="agent", attempt=1, status=StepStatus.FINISHED)
+        step = Step(run_id=run_id, stage_id="implement", executor="agent", attempt=1, status=StepStatus.FINISHED)
         step.started_at = step.ended_at = now
         session.add(step)
         title = f"{name} task title"
@@ -219,14 +219,14 @@ def _notification(project_id: int, run_id: str, name: str) -> Notification:
         project_id=project_id,
         run_id=run_id,
         task_key=task_key(name),
-        kind="gate_waiting",
+        notification_type="gate_waiting",
         title=f"{name} waits at {GATE}",
         dedupe_key=f"gate_waiting:{run_id}:{GATE}",
     )
 
 
 async def _seed_shared(seeded: Seeded, now: datetime) -> None:
-    """Fill the kinds no project owns: the public project's notification, pool `local` and a token of it to revoke."""
+    """Fill the fixtures no project owns: the public project's notification, pool `local` and a token of it to revoke."""
     async with seeded.app.state.sessions() as session:
         for pool in [POOL, OTHER_POOL]:
             seeded.tokens[pool] = (await pool_tokens.create(session, pool, "matrix", now=now)).token

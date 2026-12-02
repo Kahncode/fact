@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 DEFAULT_POOL = "local"  # the pool a project naming none runs on, and the only one when `fact.yaml` defines none
 POOL_NAME = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"  # it names the runner queue `runner-<pool>`
+PoolType = Literal["local", "docker", "github"]  # where its runs execute: this machine, a container, or a GitHub job
 DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})  # the run's container: `docker`, `github`
 CONTAINER_POOLS = frozenset({"docker", "github"})  # the pools that run each run in its own container
 GITHUB_POOL = "github"  # a pool whose runs each dispatch a GitHub Actions job, the run's only runner
@@ -38,7 +39,7 @@ class RunnerPoolSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(pattern=POOL_NAME)
-    kind: Literal["local", "docker", "github"] = "local"
+    type: PoolType = "local"
     max_concurrent_runs: int = Field(default=2, ge=1)  # runs queued, running or waiting, of every project on it
     memory: str = Field(default="8g", pattern=r"^[0-9]+[bkmgBKMG]?$")  # `docker run --memory`
     cpus: float = Field(default=4, gt=0)
@@ -53,20 +54,20 @@ class RunnerPoolSettings(BaseModel):
 
     @model_validator(mode="after")
     def _container_fields_only_on_container_pools(self) -> Self:
-        if self.kind not in CONTAINER_POOLS and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
-            msg = f"{', '.join(misplaced)}: only for kind docker or github, not {self.kind}"
+        if self.type not in CONTAINER_POOLS and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
+            msg = f"{', '.join(misplaced)}: only for type docker or github, not {self.type}"
             raise ValueError(msg)
-        if self.kind != GITHUB_POOL and (
+        if self.type != GITHUB_POOL and (
             misplaced := sorted({"workflow", "job_deadline_margin"} & self.model_fields_set)
         ):
-            msg = f"{', '.join(misplaced)}: only for kind github, not {self.kind}"
+            msg = f"{', '.join(misplaced)}: only for type github, not {self.type}"
             raise ValueError(msg)
         return self
 
     @property
     def runner_workflow(self) -> str | None:
         """The runner workflow each run dispatches (`github`); None for a pool whose runners poll its queue."""
-        return self.workflow if self.kind == GITHUB_POOL else None
+        return self.workflow if self.type == GITHUB_POOL else None
 
 
 def check_blocks(pools: list[RunnerPoolSettings]) -> None:

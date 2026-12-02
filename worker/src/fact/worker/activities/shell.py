@@ -11,7 +11,7 @@ import time
 from collections import deque
 
 from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP, FactDirChangedInput, ShellStepInput
-from fact.core.enums import StepKind, StepOutcome
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_CHECK, FACTORY_ROLE, check_command
 from fact.core.project_config import (
     FACT_DIR,
@@ -19,7 +19,7 @@ from fact.core.project_config import (
     REPO_FILE,
     ConfigError,
     RepoConfig,
-    parse_project_config,
+    parse_project_repositories,
     parse_repo_config,
 )
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
@@ -64,7 +64,7 @@ class ShellActivities:
     @activity.defn(name=SHELL_STEP)
     async def shell_step(self, spec: ShellStepInput) -> StepResult:
         name = spec.check if len(spec.handle.repos) <= 1 else f"{spec.check} ({spec.repo})"
-        async with self._reporter.step(spec.run_id, spec.stage_id, StepKind.SHELL, spec.attempt, name=name) as step:
+        async with self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.SHELL, spec.attempt, name=name) as step:
             await self._run_check(spec, step)
         if step.result is None:
             msg = "step ended without a result"
@@ -102,10 +102,10 @@ class ShellActivities:
         relative = f"{FACT_DIR}/{PROJECT_FILE}"
         try:
             text = await read_text(self._runner, spec.handle, worktree, relative)
-            config = None if text is None else parse_project_config(text, f"{spec.repo}:{relative}")
+            # only `repositories`: a branch that changes another key of its project.yaml stays checked by its own SDK
+            repos = [] if text is None else parse_project_repositories(text, f"{spec.repo}:{relative}")
         except ConfigError, RunnerError, UnicodeDecodeError:
             return False  # the check itself reports a project.yaml it cannot read
-        repos = config.repositories if config is not None else []
         return any(r.full_name == spec.repo and r.role == FACTORY_ROLE for r in repos)
 
     async def _run_check(self, spec: ShellStepInput, step: StepContext) -> None:
