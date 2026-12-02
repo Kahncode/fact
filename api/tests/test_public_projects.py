@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
+from fact.api import organizations
 from fact.api.auth import USER, UnclassedRouteError, mount
 from fact.api.auth.policy import project, route_policies
 from fact.api.auth.resolvers import by_project
@@ -20,6 +21,7 @@ from fact.api.events import ChangeEvent, ChangeType
 from fact.api.routers.stream import MAX_HELD_LINE
 from fact.core.artifacts import step_key
 from fact.core.enums import ProjectVisibility, StepStatus
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
 from fact.core.models import MirroredTask, Project, Run, Step
 from fact.core.scrub import MARKER
@@ -57,12 +59,14 @@ async def seeded(app: FastAPI) -> FastAPI:
     app.state.temporal = _Temporal()
     now = datetime.now(UTC)
     async with app.state.sessions() as session, session.begin():
+        orgs = await organizations.ensure(session)
         for name, visibility, internal in [
             ("pub", "public", False),
             ("priv", "private", False),
             ("inner", "public", True),
         ]:
-            row = Project(name=name, home_repo=f"o/{name}", visibility=visibility, internal=internal)
+            organization = orgs[FACTORY_ORGANIZATION if internal else DEFAULT_ORGANIZATION]
+            row = Project(name=name, home_repo=f"o/{name}", visibility=visibility, organization=organization)
             session.add(row)
             await session.flush()
             run_id = f"r-{name}"

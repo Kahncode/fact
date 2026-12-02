@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
+from fact.api import organizations
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
@@ -73,9 +74,14 @@ async def home_default_branch(settings: Settings, home: str) -> str:
     return str(body.get("default_branch") or "main")
 
 
-async def register(session: AsyncSession, name: str, home: str, default_branch: str) -> Project:
-    """Add the project `onboarding`, its home its one repository (its workspace while it onboards); not committed."""
-    project = Project(name=name, home_repo=home, status=ProjectStatus.ONBOARDING)
+async def register(session: AsyncSession, settings: Settings, name: str, home: str, default_branch: str) -> Project:
+    """
+    Add the project `onboarding`, its home its one repository (its workspace while it onboards); not committed.
+
+    Its organization is `_factory` in a dev environment, else `default` (`fact.api.organizations`).
+    """
+    organization = await organizations.for_new_project(session, settings, name)
+    project = Project(name=name, home_repo=home, status=ProjectStatus.ONBOARDING, organization=organization)
     session.add(project)
     await session.flush()
     session.add(Repository(project_id=project.id, full_name=home, role=HOME_ROLE, default_branch=default_branch))

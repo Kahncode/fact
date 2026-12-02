@@ -3,9 +3,9 @@ audit log: `audit_log` (every action a person takes, with their user id) and `ru
 
 Additive: one new table and one nullable column.
 
-Revision ID: a6c8e0f2b4d7
-Revises: f5b7c9d1e3a6
-Create Date: 2026-12-02 08:00:00.000000
+Revision ID: c7e9a1b3d5f8
+Revises: a6c8e0f2b4d7
+Create Date: 2026-12-02 09:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "a6c8e0f2b4d7"  # pragma: allowlist secret
-down_revision: str | None = "f5b7c9d1e3a6"  # pragma: allowlist secret
+revision: str = "c7e9a1b3d5f8"  # pragma: allowlist secret
+down_revision: str | None = "a6c8e0f2b4d7"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
