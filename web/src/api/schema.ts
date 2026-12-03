@@ -3808,6 +3808,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            end?: components["schemas"]["RunEnd"] | null;
             /** Ended At */
             ended_at: string | null;
             /** Fact Version */
@@ -3867,6 +3868,25 @@ export interface components {
             /** Workflow Type */
             workflow_type: string;
         };
+        /**
+         * RunEnd
+         * @description The stage that ended the run, the attempt number of its last step, its limit of attempts and how it ended.
+         */
+        RunEnd: {
+            /** Attempt */
+            attempt: number;
+            cause: components["schemas"]["RunEndCause"];
+            /** Limit */
+            limit?: number | null;
+            /** Stage */
+            stage: string;
+        };
+        /**
+         * RunEndCause
+         * @description How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.
+         * @enum {string}
+         */
+        RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -4087,6 +4107,7 @@ export interface components {
         RunUpdate: {
             /** Config Version */
             config_version?: string | null;
+            end?: components["schemas"]["RunEnd"] | null;
             /** Ended At */
             ended_at?: string | null;
             /** Fact Version */

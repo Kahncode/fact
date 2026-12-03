@@ -4,6 +4,7 @@ from typing import Protocol
 
 from fact.core.activity_contract import AGENT_STEP, RECORD_OUTPUT, RECORD_RUN_FINISHED, SHELL_STEP, ShellStepInput
 from fact.core.enums import RunOutcome
+from fact.core.run_end import RunEnd
 
 
 class Calls(Protocol):
@@ -17,6 +18,12 @@ def agent_sessions(fakes: Calls) -> list[tuple[str, int, str]]:
 def finished(fakes: Calls) -> RunOutcome:
     (finished,) = fakes.of(RECORD_RUN_FINISHED)
     return finished.outcome
+
+
+def finished_end(fakes: Calls) -> RunEnd | None:
+    """Return the `end` the run recorded with its end: which stage ended it and how."""
+    (finished,) = fakes.of(RECORD_RUN_FINISHED)
+    return finished.end
 
 
 def checks(fakes: Calls) -> list[ShellStepInput]:

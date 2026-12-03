@@ -190,6 +190,7 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
         **out.model_dump(),
         **extras.model_dump(),
         manifest=run.manifest,
+        end=run.end,
         steps=[StepOut.model_validate(s) for s in steps],
         needs=await run_needs(session, run_id),
     )

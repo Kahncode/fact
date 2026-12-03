@@ -80,7 +80,9 @@ class ControlActivities:
 
     @activity.defn(name=RECORD_RUN_FINISHED)
     async def record_run_finished(self, spec: RunFinishedInput) -> None:
-        body = {"status": RunStatus.FINISHED, "outcome": spec.outcome, "ended_at": _now()}
+        body: dict[str, Any] = {"status": RunStatus.FINISHED, "outcome": spec.outcome, "ended_at": _now()}
+        if spec.end is not None:  # which stage ended it and how, for the held card
+            body["end"] = spec.end.model_dump(mode="json")
         await self._patch_run(spec.run_id, body)
 
     @activity.defn(name=RECORD_RUN_SLOT)

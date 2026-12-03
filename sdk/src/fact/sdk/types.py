@@ -1,9 +1,18 @@
 """Shared run, step and task types and outcomes, re-exported from `fact.core` for workflow authors."""
 
 from fact.core.activity_contract import Check, CheckResult, Comment, CriterionResult, Reply, ReviewEvent
-from fact.core.enums import ChangeSetState, NotificationType, OutputType, RunOutcome, StepExecutor, StepOutcome
+from fact.core.enums import (
+    ChangeSetState,
+    NotificationType,
+    OutputType,
+    RunEndCause,
+    RunOutcome,
+    StepExecutor,
+    StepOutcome,
+)
 from fact.core.experiments import Assignment, RunExperiments
 from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, WorkflowStatus
+from fact.core.run_end import RunEnd
 from fact.core.types import (
     CHANGE_SET_KEY,
     DEFAULT_ROUTE,
@@ -53,6 +62,8 @@ __all__ = [
     "ReviewEvent",
     "Route",
     "RouteOverride",
+    "RunEnd",
+    "RunEndCause",
     "RunExperiments",
     "RunInput",
     "RunOutcome",

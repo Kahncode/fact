@@ -13,6 +13,7 @@ from fact.core.conversation import RunInstruction
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
+from fact.core.run_end import RunEnd
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -303,12 +304,17 @@ def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
 
 
 class RunResult(_Model):
-    """How a run ended: a generic outcome, the outputs its steps recorded, and a summary (cut to fit a payload)."""
+    """
+    How a run ended: a generic outcome, the outputs its steps recorded, and a summary (cut to fit a payload).
+
+    `end` says, as data, which stage ended a `needs_human` run and how (`RunEnd`), when the framework's loop knows.
+    """
 
     outcome: RunOutcome
     prs: list[PRRef] = Field(default_factory=list)  # the change set's PRs, if it has one
     summary: str = Field(default="")
     outputs: list[RunOutput] = Field(default_factory=list)
+    end: RunEnd | None = None
 
     @field_validator("summary")
     @classmethod

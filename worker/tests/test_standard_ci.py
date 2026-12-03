@@ -8,9 +8,11 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WAIT_FOR_CI,
 )
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
+from fact.core.run_end import RunEnd
 from standard_harness import FakeActivities, agent_sessions, finished, run_standard
 from standard_inputs import PR
+from standard_results import finished_end
 
 MAX_CI_FIX_ATTEMPTS = 2
 
@@ -53,6 +55,13 @@ async def test_exhausted_ci_fixes_need_a_human_with_the_pr_open() -> None:
     assert finished(fakes) == RunOutcome.NEEDS_HUMAN
     assert fakes.of(TEARDOWN_WORKSPACE) == []
     assert fakes.gates(RECORD_GATE_OPENED) == []  # no gate: the run-end hold asks the person on the task
+    end = RunEnd(
+        stage="wait_for_ci",
+        attempt=MAX_CI_FIX_ATTEMPTS + 1,
+        limit=MAX_CI_FIX_ATTEMPTS,
+        cause=RunEndCause.OUT_OF_ATTEMPTS,
+    )
+    assert (result.end, finished_end(fakes)) == (end, end)
 
 
 async def test_ci_that_never_finishes_needs_a_human_without_a_fix() -> None:
@@ -62,6 +71,8 @@ async def test_ci_that_never_finishes_needs_a_human_without_a_fix() -> None:
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert _fix_ci_sessions(fakes) == []
     assert len(fakes.of(WAIT_FOR_CI)) == 1
+    end = RunEnd(stage="wait_for_ci", attempt=1, limit=MAX_CI_FIX_ATTEMPTS, cause=RunEndCause.TIMED_OUT)
+    assert finished_end(fakes) == end
 
 
 async def test_blocked_ci_fix_stops_the_loop() -> None:
@@ -72,6 +83,9 @@ async def test_blocked_ci_fix_stops_the_loop() -> None:
     assert len(_fix_ci_sessions(fakes)) == 1
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1  # nothing new to push
     assert len(fakes.of(WAIT_FOR_CI)) == 1
+    end = finished_end(fakes)
+    assert end is not None
+    assert (end.stage, end.cause) == ("wait_for_ci", RunEndCause.NOT_PASSED)  # a fix that did not pass: no limit hit
 
 
 async def test_ci_fix_without_a_new_commit_stops_the_loop() -> None:

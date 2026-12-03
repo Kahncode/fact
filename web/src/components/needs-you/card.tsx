@@ -16,8 +16,8 @@ export function NeedsYouCard({
   body,
   error,
 }: {
-  /** Why, as one or more full sentences after "Needs you." */
-  reason: string;
+  /** Why, as one or more full sentences after "Needs you."; text has its links made clickable. */
+  reason: ReactNode;
   /** Its buttons, the primary first. */
   children?: ReactNode;
   /** What the person reads or writes before acting: a gate's question and reply, a review's reasons. */
@@ -33,7 +33,8 @@ export function NeedsYouCard({
         <Icon name="gate" className="text-status-waiting" />
       )}
       <span>
-        <span className="font-semibold">Needs you.</span> <LinkifiedText text={reason} />
+        <span className="font-semibold">Needs you.</span>{" "}
+        {typeof reason === "string" ? <LinkifiedText text={reason} /> : reason}
       </span>
     </p>
   );

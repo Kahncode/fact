@@ -15,6 +15,7 @@ from fact.core.enums import (
     StepOutcome,
 )
 from fact.core.gates import GateDecision
+from fact.core.run_end import RunEnd
 from fact.core.types import (
     DEFAULT_ROUTE,
     MergeMethod,
@@ -383,6 +384,7 @@ class RunStartedInput(_Input):
 class RunFinishedInput(_Input):
     run_id: str
     outcome: RunOutcome
+    end: RunEnd | None = None  # which stage ended a `needs_human` run and how, when the framework's loop knows
 
 
 class RecordOutputInput(_Input):

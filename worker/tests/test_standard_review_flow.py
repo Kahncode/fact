@@ -20,11 +20,13 @@ from fact.core.activity_contract import (
     WAIT_FOR_REVIEW,
     Comment,
 )
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
+from fact.core.run_end import RunEnd
 from fact.core.types import StepResult
 from fact.worker.loader import sandbox_runner
 from standard_harness import FakeActivities, agent_sessions, finished, run_standard
 from standard_inputs import PR, REPO
+from standard_results import finished_end
 from standard_variants import Reviewed
 from temporalio.client import WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -86,6 +88,7 @@ async def test_an_approved_pr_still_out_of_date_after_its_base_merges_ends_the_r
 
     assert (result.outcome, [pr.number for pr in result.prs]) == (RunOutcome.NEEDS_HUMAN, [PR.number])
     assert len(fakes.of(SYNC_BASE)) == 5  # `max_approved_syncs`  # noqa: PLR2004
+    assert finished_end(fakes) == RunEnd(stage="sync_base", attempt=5, limit=5, cause=RunEndCause.OUT_OF_ATTEMPTS)
 
 
 @pytest.mark.parametrize("review_event_type", ["approved", "changes_requested"])
@@ -94,6 +97,7 @@ async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(
     result, _ = await run_standard(fakes, f"run-foreign-{review_event_type}", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert finished_end(fakes) is None  # `needs_human(summary)` without `end`: the run records none
     assert not fakes.of(MERGE_CHANGE_SET)
     assert not [s for s in agent_sessions(fakes) if s[2] == "review_reply"]
 
