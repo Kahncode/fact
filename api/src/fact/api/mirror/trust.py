@@ -2,7 +2,8 @@
 Judge a mirrored issue's trust from the history its GraphQL read carried (`fact.core.tasks.issue_trust`).
 
 Only an open issue labeled `fact:ready` in a task repository is judged: trust matters only to what may run. A
-permission lookup that fails leaves it undecided (`UNDECIDED`): its row is not ready this pass, and nothing holds it.
+permission lookup that fails, or a history that shows no `fact:ready` label event yet (`LabelEventMissingError`, a timeline
+GitHub has not filled), leaves it undecided (`UNDECIDED`): its row is not ready this pass, and nothing holds it.
 """
 
 from dataclasses import replace
@@ -30,7 +31,7 @@ async def judge(client: httpx.AsyncClient, app: GitHubApp, issue: Issue) -> Issu
         return issue
     try:
         bot = (await app.app_info()).slug
-        distrust = await decide(issue.history, trusted_actors(client, issue.repo, bot))
+        distrust = await decide(issue.history, trusted_actors(client, issue.repo, bot), ready=True)
     except (GitHubError, httpx.HTTPError) as exc:
         log.warning("task_trust_undecided", task_key=issue.key, error=str(exc))
         return replace(issue, trust=UNDECIDED)

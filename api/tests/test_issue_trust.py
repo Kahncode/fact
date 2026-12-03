@@ -15,12 +15,14 @@ from fact.api.mirror.compute import load
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start
 from fact.core.github import app as github_app
+from fact.core.models import Notification
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import BOT, MAINTAINER, PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import FakeTemporal, connect_runner
+from sqlalchemy import select
 
 READY, BUG, NEEDS_HUMAN = "fact:ready", "type:bug", "fact:needs-human"
 KEY = "gh:acme/app#1"
@@ -58,6 +60,11 @@ async def _trust(app: FastAPI) -> tuple[str | None, str | None, str | None]:
     async with app.state.sessions() as session:
         row = (await load(session))[KEY.lower()]
         return row.trust, row.untrusted_how, row.untrusted_by
+
+
+async def _notifications(app: FastAPI) -> list[tuple[str, str]]:
+    async with app.state.sessions() as session:
+        return [(n.title, n.body) for n in await session.scalars(select(Notification).order_by(Notification.id))]
 
 
 @pytest.mark.parametrize(
@@ -122,6 +129,11 @@ async def test_an_untrusted_ready_issue_is_held_once_saying_who_how_and_how_to_r
     assert "opened" in comment
     assert f"applies `{READY}` again" in comment
 
+    ((title, body),) = await _notifications(app)  # the inbox says it is a trust hold, who and how to release it
+    assert "not trusted" in title
+    assert f"@{STRANGER}" in body
+    assert f"applies `{READY}` again" in body
+
     github.issues[1].labels.remove(NEEDS_HUMAN)  # a person releases it without changing who wrote it
     await _pass(app, github)
     assert len(github.comments) == 1
@@ -174,3 +186,21 @@ async def test_a_failed_permission_lookup_neither_starts_nor_holds_the_task(
     response = await client.post("/api/v1/runs", json={"task_key": KEY, "project": PROJECT})
     assert response.status_code == HTTPStatus.BAD_GATEWAY, response.text
     assert temporal.started == []
+
+
+async def test_a_ready_issue_whose_label_event_github_has_not_shown_yet_waits_for_the_next_pass(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
+) -> None:
+    issue = github.add(1, READY, BUG, labeled_by=None)  # created with its labels, read before its timeline filled
+
+    assert await _pass(app, github) == []
+
+    assert await _trust(app) == (None, None, None)
+    assert NEEDS_HUMAN not in github.issues[1].labels
+    assert github.comments == []
+    assert await _notifications(app) == []
+    response = await client.post("/api/v1/runs", json={"task_key": KEY, "project": PROJECT})
+    assert response.status_code == HTTPStatus.BAD_GATEWAY, response.text
+
+    issue.labeled_by = MAINTAINER  # GitHub shows the event now
+    assert await _pass(app, github) == temporal.started == ["run-gh-acme-app-1-1"]

@@ -53,16 +53,22 @@ def _actor(login: str, bots: frozenset[str]) -> dict[str, str]:
 
 def history(
     author: str,
-    labeled_by: str,
+    labeled_by: str | None,
     edits: list[tuple[str, int]],
     bots: frozenset[str] = frozenset({BOT}),
     labeled_at: int = 1,
 ) -> dict[str, Any]:
-    """Return the GraphQL history fields of an issue: `fact:ready` applied at `labeled_at`, edits `(editor, minute)`."""
-    label = {"__typename": "LabeledEvent", "createdAt": _iso(labeled_at), "actor": _actor(labeled_by, bots)}
+    """
+    Return the GraphQL history fields of an issue: `fact:ready` applied at `labeled_at`, edits `(editor, minute)`.
+
+    `labeled_by` None: the timeline shows no label event yet, as GitHub serves an issue created with its labels before
+    it fills the issue's timeline.
+    """
+    label = {"__typename": "LabeledEvent", "createdAt": _iso(labeled_at), "label": {"name": "fact:ready"}}
+    events = [] if labeled_by is None else [{**label, "actor": _actor(labeled_by, bots)}]
     return {
         "author": _actor(author, bots),
-        "timelineItems": {"nodes": [{**label, "label": {"name": "fact:ready"}}]},
+        "timelineItems": {"nodes": events},
         "userContentEdits": {
             "totalCount": len(edits),
             "nodes": [{"editedAt": _iso(at), "editor": _actor(who, bots)} for who, at in reversed(edits)],

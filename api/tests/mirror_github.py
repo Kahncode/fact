@@ -46,7 +46,7 @@ class Fake:
     parent: int | None = None
     blocked_by: list[int] = field(default_factory=list)
     author: str = MAINTAINER
-    labeled_by: str = MAINTAINER  # who applied `fact:ready`, at minute `labeled_at`
+    labeled_by: str | None = MAINTAINER  # who applied `fact:ready`, at minute `labeled_at`; None: no event yet
     labeled_at: int = 1
     edits: list[tuple[str, int]] = field(default_factory=list)  # (editor, minute) of each body edit
     bots: frozenset[str] = frozenset({BOT})  # the logins above that are bots

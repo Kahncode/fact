@@ -6,7 +6,9 @@ them, nor an issue deleted or transferred away. Each round takes the oldest rows
 `task_sync.hydrate_max_age_seconds` (never read first), reads each repository's share in one GraphQL query (`nodes`,
 at most 100), upserts what came back and commits, until no row is due or the time box is up; the next pass goes on
 from the oldest rows. A repository under the rate floor, or one the App cannot reach or read, is left for a later
-pass.
+pass. Before those rounds, every open ready issue whose trust is not decided (a permission lookup failed, or GitHub
+had not shown its `fact:ready` label event yet: `fact.api.mirror.trust`) is read once more, whatever its age, so it
+runs at the next pass that can decide rather than at its next re-read.
 
 It is `fact.api.mirror.hydrate` over many rows. A row the batch did not return is not removed on that: it is read
 again alone, and only an issue GitHub confirms is gone (or moved to another key) leaves the mirror (`store.remove`: a
@@ -28,6 +30,7 @@ from fact.api.sync.github import repo_client
 from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, TaskCursor
+from fact.core.tasks.github_fields import READY_LABEL
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +57,19 @@ async def _due(session: AsyncSession, cutoff: datetime, skipped: set[str]) -> li
     if skipped:
         query = query.where(MirroredTask.repo.not_in(skipped))
     return list(await session.scalars(query))
+
+
+async def _undecided(session: AsyncSession, before: datetime, skipped: set[str]) -> list[MirroredTask]:
+    """Return the open ready issues whose trust is not decided, not read since `before`."""
+    query = (
+        select(MirroredTask)
+        .where(MirroredTask.repo.is_not(None), MirroredTask.minimal.is_(False), MirroredTask.state == "open")
+        .where(MirroredTask.trust.is_(None), MirroredTask.relations_synced_at < before)
+        .order_by(MirroredTask.id)
+    )
+    rows = await session.scalars(query)
+    ready = [r for r in rows if r.repo not in skipped and READY_LABEL in (n.lower() for n in r.labels or [])]
+    return ready[:BATCH]
 
 
 async def _read_repo(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: Hydrated) -> None:
@@ -100,10 +116,20 @@ async def _round(ctx: SyncContext, repo: str, rows: list[MirroredTask], found: H
     return True
 
 
+def _by_repo(rows: list[MirroredTask]) -> dict[str, list[MirroredTask]]:
+    by_repo: dict[str, list[MirroredTask]] = defaultdict(list)
+    for row in rows:
+        by_repo[row.repo or ""].append(row)
+    return by_repo
+
+
 async def hydrate_due(ctx: SyncContext, max_age: timedelta) -> Hydrated:
     """Re-read due rows until none is left or the time box is up, committing after each repository's batch."""
     found = Hydrated()
-    cutoff = datetime.now(UTC) - max_age
+    start = datetime.now(UTC)
+    cutoff = start - max_age
+    for repo, rows in _by_repo(await _undecided(ctx.session, start, found.skipped)).items():
+        await _round(ctx, repo, rows, found)
     while True:
         if ctx.deadline.passed():
             found.finished = False
@@ -111,10 +137,7 @@ async def hydrate_due(ctx: SyncContext, max_age: timedelta) -> Hydrated:
         due = await _due(ctx.session, cutoff, found.skipped)
         if not due:
             break
-        by_repo: dict[str, list[MirroredTask]] = defaultdict(list)
-        for row in due:
-            by_repo[row.repo or ""].append(row)
-        for repo, rows in by_repo.items():
+        for repo, rows in _by_repo(due).items():
             if not await _round(ctx, repo, rows, found):
                 break
     return found

@@ -163,6 +163,7 @@ function NeedCard(props: NeedsYouProps) {
         taskKey={taskKey}
         runId={need.run_id}
         reason={heldReason(need.title)}
+        body={need.body}
         showRun={need.run_id !== here}
         handoffRef={need.run_id === here ? undefined : run?.handoff_ref}
         run={run}
