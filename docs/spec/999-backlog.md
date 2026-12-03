@@ -55,7 +55,6 @@ A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs a
 | Standard's follow-ups send `task_filed` | #534 |
 | Filed filter in the inbox | #535 |
 | `$task_labels` in the other agent prompts | #528 |
-| Follow-ups cap per run: constant or setting (one idea kept, its duplicates closed) | #567 |
 
 ### Insights and Runs UI
 
