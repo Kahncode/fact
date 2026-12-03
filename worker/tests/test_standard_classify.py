@@ -77,6 +77,18 @@ async def test_merge_all_waits_for_a_person_on_a_deploy_path(path: str) -> None:
     assert not fakes.of(POST_COMMENT)  # no after-merge comment: the review came first
 
 
+async def test_merge_all_waits_for_a_person_when_the_signals_cannot_be_read() -> None:
+    fakes = FakeActivities(broken=CLASSIFY_SIGNALS, changed_paths=[".railway/railway.py"], pr_state="merged")
+    result, _ = await run_standard(fakes, "run-merge-all-unread")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")  # by the person
+    assert not fakes.of(MERGE_CHANGE_SET)
+    assert fakes.of(WAIT_FOR_REVIEW)
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert labeled.change_set.classification.route == "human_review"
+    assert not fakes.of(POST_COMMENT)
+
+
 async def test_merge_all_says_nothing_on_a_change_set_that_needed_no_review() -> None:
     fakes = FakeActivities()
     result, _ = await run_standard(fakes, "run-merge-all-clean")

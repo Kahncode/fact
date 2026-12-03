@@ -74,7 +74,12 @@ class ClassifySteps(Component):
     async def _classify_signals(
         self, prs: Sequence[PRRef], rules: ClassifyRules
     ) -> tuple[list[ClassifySignal], list[str]]:
-        """Raise the rules' signals from the PRs' files as GitHub lists them, never from the workspace."""
+        """
+        Raise the rules' signals from the PRs' files as GitHub lists them, never from the workspace.
+
+        Signals that cannot be read raise `review_before_merge` when the rules list such paths: a change set whose
+        files are unknown may touch one, so it waits for a person even under `merge_all`.
+        """
         run = self.run.input
         spec = ClassifySignalsInput(
             run_id=run.run_id,
@@ -89,7 +94,8 @@ class ClassifySteps(Component):
         try:
             return await self.run.activity(CLASSIFY_SIGNALS, spec, list[ClassifySignal]), []
         except ActivityError as exc:
-            return [], [f"the rules' signals could not be read: {exc.cause or exc}"]
+            unknown = [ClassifySignal(name="review_before_merge")] if rules.review_before_merge_paths else []
+            return unknown, [f"the rules' signals could not be read: {exc.cause or exc}"]
 
     async def label_change_set(
         self, prs: Sequence[PRRef], classification: Classification, stage_id: str = LABEL_STAGE
