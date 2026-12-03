@@ -4,30 +4,30 @@ The public website, `sofact.dev` (`docs/spec/20-site.md`): Astro (static output)
 
 ## Run it locally
 
-Node.js 22.23.4 or later and pnpm (`corepack enable` installs the version `package.json` pins), uv (for `scripts/site_paper.py`) and the git LFS files (the logomark). In `site/`:
+Node.js 22.23.4 or later and pnpm (`corepack enable` installs the version `package.json` pins), and uv for the scripts run from the repository root. Nothing the site builds from is in git LFS. In `site/`:
 
-| Task                                                                                                 | Command                                                              |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Install                                                                                              | `pnpm install --frozen-lockfile`                                     |
-| Dev server (`http://localhost:4321`)                                                                 | `pnpm dev`                                                           |
-| Lint: ESLint (typescript-eslint strict) and Prettier                                                 | `pnpm lint` (`pnpm format` to fix formatting)                        |
-| Type-check (`astro check`)                                                                           | `pnpm typecheck`                                                     |
-| Build into `dist/`                                                                                   | `pnpm build` (`pnpm preview` serves it)                              |
-| The live build: fails while `controller_name` or `privacy_contact` in `src/data/links.yaml` is empty | `SITE_ENV=production pnpm build`                                     |
-| The signup's tests (Vitest; no network)                                                              | `pnpm test`                                                          |
-| The built site with the signup Functions on `http://localhost:8788` (below)                          | `pnpm preview:functions`                                             |
-| Refresh the figures `src/data/facts.json` (from the repository root)                                 | `uv run python scripts/site_facts.py`                                |
-| Make the logomark and the illustrations blend into the paper (`dev` and `build` run it)              | `pnpm paper` (`uv run ../scripts/site_paper.py`)                     |
-| Regenerate the tokens after `web/design/tokens.json` changed (from the repository root)              | `uv run python scripts/site_tokens.py` (`--check` fails while stale) |
+| Task                                                                                                   | Command                                                              |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Install                                                                                                | `pnpm install --frozen-lockfile`                                     |
+| Dev server (`http://localhost:4321`)                                                                   | `pnpm dev`                                                           |
+| Lint: ESLint (typescript-eslint strict) and Prettier                                                   | `pnpm lint` (`pnpm format` to fix formatting)                        |
+| Type-check (`astro check`)                                                                             | `pnpm typecheck`                                                     |
+| Build into `dist/`                                                                                     | `pnpm build` (`pnpm preview` serves it)                              |
+| The live build: fails while `controller_name` or `privacy_contact` in `src/data/links.yaml` is empty   | `SITE_ENV=production pnpm build`                                     |
+| The signup's tests (Vitest; no network)                                                                | `pnpm test`                                                          |
+| The built site with the signup Functions on `http://localhost:8788` (below)                            | `pnpm preview:functions`                                             |
+| Refresh the figures `src/data/facts.json` (from the repository root)                                   | `uv run python scripts/site_facts.py`                                |
+| Make the masks of the logomark and the illustrations after a source changed (from the repository root) | `uv run scripts/pencil_masks.py` (the pre-commit hook runs it)       |
+| Regenerate the tokens after `web/design/tokens.json` changed (from the repository root)                | `uv run python scripts/site_tokens.py` (`--check` fails while stale) |
 
-CI's `site` job runs lint, typecheck, the tests, the token check and the build on a change under `site/`, to `web/design/tokens.json`, to `scripts/site_tokens.py`, to `scripts/site_paper.py` or to the logomark.
+CI's `site` job runs lint, typecheck, the tests, the token check and the build on a change under `site/`, to `web/design/tokens.json`, to `scripts/site_tokens.py`, `scripts/design_system.py` or `scripts/site_facts.py`. It checks out without LFS, as Cloudflare Pages builds.
 
 ## Where things live
 
 - **Copy:** Markdown or MDX in `src/content/` (the `copy` collection, `src/content.config.ts`). A rewrite of the copy touches these files only, never components or styles. The words follow `docs/brand/voice.md`. The landing page is one file per section in `src/content/landing/` (frontmatter for the eyebrow, title, calls to action, notes and figure labels; Markdown for the body), plus `header.md` and `footer.md`; each section's component checks its frontmatter (`src/lib/copy.ts`). `scripts/tests/test_site_copy.py` holds "software factory" to the hero's tagline and the founder to the footer.
 - **Data:** small facts in `src/data/`, YAML or JSON (the `data` collection): figures and the fact version, written by the script that reads them, never typed. `links.yaml` is every link the page has (GitHub, Discord, docs, privacy; `controller_name` and `privacy_contact` for the privacy page); an empty link shows its button disabled. `facts.json`, written by `scripts/site_facts.py`, holds the figures read from the repository (`fact_version`, `as_of`, `first_commit`, `days_since_first_commit`, `commits_on_main`, and `merged_pull_requests_by_fact` when the script ran with `GITHUB_TOKEN`); its shape is the `facts` collection in `src/content.config.ts` and `src/data/facts.schema.json`, with room for the public instance's `cost_per_pr_usd`, `token_spend_usd` and `tokens`. A figure that could not be read is absent, never 0; the proof section shows the keys `proof.md` names that the file has.
 - **Samples:** `src/samples/landing.yaml`, the numbers of the page's sample widgets (the wall of runs, the graphs, the day, the real run), so no component or copy file types one.
-- **Images:** the logomark comes from `web/public/brand/logomark.png`; illustrations are committed as `src/assets/illustrations/<name>.png`. `scripts/site_paper.py` writes their `.webp` (git-ignored) with the cream background made white.
+- **Images:** each generated pencil image (the logomark, the illustrations) is two masks in `src/assets/pencil/`, `<name>-line.webp` and `<name>-accent.webp`, committed in plain git and drawn by `PencilImage` in the tokens' `ink` and `sage`. Their sources are outside `site/`, in `brand/pencil/` (`logomark.png`, `illustrations/<name>.jpg`; `.png` or `.jpg`), never shipped; `scripts/pencil_masks.py` makes the masks before the commit (the pre-commit hook, CI's `--check`).
 - **Pages:** `src/pages/` (`/`, `/privacy` from `src/content/legal/privacy.md`, `/subscribe/<state>` the signup's answers to a refused link from `src/content/subscribe/`); the base layout (paper, grain, fonts) is `src/layouts/Base.astro`.
 - **Styles:** `src/styles/global.css`; the tokens are `src/styles/tokens.css`, generated. The look and the site-only components are in `DESIGN.md`.
 - **Functions:** Cloudflare Pages Functions in `functions/` (the signup, under `/api/`), thin entries over `src/signup/` (below).
