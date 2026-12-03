@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Select } from "@/components/ui/select";
 import type { Schemas } from "@/api/client";
 import { CloseButton } from "@/components/ui/close-button";
@@ -7,7 +9,8 @@ import { versionChanges, versionDays } from "@/lib/workflow-versions";
 // The version bar of a workflow's dashboard (docs/spec/11-ui-and-notifications.md, Workflow dashboard): above the
 // headline numbers, pinned to the top of the window while the page scrolls. A picker of every version or one; with one
 // picked it is highlighted and says which days and how many runs the version covers and what changed, with a close
-// button back to every version.
+// button back to every version. The range switch sits at its right (`ranges`), so it follows the page too; the
+// project overview, which has no version, pins `RangeBar` (the same bar with only the range) instead.
 
 type Version = Schemas["VersionInsight"];
 
@@ -36,11 +39,14 @@ export function VersionBar({
   versions,
   picked,
   onPick,
+  ranges,
 }: {
   versions: readonly Version[];
   picked: number | undefined;
   /** Picks a version, or every version (undefined). */
   onPick: (version: number | undefined) => void;
+  /** The time range switch, at the bar's right. */
+  ranges?: ReactNode;
 }) {
   const numbers = versions.map((version) => version.number);
   if (picked !== undefined && !numbers.includes(picked)) numbers.unshift(picked);
@@ -78,13 +84,26 @@ export function VersionBar({
           <Picked number={picked} version={versions.find((version) => version.number === picked)} />
           <CloseButton
             label="Show every version"
-            className="ml-auto"
             onClick={() => {
               onPick(undefined);
             }}
           />
         </>
       )}
+      {ranges && <div className="ml-auto">{ranges}</div>}
+    </div>
+  );
+}
+
+/** The bar of a page without versions (the project overview): pinned like the version bar, holding the range. */
+export function RangeBar({ ranges }: { ranges: ReactNode }) {
+  return (
+    <div
+      role="region"
+      aria-label="Time range"
+      className="sticky top-0 z-20 flex min-h-12 items-center justify-end rounded-md border bg-paper px-3 py-2"
+    >
+      {ranges}
     </div>
   );
 }

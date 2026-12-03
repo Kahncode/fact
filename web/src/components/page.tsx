@@ -34,12 +34,36 @@ export function PageTitle({
   );
 }
 
+/**
+ * Where a tab's left sidebar sits. On a screen wide enough (`min-[108rem]`) it hangs in the left margin, outside the
+ * page's column, so the content stays exactly where the tab would have it without a sidebar; below that it takes
+ * its 13rem beside the content from `lg` and sits above it under `lg`. The parent must be `relative`.
+ */
+export function SidebarSlot({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string | undefined;
+}) {
+  return (
+    <div
+      className={cn(
+        "w-full lg:w-52 lg:shrink-0 min-[108rem]:absolute min-[108rem]:inset-y-0 min-[108rem]:right-full min-[108rem]:mr-6",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** The page's content beside its left sidebar, if it has one. */
 export function WithSidebar({ sidebar, children }: { sidebar?: ReactNode; children: ReactNode }) {
   if (sidebar === undefined) return children;
   return (
-    <div className="flex flex-col gap-6 lg:flex-row">
-      {sidebar}
+    <div className="relative flex flex-col gap-6 lg:flex-row">
+      <SidebarSlot>{sidebar}</SidebarSlot>
       <div className="flex min-w-0 flex-1 flex-col gap-6">{children}</div>
     </div>
   );

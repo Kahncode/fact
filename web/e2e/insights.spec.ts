@@ -22,15 +22,17 @@ test("switching the time range refetches the project's insights", async ({ page 
     const from = insightsFrom(request.url());
     return from !== null && from !== thirtyDays;
   });
-  await page.getByRole("button", { name: "7 days" }).click();
+  await page
+    .getByRole("group", { name: "Time range" })
+    .getByRole("button", { name: "7 days" })
+    .click();
   const sevenDays = insightsFrom((await next).url()) ?? "";
 
   await expect(page).toHaveURL(/[?&]range=7d/);
   expect(Date.parse(sevenDays) - Date.parse(thirtyDays)).toBe(23 * 86_400_000);
-  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    page.getByRole("group", { name: "Time range" }).getByRole("button", { name: "7 days" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("6");
 });
 

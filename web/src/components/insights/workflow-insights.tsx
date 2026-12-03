@@ -88,14 +88,17 @@ export function WorkflowInsightsView({
   now,
   range,
   header,
+  ranges,
   sidebar,
   pick,
 }: {
   insights: WorkflowInsights;
   now: Date;
   range: Range;
-  /** The page's title and range switch, above the version bar. */
+  /** The page's title, above the version bar. */
   header: ReactNode;
+  /** The range switch, at the right of the version bar. */
+  ranges: ReactNode;
   /** The tab's left sidebar (`SideNav`), beside the dashboard. */
   sidebar?: ReactNode;
   pick: VersionPick;
@@ -140,6 +143,7 @@ export function WorkflowInsightsView({
         <WithSidebar sidebar={sidebar}>
           {header}
           <VersionBar
+            ranges={ranges}
             versions={insights.versions}
             picked={version}
             onPick={(number) => {
