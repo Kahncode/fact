@@ -789,7 +789,8 @@ export interface paths {
          * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
          *
          *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-         *     is not held changes nothing.
+         *     is not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,
+         *     the signed-in person their author (`fact.api.run_instructions`). The body may be empty.
          */
         post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
         delete?: never;
@@ -2702,7 +2703,7 @@ export interface components {
          * @description Where a message was given; the Inbox, the issue and approval notes join later.
          * @enum {string}
          */
-        MessageSource: "session";
+        MessageSource: "session" | "instructions";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -3512,6 +3513,17 @@ export interface components {
          * @enum {string}
          */
         RefusalWorker: "control" | "runner";
+        /**
+         * ReleaseIn
+         * @description What a person says on Done or Reschedule: instructions for the task's next run, if any.
+         */
+        ReleaseIn: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
         /** RepositoryAccess */
         RepositoryAccess: {
             /** Account */
@@ -3881,6 +3893,11 @@ export interface components {
              * @default true
              */
             handoff: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
             /**
              * Override Deps
              * @default false
@@ -6530,7 +6547,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

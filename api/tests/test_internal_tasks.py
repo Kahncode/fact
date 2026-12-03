@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.mirror import store
+from fact.core.conversation_models import PendingInstruction
 from fact.core.github import app as github_app
 from fact.core.models import MirroredTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -13,6 +14,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from sqlalchemy import select
 
 NEEDS_HUMAN = "fact:needs-human"
 KEY = f"fact:{PROJECT}/a"
@@ -51,11 +53,14 @@ async def test_a_held_scheduled_task_is_released_on_its_row(app: FastAPI, client
     assert held.status_code == 200  # noqa: PLR2004
     assert await _labels(app) == [NEEDS_HUMAN]
 
-    released = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/release")
+    released = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/release", json={"instructions": "Go"})
 
     assert released.status_code == 200  # noqa: PLR2004
     assert released.json()["state"] != "needs_human"
     assert await _labels(app) == []
+    async with app.state.sessions() as session:  # kept for its next run, as an issue's
+        rows = await session.scalars(select(PendingInstruction))
+        assert [(r.task_key, r.body, r.run_id) for r in rows] == [(KEY, "Go", None)]
 
 
 @pytest.mark.usefixtures("row")

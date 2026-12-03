@@ -1,14 +1,18 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { HandoffNoteText } from "@/components/run/run-history";
+import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
+import { tooLong } from "@/lib/next-run-instructions";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
 // A held task's card (it carries `fact:needs-human`): a task only a human can do is Done once they did it; a task its
-// runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`).
+// runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`), with the
+// optional instructions for the task's next run written above their buttons (one card wherever it shows).
 
 export function HeldCard({
   project,
@@ -29,16 +33,20 @@ export function HeldCard({
   handoffRef?: string | null | undefined;
 }) {
   const release = useReleaseTask(project);
+  const [instructions, setInstructions] = useState("");
   const onRelease = () => {
-    release.mutate(taskKey);
+    release.mutate({ key: taskKey, instructions: instructions.trim() });
   };
+  const field = <NextRunInstructions value={instructions} onChange={setInstructions} />;
+  const blocked = tooLong(instructions);
   if (!runId) {
     return (
       <NeedsYouCard
         reason="Do what the task says, then choose Done."
+        body={field}
         error={release.error?.message}
       >
-        <Button writes size="sm" pending={release.isPending} onClick={onRelease}>
+        <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
           <Icon name="passed" />
           Done
         </Button>
@@ -48,7 +56,12 @@ export function HeldCard({
   return (
     <NeedsYouCard
       reason={`${sentence(reason ?? "its last run ended and the task is held")}.`}
-      body={handoffRef ? <HandoffNoteText noteRef={handoffRef} /> : undefined}
+      body={
+        <>
+          {handoffRef && <HandoffNoteText noteRef={handoffRef} />}
+          {field}
+        </>
+      }
       error={release.error?.message}
     >
       {showRun && (
@@ -63,6 +76,7 @@ export function HeldCard({
         writes
         size="sm"
         variant={showRun ? "secondary" : "default"}
+        disabled={blocked}
         pending={release.isPending}
         onClick={onRelease}
       >

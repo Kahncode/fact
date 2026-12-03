@@ -351,8 +351,19 @@ test("the task's newest run, failed, starts the task again with Run now", async 
   renderWithRouter(<Harness />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
+  const form = await screen.findByRole("form", { name: "Run now" });
+  fireEvent.change(within(form).getByRole("textbox", { name: "Instructions for the next run" }), {
+    target: { value: "  The flaky test is fixed on main.  " },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Start" }));
 
-  await expect.poll(() => started).toMatchObject({ task_key: "gh:o/r#12", project: "demo" });
+  await expect
+    .poll(() => started)
+    .toMatchObject({
+      task_key: "gh:o/r#12",
+      project: "demo",
+      instructions: "The flaky test is fixed on main.",
+    });
 });
 
 test("a public view shows the run's actions and its gate's answer, each off with why", async () => {
